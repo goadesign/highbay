@@ -137,3 +137,9 @@ function listedRequest(workspace: WorkspaceOverview, changeID: string) {
   return [...workspace.ready_proposals, ...workspace.designing, ...workspace.agreement_summaries, ...workspace.merged]
     .find((item) => item.change_id === changeID);
 }
+
+// earlierRevisionTitle uses only a title linked to the exact selected design.
+export function earlierRevisionTitle(workspace: WorkspaceOverview, ref: ChangeRevision): string | undefined {
+  return [...workspace.ready_proposals, ...workspace.designing, ...workspace.agreement_summaries, ...workspace.merged]
+    .find((item) => item.change_id === ref.change_id && item.request_revision === ref.request_revision)?.summary;
+}

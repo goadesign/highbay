@@ -485,6 +485,7 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"get_repository_document":        {CallerUser},
 		"submit_design_update":           {CallerUser},
 		"submit_design_change_request":   {CallerUser},
+		"request_proposal_refresh":       {CallerUser},
 		"open_design_document":           {CallerUser},
 		"cancel_design_update":           {CallerUser},
 		"resolve_design_update":          {CallerUser},
@@ -501,6 +502,10 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"record_dissent_response":        {CallerGuide},
 		"save_diagram_layout":            {CallerUser},
 		"save_current_design_layout":     {CallerUser},
+
+		"get_design_update_conflict_file": {CallerUser},
+		"get_design_update_conflict_text": {CallerUser},
+		"read_assigned_overlap_input":     {CallerGuide},
 
 		"get_revision_repository_document":   {CallerUser},
 		"list_proposal_import_files":         {CallerUser},

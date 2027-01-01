@@ -5897,6 +5897,151 @@ func BuildSaveCurrentDesignLayoutPayload(highbaySaveCurrentDesignLayoutBody *str
 	return v, nil
 }
 
+// BuildGetDesignUpdateConflictFilePayload builds the payload for the highbay
+// get_design_update_conflict_file endpoint from CLI flags.
+func BuildGetDesignUpdateConflictFilePayload(highbayGetDesignUpdateConflictFileChangeID *string, highbayGetDesignUpdateConflictFileUpdateID *string, highbayGetDesignUpdateConflictFileRequestRevision *string, highbayGetDesignUpdateConflictFilePath *string) (*highbay.GetDesignUpdateConflictFilePayload, error) {
+	var err error
+	var changeID string
+	{
+		if highbayGetDesignUpdateConflictFileChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayGetDesignUpdateConflictFileChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var updateID string
+	{
+		if highbayGetDesignUpdateConflictFileUpdateID == nil {
+			return nil, fmt.Errorf("missing required flag --update-id")
+		}
+		updateID = *highbayGetDesignUpdateConflictFileUpdateID
+		if utf8.RuneCountInString(updateID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("update_id", updateID, utf8.RuneCountInString(updateID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var requestRevision string
+	{
+		if highbayGetDesignUpdateConflictFileRequestRevision == nil {
+			return nil, fmt.Errorf("missing required flag --request-revision")
+		}
+		requestRevision = *highbayGetDesignUpdateConflictFileRequestRevision
+		err = goa.MergeErrors(err, goa.ValidatePattern("request_revision", requestRevision, "^[0-9a-f]{64}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var path string
+	{
+		if highbayGetDesignUpdateConflictFilePath == nil {
+			return nil, fmt.Errorf("missing required flag --path")
+		}
+		path = *highbayGetDesignUpdateConflictFilePath
+		if utf8.RuneCountInString(path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.GetDesignUpdateConflictFilePayload{}
+	v.ChangeID = changeID
+	v.UpdateID = updateID
+	v.RequestRevision = requestRevision
+	v.Path = path
+
+	return v, nil
+}
+
+// BuildGetDesignUpdateConflictTextPayload builds the payload for the highbay
+// get_design_update_conflict_text endpoint from CLI flags.
+func BuildGetDesignUpdateConflictTextPayload(highbayGetDesignUpdateConflictTextChangeID *string, highbayGetDesignUpdateConflictTextUpdateID *string, highbayGetDesignUpdateConflictTextRequestRevision *string, highbayGetDesignUpdateConflictTextPath *string, highbayGetDesignUpdateConflictTextVersion *string, highbayGetDesignUpdateConflictTextCursor *string) (*highbay.GetDesignUpdateConflictTextPayload, error) {
+	var err error
+	var changeID string
+	{
+		if highbayGetDesignUpdateConflictTextChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayGetDesignUpdateConflictTextChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var updateID string
+	{
+		if highbayGetDesignUpdateConflictTextUpdateID == nil {
+			return nil, fmt.Errorf("missing required flag --update-id")
+		}
+		updateID = *highbayGetDesignUpdateConflictTextUpdateID
+		if utf8.RuneCountInString(updateID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("update_id", updateID, utf8.RuneCountInString(updateID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var requestRevision string
+	{
+		if highbayGetDesignUpdateConflictTextRequestRevision == nil {
+			return nil, fmt.Errorf("missing required flag --request-revision")
+		}
+		requestRevision = *highbayGetDesignUpdateConflictTextRequestRevision
+		err = goa.MergeErrors(err, goa.ValidatePattern("request_revision", requestRevision, "^[0-9a-f]{64}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var path string
+	{
+		if highbayGetDesignUpdateConflictTextPath == nil {
+			return nil, fmt.Errorf("missing required flag --path")
+		}
+		path = *highbayGetDesignUpdateConflictTextPath
+		if utf8.RuneCountInString(path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var version string
+	{
+		if highbayGetDesignUpdateConflictTextVersion == nil {
+			return nil, fmt.Errorf("missing required flag --version")
+		}
+		version = *highbayGetDesignUpdateConflictTextVersion
+		err = goa.MergeErrors(err, goa.ValidatePattern("version", version, "^(current|starting_result|source_[0-9]+_(before|after))$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var cursor *string
+	{
+		if highbayGetDesignUpdateConflictTextCursor != nil {
+			cursor = highbayGetDesignUpdateConflictTextCursor
+		}
+	}
+	v := &highbay.GetDesignUpdateConflictTextPayload{}
+	v.ChangeID = changeID
+	v.UpdateID = updateID
+	v.RequestRevision = requestRevision
+	v.Path = path
+	v.Version = version
+	v.Cursor = cursor
+
+	return v, nil
+}
+
 // BuildSubmitDesignChangeRequestPayload builds the payload for the highbay
 // submit_design_change_request endpoint from CLI flags.
 func BuildSubmitDesignChangeRequestPayload(highbaySubmitDesignChangeRequestBody *string, highbaySubmitDesignChangeRequestChangeID *string) (*highbay.SubmitDesignChangeRequestPayload, error) {
@@ -5953,6 +6098,67 @@ func BuildSubmitDesignChangeRequestPayload(highbaySubmitDesignChangeRequestBody 
 	}
 	if body.Subject != nil {
 		v.Subject = marshalDesignChangeSubjectRequestBodyToHighbayDesignChangeSubject(body.Subject)
+	}
+	v.ChangeID = changeID
+
+	return v, nil
+}
+
+// BuildRequestProposalRefreshPayload builds the payload for the highbay
+// request_proposal_refresh endpoint from CLI flags.
+func BuildRequestProposalRefreshPayload(highbayRequestProposalRefreshBody *string, highbayRequestProposalRefreshChangeID *string) (*highbay.RequestProposalRefreshPayload, error) {
+	var err error
+	var body RequestProposalRefreshRequestBody
+	{
+		if highbayRequestProposalRefreshBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayRequestProposalRefreshBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"idempotency_key\": \"ws\",\n      \"instructions\": \"wzu\",\n      \"request_revision\": \"c8a1189c8621390de1b8a3a8068e0369d7b6be5e4b406e93d97b7cbfcfe82c8c\",\n      \"source\": {\n         \"earlier_revisions\": [\n            {\n               \"change_id\": \"q\",\n               \"request_revision\": \"b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59\"\n            },\n            {\n               \"change_id\": \"q\",\n               \"request_revision\": \"b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59\"\n            },\n            {\n               \"change_id\": \"q\",\n               \"request_revision\": \"b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59\"\n            }\n         ],\n         \"project_commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\"\n      }\n   }'")
+		}
+		if body.Source == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", body.RequestRevision, "^[0-9a-f]{64}$"))
+		if body.Source != nil {
+			if err2 := validateProposalSourceRequestBody(body.Source, "body.source"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+		if utf8.RuneCountInString(body.Instructions) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.instructions", body.Instructions, utf8.RuneCountInString(body.Instructions), 3500, false))
+		}
+		if utf8.RuneCountInString(body.IdempotencyKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.idempotency_key", body.IdempotencyKey, utf8.RuneCountInString(body.IdempotencyKey), 1, true))
+		}
+		if utf8.RuneCountInString(body.IdempotencyKey) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.idempotency_key", body.IdempotencyKey, utf8.RuneCountInString(body.IdempotencyKey), 128, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var changeID string
+	{
+		if highbayRequestProposalRefreshChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayRequestProposalRefreshChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.RequestProposalRefreshPayload{
+		RequestRevision: body.RequestRevision,
+		Instructions:    body.Instructions,
+		IdempotencyKey:  body.IdempotencyKey,
+	}
+	if body.Source != nil {
+		v.Source = marshalProposalSourceRequestBodyToHighbayProposalSource(body.Source)
 	}
 	v.ChangeID = changeID
 
@@ -6112,10 +6318,11 @@ func BuildResolveDesignUpdatePayload(highbayResolveDesignUpdateBody *string, hig
 		}
 		err = json.Unmarshal([]byte(*highbayResolveDesignUpdateBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"resolution\": \"keep_architect_version\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"request_revision\": \"a67f31e8c640771fb135a6edf7830e72ce10cf2037cc1f0b95de880c684f38f5\",\n      \"resolution\": \"stop\"\n   }'")
 		}
-		if !(body.Resolution == "use_user_edit" || body.Resolution == "keep_architect_version") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resolution", body.Resolution, []any{"use_user_edit", "keep_architect_version"}))
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", body.RequestRevision, "^[0-9a-f]{64}$"))
+		if !(body.Resolution == "proceed" || body.Resolution == "stop") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resolution", body.Resolution, []any{"proceed", "stop"}))
 		}
 		if err != nil {
 			return nil, err
@@ -6148,7 +6355,8 @@ func BuildResolveDesignUpdatePayload(highbayResolveDesignUpdateBody *string, hig
 		}
 	}
 	v := &highbay.ResolveDesignUpdatePayload{
-		Resolution: body.Resolution,
+		RequestRevision: body.RequestRevision,
+		Resolution:      body.Resolution,
 	}
 	v.ChangeID = changeID
 	v.UpdateID = updateID

@@ -288,6 +288,7 @@ function openWorkspace(
 
     const openBuild = latest.open_build;
     const showsBuild = showsOpenBuild(current, openBuild);
+    let refreshedCard = false;
     if (showsBuild && openBuild !== undefined) {
       const loaded = await readOpenBuild(openBuild, buildDesign, controller.signal, request);
       if (loaded.aborted) return false;
@@ -329,7 +330,7 @@ function openWorkspace(
           return false;
         }
         announceProposalUpdate(selected, read.selected);
-        if (read.selected !== undefined) selected = read.selected;
+        if (read.selected !== undefined) { selected = read.selected; refreshedCard = read.selected.card !== undefined; }
         subjectError = read.subjectError;
         if (read.followAddress !== undefined) {
           address = read.followAddress;
@@ -347,6 +348,7 @@ function openWorkspace(
     adoption.reconcileWorkspace(activeRepositoryChecks(latest), latest.test_repair, latest.migration?.cleanup, latest.tester_check_recovery);
     adoption.reconcileOpenBuild(latest.open_build);
     agents.reconcileRoles(latest.team.roles, latest.waiting);
+    if (refreshedCard && selected?.card?.design_updates !== undefined) companion.reconcileDesignUpdates(selected.card.change_id, selected.card.design_updates.items);
     reconnecting = false;
     confirmServerContact(latest);
     readError = null;
@@ -671,7 +673,7 @@ function openWorkspace(
     const readingReceipt = address.kind === "change" && address.proposal?.receipt !== undefined;
     const historyButton = card === undefined || changeUpdates === undefined ? undefined : (
       <Button variant="ghost" aria-pressed={companion.state.openDesignUpdates?.changeID === card.change_id}
-        onClick={() => companion.toggleDesignUpdates(card.change_id)}>
+        onClick={(event) => companion.toggleDesignUpdates(card.change_id, event.currentTarget)}>
         {pendingUpdates > 0 && !readingReceipt ? `History · ${pendingUpdates} pending` : "History"}
       </Button>
     );

@@ -525,7 +525,7 @@ func decodeRevision(
 	skepticStatus string,
 	skepticFindings []*genhighbay.SkepticFinding,
 	decisionAnswers []*genhighbay.DecisionAnswerState,
-	architecture *architectureRevisionIdentity,
+	architecture *architectureRevisionIdentity, madeFrom *madeFromSnapshot,
 ) (*genhighbay.ChangeCard, []designeval.StorySummary, error) {
 	stories := cloneStorySummaries(savedStories)
 	card := &genhighbay.ChangeCard{
@@ -565,7 +565,7 @@ func decodeRevision(
 		return nil, nil, fmt.Errorf("change card %q has invalid earlier agreements: %w", label, err)
 	}
 	rev, err := computeCanonicalRevisionWithEvidence(
-		card, owner, designCommit, designDeps, stories, decisionAnswers, dependencyReview, architecture,
+		card, owner, designCommit, designDeps, stories, decisionAnswers, dependencyReview, architecture, madeFrom,
 	)
 	if err != nil {
 		return nil, nil, err

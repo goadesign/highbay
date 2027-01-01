@@ -615,7 +615,7 @@ func (c *ControlPlane) confirm(
 	if err != nil {
 		return storedChangeCard{}, false, err
 	}
-	serviceChanges, err := c.agreementServiceChanges(ctx, baseline, base, workflow)
+	serviceChanges, err := c.agreementServiceChanges(ctx, &baseline, base, workflow)
 	if err != nil {
 		return storedChangeCard{}, false, err
 	}

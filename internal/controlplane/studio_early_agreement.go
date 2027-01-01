@@ -57,6 +57,7 @@ type (
 func (s *cardStore) waiveSkepticReview(
 	base storedRevision, baseline studioBaseline, agreedRevision string,
 ) (savedEarlyAgreementReview, error) {
+	baseline = baseline.forDesignChanges()
 	body, comparison := base.systemEval, baseline.evaluation
 	evaluation := base.evaluation.referenceFor(body)
 	baselineEvaluation := baseline.binding.referenceFor(comparison)

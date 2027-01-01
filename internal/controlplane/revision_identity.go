@@ -42,6 +42,15 @@ type (
 		Digest string `json:"digest"`
 	}
 
+	// canonicalReconciledAgreement identifies the old agreement and the exact
+	// project commit whose evaluated design supports a replacement agreement.
+	canonicalReconciledAgreement struct {
+		// ProjectCommit is the evaluated project source that includes the earlier landings.
+		ProjectCommit string `json:"project_commit"`
+		// RequestRevision identifies the agreement whose earlier dependencies landed.
+		RequestRevision string `json:"request_revision"`
+	}
+
 	// canonicalCardRevision is the canonical JSON structure hashed to produce
 	// RequestRevision without delimiter ambiguity.
 	canonicalCardRevision struct {
@@ -84,6 +93,10 @@ type (
 		StudioChoices []canonicalStudioChoice `json:"studio_choices,omitempty"`
 		// Architecture binds the inspected architecture choice when the owner is offered one.
 		Architecture *architectureRevisionIdentity `json:"architecture_choice,omitempty"`
+		// ReviewedProjectCommit binds the owner's selected project source for a refreshed proposal.
+		ReviewedProjectCommit string `json:"reviewed_project_commit,omitempty"`
+		// ReconciledAgreement binds the published proof to the prior agreement and evaluated source.
+		ReconciledAgreement *canonicalReconciledAgreement `json:"reconciled_agreement,omitempty"`
 	}
 )
 
@@ -115,11 +128,13 @@ func computeCanonicalRevisionWithStories(
 	stories []designeval.StorySummary,
 	decisionAnswers []*genhighbay.DecisionAnswerState,
 ) (string, error) {
-	return computeCanonicalRevisionWithEvidence(card, owner, designCommit, designDeps, stories, decisionAnswers, nil, nil)
+	return computeCanonicalRevisionWithEvidence(
+		card, owner, designCommit, designDeps, stories, decisionAnswers, nil, nil, nil,
+	)
 }
 
-// computeCanonicalRevisionWithEvidence also binds any changed dependency
-// manifest versions and the architecture choice the owner's Agreement covers.
+// computeCanonicalRevisionWithEvidence binds changed dependency manifests, the
+// architecture choice and any project commit explicitly selected for this review.
 func computeCanonicalRevisionWithEvidence(
 	card *genhighbay.ChangeCard,
 	owner, designCommit string,
@@ -128,6 +143,7 @@ func computeCanonicalRevisionWithEvidence(
 	decisionAnswers []*genhighbay.DecisionAnswerState,
 	dependencyReview *savedDependencyReview,
 	architecture *architectureRevisionIdentity,
+	madeFrom *madeFromSnapshot,
 ) (string, error) {
 	if dependencyReview != nil && len(dependencyReview.Files) == 0 {
 		dependencyReview = nil
@@ -172,23 +188,29 @@ func computeCanonicalRevisionWithEvidence(
 		confirmedBy = *card.ConfirmedBy
 	}
 	payload := canonicalCardRevision{
-		QuestionCarries:    card.QuestionCarries,
-		ChangeID:           card.ChangeID,
-		Owner:              owner,
-		Status:             card.Status,
-		Prompt:             card.Prompt,
-		DesignCommit:       designCommit,
-		DesignDeps:         deps,
-		DependencyReview:   dependencyReview,
-		BasedOn:            changeRevisions(card.BasedOn),
-		Stories:            stories,
-		Summary:            card.Summary,
-		Ambiguities:        card.Ambiguities,
-		Answers:            answers,
-		Examples:           card.Examples,
-		PreservedBehaviors: card.PreservedBehaviors,
-		ConfirmedBy:        confirmedBy,
-		Architecture:       architecture,
+		QuestionCarries:       card.QuestionCarries,
+		ChangeID:              card.ChangeID,
+		Owner:                 owner,
+		Status:                card.Status,
+		Prompt:                card.Prompt,
+		DesignCommit:          designCommit,
+		DesignDeps:            deps,
+		DependencyReview:      dependencyReview,
+		BasedOn:               changeRevisions(card.BasedOn),
+		Stories:               stories,
+		Summary:               card.Summary,
+		Ambiguities:           card.Ambiguities,
+		Answers:               answers,
+		Examples:              card.Examples,
+		PreservedBehaviors:    card.PreservedBehaviors,
+		ConfirmedBy:           confirmedBy,
+		Architecture:          architecture,
+		ReviewedProjectCommit: madeFrom.reviewedProjectCommit(),
+	}
+	if madeFrom != nil && madeFrom.ReconcilesAgreement != "" {
+		payload.ReconciledAgreement = &canonicalReconciledAgreement{
+			ProjectCommit: madeFrom.projectCommit(), RequestRevision: madeFrom.ReconcilesAgreement,
+		}
 	}
 	if card.Status == StatusConfirmed {
 		payload.StudioChoices = finalizedStudioChoices(decisionAnswers)
@@ -230,7 +252,7 @@ func (record storedChangeCard) confirmedRevisionIdentity(
 	}
 	return computeCanonicalRevisionWithEvidence(
 		card, record.owner, base.designCommit, base.designDeps, base.stories, choices, base.dependencyReview,
-		base.architectureReview.revisionIdentity(base.baselineCommit),
+		base.architectureReview.revisionIdentity(base.baselineCommit), base.madeFrom,
 	)
 }
 

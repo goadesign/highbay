@@ -194,31 +194,118 @@
   font-weight: 600;
 }
 
-.request-comparison {
-  display: grid;
-  gap: 6px;
-  margin-top: 12px;
-  padding: 9px 11px;
-  border-radius: var(--r-sm);
-  background: var(--surface-2);
-  font-size: 13px;
+.he-attention {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.45;
 }
 
-.request-comparison p {
+.overlap-review {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+  padding-block-start: 10px;
+  font-size: 13.5px;
+}
+
+.overlap-review > * {
+  min-inline-size: 0;
+}
+
+.overlap-review p {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+.overlap-alert {
+  color: var(--danger);
+  font-weight: 500;
+}
+
+.overlap-lead,
+.overlap-note {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.overlap-file-list {
+  min-inline-size: 0;
+}
+
+.overlap-file-list[data-scrollable="true"] {
+  max-block-size: min(148px, 22dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+
+.overlap-evidence {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--border);
+}
+
+.overlap-view-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.overlap-view-label {
+  flex: none;
+  color: var(--muted);
+  font: 600 12.5px/1 var(--font);
+}
+
+.overlap-view-bar .ui-select {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.overlap-unavailable-path code {
+  overflow-wrap: anywhere;
+}
+
+.overlap-saved-doc,
+.overlap-paged,
+.overlap-error {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.overlap-paging {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  color: var(--muted);
 }
 
 .request-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 14px;
-  margin-block-start: 2px;
+  gap: 8px 10px;
 }
 
 .request-actions .ui-button {
   min-block-size: 32px;
-  padding-inline: 10px;
+  padding-inline: 12px;
   font-size: 13px;
+}
+
+.overlap-foot-help {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.35;
 }

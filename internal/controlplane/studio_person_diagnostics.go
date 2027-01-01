@@ -36,7 +36,7 @@ func (c *ControlPlane) studioReviewable(
 	if err != nil {
 		return false, err
 	}
-	changes, err := c.authoredAgreementServiceChanges(ctx, baseline, rev, workflow)
+	changes, _, err := c.authoredAgreementServiceChanges(ctx, baseline, rev, workflow)
 	if err != nil {
 		return false, err
 	}

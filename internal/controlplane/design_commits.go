@@ -151,16 +151,13 @@ func (s *cardStore) readDesignCommit(ctx context.Context, commit string) (map[st
 	if err != nil {
 		return nil, "", err
 	}
-	repo := filepath.Join(s.dir, designRepoName)
-	for _, file := range []string{"go.mod", "go.sum"} {
-		content, found, err := readGitBlob(ctx, repo, commit, file)
-		if err != nil {
-			return nil, "", fmt.Errorf("read %s at design commit: %w", file, err)
-		}
-		if found {
-			files[file] = string(content)
-		}
+	manifests, err := readDependencyManifests(
+		ctx, filepath.Join(s.dir, designRepoName), "", commit, dependencyFiles[:],
+	)
+	if err != nil {
+		return nil, "", err
 	}
+	maps.Copy(files, manifests)
 	return files, entryDir, nil
 }
 
@@ -199,7 +196,12 @@ func (s *cardStore) changedDesignPaths(ctx context.Context, before, after string
 	if err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(paths, func(path string) bool { return path == "go.mod" || path == "go.sum" || isDraftSuitePath(path) }), nil
+	return slices.DeleteFunc(paths, func(path string) bool { return isModuleManifest(path) || isDraftSuitePath(path) }), nil
+}
+
+// isModuleManifest identifies the Go module files stored with an evaluated design.
+func isModuleManifest(path string) bool {
+	return path == "go.mod" || path == "go.sum"
 }
 
 // changedDesignCommitPaths lists every changed file in the recorded snapshots,

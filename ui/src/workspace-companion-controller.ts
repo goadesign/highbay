@@ -1,20 +1,20 @@
 // Companion dialogs and drawers controller: inline Live Trial reads/actions,
 // Design Notes/Updates, Editable Path, Support & Reference.
 import type {
-  LiveTargetStatus, ModelConnection, Operations, TraceSpan,
+  LiveTargetStatus, ModelConnection, Operations, ProposalSource, TraceSpan,
 } from "./types";
 import type { LiveTrialDraft, TrialModelDraft } from "./features/verdict/live-trial-panel";
 import { draftKey, saveStoredValue, storedValue } from "./browser-storage";
-import { briefCorrectionSubject } from "./domain/corrections";
+import { briefCorrectionSubject, isProposalRefreshAddressKey, proposalRefreshDraftKey } from "./domain/corrections";
 import {
-  canSubmitDesignNote, describeBriefCorrectionReply, describeChangeRequestReply, designNoteAddressKey,
-  isIdempotentDesignNote, lossExceedsShown, type SettledNoteReply,
+  canSubmitDesignNote, describeBriefCorrectionReply, describeDesignUpdateReply, designNoteAddressKey,
+  isIdempotentDesignNote, lossExceedsShown, type DesignUpdateFocusTarget, type SettledDesignConflict,
+  type SettledNoteReply,
 } from "./domain/design-note";
 import {
-  clearLegacyRetrySlot, clearSavedDesignNoteDraft, editDesignNoteDraft, isDesignNoteDraftSaved,
-  isPendingDesignNoteAttemptStored, legacyPublishedRetryKey, openDesignNoteDraft, pendingAttemptPrefix,
-  readPendingDesignNoteAttempts, removePendingDesignNoteAttempt, savePendingDesignNoteAttempt,
-  type PendingDesignNoteAttempt,
+  clearLegacyRetrySlot, clearSavedDesignNoteDraft, createPendingDesignNoteStore, editDesignNoteDraft,
+  isDesignNoteDraftSaved, isPendingAttemptDismissNotice, isPendingDesignNoteAttemptStored, legacyPublishedRetryKey,
+  openDesignNoteDraft, parsePendingAttemptKey, pendingAttemptPrefix, type PendingDesignNoteAttempt,
 } from "./domain/design-note-storage";
 import { replyUnconfirmed } from "./transport";
 import {
@@ -26,6 +26,7 @@ import { designChangeSubject, rememberProposalQuestion, type ProposalFeedbackSub
 import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import type { DesignNoteCloseLoss, DesignNoteContext, DesignNoteDraft, WorkspaceRequest } from "./workspace-route";
 import type { AgentsController } from "./workspace-agents-controller";
+import { createDesignUpdatesActions, type OpenDesignUpdates } from "./workspace-design-updates";
 import { canFocusCopyRecovery, writeClipboardText } from "./ui";
 
 export interface CompanionControllerHost {
@@ -70,9 +71,24 @@ export function createCompanionController(host: CompanionControllerHost) {
     designNote: null as DesignNoteDraft | null,
     sentProposalRequest: null as { subject: ProposalFeedbackSubject; updateID: string } | null,
     sendingDesignNote: false,
-    openDesignUpdates: null as { changeID: string; updateID?: string } | null,
+    sendingAttemptID: null as string | null,
+    // proposalRefreshNotice holds transient error or blocked-storage confirmation
+    // for the project-only one-click action while sharing the DesignNote send
+    // lock and pending-attempt store without clobbering any unrelated open note.
+    proposalRefreshNotice: null as {
+      readonly key: string;
+      readonly error: string | null;
+      readonly errorHint?: string;
+      readonly unbackedConfirm?: { readonly id: string; readonly words: "" };
+      readonly promptTick?: number;
+    } | null,
+    openDesignUpdates: null as OpenDesignUpdates | null,
     designUpdatePending: false,
+    designUpdateRefreshing: false,
+    designUpdateNeedsRefresh: false,
     designUpdateError: null as string | null,
+    designUpdateFocus: null as DesignUpdateFocusTarget | null,
+    settledDesignConflict: null as SettledDesignConflict | null,
     editablePath: null as { changeID: string; file: string; opener: HTMLButtonElement; path?: string; error?: string } | null,
     layoutSave: null as DrawnArrangement | null,
     // layoutRefusals explains the saves that failed, the newest first.
@@ -88,80 +104,19 @@ export function createCompanionController(host: CompanionControllerHost) {
   };
 
   const layouts = keepDiagramLayouts(host.draftScope);
+  const {
+    showDesignUpdates, toggleDesignUpdates, openDesignConflict, exitDesignConflict,
+    changeDesignUpdate, refreshDesignUpdates, reconcileDesignUpdates, resetDesignUpdates,
+  } = createDesignUpdatesActions(state, host);
   // refusedSaves counts the layout saves the server refused.
   let refusedSaves = 0;
-  // inMemoryPendingByKey retains every unconfirmed send this tab initiated
-  // until this tab receives a definitive server reply, explicit dismissal, or
-  // confirmed discard on close/switch. Live storage still determines current
-  // recoverability (`durable`); `storedOnce` records only whether a browser
-  // copy was ever written so never-saved tab retries can be dropped or settled
-  // cleanly without retiring unsaved IDs or failing on unreadable storage.
-  const inMemoryPendingByKey = new Map<string, { readonly id: string; readonly words: string; readonly storedOnce: boolean }[]>();
-  // retiredIDsByKey tracks settled IDs whose storage removal failed so they are
-  // never shown again or reused for a deliberate new send.
-  const retiredIDsByKey = new Map<string, Set<string>>();
+  const pendingStore = createPendingDesignNoteStore(host.draftScope);
   // noteOpenSeq, noteSendSeq, notePromptSeq, and noteSwitchSeq isolate open
   // sessions, sends, prompt-focus transitions, and pending switches monotonically.
   let noteOpenSeq = 0;
   let noteSendSeq = 0;
   let notePromptSeq = 0;
   let noteSwitchSeq = 0;
-
-  function inMemoryPendingFor(key: string): readonly { readonly id: string; readonly words: string; readonly storedOnce: boolean }[] {
-    return inMemoryPendingByKey.get(key) ?? [];
-  }
-
-  function rememberInMemoryAttempt(
-    key: string,
-    attempt: { readonly id: string; readonly words: string },
-    storedOnce: boolean,
-  ) {
-    const list = inMemoryPendingByKey.get(key) ?? [];
-    const existingIndex = list.findIndex((item) => item.id === attempt.id);
-    if (existingIndex === -1) {
-      inMemoryPendingByKey.set(key, [...list, { id: attempt.id, words: attempt.words, storedOnce }]);
-    } else if (storedOnce && !list[existingIndex].storedOnce) {
-      inMemoryPendingByKey.set(key, list.map((item, i) => i === existingIndex ? { ...item, storedOnce: true } : item));
-    }
-  }
-
-  // wasEverStored is used ONLY on definitive server settlement (`settleAttempt`)
-  // so never-saved tab copies never touch storage or pollute `retiredIDsByKey`.
-  function wasEverStored(key: string, id: string): boolean {
-    const entry = inMemoryPendingFor(key).find((item) => item.id === id);
-    return entry === undefined || entry.storedOnce;
-  }
-
-  function forgetInMemoryAttempt(key: string, id: string) {
-    const list = inMemoryPendingByKey.get(key);
-    if (list === undefined) return;
-    const next = list.filter((item) => item.id !== id);
-    if (next.length === 0) inMemoryPendingByKey.delete(key);
-    else inMemoryPendingByKey.set(key, next);
-  }
-
-  function retireAttemptID(key: string, id: string) {
-    let set = retiredIDsByKey.get(key);
-    if (set === undefined) {
-      set = new Set();
-      retiredIDsByKey.set(key, set);
-    }
-    set.add(id);
-  }
-
-  // liveUnstoredAttempts returns attempts this tab owns whose retry key is not
-  // currently present in browser storage, so reload/close protection reflects
-  // what can actually be restored right now.
-  function liveUnstoredAttempts(key: string): PendingDesignNoteAttempt[] {
-    const retired = retiredIDsByKey.get(key);
-    const unstored: PendingDesignNoteAttempt[] = [];
-    for (const item of inMemoryPendingFor(key)) {
-      if (!retired?.has(item.id) && !isPendingDesignNoteAttemptStored(host.draftScope, key, item.id)) {
-        unstored.push({ id: item.id, words: item.words, durable: false });
-      }
-    }
-    return unstored;
-  }
 
   function closeLossFor(note: DesignNoteDraft, unstored: readonly PendingDesignNoteAttempt[]): DesignNoteCloseLoss {
     return {
@@ -170,18 +125,16 @@ export function createCompanionController(host: CompanionControllerHost) {
     };
   }
 
+  function finishSend(sendSeq: number) {
+    if (sendSeq !== noteSendSeq) return;
+    state.sendingDesignNote = false;
+    state.sendingAttemptID = null;
+  }
+
   function pendingAttemptsFor(key: string, context: DesignNoteContext): PendingDesignNoteAttempt[] {
     if (!isIdempotentDesignNote(context)) return [];
-    const retired = retiredIDsByKey.get(key);
-    const durable = readPendingDesignNoteAttempts(host.draftScope, key, retired);
-    const seen = new Set(durable.map((item) => item.id));
-    const merged = [...durable];
-    for (const item of inMemoryPendingFor(key)) {
-      if (!seen.has(item.id) && !retired?.has(item.id)) {
-        merged.push({ id: item.id, words: item.words, durable: false });
-      }
-    }
-    return merged;
+    const attempts = pendingStore.pendingFor(key);
+    return state.sendingAttemptID === null ? attempts : attempts.filter((item) => item.id !== state.sendingAttemptID);
   }
 
   // clearLayoutSession forgets a save whose answer can no longer arrive. The
@@ -194,6 +147,8 @@ export function createCompanionController(host: CompanionControllerHost) {
 
   function resetSession(returnToUpdate?: { changeID: string; updateID: string }) {
     state.editablePath = null;
+    state.proposalRefreshNotice = null;
+    resetDesignUpdates();
     clearLayoutSession();
     state.trialCommit = undefined;
     state.trialLive = undefined;
@@ -318,7 +273,7 @@ export function createCompanionController(host: CompanionControllerHost) {
       return true;
     }
     if (current !== null) {
-      const loss = closeLossFor(current, liveUnstoredAttempts(current.key));
+      const loss = closeLossFor(current, pendingStore.liveUnstored(current.key));
       if (lossExceedsShown(loss)) {
         return setCloseGuard(current, { loss, pendingOpen: { key, changeID, subject, context, initialWords, destination: resolvedDestination } });
       }
@@ -358,14 +313,14 @@ export function createCompanionController(host: CompanionControllerHost) {
       host.render();
       return false;
     }
-    const unstored = liveUnstoredAttempts(note.key);
+    const unstored = pendingStore.liveUnstored(note.key);
     const loss = closeLossFor(note, unstored);
     if (action !== "confirm") {
       if (lossExceedsShown(loss)) return setCloseGuard(note, { loss });
     } else {
       if (lossExceedsShown(loss, note.closeGuard?.loss)) return setCloseGuard(note, { loss, pendingOpen: note.closeGuard?.pendingOpen });
       if (note.closeGuard?.pendingOpen !== undefined) return setCloseGuard(note, { ...note.closeGuard, resolvingSwitch: ++noteSwitchSeq }, false);
-      for (const attempt of unstored) forgetInMemoryAttempt(note.key, attempt.id);
+      for (const attempt of unstored) pendingStore.forget(note.key, attempt.id);
     }
     noteOpenSeq++;
     state.designNote = null;
@@ -380,11 +335,11 @@ export function createCompanionController(host: CompanionControllerHost) {
     const note = state.designNote;
     if (note === null || state.sendingDesignNote || note.key !== fromKey ||
       note.closeGuard?.resolvingSwitch !== resolvingSwitch || note.closeGuard.pendingOpen === undefined) return false;
-    const unstored = liveUnstoredAttempts(note.key);
+    const unstored = pendingStore.liveUnstored(note.key);
     const loss = closeLossFor(note, unstored);
     if (lossExceedsShown(loss, note.closeGuard.loss)) return setCloseGuard(note, { loss, pendingOpen: note.closeGuard.pendingOpen });
     const next = note.closeGuard.pendingOpen;
-    for (const attempt of unstored) forgetInMemoryAttempt(note.key, attempt.id);
+    for (const attempt of unstored) pendingStore.forget(note.key, attempt.id);
     noteOpenSeq++;
     state.designNote = null;
     const confirmedDestination = next.context.kind === "inspection" ? undefined : host.address();
@@ -397,7 +352,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     const note = state.designNote;
     if (note === null || state.sendingDesignNote || note.key !== fromKey ||
       note.closeGuard?.resolvingSwitch !== resolvingSwitch) return false;
-    const loss = closeLossFor(note, liveUnstoredAttempts(note.key));
+    const loss = closeLossFor(note, pendingStore.liveUnstored(note.key));
     const target = note.closeGuard.pendingOpen?.subject.trim();
     const stopReason = reason === undefined ? undefined
       : target ? `Couldn’t switch to “${target}”. ${reason}` : `Couldn’t switch. ${reason}`;
@@ -419,23 +374,20 @@ export function createCompanionController(host: CompanionControllerHost) {
   function dismissPendingDesignNoteAttempt(attempt: PendingDesignNoteAttempt) {
     const note = state.designNote;
     if (note === null || state.sendingDesignNote) return;
-    const deleteError = "Couldn’t delete the saved copy from browser storage.";
-    const savedCopyNotice = "Removed from this tab, but a saved copy is still in browser storage. Choose Delete saved copy to remove it for all tabs.";
-    if (attempt.durable && !removePendingDesignNoteAttempt(host.draftScope, note.key, attempt.id)) {
-      state.designNote = { ...note, error: deleteError, errorHint: undefined };
-      host.render();
-      return;
-    }
-    forgetInMemoryAttempt(note.key, attempt.id);
-    const pendingAttempts = pendingAttemptsFor(note.key, note.context);
-    const stillStored = !attempt.durable && pendingAttempts.some((item) => item.id === attempt.id && item.durable);
-    const clearNotice = note.error === deleteError || note.error === savedCopyNotice;
+    const outcome = pendingStore.dismiss(note.key, attempt);
+    const clearNotice = outcome.cleared && isPendingAttemptDismissNotice(note.error);
     state.designNote = {
-      ...note, pendingAttempts,
-      error: stillStored ? savedCopyNotice : clearNotice ? null : note.error,
-      errorHint: stillStored || clearNotice ? undefined : note.errorHint,
+      ...note, pendingAttempts: outcome.pendingAttempts,
+      error: outcome.error !== null ? outcome.error : clearNotice ? null : note.error,
+      errorHint: outcome.error !== null || clearNotice ? undefined : note.errorHint,
     };
     host.render();
+  }
+
+  // hasTabOnlyEmptyPendingRequest reports whether reloading this tab would lose
+  // a tab-only unconfirmed proposal-refresh retry identity that carries no text.
+  function hasTabOnlyEmptyPendingRequest(): boolean {
+    return pendingStore.allUnstored().some((item) => item.words === "");
   }
 
   // hasTabOnlyDesignNoteRisk reports whether reloading or closing this tab
@@ -444,10 +396,7 @@ export function createCompanionController(host: CompanionControllerHost) {
   function hasTabOnlyDesignNoteRisk(): boolean {
     const note = state.designNote;
     if (note !== null && !isDesignNoteDraftSaved(note.key, note.words, note.initialWords)) return true;
-    for (const key of inMemoryPendingByKey.keys()) {
-      if (liveUnstoredAttempts(key).length > 0) return true;
-    }
-    return false;
+    return pendingStore.allUnstored().length > 0;
   }
 
   // hasUnsentDesignNote reports whether native page-leave confirmation should
@@ -465,38 +414,50 @@ export function createCompanionController(host: CompanionControllerHost) {
     if (note !== null && !isDesignNoteDraftSaved(note.key, note.words, note.initialWords)) {
       parts.push(note.words);
     }
-    for (const key of inMemoryPendingByKey.keys()) {
-      for (const attempt of liveUnstoredAttempts(key)) {
-        if (attempt.words !== "" && !parts.includes(attempt.words)) parts.push(attempt.words);
-      }
+    for (const attempt of pendingStore.allUnstored()) {
+      if (attempt.words !== "" && !parts.includes(attempt.words)) parts.push(attempt.words);
     }
     return parts.join("\n\n");
   }
 
   // designNoteStorageChanged marks an open note conflicted when another tab
-  // edits or clears its plaintext draft, and refreshes live pending attempts.
+  // edits or clears its plaintext draft, refreshes live pending attempts, and
+  // re-renders proposal-refresh recovery notices on cross-tab refresh keys.
   function designNoteStorageChanged(changedKey: string | null) {
+    let shouldRender = false;
     const note = state.designNote;
-    if (note === null) return;
-    let next = note;
-    if (changedKey === null || changedKey === note.key) {
-      if (!isDesignNoteDraftSaved(note.key, note.words, note.initialWords) && note.saveProblem !== "changed") {
-        next = { ...next, saveProblem: "changed" };
+    if (note !== null) {
+      let next = note;
+      if (changedKey === null || changedKey === note.key) {
+        if (!isDesignNoteDraftSaved(note.key, note.words, note.initialWords) && note.saveProblem !== "changed") {
+          next = { ...next, saveProblem: "changed" };
+        }
+      }
+      if (isIdempotentDesignNote(note.context) &&
+        (changedKey === null || changedKey.startsWith(pendingAttemptPrefix(host.draftScope, note.key)))) {
+        const refreshed = pendingAttemptsFor(note.key, note.context);
+        const prev = note.pendingAttempts ?? [];
+        if (refreshed.length !== prev.length || refreshed.some((item, i) =>
+          item.id !== prev[i]?.id || item.words !== prev[i]?.words || item.durable !== prev[i]?.durable)) {
+          next = { ...next, pendingAttempts: refreshed };
+        }
+      }
+      if (next !== note) {
+        state.designNote = next;
+        shouldRender = true;
       }
     }
-    if (isIdempotentDesignNote(note.context) &&
-      (changedKey === null || changedKey.startsWith(pendingAttemptPrefix(host.draftScope, note.key)))) {
-      const refreshed = pendingAttemptsFor(note.key, note.context);
-      const prev = note.pendingAttempts ?? [];
-      if (refreshed.length !== prev.length || refreshed.some((item, i) =>
-        item.id !== prev[i]?.id || item.words !== prev[i]?.words || item.durable !== prev[i]?.durable)) {
-        next = { ...next, pendingAttempts: refreshed };
+    if (!shouldRender) {
+      if (changedKey === null || isProposalRefreshAddressKey(host.draftScope, changedKey)) {
+        shouldRender = true;
+      } else {
+        const pending = parsePendingAttemptKey(host.draftScope, changedKey);
+        if (pending !== null && isProposalRefreshAddressKey(host.draftScope, pending.addressKey)) {
+          shouldRender = true;
+        }
       }
     }
-    if (next !== note) {
-      state.designNote = next;
-      host.render();
-    }
+    if (shouldRender) host.render();
   }
 
   // sameInFlightNote matches only the same open editor session and words so a
@@ -508,6 +469,7 @@ export function createCompanionController(host: CompanionControllerHost) {
   async function sendDesignNote(options?: { attempt?: PendingDesignNoteAttempt; allowUnbacked?: boolean }): Promise<string | undefined> {
     const note = state.designNote;
     if (note === null || !canSubmitDesignNote({
+      operation: note.context.kind,
       words: options?.attempt?.words ?? note.words,
       saving: state.sendingDesignNote,
       available: host.canAct(),
@@ -516,10 +478,8 @@ export function createCompanionController(host: CompanionControllerHost) {
       allowUnbacked: options?.allowUnbacked,
     })) return undefined;
     const context = note.context;
-    if (context.kind === "correction") {
-      return sendIdempotentDesignNote(note, context, options);
-    }
-    if (context.kind === "proposal_feedback" && context.mode === "request") {
+    if (context.kind === "correction" || context.kind === "proposal_refresh" ||
+      (context.kind === "proposal_feedback" && context.mode === "request")) {
       return sendIdempotentDesignNote(note, context, options);
     }
     const openSeq = noteOpenSeq;
@@ -567,49 +527,28 @@ export function createCompanionController(host: CompanionControllerHost) {
   // definitive refusal, and never overwrites or dismisses newer edits.
   async function sendIdempotentDesignNote(
     note: DesignNoteDraft,
-    context: Extract<DesignNoteContext, { kind: "correction" }> | Extract<DesignNoteContext, { kind: "proposal_feedback"; mode: "request" }>,
+    context: Extract<DesignNoteContext, { kind: "correction" | "proposal_refresh" }> | Extract<DesignNoteContext, { kind: "proposal_feedback"; mode: "request" }>,
     options?: { attempt?: PendingDesignNoteAttempt; allowUnbacked?: boolean },
   ): Promise<string | undefined> {
     const proposalTarget = context.kind === "proposal_feedback" ? designChangeSubject(context.target) : undefined;
     if (context.kind === "proposal_feedback" && proposalTarget === undefined) return undefined;
 
-    let attempt: PendingDesignNoteAttempt;
-    let storedOnce: boolean;
-    if (options?.attempt !== undefined) {
-      attempt = options.attempt;
-      storedOnce = attempt.durable;
-    } else {
-      const targetWords = options?.allowUnbacked && note.unbackedConfirm !== undefined
-        ? note.unbackedConfirm.words : note.words;
-      const liveAttempts = pendingAttemptsFor(note.key, context);
-      const matching = liveAttempts.find((item) => item.words === targetWords);
-      if (matching !== undefined) {
-        attempt = matching;
-        storedOnce = matching.durable;
-      } else if (options?.allowUnbacked && note.unbackedConfirm !== undefined) {
-        const id = note.unbackedConfirm.id;
-        const durable = savePendingDesignNoteAttempt(host.draftScope, note.key, id, targetWords);
-        attempt = { id, words: targetWords, durable };
-        storedOnce = durable;
-      } else {
-        const id = crypto.randomUUID();
-        if (!savePendingDesignNoteAttempt(host.draftScope, note.key, id, targetWords)) {
-          state.designNote = {
-            ...note, pendingAttempts: liveAttempts, unbackedConfirm: { id, words: targetWords },
-            error: null, errorHint: undefined, closePromptTick: ++notePromptSeq,
-          };
-          host.render();
-          return undefined;
-        }
-        attempt = { id, words: targetWords, durable: true };
-        storedOnce = true;
-      }
+    const alreadyPending = pendingStore.pendingFor(note.key);
+    const reserved = pendingStore.reserve(note.key, note.words, options, note.unbackedConfirm);
+    if ("blocked" in reserved) {
+      state.designNote = {
+        ...note, pendingAttempts: reserved.liveAttempts, unbackedConfirm: reserved.blocked,
+        error: null, errorHint: undefined, closePromptTick: ++notePromptSeq,
+      };
+      host.render();
+      return undefined;
     }
-    rememberInMemoryAttempt(note.key, attempt, storedOnce);
+    const { attempt } = reserved;
 
     const openSeq = noteOpenSeq;
     const sendSeq = ++noteSendSeq;
     const retryingOtherText = attempt.words !== note.words;
+    state.sendingAttemptID = alreadyPending.some((item) => item.id === attempt.id) ? null : attempt.id;
     const sendingNote: DesignNoteDraft = {
       ...note, error: null, errorHint: undefined, closeGuard: undefined, unbackedConfirm: undefined,
       pendingAttempts: pendingAttemptsFor(note.key, context),
@@ -625,17 +564,34 @@ export function createCompanionController(host: CompanionControllerHost) {
         subject: briefCorrectionSubject(context.target), text: attempt.words,
         idempotency_key: attempt.id, replaces: context.replaces,
       });
-      if (sendSeq === noteSendSeq) state.sendingDesignNote = false;
       if (result.ok) {
-        const removed = settleAttempt(sendingNote.key, attempt);
+        finishSend(sendSeq);
+        const removed = pendingStore.settle(sendingNote.key, attempt);
         const legacyRetry = clearLegacyRetrySlot(sendingNote.legacyRetry);
         const outcome = describeBriefCorrectionReply(result.result.disposition, context.replaces !== undefined);
         applySettledOutcome(sendingNote, context, attempt, outcome, retryingOtherText, removed, legacyRetry, openSeq);
         host.announceStatus(retryingOtherText ? `Earlier correction: ${outcome.announcement}` : outcome.announcement);
         if (await host.refresh() && outcome.active) savedID = result.result.correction_id;
       } else {
+        finishSend(sendSeq);
         applyFailedOutcome(sendingNote, context, attempt, result, "saved corrections", openSeq);
         if (result.status === 409) await host.refresh();
+      }
+    } else if (context.kind === "proposal_refresh") {
+      const result = await host.request("request_proposal_refresh", {
+        change_id: sendingNote.changeID, request_revision: context.revision,
+        source: context.source, instructions: attempt.words, idempotency_key: attempt.id,
+      });
+      finishSend(sendSeq);
+      if (result.ok) {
+        const removed = pendingStore.settle(sendingNote.key, attempt);
+        const outcome = describeDesignUpdateReply(result.result);
+        applySettledOutcome(sendingNote, context, attempt, outcome, retryingOtherText, removed, undefined, openSeq);
+        host.announceStatus(retryingOtherText ? `Earlier request: ${outcome.announcement}` : outcome.announcement);
+        await host.refresh();
+      } else {
+        applyFailedOutcome(sendingNote, context, attempt, result, "History", openSeq);
+        if (result.status === 409 || result.status === 422) await host.refresh();
       }
     } else {
       const subject: ProposalFeedbackSubject = { changeID: note.changeID, revision: context.revision, target: context.target };
@@ -643,11 +599,11 @@ export function createCompanionController(host: CompanionControllerHost) {
         change_id: subject.changeID, request_revision: subject.revision,
         subject: proposalTarget!, text: attempt.words, idempotency_key: attempt.id,
       });
-      if (sendSeq === noteSendSeq) state.sendingDesignNote = false;
+      finishSend(sendSeq);
       if (result.ok) {
-        const removed = settleAttempt(sendingNote.key, attempt);
+        const removed = pendingStore.settle(sendingNote.key, attempt);
         const legacyRetry = clearLegacyRetrySlot(sendingNote.legacyRetry);
-        const outcome = describeChangeRequestReply(result.result.status);
+        const outcome = describeDesignUpdateReply(result.result);
         applySettledOutcome(sendingNote, context, attempt, outcome, retryingOtherText, removed, legacyRetry, openSeq);
         if (outcome.active) state.sentProposalRequest = { subject, updateID: result.result.update_id };
         host.announceStatus(retryingOtherText ? `Earlier request: ${outcome.announcement}` : outcome.announcement);
@@ -661,16 +617,76 @@ export function createCompanionController(host: CompanionControllerHost) {
     return savedID;
   }
 
-  // settleAttempt runs only on a known server outcome or definitive refusal.
-  // Never-saved tab retries finish in memory without touching storage or
-  // retiredIDsByKey; saved entries retire their ID only if storage removal fails.
-  function settleAttempt(key: string, attempt: PendingDesignNoteAttempt): boolean {
-    const everStored = wasEverStored(key, attempt.id);
-    forgetInMemoryAttempt(key, attempt.id);
-    if (!everStored) return true;
-    const removed = removePendingDesignNoteAttempt(host.draftScope, key, attempt.id);
-    if (!removed) retireAttemptID(key, attempt.id);
-    return removed;
+  // requestProposalRefresh routes the project-only one-click action through the
+  // same pending-request store, send lock, and DesignUpdate outcome mapper as
+  // editable proposal refreshes without disturbing an unrelated open DesignNote.
+  async function requestProposalRefresh(
+    changeID: string,
+    revision: string,
+    source: ProposalSource,
+    options?: { attempt?: PendingDesignNoteAttempt; allowUnbacked?: boolean },
+  ) {
+    if (state.sendingDesignNote || !host.canAct()) return;
+    const key = proposalRefreshDraftKey(host.draftScope, changeID, revision, source);
+    const currentNotice = state.proposalRefreshNotice?.key === key ? state.proposalRefreshNotice : null;
+    if (currentNotice?.unbackedConfirm !== undefined && !options?.allowUnbacked && options?.attempt === undefined) return;
+    const alreadyPending = pendingStore.pendingFor(key);
+    const reserved = pendingStore.reserve(key, "", options, currentNotice?.unbackedConfirm);
+    if ("blocked" in reserved) {
+      state.proposalRefreshNotice = {
+        key, error: null, unbackedConfirm: { id: reserved.blocked.id, words: "" }, promptTick: ++notePromptSeq,
+      };
+      host.render();
+      return;
+    }
+    const { attempt } = reserved;
+    const sendSeq = ++noteSendSeq;
+    state.proposalRefreshNotice = { key, error: null };
+    state.sendingAttemptID = alreadyPending.some((item) => item.id === attempt.id) ? null : attempt.id;
+    state.sendingDesignNote = true;
+    host.render();
+    const result = await host.request("request_proposal_refresh", {
+      change_id: changeID, request_revision: revision, source,
+      instructions: attempt.words, idempotency_key: attempt.id,
+    });
+    finishSend(sendSeq);
+    if (result.ok) {
+      pendingStore.settle(key, attempt);
+      const outcome = describeDesignUpdateReply(result.result);
+      state.proposalRefreshNotice = outcome.inlineError === null
+        ? null : { key, error: outcome.inlineError, errorHint: outcome.errorHint };
+      host.announceStatus(outcome.announcement);
+      await host.refresh();
+    } else {
+      const unconfirmed = replyUnconfirmed(result);
+      if (!unconfirmed) pendingStore.settle(key, attempt);
+      const unstored = !isPendingDesignNoteAttemptStored(host.draftScope, key, attempt.id);
+      const errorHint = unconfirmed && unstored
+        ? "Keep this tab open to retry without creating a duplicate, or check History before sending from another tab."
+        : undefined;
+      state.proposalRefreshNotice = result.kind === "session" ? null : { key, error: result.message, errorHint };
+      if (result.status === 409 || result.status === 422) await host.refresh();
+    }
+    host.render();
+  }
+
+  function pendingProposalRefreshAttempts(changeID: string, revision: string, source: ProposalSource): PendingDesignNoteAttempt[] {
+    const attempts = pendingStore.pendingFor(proposalRefreshDraftKey(host.draftScope, changeID, revision, source));
+    return state.sendingAttemptID === null ? attempts : attempts.filter((item) => item.id !== state.sendingAttemptID);
+  }
+
+  function dismissProposalRefreshAttempt(changeID: string, revision: string, source: ProposalSource, attempt: PendingDesignNoteAttempt) {
+    if (state.sendingDesignNote) return;
+    const key = proposalRefreshDraftKey(host.draftScope, changeID, revision, source);
+    const outcome = pendingStore.dismiss(key, attempt);
+    state.proposalRefreshNotice = outcome.error === null ? null : { key, error: outcome.error };
+    host.render();
+  }
+
+  function cancelUnbackedProposalRefresh() {
+    if (state.proposalRefreshNotice?.unbackedConfirm === undefined) return;
+    state.proposalRefreshNotice = null;
+    host.render();
   }
 
   function applySettledOutcome(
@@ -737,7 +753,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     openSeq: number,
   ) {
     const unconfirmed = replyUnconfirmed(result);
-    if (!unconfirmed) settleAttempt(sendingNote.key, attempt);
+    if (!unconfirmed) pendingStore.settle(sendingNote.key, attempt);
     const remaining = pendingAttemptsFor(sendingNote.key, context);
     const current = state.designNote;
     if (current === null || !sameInFlightNote(current, sendingNote, openSeq)) {
@@ -751,41 +767,6 @@ export function createCompanionController(host: CompanionControllerHost) {
       ? `Keep this tab open to retry without creating a duplicate, or check ${whereToCheck} before sending from another tab.`
       : undefined;
     state.designNote = { ...current, pendingAttempts: remaining, error: result.message, errorHint };
-  }
-
-  function showDesignUpdates(changeID: string, updateID?: string) {
-    state.openDesignUpdates = { changeID, updateID };
-    state.designUpdateError = null;
-    host.render();
-  }
-
-  // toggleDesignUpdates opens the history pane, or closes it when the
-  // same change's pane is already open from the History button.
-  function toggleDesignUpdates(changeID: string) {
-    state.openDesignUpdates = state.openDesignUpdates?.changeID === changeID ? null : { changeID };
-    state.designUpdateError = null;
-    host.render();
-  }
-
-  async function changeDesignUpdate<K extends "cancel_design_update" | "resolve_design_update" | "undo_design_update" | "restore_design_revision">(
-    operation: K,
-    payload: Operations[K]["request"],
-    retryKey?: string,
-  ) {
-    if (state.designUpdatePending || !host.canAct()) return;
-    state.designUpdatePending = true;
-    state.designUpdateError = null;
-    host.render();
-    const outcome = await host.request(operation, payload);
-    state.designUpdatePending = false;
-    if (outcome.ok) {
-      if (retryKey !== undefined) saveStoredValue(retryKey, null);
-      await host.refresh();
-    } else {
-      if (operation === "cancel_design_update" && outcome.status === 409) await host.refresh();
-      state.designUpdateError = outcome.message;
-    }
-    host.render();
   }
 
   function requestDesignAction(changeID: string, revision: string, action: "undo" | "restore", target: string) {
@@ -972,12 +953,14 @@ export function createCompanionController(host: CompanionControllerHost) {
   }
 
   return {
-    state, resetSession, clearLayoutSession,
+    state, resetSession, clearLayoutSession, refresh: host.refresh,
     trialDraftFor, setTrialDraft, refreshLiveTrial, updateLiveTrial,
     openDesignNote, draftDesignNote, closeDesignNote, commitDesignNoteSwitch, stopDesignNoteSwitch,
     cancelUnbackedSend, dismissPendingDesignNoteAttempt,
-    hasUnsentDesignNote, designNoteTextAtRisk, designNoteStorageChanged, sendDesignNote,
-    showDesignUpdates, toggleDesignUpdates, changeDesignUpdate,
+    requestProposalRefresh, pendingProposalRefreshAttempts, dismissProposalRefreshAttempt, cancelUnbackedProposalRefresh,
+    hasUnsentDesignNote, hasTabOnlyEmptyPendingRequest, designNoteTextAtRisk, designNoteStorageChanged, sendDesignNote,
+    showDesignUpdates, toggleDesignUpdates, openDesignConflict, exitDesignConflict,
+    changeDesignUpdate, refreshDesignUpdates, reconcileDesignUpdates,
     requestDesignAction, copyEditablePath,
     diagramLayoutStorageChanged, followCommit, hasTabOnlyDiagramDraft: layouts.hasTabOnly, diagramLayoutEditor,
     openSupport, readSupport,

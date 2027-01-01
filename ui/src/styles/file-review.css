@@ -137,3 +137,46 @@
 .file-review-version {
   min-inline-size: 0;
 }
+
+/* Selectable file rows keep steady height and separate the active file tint
+   and accent bar from the keyboard focus outline. */
+.file-review-rows[data-selectable="true"] {
+  gap: 2px;
+}
+
+.file-review-rows[data-selectable="true"] .file-review-row {
+  border-block-end: 0;
+  border-radius: var(--r-sm);
+}
+
+.file-review-rows[data-selectable="true"] .file-review-folder {
+  padding: 4px 10px 2px 12px;
+}
+
+.file-review-rows[data-selectable="true"] .file-review-row > .ui-link-button {
+  min-block-size: 36px;
+  padding: 6px 10px 6px 12px;
+  border-radius: var(--r-sm);
+}
+
+.file-review-rows[data-selectable="true"] .file-review-row[data-selected="true"] > .ui-link-button {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.file-review-rows[data-selectable="true"] .file-review-row[data-selected="true"] .file-review-name {
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.file-review-rows[data-selectable="true"] .file-review-row > .ui-link-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+@media (max-width: 600px) {
+  .file-review-rows[data-selectable="true"] .file-review-row > .ui-link-button {
+    min-block-size: 44px;
+  }
+}

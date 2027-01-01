@@ -91,6 +91,8 @@ func NewMCPExecutor(caller mcpruntime.Caller) runtime.ToolCallExecutor {
 			return runtime.ExecuteMCPTool(ctx, caller, call, "propose_change", genhighbay.SpecProposeChange())
 		case genhighbay.ProposeServiceStartup:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "propose_service_startup", genhighbay.SpecProposeServiceStartup())
+		case genhighbay.ReadAssignedOverlapInput:
+			return runtime.ExecuteMCPTool(ctx, caller, call, "read_assigned_overlap_input", genhighbay.SpecReadAssignedOverlapInput())
 		case genhighbay.ReadCheckOutput:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "read_check_output", genhighbay.SpecReadCheckOutput())
 		case genhighbay.ReadDesignDetail:

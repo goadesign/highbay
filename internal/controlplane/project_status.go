@@ -325,6 +325,8 @@ func (c *ControlPlane) projectStatusCardAttention(
 		return "Review the proposed changes."
 	case request.architectureChoice != "":
 		return request.architectureChoice
+	case request.reviewDependencies:
+		return "Review the proposal’s dependency comparison."
 	case request.agreementState != "ready":
 		return ""
 	case record.agreedRevision() == "":

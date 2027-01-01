@@ -3,6 +3,7 @@ package controlplane
 
 import (
 	"errors"
+	"io/fs"
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -18,10 +19,29 @@ func validateSavedDesignUpdates(file cardFile) error {
 			return errors.New("a historical design does not identify its saved change and revision")
 		}
 	}
+	retries := make(map[string]bool, len(file.DesignUpdates))
 	for _, update := range file.DesignUpdates {
 		if update.Item.UpdateID == "" || update.RetryKey == "" || update.Item.Base == nil ||
 			update.Item.Base.From.Validate() != nil || update.Item.Input.Validate() != nil || update.Item.Status.Validate() != nil {
 			return errors.New("a saved Design update has an invalid identity, input or state")
+		}
+		if overlap := update.ApprovedOverlap; overlap != nil && !validOverlapReview(overlap) {
+			return errors.New("a saved Design update has an invalid overlap approval")
+		}
+		if waiting, ok := update.Item.Status.AsNeedsAttention(); ok {
+			if overlap, ok := waiting.Attention.AsConflict(); ok && !validOverlapReview(overlap) {
+				return errors.New("a saved Design update has an invalid overlap review")
+			}
+		}
+		if retries[update.RetryKey] {
+			return errors.New("saved Design updates reuse a retry key")
+		}
+		retries[update.RetryKey] = true
+		for _, key := range update.RetryAliases {
+			if update.Item.Input.Kind() != genhighbay.DesignUpdateEditKindProjectRefresh || key == "" || len(key) > 128 || retries[key] {
+				return errors.New("a saved proposal refresh has an invalid repeated submission")
+			}
+			retries[key] = true
 		}
 		if update.Item.Input.Kind() == genhighbay.DesignUpdateEditKindAnswer && update.Item.Base.From.Kind() != genhighbay.DesignTextSourceKindRevision {
 			return errors.New("a saved answer does not name the revision the person read")
@@ -35,6 +55,13 @@ func validateSavedDesignUpdates(file cardFile) error {
 				request.Subject == nil || request.Subject.Target.Validate() != nil ||
 				strings.TrimSpace(request.SubjectTitle) == "" || strings.TrimSpace(request.Text) == "" {
 				return errors.New("a saved change request does not identify the proposal, subject, or requested change")
+			}
+		}
+		if refresh, ok := update.Item.Input.AsProjectRefresh(); ok {
+			base, byRevision := update.Item.Base.From.AsRevision()
+			if !byRevision || !cardFileDigestPattern.MatchString(base.RequestRevision) ||
+				validateProposalSource(file.Card.ChangeID, refresh.Source) != nil {
+				return errors.New("a saved proposal refresh does not identify the proposal and selected source")
 			}
 		}
 		if answer := update.Item.Reply; answer != nil && answer.SeenRevision == "" {
@@ -69,4 +96,31 @@ func validateSavedDesignUpdates(file cardFile) error {
 		}
 	}
 	return nil
+}
+
+// validOverlapReview checks the exact revision and sorted, unique paths in
+// the stored review before any caller can use it to select a Git file.
+func validOverlapReview(review *genhighbay.DesignOverlapReview) bool {
+	if !cardFileDigestPattern.MatchString(review.RequestRevision) || len(review.Files) == 0 {
+		return false
+	}
+	last := ""
+	for _, file := range review.Files {
+		if file == nil || file.Path <= last || file.Path == "." || !fs.ValidPath(file.Path) || len(file.Sources) == 0 {
+			return false
+		}
+		switch file.StartingResult {
+		case "file", "empty_file", "replaced_file", "restored_file", "restored_empty_file", "deleted":
+		default:
+			return false
+		}
+		for i, source := range file.Sources {
+			before, after := overlapSourceVersions(i)
+			if source == nil || source.Name == "" || source.Before != before || source.After != after {
+				return false
+			}
+		}
+		last = file.Path
+	}
+	return true
 }

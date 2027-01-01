@@ -74,6 +74,15 @@ type studioBaseline struct {
 	// repairsArchitecture allows the authorized drawing repair to reuse its
 	// unchanged finished Flow. A normal agreement still needs a change.
 	repairsArchitecture bool
+	// refreshPreservesRequest identifies a proposal on newly selected project
+	// source that keeps the Agreement's request and commitments.
+	refreshPreservesRequest bool
+	// refreshesProjectSource allows Flow reuse after the comparison also
+	// verifies that the authored inputs and evaluated behavior are unchanged.
+	refreshesProjectSource bool
+	// changesFrom retains the prior Agreement for Studio and waived reviews
+	// when the committed project supplies the Agreement coverage comparison.
+	changesFrom *studioBaseline
 	// repairBlocker names the evidence a separate repair must fix.
 	repairBlocker *genhighbay.StudioAgreementBlocker
 }
@@ -369,7 +378,8 @@ func computeAgreementFromWorkflow(
 		}
 
 		// 7. Finished Flow / Day-2 service Example requirement.
-		if err := checkStudioFlowEvidence(baseline.workflow, workflow, serviceChanges, baseline.repairsArchitecture); err != nil {
+		canReuseFinishedFlow := baseline.repairsArchitecture || baseline.refreshesProjectSource
+		if err := checkStudioFlowEvidence(baseline.workflow, workflow, serviceChanges, canReuseFinishedFlow); err != nil {
 			blockers = append(blockers, &genhighbay.StudioAgreementBlocker{
 				Kind:    "missing_flow_or_example",
 				Message: err.Error(),
@@ -464,9 +474,11 @@ func uniqueUnfinishedFlowKeys(flows []*genhighbay.StudioFlow) map[string]bool {
 }
 
 // checkStudioFlowEvidence requires a finished Flow and evidence for each
-// affected service. An unchanged contract may reuse a finished Flow that
-// exercises the service for a specification or import repair.
-func checkStudioFlowEvidence(before, after *evaluationWorkflow, serviceChanges []designeval.ServiceChange, repairsArchitecture bool) error {
+// affected service. A verified repair or project source refresh can reuse
+// existing evidence. A changed service still needs its own coverage.
+func checkStudioFlowEvidence(
+	before, after *evaluationWorkflow, serviceChanges []designeval.ServiceChange, canReuseFinishedFlow bool,
+) error {
 	if len(after.ServiceFlows) == 0 {
 		return fmt.Errorf("at least one Goa service contract must be declared before confirming Agreement")
 	}
@@ -491,7 +503,7 @@ func checkStudioFlowEvidence(before, after *evaluationWorkflow, serviceChanges [
 	}
 
 	if len(serviceChanges) == 0 {
-		if repairsArchitecture {
+		if canReuseFinishedFlow {
 			return nil
 		}
 		for key, afterFlow := range completeAfter {
@@ -788,17 +800,24 @@ func (c *ControlPlane) studioAgreementBaseline(
 	return c.studioComparisonBaseline(ctx, record, base, adopting)
 }
 
-// agreementServiceChanges combines migration repairs with authored changes.
-// The comparison follows the baseline state: evaluated services
-// are diffed contract by contract whatever their Flow state, saved authored
-// sources are attributed file by file, and a new project needs no diff
-// (every proposed service is affected).
+// agreementServiceChanges compares authored and evaluated inputs, then adds
+// authorized migration repairs. It also checks whether a project refresh can
+// reuse the existing Agreement's finished Flow from the same changed files.
 func (c *ControlPlane) agreementServiceChanges(
-	ctx context.Context, baseline studioBaseline, proposal storedRevision, workflow *evaluationWorkflow,
+	ctx context.Context, baseline *studioBaseline, proposal storedRevision, workflow *evaluationWorkflow,
 ) ([]designeval.ServiceChange, error) {
-	changes, err := c.authoredAgreementServiceChanges(ctx, baseline, proposal, workflow)
-	if err != nil || workflow == nil || baseline.state != baselineEvaluated || !baseline.migrationAtStartingCommit {
+	changes, authoredChanged, err := c.authoredAgreementServiceChanges(ctx, *baseline, proposal, workflow)
+	if err != nil || workflow == nil || baseline.state != baselineEvaluated {
 		return changes, err
+	}
+	if baseline.refreshPreservesRequest && len(changes) == 0 && !authoredChanged {
+		baseline.refreshesProjectSource, err = c.cards.sameRefreshedAgreementDesign(*baseline, proposal)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if !baseline.migrationAtStartingCommit {
+		return changes, nil
 	}
 	allowed, err := baseline.migration.permitsAgreementRepairs(ctx)
 	if err != nil || !allowed {
@@ -816,22 +835,26 @@ func (c *ControlPlane) agreementServiceChanges(
 	return changes, nil
 }
 
-// authoredAgreementServiceChanges compares the saved design inputs. It needs
-// no live checkout authority because it grants no work for import repairs.
+// authoredAgreementServiceChanges compares the saved inputs without reading the
+// live checkout. It reports changed authored files, including Suite scenarios
+// that do not themselves assign work to a service.
 func (c *ControlPlane) authoredAgreementServiceChanges(
 	ctx context.Context, baseline studioBaseline, proposal storedRevision, workflow *evaluationWorkflow,
-) ([]designeval.ServiceChange, error) {
+) ([]designeval.ServiceChange, bool, error) {
 	if workflow == nil || baseline.state == baselineNone {
-		return nil, nil
+		return nil, false, nil
 	}
-	paths, err := c.cards.changedDesignPaths(ctx, baseline.designCommit, proposal.designCommit)
+	paths, err := c.cards.changedDesignCommitPaths(ctx, baseline.designCommit, proposal.designCommit)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
+	paths = slices.DeleteFunc(paths, isModuleManifest)
+	authoredChanged := len(paths) > 0
+	paths = slices.DeleteFunc(paths, isDraftSuitePath)
 	if baseline.state == baselineAuthored {
-		return designeval.AuthoredServiceChanges(workflow.Services.Keys(), paths), nil
+		return designeval.AuthoredServiceChanges(workflow.Services.Keys(), paths), authoredChanged, nil
 	}
-	return designeval.CompareServiceInputs(baseline.workflow.Services, workflow.Services, paths), nil
+	return designeval.CompareServiceInputs(baseline.workflow.Services, workflow.Services, paths), authoredChanged, nil
 }
 
 // evaluateProjectCommitBaseline evaluates the committed 4-layer system design

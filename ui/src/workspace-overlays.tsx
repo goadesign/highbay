@@ -490,9 +490,18 @@ export function WorkspaceOverlays({
           shownReceipt={shownReceipt?.kind === "update" ? shownReceipt.updateID : undefined}
           open={openedUpdates !== null || addressedUpdate !== undefined}
           selected={selectedUpdate}
+          conflictView={openedUpdates?.conflict}
+          onOpenConflict={(updateID) => companion.openDesignConflict(card.change_id, updateID)}
+          onExitConflict={() => companion.exitDesignConflict(card.change_id)}
+          returnTo={openedUpdates?.returnTo}
+          returnFocusTo={openedUpdates?.opener}
           availability={actionAvailability}
           pending={companionState.designUpdatePending}
+          refreshing={companionState.designUpdateRefreshing}
+          needsRefresh={companionState.designUpdateNeedsRefresh}
           error={companionState.designUpdateError}
+          focusRequest={companionState.designUpdateFocus}
+          settledConflict={companionState.settledDesignConflict}
           onClose={() => {
             companionState.openDesignUpdates = null;
             if (addressedDocument?.design?.kind === "document" && addressedUpdate !== undefined) {
@@ -514,12 +523,14 @@ export function WorkspaceOverlays({
           }}
           address={address}
           onForceClose={() => { companionState.openDesignUpdates = null; onRender(); }}
+          request={request}
+          onRefresh={companion.refreshDesignUpdates}
           onCancel={(updateID) => void companion.changeDesignUpdate("cancel_design_update", {
             change_id: card.change_id, update_id: updateID,
           })}
-          onResolve={(updateID, resolution) => void companion.changeDesignUpdate("resolve_design_update", {
-            change_id: card.change_id, update_id: updateID, resolution,
-          })}
+          onResolve={(updateID, requestRevision, resolution, conflictKind) => void companion.changeDesignUpdate("resolve_design_update", {
+            change_id: card.change_id, update_id: updateID, request_revision: requestRevision, resolution,
+          }, undefined, conflictKind)}
           onUndo={(id) => companion.requestDesignAction(card.change_id, latestRevision, "undo", id)}
           onRestore={(revision) => companion.requestDesignAction(card.change_id, latestRevision, "restore", revision)}
         />

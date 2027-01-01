@@ -91,6 +91,9 @@ export interface DetailPaneProps {
   bodyRef?: React.Ref<HTMLDivElement>;
   sourcePositionKey?: string;
   readingHeader?: { action?: React.ReactNode };
+  // footer pins compact decision actions below the scrolling body so
+  // review choices stay discoverable without competing with long diffs.
+  footer?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -100,7 +103,7 @@ export interface DetailPaneProps {
 // from the rail's left edge to the window's right edge and bottom.
 export function DetailPane({
   place, title, returnTo, sub, onExpand, onCollapse, onClose, returnFocusTo, fallbackFocusTo, fallbackFocusSelectors, back,
-  headingRef: hostHeading, bodyRef, sourcePositionKey, readingHeader, children,
+  headingRef: hostHeading, bodyRef, sourcePositionKey, readingHeader, footer, children,
 }: DetailPaneProps) {
   const asideRef = useRef<HTMLElement | null>(null);
   const ownHeading = useRef<HTMLHeadingElement | null>(null);
@@ -152,6 +155,13 @@ export function DetailPane({
     };
     // Changes to the same reader are recorded below.
   }, []);
+  useLayoutEffect(() => {
+    const opener = returnFocusTo instanceof HTMLElement ? returnFocusTo : returnFocusTo?.current;
+    if (opener != null) {
+      openerRef.current = opener;
+      stageRef.current = opener.closest<HTMLElement>("main") ?? null;
+    }
+  }, [returnFocusTo]);
   useLayoutEffect(() => {
     if (slotRef.current !== null) updateDetailSlot(slotRef.current, title, sharesRightSlot);
   }, [title, sharesRightSlot]);
@@ -329,6 +339,7 @@ export function DetailPane({
         )}
       </header>
       <div className="dp-body" ref={bodyRef}>{children}</div>
+      {footer === undefined ? null : <footer className="dp-foot">{footer}</footer>}
     </aside>
   );
 }

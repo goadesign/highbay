@@ -3,10 +3,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { writeClipboardText } from "./clipboard-recovery";
 import { ProjectChannelAudience } from "./project-channel-audience";
+import { shortCommit } from "../domain/adoption";
 import { earlierCorrectionFilter, earlierCorrectionKeys, type CorrectionVersion } from "../domain/corrections";
 import { canSubmitDesignNote, designNoteAtRiskTexts, designNoteDeciding, designNoteGuardWords } from "../domain/design-note";
 import {
-  parsePendingAttemptKey, readDesignNoteWords, removePendingAttemptKeyIfUnchanged, type PendingDesignNoteAttempt,
+  readEarlierDraftEntry, removePendingAttemptKeyIfUnchanged, type EarlierDraftEntry, type PendingDesignNoteAttempt,
 } from "../domain/design-note-storage";
 import { workspaceURL, type WorkspaceAddress } from "../domain/journey";
 import type { DecisionSubmission } from "../types";
@@ -271,7 +272,7 @@ export interface RowRequestProps {
   editorKey?: string;
   words: string;
   help?: string;
-  intent?: "ask" | "request" | "correction" | "replacement";
+  intent?: "ask" | "request" | "correction" | "replacement" | "proposal_refresh";
   // saving is the person's own send while its reply is outstanding.
   saving: boolean;
   // availability says whether the words can be sent now; a reconnect keeps
@@ -297,6 +298,7 @@ export interface RowRequestProps {
   onDismissAttempt?: (attempt: PendingDesignNoteAttempt) => void;
   onSendUnbacked?: () => void;
   onCancelUnbacked?: () => void;
+  onOpenHistory?: (opener?: HTMLElement) => void;
 }
 
 // DesignNoteCloseGuard shows every at-risk text not already visible above it
@@ -394,7 +396,7 @@ export function DesignNoteCloseGuard({
 
 // UnbackedSendGuard lets the person cancel (safe default) or Send anyway when
 // browser storage refused to save the submission locally before sending.
-function UnbackedSendGuard({
+export function UnbackedSendGuard({
   availability, busy, isCorrection, formRef, focusKey, onCancel, onSendAnyway,
 }: {
   availability: ActionAvailability;
@@ -428,21 +430,30 @@ function UnbackedSendGuard({
 // including unconfirmed sends—available to copy, and lets the person delete
 // obsolete saved copies explicitly without automatic pruning or replay.
 export function EarlierCorrectionDrafts({
-  scope, changeID, current, retiredReplaces,
+  scope, changeID, current, retiredReplaces, refreshDraft, onOpenHistory,
 }: {
   scope: string;
   changeID: string;
   current?: CorrectionVersion;
   retiredReplaces?: readonly string[];
+  refreshDraft?: string;
+  onOpenHistory?: (opener?: HTMLElement) => void;
 }) {
   const id = useId();
   const retiredKey = retiredReplaces === undefined || retiredReplaces.length === 0 ? "" : retiredReplaces.join("\0");
   const matches = useMemo(
-    () => earlierCorrectionFilter(scope, changeID, current, retiredKey === "" ? undefined : new Set(retiredKey.split("\0"))),
-    [scope, changeID, current?.kind, current?.revision, retiredKey],
+    () => earlierCorrectionFilter(
+      scope, changeID, current, retiredKey === "" ? undefined : new Set(retiredKey.split("\0")), refreshDraft,
+    ),
+    [scope, changeID, current?.kind, current?.revision, retiredKey, refreshDraft],
   );
   const [available, setAvailable] = useState(false);
-  const [reading, setReading] = useState<{ options: SelectOption[]; key: string; words: string | null; copyStatus?: string }>();
+  const [reading, setReading] = useState<{
+    options: SelectOption[];
+    key: string;
+    entry: EarlierDraftEntry | null;
+    copyStatus?: string;
+  }>();
 
   useEffect(() => {
     const refresh = () => setAvailable(!earlierCorrectionKeys(matches).next().done);
@@ -454,39 +465,33 @@ export function EarlierCorrectionDrafts({
     return () => window.removeEventListener("storage", onStorage);
   }, [matches]);
 
-  function collectOptions(): SelectOption[] {
-    const options: SelectOption[] = [];
+  function collectEntries(): EarlierDraftEntry[] {
+    const entries: EarlierDraftEntry[] = [];
     for (const key of earlierCorrectionKeys(matches)) {
-      const words = readDesignNoteWords(key);
-      if (words === null || words === "") continue;
-      const line = words.trim().split(/\r?\n/, 1)[0];
-      const shortMatch = line.match(/^.{1,52}(?=\s|$)/u)?.[0];
-      const excerpt = line === "" ? "" : shortMatch === undefined ? line.slice(0, 52).trimEnd() + "…"
-        : shortMatch === line ? line : shortMatch.trimEnd() + "…";
-      const pending = parsePendingAttemptKey(scope, key);
-      const isDiscover = pending !== null && pending.addressKey.includes(':["discover",');
-      const fallback = pending === null ? `Draft ${options.length + 1}`
-        : isDiscover ? `Correction ${options.length + 1}` : `Request ${options.length + 1}`;
-      const kind = pending === null ? "Earlier draft" : isDiscover ? "Earlier correction" : "Earlier request";
-      options.push({ value: key, label: excerpt === "" ? fallback : excerpt, detail: kind });
+      const entry = readEarlierDraftEntry(scope, key, entries.length);
+      if (entry !== null) entries.push(entry);
     }
-    return options;
+    return entries;
+  }
+
+  function toOptions(entries: readonly EarlierDraftEntry[]): SelectOption[] {
+    return entries.map((entry) => ({ value: entry.key, label: entry.label, detail: entry.detail }));
   }
 
   function openDrafts() {
-    const options = collectOptions();
-    const first = options[0];
+    const entries = collectEntries();
+    const first = entries[0];
     if (first === undefined) setAvailable(false);
-    else setReading({ options, key: first.value, words: readDesignNoteWords(first.value) });
+    else setReading({ options: toOptions(entries), key: first.key, entry: first });
   }
 
   // Keep the clipboard result with the selection that started the copy, even
   // when permission is decided after the person chooses another draft.
   async function copyDraft() {
-    if (reading === undefined || reading.words === null) return;
+    if (reading === undefined || reading.entry === null || reading.entry.emptyProposalRefresh) return;
     let copyStatus = "Draft copied.";
     try {
-      await navigator.clipboard.writeText(reading.words);
+      await navigator.clipboard.writeText(reading.entry.words);
     } catch {
       copyStatus = "Clipboard unavailable. Select and copy the draft text.";
     }
@@ -494,23 +499,24 @@ export function EarlierCorrectionDrafts({
   }
 
   function dismissPending() {
-    if (reading === undefined || reading.words === null) return;
-    if (!removePendingAttemptKeyIfUnchanged(reading.key, reading.words)) {
+    if (reading === undefined || reading.entry === null) return;
+    if (!removePendingAttemptKeyIfUnchanged(reading.entry.key, reading.entry.words)) {
       setReading((selected) => selected === reading ? { ...reading, copyStatus: "Couldn’t remove this entry in browser storage." } : selected);
       return;
     }
-    const remaining = collectOptions();
+    const remaining = collectEntries();
     const next = remaining[0];
     if (next === undefined) {
       setAvailable(false);
       setReading(undefined);
     } else {
-      setReading({ options: remaining, key: next.value, words: readDesignNoteWords(next.value) });
+      setReading({ options: toOptions(remaining), key: next.key, entry: next });
     }
   }
 
-  const pendingEntry = reading === undefined ? null : parsePendingAttemptKey(scope, reading.key);
-  const isDiscoverPending = pendingEntry !== null && pendingEntry.addressKey.includes(':["discover",');
+  const currentEntry = reading?.entry ?? null;
+  const pendingEntry = currentEntry?.pending ?? null;
+  const isDiscoverPending = currentEntry?.isDiscover === true;
 
   if (!available && reading === undefined) return null;
   return (
@@ -519,28 +525,50 @@ export function EarlierCorrectionDrafts({
         <Button variant="secondary" aria-haspopup="dialog" onClick={openDrafts}>Earlier correction drafts</Button>
       </div>
       <ModalDialog id={id} open={reading !== undefined} title="Earlier correction drafts" onClose={() => setReading(undefined)}
-        footer={reading === undefined || reading.words === null ? undefined : (
+        footer={reading === undefined || currentEntry === null ? undefined : (
           <>
             <span className="highbay-muted" role="status">{reading.copyStatus ?? ""}</span>
             {pendingEntry === null ? null : (
               <Button variant="ghost" onClick={dismissPending}>Delete saved copy</Button>
             )}
-            <Button variant="primary" aria-label="Copy draft" onClick={() => void copyDraft()}>Copy</Button>
+            {currentEntry.emptyProposalRefresh ? null : (
+              <Button variant="primary" aria-label="Copy draft" onClick={() => void copyDraft()}>Copy</Button>
+            )}
           </>
         )}>
         {reading === undefined ? null : (
           <div className="earlier-drafts-body">
             {reading.options.length < 2 ? null : <Select aria-label="Earlier correction draft" value={reading.key}
-              options={reading.options} onValueChange={(key) => setReading({ options: reading.options, key, words: readDesignNoteWords(key) })} />}
+              options={reading.options} onValueChange={(key) => setReading({
+                options: reading.options, key, entry: readEarlierDraftEntry(scope, key, 0),
+              })} />}
             {pendingEntry === null ? null : (
-              <p className="overview-status">
-                Check {isDiscoverPending ? "saved corrections" : "History"} first. Another tab may still be sending this{" "}
-                {isDiscoverPending ? "correction" : "request"}. Deleting a saved copy only removes it from this browser.
-              </p>
+              <>
+                <div className="row-request-pending-head">
+                  <p className="row-request-label">Unconfirmed {isDiscoverPending ? "correction" : "request"}</p>
+                  {isDiscoverPending || onOpenHistory === undefined ? null : (
+                    <LinkButton variant="text" onClick={() => { setReading(undefined); onOpenHistory(); }}>
+                      Open History
+                    </LinkButton>
+                  )}
+                </div>
+                <p className="overview-status">
+                  Check {isDiscoverPending ? "saved corrections" : "History"} first. Deleting removes only this browser copy and won’t cancel a{" "}
+                  {isDiscoverPending ? "correction" : "request"} already received.
+                </p>
+              </>
             )}
-            {reading.words === null ? <p className="overview-status">This draft is no longer available.</p> : (
-              <blockquote className="unsent-answer-quote unsent-answer-words">{reading.words}</blockquote>
-            )}
+            {currentEntry === null ? <p className="overview-status">This draft is no longer available.</p>
+              : currentEntry.emptyProposalRefresh ? (
+                <p className="row-request-pending-empty">
+                  Request to update proposal for commit{" "}
+                  {currentEntry.refreshCommit === undefined ? "the earlier source"
+                    : <code title={currentEntry.refreshCommit}>{shortCommit(currentEntry.refreshCommit)}</code>}{" "}
+                  — no added instructions.
+                </p>
+              ) : (
+                <blockquote className="unsent-answer-quote unsent-answer-words">{currentEntry.words}</blockquote>
+              )}
           </div>
         )}
       </ModalDialog>
@@ -553,6 +581,7 @@ export function RowRequest({
   editorKey, words, help,
   intent, saving, availability, error, errorHint, saveNotice, closeGuard, closePromptTick,
   pendingAttempts, unbackedConfirm, onWords, onCancel, onSend, onRetryAttempt, onDismissAttempt, onSendUnbacked, onCancelUnbacked,
+  onOpenHistory,
 }: RowRequestProps) {
   const fieldID = useId();
   const helpID = useId();
@@ -589,10 +618,13 @@ export function RowRequest({
   const writes = workspaceWriteAvailability(availability, useContext(WorkspaceReloadContext) !== undefined);
   const deciding = designNoteDeciding({ closeGuard, unbackedConfirm });
   const canSend = canSubmitDesignNote({
-    words, saving, available: writes === "available", closeGuard, unbackedConfirm,
+    operation: intent, words, saving, available: writes === "available", closeGuard, unbackedConfirm,
   });
+  const canSubmitWords = canSubmitDesignNote({ operation: intent, words, saving: false, available: true });
   const isCorrection = intent === "correction" || intent === "replacement";
-  const otherPendingAttempts = (pendingAttempts ?? []).filter((attempt) => attempt.words !== words);
+  const otherPendingAttempts = (pendingAttempts ?? []).filter(
+    (attempt) => attempt.words !== words || (intent === "proposal_refresh" && attempt.words === ""),
+  );
   const guidance = intent === "request"
     ? `${help === undefined ? "" : help + " "}If you send this request, you can agree and build once the Architect updates the design or you withdraw it in History.`
     : help ?? (intent === undefined ? "Sends your note to the Architect. A revised proposal comes back for review." : undefined);
@@ -636,7 +668,9 @@ export function RowRequest({
       }}
     >
       <label className="row-request-label" htmlFor={fieldID}>
-        {intent === "ask" ? "What do you want to ask?" : "Tell the Architect what should change"}
+        {intent === "ask" ? "What do you want to ask?"
+          : intent === "proposal_refresh" ? "Additional instructions (optional)"
+            : "Tell the Architect what should change"}
       </label>
       {guidance === undefined ? null : <p className="row-request-help" id={helpID}>{guidance}</p>}
       <Textarea
@@ -651,7 +685,7 @@ export function RowRequest({
         rows={2}
         maxLength={3000}
         readOnly={saving}
-        placeholder={intent === "ask" ? undefined : "Describe what should happen instead…"}
+        placeholder={intent === "ask" || intent === "proposal_refresh" ? undefined : "Describe what should happen instead…"}
         onChange={(event) => onWords(event.currentTarget.value)}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return;
@@ -705,10 +739,11 @@ export function RowRequest({
           {saveNotice === undefined ? null : <p id={noticeID} role="status" className="row-request-help">{saveNotice}</p>}
           <div className="row-request-actions">
             <Button variant="secondary" type="submit" availability={writes} busy={saving}
-              disabled={!saving && words.trim() === ""}>
+              disabled={!saving && !canSubmitWords}>
               {isCorrection
                 ? (saving ? "Saving…" : intent === "replacement" ? "Save replacement" : "Save correction") : saving ? "Sending…"
-                : intent === "ask" ? "Send question" : intent === "request" ? "Send change request" : "Send to Architect"}
+                : intent === "ask" ? "Send question" : intent === "request" ? "Send change request"
+                  : intent === "proposal_refresh" ? "Request updated proposal" : "Send to Architect"}
             </Button>
             <Button variant="ghost" type="button" disabled={saving} onClick={() => onCancel()}>
               Cancel
@@ -718,23 +753,29 @@ export function RowRequest({
             const listHelpID = `${fieldID}-pending-help`;
             const hasDurable = otherPendingAttempts.some((attempt) => attempt.durable);
             const hasTabOnly = otherPendingAttempts.some((attempt) => !attempt.durable);
+            const many = otherPendingAttempts.length > 1;
             const itemNoun = isCorrection ? "correction" : "request";
+            const pluralNoun = isCorrection ? "corrections" : "requests";
             const removeNote = hasDurable && hasTabOnly
-              ? `Deleting a saved copy or discarding a local copy only removes it locally and won’t cancel a ${itemNoun} already received.`
+              ? `Deleting or discarding removes only local copies and won’t cancel ${pluralNoun} already received.`
               : hasTabOnly
-                ? `Discarding a local copy only removes it from this tab and won’t cancel a ${itemNoun} already received.`
-                : "Deleting a saved copy only removes it from this browser.";
+                ? `Discarding removes only this tab’s copy and won’t cancel a ${itemNoun} already received.`
+                : `Deleting removes only this browser copy and won’t cancel a ${itemNoun} already received.`;
             const visibleAttempts = otherPendingAttempts.slice(0, 2);
             const overflowAttempts = otherPendingAttempts.slice(2);
             const renderAttempt = (attempt: PendingDesignNoteAttempt, index: number) => {
               const wordsID = `${fieldID}-pending-${index}-words`;
               return (
                 <div key={attempt.id} className="row-request-pending-item">
-                  <blockquote id={wordsID} className="row-request-pending-quote">{attempt.words}</blockquote>
+                  {attempt.words === "" ? (
+                    <p id={wordsID} className="row-request-pending-empty">Request to update proposal — no added instructions.</p>
+                  ) : (
+                    <blockquote id={wordsID} className="row-request-pending-quote">{attempt.words}</blockquote>
+                  )}
                   <div className="row-request-actions">
                     <Button variant="secondary" type="button" availability={writes} busy={saving}
                       aria-describedby={`${wordsID} ${listHelpID}`} onClick={() => onRetryAttempt?.(attempt)}>
-                      {isCorrection ? "Retry earlier correction" : "Retry earlier request"}
+                      {isCorrection ? "Retry saving" : "Retry sending"}
                     </Button>
                     {onDismissAttempt === undefined ? null : (
                       <Button variant="ghost" type="button" disabled={saving}
@@ -746,15 +787,17 @@ export function RowRequest({
                 </div>
               );
             };
-            const noun = isCorrection
-              ? (otherPendingAttempts.length === 1 ? "correction" : "corrections")
-              : (otherPendingAttempts.length === 1 ? "request" : "requests");
             return (
               <div className="row-request-pending">
-                <p className="row-request-label">Earlier {noun}</p>
+                <div className="row-request-pending-head">
+                  <p className="row-request-label">Unconfirmed {many ? pluralNoun : itemNoun}</p>
+                  {isCorrection || onOpenHistory === undefined ? null : (
+                    <LinkButton variant="text" onClick={(event) => onOpenHistory(event.currentTarget)}>Open History</LinkButton>
+                  )}
+                </div>
                 <p id={listHelpID} role="status" className="row-request-help">
-                  Check {isCorrection ? "saved corrections" : "History"} first. Another tab may still be sending a{" "}
-                  {isCorrection ? "correction" : "request"}. Retrying keeps your current draft. {removeNote}
+                  Check {isCorrection ? "saved corrections" : "History"} first. If {many ? "one" : "it"} isn’t there, retry{" "}
+                  {isCorrection ? "saving" : "sending"} it below.
                 </p>
                 {visibleAttempts.map((attempt, index) => renderAttempt(attempt, index))}
                 {overflowAttempts.length === 0 ? null : (
@@ -768,6 +811,7 @@ export function RowRequest({
                     {showMorePending ? overflowAttempts.map((attempt, index) => renderAttempt(attempt, index + 2)) : null}
                   </>
                 )}
+                <p className="row-request-help">{words === "" ? "" : "Retrying keeps your current draft. "}{removeNote}</p>
               </div>
             );
           })()}

@@ -242,7 +242,7 @@ func TestMigrationSpecificationFollowsSavedIntent(t *testing.T) {
 		baseline, err := cp.studioComparisonBaseline(t.Context(), record, draft, false)
 		cp.mu.RUnlock()
 		require.NoError(t, err)
-		changes, err := cp.agreementServiceChanges(t.Context(), baseline, draft, workflow)
+		changes, err := cp.agreementServiceChanges(t.Context(), &baseline, draft, workflow)
 		require.NoError(t, err)
 		if repairs {
 			assert.Contains(t, changes, designeval.ServiceChange{ServiceKey: "beta", CanReuseFlow: true})

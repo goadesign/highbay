@@ -603,6 +603,31 @@ export interface DesignNoteReference {
   reference: string;
 }
 
+export interface DesignOverlapDetail {
+  current: FileText;
+  patch: FilePatch;
+  path: string;
+  starting_result: FileText;
+}
+
+export interface DesignOverlapFile {
+  path: string;
+  sources: DesignOverlapSource[];
+  starting_result: "file" | "empty_file" | "replaced_file" | "restored_file" | "restored_empty_file" | "deleted";
+}
+
+export interface DesignOverlapSource {
+  after: string;
+  before: string;
+  name: string;
+}
+
+export interface DesignOverlapTextPage {
+  content: FileText;
+  next_cursor?: string;
+  total_bytes: number;
+}
+
 export interface DesignTextOrigin {
   from: ({ "kind": "revision"; "request_revision": string } | { "kind": "update"; "update_id": string });
 }
@@ -610,10 +635,10 @@ export interface DesignTextOrigin {
 export interface DesignUpdate {
   accepted_at: string;
   base: DesignTextOrigin;
-  input: ({ "flow_title"?: string; "kind": "change_request"; "subject": DesignChangeSubject; "subject_title": string; "text": string } | { "kind": "document_edit"; "markdown": string; "path": string } | { "choices": DesignAnswer[]; "kind": "answer" } | { "action": "remove" | "keep"; "decision_key": string; "kind": "resolve_removal"; "previous": RecordedCommitment } | { "kind": "resolve_question_answer"; "previous": RecordedQuestionAnswer; "response": ({ "kind": "keep" } | { "kind": "remove" } | { "answer": string; "kind": "choose" }) } | { "current"?: AcceptanceExample; "kind": "resolve_example_review"; "previous": RecordedExample; "response": ({ "kind": "keep" } | { "kind": "accept" }) } | { "kind": "resolve_preserved_review"; "previous": RecordedPreservedBehavior; "response": ({ "kind": "keep" } | { "kind": "accept" }) } | { "kind": "restore"; "target_revision": string } | { "kind": "undo"; "target_update_id": string });
+  input: ({ "flow_title"?: string; "kind": "change_request"; "subject": DesignChangeSubject; "subject_title": string; "text": string } | { "kind": "document_edit"; "markdown": string; "path": string } | { "choices": DesignAnswer[]; "kind": "answer" } | { "action": "remove" | "keep"; "decision_key": string; "kind": "resolve_removal"; "previous": RecordedCommitment } | { "kind": "resolve_question_answer"; "previous": RecordedQuestionAnswer; "response": ({ "kind": "keep" } | { "kind": "remove" } | { "answer": string; "kind": "choose" }) } | { "current"?: AcceptanceExample; "kind": "resolve_example_review"; "previous": RecordedExample; "response": ({ "kind": "keep" } | { "kind": "accept" }) } | { "kind": "resolve_preserved_review"; "previous": RecordedPreservedBehavior; "response": ({ "kind": "keep" } | { "kind": "accept" }) } | { "kind": "restore"; "target_revision": string } | { "instructions": string; "kind": "project_refresh"; "source": ProposalSource } | { "kind": "undo"; "target_update_id": string });
   reply?: DesignAnswer;
   source: "document" | "outside_file" | "answer" | "restore" | "undo" | "request";
-  status: ({ "state": "pending" } | { "state": "applying" } | { "attention": ({ "architect_text": string; "base_text": string; "kind": "conflict"; "path": string; "section_id"?: string; "user_text": string } | { "kind": "opened_question"; "prompt": string; "question_id": string } | { "kind": "cannot_apply"; "reason": string }); "state": "needs_attention" } | { "changes": StudioChange[]; "request_revision": string; "reworded": boolean; "state": "applied" } | { "state": "not_applied" } | { "state": "cancelled" });
+  status: ({ "state": "pending" } | { "state": "applying" } | { "attention": ({ "files": DesignOverlapFile[]; "kind": "conflict"; "request_revision": string } | { "kind": "conflict_unavailable"; "path"?: string; "reason": string; "request_revision": string } | { "kind": "opened_question"; "prompt": string; "question_id": string } | { "kind": "cannot_apply"; "reason": string }); "state": "needs_attention" } | { "changes": StudioChange[]; "request_revision": string; "reworded": boolean; "state": "applied" } | { "state": "not_applied" } | { "state": "cancelled" });
   update_id: string;
 }
 
@@ -1104,6 +1129,11 @@ export interface ProposalImportFiles {
   total: number;
 }
 
+export interface ProposalSource {
+  earlier_revisions: ChangeRevision[];
+  project_commit: string;
+}
+
 export interface ProposedRevision {
   ambiguities?: AmbiguityQuestion[];
   based_on: ChangeRevision[];
@@ -1335,6 +1365,13 @@ export interface RepositoryMigration {
   target_branch: string;
 }
 
+export interface RequestProposalRefreshRequestBody {
+  idempotency_key: string;
+  instructions: string;
+  request_revision: string;
+  source: ProposalSource;
+}
+
 export interface RequiredTest {
   example_ids?: string[];
   flow_key: string;
@@ -1350,7 +1387,8 @@ export interface RerunBaselineCheckRequestBody {
 }
 
 export interface ResolveDesignUpdateRequestBody {
-  resolution: "use_user_edit" | "keep_architect_version";
+  request_revision: string;
+  resolution: "proceed" | "stop";
 }
 
 export interface ResolveWorkingCopyUpdateRequestBody {
@@ -2128,6 +2166,7 @@ export interface StudioSnapshot {
   new_service_code: ServicePlacement[];
   proposal_architecture?: ProposalArchitecture;
   proposal_flow_keys: string[];
+  proposal_recovery?: ({ "kind": "request_updated_proposal"; "reason": string; "source": ProposalSource } | { "kind": "restore_proposal_source"; "reason": string; "related_revision"?: ChangeRevision });
   proposal_view_key?: string;
   pulse_pools: StudioPulsePool[];
   pulse_streams: StudioPulseStream[];
@@ -2804,7 +2843,7 @@ export interface WorkspaceDesignUpdate {
 
 export interface WorkspaceDesignUpdateActivity {
   has_answers: boolean;
-  kind: "change_request" | "document_edit" | "answer" | "resolve_removal" | "resolve_question_answer" | "resolve_example_review" | "resolve_preserved_review" | "restore" | "undo";
+  kind: "change_request" | "document_edit" | "answer" | "resolve_removal" | "resolve_question_answer" | "resolve_example_review" | "resolve_preserved_review" | "restore" | "project_refresh" | "undo";
   phase: "pending" | "applying";
   request_revision: string;
   update_id: string;
@@ -3260,6 +3299,8 @@ export type SubmitDesignUpdateRequest = SubmitDesignUpdateRequestBody & { "chang
 
 export type SubmitDesignChangeRequestRequest = SubmitDesignChangeRequestRequestBody & { "change_id": string };
 
+export type RequestProposalRefreshRequest = RequestProposalRefreshRequestBody & { "change_id": string };
+
 export type OpenDesignDocumentRequest = OpenDesignDocumentRequestBody & { "change_id": string };
 
 export interface CancelDesignUpdateRequest {
@@ -3268,6 +3309,22 @@ export interface CancelDesignUpdateRequest {
 }
 
 export type ResolveDesignUpdateRequest = ResolveDesignUpdateRequestBody & { "change_id": string; "update_id": string };
+
+export interface GetDesignUpdateConflictFileRequest {
+  "request_revision": string;
+  "path": string;
+  "change_id": string;
+  "update_id": string;
+}
+
+export interface GetDesignUpdateConflictTextRequest {
+  "request_revision": string;
+  "path": string;
+  "version": string;
+  "cursor"?: string;
+  "change_id": string;
+  "update_id": string;
+}
 
 export type UndoDesignUpdateRequest = UndoDesignUpdateRequestBody & { "change_id": string; "update_id": string };
 
@@ -3424,9 +3481,12 @@ export interface Operations {
   save_current_design_layout: { request: SaveCurrentDesignLayoutRequest; result: SaveCurrentDesignLayoutResult; failure: ServerError };
   submit_design_update: { request: SubmitDesignUpdateRequest; result: DesignUpdate; failure: ServerError };
   submit_design_change_request: { request: SubmitDesignChangeRequestRequest; result: DesignUpdate; failure: ServerError };
+  request_proposal_refresh: { request: RequestProposalRefreshRequest; result: DesignUpdate; failure: ServerError };
   open_design_document: { request: OpenDesignDocumentRequest; result: EditableDesignDocument; failure: ServerError };
   cancel_design_update: { request: CancelDesignUpdateRequest; result: DesignUpdate; failure: ServerError };
   resolve_design_update: { request: ResolveDesignUpdateRequest; result: DesignUpdate; failure: ServerError };
+  get_design_update_conflict_file: { request: GetDesignUpdateConflictFileRequest; result: DesignOverlapDetail; failure: ServerError };
+  get_design_update_conflict_text: { request: GetDesignUpdateConflictTextRequest; result: DesignOverlapTextPage; failure: ServerError };
   undo_design_update: { request: UndoDesignUpdateRequest; result: DesignUpdate; failure: ServerError };
   restore_design_revision: { request: RestoreDesignRevisionRequest; result: DesignUpdate; failure: ServerError };
   answer_decisions: { request: AnswerDecisionsRequest; result: AnswerDecisionsResponseBody; failure: ServerError | AnswerChangeConflict };
@@ -4075,6 +4135,11 @@ function encodeSubmitDesignChangeRequest(request: SubmitDesignChangeRequestReque
   return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/design-change-requests", body: JSON.stringify(payload) };
 }
 
+function encodeRequestProposalRefresh(request: RequestProposalRefreshRequest): EncodedRequest {
+  const { change_id: _change_id, ...payload } = request;
+  return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/proposal-refreshes", body: JSON.stringify(payload) };
+}
+
 function encodeOpenDesignDocument(request: OpenDesignDocumentRequest): EncodedRequest {
   const { change_id: _change_id, ...payload } = request;
   return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/design-document/open", body: JSON.stringify(payload) };
@@ -4087,6 +4152,26 @@ function encodeCancelDesignUpdate(request: CancelDesignUpdateRequest): EncodedRe
 function encodeResolveDesignUpdate(request: ResolveDesignUpdateRequest): EncodedRequest {
   const { change_id: _change_id, update_id: _update_id, ...payload } = request;
   return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/design-updates/" + encodeURIComponent(String(request.update_id)) + "/resolve", body: JSON.stringify(payload) };
+}
+
+function encodeGetDesignUpdateConflictFile(request: GetDesignUpdateConflictFileRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  query.set("request_revision", String(request.request_revision));
+  query.set("path", String(request.path));
+  const search = query.toString();
+  return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/design-updates/" + encodeURIComponent(String(request.update_id)) + "/conflict-file" + (search === "" ? "" : "?" + search), body: undefined };
+}
+
+function encodeGetDesignUpdateConflictText(request: GetDesignUpdateConflictTextRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  query.set("request_revision", String(request.request_revision));
+  query.set("path", String(request.path));
+  query.set("version", String(request.version));
+  if (request.cursor !== undefined) {
+    query.set("cursor", String(request.cursor));
+  }
+  const search = query.toString();
+  return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/design-updates/" + encodeURIComponent(String(request.update_id)) + "/conflict-text" + (search === "" ? "" : "?" + search), body: undefined };
 }
 
 function encodeUndoDesignUpdate(request: UndoDesignUpdateRequest): EncodedRequest {
@@ -4620,6 +4705,10 @@ function decodeSubmitDesignChangeRequestFailure(_status: number, value: unknown)
   return isServerError(value);
 }
 
+function decodeRequestProposalRefreshFailure(_status: number, value: unknown): value is Operations["request_proposal_refresh"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeOpenDesignDocumentFailure(_status: number, value: unknown): value is Operations["open_design_document"]["failure"] {
   return isServerError(value);
 }
@@ -4629,6 +4718,14 @@ function decodeCancelDesignUpdateFailure(_status: number, value: unknown): value
 }
 
 function decodeResolveDesignUpdateFailure(_status: number, value: unknown): value is Operations["resolve_design_update"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeGetDesignUpdateConflictFileFailure(_status: number, value: unknown): value is Operations["get_design_update_conflict_file"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeGetDesignUpdateConflictTextFailure(_status: number, value: unknown): value is Operations["get_design_update_conflict_text"]["failure"] {
   return isServerError(value);
 }
 
@@ -4816,9 +4913,12 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   save_current_design_layout: { method: "POST", success: 200, encode: encodeSaveCurrentDesignLayout, decode: isSaveCurrentDesignLayoutResult, decodeFailure: decodeSaveCurrentDesignLayoutFailure },
   submit_design_update: { method: "POST", success: 202, encode: encodeSubmitDesignUpdate, decode: isDesignUpdate, decodeFailure: decodeSubmitDesignUpdateFailure },
   submit_design_change_request: { method: "POST", success: 202, encode: encodeSubmitDesignChangeRequest, decode: isDesignUpdate, decodeFailure: decodeSubmitDesignChangeRequestFailure },
+  request_proposal_refresh: { method: "POST", success: 202, encode: encodeRequestProposalRefresh, decode: isDesignUpdate, decodeFailure: decodeRequestProposalRefreshFailure },
   open_design_document: { method: "POST", success: 200, encode: encodeOpenDesignDocument, decode: isEditableDesignDocument, decodeFailure: decodeOpenDesignDocumentFailure },
   cancel_design_update: { method: "POST", success: 200, encode: encodeCancelDesignUpdate, decode: isDesignUpdate, decodeFailure: decodeCancelDesignUpdateFailure },
   resolve_design_update: { method: "POST", success: 200, encode: encodeResolveDesignUpdate, decode: isDesignUpdate, decodeFailure: decodeResolveDesignUpdateFailure },
+  get_design_update_conflict_file: { method: "GET", success: 200, encode: encodeGetDesignUpdateConflictFile, decode: isDesignOverlapDetail, decodeFailure: decodeGetDesignUpdateConflictFileFailure },
+  get_design_update_conflict_text: { method: "GET", success: 200, encode: encodeGetDesignUpdateConflictText, decode: isDesignOverlapTextPage, decodeFailure: decodeGetDesignUpdateConflictTextFailure },
   undo_design_update: { method: "POST", success: 202, encode: encodeUndoDesignUpdate, decode: isDesignUpdate, decodeFailure: decodeUndoDesignUpdateFailure },
   restore_design_revision: { method: "POST", success: 202, encode: encodeRestoreDesignRevision, decode: isDesignUpdate, decodeFailure: decodeRestoreDesignRevisionFailure },
   answer_decisions: { method: "POST", success: 200, encode: encodeAnswerDecisions, decode: isAnswerDecisionsResponseBody, decodeFailure: decodeAnswerDecisionsFailure },
@@ -8653,6 +8753,101 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "DesignOverlapDetail": {
+    "type": "object",
+    "required": [
+      "path",
+      "current",
+      "starting_result",
+      "patch"
+    ],
+    "properties": {
+      "current": {
+        "$ref": "#/$defs/FileText"
+      },
+      "patch": {
+        "$ref": "#/$defs/FilePatch"
+      },
+      "path": {
+        "type": "string"
+      },
+      "starting_result": {
+        "$ref": "#/$defs/FileText"
+      }
+    },
+    "additionalProperties": false
+  },
+  "DesignOverlapFile": {
+    "type": "object",
+    "required": [
+      "path",
+      "starting_result",
+      "sources"
+    ],
+    "properties": {
+      "path": {
+        "type": "string"
+      },
+      "sources": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/DesignOverlapSource"
+        }
+      },
+      "starting_result": {
+        "type": "string",
+        "enum": [
+          "file",
+          "empty_file",
+          "replaced_file",
+          "restored_file",
+          "restored_empty_file",
+          "deleted"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "DesignOverlapSource": {
+    "type": "object",
+    "required": [
+      "name",
+      "before",
+      "after"
+    ],
+    "properties": {
+      "after": {
+        "type": "string"
+      },
+      "before": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "DesignOverlapTextPage": {
+    "type": "object",
+    "required": [
+      "content",
+      "total_bytes"
+    ],
+    "properties": {
+      "content": {
+        "$ref": "#/$defs/FileText"
+      },
+      "next_cursor": {
+        "type": "string"
+      },
+      "total_bytes": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "additionalProperties": false
+  },
   "DesignTextOrigin": {
     "type": "object",
     "required": [
@@ -9041,6 +9236,29 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           {
             "type": "object",
             "required": [
+              "source",
+              "instructions",
+              "kind"
+            ],
+            "properties": {
+              "instructions": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "project_refresh"
+                ]
+              },
+              "source": {
+                "$ref": "#/$defs/ProposalSource"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
               "target_update_id",
               "kind"
             ],
@@ -9119,18 +9337,16 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                   {
                     "type": "object",
                     "required": [
-                      "path",
-                      "base_text",
-                      "user_text",
-                      "architect_text",
+                      "request_revision",
+                      "files",
                       "kind"
                     ],
                     "properties": {
-                      "architect_text": {
-                        "type": "string"
-                      },
-                      "base_text": {
-                        "type": "string"
+                      "files": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/$defs/DesignOverlapFile"
+                        }
                       },
                       "kind": {
                         "type": "string",
@@ -9138,13 +9354,33 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                           "conflict"
                         ]
                       },
+                      "request_revision": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "request_revision",
+                      "reason",
+                      "kind"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "conflict_unavailable"
+                        ]
+                      },
                       "path": {
                         "type": "string"
                       },
-                      "section_id": {
+                      "reason": {
                         "type": "string"
                       },
-                      "user_text": {
+                      "request_revision": {
                         "type": "string"
                       }
                     },
@@ -11994,6 +12230,25 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "ProposalSource": {
+    "type": "object",
+    "required": [
+      "project_commit",
+      "earlier_revisions"
+    ],
+    "properties": {
+      "earlier_revisions": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ChangeRevision"
+        }
+      },
+      "project_commit": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "ProposedRevision": {
     "type": "object",
     "required": [
@@ -13379,6 +13634,30 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "RequestProposalRefreshRequestBody": {
+    "type": "object",
+    "required": [
+      "request_revision",
+      "source",
+      "instructions",
+      "idempotency_key"
+    ],
+    "properties": {
+      "idempotency_key": {
+        "type": "string"
+      },
+      "instructions": {
+        "type": "string"
+      },
+      "request_revision": {
+        "type": "string"
+      },
+      "source": {
+        "$ref": "#/$defs/ProposalSource"
+      }
+    },
+    "additionalProperties": false
+  },
   "RequiredTest": {
     "type": "object",
     "required": [
@@ -13437,14 +13716,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "ResolveDesignUpdateRequestBody": {
     "type": "object",
     "required": [
+      "request_revision",
       "resolution"
     ],
     "properties": {
+      "request_revision": {
+        "type": "string"
+      },
       "resolution": {
         "type": "string",
         "enum": [
-          "use_user_edit",
-          "keep_architect_version"
+          "proceed",
+          "stop"
         ]
       }
     },
@@ -17506,6 +17789,56 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "type": "string"
         }
+      },
+      "proposal_recovery": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "reason",
+              "source",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "request_updated_proposal"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              },
+              "source": {
+                "$ref": "#/$defs/ProposalSource"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "reason",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "restore_proposal_source"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              },
+              "related_revision": {
+                "$ref": "#/$defs/ChangeRevision"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
       },
       "proposal_view_key": {
         "type": "string"
@@ -22337,6 +22670,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "resolve_example_review",
           "resolve_preserved_review",
           "restore",
+          "project_refresh",
           "undo"
         ]
       },
@@ -22826,6 +23160,16 @@ export function isCheckedFileSource(value: unknown): value is CheckedFileSource 
 // isDecisionSubmission validates a parsed answer against the generated DecisionSubmission schema.
 export function isDecisionSubmission(value: unknown): value is DecisionSubmission {
   return matchesSchema(value, { $ref: "#/$defs/DecisionSubmission" });
+}
+
+// isDesignOverlapDetail validates a parsed answer against the generated DesignOverlapDetail schema.
+export function isDesignOverlapDetail(value: unknown): value is DesignOverlapDetail {
+  return matchesSchema(value, { $ref: "#/$defs/DesignOverlapDetail" });
+}
+
+// isDesignOverlapTextPage validates a parsed answer against the generated DesignOverlapTextPage schema.
+export function isDesignOverlapTextPage(value: unknown): value is DesignOverlapTextPage {
+  return matchesSchema(value, { $ref: "#/$defs/DesignOverlapTextPage" });
 }
 
 // isDesignTextOrigin validates a parsed answer against the generated DesignTextOrigin schema.

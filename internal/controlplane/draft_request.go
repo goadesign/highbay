@@ -125,7 +125,7 @@ func (c *ControlPlane) applyDraftRequest(
 		return err
 	}
 	c.draftMu.Unlock()
-	edits, planErr := c.planDraftRequest(ctx, draft, request, list.Pending, base, next, entryDir)
+	edits, planErr := c.cards.planDraftRequest(ctx, draft, request, list.Pending, base, next, entryDir)
 	c.draftMu.Lock()
 	if planErr != nil {
 		return planErr
@@ -179,22 +179,17 @@ func (c *ControlPlane) applyDraftRequest(
 
 // planDraftRequest identifies the precise files changed by one applied
 // request. The proposal tree owns authored text, manifests, assets and tests.
-func (c *ControlPlane) planDraftRequest(
+func (s *cardStore) planDraftRequest(
 	ctx context.Context, draft *os.Root, request pendingDraftRequest,
 	pending *pendingDraftWrite, base, next, entryDir string,
 ) ([]requestDraftEdit, error) {
-	if base == next {
-		return nil, nil
-	}
 	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
-	repo := filepath.Join(c.cards.dir, designRepoName)
-	raw, err := runGitRead(ctx, repo, "diff-tree", "-r", "-z", "--name-only", "--no-renames", base, next, "--")
+	repo := filepath.Join(s.dir, designRepoName)
+	names, err := requestDraftEditPaths(ctx, repo, base, next, "")
 	if err != nil {
 		return nil, err
 	}
-	names := strings.Split(string(raw), "\x00")
-	slices.Sort(names)
 	edits := make([]requestDraftEdit, 0, len(names))
 	for _, name := range names {
 		if name <= request.Through {
@@ -203,11 +198,7 @@ func (c *ControlPlane) planDraftRequest(
 		if !validRequestDraftPath(name, entryDir) {
 			return nil, fmt.Errorf("the saved Design change request contains an invalid draft path %q", name)
 		}
-		before, hadBefore, err := readGitBlob(ctx, repo, base, name)
-		if err != nil {
-			return nil, err
-		}
-		after, hadAfter, err := readGitBlob(ctx, repo, next, name)
+		before, after, err := readRequestDraftEditSides(ctx, repo, name, base, next)
 		if err != nil {
 			return nil, err
 		}
@@ -219,14 +210,47 @@ func (c *ControlPlane) planDraftRequest(
 		if pending != nil && pending.File == name {
 			resume = pending
 		}
-		edit, err := prepareRequestDraftEdit(ctx, name, entryDir, local, requestDraftFile{string(before), hadBefore},
-			requestDraftFile{string(after), hadAfter}, resume)
+		edit, err := prepareRequestDraftEdit(ctx, name, entryDir, local, before, after, resume)
 		if err != nil {
 			return nil, err
 		}
 		edits = append(edits, edit)
 	}
 	return edits, nil
+}
+
+// requestDraftEditPaths lists the changed paths in a saved design delta. A
+// file review supplies its exact path so it need not walk other changed files.
+func requestDraftEditPaths(ctx context.Context, repo, base, next, file string) ([]string, error) {
+	if base == next {
+		return nil, nil
+	}
+	args := []string{"diff-tree", "-r", "-z", "--name-only", "--no-renames", base, next, "--"}
+	if file != "" {
+		args = append(args, file)
+	}
+	raw, err := runGitRead(ctx, repo, args...)
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for name := range strings.SplitSeq(string(raw), "\x00") {
+		if name != "" {
+			names = append(names, name)
+		}
+	}
+	slices.Sort(names)
+	return names, nil
+}
+
+// readRequestDraftEditSides reads the two exact file versions, including absence.
+func readRequestDraftEditSides(ctx context.Context, repo, name, base, next string) (requestDraftFile, requestDraftFile, error) {
+	before, hadBefore, err := readGitBlob(ctx, repo, base, name)
+	if err != nil {
+		return requestDraftFile{}, requestDraftFile{}, err
+	}
+	after, hadAfter, err := readGitBlob(ctx, repo, next, name)
+	return requestDraftFile{string(before), hadBefore}, requestDraftFile{string(after), hadAfter}, err
 }
 
 // prepareRequestDraftEdit preserves an already completed write or a later

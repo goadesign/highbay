@@ -137,6 +137,12 @@ func (c *ControlPlane) ReviseChange(
 				return nil, err
 			}
 		}
+		if applying != nil {
+			if refresh, ok := applying.Item.Input.AsProjectRefresh(); ok &&
+				(snapshot.assignment == nil || snapshot.madeFrom.reviewedProjectCommit() != string(refresh.Source.ProjectCommit)) {
+				return nil, genhighbay.MakeConflict(errors.New("refresh the assigned source on the selected project commit before proposing the result"))
+			}
+		}
 		if applying != nil && snapshot.systemEval != nil {
 			if err := record.requireFinalizedDraftSelections(*applying, snapshot.systemEval.Decisions, refreshTool); err != nil {
 				return nil, err
@@ -301,7 +307,23 @@ func (c *ControlPlane) ReviseChange(
 		baselineDesignCommit: baselineDesign,
 		baselineEval:         baselineEval,
 	}
-	if brief.ArchitectureRepairFor == "" && updateResult != nil && updateResult.Refresh != nil {
+	if p.StoryRefreshOpID != nil && next.madeFrom != nil {
+		comparison := next
+		comparison.designCommit = prepared.commit
+		if preparedBaseline.commit != "" {
+			comparison.baselineDesignCommit = preparedBaseline.commit
+		}
+		reconciled, err := c.verifiesReconciledAgreement(ctx, record, comparison)
+		if err != nil {
+			return nil, fmt.Errorf("verify the earlier agreements in the evaluated project source: %w", err)
+		}
+		next.madeFrom.ReconcilesAgreement = ""
+		if reconciled {
+			next.madeFrom.ReconcilesAgreement = record.agreedRevision()
+		}
+	}
+	if brief.ArchitectureRepairFor == "" && snapshot.madeFrom.reviewedProjectCommit() == "" &&
+		updateResult != nil && updateResult.Refresh != nil {
 		if err := c.finishPriorDraftRequest(ctx); err != nil {
 			return nil, err
 		}
@@ -317,6 +339,11 @@ func (c *ControlPlane) ReviseChange(
 			ctx, brief, work, revised.BasedOn, snapshot, adoptsSelectedProgram(brief, snapshot.systemEval),
 		)
 		if err != nil {
+			if applying != nil {
+				if refresh, ok := applying.Item.Input.AsProjectRefresh(); ok {
+					return nil, c.proposalRefreshPublishError(ctx, refresh.Source.ProjectCommit, err)
+				}
+			}
 			return nil, err
 		}
 	}
@@ -584,8 +611,8 @@ func (c *ControlPlane) saveRevision(
 		if preparedBaseline != (preparedDesignCommit{}) {
 			next.baselineDesignCommit = preparedBaseline.commit
 		}
-		if work.state == architectureBriefRepair {
-			err = c.recordDrawingReviewSnapshot(ctx, next.baselineDesignCommit, snapshot)
+		if work.state == architectureBriefRepair || snapshot.madeFrom.reviewedProjectCommit() != "" {
+			err = c.recordIsolatedDesignSnapshot(ctx, next.baselineDesignCommit, snapshot)
 		} else {
 			err = c.recordRefreshedSnapshot(span, snapshot)
 		}
@@ -605,7 +632,7 @@ func (c *ControlPlane) saveRevision(
 	}
 	rev, err := computeCanonicalRevisionWithEvidence(
 		next.card, principal.ID, next.designCommit, next.designDeps, next.stories, nil, next.dependencyReview,
-		next.architectureReview.revisionIdentity(next.baselineCommit),
+		next.architectureReview.revisionIdentity(next.baselineCommit), next.madeFrom,
 	)
 	if err != nil {
 		span.SetAttributes(attribute.String("highbay.public_summary", cp1SafeFaultSummary(true, cp1FaultRevision)))
@@ -639,7 +666,7 @@ func (c *ControlPlane) saveRevision(
 		}
 		updateResult.Result.RequestRevision = rev
 		applying.Item.Status = genhighbay.NewDesignUpdateStateApplied(&updateResult.Result)
-		applying.ResolveAgainst = ""
+		applying.ApprovedOverlap = nil
 	}
 	revTargets := cloneRevisionTargets(current.revisionTargets)
 	var revOrder []string
@@ -734,7 +761,8 @@ func (c *ControlPlane) saveRevision(
 		summary = "Proposed a revision beside the confirmed Change Card (needs the user's adoption)."
 	}
 	saved.rememberDesign(current.latest())
-	if work.state != architectureBriefRepair && updateResult != nil && updateResult.Refresh != nil {
+	if work.state != architectureBriefRepair && snapshot.madeFrom.reviewedProjectCommit() == "" &&
+		updateResult != nil && updateResult.Refresh != nil {
 		if err := c.stageDraftRequest(p.ChangeID, applying.Item.UpdateID, rev); err != nil {
 			return storedChangeCard{}, err
 		}

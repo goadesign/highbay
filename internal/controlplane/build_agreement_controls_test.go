@@ -499,7 +499,8 @@ func TestAddToBuildChecksTheGroupManifest(t *testing.T) {
 	record.dependencyReview, err = compareProposalDependencies(t.Context(), repo, record.madeFrom, agreed)
 	require.NoError(t, err)
 	record.card.RequestRevision, err = computeCanonicalRevisionWithEvidence(
-		record.card, record.owner, record.designCommit, record.designDeps, record.stories, nil, record.dependencyReview, nil,
+		record.card, record.owner, record.designCommit, record.designDeps, record.stories, nil, record.dependencyReview,
+		nil, record.madeFrom,
 	)
 	require.NoError(t, err)
 	saveMetadataRecord(t, cp, record)
@@ -512,6 +513,73 @@ func TestAddToBuildChecksTheGroupManifest(t *testing.T) {
 	assert.True(t, added.Paused)
 	assert.Equal(t, selection.Agreements, added.Target.Agreements)
 	assert.NotEqual(t, files.TargetID, added.Target.ID)
+}
+
+// TestBuildOrdersLaterAgreementOnRefreshedSource keeps a later agreement
+// out of the target until the Architect reviews it on the earlier source.
+func TestBuildOrdersLaterAgreementOnRefreshedSource(t *testing.T) {
+	t.Parallel()
+	cp := newBuildControlPlane(t, Options{})
+	owner := asCaller("alice@example.com", CallerUser)
+	a := orderedAgreementFixture(t, cp, "a-refunds")
+	b := orderedAgreementFixture(t, cp, "b-receipt", a)
+	record := loadMetadataRecord(t, cp, a.ChangeID)
+	original := record.revisionInForce()
+	next := original
+	next.madeFrom = cloneMadeFromSnapshot(original.madeFrom)
+	next.madeFrom.Start.ProjectCommit = strings.Repeat("f", 40)
+	next.madeFrom.Start.Origin = projectRefreshOrigin
+	refreshed, err := record.confirmedRevisionIdentity(record.card, &next, record.decisionAnswers, false)
+	require.NoError(t, err)
+	card := *record.card
+	card.RequestRevision = refreshed
+	record.card, record.madeFrom = &card, next.madeFrom
+	record.rememberDesign(original)
+	saveMetadataRecord(t, cp, record)
+
+	earlier := buildAgreement{ChangeID: a.ChangeID, RequestRevision: refreshed}
+	workspace, err := cp.GetWorkspace(owner)
+	require.NoError(t, err)
+	assert.Equal(t, []*genhighbay.BuildAgreement{earlier.reference()}, workspace.ReadyAgreements)
+	assert.Equal(t, []*genhighbay.BuildAgreement{b.reference()}, workspace.PreparingAgreements)
+	_, err = cp.AddToBuild(owner, &genhighbay.AddToBuildPayload{
+		Agreements: []*genhighbay.BuildAgreement{earlier.reference(), b.reference()},
+		Base:       genhighbay.NewActiveBuildStateNoOpenBuild(&genhighbay.ActiveBuildStateBranchNoOpenBuild{}),
+	})
+	assertRefusalSays(t, err, "unprocessable", "must be reconciled")
+	assertNoBuildSaved(t, cp, a.ChangeID)
+	principal, _ := PrincipalFromContext(owner)
+	cp.mu.Lock()
+	err = cp.checkReadyAgreements(owner, principal, []buildAgreement{earlier}, nil)
+	cp.mu.Unlock()
+	require.NoError(t, err, "the owner can proceed with the first agreement")
+
+	const landedTarget = "earlier-build"
+	state := projectBuilds{Finished: []finishedBuild{{
+		Targets: []buildTarget{{ID: landedTarget, ProjectCommit: next.madeFrom.projectCommit(), Agreements: []buildAgreement{earlier}}},
+		Merge:   &buildMerge{TargetID: landedTarget},
+	}}}
+	later := loadMetadataRecord(t, cp, b.ChangeID)
+	afterLanding, err := cp.projectAgreements(t.Context(), []storedChangeCard{record, later}, state, madeFromRecord{})
+	require.NoError(t, err)
+	assert.Equal(t, []*genhighbay.BuildAgreement{b.reference()}, afterLanding.Preparing)
+	assert.Empty(t, afterLanding.Ready)
+
+	// A new evaluation reads the merged project commit. It relies on the
+	// committed earlier design, so its list of unmerged predecessors is empty.
+	onMergedSource := *later.card
+	onMergedSource.BasedOn = nil
+	onMergedSource.RequestRevision, err = computeCanonicalRevision(&onMergedSource, later.owner, later.designCommit)
+	require.NoError(t, err)
+	later.card = &onMergedSource
+	later.madeFrom = cloneMadeFromSnapshot(later.madeFrom)
+	later.madeFrom.ProjectCommit = strings.Repeat("e", 40)
+	reconciled, err := cp.projectAgreements(t.Context(), []storedChangeCard{record, later}, state, madeFromRecord{})
+	require.NoError(t, err)
+	assert.Empty(t, reconciled.Preparing)
+	assert.Equal(t, []*genhighbay.BuildAgreement{{
+		ChangeID: b.ChangeID, RequestRevision: onMergedSource.RequestRevision,
+	}}, reconciled.Ready)
 }
 
 // TestBuildMembershipKeepsStoppedPredecessor checks the owner's latest target

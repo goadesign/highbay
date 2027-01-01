@@ -1,5 +1,5 @@
 import { draftKey } from "../browser-storage";
-import type { BriefCorrectionSubject, SubmittedBrief } from "../types";
+import type { BriefCorrectionSubject, ProposalSource, SubmittedBrief } from "../types";
 import type { DesignNoteContext, DesignNoteDraft } from "../workspace-route";
 import { parsePendingAttemptKey } from "./design-note-storage";
 import { addressFromURL } from "./journey";
@@ -34,6 +34,48 @@ function versionKey(version: CorrectionVersion): string {
 // correctionDraftKey scopes typed words to one row of the version in view.
 export function correctionDraftKey(scope: string, changeID: string, version: CorrectionVersion, target: CorrectionTarget): string {
   return correctionVersionPrefix(scope, changeID, version) + JSON.stringify(target);
+}
+
+// proposalRefreshScope identifies the exact committed source and earlier
+// revisions reviewed with this proposal revision.
+export function proposalRefreshScope(changeID: string, revision: string, source: ProposalSource): string {
+  return JSON.stringify([
+    changeID,
+    revision,
+    source.project_commit,
+    source.earlier_revisions.map((earlier) => [earlier.change_id, earlier.request_revision]),
+  ]);
+}
+
+// proposalRefreshDraftKey keeps optional refresh instructions and pending
+// retry keys bound to the exact source the person reviewed.
+export function proposalRefreshDraftKey(scope: string, changeID: string, revision: string, source: ProposalSource): string {
+  return draftKey(scope, "proposal-refresh-draft:") + proposalRefreshScope(changeID, revision, source);
+}
+
+// isProposalRefreshAddressKey reports whether addressKey belongs to a proposal refresh.
+export function isProposalRefreshAddressKey(scope: string, addressKey: string): boolean {
+  return addressKey.startsWith(draftKey(scope, "proposal-refresh-draft:"));
+}
+
+// parseProposalRefreshDraftKey decodes the exact change, revision, and project
+// commit from a proposal-refresh draft key so recovery UI names the exact source.
+export function parseProposalRefreshDraftKey(
+  scope: string,
+  addressKey: string,
+): { readonly changeID: string; readonly revision: string; readonly projectCommit: string; readonly earlierCount: number } | null {
+  const prefix = draftKey(scope, "proposal-refresh-draft:");
+  if (!addressKey.startsWith(prefix)) return null;
+  try {
+    const parsed: unknown = JSON.parse(addressKey.slice(prefix.length));
+    if (!Array.isArray(parsed) || parsed.length !== 4) return null;
+    const [changeID, revision, projectCommit, earlier] = parsed;
+    if (typeof changeID !== "string" || typeof revision !== "string" ||
+      typeof projectCommit !== "string" || !Array.isArray(earlier)) return null;
+    return { changeID, revision, projectCommit, earlierCount: earlier.length };
+  } catch {
+    return null;
+  }
 }
 
 // correctionVersionPrefix groups the saved rows of one version of the request.
@@ -100,12 +142,14 @@ export function earlierCorrectionFilter(
   changeID: string,
   version?: CorrectionVersion,
   retiredReplacesIDs?: ReadonlySet<string>,
+  refreshDraft?: string,
 ): (key: string) => boolean {
   const legacy = draftKey(scope, `design-note:${changeID}:`);
   const prefix = correctionPrefix(scope, changeID);
   const current = version === undefined ? undefined : correctionVersionPrefix(scope, changeID, version);
   const walk = draftKey(scope, "design-note:/views?");
   const question = draftKey(scope, "proposal-question-draft:") + `[${JSON.stringify(changeID)},`;
+  const refresh = draftKey(scope, "proposal-refresh-draft:") + `[${JSON.stringify(changeID)},`;
   const currentQuestion = version?.kind === "proposal" ? question + `${JSON.stringify(version.revision)},` : undefined;
   function matchesRetiredReplace(addressKey: string): boolean {
     if (current === undefined || retiredReplacesIDs === undefined || retiredReplacesIDs.size === 0) return false;
@@ -127,6 +171,7 @@ export function earlierCorrectionFilter(
       return matchesRetiredReplace(addressKey);
     }
     if (addressKey.startsWith(question)) return currentQuestion === undefined || !addressKey.startsWith(currentQuestion);
+    if (addressKey.startsWith(refresh)) return addressKey !== refreshDraft;
     if (!addressKey.startsWith(walk)) return false;
     const parsed = addressFromURL(addressKey.slice(walk.length));
     return parsed.kind === "change" && parsed.id === changeID && parsed.proposal?.walk?.kind === "flow";

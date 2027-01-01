@@ -56,6 +56,50 @@ func TestStudioComparisonBaselinePresentationAndState(t *testing.T) {
 	assert.Equal(t, commit, baseline.projectCommit)
 }
 
+// TestReconciledAgreementSelectsCoverageAndKeepsDesignChanges checks that a
+// verified replacement uses the committed Flow baseline while the person still
+// sees the change against the earlier Agreement.
+func TestReconciledAgreementSelectsCoverageAndKeepsDesignChanges(t *testing.T) {
+	t.Parallel()
+	cp := &ControlPlane{}
+	agreed := storedChangeCard{
+		card: &genhighbay.ChangeCard{
+			Status: StatusConfirmed, Prompt: "Record the receipt.", RequestRevision: strings.Repeat("a", 64),
+		},
+		designCommit: "agreed-design",
+		systemEval:   personTestEval(nil),
+	}
+	commit := strings.Repeat("b", 40)
+	for _, tc := range []struct {
+		name, prompt, proof string
+		wantProject         bool
+	}{
+		{"recorded successor", agreed.card.Prompt, agreed.card.RequestRevision, true},
+		{"ordinary amendment", agreed.card.Prompt, "", false},
+		{"changed request", "Remove the receipt.", agreed.card.RequestRevision, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			next := storedRevision{
+				card: &genhighbay.ChangeCard{Status: StatusNeedsConfirmation, Prompt: tc.prompt},
+				madeFrom: &madeFromSnapshot{
+					Start: madeFromStart{Write: 1, ProjectCommit: commit}, ReconcilesAgreement: tc.proof,
+				},
+				baselineEval: personTestEval(nil), baselineDesignCommit: "landed-design", baselineCommit: commit,
+			}
+			baseline, err := cp.studioDesignComparison(t.Context(), agreed, next, true)
+			require.NoError(t, err)
+			assert.Equal(t, "confirmed_revision", baseline.forDesignChanges().comparedWith)
+			assert.Equal(t, agreed.designCommit, baseline.forDesignChanges().designCommit)
+			if tc.wantProject {
+				assert.Equal(t, "base_commit", baseline.comparedWith)
+				assert.Same(t, next.baselineEval, baseline.evaluation)
+			} else {
+				assert.Same(t, agreed.systemEval, baseline.evaluation)
+			}
+		})
+	}
+}
+
 // TestStudioSpecificationChangeNeedsExistingFinishedFlow requires evidence
 // for the affected service, even when no public contract changed.
 func TestStudioSpecificationChangeNeedsExistingFinishedFlow(t *testing.T) {

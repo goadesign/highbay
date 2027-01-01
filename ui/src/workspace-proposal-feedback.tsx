@@ -2,14 +2,16 @@
 // exact subject currently on screen, and hosts the DesignNote inspection and
 // cross-view recovery modal (#workspace-design-note).
 import React, { useContext, useEffect, useRef } from "react";
-import type { CorrectionRow, CorrectionTarget } from "./domain/corrections";
+import { proposalRefreshDraftKey, proposalRefreshScope, type CorrectionRow, type CorrectionTarget } from "./domain/corrections";
 import { canSubmitDesignNote, designNoteDeciding } from "./domain/design-note";
 import { designNoteSaveNotice } from "./domain/design-note-storage";
-import { workspaceURL, type WalkPosition, type WorkspaceAddress } from "./domain/journey";
+import { earlierRevisionTitle, type EarlierRequestLink } from "./domain/earlier-requests";
+import { changeRevisionKey, workspaceURL, type WalkPosition, type WorkspaceAddress } from "./domain/journey";
 import { hasProposalQuestions, proposalQuestionThreads } from "./domain/proposal-feedback";
 import { ProposalFeedback } from "./features/proposal/proposal-feedback";
+import type { ProposalRecovery, ProposalRecoveryActionProps } from "./features/proposal/proposal-dependency-review";
 import { ProposalVersionNotice } from "./features/proposal/proposal-read-fallback";
-import type { ChangeCard, TeamSnapshot, WorkspaceOverview } from "./types";
+import type { ChangeCard, StudioSnapshot, TeamSnapshot, WorkspaceOverview } from "./types";
 import {
   DesignNoteCloseGuard, DesignNoteSwitchSlot, focusDesignNoteControl, ModalDialog, ProjectChannelAudience, Textarea,
   useDesignNoteReveal, useMountedDesignNoteEditor, WorkspaceReloadContext, WorkspaceWriteButton,
@@ -21,6 +23,101 @@ import {
   isDesignNoteOwnerRevisionCurrent, type DesignNoteDraft, type SelectedChangeContent, type WorkspaceActionAvailability,
   type WorkspaceStageName,
 } from "./workspace-route";
+
+// workspaceProposalRecovery connects a snapshot's server-derived proposal
+// recovery action to the single DesignNote/pending-attempt controller for both
+// project-only refreshes and editable earlier-revisions refreshes.
+export function workspaceProposalRecovery(
+  draftScope: string,
+  changeID: string,
+  revision: string,
+  recovery: ProposalRecovery,
+  availability: WorkspaceActionAvailability,
+  companion: CompanionController,
+  basedOn: StudioSnapshot["based_on"],
+  workspace: WorkspaceOverview,
+  onNavigate: (address: WorkspaceAddress) => void,
+): ProposalRecoveryActionProps | undefined {
+  if (recovery === undefined) return undefined;
+  if (recovery.kind === "restore_proposal_source") {
+    const related = recovery.related_revision;
+    return {
+      recovery,
+      availability,
+      related: related === undefined ? undefined : {
+        address: { kind: "change", id: related.change_id, proposal: { revision: related.request_revision, saved: true } },
+        onNavigate,
+      },
+      onRequestUpdatedProposal: () => {},
+    };
+  }
+  const source = recovery.source;
+  const key = proposalRefreshDraftKey(draftScope, changeID, revision, source);
+  if (source.earlier_revisions.length === 0) {
+    const notice = companion.state.proposalRefreshNotice?.key === key ? companion.state.proposalRefreshNotice : null;
+    return {
+      recovery,
+      availability,
+      requesting: companion.state.sendingDesignNote && notice !== null,
+      error: notice?.error ?? null,
+      errorHint: notice?.errorHint,
+      pendingAttempts: companion.pendingProposalRefreshAttempts(changeID, revision, source),
+      unbackedConfirm: notice?.unbackedConfirm,
+      promptTick: notice?.promptTick,
+      onRequestUpdatedProposal: () => void companion.requestProposalRefresh(changeID, revision, source),
+      onRetryProposalRefresh: (attempt) => void companion.requestProposalRefresh(changeID, revision, source, { attempt }),
+      onDismissProposalRefresh: (attempt) => companion.dismissProposalRefreshAttempt(changeID, revision, source, attempt),
+      onSendUnbackedProposalRefresh: () => void companion.requestProposalRefresh(changeID, revision, source, { allowUnbacked: true }),
+      onCancelUnbackedProposalRefresh: companion.cancelUnbackedProposalRefresh,
+      onOpenHistory: (opener) => companion.showDesignUpdates(changeID, undefined, { returnTo: "this proposal", opener }),
+    };
+  }
+  const targetScope = proposalRefreshScope(changeID, revision, source);
+  const note = companion.state.designNote;
+  const isOpen = note !== null && note.context.kind === "proposal_refresh" &&
+    proposalRefreshScope(note.changeID, note.context.revision, note.context.source) === targetScope;
+  const editor = !isOpen ? undefined : {
+    key: note.key,
+    words: note.words,
+    error: note.error,
+    errorHint: note.errorHint,
+    saveNotice: designNoteSaveNotice(note),
+    closeGuard: note.closeGuard,
+    closePromptTick: note.closePromptTick,
+    pendingAttempts: note.pendingAttempts,
+    unbackedConfirm: note.unbackedConfirm,
+    onWords: companion.draftDesignNote,
+    onCancel: companion.closeDesignNote,
+    onSend: () => void companion.sendDesignNote(),
+    onRetryAttempt: (attempt: Parameters<CompanionController["dismissPendingDesignNoteAttempt"]>[0]) =>
+      void companion.sendDesignNote({ attempt }),
+    onDismissAttempt: companion.dismissPendingDesignNoteAttempt,
+    onSendUnbacked: () => void companion.sendDesignNote({ allowUnbacked: true }),
+    onCancelUnbacked: companion.cancelUnbackedSend,
+    onOpenHistory: (opener?: HTMLElement) => companion.showDesignUpdates(changeID, undefined, { returnTo: "your draft", opener }),
+  };
+  const requests = source.earlier_revisions.map((ref): EarlierRequestLink & { revision: string; added: boolean } => ({
+    id: changeRevisionKey(ref),
+    changeID: ref.change_id,
+    revision: ref.request_revision,
+    added: !basedOn.some((original) => original.change_id === ref.change_id),
+    title: earlierRevisionTitle(workspace, ref),
+    address: { kind: "change", id: ref.change_id, proposal: { revision: ref.request_revision, saved: true } },
+  }));
+  return {
+    recovery,
+    availability,
+    requesting: isOpen && companion.state.sendingDesignNote,
+    earlier: {
+      targetKey: key,
+      requests,
+      editor,
+      onNavigate,
+      onOpen: () => companion.openDesignNote(changeID, "Update earlier requests", { kind: "proposal_refresh", revision, source }),
+    },
+    onRequestUpdatedProposal: () => {},
+  };
+}
 
 // matchesProposalFeedbackSlot is the single identity rule shared by rendering
 // ProposalFeedback's editor, confirming an eligible switch slot, and reporting
@@ -101,7 +198,8 @@ export function WorkspaceProposalFeedback({
         onDismissAttempt={companion.dismissPendingDesignNoteAttempt}
         onSendUnbacked={() => void companion.sendDesignNote({ allowUnbacked: true })}
         onCancelUnbacked={companion.cancelUnbackedSend}
-        onHistory={(updateID) => companion.showDesignUpdates(changeID, updateID)}
+        onHistory={(updateID, opener) => companion.showDesignUpdates(changeID, updateID,
+          updateID === undefined ? { returnTo: "your draft", opener } : undefined)}
         onOpenQuestion={agents.focusChannelMessage} />
     </>
   );
@@ -118,7 +216,7 @@ function nonOwningStageStopReason({
   stage?: WorkspaceStageName;
   card: ChangeCard | undefined;
   selected: SelectedChangeContent | null;
-  workspace: Pick<WorkspaceOverview, "designing" | "ready_proposals">;
+  workspace: Pick<WorkspaceOverview, "designing" | "ready_proposals" | "agreement_summaries">;
   subjectLoadFailed: boolean;
 }): string | undefined {
   if (subjectLoadFailed) {
@@ -126,7 +224,9 @@ function nonOwningStageStopReason({
   }
   const onTargetChange = address.kind === "change" && address.id === target.changeID && stage !== "Build";
   if (selected?.brief.change_id === target.changeID && !isDesignNoteOwnerRevisionCurrent(target, card, selected, workspace)) {
-    return "That item is no longer editable on this revision.";
+    return target.context.kind === "proposal_refresh"
+      ? "That updated proposal source is no longer current."
+      : "That item is no longer editable on this revision.";
   }
   if (!onTargetChange) {
     return "Can’t confirm that item is still editable from this view.";
@@ -134,6 +234,12 @@ function nonOwningStageStopReason({
   if (target.context.kind === "correction") {
     return address.discover || selected?.design === undefined ? undefined
       : "That item is no longer editable on this revision.";
+  }
+  if (target.context.kind === "proposal_refresh") {
+    if (address.discover || selected?.design === undefined) {
+      return "That updated proposal source isn’t editable in this view.";
+    }
+    return undefined;
   }
   if (target.context.kind === "proposal_feedback") {
     if (address.discover || address.proposal?.saved === true || address.proposal?.design !== undefined || selected?.design === undefined) {
@@ -153,7 +259,7 @@ export function WorkspaceDesignNoteModal({
   stage?: WorkspaceStageName;
   card: ChangeCard | undefined;
   selected: SelectedChangeContent | null;
-  workspace: Pick<WorkspaceOverview, "designing" | "ready_proposals">;
+  workspace: Pick<WorkspaceOverview, "designing" | "ready_proposals" | "agreement_summaries">;
   subjectLoadFailed?: boolean;
   actionAvailability: WorkspaceActionAvailability;
   companion: CompanionController;
@@ -165,7 +271,7 @@ export function WorkspaceDesignNoteModal({
   const unconfirmedCount = designNote?.closeGuard?.loss.unbackedIDs.length ?? 0;
   const newerProposal = selected?.newerProposal;
   const submit = {
-    words: designNote?.words ?? "", closeGuard: designNote?.closeGuard,
+    operation: designNote?.context.kind, words: designNote?.words ?? "", closeGuard: designNote?.closeGuard,
     unbackedConfirm: designNote?.unbackedConfirm, blockedReason: newerProposal !== undefined,
   };
   const canSendLocally = canSubmitDesignNote({ ...submit, saving: false, available: true });

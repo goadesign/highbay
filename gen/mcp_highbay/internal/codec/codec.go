@@ -1731,6 +1731,161 @@ func ValidateApproveMergeResultDesignChangeTargetStepTransport(value *ApproveMer
 	return err
 }
 
+// ApproveMergeResultDesignOverlapFileTransport stores JSON fields until they have been validated.
+type ApproveMergeResultDesignOverlapFileTransport struct {
+	// Exact repository-relative path of the file.
+	Path *string `json:"path"`
+	// The visible effect of starting from the reviewed file: updated text, an
+	// empty file, whole-file replacement, restoration with text, restoration
+	// empty, or deletion.
+	StartingResult *string `json:"starting_result"`
+	// The changes to this file in the order they were applied to prepare it.
+	Sources []*ApproveMergeResultDesignOverlapSourceTransport `json:"sources"`
+}
+
+// ValidateApproveMergeResultDesignOverlapFileTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultDesignOverlapFileTransport(value *ApproveMergeResultDesignOverlapFileTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.StartingResult == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("starting_result", "body"))
+	}
+	if value.Sources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sources", "body"))
+	}
+	if value.Path != nil {
+		if utf8.RuneCountInString(*value.Path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *value.Path, utf8.RuneCountInString(*value.Path), 1, true))
+		}
+	}
+	if value.StartingResult != nil {
+		if !(*value.StartingResult == "file" || *value.StartingResult == "empty_file" || *value.StartingResult == "replaced_file" || *value.StartingResult == "restored_file" || *value.StartingResult == "restored_empty_file" || *value.StartingResult == "deleted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *value.StartingResult, []any{"file", "empty_file", "replaced_file", "restored_file", "restored_empty_file", "deleted"}))
+		}
+	}
+	if len(value.Sources) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.sources", value.Sources, len(value.Sources), 1, true))
+	}
+	for _, e := range value.Sources {
+		if e != nil {
+			if err2 := ValidateApproveMergeResultDesignOverlapSourceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// ApproveMergeResultDesignOverlapReviewTransport stores JSON fields until they have been validated.
+type ApproveMergeResultDesignOverlapReviewTransport struct {
+	// The proposal against which the complete set was prepared.
+	RequestRevision *string `json:"request_revision"`
+	// All overlapping files, in repository path order.
+	Files []*ApproveMergeResultDesignOverlapFileTransport `json:"files"`
+}
+
+// ValidateApproveMergeResultDesignOverlapReviewTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultDesignOverlapReviewTransport(value *ApproveMergeResultDesignOverlapReviewTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	if len(value.Files) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.files", value.Files, len(value.Files), 1, true))
+	}
+	for _, e := range value.Files {
+		if e != nil {
+			if err2 := ValidateApproveMergeResultDesignOverlapFileTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// ApproveMergeResultDesignOverlapSourceTransport stores JSON fields until they have been validated.
+type ApproveMergeResultDesignOverlapSourceTransport struct {
+	// The project commit, earlier request, or saved update that supplied this
+	// change.
+	Name *string `json:"name"`
+	// The selector for the file before this source changed it.
+	Before *string `json:"before"`
+	// The selector for the file after this source changed it.
+	After *string `json:"after"`
+}
+
+// ValidateApproveMergeResultDesignOverlapSourceTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultDesignOverlapSourceTransport(value *ApproveMergeResultDesignOverlapSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Before == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("before", "body"))
+	}
+	if value.After == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("after", "body"))
+	}
+	if value.Name != nil {
+		if utf8.RuneCountInString(*value.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *value.Name, utf8.RuneCountInString(*value.Name), 1, true))
+		}
+	}
+	if value.Before != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.before", *value.Before, "^source_[0-9]+_before$"))
+	}
+	if value.After != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.after", *value.After, "^source_[0-9]+_after$"))
+	}
+	return err
+}
+
+// ApproveMergeResultDesignOverlapUnavailableTransport stores JSON fields until they have been validated.
+type ApproveMergeResultDesignOverlapUnavailableTransport struct {
+	// The current proposal that would remain if the person stops.
+	RequestRevision *string `json:"request_revision"`
+	// The affected path when Highbay can identify it.
+	Path *string `json:"path,omitempty"`
+	// What prevents review and how to restart without losing the current proposal.
+	Reason *string `json:"reason"`
+}
+
+// ValidateApproveMergeResultDesignOverlapUnavailableTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultDesignOverlapUnavailableTransport(value *ApproveMergeResultDesignOverlapUnavailableTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	if value.Reason != nil {
+		if utf8.RuneCountInString(*value.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+	}
+	return err
+}
+
 // ApproveMergeResultDesignTextOriginTransport stores JSON fields until they have been validated.
 type ApproveMergeResultDesignTextOriginTransport struct {
 	// Select the recorded source of the original text.
@@ -1852,7 +2007,14 @@ func ValidateApproveMergeResultDesignUpdateAttentionTransport(value *ApproveMerg
 			case "conflict":
 				actual, _ := value.Attention.AsConflict()
 				if actual != nil {
-					if err2 := ValidateApproveMergeResultDesignUpdateObstacleConflictTransport(actual); err2 != nil {
+					if err2 := ValidateApproveMergeResultDesignOverlapReviewTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "conflict_unavailable":
+				actual, _ := value.Attention.AsConflictUnavailable()
+				if actual != nil {
+					if err2 := ValidateApproveMergeResultDesignOverlapUnavailableTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -1986,6 +2148,39 @@ func ValidateApproveMergeResultDesignUpdateEditDocumentEditTransport(value *Appr
 	}
 	if value.Markdown == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("markdown", "body"))
+	}
+	return err
+}
+
+// ApproveMergeResultDesignUpdateEditProjectRefreshTransport stores JSON fields until they have been validated.
+type ApproveMergeResultDesignUpdateEditProjectRefreshTransport struct {
+	// Exact source the owner selected for evaluation.
+	Source *ApproveMergeResultProposalSourceTransport `json:"source"`
+	// The owner's exact additional instructions for the Architect. Empty when the
+	// selected source describes the entire request.
+	Instructions *string `json:"instructions"`
+}
+
+// ValidateApproveMergeResultDesignUpdateEditProjectRefreshTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultDesignUpdateEditProjectRefreshTransport(value *ApproveMergeResultDesignUpdateEditProjectRefreshTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Instructions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("instructions", "body"))
+	}
+	if value.Source != nil {
+		if err2 := ValidateApproveMergeResultProposalSourceTransport(value.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Instructions != nil {
+		if utf8.RuneCountInString(*value.Instructions) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.instructions", *value.Instructions, utf8.RuneCountInString(*value.Instructions), 3500, false))
+		}
 	}
 	return err
 }
@@ -2218,40 +2413,6 @@ func ValidateApproveMergeResultDesignUpdateObstacleCannotApplyTransport(value *A
 	return err
 }
 
-// ApproveMergeResultDesignUpdateObstacleConflictTransport stores JSON fields until they have been validated.
-type ApproveMergeResultDesignUpdateObstacleConflictTransport struct {
-	// Path of the authored document.
-	Path *string `json:"path"`
-	// Affected heading anchor when the overlap is inside one section.
-	SectionID *string `json:"section_id,omitempty"`
-	// Original lines from which the edits began.
-	BaseText *string `json:"base_text"`
-	// The person's accepted replacement lines.
-	UserText *string `json:"user_text"`
-	// The replacement lines in the newer proposal.
-	ArchitectText *string `json:"architect_text"`
-}
-
-// ValidateApproveMergeResultDesignUpdateObstacleConflictTransport checks decoded JSON before it becomes a service value.
-func ValidateApproveMergeResultDesignUpdateObstacleConflictTransport(value *ApproveMergeResultDesignUpdateObstacleConflictTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Path == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
-	}
-	if value.BaseText == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("base_text", "body"))
-	}
-	if value.UserText == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("user_text", "body"))
-	}
-	if value.ArchitectText == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("architect_text", "body"))
-	}
-	return err
-}
-
 // ApproveMergeResultDesignUpdateObstacleOpenedQuestionTransport stores JSON fields until they have been validated.
 type ApproveMergeResultDesignUpdateObstacleOpenedQuestionTransport struct {
 	// Identifier of the question on this change.
@@ -2452,6 +2613,13 @@ func ValidateApproveMergeResultDesignUpdateTransport(value *ApproveMergeResultDe
 				actual, _ := value.Input.AsRestore()
 				if actual != nil {
 					if err2 := ValidateApproveMergeResultDesignUpdateEditRestoreTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "project_refresh":
+				actual, _ := value.Input.AsProjectRefresh()
+				if actual != nil {
+					if err2 := ValidateApproveMergeResultDesignUpdateEditProjectRefreshTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -2878,6 +3046,42 @@ func ValidateApproveMergeResultPromotionApprovalTransport(value *ApproveMergeRes
 			}
 		}
 
+	}
+	return err
+}
+
+// ApproveMergeResultProposalSourceTransport stores JSON fields until they have been validated.
+type ApproveMergeResultProposalSourceTransport struct {
+	// Exact project commit the Architect will use.
+	ProjectCommit *ApproveMergeResultRepositoryCommitTransport `json:"project_commit"`
+	// Exact additions and replacements in the proposal's design order. An empty
+	// list keeps the earlier designs the proposal already used.
+	EarlierRevisions []*ApproveMergeResultChangeRevisionTransport `json:"earlier_revisions"`
+}
+
+// ValidateApproveMergeResultProposalSourceTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultProposalSourceTransport(value *ApproveMergeResultProposalSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ProjectCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("project_commit", "body"))
+	}
+	if value.EarlierRevisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_revisions", "body"))
+	}
+	if value.ProjectCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.project_commit", string(*value.ProjectCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range value.EarlierRevisions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.earlier_revisions", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateApproveMergeResultChangeRevisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return err
 }
@@ -3318,6 +3522,15 @@ func ValidateApproveMergeResultRecordedQuestionAnswerTransport(value *ApproveMer
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	return err
+}
+
+// ApproveMergeResultRepositoryCommitTransport stores JSON fields until they have been validated.
+type ApproveMergeResultRepositoryCommitTransport string
+
+// ValidateApproveMergeResultRepositoryCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultRepositoryCommitTransport(value ApproveMergeResultRepositoryCommitTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	return err
 }
 
@@ -9396,6 +9609,161 @@ func ValidateConfirmIntentResultDesignChangeTargetStepTransport(value *ConfirmIn
 	return err
 }
 
+// ConfirmIntentResultDesignOverlapFileTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultDesignOverlapFileTransport struct {
+	// Exact repository-relative path of the file.
+	Path *string `json:"path"`
+	// The visible effect of starting from the reviewed file: updated text, an
+	// empty file, whole-file replacement, restoration with text, restoration
+	// empty, or deletion.
+	StartingResult *string `json:"starting_result"`
+	// The changes to this file in the order they were applied to prepare it.
+	Sources []*ConfirmIntentResultDesignOverlapSourceTransport `json:"sources"`
+}
+
+// ValidateConfirmIntentResultDesignOverlapFileTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultDesignOverlapFileTransport(value *ConfirmIntentResultDesignOverlapFileTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.StartingResult == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("starting_result", "body"))
+	}
+	if value.Sources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sources", "body"))
+	}
+	if value.Path != nil {
+		if utf8.RuneCountInString(*value.Path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *value.Path, utf8.RuneCountInString(*value.Path), 1, true))
+		}
+	}
+	if value.StartingResult != nil {
+		if !(*value.StartingResult == "file" || *value.StartingResult == "empty_file" || *value.StartingResult == "replaced_file" || *value.StartingResult == "restored_file" || *value.StartingResult == "restored_empty_file" || *value.StartingResult == "deleted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *value.StartingResult, []any{"file", "empty_file", "replaced_file", "restored_file", "restored_empty_file", "deleted"}))
+		}
+	}
+	if len(value.Sources) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.sources", value.Sources, len(value.Sources), 1, true))
+	}
+	for _, e := range value.Sources {
+		if e != nil {
+			if err2 := ValidateConfirmIntentResultDesignOverlapSourceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// ConfirmIntentResultDesignOverlapReviewTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultDesignOverlapReviewTransport struct {
+	// The proposal against which the complete set was prepared.
+	RequestRevision *string `json:"request_revision"`
+	// All overlapping files, in repository path order.
+	Files []*ConfirmIntentResultDesignOverlapFileTransport `json:"files"`
+}
+
+// ValidateConfirmIntentResultDesignOverlapReviewTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultDesignOverlapReviewTransport(value *ConfirmIntentResultDesignOverlapReviewTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	if len(value.Files) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.files", value.Files, len(value.Files), 1, true))
+	}
+	for _, e := range value.Files {
+		if e != nil {
+			if err2 := ValidateConfirmIntentResultDesignOverlapFileTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// ConfirmIntentResultDesignOverlapSourceTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultDesignOverlapSourceTransport struct {
+	// The project commit, earlier request, or saved update that supplied this
+	// change.
+	Name *string `json:"name"`
+	// The selector for the file before this source changed it.
+	Before *string `json:"before"`
+	// The selector for the file after this source changed it.
+	After *string `json:"after"`
+}
+
+// ValidateConfirmIntentResultDesignOverlapSourceTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultDesignOverlapSourceTransport(value *ConfirmIntentResultDesignOverlapSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Before == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("before", "body"))
+	}
+	if value.After == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("after", "body"))
+	}
+	if value.Name != nil {
+		if utf8.RuneCountInString(*value.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *value.Name, utf8.RuneCountInString(*value.Name), 1, true))
+		}
+	}
+	if value.Before != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.before", *value.Before, "^source_[0-9]+_before$"))
+	}
+	if value.After != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.after", *value.After, "^source_[0-9]+_after$"))
+	}
+	return err
+}
+
+// ConfirmIntentResultDesignOverlapUnavailableTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultDesignOverlapUnavailableTransport struct {
+	// The current proposal that would remain if the person stops.
+	RequestRevision *string `json:"request_revision"`
+	// The affected path when Highbay can identify it.
+	Path *string `json:"path,omitempty"`
+	// What prevents review and how to restart without losing the current proposal.
+	Reason *string `json:"reason"`
+}
+
+// ValidateConfirmIntentResultDesignOverlapUnavailableTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultDesignOverlapUnavailableTransport(value *ConfirmIntentResultDesignOverlapUnavailableTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	if value.Reason != nil {
+		if utf8.RuneCountInString(*value.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+	}
+	return err
+}
+
 // ConfirmIntentResultDesignTextOriginTransport stores JSON fields until they have been validated.
 type ConfirmIntentResultDesignTextOriginTransport struct {
 	// Select the recorded source of the original text.
@@ -9517,7 +9885,14 @@ func ValidateConfirmIntentResultDesignUpdateAttentionTransport(value *ConfirmInt
 			case "conflict":
 				actual, _ := value.Attention.AsConflict()
 				if actual != nil {
-					if err2 := ValidateConfirmIntentResultDesignUpdateObstacleConflictTransport(actual); err2 != nil {
+					if err2 := ValidateConfirmIntentResultDesignOverlapReviewTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "conflict_unavailable":
+				actual, _ := value.Attention.AsConflictUnavailable()
+				if actual != nil {
+					if err2 := ValidateConfirmIntentResultDesignOverlapUnavailableTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -9651,6 +10026,39 @@ func ValidateConfirmIntentResultDesignUpdateEditDocumentEditTransport(value *Con
 	}
 	if value.Markdown == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("markdown", "body"))
+	}
+	return err
+}
+
+// ConfirmIntentResultDesignUpdateEditProjectRefreshTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultDesignUpdateEditProjectRefreshTransport struct {
+	// Exact source the owner selected for evaluation.
+	Source *ConfirmIntentResultProposalSourceTransport `json:"source"`
+	// The owner's exact additional instructions for the Architect. Empty when the
+	// selected source describes the entire request.
+	Instructions *string `json:"instructions"`
+}
+
+// ValidateConfirmIntentResultDesignUpdateEditProjectRefreshTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultDesignUpdateEditProjectRefreshTransport(value *ConfirmIntentResultDesignUpdateEditProjectRefreshTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Instructions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("instructions", "body"))
+	}
+	if value.Source != nil {
+		if err2 := ValidateConfirmIntentResultProposalSourceTransport(value.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Instructions != nil {
+		if utf8.RuneCountInString(*value.Instructions) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.instructions", *value.Instructions, utf8.RuneCountInString(*value.Instructions), 3500, false))
+		}
 	}
 	return err
 }
@@ -9883,40 +10291,6 @@ func ValidateConfirmIntentResultDesignUpdateObstacleCannotApplyTransport(value *
 	return err
 }
 
-// ConfirmIntentResultDesignUpdateObstacleConflictTransport stores JSON fields until they have been validated.
-type ConfirmIntentResultDesignUpdateObstacleConflictTransport struct {
-	// Path of the authored document.
-	Path *string `json:"path"`
-	// Affected heading anchor when the overlap is inside one section.
-	SectionID *string `json:"section_id,omitempty"`
-	// Original lines from which the edits began.
-	BaseText *string `json:"base_text"`
-	// The person's accepted replacement lines.
-	UserText *string `json:"user_text"`
-	// The replacement lines in the newer proposal.
-	ArchitectText *string `json:"architect_text"`
-}
-
-// ValidateConfirmIntentResultDesignUpdateObstacleConflictTransport checks decoded JSON before it becomes a service value.
-func ValidateConfirmIntentResultDesignUpdateObstacleConflictTransport(value *ConfirmIntentResultDesignUpdateObstacleConflictTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Path == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
-	}
-	if value.BaseText == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("base_text", "body"))
-	}
-	if value.UserText == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("user_text", "body"))
-	}
-	if value.ArchitectText == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("architect_text", "body"))
-	}
-	return err
-}
-
 // ConfirmIntentResultDesignUpdateObstacleOpenedQuestionTransport stores JSON fields until they have been validated.
 type ConfirmIntentResultDesignUpdateObstacleOpenedQuestionTransport struct {
 	// Identifier of the question on this change.
@@ -10117,6 +10491,13 @@ func ValidateConfirmIntentResultDesignUpdateTransport(value *ConfirmIntentResult
 				actual, _ := value.Input.AsRestore()
 				if actual != nil {
 					if err2 := ValidateConfirmIntentResultDesignUpdateEditRestoreTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "project_refresh":
+				actual, _ := value.Input.AsProjectRefresh()
+				if actual != nil {
+					if err2 := ValidateConfirmIntentResultDesignUpdateEditProjectRefreshTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -10543,6 +10924,42 @@ func ValidateConfirmIntentResultPromotionApprovalTransport(value *ConfirmIntentR
 			}
 		}
 
+	}
+	return err
+}
+
+// ConfirmIntentResultProposalSourceTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultProposalSourceTransport struct {
+	// Exact project commit the Architect will use.
+	ProjectCommit *ConfirmIntentResultRepositoryCommitTransport `json:"project_commit"`
+	// Exact additions and replacements in the proposal's design order. An empty
+	// list keeps the earlier designs the proposal already used.
+	EarlierRevisions []*ConfirmIntentResultChangeRevisionTransport `json:"earlier_revisions"`
+}
+
+// ValidateConfirmIntentResultProposalSourceTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultProposalSourceTransport(value *ConfirmIntentResultProposalSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ProjectCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("project_commit", "body"))
+	}
+	if value.EarlierRevisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_revisions", "body"))
+	}
+	if value.ProjectCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.project_commit", string(*value.ProjectCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range value.EarlierRevisions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.earlier_revisions", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateConfirmIntentResultChangeRevisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return err
 }
@@ -10983,6 +11400,15 @@ func ValidateConfirmIntentResultRecordedQuestionAnswerTransport(value *ConfirmIn
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	return err
+}
+
+// ConfirmIntentResultRepositoryCommitTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultRepositoryCommitTransport string
+
+// ValidateConfirmIntentResultRepositoryCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultRepositoryCommitTransport(value ConfirmIntentResultRepositoryCommitTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	return err
 }
 
@@ -12240,6 +12666,161 @@ func ValidateDeclineRevisionResultDesignChangeTargetStepTransport(value *Decline
 	return err
 }
 
+// DeclineRevisionResultDesignOverlapFileTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultDesignOverlapFileTransport struct {
+	// Exact repository-relative path of the file.
+	Path *string `json:"path"`
+	// The visible effect of starting from the reviewed file: updated text, an
+	// empty file, whole-file replacement, restoration with text, restoration
+	// empty, or deletion.
+	StartingResult *string `json:"starting_result"`
+	// The changes to this file in the order they were applied to prepare it.
+	Sources []*DeclineRevisionResultDesignOverlapSourceTransport `json:"sources"`
+}
+
+// ValidateDeclineRevisionResultDesignOverlapFileTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultDesignOverlapFileTransport(value *DeclineRevisionResultDesignOverlapFileTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.StartingResult == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("starting_result", "body"))
+	}
+	if value.Sources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sources", "body"))
+	}
+	if value.Path != nil {
+		if utf8.RuneCountInString(*value.Path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *value.Path, utf8.RuneCountInString(*value.Path), 1, true))
+		}
+	}
+	if value.StartingResult != nil {
+		if !(*value.StartingResult == "file" || *value.StartingResult == "empty_file" || *value.StartingResult == "replaced_file" || *value.StartingResult == "restored_file" || *value.StartingResult == "restored_empty_file" || *value.StartingResult == "deleted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *value.StartingResult, []any{"file", "empty_file", "replaced_file", "restored_file", "restored_empty_file", "deleted"}))
+		}
+	}
+	if len(value.Sources) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.sources", value.Sources, len(value.Sources), 1, true))
+	}
+	for _, e := range value.Sources {
+		if e != nil {
+			if err2 := ValidateDeclineRevisionResultDesignOverlapSourceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// DeclineRevisionResultDesignOverlapReviewTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultDesignOverlapReviewTransport struct {
+	// The proposal against which the complete set was prepared.
+	RequestRevision *string `json:"request_revision"`
+	// All overlapping files, in repository path order.
+	Files []*DeclineRevisionResultDesignOverlapFileTransport `json:"files"`
+}
+
+// ValidateDeclineRevisionResultDesignOverlapReviewTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultDesignOverlapReviewTransport(value *DeclineRevisionResultDesignOverlapReviewTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	if len(value.Files) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.files", value.Files, len(value.Files), 1, true))
+	}
+	for _, e := range value.Files {
+		if e != nil {
+			if err2 := ValidateDeclineRevisionResultDesignOverlapFileTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// DeclineRevisionResultDesignOverlapSourceTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultDesignOverlapSourceTransport struct {
+	// The project commit, earlier request, or saved update that supplied this
+	// change.
+	Name *string `json:"name"`
+	// The selector for the file before this source changed it.
+	Before *string `json:"before"`
+	// The selector for the file after this source changed it.
+	After *string `json:"after"`
+}
+
+// ValidateDeclineRevisionResultDesignOverlapSourceTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultDesignOverlapSourceTransport(value *DeclineRevisionResultDesignOverlapSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Before == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("before", "body"))
+	}
+	if value.After == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("after", "body"))
+	}
+	if value.Name != nil {
+		if utf8.RuneCountInString(*value.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *value.Name, utf8.RuneCountInString(*value.Name), 1, true))
+		}
+	}
+	if value.Before != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.before", *value.Before, "^source_[0-9]+_before$"))
+	}
+	if value.After != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.after", *value.After, "^source_[0-9]+_after$"))
+	}
+	return err
+}
+
+// DeclineRevisionResultDesignOverlapUnavailableTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultDesignOverlapUnavailableTransport struct {
+	// The current proposal that would remain if the person stops.
+	RequestRevision *string `json:"request_revision"`
+	// The affected path when Highbay can identify it.
+	Path *string `json:"path,omitempty"`
+	// What prevents review and how to restart without losing the current proposal.
+	Reason *string `json:"reason"`
+}
+
+// ValidateDeclineRevisionResultDesignOverlapUnavailableTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultDesignOverlapUnavailableTransport(value *DeclineRevisionResultDesignOverlapUnavailableTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	if value.Reason != nil {
+		if utf8.RuneCountInString(*value.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+	}
+	return err
+}
+
 // DeclineRevisionResultDesignTextOriginTransport stores JSON fields until they have been validated.
 type DeclineRevisionResultDesignTextOriginTransport struct {
 	// Select the recorded source of the original text.
@@ -12361,7 +12942,14 @@ func ValidateDeclineRevisionResultDesignUpdateAttentionTransport(value *DeclineR
 			case "conflict":
 				actual, _ := value.Attention.AsConflict()
 				if actual != nil {
-					if err2 := ValidateDeclineRevisionResultDesignUpdateObstacleConflictTransport(actual); err2 != nil {
+					if err2 := ValidateDeclineRevisionResultDesignOverlapReviewTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "conflict_unavailable":
+				actual, _ := value.Attention.AsConflictUnavailable()
+				if actual != nil {
+					if err2 := ValidateDeclineRevisionResultDesignOverlapUnavailableTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -12495,6 +13083,39 @@ func ValidateDeclineRevisionResultDesignUpdateEditDocumentEditTransport(value *D
 	}
 	if value.Markdown == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("markdown", "body"))
+	}
+	return err
+}
+
+// DeclineRevisionResultDesignUpdateEditProjectRefreshTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultDesignUpdateEditProjectRefreshTransport struct {
+	// Exact source the owner selected for evaluation.
+	Source *DeclineRevisionResultProposalSourceTransport `json:"source"`
+	// The owner's exact additional instructions for the Architect. Empty when the
+	// selected source describes the entire request.
+	Instructions *string `json:"instructions"`
+}
+
+// ValidateDeclineRevisionResultDesignUpdateEditProjectRefreshTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultDesignUpdateEditProjectRefreshTransport(value *DeclineRevisionResultDesignUpdateEditProjectRefreshTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Instructions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("instructions", "body"))
+	}
+	if value.Source != nil {
+		if err2 := ValidateDeclineRevisionResultProposalSourceTransport(value.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Instructions != nil {
+		if utf8.RuneCountInString(*value.Instructions) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.instructions", *value.Instructions, utf8.RuneCountInString(*value.Instructions), 3500, false))
+		}
 	}
 	return err
 }
@@ -12727,40 +13348,6 @@ func ValidateDeclineRevisionResultDesignUpdateObstacleCannotApplyTransport(value
 	return err
 }
 
-// DeclineRevisionResultDesignUpdateObstacleConflictTransport stores JSON fields until they have been validated.
-type DeclineRevisionResultDesignUpdateObstacleConflictTransport struct {
-	// Path of the authored document.
-	Path *string `json:"path"`
-	// Affected heading anchor when the overlap is inside one section.
-	SectionID *string `json:"section_id,omitempty"`
-	// Original lines from which the edits began.
-	BaseText *string `json:"base_text"`
-	// The person's accepted replacement lines.
-	UserText *string `json:"user_text"`
-	// The replacement lines in the newer proposal.
-	ArchitectText *string `json:"architect_text"`
-}
-
-// ValidateDeclineRevisionResultDesignUpdateObstacleConflictTransport checks decoded JSON before it becomes a service value.
-func ValidateDeclineRevisionResultDesignUpdateObstacleConflictTransport(value *DeclineRevisionResultDesignUpdateObstacleConflictTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Path == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
-	}
-	if value.BaseText == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("base_text", "body"))
-	}
-	if value.UserText == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("user_text", "body"))
-	}
-	if value.ArchitectText == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("architect_text", "body"))
-	}
-	return err
-}
-
 // DeclineRevisionResultDesignUpdateObstacleOpenedQuestionTransport stores JSON fields until they have been validated.
 type DeclineRevisionResultDesignUpdateObstacleOpenedQuestionTransport struct {
 	// Identifier of the question on this change.
@@ -12961,6 +13548,13 @@ func ValidateDeclineRevisionResultDesignUpdateTransport(value *DeclineRevisionRe
 				actual, _ := value.Input.AsRestore()
 				if actual != nil {
 					if err2 := ValidateDeclineRevisionResultDesignUpdateEditRestoreTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "project_refresh":
+				actual, _ := value.Input.AsProjectRefresh()
+				if actual != nil {
+					if err2 := ValidateDeclineRevisionResultDesignUpdateEditProjectRefreshTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -13387,6 +13981,42 @@ func ValidateDeclineRevisionResultPromotionApprovalTransport(value *DeclineRevis
 			}
 		}
 
+	}
+	return err
+}
+
+// DeclineRevisionResultProposalSourceTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultProposalSourceTransport struct {
+	// Exact project commit the Architect will use.
+	ProjectCommit *DeclineRevisionResultRepositoryCommitTransport `json:"project_commit"`
+	// Exact additions and replacements in the proposal's design order. An empty
+	// list keeps the earlier designs the proposal already used.
+	EarlierRevisions []*DeclineRevisionResultChangeRevisionTransport `json:"earlier_revisions"`
+}
+
+// ValidateDeclineRevisionResultProposalSourceTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultProposalSourceTransport(value *DeclineRevisionResultProposalSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ProjectCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("project_commit", "body"))
+	}
+	if value.EarlierRevisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_revisions", "body"))
+	}
+	if value.ProjectCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.project_commit", string(*value.ProjectCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range value.EarlierRevisions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.earlier_revisions", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateDeclineRevisionResultChangeRevisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return err
 }
@@ -13827,6 +14457,15 @@ func ValidateDeclineRevisionResultRecordedQuestionAnswerTransport(value *Decline
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	return err
+}
+
+// DeclineRevisionResultRepositoryCommitTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultRepositoryCommitTransport string
+
+// ValidateDeclineRevisionResultRepositoryCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultRepositoryCommitTransport(value DeclineRevisionResultRepositoryCommitTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	return err
 }
 
@@ -22121,6 +22760,161 @@ func ValidateGetChangeResultDesignChangeTargetStepTransport(value *GetChangeResu
 	return err
 }
 
+// GetChangeResultDesignOverlapFileTransport stores JSON fields until they have been validated.
+type GetChangeResultDesignOverlapFileTransport struct {
+	// Exact repository-relative path of the file.
+	Path *string `json:"path"`
+	// The visible effect of starting from the reviewed file: updated text, an
+	// empty file, whole-file replacement, restoration with text, restoration
+	// empty, or deletion.
+	StartingResult *string `json:"starting_result"`
+	// The changes to this file in the order they were applied to prepare it.
+	Sources []*GetChangeResultDesignOverlapSourceTransport `json:"sources"`
+}
+
+// ValidateGetChangeResultDesignOverlapFileTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultDesignOverlapFileTransport(value *GetChangeResultDesignOverlapFileTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.StartingResult == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("starting_result", "body"))
+	}
+	if value.Sources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sources", "body"))
+	}
+	if value.Path != nil {
+		if utf8.RuneCountInString(*value.Path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *value.Path, utf8.RuneCountInString(*value.Path), 1, true))
+		}
+	}
+	if value.StartingResult != nil {
+		if !(*value.StartingResult == "file" || *value.StartingResult == "empty_file" || *value.StartingResult == "replaced_file" || *value.StartingResult == "restored_file" || *value.StartingResult == "restored_empty_file" || *value.StartingResult == "deleted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *value.StartingResult, []any{"file", "empty_file", "replaced_file", "restored_file", "restored_empty_file", "deleted"}))
+		}
+	}
+	if len(value.Sources) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.sources", value.Sources, len(value.Sources), 1, true))
+	}
+	for _, e := range value.Sources {
+		if e != nil {
+			if err2 := ValidateGetChangeResultDesignOverlapSourceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// GetChangeResultDesignOverlapReviewTransport stores JSON fields until they have been validated.
+type GetChangeResultDesignOverlapReviewTransport struct {
+	// The proposal against which the complete set was prepared.
+	RequestRevision *string `json:"request_revision"`
+	// All overlapping files, in repository path order.
+	Files []*GetChangeResultDesignOverlapFileTransport `json:"files"`
+}
+
+// ValidateGetChangeResultDesignOverlapReviewTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultDesignOverlapReviewTransport(value *GetChangeResultDesignOverlapReviewTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	if len(value.Files) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.files", value.Files, len(value.Files), 1, true))
+	}
+	for _, e := range value.Files {
+		if e != nil {
+			if err2 := ValidateGetChangeResultDesignOverlapFileTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// GetChangeResultDesignOverlapSourceTransport stores JSON fields until they have been validated.
+type GetChangeResultDesignOverlapSourceTransport struct {
+	// The project commit, earlier request, or saved update that supplied this
+	// change.
+	Name *string `json:"name"`
+	// The selector for the file before this source changed it.
+	Before *string `json:"before"`
+	// The selector for the file after this source changed it.
+	After *string `json:"after"`
+}
+
+// ValidateGetChangeResultDesignOverlapSourceTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultDesignOverlapSourceTransport(value *GetChangeResultDesignOverlapSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Before == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("before", "body"))
+	}
+	if value.After == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("after", "body"))
+	}
+	if value.Name != nil {
+		if utf8.RuneCountInString(*value.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *value.Name, utf8.RuneCountInString(*value.Name), 1, true))
+		}
+	}
+	if value.Before != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.before", *value.Before, "^source_[0-9]+_before$"))
+	}
+	if value.After != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.after", *value.After, "^source_[0-9]+_after$"))
+	}
+	return err
+}
+
+// GetChangeResultDesignOverlapUnavailableTransport stores JSON fields until they have been validated.
+type GetChangeResultDesignOverlapUnavailableTransport struct {
+	// The current proposal that would remain if the person stops.
+	RequestRevision *string `json:"request_revision"`
+	// The affected path when Highbay can identify it.
+	Path *string `json:"path,omitempty"`
+	// What prevents review and how to restart without losing the current proposal.
+	Reason *string `json:"reason"`
+}
+
+// ValidateGetChangeResultDesignOverlapUnavailableTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultDesignOverlapUnavailableTransport(value *GetChangeResultDesignOverlapUnavailableTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	if value.Reason != nil {
+		if utf8.RuneCountInString(*value.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+	}
+	return err
+}
+
 // GetChangeResultDesignTextOriginTransport stores JSON fields until they have been validated.
 type GetChangeResultDesignTextOriginTransport struct {
 	// Select the recorded source of the original text.
@@ -22242,7 +23036,14 @@ func ValidateGetChangeResultDesignUpdateAttentionTransport(value *GetChangeResul
 			case "conflict":
 				actual, _ := value.Attention.AsConflict()
 				if actual != nil {
-					if err2 := ValidateGetChangeResultDesignUpdateObstacleConflictTransport(actual); err2 != nil {
+					if err2 := ValidateGetChangeResultDesignOverlapReviewTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "conflict_unavailable":
+				actual, _ := value.Attention.AsConflictUnavailable()
+				if actual != nil {
+					if err2 := ValidateGetChangeResultDesignOverlapUnavailableTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -22376,6 +23177,39 @@ func ValidateGetChangeResultDesignUpdateEditDocumentEditTransport(value *GetChan
 	}
 	if value.Markdown == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("markdown", "body"))
+	}
+	return err
+}
+
+// GetChangeResultDesignUpdateEditProjectRefreshTransport stores JSON fields until they have been validated.
+type GetChangeResultDesignUpdateEditProjectRefreshTransport struct {
+	// Exact source the owner selected for evaluation.
+	Source *GetChangeResultProposalSourceTransport `json:"source"`
+	// The owner's exact additional instructions for the Architect. Empty when the
+	// selected source describes the entire request.
+	Instructions *string `json:"instructions"`
+}
+
+// ValidateGetChangeResultDesignUpdateEditProjectRefreshTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultDesignUpdateEditProjectRefreshTransport(value *GetChangeResultDesignUpdateEditProjectRefreshTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Instructions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("instructions", "body"))
+	}
+	if value.Source != nil {
+		if err2 := ValidateGetChangeResultProposalSourceTransport(value.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Instructions != nil {
+		if utf8.RuneCountInString(*value.Instructions) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.instructions", *value.Instructions, utf8.RuneCountInString(*value.Instructions), 3500, false))
+		}
 	}
 	return err
 }
@@ -22608,40 +23442,6 @@ func ValidateGetChangeResultDesignUpdateObstacleCannotApplyTransport(value *GetC
 	return err
 }
 
-// GetChangeResultDesignUpdateObstacleConflictTransport stores JSON fields until they have been validated.
-type GetChangeResultDesignUpdateObstacleConflictTransport struct {
-	// Path of the authored document.
-	Path *string `json:"path"`
-	// Affected heading anchor when the overlap is inside one section.
-	SectionID *string `json:"section_id,omitempty"`
-	// Original lines from which the edits began.
-	BaseText *string `json:"base_text"`
-	// The person's accepted replacement lines.
-	UserText *string `json:"user_text"`
-	// The replacement lines in the newer proposal.
-	ArchitectText *string `json:"architect_text"`
-}
-
-// ValidateGetChangeResultDesignUpdateObstacleConflictTransport checks decoded JSON before it becomes a service value.
-func ValidateGetChangeResultDesignUpdateObstacleConflictTransport(value *GetChangeResultDesignUpdateObstacleConflictTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Path == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
-	}
-	if value.BaseText == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("base_text", "body"))
-	}
-	if value.UserText == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("user_text", "body"))
-	}
-	if value.ArchitectText == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("architect_text", "body"))
-	}
-	return err
-}
-
 // GetChangeResultDesignUpdateObstacleOpenedQuestionTransport stores JSON fields until they have been validated.
 type GetChangeResultDesignUpdateObstacleOpenedQuestionTransport struct {
 	// Identifier of the question on this change.
@@ -22842,6 +23642,13 @@ func ValidateGetChangeResultDesignUpdateTransport(value *GetChangeResultDesignUp
 				actual, _ := value.Input.AsRestore()
 				if actual != nil {
 					if err2 := ValidateGetChangeResultDesignUpdateEditRestoreTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "project_refresh":
+				actual, _ := value.Input.AsProjectRefresh()
+				if actual != nil {
+					if err2 := ValidateGetChangeResultDesignUpdateEditProjectRefreshTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -23268,6 +24075,42 @@ func ValidateGetChangeResultPromotionApprovalTransport(value *GetChangeResultPro
 			}
 		}
 
+	}
+	return err
+}
+
+// GetChangeResultProposalSourceTransport stores JSON fields until they have been validated.
+type GetChangeResultProposalSourceTransport struct {
+	// Exact project commit the Architect will use.
+	ProjectCommit *GetChangeResultRepositoryCommitTransport `json:"project_commit"`
+	// Exact additions and replacements in the proposal's design order. An empty
+	// list keeps the earlier designs the proposal already used.
+	EarlierRevisions []*GetChangeResultChangeRevisionTransport `json:"earlier_revisions"`
+}
+
+// ValidateGetChangeResultProposalSourceTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultProposalSourceTransport(value *GetChangeResultProposalSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ProjectCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("project_commit", "body"))
+	}
+	if value.EarlierRevisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_revisions", "body"))
+	}
+	if value.ProjectCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.project_commit", string(*value.ProjectCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range value.EarlierRevisions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.earlier_revisions", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateGetChangeResultChangeRevisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return err
 }
@@ -23708,6 +24551,15 @@ func ValidateGetChangeResultRecordedQuestionAnswerTransport(value *GetChangeResu
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	return err
+}
+
+// GetChangeResultRepositoryCommitTransport stores JSON fields until they have been validated.
+type GetChangeResultRepositoryCommitTransport string
+
+// ValidateGetChangeResultRepositoryCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultRepositoryCommitTransport(value GetChangeResultRepositoryCommitTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	return err
 }
 
@@ -31480,6 +32332,161 @@ func ValidateProposeChangeResultDesignChangeTargetStepTransport(value *ProposeCh
 	return err
 }
 
+// ProposeChangeResultDesignOverlapFileTransport stores JSON fields until they have been validated.
+type ProposeChangeResultDesignOverlapFileTransport struct {
+	// Exact repository-relative path of the file.
+	Path *string `json:"path"`
+	// The visible effect of starting from the reviewed file: updated text, an
+	// empty file, whole-file replacement, restoration with text, restoration
+	// empty, or deletion.
+	StartingResult *string `json:"starting_result"`
+	// The changes to this file in the order they were applied to prepare it.
+	Sources []*ProposeChangeResultDesignOverlapSourceTransport `json:"sources"`
+}
+
+// ValidateProposeChangeResultDesignOverlapFileTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultDesignOverlapFileTransport(value *ProposeChangeResultDesignOverlapFileTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.StartingResult == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("starting_result", "body"))
+	}
+	if value.Sources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sources", "body"))
+	}
+	if value.Path != nil {
+		if utf8.RuneCountInString(*value.Path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *value.Path, utf8.RuneCountInString(*value.Path), 1, true))
+		}
+	}
+	if value.StartingResult != nil {
+		if !(*value.StartingResult == "file" || *value.StartingResult == "empty_file" || *value.StartingResult == "replaced_file" || *value.StartingResult == "restored_file" || *value.StartingResult == "restored_empty_file" || *value.StartingResult == "deleted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *value.StartingResult, []any{"file", "empty_file", "replaced_file", "restored_file", "restored_empty_file", "deleted"}))
+		}
+	}
+	if len(value.Sources) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.sources", value.Sources, len(value.Sources), 1, true))
+	}
+	for _, e := range value.Sources {
+		if e != nil {
+			if err2 := ValidateProposeChangeResultDesignOverlapSourceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// ProposeChangeResultDesignOverlapReviewTransport stores JSON fields until they have been validated.
+type ProposeChangeResultDesignOverlapReviewTransport struct {
+	// The proposal against which the complete set was prepared.
+	RequestRevision *string `json:"request_revision"`
+	// All overlapping files, in repository path order.
+	Files []*ProposeChangeResultDesignOverlapFileTransport `json:"files"`
+}
+
+// ValidateProposeChangeResultDesignOverlapReviewTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultDesignOverlapReviewTransport(value *ProposeChangeResultDesignOverlapReviewTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	if len(value.Files) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.files", value.Files, len(value.Files), 1, true))
+	}
+	for _, e := range value.Files {
+		if e != nil {
+			if err2 := ValidateProposeChangeResultDesignOverlapFileTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// ProposeChangeResultDesignOverlapSourceTransport stores JSON fields until they have been validated.
+type ProposeChangeResultDesignOverlapSourceTransport struct {
+	// The project commit, earlier request, or saved update that supplied this
+	// change.
+	Name *string `json:"name"`
+	// The selector for the file before this source changed it.
+	Before *string `json:"before"`
+	// The selector for the file after this source changed it.
+	After *string `json:"after"`
+}
+
+// ValidateProposeChangeResultDesignOverlapSourceTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultDesignOverlapSourceTransport(value *ProposeChangeResultDesignOverlapSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Before == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("before", "body"))
+	}
+	if value.After == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("after", "body"))
+	}
+	if value.Name != nil {
+		if utf8.RuneCountInString(*value.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *value.Name, utf8.RuneCountInString(*value.Name), 1, true))
+		}
+	}
+	if value.Before != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.before", *value.Before, "^source_[0-9]+_before$"))
+	}
+	if value.After != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.after", *value.After, "^source_[0-9]+_after$"))
+	}
+	return err
+}
+
+// ProposeChangeResultDesignOverlapUnavailableTransport stores JSON fields until they have been validated.
+type ProposeChangeResultDesignOverlapUnavailableTransport struct {
+	// The current proposal that would remain if the person stops.
+	RequestRevision *string `json:"request_revision"`
+	// The affected path when Highbay can identify it.
+	Path *string `json:"path,omitempty"`
+	// What prevents review and how to restart without losing the current proposal.
+	Reason *string `json:"reason"`
+}
+
+// ValidateProposeChangeResultDesignOverlapUnavailableTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultDesignOverlapUnavailableTransport(value *ProposeChangeResultDesignOverlapUnavailableTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	if value.Reason != nil {
+		if utf8.RuneCountInString(*value.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+	}
+	return err
+}
+
 // ProposeChangeResultDesignTextOriginTransport stores JSON fields until they have been validated.
 type ProposeChangeResultDesignTextOriginTransport struct {
 	// Select the recorded source of the original text.
@@ -31601,7 +32608,14 @@ func ValidateProposeChangeResultDesignUpdateAttentionTransport(value *ProposeCha
 			case "conflict":
 				actual, _ := value.Attention.AsConflict()
 				if actual != nil {
-					if err2 := ValidateProposeChangeResultDesignUpdateObstacleConflictTransport(actual); err2 != nil {
+					if err2 := ValidateProposeChangeResultDesignOverlapReviewTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "conflict_unavailable":
+				actual, _ := value.Attention.AsConflictUnavailable()
+				if actual != nil {
+					if err2 := ValidateProposeChangeResultDesignOverlapUnavailableTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -31735,6 +32749,39 @@ func ValidateProposeChangeResultDesignUpdateEditDocumentEditTransport(value *Pro
 	}
 	if value.Markdown == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("markdown", "body"))
+	}
+	return err
+}
+
+// ProposeChangeResultDesignUpdateEditProjectRefreshTransport stores JSON fields until they have been validated.
+type ProposeChangeResultDesignUpdateEditProjectRefreshTransport struct {
+	// Exact source the owner selected for evaluation.
+	Source *ProposeChangeResultProposalSourceTransport `json:"source"`
+	// The owner's exact additional instructions for the Architect. Empty when the
+	// selected source describes the entire request.
+	Instructions *string `json:"instructions"`
+}
+
+// ValidateProposeChangeResultDesignUpdateEditProjectRefreshTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultDesignUpdateEditProjectRefreshTransport(value *ProposeChangeResultDesignUpdateEditProjectRefreshTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Instructions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("instructions", "body"))
+	}
+	if value.Source != nil {
+		if err2 := ValidateProposeChangeResultProposalSourceTransport(value.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Instructions != nil {
+		if utf8.RuneCountInString(*value.Instructions) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.instructions", *value.Instructions, utf8.RuneCountInString(*value.Instructions), 3500, false))
+		}
 	}
 	return err
 }
@@ -31967,40 +33014,6 @@ func ValidateProposeChangeResultDesignUpdateObstacleCannotApplyTransport(value *
 	return err
 }
 
-// ProposeChangeResultDesignUpdateObstacleConflictTransport stores JSON fields until they have been validated.
-type ProposeChangeResultDesignUpdateObstacleConflictTransport struct {
-	// Path of the authored document.
-	Path *string `json:"path"`
-	// Affected heading anchor when the overlap is inside one section.
-	SectionID *string `json:"section_id,omitempty"`
-	// Original lines from which the edits began.
-	BaseText *string `json:"base_text"`
-	// The person's accepted replacement lines.
-	UserText *string `json:"user_text"`
-	// The replacement lines in the newer proposal.
-	ArchitectText *string `json:"architect_text"`
-}
-
-// ValidateProposeChangeResultDesignUpdateObstacleConflictTransport checks decoded JSON before it becomes a service value.
-func ValidateProposeChangeResultDesignUpdateObstacleConflictTransport(value *ProposeChangeResultDesignUpdateObstacleConflictTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Path == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
-	}
-	if value.BaseText == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("base_text", "body"))
-	}
-	if value.UserText == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("user_text", "body"))
-	}
-	if value.ArchitectText == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("architect_text", "body"))
-	}
-	return err
-}
-
 // ProposeChangeResultDesignUpdateObstacleOpenedQuestionTransport stores JSON fields until they have been validated.
 type ProposeChangeResultDesignUpdateObstacleOpenedQuestionTransport struct {
 	// Identifier of the question on this change.
@@ -32201,6 +33214,13 @@ func ValidateProposeChangeResultDesignUpdateTransport(value *ProposeChangeResult
 				actual, _ := value.Input.AsRestore()
 				if actual != nil {
 					if err2 := ValidateProposeChangeResultDesignUpdateEditRestoreTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "project_refresh":
+				actual, _ := value.Input.AsProjectRefresh()
+				if actual != nil {
+					if err2 := ValidateProposeChangeResultDesignUpdateEditProjectRefreshTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -32627,6 +33647,42 @@ func ValidateProposeChangeResultPromotionApprovalTransport(value *ProposeChangeR
 			}
 		}
 
+	}
+	return err
+}
+
+// ProposeChangeResultProposalSourceTransport stores JSON fields until they have been validated.
+type ProposeChangeResultProposalSourceTransport struct {
+	// Exact project commit the Architect will use.
+	ProjectCommit *ProposeChangeResultRepositoryCommitTransport `json:"project_commit"`
+	// Exact additions and replacements in the proposal's design order. An empty
+	// list keeps the earlier designs the proposal already used.
+	EarlierRevisions []*ProposeChangeResultChangeRevisionTransport `json:"earlier_revisions"`
+}
+
+// ValidateProposeChangeResultProposalSourceTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultProposalSourceTransport(value *ProposeChangeResultProposalSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ProjectCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("project_commit", "body"))
+	}
+	if value.EarlierRevisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_revisions", "body"))
+	}
+	if value.ProjectCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.project_commit", string(*value.ProjectCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range value.EarlierRevisions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.earlier_revisions", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateProposeChangeResultChangeRevisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return err
 }
@@ -33067,6 +34123,15 @@ func ValidateProposeChangeResultRecordedQuestionAnswerTransport(value *ProposeCh
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	return err
+}
+
+// ProposeChangeResultRepositoryCommitTransport stores JSON fields until they have been validated.
+type ProposeChangeResultRepositoryCommitTransport string
+
+// ValidateProposeChangeResultRepositoryCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultRepositoryCommitTransport(value ProposeChangeResultRepositoryCommitTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	return err
 }
 
@@ -34423,6 +35488,167 @@ func ValidateProposeServiceStartupResultTransport(value *ProposeServiceStartupRe
 	if value.State != nil {
 		if !(*value.State == "awaiting_review" || *value.State == "approved") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"awaiting_review", "approved"}))
+		}
+	}
+	return err
+}
+
+// ReadAssignedOverlapInputPayloadTransport stores JSON fields until they have been validated.
+type ReadAssignedOverlapInputPayloadTransport struct {
+	// Change Card owning the update.
+	ChangeID *string `json:"change_id"`
+	// Saved Design update to act on.
+	UpdateID *string `json:"update_id"`
+	// Exact proposal revision named by the overlap review or active assignment.
+	RequestRevision *string `json:"request_revision"`
+	// Exact path listed by this review or assignment.
+	Path *string `json:"path"`
+	// Use current for the original proposal, or pass a before or after selector
+	// listed for this assigned file.
+	Version *string `json:"version"`
+	// Continuation returned for the previous page of this file version.
+	Cursor *string `json:"cursor,omitempty"`
+}
+
+// ValidateReadAssignedOverlapInputPayloadTransport checks decoded JSON before it becomes a service value.
+func ValidateReadAssignedOverlapInputPayloadTransport(value *ReadAssignedOverlapInputPayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	if value.UpdateID != nil {
+		if utf8.RuneCountInString(*value.UpdateID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.update_id", *value.UpdateID, utf8.RuneCountInString(*value.UpdateID), 1, true))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	if value.Path != nil {
+		if utf8.RuneCountInString(*value.Path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *value.Path, utf8.RuneCountInString(*value.Path), 1, true))
+		}
+	}
+	if value.Version != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.version", *value.Version, "^(current|source_[0-9]+_(before|after))$"))
+	}
+	return err
+}
+
+// ReadAssignedOverlapInputResultAbsentFileTransport stores JSON fields until they have been validated.
+type ReadAssignedOverlapInputResultAbsentFileTransport struct {
+}
+
+// ValidateReadAssignedOverlapInputResultAbsentFileTransport checks decoded JSON before it becomes a service value.
+func ValidateReadAssignedOverlapInputResultAbsentFileTransport(value *ReadAssignedOverlapInputResultAbsentFileTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// ReadAssignedOverlapInputResultFileTextContentTextTransport stores JSON fields until they have been validated.
+type ReadAssignedOverlapInputResultFileTextContentTextTransport string
+
+// ValidateReadAssignedOverlapInputResultFileTextContentTextTransport checks decoded JSON before it becomes a service value.
+func ValidateReadAssignedOverlapInputResultFileTextContentTextTransport(value ReadAssignedOverlapInputResultFileTextContentTextTransport) (err error) {
+
+	return err
+}
+
+// ReadAssignedOverlapInputResultFileTextOmissionTransport stores JSON fields until they have been validated.
+type ReadAssignedOverlapInputResultFileTextOmissionTransport string
+
+// ValidateReadAssignedOverlapInputResultFileTextOmissionTransport checks decoded JSON before it becomes a service value.
+func ValidateReadAssignedOverlapInputResultFileTextOmissionTransport(value ReadAssignedOverlapInputResultFileTextOmissionTransport) (err error) {
+	if !(string(value) == "non_regular" || string(value) == "non_text" || string(value) == "too_large") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"non_regular", "non_text", "too_large"}))
+	}
+	return err
+}
+
+// ReadAssignedOverlapInputResultFileTextTransport stores JSON fields until they have been validated.
+type ReadAssignedOverlapInputResultFileTextTransport struct {
+	// Exact text, absence, or the reason no text is shown.
+	Content *ReadAssignedOverlapInputResultFileTextContentTransport `json:"content"`
+}
+
+// ValidateReadAssignedOverlapInputResultFileTextTransport checks decoded JSON before it becomes a service value.
+func ValidateReadAssignedOverlapInputResultFileTextTransport(value *ReadAssignedOverlapInputResultFileTextTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Content == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("content", "body"))
+	}
+	if value.Content != nil {
+
+		if err2 := value.Content.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Content.Kind()) {
+			case "omitted":
+				actual, _ := value.Content.AsOmitted()
+				if !(string(actual) == "non_regular" || string(actual) == "non_text" || string(actual) == "too_large") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.content.value", string(actual), []any{"non_regular", "non_text", "too_large"}))
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// ReadAssignedOverlapInputResultTransport stores JSON fields until they have been validated.
+type ReadAssignedOverlapInputResultTransport struct {
+	// The next UTF-8 range of the file, empty text for an empty file, or absence
+	// when the file does not exist.
+	Content *ReadAssignedOverlapInputResultFileTextTransport `json:"content"`
+	// The length of the complete file's text in UTF-8 bytes.
+	TotalBytes *int `json:"total_bytes"`
+	// Continuation within this exact file version, when more bytes remain.
+	NextCursor *string `json:"next_cursor,omitempty"`
+}
+
+// ValidateReadAssignedOverlapInputResultTransport checks decoded JSON before it becomes a service value.
+func ValidateReadAssignedOverlapInputResultTransport(value *ReadAssignedOverlapInputResultTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Content == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("content", "body"))
+	}
+	if value.TotalBytes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("total_bytes", "body"))
+	}
+	if value.Content != nil {
+		if err2 := ValidateReadAssignedOverlapInputResultFileTextTransport(value.Content); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.TotalBytes != nil {
+		if *value.TotalBytes < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total_bytes", *value.TotalBytes, 0, true))
 		}
 	}
 	return err
@@ -43316,6 +44542,161 @@ func ValidateReviseChangeResultDesignChangeTargetStepTransport(value *ReviseChan
 	return err
 }
 
+// ReviseChangeResultDesignOverlapFileTransport stores JSON fields until they have been validated.
+type ReviseChangeResultDesignOverlapFileTransport struct {
+	// Exact repository-relative path of the file.
+	Path *string `json:"path"`
+	// The visible effect of starting from the reviewed file: updated text, an
+	// empty file, whole-file replacement, restoration with text, restoration
+	// empty, or deletion.
+	StartingResult *string `json:"starting_result"`
+	// The changes to this file in the order they were applied to prepare it.
+	Sources []*ReviseChangeResultDesignOverlapSourceTransport `json:"sources"`
+}
+
+// ValidateReviseChangeResultDesignOverlapFileTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultDesignOverlapFileTransport(value *ReviseChangeResultDesignOverlapFileTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.StartingResult == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("starting_result", "body"))
+	}
+	if value.Sources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sources", "body"))
+	}
+	if value.Path != nil {
+		if utf8.RuneCountInString(*value.Path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *value.Path, utf8.RuneCountInString(*value.Path), 1, true))
+		}
+	}
+	if value.StartingResult != nil {
+		if !(*value.StartingResult == "file" || *value.StartingResult == "empty_file" || *value.StartingResult == "replaced_file" || *value.StartingResult == "restored_file" || *value.StartingResult == "restored_empty_file" || *value.StartingResult == "deleted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *value.StartingResult, []any{"file", "empty_file", "replaced_file", "restored_file", "restored_empty_file", "deleted"}))
+		}
+	}
+	if len(value.Sources) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.sources", value.Sources, len(value.Sources), 1, true))
+	}
+	for _, e := range value.Sources {
+		if e != nil {
+			if err2 := ValidateReviseChangeResultDesignOverlapSourceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// ReviseChangeResultDesignOverlapReviewTransport stores JSON fields until they have been validated.
+type ReviseChangeResultDesignOverlapReviewTransport struct {
+	// The proposal against which the complete set was prepared.
+	RequestRevision *string `json:"request_revision"`
+	// All overlapping files, in repository path order.
+	Files []*ReviseChangeResultDesignOverlapFileTransport `json:"files"`
+}
+
+// ValidateReviseChangeResultDesignOverlapReviewTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultDesignOverlapReviewTransport(value *ReviseChangeResultDesignOverlapReviewTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	if len(value.Files) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.files", value.Files, len(value.Files), 1, true))
+	}
+	for _, e := range value.Files {
+		if e != nil {
+			if err2 := ValidateReviseChangeResultDesignOverlapFileTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// ReviseChangeResultDesignOverlapSourceTransport stores JSON fields until they have been validated.
+type ReviseChangeResultDesignOverlapSourceTransport struct {
+	// The project commit, earlier request, or saved update that supplied this
+	// change.
+	Name *string `json:"name"`
+	// The selector for the file before this source changed it.
+	Before *string `json:"before"`
+	// The selector for the file after this source changed it.
+	After *string `json:"after"`
+}
+
+// ValidateReviseChangeResultDesignOverlapSourceTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultDesignOverlapSourceTransport(value *ReviseChangeResultDesignOverlapSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Before == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("before", "body"))
+	}
+	if value.After == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("after", "body"))
+	}
+	if value.Name != nil {
+		if utf8.RuneCountInString(*value.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *value.Name, utf8.RuneCountInString(*value.Name), 1, true))
+		}
+	}
+	if value.Before != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.before", *value.Before, "^source_[0-9]+_before$"))
+	}
+	if value.After != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.after", *value.After, "^source_[0-9]+_after$"))
+	}
+	return err
+}
+
+// ReviseChangeResultDesignOverlapUnavailableTransport stores JSON fields until they have been validated.
+type ReviseChangeResultDesignOverlapUnavailableTransport struct {
+	// The current proposal that would remain if the person stops.
+	RequestRevision *string `json:"request_revision"`
+	// The affected path when Highbay can identify it.
+	Path *string `json:"path,omitempty"`
+	// What prevents review and how to restart without losing the current proposal.
+	Reason *string `json:"reason"`
+}
+
+// ValidateReviseChangeResultDesignOverlapUnavailableTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultDesignOverlapUnavailableTransport(value *ReviseChangeResultDesignOverlapUnavailableTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	if value.Reason != nil {
+		if utf8.RuneCountInString(*value.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+	}
+	return err
+}
+
 // ReviseChangeResultDesignTextOriginTransport stores JSON fields until they have been validated.
 type ReviseChangeResultDesignTextOriginTransport struct {
 	// Select the recorded source of the original text.
@@ -43437,7 +44818,14 @@ func ValidateReviseChangeResultDesignUpdateAttentionTransport(value *ReviseChang
 			case "conflict":
 				actual, _ := value.Attention.AsConflict()
 				if actual != nil {
-					if err2 := ValidateReviseChangeResultDesignUpdateObstacleConflictTransport(actual); err2 != nil {
+					if err2 := ValidateReviseChangeResultDesignOverlapReviewTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "conflict_unavailable":
+				actual, _ := value.Attention.AsConflictUnavailable()
+				if actual != nil {
+					if err2 := ValidateReviseChangeResultDesignOverlapUnavailableTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -43571,6 +44959,39 @@ func ValidateReviseChangeResultDesignUpdateEditDocumentEditTransport(value *Revi
 	}
 	if value.Markdown == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("markdown", "body"))
+	}
+	return err
+}
+
+// ReviseChangeResultDesignUpdateEditProjectRefreshTransport stores JSON fields until they have been validated.
+type ReviseChangeResultDesignUpdateEditProjectRefreshTransport struct {
+	// Exact source the owner selected for evaluation.
+	Source *ReviseChangeResultProposalSourceTransport `json:"source"`
+	// The owner's exact additional instructions for the Architect. Empty when the
+	// selected source describes the entire request.
+	Instructions *string `json:"instructions"`
+}
+
+// ValidateReviseChangeResultDesignUpdateEditProjectRefreshTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultDesignUpdateEditProjectRefreshTransport(value *ReviseChangeResultDesignUpdateEditProjectRefreshTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Instructions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("instructions", "body"))
+	}
+	if value.Source != nil {
+		if err2 := ValidateReviseChangeResultProposalSourceTransport(value.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Instructions != nil {
+		if utf8.RuneCountInString(*value.Instructions) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.instructions", *value.Instructions, utf8.RuneCountInString(*value.Instructions), 3500, false))
+		}
 	}
 	return err
 }
@@ -43803,40 +45224,6 @@ func ValidateReviseChangeResultDesignUpdateObstacleCannotApplyTransport(value *R
 	return err
 }
 
-// ReviseChangeResultDesignUpdateObstacleConflictTransport stores JSON fields until they have been validated.
-type ReviseChangeResultDesignUpdateObstacleConflictTransport struct {
-	// Path of the authored document.
-	Path *string `json:"path"`
-	// Affected heading anchor when the overlap is inside one section.
-	SectionID *string `json:"section_id,omitempty"`
-	// Original lines from which the edits began.
-	BaseText *string `json:"base_text"`
-	// The person's accepted replacement lines.
-	UserText *string `json:"user_text"`
-	// The replacement lines in the newer proposal.
-	ArchitectText *string `json:"architect_text"`
-}
-
-// ValidateReviseChangeResultDesignUpdateObstacleConflictTransport checks decoded JSON before it becomes a service value.
-func ValidateReviseChangeResultDesignUpdateObstacleConflictTransport(value *ReviseChangeResultDesignUpdateObstacleConflictTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Path == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
-	}
-	if value.BaseText == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("base_text", "body"))
-	}
-	if value.UserText == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("user_text", "body"))
-	}
-	if value.ArchitectText == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("architect_text", "body"))
-	}
-	return err
-}
-
 // ReviseChangeResultDesignUpdateObstacleOpenedQuestionTransport stores JSON fields until they have been validated.
 type ReviseChangeResultDesignUpdateObstacleOpenedQuestionTransport struct {
 	// Identifier of the question on this change.
@@ -44037,6 +45424,13 @@ func ValidateReviseChangeResultDesignUpdateTransport(value *ReviseChangeResultDe
 				actual, _ := value.Input.AsRestore()
 				if actual != nil {
 					if err2 := ValidateReviseChangeResultDesignUpdateEditRestoreTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "project_refresh":
+				actual, _ := value.Input.AsProjectRefresh()
+				if actual != nil {
+					if err2 := ValidateReviseChangeResultDesignUpdateEditProjectRefreshTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -44463,6 +45857,42 @@ func ValidateReviseChangeResultPromotionApprovalTransport(value *ReviseChangeRes
 			}
 		}
 
+	}
+	return err
+}
+
+// ReviseChangeResultProposalSourceTransport stores JSON fields until they have been validated.
+type ReviseChangeResultProposalSourceTransport struct {
+	// Exact project commit the Architect will use.
+	ProjectCommit *ReviseChangeResultRepositoryCommitTransport `json:"project_commit"`
+	// Exact additions and replacements in the proposal's design order. An empty
+	// list keeps the earlier designs the proposal already used.
+	EarlierRevisions []*ReviseChangeResultChangeRevisionTransport `json:"earlier_revisions"`
+}
+
+// ValidateReviseChangeResultProposalSourceTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultProposalSourceTransport(value *ReviseChangeResultProposalSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ProjectCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("project_commit", "body"))
+	}
+	if value.EarlierRevisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_revisions", "body"))
+	}
+	if value.ProjectCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.project_commit", string(*value.ProjectCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range value.EarlierRevisions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.earlier_revisions", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateReviseChangeResultChangeRevisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return err
 }
@@ -44903,6 +46333,15 @@ func ValidateReviseChangeResultRecordedQuestionAnswerTransport(value *ReviseChan
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	return err
+}
+
+// ReviseChangeResultRepositoryCommitTransport stores JSON fields until they have been validated.
+type ReviseChangeResultRepositoryCommitTransport string
+
+// ValidateReviseChangeResultRepositoryCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultRepositoryCommitTransport(value ReviseChangeResultRepositoryCommitTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	return err
 }
 
@@ -46463,11 +47902,11 @@ type TakeDesignUpdateResultDesignUpdateWorkApplyingTransport struct {
 	UpdateID *string `json:"update_id"`
 	// Current revision on which to prepare the result.
 	RequestRevision *string `json:"request_revision"`
-	// How the Architect publishes this update. Design change requests and
-	// evaluated updates to a separate drawing review use refresh_design_update on
-	// the assigned source. Other updates use refresh_story first when they affect
-	// the evaluated design. With either refresh, pass its succeeded op_id to
-	// revise_change.
+	// How the Architect publishes this update. Design change requests, proposal
+	// refreshes and evaluated updates to a separate drawing review use
+	// refresh_design_update on the assigned source. Other updates use
+	// refresh_story first when they affect the evaluated design. With either
+	// refresh, pass its succeeded op_id to revise_change.
 	ApplyWith *string `json:"apply_with"`
 	// Local, private source folder. When apply_with is
 	// refresh_design_update_then_revise_change, make the requested edits in this
@@ -46475,8 +47914,12 @@ type TakeDesignUpdateResultDesignUpdateWorkApplyingTransport struct {
 	// refresh_story_then_revise_change, apply the prepared input to the ordinary
 	// draft and evaluate that draft with refresh_story.
 	InputDirectory *string `json:"input_directory"`
-	// Local JSON file with the person's exact accepted input.
+	// Local JSON file with the person's exact accepted input and the
+	// resolved_conflicts list of reviewed files and their source version selectors.
 	AcceptedInputPath *string `json:"accepted_input_path"`
+	// For a proposal refresh, the exact project commit Highbay prepared for
+	// evaluation in the assigned source.
+	TargetCommit *TakeDesignUpdateResultRepositoryCommitTransport `json:"target_commit,omitempty"`
 }
 
 // ValidateTakeDesignUpdateResultDesignUpdateWorkApplyingTransport checks decoded JSON before it becomes a service value.
@@ -46503,6 +47946,9 @@ func ValidateTakeDesignUpdateResultDesignUpdateWorkApplyingTransport(value *Take
 		if !(*value.ApplyWith == "revise_change" || *value.ApplyWith == "refresh_story_then_revise_change" || *value.ApplyWith == "refresh_design_update_then_revise_change") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.apply_with", *value.ApplyWith, []any{"revise_change", "refresh_story_then_revise_change", "refresh_design_update_then_revise_change"}))
 		}
+	}
+	if value.TargetCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_commit", string(*value.TargetCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return err
 }
@@ -46544,6 +47990,15 @@ func ValidateTakeDesignUpdateResultPersonQuestionAnswerTransport(value *TakeDesi
 	if value.AnsweredAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.answered_at", *value.AnsweredAt, goa.FormatDateTime))
 	}
+	return err
+}
+
+// TakeDesignUpdateResultRepositoryCommitTransport stores JSON fields until they have been validated.
+type TakeDesignUpdateResultRepositoryCommitTransport string
+
+// ValidateTakeDesignUpdateResultRepositoryCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateTakeDesignUpdateResultRepositoryCommitTransport(value TakeDesignUpdateResultRepositoryCommitTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	return err
 }
 
@@ -48986,6 +50441,7 @@ type ApproveMergeResultDesignUpdateEditTransport struct {
 	ResolveExampleReview   *ApproveMergeResultDesignUpdateEditResolveExampleReviewTransport
 	ResolvePreservedReview *ApproveMergeResultDesignUpdateEditResolvePreservedReviewTransport
 	Restore                *ApproveMergeResultDesignUpdateEditRestoreTransport
+	ProjectRefresh         *ApproveMergeResultDesignUpdateEditProjectRefreshTransport
 	Undo                   *ApproveMergeResultDesignUpdateEditUndoTransport
 }
 
@@ -49001,6 +50457,7 @@ const (
 	ApproveMergeResultDesignUpdateEditTransportKindResolveExampleReview   ApproveMergeResultDesignUpdateEditTransportKind = "resolve_example_review"
 	ApproveMergeResultDesignUpdateEditTransportKindResolvePreservedReview ApproveMergeResultDesignUpdateEditTransportKind = "resolve_preserved_review"
 	ApproveMergeResultDesignUpdateEditTransportKindRestore                ApproveMergeResultDesignUpdateEditTransportKind = "restore"
+	ApproveMergeResultDesignUpdateEditTransportKindProjectRefresh         ApproveMergeResultDesignUpdateEditTransportKind = "project_refresh"
 	ApproveMergeResultDesignUpdateEditTransportKindUndo                   ApproveMergeResultDesignUpdateEditTransportKind = "undo"
 )
 
@@ -49161,6 +50618,25 @@ func (u *ApproveMergeResultDesignUpdateEditTransport) SetRestore(value *ApproveM
 	u.Restore = value
 }
 
+// NewApproveMergeResultDesignUpdateEditTransportProjectRefresh creates ApproveMergeResultDesignUpdateEditTransport with its project_refresh branch selected.
+func NewApproveMergeResultDesignUpdateEditTransportProjectRefresh(value *ApproveMergeResultDesignUpdateEditProjectRefreshTransport) ApproveMergeResultDesignUpdateEditTransport {
+	return ApproveMergeResultDesignUpdateEditTransport{kind: ApproveMergeResultDesignUpdateEditTransportKindProjectRefresh, ProjectRefresh: value}
+}
+
+// AsProjectRefresh returns the project_refresh branch when it is selected.
+func (u ApproveMergeResultDesignUpdateEditTransport) AsProjectRefresh() (_ *ApproveMergeResultDesignUpdateEditProjectRefreshTransport, ok bool) {
+	if u.kind != ApproveMergeResultDesignUpdateEditTransportKindProjectRefresh {
+		return
+	}
+	return u.ProjectRefresh, true
+}
+
+// SetProjectRefresh selects the project_refresh branch.
+func (u *ApproveMergeResultDesignUpdateEditTransport) SetProjectRefresh(value *ApproveMergeResultDesignUpdateEditProjectRefreshTransport) {
+	u.kind = ApproveMergeResultDesignUpdateEditTransportKindProjectRefresh
+	u.ProjectRefresh = value
+}
+
 // NewApproveMergeResultDesignUpdateEditTransportUndo creates ApproveMergeResultDesignUpdateEditTransport with its undo branch selected.
 func NewApproveMergeResultDesignUpdateEditTransportUndo(value *ApproveMergeResultDesignUpdateEditUndoTransport) ApproveMergeResultDesignUpdateEditTransport {
 	return ApproveMergeResultDesignUpdateEditTransport{kind: ApproveMergeResultDesignUpdateEditTransportKindUndo, Undo: value}
@@ -49223,6 +50699,11 @@ func (u ApproveMergeResultDesignUpdateEditTransport) Validate() error {
 			return goa.MissingFieldError("value", "ApproveMergeResultDesignUpdateEditTransport")
 		}
 		return nil
+	case ApproveMergeResultDesignUpdateEditTransportKindProjectRefresh:
+		if u.ProjectRefresh == nil {
+			return goa.MissingFieldError("value", "ApproveMergeResultDesignUpdateEditTransport")
+		}
+		return nil
 	case ApproveMergeResultDesignUpdateEditTransportKindUndo:
 		if u.Undo == nil {
 			return goa.MissingFieldError("value", "ApproveMergeResultDesignUpdateEditTransport")
@@ -49231,7 +50712,7 @@ func (u ApproveMergeResultDesignUpdateEditTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("kind", "ApproveMergeResultDesignUpdateEditTransport")
 	default:
-		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ApproveMergeResultDesignUpdateEditTransportKindChangeRequest), string(ApproveMergeResultDesignUpdateEditTransportKindDocumentEdit), string(ApproveMergeResultDesignUpdateEditTransportKindAnswer), string(ApproveMergeResultDesignUpdateEditTransportKindResolveRemoval), string(ApproveMergeResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(ApproveMergeResultDesignUpdateEditTransportKindResolveExampleReview), string(ApproveMergeResultDesignUpdateEditTransportKindResolvePreservedReview), string(ApproveMergeResultDesignUpdateEditTransportKindRestore), string(ApproveMergeResultDesignUpdateEditTransportKindUndo)})
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ApproveMergeResultDesignUpdateEditTransportKindChangeRequest), string(ApproveMergeResultDesignUpdateEditTransportKindDocumentEdit), string(ApproveMergeResultDesignUpdateEditTransportKindAnswer), string(ApproveMergeResultDesignUpdateEditTransportKindResolveRemoval), string(ApproveMergeResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(ApproveMergeResultDesignUpdateEditTransportKindResolveExampleReview), string(ApproveMergeResultDesignUpdateEditTransportKindResolvePreservedReview), string(ApproveMergeResultDesignUpdateEditTransportKindRestore), string(ApproveMergeResultDesignUpdateEditTransportKindProjectRefresh), string(ApproveMergeResultDesignUpdateEditTransportKindUndo)})
 	}
 }
 
@@ -49258,6 +50739,8 @@ func (u ApproveMergeResultDesignUpdateEditTransport) MarshalJSON() ([]byte, erro
 		value = u.ResolvePreservedReview
 	case ApproveMergeResultDesignUpdateEditTransportKindRestore:
 		value = u.Restore
+	case ApproveMergeResultDesignUpdateEditTransportKindProjectRefresh:
+		value = u.ProjectRefresh
 	case ApproveMergeResultDesignUpdateEditTransportKindUndo:
 		value = u.Undo
 	default:
@@ -49287,19 +50770,21 @@ func (u ApproveMergeResultDesignUpdateEditTransport) MarshalJSON() ([]byte, erro
 
 // ApproveMergeResultDesignUpdateObstacleTransport stores exactly one selected Goa OneOf branch.
 type ApproveMergeResultDesignUpdateObstacleTransport struct {
-	kind           ApproveMergeResultDesignUpdateObstacleTransportKind
-	Conflict       *ApproveMergeResultDesignUpdateObstacleConflictTransport
-	OpenedQuestion *ApproveMergeResultDesignUpdateObstacleOpenedQuestionTransport
-	CannotApply    *ApproveMergeResultDesignUpdateObstacleCannotApplyTransport
+	kind                ApproveMergeResultDesignUpdateObstacleTransportKind
+	Conflict            *ApproveMergeResultDesignOverlapReviewTransport
+	ConflictUnavailable *ApproveMergeResultDesignOverlapUnavailableTransport
+	OpenedQuestion      *ApproveMergeResultDesignUpdateObstacleOpenedQuestionTransport
+	CannotApply         *ApproveMergeResultDesignUpdateObstacleCannotApplyTransport
 }
 
 // ApproveMergeResultDesignUpdateObstacleTransportKind identifies the selected branch of ApproveMergeResultDesignUpdateObstacleTransport.
 type ApproveMergeResultDesignUpdateObstacleTransportKind string
 
 const (
-	ApproveMergeResultDesignUpdateObstacleTransportKindConflict       ApproveMergeResultDesignUpdateObstacleTransportKind = "conflict"
-	ApproveMergeResultDesignUpdateObstacleTransportKindOpenedQuestion ApproveMergeResultDesignUpdateObstacleTransportKind = "opened_question"
-	ApproveMergeResultDesignUpdateObstacleTransportKindCannotApply    ApproveMergeResultDesignUpdateObstacleTransportKind = "cannot_apply"
+	ApproveMergeResultDesignUpdateObstacleTransportKindConflict            ApproveMergeResultDesignUpdateObstacleTransportKind = "conflict"
+	ApproveMergeResultDesignUpdateObstacleTransportKindConflictUnavailable ApproveMergeResultDesignUpdateObstacleTransportKind = "conflict_unavailable"
+	ApproveMergeResultDesignUpdateObstacleTransportKindOpenedQuestion      ApproveMergeResultDesignUpdateObstacleTransportKind = "opened_question"
+	ApproveMergeResultDesignUpdateObstacleTransportKindCannotApply         ApproveMergeResultDesignUpdateObstacleTransportKind = "cannot_apply"
 )
 
 // Kind returns the selected branch.
@@ -49308,12 +50793,12 @@ func (u ApproveMergeResultDesignUpdateObstacleTransport) Kind() ApproveMergeResu
 }
 
 // NewApproveMergeResultDesignUpdateObstacleTransportConflict creates ApproveMergeResultDesignUpdateObstacleTransport with its conflict branch selected.
-func NewApproveMergeResultDesignUpdateObstacleTransportConflict(value *ApproveMergeResultDesignUpdateObstacleConflictTransport) ApproveMergeResultDesignUpdateObstacleTransport {
+func NewApproveMergeResultDesignUpdateObstacleTransportConflict(value *ApproveMergeResultDesignOverlapReviewTransport) ApproveMergeResultDesignUpdateObstacleTransport {
 	return ApproveMergeResultDesignUpdateObstacleTransport{kind: ApproveMergeResultDesignUpdateObstacleTransportKindConflict, Conflict: value}
 }
 
 // AsConflict returns the conflict branch when it is selected.
-func (u ApproveMergeResultDesignUpdateObstacleTransport) AsConflict() (_ *ApproveMergeResultDesignUpdateObstacleConflictTransport, ok bool) {
+func (u ApproveMergeResultDesignUpdateObstacleTransport) AsConflict() (_ *ApproveMergeResultDesignOverlapReviewTransport, ok bool) {
 	if u.kind != ApproveMergeResultDesignUpdateObstacleTransportKindConflict {
 		return
 	}
@@ -49321,9 +50806,28 @@ func (u ApproveMergeResultDesignUpdateObstacleTransport) AsConflict() (_ *Approv
 }
 
 // SetConflict selects the conflict branch.
-func (u *ApproveMergeResultDesignUpdateObstacleTransport) SetConflict(value *ApproveMergeResultDesignUpdateObstacleConflictTransport) {
+func (u *ApproveMergeResultDesignUpdateObstacleTransport) SetConflict(value *ApproveMergeResultDesignOverlapReviewTransport) {
 	u.kind = ApproveMergeResultDesignUpdateObstacleTransportKindConflict
 	u.Conflict = value
+}
+
+// NewApproveMergeResultDesignUpdateObstacleTransportConflictUnavailable creates ApproveMergeResultDesignUpdateObstacleTransport with its conflict_unavailable branch selected.
+func NewApproveMergeResultDesignUpdateObstacleTransportConflictUnavailable(value *ApproveMergeResultDesignOverlapUnavailableTransport) ApproveMergeResultDesignUpdateObstacleTransport {
+	return ApproveMergeResultDesignUpdateObstacleTransport{kind: ApproveMergeResultDesignUpdateObstacleTransportKindConflictUnavailable, ConflictUnavailable: value}
+}
+
+// AsConflictUnavailable returns the conflict_unavailable branch when it is selected.
+func (u ApproveMergeResultDesignUpdateObstacleTransport) AsConflictUnavailable() (_ *ApproveMergeResultDesignOverlapUnavailableTransport, ok bool) {
+	if u.kind != ApproveMergeResultDesignUpdateObstacleTransportKindConflictUnavailable {
+		return
+	}
+	return u.ConflictUnavailable, true
+}
+
+// SetConflictUnavailable selects the conflict_unavailable branch.
+func (u *ApproveMergeResultDesignUpdateObstacleTransport) SetConflictUnavailable(value *ApproveMergeResultDesignOverlapUnavailableTransport) {
+	u.kind = ApproveMergeResultDesignUpdateObstacleTransportKindConflictUnavailable
+	u.ConflictUnavailable = value
 }
 
 // NewApproveMergeResultDesignUpdateObstacleTransportOpenedQuestion creates ApproveMergeResultDesignUpdateObstacleTransport with its opened_question branch selected.
@@ -49372,6 +50876,11 @@ func (u ApproveMergeResultDesignUpdateObstacleTransport) Validate() error {
 			return goa.MissingFieldError("value", "ApproveMergeResultDesignUpdateObstacleTransport")
 		}
 		return nil
+	case ApproveMergeResultDesignUpdateObstacleTransportKindConflictUnavailable:
+		if u.ConflictUnavailable == nil {
+			return goa.MissingFieldError("value", "ApproveMergeResultDesignUpdateObstacleTransport")
+		}
+		return nil
 	case ApproveMergeResultDesignUpdateObstacleTransportKindOpenedQuestion:
 		if u.OpenedQuestion == nil {
 			return goa.MissingFieldError("value", "ApproveMergeResultDesignUpdateObstacleTransport")
@@ -49385,7 +50894,7 @@ func (u ApproveMergeResultDesignUpdateObstacleTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("kind", "ApproveMergeResultDesignUpdateObstacleTransport")
 	default:
-		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ApproveMergeResultDesignUpdateObstacleTransportKindConflict), string(ApproveMergeResultDesignUpdateObstacleTransportKindOpenedQuestion), string(ApproveMergeResultDesignUpdateObstacleTransportKindCannotApply)})
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ApproveMergeResultDesignUpdateObstacleTransportKindConflict), string(ApproveMergeResultDesignUpdateObstacleTransportKindConflictUnavailable), string(ApproveMergeResultDesignUpdateObstacleTransportKindOpenedQuestion), string(ApproveMergeResultDesignUpdateObstacleTransportKindCannotApply)})
 	}
 }
 
@@ -49398,6 +50907,8 @@ func (u ApproveMergeResultDesignUpdateObstacleTransport) MarshalJSON() ([]byte, 
 	switch u.kind {
 	case ApproveMergeResultDesignUpdateObstacleTransportKindConflict:
 		value = u.Conflict
+	case ApproveMergeResultDesignUpdateObstacleTransportKindConflictUnavailable:
+		value = u.ConflictUnavailable
 	case ApproveMergeResultDesignUpdateObstacleTransportKindOpenedQuestion:
 		value = u.OpenedQuestion
 	case ApproveMergeResultDesignUpdateObstacleTransportKindCannotApply:
@@ -53399,6 +54910,7 @@ type ConfirmIntentResultDesignUpdateEditTransport struct {
 	ResolveExampleReview   *ConfirmIntentResultDesignUpdateEditResolveExampleReviewTransport
 	ResolvePreservedReview *ConfirmIntentResultDesignUpdateEditResolvePreservedReviewTransport
 	Restore                *ConfirmIntentResultDesignUpdateEditRestoreTransport
+	ProjectRefresh         *ConfirmIntentResultDesignUpdateEditProjectRefreshTransport
 	Undo                   *ConfirmIntentResultDesignUpdateEditUndoTransport
 }
 
@@ -53414,6 +54926,7 @@ const (
 	ConfirmIntentResultDesignUpdateEditTransportKindResolveExampleReview   ConfirmIntentResultDesignUpdateEditTransportKind = "resolve_example_review"
 	ConfirmIntentResultDesignUpdateEditTransportKindResolvePreservedReview ConfirmIntentResultDesignUpdateEditTransportKind = "resolve_preserved_review"
 	ConfirmIntentResultDesignUpdateEditTransportKindRestore                ConfirmIntentResultDesignUpdateEditTransportKind = "restore"
+	ConfirmIntentResultDesignUpdateEditTransportKindProjectRefresh         ConfirmIntentResultDesignUpdateEditTransportKind = "project_refresh"
 	ConfirmIntentResultDesignUpdateEditTransportKindUndo                   ConfirmIntentResultDesignUpdateEditTransportKind = "undo"
 )
 
@@ -53574,6 +55087,25 @@ func (u *ConfirmIntentResultDesignUpdateEditTransport) SetRestore(value *Confirm
 	u.Restore = value
 }
 
+// NewConfirmIntentResultDesignUpdateEditTransportProjectRefresh creates ConfirmIntentResultDesignUpdateEditTransport with its project_refresh branch selected.
+func NewConfirmIntentResultDesignUpdateEditTransportProjectRefresh(value *ConfirmIntentResultDesignUpdateEditProjectRefreshTransport) ConfirmIntentResultDesignUpdateEditTransport {
+	return ConfirmIntentResultDesignUpdateEditTransport{kind: ConfirmIntentResultDesignUpdateEditTransportKindProjectRefresh, ProjectRefresh: value}
+}
+
+// AsProjectRefresh returns the project_refresh branch when it is selected.
+func (u ConfirmIntentResultDesignUpdateEditTransport) AsProjectRefresh() (_ *ConfirmIntentResultDesignUpdateEditProjectRefreshTransport, ok bool) {
+	if u.kind != ConfirmIntentResultDesignUpdateEditTransportKindProjectRefresh {
+		return
+	}
+	return u.ProjectRefresh, true
+}
+
+// SetProjectRefresh selects the project_refresh branch.
+func (u *ConfirmIntentResultDesignUpdateEditTransport) SetProjectRefresh(value *ConfirmIntentResultDesignUpdateEditProjectRefreshTransport) {
+	u.kind = ConfirmIntentResultDesignUpdateEditTransportKindProjectRefresh
+	u.ProjectRefresh = value
+}
+
 // NewConfirmIntentResultDesignUpdateEditTransportUndo creates ConfirmIntentResultDesignUpdateEditTransport with its undo branch selected.
 func NewConfirmIntentResultDesignUpdateEditTransportUndo(value *ConfirmIntentResultDesignUpdateEditUndoTransport) ConfirmIntentResultDesignUpdateEditTransport {
 	return ConfirmIntentResultDesignUpdateEditTransport{kind: ConfirmIntentResultDesignUpdateEditTransportKindUndo, Undo: value}
@@ -53636,6 +55168,11 @@ func (u ConfirmIntentResultDesignUpdateEditTransport) Validate() error {
 			return goa.MissingFieldError("value", "ConfirmIntentResultDesignUpdateEditTransport")
 		}
 		return nil
+	case ConfirmIntentResultDesignUpdateEditTransportKindProjectRefresh:
+		if u.ProjectRefresh == nil {
+			return goa.MissingFieldError("value", "ConfirmIntentResultDesignUpdateEditTransport")
+		}
+		return nil
 	case ConfirmIntentResultDesignUpdateEditTransportKindUndo:
 		if u.Undo == nil {
 			return goa.MissingFieldError("value", "ConfirmIntentResultDesignUpdateEditTransport")
@@ -53644,7 +55181,7 @@ func (u ConfirmIntentResultDesignUpdateEditTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("kind", "ConfirmIntentResultDesignUpdateEditTransport")
 	default:
-		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ConfirmIntentResultDesignUpdateEditTransportKindChangeRequest), string(ConfirmIntentResultDesignUpdateEditTransportKindDocumentEdit), string(ConfirmIntentResultDesignUpdateEditTransportKindAnswer), string(ConfirmIntentResultDesignUpdateEditTransportKindResolveRemoval), string(ConfirmIntentResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(ConfirmIntentResultDesignUpdateEditTransportKindResolveExampleReview), string(ConfirmIntentResultDesignUpdateEditTransportKindResolvePreservedReview), string(ConfirmIntentResultDesignUpdateEditTransportKindRestore), string(ConfirmIntentResultDesignUpdateEditTransportKindUndo)})
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ConfirmIntentResultDesignUpdateEditTransportKindChangeRequest), string(ConfirmIntentResultDesignUpdateEditTransportKindDocumentEdit), string(ConfirmIntentResultDesignUpdateEditTransportKindAnswer), string(ConfirmIntentResultDesignUpdateEditTransportKindResolveRemoval), string(ConfirmIntentResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(ConfirmIntentResultDesignUpdateEditTransportKindResolveExampleReview), string(ConfirmIntentResultDesignUpdateEditTransportKindResolvePreservedReview), string(ConfirmIntentResultDesignUpdateEditTransportKindRestore), string(ConfirmIntentResultDesignUpdateEditTransportKindProjectRefresh), string(ConfirmIntentResultDesignUpdateEditTransportKindUndo)})
 	}
 }
 
@@ -53671,6 +55208,8 @@ func (u ConfirmIntentResultDesignUpdateEditTransport) MarshalJSON() ([]byte, err
 		value = u.ResolvePreservedReview
 	case ConfirmIntentResultDesignUpdateEditTransportKindRestore:
 		value = u.Restore
+	case ConfirmIntentResultDesignUpdateEditTransportKindProjectRefresh:
+		value = u.ProjectRefresh
 	case ConfirmIntentResultDesignUpdateEditTransportKindUndo:
 		value = u.Undo
 	default:
@@ -53700,19 +55239,21 @@ func (u ConfirmIntentResultDesignUpdateEditTransport) MarshalJSON() ([]byte, err
 
 // ConfirmIntentResultDesignUpdateObstacleTransport stores exactly one selected Goa OneOf branch.
 type ConfirmIntentResultDesignUpdateObstacleTransport struct {
-	kind           ConfirmIntentResultDesignUpdateObstacleTransportKind
-	Conflict       *ConfirmIntentResultDesignUpdateObstacleConflictTransport
-	OpenedQuestion *ConfirmIntentResultDesignUpdateObstacleOpenedQuestionTransport
-	CannotApply    *ConfirmIntentResultDesignUpdateObstacleCannotApplyTransport
+	kind                ConfirmIntentResultDesignUpdateObstacleTransportKind
+	Conflict            *ConfirmIntentResultDesignOverlapReviewTransport
+	ConflictUnavailable *ConfirmIntentResultDesignOverlapUnavailableTransport
+	OpenedQuestion      *ConfirmIntentResultDesignUpdateObstacleOpenedQuestionTransport
+	CannotApply         *ConfirmIntentResultDesignUpdateObstacleCannotApplyTransport
 }
 
 // ConfirmIntentResultDesignUpdateObstacleTransportKind identifies the selected branch of ConfirmIntentResultDesignUpdateObstacleTransport.
 type ConfirmIntentResultDesignUpdateObstacleTransportKind string
 
 const (
-	ConfirmIntentResultDesignUpdateObstacleTransportKindConflict       ConfirmIntentResultDesignUpdateObstacleTransportKind = "conflict"
-	ConfirmIntentResultDesignUpdateObstacleTransportKindOpenedQuestion ConfirmIntentResultDesignUpdateObstacleTransportKind = "opened_question"
-	ConfirmIntentResultDesignUpdateObstacleTransportKindCannotApply    ConfirmIntentResultDesignUpdateObstacleTransportKind = "cannot_apply"
+	ConfirmIntentResultDesignUpdateObstacleTransportKindConflict            ConfirmIntentResultDesignUpdateObstacleTransportKind = "conflict"
+	ConfirmIntentResultDesignUpdateObstacleTransportKindConflictUnavailable ConfirmIntentResultDesignUpdateObstacleTransportKind = "conflict_unavailable"
+	ConfirmIntentResultDesignUpdateObstacleTransportKindOpenedQuestion      ConfirmIntentResultDesignUpdateObstacleTransportKind = "opened_question"
+	ConfirmIntentResultDesignUpdateObstacleTransportKindCannotApply         ConfirmIntentResultDesignUpdateObstacleTransportKind = "cannot_apply"
 )
 
 // Kind returns the selected branch.
@@ -53721,12 +55262,12 @@ func (u ConfirmIntentResultDesignUpdateObstacleTransport) Kind() ConfirmIntentRe
 }
 
 // NewConfirmIntentResultDesignUpdateObstacleTransportConflict creates ConfirmIntentResultDesignUpdateObstacleTransport with its conflict branch selected.
-func NewConfirmIntentResultDesignUpdateObstacleTransportConflict(value *ConfirmIntentResultDesignUpdateObstacleConflictTransport) ConfirmIntentResultDesignUpdateObstacleTransport {
+func NewConfirmIntentResultDesignUpdateObstacleTransportConflict(value *ConfirmIntentResultDesignOverlapReviewTransport) ConfirmIntentResultDesignUpdateObstacleTransport {
 	return ConfirmIntentResultDesignUpdateObstacleTransport{kind: ConfirmIntentResultDesignUpdateObstacleTransportKindConflict, Conflict: value}
 }
 
 // AsConflict returns the conflict branch when it is selected.
-func (u ConfirmIntentResultDesignUpdateObstacleTransport) AsConflict() (_ *ConfirmIntentResultDesignUpdateObstacleConflictTransport, ok bool) {
+func (u ConfirmIntentResultDesignUpdateObstacleTransport) AsConflict() (_ *ConfirmIntentResultDesignOverlapReviewTransport, ok bool) {
 	if u.kind != ConfirmIntentResultDesignUpdateObstacleTransportKindConflict {
 		return
 	}
@@ -53734,9 +55275,28 @@ func (u ConfirmIntentResultDesignUpdateObstacleTransport) AsConflict() (_ *Confi
 }
 
 // SetConflict selects the conflict branch.
-func (u *ConfirmIntentResultDesignUpdateObstacleTransport) SetConflict(value *ConfirmIntentResultDesignUpdateObstacleConflictTransport) {
+func (u *ConfirmIntentResultDesignUpdateObstacleTransport) SetConflict(value *ConfirmIntentResultDesignOverlapReviewTransport) {
 	u.kind = ConfirmIntentResultDesignUpdateObstacleTransportKindConflict
 	u.Conflict = value
+}
+
+// NewConfirmIntentResultDesignUpdateObstacleTransportConflictUnavailable creates ConfirmIntentResultDesignUpdateObstacleTransport with its conflict_unavailable branch selected.
+func NewConfirmIntentResultDesignUpdateObstacleTransportConflictUnavailable(value *ConfirmIntentResultDesignOverlapUnavailableTransport) ConfirmIntentResultDesignUpdateObstacleTransport {
+	return ConfirmIntentResultDesignUpdateObstacleTransport{kind: ConfirmIntentResultDesignUpdateObstacleTransportKindConflictUnavailable, ConflictUnavailable: value}
+}
+
+// AsConflictUnavailable returns the conflict_unavailable branch when it is selected.
+func (u ConfirmIntentResultDesignUpdateObstacleTransport) AsConflictUnavailable() (_ *ConfirmIntentResultDesignOverlapUnavailableTransport, ok bool) {
+	if u.kind != ConfirmIntentResultDesignUpdateObstacleTransportKindConflictUnavailable {
+		return
+	}
+	return u.ConflictUnavailable, true
+}
+
+// SetConflictUnavailable selects the conflict_unavailable branch.
+func (u *ConfirmIntentResultDesignUpdateObstacleTransport) SetConflictUnavailable(value *ConfirmIntentResultDesignOverlapUnavailableTransport) {
+	u.kind = ConfirmIntentResultDesignUpdateObstacleTransportKindConflictUnavailable
+	u.ConflictUnavailable = value
 }
 
 // NewConfirmIntentResultDesignUpdateObstacleTransportOpenedQuestion creates ConfirmIntentResultDesignUpdateObstacleTransport with its opened_question branch selected.
@@ -53785,6 +55345,11 @@ func (u ConfirmIntentResultDesignUpdateObstacleTransport) Validate() error {
 			return goa.MissingFieldError("value", "ConfirmIntentResultDesignUpdateObstacleTransport")
 		}
 		return nil
+	case ConfirmIntentResultDesignUpdateObstacleTransportKindConflictUnavailable:
+		if u.ConflictUnavailable == nil {
+			return goa.MissingFieldError("value", "ConfirmIntentResultDesignUpdateObstacleTransport")
+		}
+		return nil
 	case ConfirmIntentResultDesignUpdateObstacleTransportKindOpenedQuestion:
 		if u.OpenedQuestion == nil {
 			return goa.MissingFieldError("value", "ConfirmIntentResultDesignUpdateObstacleTransport")
@@ -53798,7 +55363,7 @@ func (u ConfirmIntentResultDesignUpdateObstacleTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("kind", "ConfirmIntentResultDesignUpdateObstacleTransport")
 	default:
-		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ConfirmIntentResultDesignUpdateObstacleTransportKindConflict), string(ConfirmIntentResultDesignUpdateObstacleTransportKindOpenedQuestion), string(ConfirmIntentResultDesignUpdateObstacleTransportKindCannotApply)})
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ConfirmIntentResultDesignUpdateObstacleTransportKindConflict), string(ConfirmIntentResultDesignUpdateObstacleTransportKindConflictUnavailable), string(ConfirmIntentResultDesignUpdateObstacleTransportKindOpenedQuestion), string(ConfirmIntentResultDesignUpdateObstacleTransportKindCannotApply)})
 	}
 }
 
@@ -53811,6 +55376,8 @@ func (u ConfirmIntentResultDesignUpdateObstacleTransport) MarshalJSON() ([]byte,
 	switch u.kind {
 	case ConfirmIntentResultDesignUpdateObstacleTransportKindConflict:
 		value = u.Conflict
+	case ConfirmIntentResultDesignUpdateObstacleTransportKindConflictUnavailable:
+		value = u.ConflictUnavailable
 	case ConfirmIntentResultDesignUpdateObstacleTransportKindOpenedQuestion:
 		value = u.OpenedQuestion
 	case ConfirmIntentResultDesignUpdateObstacleTransportKindCannotApply:
@@ -54845,6 +56412,7 @@ type DeclineRevisionResultDesignUpdateEditTransport struct {
 	ResolveExampleReview   *DeclineRevisionResultDesignUpdateEditResolveExampleReviewTransport
 	ResolvePreservedReview *DeclineRevisionResultDesignUpdateEditResolvePreservedReviewTransport
 	Restore                *DeclineRevisionResultDesignUpdateEditRestoreTransport
+	ProjectRefresh         *DeclineRevisionResultDesignUpdateEditProjectRefreshTransport
 	Undo                   *DeclineRevisionResultDesignUpdateEditUndoTransport
 }
 
@@ -54860,6 +56428,7 @@ const (
 	DeclineRevisionResultDesignUpdateEditTransportKindResolveExampleReview   DeclineRevisionResultDesignUpdateEditTransportKind = "resolve_example_review"
 	DeclineRevisionResultDesignUpdateEditTransportKindResolvePreservedReview DeclineRevisionResultDesignUpdateEditTransportKind = "resolve_preserved_review"
 	DeclineRevisionResultDesignUpdateEditTransportKindRestore                DeclineRevisionResultDesignUpdateEditTransportKind = "restore"
+	DeclineRevisionResultDesignUpdateEditTransportKindProjectRefresh         DeclineRevisionResultDesignUpdateEditTransportKind = "project_refresh"
 	DeclineRevisionResultDesignUpdateEditTransportKindUndo                   DeclineRevisionResultDesignUpdateEditTransportKind = "undo"
 )
 
@@ -55020,6 +56589,25 @@ func (u *DeclineRevisionResultDesignUpdateEditTransport) SetRestore(value *Decli
 	u.Restore = value
 }
 
+// NewDeclineRevisionResultDesignUpdateEditTransportProjectRefresh creates DeclineRevisionResultDesignUpdateEditTransport with its project_refresh branch selected.
+func NewDeclineRevisionResultDesignUpdateEditTransportProjectRefresh(value *DeclineRevisionResultDesignUpdateEditProjectRefreshTransport) DeclineRevisionResultDesignUpdateEditTransport {
+	return DeclineRevisionResultDesignUpdateEditTransport{kind: DeclineRevisionResultDesignUpdateEditTransportKindProjectRefresh, ProjectRefresh: value}
+}
+
+// AsProjectRefresh returns the project_refresh branch when it is selected.
+func (u DeclineRevisionResultDesignUpdateEditTransport) AsProjectRefresh() (_ *DeclineRevisionResultDesignUpdateEditProjectRefreshTransport, ok bool) {
+	if u.kind != DeclineRevisionResultDesignUpdateEditTransportKindProjectRefresh {
+		return
+	}
+	return u.ProjectRefresh, true
+}
+
+// SetProjectRefresh selects the project_refresh branch.
+func (u *DeclineRevisionResultDesignUpdateEditTransport) SetProjectRefresh(value *DeclineRevisionResultDesignUpdateEditProjectRefreshTransport) {
+	u.kind = DeclineRevisionResultDesignUpdateEditTransportKindProjectRefresh
+	u.ProjectRefresh = value
+}
+
 // NewDeclineRevisionResultDesignUpdateEditTransportUndo creates DeclineRevisionResultDesignUpdateEditTransport with its undo branch selected.
 func NewDeclineRevisionResultDesignUpdateEditTransportUndo(value *DeclineRevisionResultDesignUpdateEditUndoTransport) DeclineRevisionResultDesignUpdateEditTransport {
 	return DeclineRevisionResultDesignUpdateEditTransport{kind: DeclineRevisionResultDesignUpdateEditTransportKindUndo, Undo: value}
@@ -55082,6 +56670,11 @@ func (u DeclineRevisionResultDesignUpdateEditTransport) Validate() error {
 			return goa.MissingFieldError("value", "DeclineRevisionResultDesignUpdateEditTransport")
 		}
 		return nil
+	case DeclineRevisionResultDesignUpdateEditTransportKindProjectRefresh:
+		if u.ProjectRefresh == nil {
+			return goa.MissingFieldError("value", "DeclineRevisionResultDesignUpdateEditTransport")
+		}
+		return nil
 	case DeclineRevisionResultDesignUpdateEditTransportKindUndo:
 		if u.Undo == nil {
 			return goa.MissingFieldError("value", "DeclineRevisionResultDesignUpdateEditTransport")
@@ -55090,7 +56683,7 @@ func (u DeclineRevisionResultDesignUpdateEditTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("kind", "DeclineRevisionResultDesignUpdateEditTransport")
 	default:
-		return goa.InvalidEnumValueError("kind", u.kind, []any{string(DeclineRevisionResultDesignUpdateEditTransportKindChangeRequest), string(DeclineRevisionResultDesignUpdateEditTransportKindDocumentEdit), string(DeclineRevisionResultDesignUpdateEditTransportKindAnswer), string(DeclineRevisionResultDesignUpdateEditTransportKindResolveRemoval), string(DeclineRevisionResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(DeclineRevisionResultDesignUpdateEditTransportKindResolveExampleReview), string(DeclineRevisionResultDesignUpdateEditTransportKindResolvePreservedReview), string(DeclineRevisionResultDesignUpdateEditTransportKindRestore), string(DeclineRevisionResultDesignUpdateEditTransportKindUndo)})
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(DeclineRevisionResultDesignUpdateEditTransportKindChangeRequest), string(DeclineRevisionResultDesignUpdateEditTransportKindDocumentEdit), string(DeclineRevisionResultDesignUpdateEditTransportKindAnswer), string(DeclineRevisionResultDesignUpdateEditTransportKindResolveRemoval), string(DeclineRevisionResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(DeclineRevisionResultDesignUpdateEditTransportKindResolveExampleReview), string(DeclineRevisionResultDesignUpdateEditTransportKindResolvePreservedReview), string(DeclineRevisionResultDesignUpdateEditTransportKindRestore), string(DeclineRevisionResultDesignUpdateEditTransportKindProjectRefresh), string(DeclineRevisionResultDesignUpdateEditTransportKindUndo)})
 	}
 }
 
@@ -55117,6 +56710,8 @@ func (u DeclineRevisionResultDesignUpdateEditTransport) MarshalJSON() ([]byte, e
 		value = u.ResolvePreservedReview
 	case DeclineRevisionResultDesignUpdateEditTransportKindRestore:
 		value = u.Restore
+	case DeclineRevisionResultDesignUpdateEditTransportKindProjectRefresh:
+		value = u.ProjectRefresh
 	case DeclineRevisionResultDesignUpdateEditTransportKindUndo:
 		value = u.Undo
 	default:
@@ -55146,19 +56741,21 @@ func (u DeclineRevisionResultDesignUpdateEditTransport) MarshalJSON() ([]byte, e
 
 // DeclineRevisionResultDesignUpdateObstacleTransport stores exactly one selected Goa OneOf branch.
 type DeclineRevisionResultDesignUpdateObstacleTransport struct {
-	kind           DeclineRevisionResultDesignUpdateObstacleTransportKind
-	Conflict       *DeclineRevisionResultDesignUpdateObstacleConflictTransport
-	OpenedQuestion *DeclineRevisionResultDesignUpdateObstacleOpenedQuestionTransport
-	CannotApply    *DeclineRevisionResultDesignUpdateObstacleCannotApplyTransport
+	kind                DeclineRevisionResultDesignUpdateObstacleTransportKind
+	Conflict            *DeclineRevisionResultDesignOverlapReviewTransport
+	ConflictUnavailable *DeclineRevisionResultDesignOverlapUnavailableTransport
+	OpenedQuestion      *DeclineRevisionResultDesignUpdateObstacleOpenedQuestionTransport
+	CannotApply         *DeclineRevisionResultDesignUpdateObstacleCannotApplyTransport
 }
 
 // DeclineRevisionResultDesignUpdateObstacleTransportKind identifies the selected branch of DeclineRevisionResultDesignUpdateObstacleTransport.
 type DeclineRevisionResultDesignUpdateObstacleTransportKind string
 
 const (
-	DeclineRevisionResultDesignUpdateObstacleTransportKindConflict       DeclineRevisionResultDesignUpdateObstacleTransportKind = "conflict"
-	DeclineRevisionResultDesignUpdateObstacleTransportKindOpenedQuestion DeclineRevisionResultDesignUpdateObstacleTransportKind = "opened_question"
-	DeclineRevisionResultDesignUpdateObstacleTransportKindCannotApply    DeclineRevisionResultDesignUpdateObstacleTransportKind = "cannot_apply"
+	DeclineRevisionResultDesignUpdateObstacleTransportKindConflict            DeclineRevisionResultDesignUpdateObstacleTransportKind = "conflict"
+	DeclineRevisionResultDesignUpdateObstacleTransportKindConflictUnavailable DeclineRevisionResultDesignUpdateObstacleTransportKind = "conflict_unavailable"
+	DeclineRevisionResultDesignUpdateObstacleTransportKindOpenedQuestion      DeclineRevisionResultDesignUpdateObstacleTransportKind = "opened_question"
+	DeclineRevisionResultDesignUpdateObstacleTransportKindCannotApply         DeclineRevisionResultDesignUpdateObstacleTransportKind = "cannot_apply"
 )
 
 // Kind returns the selected branch.
@@ -55167,12 +56764,12 @@ func (u DeclineRevisionResultDesignUpdateObstacleTransport) Kind() DeclineRevisi
 }
 
 // NewDeclineRevisionResultDesignUpdateObstacleTransportConflict creates DeclineRevisionResultDesignUpdateObstacleTransport with its conflict branch selected.
-func NewDeclineRevisionResultDesignUpdateObstacleTransportConflict(value *DeclineRevisionResultDesignUpdateObstacleConflictTransport) DeclineRevisionResultDesignUpdateObstacleTransport {
+func NewDeclineRevisionResultDesignUpdateObstacleTransportConflict(value *DeclineRevisionResultDesignOverlapReviewTransport) DeclineRevisionResultDesignUpdateObstacleTransport {
 	return DeclineRevisionResultDesignUpdateObstacleTransport{kind: DeclineRevisionResultDesignUpdateObstacleTransportKindConflict, Conflict: value}
 }
 
 // AsConflict returns the conflict branch when it is selected.
-func (u DeclineRevisionResultDesignUpdateObstacleTransport) AsConflict() (_ *DeclineRevisionResultDesignUpdateObstacleConflictTransport, ok bool) {
+func (u DeclineRevisionResultDesignUpdateObstacleTransport) AsConflict() (_ *DeclineRevisionResultDesignOverlapReviewTransport, ok bool) {
 	if u.kind != DeclineRevisionResultDesignUpdateObstacleTransportKindConflict {
 		return
 	}
@@ -55180,9 +56777,28 @@ func (u DeclineRevisionResultDesignUpdateObstacleTransport) AsConflict() (_ *Dec
 }
 
 // SetConflict selects the conflict branch.
-func (u *DeclineRevisionResultDesignUpdateObstacleTransport) SetConflict(value *DeclineRevisionResultDesignUpdateObstacleConflictTransport) {
+func (u *DeclineRevisionResultDesignUpdateObstacleTransport) SetConflict(value *DeclineRevisionResultDesignOverlapReviewTransport) {
 	u.kind = DeclineRevisionResultDesignUpdateObstacleTransportKindConflict
 	u.Conflict = value
+}
+
+// NewDeclineRevisionResultDesignUpdateObstacleTransportConflictUnavailable creates DeclineRevisionResultDesignUpdateObstacleTransport with its conflict_unavailable branch selected.
+func NewDeclineRevisionResultDesignUpdateObstacleTransportConflictUnavailable(value *DeclineRevisionResultDesignOverlapUnavailableTransport) DeclineRevisionResultDesignUpdateObstacleTransport {
+	return DeclineRevisionResultDesignUpdateObstacleTransport{kind: DeclineRevisionResultDesignUpdateObstacleTransportKindConflictUnavailable, ConflictUnavailable: value}
+}
+
+// AsConflictUnavailable returns the conflict_unavailable branch when it is selected.
+func (u DeclineRevisionResultDesignUpdateObstacleTransport) AsConflictUnavailable() (_ *DeclineRevisionResultDesignOverlapUnavailableTransport, ok bool) {
+	if u.kind != DeclineRevisionResultDesignUpdateObstacleTransportKindConflictUnavailable {
+		return
+	}
+	return u.ConflictUnavailable, true
+}
+
+// SetConflictUnavailable selects the conflict_unavailable branch.
+func (u *DeclineRevisionResultDesignUpdateObstacleTransport) SetConflictUnavailable(value *DeclineRevisionResultDesignOverlapUnavailableTransport) {
+	u.kind = DeclineRevisionResultDesignUpdateObstacleTransportKindConflictUnavailable
+	u.ConflictUnavailable = value
 }
 
 // NewDeclineRevisionResultDesignUpdateObstacleTransportOpenedQuestion creates DeclineRevisionResultDesignUpdateObstacleTransport with its opened_question branch selected.
@@ -55231,6 +56847,11 @@ func (u DeclineRevisionResultDesignUpdateObstacleTransport) Validate() error {
 			return goa.MissingFieldError("value", "DeclineRevisionResultDesignUpdateObstacleTransport")
 		}
 		return nil
+	case DeclineRevisionResultDesignUpdateObstacleTransportKindConflictUnavailable:
+		if u.ConflictUnavailable == nil {
+			return goa.MissingFieldError("value", "DeclineRevisionResultDesignUpdateObstacleTransport")
+		}
+		return nil
 	case DeclineRevisionResultDesignUpdateObstacleTransportKindOpenedQuestion:
 		if u.OpenedQuestion == nil {
 			return goa.MissingFieldError("value", "DeclineRevisionResultDesignUpdateObstacleTransport")
@@ -55244,7 +56865,7 @@ func (u DeclineRevisionResultDesignUpdateObstacleTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("kind", "DeclineRevisionResultDesignUpdateObstacleTransport")
 	default:
-		return goa.InvalidEnumValueError("kind", u.kind, []any{string(DeclineRevisionResultDesignUpdateObstacleTransportKindConflict), string(DeclineRevisionResultDesignUpdateObstacleTransportKindOpenedQuestion), string(DeclineRevisionResultDesignUpdateObstacleTransportKindCannotApply)})
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(DeclineRevisionResultDesignUpdateObstacleTransportKindConflict), string(DeclineRevisionResultDesignUpdateObstacleTransportKindConflictUnavailable), string(DeclineRevisionResultDesignUpdateObstacleTransportKindOpenedQuestion), string(DeclineRevisionResultDesignUpdateObstacleTransportKindCannotApply)})
 	}
 }
 
@@ -55257,6 +56878,8 @@ func (u DeclineRevisionResultDesignUpdateObstacleTransport) MarshalJSON() ([]byt
 	switch u.kind {
 	case DeclineRevisionResultDesignUpdateObstacleTransportKindConflict:
 		value = u.Conflict
+	case DeclineRevisionResultDesignUpdateObstacleTransportKindConflictUnavailable:
+		value = u.ConflictUnavailable
 	case DeclineRevisionResultDesignUpdateObstacleTransportKindOpenedQuestion:
 		value = u.OpenedQuestion
 	case DeclineRevisionResultDesignUpdateObstacleTransportKindCannotApply:
@@ -59999,6 +61622,7 @@ type GetChangeResultDesignUpdateEditTransport struct {
 	ResolveExampleReview   *GetChangeResultDesignUpdateEditResolveExampleReviewTransport
 	ResolvePreservedReview *GetChangeResultDesignUpdateEditResolvePreservedReviewTransport
 	Restore                *GetChangeResultDesignUpdateEditRestoreTransport
+	ProjectRefresh         *GetChangeResultDesignUpdateEditProjectRefreshTransport
 	Undo                   *GetChangeResultDesignUpdateEditUndoTransport
 }
 
@@ -60014,6 +61638,7 @@ const (
 	GetChangeResultDesignUpdateEditTransportKindResolveExampleReview   GetChangeResultDesignUpdateEditTransportKind = "resolve_example_review"
 	GetChangeResultDesignUpdateEditTransportKindResolvePreservedReview GetChangeResultDesignUpdateEditTransportKind = "resolve_preserved_review"
 	GetChangeResultDesignUpdateEditTransportKindRestore                GetChangeResultDesignUpdateEditTransportKind = "restore"
+	GetChangeResultDesignUpdateEditTransportKindProjectRefresh         GetChangeResultDesignUpdateEditTransportKind = "project_refresh"
 	GetChangeResultDesignUpdateEditTransportKindUndo                   GetChangeResultDesignUpdateEditTransportKind = "undo"
 )
 
@@ -60174,6 +61799,25 @@ func (u *GetChangeResultDesignUpdateEditTransport) SetRestore(value *GetChangeRe
 	u.Restore = value
 }
 
+// NewGetChangeResultDesignUpdateEditTransportProjectRefresh creates GetChangeResultDesignUpdateEditTransport with its project_refresh branch selected.
+func NewGetChangeResultDesignUpdateEditTransportProjectRefresh(value *GetChangeResultDesignUpdateEditProjectRefreshTransport) GetChangeResultDesignUpdateEditTransport {
+	return GetChangeResultDesignUpdateEditTransport{kind: GetChangeResultDesignUpdateEditTransportKindProjectRefresh, ProjectRefresh: value}
+}
+
+// AsProjectRefresh returns the project_refresh branch when it is selected.
+func (u GetChangeResultDesignUpdateEditTransport) AsProjectRefresh() (_ *GetChangeResultDesignUpdateEditProjectRefreshTransport, ok bool) {
+	if u.kind != GetChangeResultDesignUpdateEditTransportKindProjectRefresh {
+		return
+	}
+	return u.ProjectRefresh, true
+}
+
+// SetProjectRefresh selects the project_refresh branch.
+func (u *GetChangeResultDesignUpdateEditTransport) SetProjectRefresh(value *GetChangeResultDesignUpdateEditProjectRefreshTransport) {
+	u.kind = GetChangeResultDesignUpdateEditTransportKindProjectRefresh
+	u.ProjectRefresh = value
+}
+
 // NewGetChangeResultDesignUpdateEditTransportUndo creates GetChangeResultDesignUpdateEditTransport with its undo branch selected.
 func NewGetChangeResultDesignUpdateEditTransportUndo(value *GetChangeResultDesignUpdateEditUndoTransport) GetChangeResultDesignUpdateEditTransport {
 	return GetChangeResultDesignUpdateEditTransport{kind: GetChangeResultDesignUpdateEditTransportKindUndo, Undo: value}
@@ -60236,6 +61880,11 @@ func (u GetChangeResultDesignUpdateEditTransport) Validate() error {
 			return goa.MissingFieldError("value", "GetChangeResultDesignUpdateEditTransport")
 		}
 		return nil
+	case GetChangeResultDesignUpdateEditTransportKindProjectRefresh:
+		if u.ProjectRefresh == nil {
+			return goa.MissingFieldError("value", "GetChangeResultDesignUpdateEditTransport")
+		}
+		return nil
 	case GetChangeResultDesignUpdateEditTransportKindUndo:
 		if u.Undo == nil {
 			return goa.MissingFieldError("value", "GetChangeResultDesignUpdateEditTransport")
@@ -60244,7 +61893,7 @@ func (u GetChangeResultDesignUpdateEditTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("kind", "GetChangeResultDesignUpdateEditTransport")
 	default:
-		return goa.InvalidEnumValueError("kind", u.kind, []any{string(GetChangeResultDesignUpdateEditTransportKindChangeRequest), string(GetChangeResultDesignUpdateEditTransportKindDocumentEdit), string(GetChangeResultDesignUpdateEditTransportKindAnswer), string(GetChangeResultDesignUpdateEditTransportKindResolveRemoval), string(GetChangeResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(GetChangeResultDesignUpdateEditTransportKindResolveExampleReview), string(GetChangeResultDesignUpdateEditTransportKindResolvePreservedReview), string(GetChangeResultDesignUpdateEditTransportKindRestore), string(GetChangeResultDesignUpdateEditTransportKindUndo)})
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(GetChangeResultDesignUpdateEditTransportKindChangeRequest), string(GetChangeResultDesignUpdateEditTransportKindDocumentEdit), string(GetChangeResultDesignUpdateEditTransportKindAnswer), string(GetChangeResultDesignUpdateEditTransportKindResolveRemoval), string(GetChangeResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(GetChangeResultDesignUpdateEditTransportKindResolveExampleReview), string(GetChangeResultDesignUpdateEditTransportKindResolvePreservedReview), string(GetChangeResultDesignUpdateEditTransportKindRestore), string(GetChangeResultDesignUpdateEditTransportKindProjectRefresh), string(GetChangeResultDesignUpdateEditTransportKindUndo)})
 	}
 }
 
@@ -60271,6 +61920,8 @@ func (u GetChangeResultDesignUpdateEditTransport) MarshalJSON() ([]byte, error) 
 		value = u.ResolvePreservedReview
 	case GetChangeResultDesignUpdateEditTransportKindRestore:
 		value = u.Restore
+	case GetChangeResultDesignUpdateEditTransportKindProjectRefresh:
+		value = u.ProjectRefresh
 	case GetChangeResultDesignUpdateEditTransportKindUndo:
 		value = u.Undo
 	default:
@@ -60300,19 +61951,21 @@ func (u GetChangeResultDesignUpdateEditTransport) MarshalJSON() ([]byte, error) 
 
 // GetChangeResultDesignUpdateObstacleTransport stores exactly one selected Goa OneOf branch.
 type GetChangeResultDesignUpdateObstacleTransport struct {
-	kind           GetChangeResultDesignUpdateObstacleTransportKind
-	Conflict       *GetChangeResultDesignUpdateObstacleConflictTransport
-	OpenedQuestion *GetChangeResultDesignUpdateObstacleOpenedQuestionTransport
-	CannotApply    *GetChangeResultDesignUpdateObstacleCannotApplyTransport
+	kind                GetChangeResultDesignUpdateObstacleTransportKind
+	Conflict            *GetChangeResultDesignOverlapReviewTransport
+	ConflictUnavailable *GetChangeResultDesignOverlapUnavailableTransport
+	OpenedQuestion      *GetChangeResultDesignUpdateObstacleOpenedQuestionTransport
+	CannotApply         *GetChangeResultDesignUpdateObstacleCannotApplyTransport
 }
 
 // GetChangeResultDesignUpdateObstacleTransportKind identifies the selected branch of GetChangeResultDesignUpdateObstacleTransport.
 type GetChangeResultDesignUpdateObstacleTransportKind string
 
 const (
-	GetChangeResultDesignUpdateObstacleTransportKindConflict       GetChangeResultDesignUpdateObstacleTransportKind = "conflict"
-	GetChangeResultDesignUpdateObstacleTransportKindOpenedQuestion GetChangeResultDesignUpdateObstacleTransportKind = "opened_question"
-	GetChangeResultDesignUpdateObstacleTransportKindCannotApply    GetChangeResultDesignUpdateObstacleTransportKind = "cannot_apply"
+	GetChangeResultDesignUpdateObstacleTransportKindConflict            GetChangeResultDesignUpdateObstacleTransportKind = "conflict"
+	GetChangeResultDesignUpdateObstacleTransportKindConflictUnavailable GetChangeResultDesignUpdateObstacleTransportKind = "conflict_unavailable"
+	GetChangeResultDesignUpdateObstacleTransportKindOpenedQuestion      GetChangeResultDesignUpdateObstacleTransportKind = "opened_question"
+	GetChangeResultDesignUpdateObstacleTransportKindCannotApply         GetChangeResultDesignUpdateObstacleTransportKind = "cannot_apply"
 )
 
 // Kind returns the selected branch.
@@ -60321,12 +61974,12 @@ func (u GetChangeResultDesignUpdateObstacleTransport) Kind() GetChangeResultDesi
 }
 
 // NewGetChangeResultDesignUpdateObstacleTransportConflict creates GetChangeResultDesignUpdateObstacleTransport with its conflict branch selected.
-func NewGetChangeResultDesignUpdateObstacleTransportConflict(value *GetChangeResultDesignUpdateObstacleConflictTransport) GetChangeResultDesignUpdateObstacleTransport {
+func NewGetChangeResultDesignUpdateObstacleTransportConflict(value *GetChangeResultDesignOverlapReviewTransport) GetChangeResultDesignUpdateObstacleTransport {
 	return GetChangeResultDesignUpdateObstacleTransport{kind: GetChangeResultDesignUpdateObstacleTransportKindConflict, Conflict: value}
 }
 
 // AsConflict returns the conflict branch when it is selected.
-func (u GetChangeResultDesignUpdateObstacleTransport) AsConflict() (_ *GetChangeResultDesignUpdateObstacleConflictTransport, ok bool) {
+func (u GetChangeResultDesignUpdateObstacleTransport) AsConflict() (_ *GetChangeResultDesignOverlapReviewTransport, ok bool) {
 	if u.kind != GetChangeResultDesignUpdateObstacleTransportKindConflict {
 		return
 	}
@@ -60334,9 +61987,28 @@ func (u GetChangeResultDesignUpdateObstacleTransport) AsConflict() (_ *GetChange
 }
 
 // SetConflict selects the conflict branch.
-func (u *GetChangeResultDesignUpdateObstacleTransport) SetConflict(value *GetChangeResultDesignUpdateObstacleConflictTransport) {
+func (u *GetChangeResultDesignUpdateObstacleTransport) SetConflict(value *GetChangeResultDesignOverlapReviewTransport) {
 	u.kind = GetChangeResultDesignUpdateObstacleTransportKindConflict
 	u.Conflict = value
+}
+
+// NewGetChangeResultDesignUpdateObstacleTransportConflictUnavailable creates GetChangeResultDesignUpdateObstacleTransport with its conflict_unavailable branch selected.
+func NewGetChangeResultDesignUpdateObstacleTransportConflictUnavailable(value *GetChangeResultDesignOverlapUnavailableTransport) GetChangeResultDesignUpdateObstacleTransport {
+	return GetChangeResultDesignUpdateObstacleTransport{kind: GetChangeResultDesignUpdateObstacleTransportKindConflictUnavailable, ConflictUnavailable: value}
+}
+
+// AsConflictUnavailable returns the conflict_unavailable branch when it is selected.
+func (u GetChangeResultDesignUpdateObstacleTransport) AsConflictUnavailable() (_ *GetChangeResultDesignOverlapUnavailableTransport, ok bool) {
+	if u.kind != GetChangeResultDesignUpdateObstacleTransportKindConflictUnavailable {
+		return
+	}
+	return u.ConflictUnavailable, true
+}
+
+// SetConflictUnavailable selects the conflict_unavailable branch.
+func (u *GetChangeResultDesignUpdateObstacleTransport) SetConflictUnavailable(value *GetChangeResultDesignOverlapUnavailableTransport) {
+	u.kind = GetChangeResultDesignUpdateObstacleTransportKindConflictUnavailable
+	u.ConflictUnavailable = value
 }
 
 // NewGetChangeResultDesignUpdateObstacleTransportOpenedQuestion creates GetChangeResultDesignUpdateObstacleTransport with its opened_question branch selected.
@@ -60385,6 +62057,11 @@ func (u GetChangeResultDesignUpdateObstacleTransport) Validate() error {
 			return goa.MissingFieldError("value", "GetChangeResultDesignUpdateObstacleTransport")
 		}
 		return nil
+	case GetChangeResultDesignUpdateObstacleTransportKindConflictUnavailable:
+		if u.ConflictUnavailable == nil {
+			return goa.MissingFieldError("value", "GetChangeResultDesignUpdateObstacleTransport")
+		}
+		return nil
 	case GetChangeResultDesignUpdateObstacleTransportKindOpenedQuestion:
 		if u.OpenedQuestion == nil {
 			return goa.MissingFieldError("value", "GetChangeResultDesignUpdateObstacleTransport")
@@ -60398,7 +62075,7 @@ func (u GetChangeResultDesignUpdateObstacleTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("kind", "GetChangeResultDesignUpdateObstacleTransport")
 	default:
-		return goa.InvalidEnumValueError("kind", u.kind, []any{string(GetChangeResultDesignUpdateObstacleTransportKindConflict), string(GetChangeResultDesignUpdateObstacleTransportKindOpenedQuestion), string(GetChangeResultDesignUpdateObstacleTransportKindCannotApply)})
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(GetChangeResultDesignUpdateObstacleTransportKindConflict), string(GetChangeResultDesignUpdateObstacleTransportKindConflictUnavailable), string(GetChangeResultDesignUpdateObstacleTransportKindOpenedQuestion), string(GetChangeResultDesignUpdateObstacleTransportKindCannotApply)})
 	}
 }
 
@@ -60411,6 +62088,8 @@ func (u GetChangeResultDesignUpdateObstacleTransport) MarshalJSON() ([]byte, err
 	switch u.kind {
 	case GetChangeResultDesignUpdateObstacleTransportKindConflict:
 		value = u.Conflict
+	case GetChangeResultDesignUpdateObstacleTransportKindConflictUnavailable:
+		value = u.ConflictUnavailable
 	case GetChangeResultDesignUpdateObstacleTransportKindOpenedQuestion:
 		value = u.OpenedQuestion
 	case GetChangeResultDesignUpdateObstacleTransportKindCannotApply:
@@ -64097,6 +65776,7 @@ type ProposeChangeResultDesignUpdateEditTransport struct {
 	ResolveExampleReview   *ProposeChangeResultDesignUpdateEditResolveExampleReviewTransport
 	ResolvePreservedReview *ProposeChangeResultDesignUpdateEditResolvePreservedReviewTransport
 	Restore                *ProposeChangeResultDesignUpdateEditRestoreTransport
+	ProjectRefresh         *ProposeChangeResultDesignUpdateEditProjectRefreshTransport
 	Undo                   *ProposeChangeResultDesignUpdateEditUndoTransport
 }
 
@@ -64112,6 +65792,7 @@ const (
 	ProposeChangeResultDesignUpdateEditTransportKindResolveExampleReview   ProposeChangeResultDesignUpdateEditTransportKind = "resolve_example_review"
 	ProposeChangeResultDesignUpdateEditTransportKindResolvePreservedReview ProposeChangeResultDesignUpdateEditTransportKind = "resolve_preserved_review"
 	ProposeChangeResultDesignUpdateEditTransportKindRestore                ProposeChangeResultDesignUpdateEditTransportKind = "restore"
+	ProposeChangeResultDesignUpdateEditTransportKindProjectRefresh         ProposeChangeResultDesignUpdateEditTransportKind = "project_refresh"
 	ProposeChangeResultDesignUpdateEditTransportKindUndo                   ProposeChangeResultDesignUpdateEditTransportKind = "undo"
 )
 
@@ -64272,6 +65953,25 @@ func (u *ProposeChangeResultDesignUpdateEditTransport) SetRestore(value *Propose
 	u.Restore = value
 }
 
+// NewProposeChangeResultDesignUpdateEditTransportProjectRefresh creates ProposeChangeResultDesignUpdateEditTransport with its project_refresh branch selected.
+func NewProposeChangeResultDesignUpdateEditTransportProjectRefresh(value *ProposeChangeResultDesignUpdateEditProjectRefreshTransport) ProposeChangeResultDesignUpdateEditTransport {
+	return ProposeChangeResultDesignUpdateEditTransport{kind: ProposeChangeResultDesignUpdateEditTransportKindProjectRefresh, ProjectRefresh: value}
+}
+
+// AsProjectRefresh returns the project_refresh branch when it is selected.
+func (u ProposeChangeResultDesignUpdateEditTransport) AsProjectRefresh() (_ *ProposeChangeResultDesignUpdateEditProjectRefreshTransport, ok bool) {
+	if u.kind != ProposeChangeResultDesignUpdateEditTransportKindProjectRefresh {
+		return
+	}
+	return u.ProjectRefresh, true
+}
+
+// SetProjectRefresh selects the project_refresh branch.
+func (u *ProposeChangeResultDesignUpdateEditTransport) SetProjectRefresh(value *ProposeChangeResultDesignUpdateEditProjectRefreshTransport) {
+	u.kind = ProposeChangeResultDesignUpdateEditTransportKindProjectRefresh
+	u.ProjectRefresh = value
+}
+
 // NewProposeChangeResultDesignUpdateEditTransportUndo creates ProposeChangeResultDesignUpdateEditTransport with its undo branch selected.
 func NewProposeChangeResultDesignUpdateEditTransportUndo(value *ProposeChangeResultDesignUpdateEditUndoTransport) ProposeChangeResultDesignUpdateEditTransport {
 	return ProposeChangeResultDesignUpdateEditTransport{kind: ProposeChangeResultDesignUpdateEditTransportKindUndo, Undo: value}
@@ -64334,6 +66034,11 @@ func (u ProposeChangeResultDesignUpdateEditTransport) Validate() error {
 			return goa.MissingFieldError("value", "ProposeChangeResultDesignUpdateEditTransport")
 		}
 		return nil
+	case ProposeChangeResultDesignUpdateEditTransportKindProjectRefresh:
+		if u.ProjectRefresh == nil {
+			return goa.MissingFieldError("value", "ProposeChangeResultDesignUpdateEditTransport")
+		}
+		return nil
 	case ProposeChangeResultDesignUpdateEditTransportKindUndo:
 		if u.Undo == nil {
 			return goa.MissingFieldError("value", "ProposeChangeResultDesignUpdateEditTransport")
@@ -64342,7 +66047,7 @@ func (u ProposeChangeResultDesignUpdateEditTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("kind", "ProposeChangeResultDesignUpdateEditTransport")
 	default:
-		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ProposeChangeResultDesignUpdateEditTransportKindChangeRequest), string(ProposeChangeResultDesignUpdateEditTransportKindDocumentEdit), string(ProposeChangeResultDesignUpdateEditTransportKindAnswer), string(ProposeChangeResultDesignUpdateEditTransportKindResolveRemoval), string(ProposeChangeResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(ProposeChangeResultDesignUpdateEditTransportKindResolveExampleReview), string(ProposeChangeResultDesignUpdateEditTransportKindResolvePreservedReview), string(ProposeChangeResultDesignUpdateEditTransportKindRestore), string(ProposeChangeResultDesignUpdateEditTransportKindUndo)})
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ProposeChangeResultDesignUpdateEditTransportKindChangeRequest), string(ProposeChangeResultDesignUpdateEditTransportKindDocumentEdit), string(ProposeChangeResultDesignUpdateEditTransportKindAnswer), string(ProposeChangeResultDesignUpdateEditTransportKindResolveRemoval), string(ProposeChangeResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(ProposeChangeResultDesignUpdateEditTransportKindResolveExampleReview), string(ProposeChangeResultDesignUpdateEditTransportKindResolvePreservedReview), string(ProposeChangeResultDesignUpdateEditTransportKindRestore), string(ProposeChangeResultDesignUpdateEditTransportKindProjectRefresh), string(ProposeChangeResultDesignUpdateEditTransportKindUndo)})
 	}
 }
 
@@ -64369,6 +66074,8 @@ func (u ProposeChangeResultDesignUpdateEditTransport) MarshalJSON() ([]byte, err
 		value = u.ResolvePreservedReview
 	case ProposeChangeResultDesignUpdateEditTransportKindRestore:
 		value = u.Restore
+	case ProposeChangeResultDesignUpdateEditTransportKindProjectRefresh:
+		value = u.ProjectRefresh
 	case ProposeChangeResultDesignUpdateEditTransportKindUndo:
 		value = u.Undo
 	default:
@@ -64398,19 +66105,21 @@ func (u ProposeChangeResultDesignUpdateEditTransport) MarshalJSON() ([]byte, err
 
 // ProposeChangeResultDesignUpdateObstacleTransport stores exactly one selected Goa OneOf branch.
 type ProposeChangeResultDesignUpdateObstacleTransport struct {
-	kind           ProposeChangeResultDesignUpdateObstacleTransportKind
-	Conflict       *ProposeChangeResultDesignUpdateObstacleConflictTransport
-	OpenedQuestion *ProposeChangeResultDesignUpdateObstacleOpenedQuestionTransport
-	CannotApply    *ProposeChangeResultDesignUpdateObstacleCannotApplyTransport
+	kind                ProposeChangeResultDesignUpdateObstacleTransportKind
+	Conflict            *ProposeChangeResultDesignOverlapReviewTransport
+	ConflictUnavailable *ProposeChangeResultDesignOverlapUnavailableTransport
+	OpenedQuestion      *ProposeChangeResultDesignUpdateObstacleOpenedQuestionTransport
+	CannotApply         *ProposeChangeResultDesignUpdateObstacleCannotApplyTransport
 }
 
 // ProposeChangeResultDesignUpdateObstacleTransportKind identifies the selected branch of ProposeChangeResultDesignUpdateObstacleTransport.
 type ProposeChangeResultDesignUpdateObstacleTransportKind string
 
 const (
-	ProposeChangeResultDesignUpdateObstacleTransportKindConflict       ProposeChangeResultDesignUpdateObstacleTransportKind = "conflict"
-	ProposeChangeResultDesignUpdateObstacleTransportKindOpenedQuestion ProposeChangeResultDesignUpdateObstacleTransportKind = "opened_question"
-	ProposeChangeResultDesignUpdateObstacleTransportKindCannotApply    ProposeChangeResultDesignUpdateObstacleTransportKind = "cannot_apply"
+	ProposeChangeResultDesignUpdateObstacleTransportKindConflict            ProposeChangeResultDesignUpdateObstacleTransportKind = "conflict"
+	ProposeChangeResultDesignUpdateObstacleTransportKindConflictUnavailable ProposeChangeResultDesignUpdateObstacleTransportKind = "conflict_unavailable"
+	ProposeChangeResultDesignUpdateObstacleTransportKindOpenedQuestion      ProposeChangeResultDesignUpdateObstacleTransportKind = "opened_question"
+	ProposeChangeResultDesignUpdateObstacleTransportKindCannotApply         ProposeChangeResultDesignUpdateObstacleTransportKind = "cannot_apply"
 )
 
 // Kind returns the selected branch.
@@ -64419,12 +66128,12 @@ func (u ProposeChangeResultDesignUpdateObstacleTransport) Kind() ProposeChangeRe
 }
 
 // NewProposeChangeResultDesignUpdateObstacleTransportConflict creates ProposeChangeResultDesignUpdateObstacleTransport with its conflict branch selected.
-func NewProposeChangeResultDesignUpdateObstacleTransportConflict(value *ProposeChangeResultDesignUpdateObstacleConflictTransport) ProposeChangeResultDesignUpdateObstacleTransport {
+func NewProposeChangeResultDesignUpdateObstacleTransportConflict(value *ProposeChangeResultDesignOverlapReviewTransport) ProposeChangeResultDesignUpdateObstacleTransport {
 	return ProposeChangeResultDesignUpdateObstacleTransport{kind: ProposeChangeResultDesignUpdateObstacleTransportKindConflict, Conflict: value}
 }
 
 // AsConflict returns the conflict branch when it is selected.
-func (u ProposeChangeResultDesignUpdateObstacleTransport) AsConflict() (_ *ProposeChangeResultDesignUpdateObstacleConflictTransport, ok bool) {
+func (u ProposeChangeResultDesignUpdateObstacleTransport) AsConflict() (_ *ProposeChangeResultDesignOverlapReviewTransport, ok bool) {
 	if u.kind != ProposeChangeResultDesignUpdateObstacleTransportKindConflict {
 		return
 	}
@@ -64432,9 +66141,28 @@ func (u ProposeChangeResultDesignUpdateObstacleTransport) AsConflict() (_ *Propo
 }
 
 // SetConflict selects the conflict branch.
-func (u *ProposeChangeResultDesignUpdateObstacleTransport) SetConflict(value *ProposeChangeResultDesignUpdateObstacleConflictTransport) {
+func (u *ProposeChangeResultDesignUpdateObstacleTransport) SetConflict(value *ProposeChangeResultDesignOverlapReviewTransport) {
 	u.kind = ProposeChangeResultDesignUpdateObstacleTransportKindConflict
 	u.Conflict = value
+}
+
+// NewProposeChangeResultDesignUpdateObstacleTransportConflictUnavailable creates ProposeChangeResultDesignUpdateObstacleTransport with its conflict_unavailable branch selected.
+func NewProposeChangeResultDesignUpdateObstacleTransportConflictUnavailable(value *ProposeChangeResultDesignOverlapUnavailableTransport) ProposeChangeResultDesignUpdateObstacleTransport {
+	return ProposeChangeResultDesignUpdateObstacleTransport{kind: ProposeChangeResultDesignUpdateObstacleTransportKindConflictUnavailable, ConflictUnavailable: value}
+}
+
+// AsConflictUnavailable returns the conflict_unavailable branch when it is selected.
+func (u ProposeChangeResultDesignUpdateObstacleTransport) AsConflictUnavailable() (_ *ProposeChangeResultDesignOverlapUnavailableTransport, ok bool) {
+	if u.kind != ProposeChangeResultDesignUpdateObstacleTransportKindConflictUnavailable {
+		return
+	}
+	return u.ConflictUnavailable, true
+}
+
+// SetConflictUnavailable selects the conflict_unavailable branch.
+func (u *ProposeChangeResultDesignUpdateObstacleTransport) SetConflictUnavailable(value *ProposeChangeResultDesignOverlapUnavailableTransport) {
+	u.kind = ProposeChangeResultDesignUpdateObstacleTransportKindConflictUnavailable
+	u.ConflictUnavailable = value
 }
 
 // NewProposeChangeResultDesignUpdateObstacleTransportOpenedQuestion creates ProposeChangeResultDesignUpdateObstacleTransport with its opened_question branch selected.
@@ -64483,6 +66211,11 @@ func (u ProposeChangeResultDesignUpdateObstacleTransport) Validate() error {
 			return goa.MissingFieldError("value", "ProposeChangeResultDesignUpdateObstacleTransport")
 		}
 		return nil
+	case ProposeChangeResultDesignUpdateObstacleTransportKindConflictUnavailable:
+		if u.ConflictUnavailable == nil {
+			return goa.MissingFieldError("value", "ProposeChangeResultDesignUpdateObstacleTransport")
+		}
+		return nil
 	case ProposeChangeResultDesignUpdateObstacleTransportKindOpenedQuestion:
 		if u.OpenedQuestion == nil {
 			return goa.MissingFieldError("value", "ProposeChangeResultDesignUpdateObstacleTransport")
@@ -64496,7 +66229,7 @@ func (u ProposeChangeResultDesignUpdateObstacleTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("kind", "ProposeChangeResultDesignUpdateObstacleTransport")
 	default:
-		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ProposeChangeResultDesignUpdateObstacleTransportKindConflict), string(ProposeChangeResultDesignUpdateObstacleTransportKindOpenedQuestion), string(ProposeChangeResultDesignUpdateObstacleTransportKindCannotApply)})
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ProposeChangeResultDesignUpdateObstacleTransportKindConflict), string(ProposeChangeResultDesignUpdateObstacleTransportKindConflictUnavailable), string(ProposeChangeResultDesignUpdateObstacleTransportKindOpenedQuestion), string(ProposeChangeResultDesignUpdateObstacleTransportKindCannotApply)})
 	}
 }
 
@@ -64509,6 +66242,8 @@ func (u ProposeChangeResultDesignUpdateObstacleTransport) MarshalJSON() ([]byte,
 	switch u.kind {
 	case ProposeChangeResultDesignUpdateObstacleTransportKindConflict:
 		value = u.Conflict
+	case ProposeChangeResultDesignUpdateObstacleTransportKindConflictUnavailable:
+		value = u.ConflictUnavailable
 	case ProposeChangeResultDesignUpdateObstacleTransportKindOpenedQuestion:
 		value = u.OpenedQuestion
 	case ProposeChangeResultDesignUpdateObstacleTransportKindCannotApply:
@@ -65597,6 +67332,126 @@ func (u *ProposeServiceStartupPayloadStartupValueSourceTransport) UnmarshalJSON(
 		return goa.InvalidEnumValueError("kind", raw.Type, []any{string(ProposeServiceStartupPayloadStartupValueSourceTransportKindLiteral), string(ProposeServiceStartupPayloadStartupValueSourceTransportKindServiceAddress), string(ProposeServiceStartupPayloadStartupValueSourceTransportKindDependencyAddress), string(ProposeServiceStartupPayloadStartupValueSourceTransportKindProjectFile), string(ProposeServiceStartupPayloadStartupValueSourceTransportKindDevelopmentEnv)})
 	}
 	return u.Validate()
+}
+
+// ReadAssignedOverlapInputResultFileTextContentTransport stores exactly one selected Goa OneOf branch.
+type ReadAssignedOverlapInputResultFileTextContentTransport struct {
+	kind    ReadAssignedOverlapInputResultFileTextContentTransportKind
+	Text    ReadAssignedOverlapInputResultFileTextContentTextTransport
+	Absent  *ReadAssignedOverlapInputResultAbsentFileTransport
+	Omitted ReadAssignedOverlapInputResultFileTextOmissionTransport
+}
+
+// ReadAssignedOverlapInputResultFileTextContentTransportKind identifies the selected branch of ReadAssignedOverlapInputResultFileTextContentTransport.
+type ReadAssignedOverlapInputResultFileTextContentTransportKind string
+
+const (
+	ReadAssignedOverlapInputResultFileTextContentTransportKindText    ReadAssignedOverlapInputResultFileTextContentTransportKind = "text"
+	ReadAssignedOverlapInputResultFileTextContentTransportKindAbsent  ReadAssignedOverlapInputResultFileTextContentTransportKind = "absent"
+	ReadAssignedOverlapInputResultFileTextContentTransportKindOmitted ReadAssignedOverlapInputResultFileTextContentTransportKind = "omitted"
+)
+
+// Kind returns the selected branch.
+func (u ReadAssignedOverlapInputResultFileTextContentTransport) Kind() ReadAssignedOverlapInputResultFileTextContentTransportKind {
+	return u.kind
+}
+
+// NewReadAssignedOverlapInputResultFileTextContentTransportText creates ReadAssignedOverlapInputResultFileTextContentTransport with its text branch selected.
+func NewReadAssignedOverlapInputResultFileTextContentTransportText(value ReadAssignedOverlapInputResultFileTextContentTextTransport) ReadAssignedOverlapInputResultFileTextContentTransport {
+	return ReadAssignedOverlapInputResultFileTextContentTransport{kind: ReadAssignedOverlapInputResultFileTextContentTransportKindText, Text: value}
+}
+
+// AsText returns the text branch when it is selected.
+func (u ReadAssignedOverlapInputResultFileTextContentTransport) AsText() (_ ReadAssignedOverlapInputResultFileTextContentTextTransport, ok bool) {
+	if u.kind != ReadAssignedOverlapInputResultFileTextContentTransportKindText {
+		return
+	}
+	return u.Text, true
+}
+
+// SetText selects the text branch.
+func (u *ReadAssignedOverlapInputResultFileTextContentTransport) SetText(value ReadAssignedOverlapInputResultFileTextContentTextTransport) {
+	u.kind = ReadAssignedOverlapInputResultFileTextContentTransportKindText
+	u.Text = value
+}
+
+// NewReadAssignedOverlapInputResultFileTextContentTransportAbsent creates ReadAssignedOverlapInputResultFileTextContentTransport with its absent branch selected.
+func NewReadAssignedOverlapInputResultFileTextContentTransportAbsent(value *ReadAssignedOverlapInputResultAbsentFileTransport) ReadAssignedOverlapInputResultFileTextContentTransport {
+	return ReadAssignedOverlapInputResultFileTextContentTransport{kind: ReadAssignedOverlapInputResultFileTextContentTransportKindAbsent, Absent: value}
+}
+
+// AsAbsent returns the absent branch when it is selected.
+func (u ReadAssignedOverlapInputResultFileTextContentTransport) AsAbsent() (_ *ReadAssignedOverlapInputResultAbsentFileTransport, ok bool) {
+	if u.kind != ReadAssignedOverlapInputResultFileTextContentTransportKindAbsent {
+		return
+	}
+	return u.Absent, true
+}
+
+// SetAbsent selects the absent branch.
+func (u *ReadAssignedOverlapInputResultFileTextContentTransport) SetAbsent(value *ReadAssignedOverlapInputResultAbsentFileTransport) {
+	u.kind = ReadAssignedOverlapInputResultFileTextContentTransportKindAbsent
+	u.Absent = value
+}
+
+// NewReadAssignedOverlapInputResultFileTextContentTransportOmitted creates ReadAssignedOverlapInputResultFileTextContentTransport with its omitted branch selected.
+func NewReadAssignedOverlapInputResultFileTextContentTransportOmitted(value ReadAssignedOverlapInputResultFileTextOmissionTransport) ReadAssignedOverlapInputResultFileTextContentTransport {
+	return ReadAssignedOverlapInputResultFileTextContentTransport{kind: ReadAssignedOverlapInputResultFileTextContentTransportKindOmitted, Omitted: value}
+}
+
+// AsOmitted returns the omitted branch when it is selected.
+func (u ReadAssignedOverlapInputResultFileTextContentTransport) AsOmitted() (_ ReadAssignedOverlapInputResultFileTextOmissionTransport, ok bool) {
+	if u.kind != ReadAssignedOverlapInputResultFileTextContentTransportKindOmitted {
+		return
+	}
+	return u.Omitted, true
+}
+
+// SetOmitted selects the omitted branch.
+func (u *ReadAssignedOverlapInputResultFileTextContentTransport) SetOmitted(value ReadAssignedOverlapInputResultFileTextOmissionTransport) {
+	u.kind = ReadAssignedOverlapInputResultFileTextContentTransportKindOmitted
+	u.Omitted = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ReadAssignedOverlapInputResultFileTextContentTransport) Validate() error {
+	switch u.kind {
+	case ReadAssignedOverlapInputResultFileTextContentTransportKindText:
+		return nil
+	case ReadAssignedOverlapInputResultFileTextContentTransportKindAbsent:
+		if u.Absent == nil {
+			return goa.MissingFieldError("value", "ReadAssignedOverlapInputResultFileTextContentTransport")
+		}
+		return nil
+	case ReadAssignedOverlapInputResultFileTextContentTransportKindOmitted:
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "ReadAssignedOverlapInputResultFileTextContentTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(ReadAssignedOverlapInputResultFileTextContentTransportKindText), string(ReadAssignedOverlapInputResultFileTextContentTransportKindAbsent), string(ReadAssignedOverlapInputResultFileTextContentTransportKindOmitted)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u ReadAssignedOverlapInputResultFileTextContentTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case ReadAssignedOverlapInputResultFileTextContentTransportKindText:
+		value = u.Text
+	case ReadAssignedOverlapInputResultFileTextContentTransportKindAbsent:
+		value = u.Absent
+	case ReadAssignedOverlapInputResultFileTextContentTransportKindOmitted:
+		value = u.Omitted
+	default:
+		return nil, fmt.Errorf("unexpected ReadAssignedOverlapInputResultFileTextContentTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
 }
 
 // ReadDesignDetailPayloadDesignEvidenceSelectionTransport stores exactly one selected Goa OneOf branch.
@@ -69791,6 +71646,7 @@ type ReviseChangeResultDesignUpdateEditTransport struct {
 	ResolveExampleReview   *ReviseChangeResultDesignUpdateEditResolveExampleReviewTransport
 	ResolvePreservedReview *ReviseChangeResultDesignUpdateEditResolvePreservedReviewTransport
 	Restore                *ReviseChangeResultDesignUpdateEditRestoreTransport
+	ProjectRefresh         *ReviseChangeResultDesignUpdateEditProjectRefreshTransport
 	Undo                   *ReviseChangeResultDesignUpdateEditUndoTransport
 }
 
@@ -69806,6 +71662,7 @@ const (
 	ReviseChangeResultDesignUpdateEditTransportKindResolveExampleReview   ReviseChangeResultDesignUpdateEditTransportKind = "resolve_example_review"
 	ReviseChangeResultDesignUpdateEditTransportKindResolvePreservedReview ReviseChangeResultDesignUpdateEditTransportKind = "resolve_preserved_review"
 	ReviseChangeResultDesignUpdateEditTransportKindRestore                ReviseChangeResultDesignUpdateEditTransportKind = "restore"
+	ReviseChangeResultDesignUpdateEditTransportKindProjectRefresh         ReviseChangeResultDesignUpdateEditTransportKind = "project_refresh"
 	ReviseChangeResultDesignUpdateEditTransportKindUndo                   ReviseChangeResultDesignUpdateEditTransportKind = "undo"
 )
 
@@ -69966,6 +71823,25 @@ func (u *ReviseChangeResultDesignUpdateEditTransport) SetRestore(value *ReviseCh
 	u.Restore = value
 }
 
+// NewReviseChangeResultDesignUpdateEditTransportProjectRefresh creates ReviseChangeResultDesignUpdateEditTransport with its project_refresh branch selected.
+func NewReviseChangeResultDesignUpdateEditTransportProjectRefresh(value *ReviseChangeResultDesignUpdateEditProjectRefreshTransport) ReviseChangeResultDesignUpdateEditTransport {
+	return ReviseChangeResultDesignUpdateEditTransport{kind: ReviseChangeResultDesignUpdateEditTransportKindProjectRefresh, ProjectRefresh: value}
+}
+
+// AsProjectRefresh returns the project_refresh branch when it is selected.
+func (u ReviseChangeResultDesignUpdateEditTransport) AsProjectRefresh() (_ *ReviseChangeResultDesignUpdateEditProjectRefreshTransport, ok bool) {
+	if u.kind != ReviseChangeResultDesignUpdateEditTransportKindProjectRefresh {
+		return
+	}
+	return u.ProjectRefresh, true
+}
+
+// SetProjectRefresh selects the project_refresh branch.
+func (u *ReviseChangeResultDesignUpdateEditTransport) SetProjectRefresh(value *ReviseChangeResultDesignUpdateEditProjectRefreshTransport) {
+	u.kind = ReviseChangeResultDesignUpdateEditTransportKindProjectRefresh
+	u.ProjectRefresh = value
+}
+
 // NewReviseChangeResultDesignUpdateEditTransportUndo creates ReviseChangeResultDesignUpdateEditTransport with its undo branch selected.
 func NewReviseChangeResultDesignUpdateEditTransportUndo(value *ReviseChangeResultDesignUpdateEditUndoTransport) ReviseChangeResultDesignUpdateEditTransport {
 	return ReviseChangeResultDesignUpdateEditTransport{kind: ReviseChangeResultDesignUpdateEditTransportKindUndo, Undo: value}
@@ -70028,6 +71904,11 @@ func (u ReviseChangeResultDesignUpdateEditTransport) Validate() error {
 			return goa.MissingFieldError("value", "ReviseChangeResultDesignUpdateEditTransport")
 		}
 		return nil
+	case ReviseChangeResultDesignUpdateEditTransportKindProjectRefresh:
+		if u.ProjectRefresh == nil {
+			return goa.MissingFieldError("value", "ReviseChangeResultDesignUpdateEditTransport")
+		}
+		return nil
 	case ReviseChangeResultDesignUpdateEditTransportKindUndo:
 		if u.Undo == nil {
 			return goa.MissingFieldError("value", "ReviseChangeResultDesignUpdateEditTransport")
@@ -70036,7 +71917,7 @@ func (u ReviseChangeResultDesignUpdateEditTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("kind", "ReviseChangeResultDesignUpdateEditTransport")
 	default:
-		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ReviseChangeResultDesignUpdateEditTransportKindChangeRequest), string(ReviseChangeResultDesignUpdateEditTransportKindDocumentEdit), string(ReviseChangeResultDesignUpdateEditTransportKindAnswer), string(ReviseChangeResultDesignUpdateEditTransportKindResolveRemoval), string(ReviseChangeResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(ReviseChangeResultDesignUpdateEditTransportKindResolveExampleReview), string(ReviseChangeResultDesignUpdateEditTransportKindResolvePreservedReview), string(ReviseChangeResultDesignUpdateEditTransportKindRestore), string(ReviseChangeResultDesignUpdateEditTransportKindUndo)})
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ReviseChangeResultDesignUpdateEditTransportKindChangeRequest), string(ReviseChangeResultDesignUpdateEditTransportKindDocumentEdit), string(ReviseChangeResultDesignUpdateEditTransportKindAnswer), string(ReviseChangeResultDesignUpdateEditTransportKindResolveRemoval), string(ReviseChangeResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(ReviseChangeResultDesignUpdateEditTransportKindResolveExampleReview), string(ReviseChangeResultDesignUpdateEditTransportKindResolvePreservedReview), string(ReviseChangeResultDesignUpdateEditTransportKindRestore), string(ReviseChangeResultDesignUpdateEditTransportKindProjectRefresh), string(ReviseChangeResultDesignUpdateEditTransportKindUndo)})
 	}
 }
 
@@ -70063,6 +71944,8 @@ func (u ReviseChangeResultDesignUpdateEditTransport) MarshalJSON() ([]byte, erro
 		value = u.ResolvePreservedReview
 	case ReviseChangeResultDesignUpdateEditTransportKindRestore:
 		value = u.Restore
+	case ReviseChangeResultDesignUpdateEditTransportKindProjectRefresh:
+		value = u.ProjectRefresh
 	case ReviseChangeResultDesignUpdateEditTransportKindUndo:
 		value = u.Undo
 	default:
@@ -70092,19 +71975,21 @@ func (u ReviseChangeResultDesignUpdateEditTransport) MarshalJSON() ([]byte, erro
 
 // ReviseChangeResultDesignUpdateObstacleTransport stores exactly one selected Goa OneOf branch.
 type ReviseChangeResultDesignUpdateObstacleTransport struct {
-	kind           ReviseChangeResultDesignUpdateObstacleTransportKind
-	Conflict       *ReviseChangeResultDesignUpdateObstacleConflictTransport
-	OpenedQuestion *ReviseChangeResultDesignUpdateObstacleOpenedQuestionTransport
-	CannotApply    *ReviseChangeResultDesignUpdateObstacleCannotApplyTransport
+	kind                ReviseChangeResultDesignUpdateObstacleTransportKind
+	Conflict            *ReviseChangeResultDesignOverlapReviewTransport
+	ConflictUnavailable *ReviseChangeResultDesignOverlapUnavailableTransport
+	OpenedQuestion      *ReviseChangeResultDesignUpdateObstacleOpenedQuestionTransport
+	CannotApply         *ReviseChangeResultDesignUpdateObstacleCannotApplyTransport
 }
 
 // ReviseChangeResultDesignUpdateObstacleTransportKind identifies the selected branch of ReviseChangeResultDesignUpdateObstacleTransport.
 type ReviseChangeResultDesignUpdateObstacleTransportKind string
 
 const (
-	ReviseChangeResultDesignUpdateObstacleTransportKindConflict       ReviseChangeResultDesignUpdateObstacleTransportKind = "conflict"
-	ReviseChangeResultDesignUpdateObstacleTransportKindOpenedQuestion ReviseChangeResultDesignUpdateObstacleTransportKind = "opened_question"
-	ReviseChangeResultDesignUpdateObstacleTransportKindCannotApply    ReviseChangeResultDesignUpdateObstacleTransportKind = "cannot_apply"
+	ReviseChangeResultDesignUpdateObstacleTransportKindConflict            ReviseChangeResultDesignUpdateObstacleTransportKind = "conflict"
+	ReviseChangeResultDesignUpdateObstacleTransportKindConflictUnavailable ReviseChangeResultDesignUpdateObstacleTransportKind = "conflict_unavailable"
+	ReviseChangeResultDesignUpdateObstacleTransportKindOpenedQuestion      ReviseChangeResultDesignUpdateObstacleTransportKind = "opened_question"
+	ReviseChangeResultDesignUpdateObstacleTransportKindCannotApply         ReviseChangeResultDesignUpdateObstacleTransportKind = "cannot_apply"
 )
 
 // Kind returns the selected branch.
@@ -70113,12 +71998,12 @@ func (u ReviseChangeResultDesignUpdateObstacleTransport) Kind() ReviseChangeResu
 }
 
 // NewReviseChangeResultDesignUpdateObstacleTransportConflict creates ReviseChangeResultDesignUpdateObstacleTransport with its conflict branch selected.
-func NewReviseChangeResultDesignUpdateObstacleTransportConflict(value *ReviseChangeResultDesignUpdateObstacleConflictTransport) ReviseChangeResultDesignUpdateObstacleTransport {
+func NewReviseChangeResultDesignUpdateObstacleTransportConflict(value *ReviseChangeResultDesignOverlapReviewTransport) ReviseChangeResultDesignUpdateObstacleTransport {
 	return ReviseChangeResultDesignUpdateObstacleTransport{kind: ReviseChangeResultDesignUpdateObstacleTransportKindConflict, Conflict: value}
 }
 
 // AsConflict returns the conflict branch when it is selected.
-func (u ReviseChangeResultDesignUpdateObstacleTransport) AsConflict() (_ *ReviseChangeResultDesignUpdateObstacleConflictTransport, ok bool) {
+func (u ReviseChangeResultDesignUpdateObstacleTransport) AsConflict() (_ *ReviseChangeResultDesignOverlapReviewTransport, ok bool) {
 	if u.kind != ReviseChangeResultDesignUpdateObstacleTransportKindConflict {
 		return
 	}
@@ -70126,9 +72011,28 @@ func (u ReviseChangeResultDesignUpdateObstacleTransport) AsConflict() (_ *Revise
 }
 
 // SetConflict selects the conflict branch.
-func (u *ReviseChangeResultDesignUpdateObstacleTransport) SetConflict(value *ReviseChangeResultDesignUpdateObstacleConflictTransport) {
+func (u *ReviseChangeResultDesignUpdateObstacleTransport) SetConflict(value *ReviseChangeResultDesignOverlapReviewTransport) {
 	u.kind = ReviseChangeResultDesignUpdateObstacleTransportKindConflict
 	u.Conflict = value
+}
+
+// NewReviseChangeResultDesignUpdateObstacleTransportConflictUnavailable creates ReviseChangeResultDesignUpdateObstacleTransport with its conflict_unavailable branch selected.
+func NewReviseChangeResultDesignUpdateObstacleTransportConflictUnavailable(value *ReviseChangeResultDesignOverlapUnavailableTransport) ReviseChangeResultDesignUpdateObstacleTransport {
+	return ReviseChangeResultDesignUpdateObstacleTransport{kind: ReviseChangeResultDesignUpdateObstacleTransportKindConflictUnavailable, ConflictUnavailable: value}
+}
+
+// AsConflictUnavailable returns the conflict_unavailable branch when it is selected.
+func (u ReviseChangeResultDesignUpdateObstacleTransport) AsConflictUnavailable() (_ *ReviseChangeResultDesignOverlapUnavailableTransport, ok bool) {
+	if u.kind != ReviseChangeResultDesignUpdateObstacleTransportKindConflictUnavailable {
+		return
+	}
+	return u.ConflictUnavailable, true
+}
+
+// SetConflictUnavailable selects the conflict_unavailable branch.
+func (u *ReviseChangeResultDesignUpdateObstacleTransport) SetConflictUnavailable(value *ReviseChangeResultDesignOverlapUnavailableTransport) {
+	u.kind = ReviseChangeResultDesignUpdateObstacleTransportKindConflictUnavailable
+	u.ConflictUnavailable = value
 }
 
 // NewReviseChangeResultDesignUpdateObstacleTransportOpenedQuestion creates ReviseChangeResultDesignUpdateObstacleTransport with its opened_question branch selected.
@@ -70177,6 +72081,11 @@ func (u ReviseChangeResultDesignUpdateObstacleTransport) Validate() error {
 			return goa.MissingFieldError("value", "ReviseChangeResultDesignUpdateObstacleTransport")
 		}
 		return nil
+	case ReviseChangeResultDesignUpdateObstacleTransportKindConflictUnavailable:
+		if u.ConflictUnavailable == nil {
+			return goa.MissingFieldError("value", "ReviseChangeResultDesignUpdateObstacleTransport")
+		}
+		return nil
 	case ReviseChangeResultDesignUpdateObstacleTransportKindOpenedQuestion:
 		if u.OpenedQuestion == nil {
 			return goa.MissingFieldError("value", "ReviseChangeResultDesignUpdateObstacleTransport")
@@ -70190,7 +72099,7 @@ func (u ReviseChangeResultDesignUpdateObstacleTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("kind", "ReviseChangeResultDesignUpdateObstacleTransport")
 	default:
-		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ReviseChangeResultDesignUpdateObstacleTransportKindConflict), string(ReviseChangeResultDesignUpdateObstacleTransportKindOpenedQuestion), string(ReviseChangeResultDesignUpdateObstacleTransportKindCannotApply)})
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ReviseChangeResultDesignUpdateObstacleTransportKindConflict), string(ReviseChangeResultDesignUpdateObstacleTransportKindConflictUnavailable), string(ReviseChangeResultDesignUpdateObstacleTransportKindOpenedQuestion), string(ReviseChangeResultDesignUpdateObstacleTransportKindCannotApply)})
 	}
 }
 
@@ -70203,6 +72112,8 @@ func (u ReviseChangeResultDesignUpdateObstacleTransport) MarshalJSON() ([]byte, 
 	switch u.kind {
 	case ReviseChangeResultDesignUpdateObstacleTransportKindConflict:
 		value = u.Conflict
+	case ReviseChangeResultDesignUpdateObstacleTransportKindConflictUnavailable:
+		value = u.ConflictUnavailable
 	case ReviseChangeResultDesignUpdateObstacleTransportKindOpenedQuestion:
 		value = u.OpenedQuestion
 	case ReviseChangeResultDesignUpdateObstacleTransportKindCannotApply:
@@ -74342,6 +76253,56 @@ func EncodeProposeServiceStartupResult(in *highbay.ServiceStartupSubmission) ([]
 	return data, nil
 }
 
+// DecodeReadAssignedOverlapInputPayload checks JSON field names from the Goa design and returns a service value.
+func DecodeReadAssignedOverlapInputPayload(data []byte) (out *highbay.ReadAssignedOverlapInputPayload, err error) {
+	var body *ReadAssignedOverlapInputPayloadTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ReadAssignedOverlapInputPayload JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ReadAssignedOverlapInputPayload JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ReadAssignedOverlapInputPayload JSON after first value: %w", err)
+	}
+	if err := ValidateReadAssignedOverlapInputPayloadTransport(body); err != nil {
+		return out, fmt.Errorf("validate ReadAssignedOverlapInputPayload JSON: %w", err)
+	}
+	{
+		out = &highbay.ReadAssignedOverlapInputPayload{
+			ChangeID:        *body.ChangeID,
+			UpdateID:        *body.UpdateID,
+			RequestRevision: *body.RequestRevision,
+			Path:            *body.Path,
+			Version:         *body.Version,
+			Cursor:          body.Cursor,
+		}
+	}
+	return out, nil
+}
+
+// EncodeReadAssignedOverlapInputResult turns a service value into JSON using the field names in the Goa design.
+func EncodeReadAssignedOverlapInputResult(in *highbay.DesignOverlapTextPage) ([]byte, error) {
+	var body *ReadAssignedOverlapInputResultTransport
+	{
+		body = &ReadAssignedOverlapInputResultTransport{
+			TotalBytes: &in.TotalBytes,
+			NextCursor: in.NextCursor,
+		}
+		body.Content = encodeFileTextToReadAssignedOverlapInputResultFileTextTransport(in.Content)
+	}
+	if err := ValidateReadAssignedOverlapInputResultTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ReadAssignedOverlapInputResult JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ReadAssignedOverlapInputResult JSON: %w", err)
+	}
+	return data, nil
+}
+
 // DecodeReadCheckOutputPayload checks JSON field names from the Goa design and returns a service value.
 func DecodeReadCheckOutputPayload(data []byte) (out *highbay.ReadCheckOutputPayload, err error) {
 	var body *ReadCheckOutputPayloadTransport
@@ -76946,6 +78907,12 @@ func decodeSubmitDesignReviewPayloadReportedSkepticRecheckTransportToReportedSke
 		Outcome:     highbay.SkepticRecheckOutcome(*v.Outcome),
 		Observation: *v.Observation,
 	}
+
+	return res
+}
+
+func encodeAbsentFileToReadAssignedOverlapInputResultAbsentFileTransport(v *highbay.AbsentFile) *ReadAssignedOverlapInputResultAbsentFileTransport {
+	res := &ReadAssignedOverlapInputResultAbsentFileTransport{}
 
 	return res
 }
@@ -82260,6 +84227,15 @@ func encodeChangeRevisionToApproveMergeResultChangeRevisionTransport14(v *highba
 	return res
 }
 
+func encodeChangeRevisionToApproveMergeResultChangeRevisionTransport15(v *highbay.ChangeRevision) *ApproveMergeResultChangeRevisionTransport {
+	res := &ApproveMergeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
 func encodeChangeRevisionToApproveMergeResultChangeRevisionTransport2(v *highbay.ChangeRevision) *ApproveMergeResultChangeRevisionTransport {
 	res := &ApproveMergeResultChangeRevisionTransport{
 		ChangeID:        &v.ChangeID,
@@ -82378,6 +84354,15 @@ func encodeChangeRevisionToConfirmIntentResultChangeRevisionTransport13(v *highb
 }
 
 func encodeChangeRevisionToConfirmIntentResultChangeRevisionTransport14(v *highbay.ChangeRevision) *ConfirmIntentResultChangeRevisionTransport {
+	res := &ConfirmIntentResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToConfirmIntentResultChangeRevisionTransport15(v *highbay.ChangeRevision) *ConfirmIntentResultChangeRevisionTransport {
 	res := &ConfirmIntentResultChangeRevisionTransport{
 		ChangeID:        &v.ChangeID,
 		RequestRevision: &v.RequestRevision,
@@ -82512,6 +84497,15 @@ func encodeChangeRevisionToDeclineRevisionResultChangeRevisionTransport14(v *hig
 	return res
 }
 
+func encodeChangeRevisionToDeclineRevisionResultChangeRevisionTransport15(v *highbay.ChangeRevision) *DeclineRevisionResultChangeRevisionTransport {
+	res := &DeclineRevisionResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
 func encodeChangeRevisionToDeclineRevisionResultChangeRevisionTransport2(v *highbay.ChangeRevision) *DeclineRevisionResultChangeRevisionTransport {
 	res := &DeclineRevisionResultChangeRevisionTransport{
 		ChangeID:        &v.ChangeID,
@@ -82630,6 +84624,15 @@ func encodeChangeRevisionToGetChangeResultChangeRevisionTransport13(v *highbay.C
 }
 
 func encodeChangeRevisionToGetChangeResultChangeRevisionTransport14(v *highbay.ChangeRevision) *GetChangeResultChangeRevisionTransport {
+	res := &GetChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToGetChangeResultChangeRevisionTransport15(v *highbay.ChangeRevision) *GetChangeResultChangeRevisionTransport {
 	res := &GetChangeResultChangeRevisionTransport{
 		ChangeID:        &v.ChangeID,
 		RequestRevision: &v.RequestRevision,
@@ -82837,6 +84840,15 @@ func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport13(v *highb
 }
 
 func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport14(v *highbay.ChangeRevision) *ProposeChangeResultChangeRevisionTransport {
+	res := &ProposeChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport15(v *highbay.ChangeRevision) *ProposeChangeResultChangeRevisionTransport {
 	res := &ProposeChangeResultChangeRevisionTransport{
 		ChangeID:        &v.ChangeID,
 		RequestRevision: &v.RequestRevision,
@@ -83206,6 +85218,15 @@ func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport13(v *highba
 }
 
 func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport14(v *highbay.ChangeRevision) *ReviseChangeResultChangeRevisionTransport {
+	res := &ReviseChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport15(v *highbay.ChangeRevision) *ReviseChangeResultChangeRevisionTransport {
 	res := &ReviseChangeResultChangeRevisionTransport{
 		ChangeID:        &v.ChangeID,
 		RequestRevision: &v.RequestRevision,
@@ -85141,6 +87162,324 @@ func encodeDesignEvidenceReferenceToReadDesignDetailResultDesignEvidenceReferenc
 	return res
 }
 
+func encodeDesignOverlapFileToApproveMergeResultDesignOverlapFileTransport(v *highbay.DesignOverlapFile) *ApproveMergeResultDesignOverlapFileTransport {
+	res := &ApproveMergeResultDesignOverlapFileTransport{
+		Path:           &v.Path,
+		StartingResult: &v.StartingResult,
+	}
+	res.Sources = make([]*ApproveMergeResultDesignOverlapSourceTransport, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = encodeDesignOverlapSourceToApproveMergeResultDesignOverlapSourceTransport(val)
+	}
+
+	return res
+}
+
+func encodeDesignOverlapFileToConfirmIntentResultDesignOverlapFileTransport(v *highbay.DesignOverlapFile) *ConfirmIntentResultDesignOverlapFileTransport {
+	res := &ConfirmIntentResultDesignOverlapFileTransport{
+		Path:           &v.Path,
+		StartingResult: &v.StartingResult,
+	}
+	res.Sources = make([]*ConfirmIntentResultDesignOverlapSourceTransport, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = encodeDesignOverlapSourceToConfirmIntentResultDesignOverlapSourceTransport(val)
+	}
+
+	return res
+}
+
+func encodeDesignOverlapFileToDeclineRevisionResultDesignOverlapFileTransport(v *highbay.DesignOverlapFile) *DeclineRevisionResultDesignOverlapFileTransport {
+	res := &DeclineRevisionResultDesignOverlapFileTransport{
+		Path:           &v.Path,
+		StartingResult: &v.StartingResult,
+	}
+	res.Sources = make([]*DeclineRevisionResultDesignOverlapSourceTransport, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = encodeDesignOverlapSourceToDeclineRevisionResultDesignOverlapSourceTransport(val)
+	}
+
+	return res
+}
+
+func encodeDesignOverlapFileToGetChangeResultDesignOverlapFileTransport(v *highbay.DesignOverlapFile) *GetChangeResultDesignOverlapFileTransport {
+	res := &GetChangeResultDesignOverlapFileTransport{
+		Path:           &v.Path,
+		StartingResult: &v.StartingResult,
+	}
+	res.Sources = make([]*GetChangeResultDesignOverlapSourceTransport, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = encodeDesignOverlapSourceToGetChangeResultDesignOverlapSourceTransport(val)
+	}
+
+	return res
+}
+
+func encodeDesignOverlapFileToProposeChangeResultDesignOverlapFileTransport(v *highbay.DesignOverlapFile) *ProposeChangeResultDesignOverlapFileTransport {
+	res := &ProposeChangeResultDesignOverlapFileTransport{
+		Path:           &v.Path,
+		StartingResult: &v.StartingResult,
+	}
+	res.Sources = make([]*ProposeChangeResultDesignOverlapSourceTransport, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = encodeDesignOverlapSourceToProposeChangeResultDesignOverlapSourceTransport(val)
+	}
+
+	return res
+}
+
+func encodeDesignOverlapFileToReviseChangeResultDesignOverlapFileTransport(v *highbay.DesignOverlapFile) *ReviseChangeResultDesignOverlapFileTransport {
+	res := &ReviseChangeResultDesignOverlapFileTransport{
+		Path:           &v.Path,
+		StartingResult: &v.StartingResult,
+	}
+	res.Sources = make([]*ReviseChangeResultDesignOverlapSourceTransport, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = encodeDesignOverlapSourceToReviseChangeResultDesignOverlapSourceTransport(val)
+	}
+
+	return res
+}
+
+func encodeDesignOverlapReviewToApproveMergeResultDesignOverlapReviewTransport(v *highbay.DesignOverlapReview) *ApproveMergeResultDesignOverlapReviewTransport {
+	res := &ApproveMergeResultDesignOverlapReviewTransport{
+		RequestRevision: &v.RequestRevision,
+	}
+	res.Files = make([]*ApproveMergeResultDesignOverlapFileTransport, len(v.Files))
+	for i, val := range v.Files {
+		if val == nil {
+			res.Files[i] = nil
+			continue
+		}
+		res.Files[i] = encodeDesignOverlapFileToApproveMergeResultDesignOverlapFileTransport(val)
+	}
+
+	return res
+}
+
+func encodeDesignOverlapReviewToConfirmIntentResultDesignOverlapReviewTransport(v *highbay.DesignOverlapReview) *ConfirmIntentResultDesignOverlapReviewTransport {
+	res := &ConfirmIntentResultDesignOverlapReviewTransport{
+		RequestRevision: &v.RequestRevision,
+	}
+	res.Files = make([]*ConfirmIntentResultDesignOverlapFileTransport, len(v.Files))
+	for i, val := range v.Files {
+		if val == nil {
+			res.Files[i] = nil
+			continue
+		}
+		res.Files[i] = encodeDesignOverlapFileToConfirmIntentResultDesignOverlapFileTransport(val)
+	}
+
+	return res
+}
+
+func encodeDesignOverlapReviewToDeclineRevisionResultDesignOverlapReviewTransport(v *highbay.DesignOverlapReview) *DeclineRevisionResultDesignOverlapReviewTransport {
+	res := &DeclineRevisionResultDesignOverlapReviewTransport{
+		RequestRevision: &v.RequestRevision,
+	}
+	res.Files = make([]*DeclineRevisionResultDesignOverlapFileTransport, len(v.Files))
+	for i, val := range v.Files {
+		if val == nil {
+			res.Files[i] = nil
+			continue
+		}
+		res.Files[i] = encodeDesignOverlapFileToDeclineRevisionResultDesignOverlapFileTransport(val)
+	}
+
+	return res
+}
+
+func encodeDesignOverlapReviewToGetChangeResultDesignOverlapReviewTransport(v *highbay.DesignOverlapReview) *GetChangeResultDesignOverlapReviewTransport {
+	res := &GetChangeResultDesignOverlapReviewTransport{
+		RequestRevision: &v.RequestRevision,
+	}
+	res.Files = make([]*GetChangeResultDesignOverlapFileTransport, len(v.Files))
+	for i, val := range v.Files {
+		if val == nil {
+			res.Files[i] = nil
+			continue
+		}
+		res.Files[i] = encodeDesignOverlapFileToGetChangeResultDesignOverlapFileTransport(val)
+	}
+
+	return res
+}
+
+func encodeDesignOverlapReviewToProposeChangeResultDesignOverlapReviewTransport(v *highbay.DesignOverlapReview) *ProposeChangeResultDesignOverlapReviewTransport {
+	res := &ProposeChangeResultDesignOverlapReviewTransport{
+		RequestRevision: &v.RequestRevision,
+	}
+	res.Files = make([]*ProposeChangeResultDesignOverlapFileTransport, len(v.Files))
+	for i, val := range v.Files {
+		if val == nil {
+			res.Files[i] = nil
+			continue
+		}
+		res.Files[i] = encodeDesignOverlapFileToProposeChangeResultDesignOverlapFileTransport(val)
+	}
+
+	return res
+}
+
+func encodeDesignOverlapReviewToReviseChangeResultDesignOverlapReviewTransport(v *highbay.DesignOverlapReview) *ReviseChangeResultDesignOverlapReviewTransport {
+	res := &ReviseChangeResultDesignOverlapReviewTransport{
+		RequestRevision: &v.RequestRevision,
+	}
+	res.Files = make([]*ReviseChangeResultDesignOverlapFileTransport, len(v.Files))
+	for i, val := range v.Files {
+		if val == nil {
+			res.Files[i] = nil
+			continue
+		}
+		res.Files[i] = encodeDesignOverlapFileToReviseChangeResultDesignOverlapFileTransport(val)
+	}
+
+	return res
+}
+
+func encodeDesignOverlapSourceToApproveMergeResultDesignOverlapSourceTransport(v *highbay.DesignOverlapSource) *ApproveMergeResultDesignOverlapSourceTransport {
+	res := &ApproveMergeResultDesignOverlapSourceTransport{
+		Name:   &v.Name,
+		Before: &v.Before,
+		After:  &v.After,
+	}
+
+	return res
+}
+
+func encodeDesignOverlapSourceToConfirmIntentResultDesignOverlapSourceTransport(v *highbay.DesignOverlapSource) *ConfirmIntentResultDesignOverlapSourceTransport {
+	res := &ConfirmIntentResultDesignOverlapSourceTransport{
+		Name:   &v.Name,
+		Before: &v.Before,
+		After:  &v.After,
+	}
+
+	return res
+}
+
+func encodeDesignOverlapSourceToDeclineRevisionResultDesignOverlapSourceTransport(v *highbay.DesignOverlapSource) *DeclineRevisionResultDesignOverlapSourceTransport {
+	res := &DeclineRevisionResultDesignOverlapSourceTransport{
+		Name:   &v.Name,
+		Before: &v.Before,
+		After:  &v.After,
+	}
+
+	return res
+}
+
+func encodeDesignOverlapSourceToGetChangeResultDesignOverlapSourceTransport(v *highbay.DesignOverlapSource) *GetChangeResultDesignOverlapSourceTransport {
+	res := &GetChangeResultDesignOverlapSourceTransport{
+		Name:   &v.Name,
+		Before: &v.Before,
+		After:  &v.After,
+	}
+
+	return res
+}
+
+func encodeDesignOverlapSourceToProposeChangeResultDesignOverlapSourceTransport(v *highbay.DesignOverlapSource) *ProposeChangeResultDesignOverlapSourceTransport {
+	res := &ProposeChangeResultDesignOverlapSourceTransport{
+		Name:   &v.Name,
+		Before: &v.Before,
+		After:  &v.After,
+	}
+
+	return res
+}
+
+func encodeDesignOverlapSourceToReviseChangeResultDesignOverlapSourceTransport(v *highbay.DesignOverlapSource) *ReviseChangeResultDesignOverlapSourceTransport {
+	res := &ReviseChangeResultDesignOverlapSourceTransport{
+		Name:   &v.Name,
+		Before: &v.Before,
+		After:  &v.After,
+	}
+
+	return res
+}
+
+func encodeDesignOverlapUnavailableToApproveMergeResultDesignOverlapUnavailableTransport(v *highbay.DesignOverlapUnavailable) *ApproveMergeResultDesignOverlapUnavailableTransport {
+	res := &ApproveMergeResultDesignOverlapUnavailableTransport{
+		RequestRevision: &v.RequestRevision,
+		Path:            v.Path,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
+func encodeDesignOverlapUnavailableToConfirmIntentResultDesignOverlapUnavailableTransport(v *highbay.DesignOverlapUnavailable) *ConfirmIntentResultDesignOverlapUnavailableTransport {
+	res := &ConfirmIntentResultDesignOverlapUnavailableTransport{
+		RequestRevision: &v.RequestRevision,
+		Path:            v.Path,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
+func encodeDesignOverlapUnavailableToDeclineRevisionResultDesignOverlapUnavailableTransport(v *highbay.DesignOverlapUnavailable) *DeclineRevisionResultDesignOverlapUnavailableTransport {
+	res := &DeclineRevisionResultDesignOverlapUnavailableTransport{
+		RequestRevision: &v.RequestRevision,
+		Path:            v.Path,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
+func encodeDesignOverlapUnavailableToGetChangeResultDesignOverlapUnavailableTransport(v *highbay.DesignOverlapUnavailable) *GetChangeResultDesignOverlapUnavailableTransport {
+	res := &GetChangeResultDesignOverlapUnavailableTransport{
+		RequestRevision: &v.RequestRevision,
+		Path:            v.Path,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
+func encodeDesignOverlapUnavailableToProposeChangeResultDesignOverlapUnavailableTransport(v *highbay.DesignOverlapUnavailable) *ProposeChangeResultDesignOverlapUnavailableTransport {
+	res := &ProposeChangeResultDesignOverlapUnavailableTransport{
+		RequestRevision: &v.RequestRevision,
+		Path:            v.Path,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
+func encodeDesignOverlapUnavailableToReviseChangeResultDesignOverlapUnavailableTransport(v *highbay.DesignOverlapUnavailable) *ReviseChangeResultDesignOverlapUnavailableTransport {
+	res := &ReviseChangeResultDesignOverlapUnavailableTransport{
+		RequestRevision: &v.RequestRevision,
+		Path:            v.Path,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
 func encodeDesignTextOriginToApproveMergeResultDesignTextOriginTransport(v *highbay.DesignTextOrigin) *ApproveMergeResultDesignTextOriginTransport {
 	res := &ApproveMergeResultDesignTextOriginTransport{}
 	var fromValue ApproveMergeResultDesignTextSourceTransport
@@ -85461,12 +87800,21 @@ func encodeDesignUpdateAttentionToApproveMergeResultDesignUpdateAttentionTranspo
 	switch string(v.Attention.Kind()) {
 	case "conflict":
 		actual, _ := v.Attention.AsConflict()
-		var obj *ApproveMergeResultDesignUpdateObstacleConflictTransport
+		var obj *ApproveMergeResultDesignOverlapReviewTransport
 		if actual != nil {
-			obj = encodeDesignUpdateObstacleConflictToApproveMergeResultDesignUpdateObstacleConflictTransport(actual)
+			obj = encodeDesignOverlapReviewToApproveMergeResultDesignOverlapReviewTransport(actual)
 		}
 		u := attentionValue
-		u.SetConflict((*ApproveMergeResultDesignUpdateObstacleConflictTransport)(obj))
+		u.SetConflict((*ApproveMergeResultDesignOverlapReviewTransport)(obj))
+		attentionValue = u
+	case "conflict_unavailable":
+		actual, _ := v.Attention.AsConflictUnavailable()
+		var obj *ApproveMergeResultDesignOverlapUnavailableTransport
+		if actual != nil {
+			obj = encodeDesignOverlapUnavailableToApproveMergeResultDesignOverlapUnavailableTransport(actual)
+		}
+		u := attentionValue
+		u.SetConflictUnavailable((*ApproveMergeResultDesignOverlapUnavailableTransport)(obj))
 		attentionValue = u
 	case "opened_question":
 		actual, _ := v.Attention.AsOpenedQuestion()
@@ -85498,12 +87846,21 @@ func encodeDesignUpdateAttentionToConfirmIntentResultDesignUpdateAttentionTransp
 	switch string(v.Attention.Kind()) {
 	case "conflict":
 		actual, _ := v.Attention.AsConflict()
-		var obj *ConfirmIntentResultDesignUpdateObstacleConflictTransport
+		var obj *ConfirmIntentResultDesignOverlapReviewTransport
 		if actual != nil {
-			obj = encodeDesignUpdateObstacleConflictToConfirmIntentResultDesignUpdateObstacleConflictTransport(actual)
+			obj = encodeDesignOverlapReviewToConfirmIntentResultDesignOverlapReviewTransport(actual)
 		}
 		u := attentionValue
-		u.SetConflict((*ConfirmIntentResultDesignUpdateObstacleConflictTransport)(obj))
+		u.SetConflict((*ConfirmIntentResultDesignOverlapReviewTransport)(obj))
+		attentionValue = u
+	case "conflict_unavailable":
+		actual, _ := v.Attention.AsConflictUnavailable()
+		var obj *ConfirmIntentResultDesignOverlapUnavailableTransport
+		if actual != nil {
+			obj = encodeDesignOverlapUnavailableToConfirmIntentResultDesignOverlapUnavailableTransport(actual)
+		}
+		u := attentionValue
+		u.SetConflictUnavailable((*ConfirmIntentResultDesignOverlapUnavailableTransport)(obj))
 		attentionValue = u
 	case "opened_question":
 		actual, _ := v.Attention.AsOpenedQuestion()
@@ -85535,12 +87892,21 @@ func encodeDesignUpdateAttentionToDeclineRevisionResultDesignUpdateAttentionTran
 	switch string(v.Attention.Kind()) {
 	case "conflict":
 		actual, _ := v.Attention.AsConflict()
-		var obj *DeclineRevisionResultDesignUpdateObstacleConflictTransport
+		var obj *DeclineRevisionResultDesignOverlapReviewTransport
 		if actual != nil {
-			obj = encodeDesignUpdateObstacleConflictToDeclineRevisionResultDesignUpdateObstacleConflictTransport(actual)
+			obj = encodeDesignOverlapReviewToDeclineRevisionResultDesignOverlapReviewTransport(actual)
 		}
 		u := attentionValue
-		u.SetConflict((*DeclineRevisionResultDesignUpdateObstacleConflictTransport)(obj))
+		u.SetConflict((*DeclineRevisionResultDesignOverlapReviewTransport)(obj))
+		attentionValue = u
+	case "conflict_unavailable":
+		actual, _ := v.Attention.AsConflictUnavailable()
+		var obj *DeclineRevisionResultDesignOverlapUnavailableTransport
+		if actual != nil {
+			obj = encodeDesignOverlapUnavailableToDeclineRevisionResultDesignOverlapUnavailableTransport(actual)
+		}
+		u := attentionValue
+		u.SetConflictUnavailable((*DeclineRevisionResultDesignOverlapUnavailableTransport)(obj))
 		attentionValue = u
 	case "opened_question":
 		actual, _ := v.Attention.AsOpenedQuestion()
@@ -85572,12 +87938,21 @@ func encodeDesignUpdateAttentionToGetChangeResultDesignUpdateAttentionTransport(
 	switch string(v.Attention.Kind()) {
 	case "conflict":
 		actual, _ := v.Attention.AsConflict()
-		var obj *GetChangeResultDesignUpdateObstacleConflictTransport
+		var obj *GetChangeResultDesignOverlapReviewTransport
 		if actual != nil {
-			obj = encodeDesignUpdateObstacleConflictToGetChangeResultDesignUpdateObstacleConflictTransport(actual)
+			obj = encodeDesignOverlapReviewToGetChangeResultDesignOverlapReviewTransport(actual)
 		}
 		u := attentionValue
-		u.SetConflict((*GetChangeResultDesignUpdateObstacleConflictTransport)(obj))
+		u.SetConflict((*GetChangeResultDesignOverlapReviewTransport)(obj))
+		attentionValue = u
+	case "conflict_unavailable":
+		actual, _ := v.Attention.AsConflictUnavailable()
+		var obj *GetChangeResultDesignOverlapUnavailableTransport
+		if actual != nil {
+			obj = encodeDesignOverlapUnavailableToGetChangeResultDesignOverlapUnavailableTransport(actual)
+		}
+		u := attentionValue
+		u.SetConflictUnavailable((*GetChangeResultDesignOverlapUnavailableTransport)(obj))
 		attentionValue = u
 	case "opened_question":
 		actual, _ := v.Attention.AsOpenedQuestion()
@@ -85609,12 +87984,21 @@ func encodeDesignUpdateAttentionToProposeChangeResultDesignUpdateAttentionTransp
 	switch string(v.Attention.Kind()) {
 	case "conflict":
 		actual, _ := v.Attention.AsConflict()
-		var obj *ProposeChangeResultDesignUpdateObstacleConflictTransport
+		var obj *ProposeChangeResultDesignOverlapReviewTransport
 		if actual != nil {
-			obj = encodeDesignUpdateObstacleConflictToProposeChangeResultDesignUpdateObstacleConflictTransport(actual)
+			obj = encodeDesignOverlapReviewToProposeChangeResultDesignOverlapReviewTransport(actual)
 		}
 		u := attentionValue
-		u.SetConflict((*ProposeChangeResultDesignUpdateObstacleConflictTransport)(obj))
+		u.SetConflict((*ProposeChangeResultDesignOverlapReviewTransport)(obj))
+		attentionValue = u
+	case "conflict_unavailable":
+		actual, _ := v.Attention.AsConflictUnavailable()
+		var obj *ProposeChangeResultDesignOverlapUnavailableTransport
+		if actual != nil {
+			obj = encodeDesignOverlapUnavailableToProposeChangeResultDesignOverlapUnavailableTransport(actual)
+		}
+		u := attentionValue
+		u.SetConflictUnavailable((*ProposeChangeResultDesignOverlapUnavailableTransport)(obj))
 		attentionValue = u
 	case "opened_question":
 		actual, _ := v.Attention.AsOpenedQuestion()
@@ -85646,12 +88030,21 @@ func encodeDesignUpdateAttentionToReviseChangeResultDesignUpdateAttentionTranspo
 	switch string(v.Attention.Kind()) {
 	case "conflict":
 		actual, _ := v.Attention.AsConflict()
-		var obj *ReviseChangeResultDesignUpdateObstacleConflictTransport
+		var obj *ReviseChangeResultDesignOverlapReviewTransport
 		if actual != nil {
-			obj = encodeDesignUpdateObstacleConflictToReviseChangeResultDesignUpdateObstacleConflictTransport(actual)
+			obj = encodeDesignOverlapReviewToReviseChangeResultDesignOverlapReviewTransport(actual)
 		}
 		u := attentionValue
-		u.SetConflict((*ReviseChangeResultDesignUpdateObstacleConflictTransport)(obj))
+		u.SetConflict((*ReviseChangeResultDesignOverlapReviewTransport)(obj))
+		attentionValue = u
+	case "conflict_unavailable":
+		actual, _ := v.Attention.AsConflictUnavailable()
+		var obj *ReviseChangeResultDesignOverlapUnavailableTransport
+		if actual != nil {
+			obj = encodeDesignOverlapUnavailableToReviseChangeResultDesignOverlapUnavailableTransport(actual)
+		}
+		u := attentionValue
+		u.SetConflictUnavailable((*ReviseChangeResultDesignOverlapUnavailableTransport)(obj))
 		attentionValue = u
 	case "opened_question":
 		actual, _ := v.Attention.AsOpenedQuestion()
@@ -85913,6 +88306,60 @@ func encodeDesignUpdateEditDocumentEditToReviseChangeResultDesignUpdateEditDocum
 		Path:     &v.Path,
 		Markdown: &v.Markdown,
 	}
+
+	return res
+}
+
+func encodeDesignUpdateEditProjectRefreshToApproveMergeResultDesignUpdateEditProjectRefreshTransport(v *highbay.DesignUpdateEditBranchProjectRefresh) *ApproveMergeResultDesignUpdateEditProjectRefreshTransport {
+	res := &ApproveMergeResultDesignUpdateEditProjectRefreshTransport{
+		Instructions: &v.Instructions,
+	}
+	res.Source = encodeProposalSourceToApproveMergeResultProposalSourceTransport(v.Source)
+
+	return res
+}
+
+func encodeDesignUpdateEditProjectRefreshToConfirmIntentResultDesignUpdateEditProjectRefreshTransport(v *highbay.DesignUpdateEditBranchProjectRefresh) *ConfirmIntentResultDesignUpdateEditProjectRefreshTransport {
+	res := &ConfirmIntentResultDesignUpdateEditProjectRefreshTransport{
+		Instructions: &v.Instructions,
+	}
+	res.Source = encodeProposalSourceToConfirmIntentResultProposalSourceTransport(v.Source)
+
+	return res
+}
+
+func encodeDesignUpdateEditProjectRefreshToDeclineRevisionResultDesignUpdateEditProjectRefreshTransport(v *highbay.DesignUpdateEditBranchProjectRefresh) *DeclineRevisionResultDesignUpdateEditProjectRefreshTransport {
+	res := &DeclineRevisionResultDesignUpdateEditProjectRefreshTransport{
+		Instructions: &v.Instructions,
+	}
+	res.Source = encodeProposalSourceToDeclineRevisionResultProposalSourceTransport(v.Source)
+
+	return res
+}
+
+func encodeDesignUpdateEditProjectRefreshToGetChangeResultDesignUpdateEditProjectRefreshTransport(v *highbay.DesignUpdateEditBranchProjectRefresh) *GetChangeResultDesignUpdateEditProjectRefreshTransport {
+	res := &GetChangeResultDesignUpdateEditProjectRefreshTransport{
+		Instructions: &v.Instructions,
+	}
+	res.Source = encodeProposalSourceToGetChangeResultProposalSourceTransport(v.Source)
+
+	return res
+}
+
+func encodeDesignUpdateEditProjectRefreshToProposeChangeResultDesignUpdateEditProjectRefreshTransport(v *highbay.DesignUpdateEditBranchProjectRefresh) *ProposeChangeResultDesignUpdateEditProjectRefreshTransport {
+	res := &ProposeChangeResultDesignUpdateEditProjectRefreshTransport{
+		Instructions: &v.Instructions,
+	}
+	res.Source = encodeProposalSourceToProposeChangeResultProposalSourceTransport(v.Source)
+
+	return res
+}
+
+func encodeDesignUpdateEditProjectRefreshToReviseChangeResultDesignUpdateEditProjectRefreshTransport(v *highbay.DesignUpdateEditBranchProjectRefresh) *ReviseChangeResultDesignUpdateEditProjectRefreshTransport {
+	res := &ReviseChangeResultDesignUpdateEditProjectRefreshTransport{
+		Instructions: &v.Instructions,
+	}
+	res.Source = encodeProposalSourceToReviseChangeResultProposalSourceTransport(v.Source)
 
 	return res
 }
@@ -86751,78 +89198,6 @@ func encodeDesignUpdateObstacleCannotApplyToReviseChangeResultDesignUpdateObstac
 	return res
 }
 
-func encodeDesignUpdateObstacleConflictToApproveMergeResultDesignUpdateObstacleConflictTransport(v *highbay.DesignUpdateObstacleBranchConflict) *ApproveMergeResultDesignUpdateObstacleConflictTransport {
-	res := &ApproveMergeResultDesignUpdateObstacleConflictTransport{
-		Path:          &v.Path,
-		SectionID:     v.SectionID,
-		BaseText:      &v.BaseText,
-		UserText:      &v.UserText,
-		ArchitectText: &v.ArchitectText,
-	}
-
-	return res
-}
-
-func encodeDesignUpdateObstacleConflictToConfirmIntentResultDesignUpdateObstacleConflictTransport(v *highbay.DesignUpdateObstacleBranchConflict) *ConfirmIntentResultDesignUpdateObstacleConflictTransport {
-	res := &ConfirmIntentResultDesignUpdateObstacleConflictTransport{
-		Path:          &v.Path,
-		SectionID:     v.SectionID,
-		BaseText:      &v.BaseText,
-		UserText:      &v.UserText,
-		ArchitectText: &v.ArchitectText,
-	}
-
-	return res
-}
-
-func encodeDesignUpdateObstacleConflictToDeclineRevisionResultDesignUpdateObstacleConflictTransport(v *highbay.DesignUpdateObstacleBranchConflict) *DeclineRevisionResultDesignUpdateObstacleConflictTransport {
-	res := &DeclineRevisionResultDesignUpdateObstacleConflictTransport{
-		Path:          &v.Path,
-		SectionID:     v.SectionID,
-		BaseText:      &v.BaseText,
-		UserText:      &v.UserText,
-		ArchitectText: &v.ArchitectText,
-	}
-
-	return res
-}
-
-func encodeDesignUpdateObstacleConflictToGetChangeResultDesignUpdateObstacleConflictTransport(v *highbay.DesignUpdateObstacleBranchConflict) *GetChangeResultDesignUpdateObstacleConflictTransport {
-	res := &GetChangeResultDesignUpdateObstacleConflictTransport{
-		Path:          &v.Path,
-		SectionID:     v.SectionID,
-		BaseText:      &v.BaseText,
-		UserText:      &v.UserText,
-		ArchitectText: &v.ArchitectText,
-	}
-
-	return res
-}
-
-func encodeDesignUpdateObstacleConflictToProposeChangeResultDesignUpdateObstacleConflictTransport(v *highbay.DesignUpdateObstacleBranchConflict) *ProposeChangeResultDesignUpdateObstacleConflictTransport {
-	res := &ProposeChangeResultDesignUpdateObstacleConflictTransport{
-		Path:          &v.Path,
-		SectionID:     v.SectionID,
-		BaseText:      &v.BaseText,
-		UserText:      &v.UserText,
-		ArchitectText: &v.ArchitectText,
-	}
-
-	return res
-}
-
-func encodeDesignUpdateObstacleConflictToReviseChangeResultDesignUpdateObstacleConflictTransport(v *highbay.DesignUpdateObstacleBranchConflict) *ReviseChangeResultDesignUpdateObstacleConflictTransport {
-	res := &ReviseChangeResultDesignUpdateObstacleConflictTransport{
-		Path:          &v.Path,
-		SectionID:     v.SectionID,
-		BaseText:      &v.BaseText,
-		UserText:      &v.UserText,
-		ArchitectText: &v.ArchitectText,
-	}
-
-	return res
-}
-
 func encodeDesignUpdateObstacleOpenedQuestionToApproveMergeResultDesignUpdateObstacleOpenedQuestionTransport(v *highbay.DesignUpdateObstacleBranchOpenedQuestion) *ApproveMergeResultDesignUpdateObstacleOpenedQuestionTransport {
 	res := &ApproveMergeResultDesignUpdateObstacleOpenedQuestionTransport{
 		QuestionID: &v.QuestionID,
@@ -87099,6 +89474,15 @@ func encodeDesignUpdateToApproveMergeResultDesignUpdateTransport(v *highbay.Desi
 		u := inputValue
 		u.SetRestore((*ApproveMergeResultDesignUpdateEditRestoreTransport)(obj))
 		inputValue = u
+	case "project_refresh":
+		actual, _ := v.Input.AsProjectRefresh()
+		var obj *ApproveMergeResultDesignUpdateEditProjectRefreshTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditProjectRefreshToApproveMergeResultDesignUpdateEditProjectRefreshTransport(actual)
+		}
+		u := inputValue
+		u.SetProjectRefresh((*ApproveMergeResultDesignUpdateEditProjectRefreshTransport)(obj))
+		inputValue = u
 	case "undo":
 		actual, _ := v.Input.AsUndo()
 		var obj *ApproveMergeResultDesignUpdateEditUndoTransport
@@ -87255,6 +89639,15 @@ func encodeDesignUpdateToConfirmIntentResultDesignUpdateTransport(v *highbay.Des
 		}
 		u := inputValue
 		u.SetRestore((*ConfirmIntentResultDesignUpdateEditRestoreTransport)(obj))
+		inputValue = u
+	case "project_refresh":
+		actual, _ := v.Input.AsProjectRefresh()
+		var obj *ConfirmIntentResultDesignUpdateEditProjectRefreshTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditProjectRefreshToConfirmIntentResultDesignUpdateEditProjectRefreshTransport(actual)
+		}
+		u := inputValue
+		u.SetProjectRefresh((*ConfirmIntentResultDesignUpdateEditProjectRefreshTransport)(obj))
 		inputValue = u
 	case "undo":
 		actual, _ := v.Input.AsUndo()
@@ -87413,6 +89806,15 @@ func encodeDesignUpdateToDeclineRevisionResultDesignUpdateTransport(v *highbay.D
 		u := inputValue
 		u.SetRestore((*DeclineRevisionResultDesignUpdateEditRestoreTransport)(obj))
 		inputValue = u
+	case "project_refresh":
+		actual, _ := v.Input.AsProjectRefresh()
+		var obj *DeclineRevisionResultDesignUpdateEditProjectRefreshTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditProjectRefreshToDeclineRevisionResultDesignUpdateEditProjectRefreshTransport(actual)
+		}
+		u := inputValue
+		u.SetProjectRefresh((*DeclineRevisionResultDesignUpdateEditProjectRefreshTransport)(obj))
+		inputValue = u
 	case "undo":
 		actual, _ := v.Input.AsUndo()
 		var obj *DeclineRevisionResultDesignUpdateEditUndoTransport
@@ -87569,6 +89971,15 @@ func encodeDesignUpdateToGetChangeResultDesignUpdateTransport(v *highbay.DesignU
 		}
 		u := inputValue
 		u.SetRestore((*GetChangeResultDesignUpdateEditRestoreTransport)(obj))
+		inputValue = u
+	case "project_refresh":
+		actual, _ := v.Input.AsProjectRefresh()
+		var obj *GetChangeResultDesignUpdateEditProjectRefreshTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditProjectRefreshToGetChangeResultDesignUpdateEditProjectRefreshTransport(actual)
+		}
+		u := inputValue
+		u.SetProjectRefresh((*GetChangeResultDesignUpdateEditProjectRefreshTransport)(obj))
 		inputValue = u
 	case "undo":
 		actual, _ := v.Input.AsUndo()
@@ -87727,6 +90138,15 @@ func encodeDesignUpdateToProposeChangeResultDesignUpdateTransport(v *highbay.Des
 		u := inputValue
 		u.SetRestore((*ProposeChangeResultDesignUpdateEditRestoreTransport)(obj))
 		inputValue = u
+	case "project_refresh":
+		actual, _ := v.Input.AsProjectRefresh()
+		var obj *ProposeChangeResultDesignUpdateEditProjectRefreshTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditProjectRefreshToProposeChangeResultDesignUpdateEditProjectRefreshTransport(actual)
+		}
+		u := inputValue
+		u.SetProjectRefresh((*ProposeChangeResultDesignUpdateEditProjectRefreshTransport)(obj))
+		inputValue = u
 	case "undo":
 		actual, _ := v.Input.AsUndo()
 		var obj *ProposeChangeResultDesignUpdateEditUndoTransport
@@ -87884,6 +90304,15 @@ func encodeDesignUpdateToReviseChangeResultDesignUpdateTransport(v *highbay.Desi
 		u := inputValue
 		u.SetRestore((*ReviseChangeResultDesignUpdateEditRestoreTransport)(obj))
 		inputValue = u
+	case "project_refresh":
+		actual, _ := v.Input.AsProjectRefresh()
+		var obj *ReviseChangeResultDesignUpdateEditProjectRefreshTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditProjectRefreshToReviseChangeResultDesignUpdateEditProjectRefreshTransport(actual)
+		}
+		u := inputValue
+		u.SetProjectRefresh((*ReviseChangeResultDesignUpdateEditProjectRefreshTransport)(obj))
+		inputValue = u
 	case "undo":
 		actual, _ := v.Input.AsUndo()
 		var obj *ReviseChangeResultDesignUpdateEditUndoTransport
@@ -87964,6 +90393,10 @@ func encodeDesignUpdateWorkApplyingToTakeDesignUpdateResultDesignUpdateWorkApply
 		ApplyWith:         &v.ApplyWith,
 		InputDirectory:    &v.InputDirectory,
 		AcceptedInputPath: &v.AcceptedInputPath,
+	}
+	if v.TargetCommit != nil {
+		targetCommit := TakeDesignUpdateResultRepositoryCommitTransport(*v.TargetCommit)
+		res.TargetCommit = &targetCommit
 	}
 
 	return res
@@ -88924,6 +91357,39 @@ func encodeFailedBaselineToRecordBriefOutcomesResultFailedBaselineTransport2(v *
 		}
 		res.Failures[i] = encodeBaselineTestFailureToRecordBriefOutcomesResultBaselineTestFailureTransport2(val)
 	}
+
+	return res
+}
+
+func encodeFileTextToReadAssignedOverlapInputResultFileTextTransport(v *highbay.FileText) *ReadAssignedOverlapInputResultFileTextTransport {
+	res := &ReadAssignedOverlapInputResultFileTextTransport{}
+	var contentValue ReadAssignedOverlapInputResultFileTextContentTransport
+	switch string(v.Content.Kind()) {
+	case "text":
+		actual, _ := v.Content.AsText()
+		obj := ReadAssignedOverlapInputResultFileTextContentTextTransport(actual)
+
+		u := contentValue
+		u.SetText((ReadAssignedOverlapInputResultFileTextContentTextTransport)(obj))
+		contentValue = u
+	case "absent":
+		actual, _ := v.Content.AsAbsent()
+		var obj *ReadAssignedOverlapInputResultAbsentFileTransport
+		if actual != nil {
+			obj = encodeAbsentFileToReadAssignedOverlapInputResultAbsentFileTransport(actual)
+		}
+		u := contentValue
+		u.SetAbsent((*ReadAssignedOverlapInputResultAbsentFileTransport)(obj))
+		contentValue = u
+	case "omitted":
+		actual, _ := v.Content.AsOmitted()
+		obj := ReadAssignedOverlapInputResultFileTextOmissionTransport(actual)
+
+		u := contentValue
+		u.SetOmitted((ReadAssignedOverlapInputResultFileTextOmissionTransport)(obj))
+		contentValue = u
+	}
+	res.Content = &contentValue
 
 	return res
 }
@@ -91405,6 +93871,102 @@ func encodePromotionApprovalToReviseChangeResultPromotionApprovalTransport3(v *h
 		testSourceValue = u
 	}
 	res.TestSource = &testSourceValue
+
+	return res
+}
+
+func encodeProposalSourceToApproveMergeResultProposalSourceTransport(v *highbay.ProposalSource) *ApproveMergeResultProposalSourceTransport {
+	res := &ApproveMergeResultProposalSourceTransport{}
+	projectCommit := ApproveMergeResultRepositoryCommitTransport(v.ProjectCommit)
+	res.ProjectCommit = &projectCommit
+	res.EarlierRevisions = make([]*ApproveMergeResultChangeRevisionTransport, len(v.EarlierRevisions))
+	for i, val := range v.EarlierRevisions {
+		if val == nil {
+			res.EarlierRevisions[i] = nil
+			continue
+		}
+		res.EarlierRevisions[i] = encodeChangeRevisionToApproveMergeResultChangeRevisionTransport15(val)
+	}
+
+	return res
+}
+
+func encodeProposalSourceToConfirmIntentResultProposalSourceTransport(v *highbay.ProposalSource) *ConfirmIntentResultProposalSourceTransport {
+	res := &ConfirmIntentResultProposalSourceTransport{}
+	projectCommit := ConfirmIntentResultRepositoryCommitTransport(v.ProjectCommit)
+	res.ProjectCommit = &projectCommit
+	res.EarlierRevisions = make([]*ConfirmIntentResultChangeRevisionTransport, len(v.EarlierRevisions))
+	for i, val := range v.EarlierRevisions {
+		if val == nil {
+			res.EarlierRevisions[i] = nil
+			continue
+		}
+		res.EarlierRevisions[i] = encodeChangeRevisionToConfirmIntentResultChangeRevisionTransport15(val)
+	}
+
+	return res
+}
+
+func encodeProposalSourceToDeclineRevisionResultProposalSourceTransport(v *highbay.ProposalSource) *DeclineRevisionResultProposalSourceTransport {
+	res := &DeclineRevisionResultProposalSourceTransport{}
+	projectCommit := DeclineRevisionResultRepositoryCommitTransport(v.ProjectCommit)
+	res.ProjectCommit = &projectCommit
+	res.EarlierRevisions = make([]*DeclineRevisionResultChangeRevisionTransport, len(v.EarlierRevisions))
+	for i, val := range v.EarlierRevisions {
+		if val == nil {
+			res.EarlierRevisions[i] = nil
+			continue
+		}
+		res.EarlierRevisions[i] = encodeChangeRevisionToDeclineRevisionResultChangeRevisionTransport15(val)
+	}
+
+	return res
+}
+
+func encodeProposalSourceToGetChangeResultProposalSourceTransport(v *highbay.ProposalSource) *GetChangeResultProposalSourceTransport {
+	res := &GetChangeResultProposalSourceTransport{}
+	projectCommit := GetChangeResultRepositoryCommitTransport(v.ProjectCommit)
+	res.ProjectCommit = &projectCommit
+	res.EarlierRevisions = make([]*GetChangeResultChangeRevisionTransport, len(v.EarlierRevisions))
+	for i, val := range v.EarlierRevisions {
+		if val == nil {
+			res.EarlierRevisions[i] = nil
+			continue
+		}
+		res.EarlierRevisions[i] = encodeChangeRevisionToGetChangeResultChangeRevisionTransport15(val)
+	}
+
+	return res
+}
+
+func encodeProposalSourceToProposeChangeResultProposalSourceTransport(v *highbay.ProposalSource) *ProposeChangeResultProposalSourceTransport {
+	res := &ProposeChangeResultProposalSourceTransport{}
+	projectCommit := ProposeChangeResultRepositoryCommitTransport(v.ProjectCommit)
+	res.ProjectCommit = &projectCommit
+	res.EarlierRevisions = make([]*ProposeChangeResultChangeRevisionTransport, len(v.EarlierRevisions))
+	for i, val := range v.EarlierRevisions {
+		if val == nil {
+			res.EarlierRevisions[i] = nil
+			continue
+		}
+		res.EarlierRevisions[i] = encodeChangeRevisionToProposeChangeResultChangeRevisionTransport15(val)
+	}
+
+	return res
+}
+
+func encodeProposalSourceToReviseChangeResultProposalSourceTransport(v *highbay.ProposalSource) *ReviseChangeResultProposalSourceTransport {
+	res := &ReviseChangeResultProposalSourceTransport{}
+	projectCommit := ReviseChangeResultRepositoryCommitTransport(v.ProjectCommit)
+	res.ProjectCommit = &projectCommit
+	res.EarlierRevisions = make([]*ReviseChangeResultChangeRevisionTransport, len(v.EarlierRevisions))
+	for i, val := range v.EarlierRevisions {
+		if val == nil {
+			res.EarlierRevisions[i] = nil
+			continue
+		}
+		res.EarlierRevisions[i] = encodeChangeRevisionToReviseChangeResultChangeRevisionTransport15(val)
+	}
 
 	return res
 }

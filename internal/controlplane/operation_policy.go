@@ -191,6 +191,7 @@ var operationRoles = map[string][]CallerKind{
 	"get_repository_document":      {CallerUser},
 	"submit_design_update":         {CallerUser},
 	"submit_design_change_request": {CallerUser},
+	"request_proposal_refresh":     {CallerUser},
 	"open_design_document":         {CallerUser},
 	"cancel_design_update":         {CallerUser},
 	"resolve_design_update":        {CallerUser},
@@ -205,6 +206,10 @@ var operationRoles = map[string][]CallerKind{
 	"get_skeptic_assignment":    {CallerSkeptic},
 	"record_dissent_response":   {CallerGuide},
 	"save_diagram_layout":       {CallerUser}, "save_current_design_layout": {CallerUser},
+
+	"get_design_update_conflict_file": {CallerUser},
+	"get_design_update_conflict_text": {CallerUser},
+	"read_assigned_overlap_input":     {CallerGuide},
 
 	"get_revision_repository_document": {CallerUser},
 	"list_proposal_import_files":       {CallerUser},
@@ -443,9 +448,13 @@ func applyOperationPolicy(
 	e.GetProposalDependencyFile = wrap("get_proposal_dependency_file", e.GetProposalDependencyFile)
 	e.SubmitDesignUpdate = wrap("submit_design_update", e.SubmitDesignUpdate)
 	e.SubmitDesignChangeRequest = wrap("submit_design_change_request", e.SubmitDesignChangeRequest)
+	e.RequestProposalRefresh = wrap("request_proposal_refresh", e.RequestProposalRefresh)
 	e.OpenDesignDocument = wrap("open_design_document", e.OpenDesignDocument)
 	e.CancelDesignUpdate = wrap("cancel_design_update", e.CancelDesignUpdate)
 	e.ResolveDesignUpdate = wrap("resolve_design_update", e.ResolveDesignUpdate)
+	e.GetDesignUpdateConflictFile = wrap("get_design_update_conflict_file", e.GetDesignUpdateConflictFile)
+	e.GetDesignUpdateConflictText = wrap("get_design_update_conflict_text", e.GetDesignUpdateConflictText)
+	e.ReadAssignedOverlapInput = wrap("read_assigned_overlap_input", e.ReadAssignedOverlapInput)
 	e.UndoDesignUpdate = wrap("undo_design_update", e.UndoDesignUpdate)
 	e.RestoreDesignRevision = wrap("restore_design_revision", e.RestoreDesignRevision)
 	e.TakeDesignUpdate = wrap("take_design_update", e.TakeDesignUpdate)

@@ -73,6 +73,8 @@ var (
 	errProposalDependencyBasis = errors.New("the saved proposal no longer supplies its dependency comparison")
 	// errProposalProjectSource marks an unavailable Git object in the project used by a proposal.
 	errProposalProjectSource = errors.New("the proposal's project source is unavailable")
+	// errProposalSavedSource marks a proposal that cannot supply its own saved manifest.
+	errProposalSavedSource = errors.New("the saved proposal does not supply its dependency files")
 	// dependencyFiles lists the committed Go manifest paths the next Build consumes.
 	dependencyFiles = [...]genhighbay.DependencyFile{"go.mod", "go.sum"}
 )
@@ -86,6 +88,14 @@ func (revision storedRevision) reviewsDependencies() bool {
 // the evidence it must present before the owner can agree.
 func (revision storedRevision) needsDependencyComparison() bool {
 	return revision.reviewsDependencies() && (revision.madeFrom == nil || revision.dependencyReview == nil)
+}
+
+// mayChangeDependencyFile says a proposal may have added dependency edits
+// the server needs to separate from its original project manifest.
+func (revision storedRevision) mayChangeDependencyFile(name genhighbay.DependencyFile) bool {
+	return revision.dependencyReview == nil || slices.ContainsFunc(
+		revision.dependencyReview.Files, func(file dependencyFileEvidence) bool { return file.Name == name },
+	)
 }
 
 // dependencyComparisonFailure names the cause a refused Agreement reports, and
@@ -126,6 +136,7 @@ func dependencyComparisonBlocker(failure *genhighbay.UnavailableDependencyCompar
 // missingProposalComparison reports that retrying alone cannot recover the comparison.
 func missingProposalComparison(err error) bool {
 	return errors.Is(err, errProposalDependencyBasis) || errors.Is(err, errProposalProjectSource) ||
+		errors.Is(err, errProposalSavedSource) ||
 		errors.Is(err, gitread.ErrMissingObject)
 }
 
@@ -172,12 +183,15 @@ func (c *ControlPlane) GetProposalDependencyFile(
 		return nil, genhighbay.MakeNotFound(errors.New("the selected file has no change in this proposal"))
 	}
 	saved := revision.dependencyReview
-	if saved == nil {
+	if saved == nil && revision.card.Status == StatusNeedsConfirmation {
 		return nil, genhighbay.MakeUnavailable(errors.New(dependencyComparisonNeedsRefresh))
 	}
-	selected := slices.IndexFunc(saved.Files, func(file dependencyFileEvidence) bool { return file.Name == p.File })
-	if selected < 0 {
-		return nil, genhighbay.MakeNotFound(errors.New("the selected file has no change in this proposal"))
+	var selected int
+	if saved != nil {
+		selected = slices.IndexFunc(saved.Files, func(file dependencyFileEvidence) bool { return file.Name == p.File })
+		if selected < 0 {
+			return nil, genhighbay.MakeNotFound(errors.New("the selected file has no change in this proposal"))
+		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
@@ -194,7 +208,7 @@ func (c *ControlPlane) GetProposalDependencyFile(
 		return nil, genhighbay.MakeUnavailable(errors.New(dependencyComparisonNeedsRefresh))
 	}
 	change, changed := compareDependencyFile(p.File, project, proposed)
-	if change.evidence != saved.Files[selected] {
+	if saved != nil && change.evidence != saved.Files[selected] {
 		return nil, genhighbay.MakeUnavailable(errors.New(dependencyComparisonNeedsRefresh))
 	}
 	if !changed {
@@ -212,7 +226,7 @@ func (c *ControlPlane) GetProposalDependencyFile(
 	}, nil
 }
 
-// dependencyProposal authorizes a read of the owner's current waiting proposal.
+// dependencyProposal authorizes a read of the owner's current design revision.
 func (c *ControlPlane) dependencyProposal(owner, changeID, requestRevision string) (storedRevision, error) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
@@ -221,7 +235,7 @@ func (c *ControlPlane) dependencyProposal(owner, changeID, requestRevision strin
 		return storedRevision{}, err
 	}
 	proposal := record.latest()
-	if proposal.card.Status != StatusNeedsConfirmation || proposal.card.RequestRevision != requestRevision {
+	if proposal.card.RequestRevision != requestRevision {
 		return storedRevision{}, genhighbay.MakeConflict(errors.New("the proposal changed; reopen it before reading dependency changes"))
 	}
 	return proposal, nil
@@ -233,10 +247,24 @@ func (c *ControlPlane) dependencyProposal(owner, changeID, requestRevision strin
 func (c *ControlPlane) readProposalDependencyChanges(
 	ctx context.Context, workspace string, revision storedRevision,
 ) (*savedDependencyReview, error) {
+	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
+	defer cancel()
+	manifests, err := readDependencyManifests(
+		ctx, filepath.Join(c.cards.dir, designRepoName), "", revision.designCommit, dependencyFiles[:],
+	)
+	if errors.Is(err, gitread.ErrMissingObject) {
+		return nil, errors.Join(errProposalSavedSource, err)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if _, present := manifests["go.mod"]; !present {
+		return nil, errProposalSavedSource
+	}
 	if revision.card.Status == StatusNeedsConfirmation && revision.needsDependencyComparison() {
 		return nil, errProposalDependencyBasis
 	}
-	review, err := c.readDependencyChangesAt(ctx, workspace, revision.designCommit, revision.madeFrom)
+	review, err := compareProposalDependencies(ctx, workspace, revision.madeFrom, manifests)
 	if err != nil {
 		return nil, err
 	}
@@ -272,7 +300,7 @@ func (c *ControlPlane) checkAgreementDependencies(
 func (check agreementDependencyCheck) admit(
 	current storedRevision, priorDesign string, recoverPrior bool,
 ) (*savedDependencyReview, bool, error) {
-	if !sameAgreementDependencySource(check.proposal, current) ||
+	if !sameProposalDependencySource(check.proposal, current) ||
 		recoverPrior && current.designCommit != priorDesign && check.priorDesign != priorDesign {
 		return nil, false, genhighbay.MakeConflict(errors.New(
 			"The proposal changed while Highbay checked its dependencies. Reopen the proposal before agreeing.",
@@ -291,9 +319,9 @@ func (check agreementDependencyCheck) admit(
 	return check.review, keepsPrior, nil
 }
 
-// sameAgreementDependencySource compares all saved inputs read before
-// Agreement, including provenance that can change without a new proposal ID.
-func sameAgreementDependencySource(checked, current storedRevision) bool {
+// sameProposalDependencySource compares the saved inputs of Agreement and
+// proposal refresh, including provenance that can change without a new proposal ID.
+func sameProposalDependencySource(checked, current storedRevision) bool {
 	if checked.card == nil || checked.card.RequestRevision != current.card.RequestRevision ||
 		checked.designCommit != current.designCommit ||
 		checked.needsDependencyComparison() != current.needsDependencyComparison() ||
@@ -303,7 +331,8 @@ func sameAgreementDependencySource(checked, current storedRevision) bool {
 	if checked.madeFrom == nil || current.madeFrom == nil {
 		return checked.madeFrom == current.madeFrom
 	}
-	return checked.madeFrom.projectCommit() == current.madeFrom.projectCommit()
+	return checked.madeFrom.Start.ProjectCommit == current.madeFrom.Start.ProjectCommit &&
+		checked.madeFrom.projectCommit() == current.madeFrom.projectCommit()
 }
 
 // readDependencyChangesAt compares the saved design to its exact project basis.

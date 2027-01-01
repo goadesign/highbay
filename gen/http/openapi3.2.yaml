@@ -4510,8 +4510,20 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            choices:
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                            kind: answer
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -4527,8 +4539,20 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            choices:
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                            kind: answer
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -4544,8 +4568,20 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            choices:
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                            kind: answer
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -7944,9 +7980,15 @@ paths:
                                         kind: update
                                         update_id: e
                                 input:
-                                    kind: document_edit
-                                    markdown: Pariatur optio error et iure.
-                                    path: Qui voluptates sint omnis odio itaque.
+                                    kind: resolve_preserved_review
+                                    previous:
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                        text: "\U000A65ED"
+                                    response:
+                                        kind: accept
                                 reply:
                                     answer: "\U000D860F"
                                     decision_key: szs
@@ -8418,25 +8460,15 @@ paths:
                                         kind: update
                                         update_id: e
                                 input:
-                                    current:
-                                        expected_outcome: A maiores impedit odio et nisi.
-                                        id: Beatae est quisquam sed nisi quia.
-                                        input_summary: Quod eum iste autem unde.
-                                        scenario: Ut blanditiis tempora.
-                                        verification_kind: deterministic
-                                    kind: resolve_example_review
+                                    kind: resolve_preserved_review
                                     previous:
-                                        example_id: 8f
-                                        expected_outcome: Veritatis voluptate.
-                                        input_summary: Velit eius.
-                                        scenario: Quis esse.
                                         source:
                                             change_id: q
                                             request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                        summary: Illo qui reprehenderit officiis autem.
-                                        verification_kind: deterministic
+                                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                        text: "\U000A65ED"
                                     response:
-                                        kind: keep
+                                        kind: accept
                                 reply:
                                     answer: "\U000D860F"
                                     decision_key: szs
@@ -8560,15 +8592,25 @@ paths:
                                         kind: update
                                         update_id: e
                                 input:
-                                    flow_title: vr
-                                    kind: change_request
-                                    subject:
-                                        target:
-                                            example_key: r
-                                            flow_key: "0"
-                                            kind: example
-                                    subject_title: z2
-                                    text: f1g
+                                    current:
+                                        expected_outcome: A maiores impedit odio et nisi.
+                                        id: Beatae est quisquam sed nisi quia.
+                                        input_summary: Quod eum iste autem unde.
+                                        scenario: Ut blanditiis tempora.
+                                        verification_kind: deterministic
+                                    kind: resolve_example_review
+                                    previous:
+                                        example_id: 8f
+                                        expected_outcome: Veritatis voluptate.
+                                        input_summary: Velit eius.
+                                        scenario: Quis esse.
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Illo qui reprehenderit officiis autem.
+                                        verification_kind: deterministic
+                                    response:
+                                        kind: keep
                                 reply:
                                     answer: "\U000D860F"
                                     decision_key: szs
@@ -8764,7 +8806,7 @@ paths:
             tags:
                 - highbay
             summary: cancel_design_update highbay
-            description: Cancel the named update while it is pending or waiting for the person to answer a question or resolve a constraint. The person can also withdraw a change request while the Architect applies it. Return the saved outcome.
+            description: Cancel the named update while it is pending or waiting for the person to answer a question or resolve a constraint. The person can also withdraw a change request or proposal refresh while the Architect applies it. Return the saved outcome.
             operationId: highbay#cancel_design_update
             parameters:
                 - name: change_id
@@ -8801,8 +8843,25 @@ paths:
                                         kind: update
                                         update_id: e
                                 input:
-                                    kind: restore
-                                    target_revision: Dolorem dignissimos explicabo.
+                                    current:
+                                        expected_outcome: A maiores impedit odio et nisi.
+                                        id: Beatae est quisquam sed nisi quia.
+                                        input_summary: Quod eum iste autem unde.
+                                        scenario: Ut blanditiis tempora.
+                                        verification_kind: deterministic
+                                    kind: resolve_example_review
+                                    previous:
+                                        example_id: 8f
+                                        expected_outcome: Veritatis voluptate.
+                                        input_summary: Velit eius.
+                                        scenario: Quis esse.
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Illo qui reprehenderit officiis autem.
+                                        verification_kind: deterministic
+                                    response:
+                                        kind: keep
                                 reply:
                                     answer: "\U000D860F"
                                     decision_key: szs
@@ -8811,9 +8870,8 @@ paths:
                                 source: outside_file
                                 status:
                                     attention:
-                                        kind: opened_question
-                                        prompt: f
-                                        question_id: y07
+                                        kind: cannot_apply
+                                        reason: Enim pariatur voluptatum tenetur.
                                     state: needs_attention
                                 update_id: Sed ea aut sequi.
                 "403":
@@ -8866,6 +8924,265 @@ paths:
                                 id: 123abc
                                 message: parameter 'p' must be an integer
                                 name: unprocessable
+                                temporary: false
+                                timeout: false
+    /changes/{change_id}/design-updates/{update_id}/conflict-file:
+        get:
+            tags:
+                - highbay
+            summary: get_design_update_conflict_file highbay
+            description: Open one listed path in the owner's complete overlap review and inspect the starting change.
+            operationId: highbay#get_design_update_conflict_file
+            parameters:
+                - name: request_revision
+                  in: query
+                  description: Exact proposal revision named by the overlap review or active assignment.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: Exact proposal revision named by the overlap review or active assignment.
+                    example: 05db458d65adc4885c18dc0001f3380be43e248628f28587bd02443ee4df4326
+                    pattern: ^[0-9a-f]{64}$
+                  example: 05db458d65adc4885c18dc0001f3380be43e248628f28587bd02443ee4df4326
+                - name: path
+                  in: query
+                  description: Exact path listed by this review or assignment.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: Exact path listed by this review or assignment.
+                    example: r3
+                    minLength: 1
+                  example: r3
+                - name: change_id
+                  in: path
+                  description: Change Card owning the update.
+                  required: true
+                  schema:
+                    type: string
+                    description: Change Card owning the update.
+                    example: v
+                    minLength: 1
+                  example: v
+                - name: update_id
+                  in: path
+                  description: Saved Design update to act on.
+                  required: true
+                  schema:
+                    type: string
+                    description: Saved Design update to act on.
+                    example: b
+                    minLength: 1
+                  example: b
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DesignOverlapDetail'
+                            example:
+                                current:
+                                    content:
+                                        type: omitted
+                                        value: non_text
+                                patch:
+                                    content:
+                                        type: metadata_only
+                                        value: {}
+                                path: Sint et rerum vel.
+                                starting_result:
+                                    content:
+                                        type: omitted
+                                        value: non_text
+                "403":
+                    description: 'forbidden: The caller does not own the review or have its active Architect assignment.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The update or the requested overlap file does not exist.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The review, assignment or continuation no longer matches the requested source.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read a required version of the file.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
+    /changes/{change_id}/design-updates/{update_id}/conflict-text:
+        get:
+            tags:
+                - highbay
+            summary: get_design_update_conflict_text highbay
+            description: Read bounded pages of a version listed in the owner's exact overlap review, including large files whose text does not fit the inline comparison.
+            operationId: highbay#get_design_update_conflict_text
+            parameters:
+                - name: request_revision
+                  in: query
+                  description: Exact proposal revision named by the overlap review or active assignment.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: Exact proposal revision named by the overlap review or active assignment.
+                    example: 10a2ff48da0281933637e5c9547937c73d9b5b7725a79560072ffd952fe052ae
+                    pattern: ^[0-9a-f]{64}$
+                  example: 10a2ff48da0281933637e5c9547937c73d9b5b7725a79560072ffd952fe052ae
+                - name: path
+                  in: query
+                  description: Exact path listed by this review or assignment.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: Exact path listed by this review or assignment.
+                    example: b75
+                    minLength: 1
+                  example: b75
+                - name: version
+                  in: query
+                  description: The current proposal, starting result, or a before or after selector listed for this file.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: The current proposal, starting result, or a before or after selector listed for this file.
+                    example: current
+                    pattern: ^(current|starting_result|source_[0-9]+_(before|after))$
+                  example: current
+                - name: cursor
+                  in: query
+                  description: Continuation returned for the previous page of this file version.
+                  allowEmptyValue: true
+                  schema:
+                    type: string
+                    description: Continuation returned for the previous page of this file version.
+                    example: Omnis quibusdam sed qui dignissimos sit hic.
+                  example: Omnis quibusdam sed qui dignissimos sit hic.
+                - name: change_id
+                  in: path
+                  description: Change Card owning the update.
+                  required: true
+                  schema:
+                    type: string
+                    description: Change Card owning the update.
+                    example: x
+                    minLength: 1
+                  example: x
+                - name: update_id
+                  in: path
+                  description: Saved Design update to act on.
+                  required: true
+                  schema:
+                    type: string
+                    description: Saved Design update to act on.
+                    example: "4"
+                    minLength: 1
+                  example: "4"
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DesignOverlapTextPage'
+                            example:
+                                content:
+                                    content:
+                                        type: omitted
+                                        value: non_text
+                                next_cursor: Voluptatum porro et qui qui.
+                                total_bytes: 4739223868593511889
+                "403":
+                    description: 'forbidden: The caller does not own the review or have its active Architect assignment.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The update or the requested overlap file does not exist.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The review, assignment or continuation no longer matches the requested source.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read a required version of the file.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
                                 temporary: false
                                 timeout: false
     /changes/{change_id}/design-updates/{update_id}/refresh:
@@ -9482,7 +9799,7 @@ paths:
             tags:
                 - highbay
             summary: resolve_design_update highbay
-            description: Resolve an overlapping edit by putting the person's text back in the queue or accepting the Architect's text as the outcome.
+            description: Proceed from the complete overlap review for an exact proposal, or stop the update and keep the current proposal.
             operationId: highbay#resolve_design_update
             parameters:
                 - name: change_id
@@ -9513,7 +9830,8 @@ paths:
                         schema:
                             $ref: '#/components/schemas/ResolveDesignUpdateRequestBody'
                         example:
-                            resolution: keep_architect_version
+                            request_revision: a67f31e8c640771fb135a6edf7830e72ce10cf2037cc1f0b95de880c684f38f5
+                            resolution: stop
             responses:
                 "200":
                     description: OK response.
@@ -9528,15 +9846,15 @@ paths:
                                         kind: update
                                         update_id: e
                                 input:
-                                    kind: resolve_preserved_review
-                                    previous:
-                                        source:
-                                            change_id: q
-                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
-                                        text: "\U000A65ED"
-                                    response:
-                                        kind: accept
+                                    flow_title: vr
+                                    kind: change_request
+                                    subject:
+                                        target:
+                                            example_key: r
+                                            flow_key: "0"
+                                            kind: example
+                                    subject_title: z2
+                                    text: f1g
                                 reply:
                                     answer: "\U000D860F"
                                     decision_key: szs
@@ -9673,18 +9991,15 @@ paths:
                                         kind: update
                                         update_id: e
                                 input:
-                                    kind: resolve_question_answer
+                                    kind: resolve_preserved_review
                                     previous:
-                                        answer: 2i
-                                        question: Suscipit in.
-                                        question_id: pl3
                                         source:
                                             change_id: q
                                             request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                        summary: Voluptatum dolore aut.
+                                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                        text: "\U000A65ED"
                                     response:
-                                        answer: "\U000BCDE3"
-                                        kind: choose
+                                        kind: accept
                                 reply:
                                     answer: "\U000D860F"
                                     decision_key: szs
@@ -9789,15 +10104,20 @@ paths:
                                         kind: update
                                         update_id: e
                                 input:
-                                    flow_title: vr
-                                    kind: change_request
-                                    subject:
-                                        target:
-                                            example_key: r
-                                            flow_key: "0"
-                                            kind: example
-                                    subject_title: z2
-                                    text: f1g
+                                    choices:
+                                        - answer: "\U000D860F"
+                                          decision_key: szs
+                                          seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                          selection: custom_answer
+                                        - answer: "\U000D860F"
+                                          decision_key: szs
+                                          seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                          selection: custom_answer
+                                        - answer: "\U000D860F"
+                                          decision_key: szs
+                                          seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                          selection: custom_answer
+                                    kind: answer
                                 reply:
                                     answer: "\U000D860F"
                                     decision_key: szs
@@ -10600,6 +10920,131 @@ paths:
                                 id: 123abc
                                 message: parameter 'p' must be an integer
                                 name: unavailable
+                                temporary: false
+                                timeout: false
+    /changes/{change_id}/proposal-refreshes:
+        post:
+            tags:
+                - highbay
+            summary: request_proposal_refresh highbay
+            description: Queue a new proposal on the exact project commit and earlier revisions the owner saw. Highbay checks the proposal and selected source before saving work for the Architect. An exact retry returns the same Design update.
+            operationId: highbay#request_proposal_refresh
+            parameters:
+                - name: change_id
+                  in: path
+                  description: Change Card owning the proposal.
+                  required: true
+                  schema:
+                    type: string
+                    description: Change Card owning the proposal.
+                    example: 1u
+                    minLength: 1
+                  example: 1u
+            requestBody:
+                description: Request body for request_proposal_refresh.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RequestProposalRefreshRequestBody'
+                        example:
+                            idempotency_key: ws
+                            instructions: wzu
+                            request_revision: c8a1189c8621390de1b8a3a8068e0369d7b6be5e4b406e93d97b7cbfcfe82c8c
+                            source:
+                                earlier_revisions:
+                                    - change_id: q
+                                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                    - change_id: q
+                                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                    - change_id: q
+                                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                project_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            responses:
+                "202":
+                    description: Accepted response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DesignUpdate'
+                            example:
+                                accepted_at: "1972-10-19T08:03:56Z"
+                                base:
+                                    from:
+                                        kind: update
+                                        update_id: e
+                                input:
+                                    kind: resolve_preserved_review
+                                    previous:
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                        text: "\U000A65ED"
+                                    response:
+                                        kind: accept
+                                reply:
+                                    answer: "\U000D860F"
+                                    decision_key: szs
+                                    seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                    selection: custom_answer
+                                source: outside_file
+                                status:
+                                    attention:
+                                        kind: cannot_apply
+                                        reason: Enim pariatur voluptatum tenetur.
+                                    state: needs_attention
+                                update_id: Nisi eius ipsam ut.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The named change, document, or Design update does not exist.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The saved revision, update state, or retry key does not permit the requested write.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The supplied input cannot be accepted as a Design update.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
                                 temporary: false
                                 timeout: false
     /changes/{change_id}/revisions/{request_revision}/command-file:
@@ -11842,8 +12287,20 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            choices:
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                            kind: answer
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -11859,8 +12316,20 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            choices:
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                            kind: answer
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -11876,8 +12345,20 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            choices:
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                            kind: answer
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -14813,8 +15294,20 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            choices:
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                            kind: answer
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -14830,8 +15323,20 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            choices:
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                            kind: answer
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -14847,8 +15352,20 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            choices:
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                            kind: answer
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -16365,8 +16882,20 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            choices:
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                            kind: answer
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -16382,8 +16911,20 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            choices:
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                            kind: answer
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -16399,8 +16940,20 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            choices:
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                            kind: answer
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -18089,8 +18642,20 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            choices:
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                            kind: answer
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -18106,8 +18671,20 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            choices:
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                            kind: answer
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -18123,8 +18700,20 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            choices:
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                            kind: answer
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -19439,8 +20028,20 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            choices:
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                            kind: answer
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -19456,8 +20057,20 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            choices:
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                            kind: answer
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -19473,8 +20086,20 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            choices:
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                                - answer: "\U000D860F"
+                                                  decision_key: szs
+                                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                                  selection: custom_answer
+                                            kind: answer
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -24820,6 +25445,12 @@ paths:
                                 proposal_flow_keys:
                                     - Iste dolores tempore iusto debitis non.
                                     - Inventore facere.
+                                proposal_recovery:
+                                    kind: restore_proposal_source
+                                    reason: z
+                                    related_revision:
+                                        change_id: q
+                                        request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
                                 proposal_view_key: "5"
                                 pulse_pools:
                                     - description: Hic dolorem cupiditate aut.
@@ -45809,8 +46440,20 @@ components:
                                 kind: update
                                 update_id: e
                           input:
-                            kind: restore
-                            target_revision: Dolorem dignissimos explicabo.
+                            choices:
+                                - answer: "\U000D860F"
+                                  decision_key: szs
+                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                  selection: custom_answer
+                                - answer: "\U000D860F"
+                                  decision_key: szs
+                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                  selection: custom_answer
+                                - answer: "\U000D860F"
+                                  decision_key: szs
+                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                  selection: custom_answer
+                            kind: answer
                           reply:
                             answer: "\U000D860F"
                             decision_key: szs
@@ -45826,8 +46469,20 @@ components:
                                 kind: update
                                 update_id: e
                           input:
-                            kind: restore
-                            target_revision: Dolorem dignissimos explicabo.
+                            choices:
+                                - answer: "\U000D860F"
+                                  decision_key: szs
+                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                  selection: custom_answer
+                                - answer: "\U000D860F"
+                                  decision_key: szs
+                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                  selection: custom_answer
+                                - answer: "\U000D860F"
+                                  decision_key: szs
+                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                  selection: custom_answer
+                            kind: answer
                           reply:
                             answer: "\U000D860F"
                             decision_key: szs
@@ -45843,8 +46498,20 @@ components:
                                 kind: update
                                 update_id: e
                           input:
-                            kind: restore
-                            target_revision: Dolorem dignissimos explicabo.
+                            choices:
+                                - answer: "\U000D860F"
+                                  decision_key: szs
+                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                  selection: custom_answer
+                                - answer: "\U000D860F"
+                                  decision_key: szs
+                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                  selection: custom_answer
+                                - answer: "\U000D860F"
+                                  decision_key: szs
+                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                  selection: custom_answer
+                            kind: answer
                           reply:
                             answer: "\U000D860F"
                             decision_key: szs
@@ -49164,6 +49831,145 @@ components:
             required:
                 - reference
                 - quotation
+        DesignOverlapDetail:
+            type: object
+            properties:
+                current:
+                    $ref: '#/components/schemas/FileText'
+                patch:
+                    $ref: '#/components/schemas/FilePatch'
+                path:
+                    type: string
+                    description: The reviewed file's exact repository-relative path.
+                    example: Sint et rerum vel.
+                starting_result:
+                    $ref: '#/components/schemas/FileText'
+            description: The current proposal file, its exact proposed starting file, and the patch between them.
+            example:
+                current:
+                    content:
+                        type: omitted
+                        value: non_text
+                patch:
+                    content:
+                        type: metadata_only
+                        value: {}
+                path: Sint et rerum vel.
+                starting_result:
+                    content:
+                        type: omitted
+                        value: non_text
+            required:
+                - path
+                - current
+                - starting_result
+                - patch
+        DesignOverlapFile:
+            type: object
+            properties:
+                path:
+                    type: string
+                    description: Exact repository-relative path of the file.
+                    example: r3
+                    minLength: 1
+                sources:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/DesignOverlapSource'
+                    description: The changes to this file in the order they were applied to prepare it.
+                    example:
+                        - after: source_75_after
+                          before: source_26_before
+                          name: kk9
+                        - after: source_75_after
+                          before: source_26_before
+                          name: kk9
+                        - after: source_75_after
+                          before: source_26_before
+                          name: kk9
+                    minItems: 1
+                starting_result:
+                    type: string
+                    description: 'The visible effect of starting from the reviewed file: updated text, an empty file, whole-file replacement, restoration with text, restoration empty, or deletion.'
+                    example: replaced_file
+                    enum:
+                        - file
+                        - empty_file
+                        - replaced_file
+                        - restored_file
+                        - restored_empty_file
+                        - deleted
+            description: One path whose overlapping changes the person needs to review before the update can proceed.
+            example:
+                path: r3
+                sources:
+                    - after: source_75_after
+                      before: source_26_before
+                      name: kk9
+                    - after: source_75_after
+                      before: source_26_before
+                      name: kk9
+                    - after: source_75_after
+                      before: source_26_before
+                      name: kk9
+                starting_result: replaced_file
+            required:
+                - path
+                - starting_result
+                - sources
+        DesignOverlapSource:
+            type: object
+            properties:
+                after:
+                    type: string
+                    description: The selector for the file after this source changed it.
+                    example: source_75_after
+                    pattern: ^source_[0-9]+_after$
+                before:
+                    type: string
+                    description: The selector for the file before this source changed it.
+                    example: source_26_before
+                    pattern: ^source_[0-9]+_before$
+                name:
+                    type: string
+                    description: The project commit, earlier request, or saved update that supplied this change.
+                    example: kk9
+                    minLength: 1
+            description: One source that changed a reviewed file. Read either version using its selector and the review or assignment identity.
+            example:
+                after: source_75_after
+                before: source_26_before
+                name: kk9
+            required:
+                - name
+                - before
+                - after
+        DesignOverlapTextPage:
+            type: object
+            properties:
+                content:
+                    $ref: '#/components/schemas/FileText'
+                next_cursor:
+                    type: string
+                    description: Continuation within this exact file version, when more bytes remain.
+                    example: Voluptatum porro et qui qui.
+                total_bytes:
+                    type: integer
+                    description: The length of the complete file's text in UTF-8 bytes.
+                    example: 4739223868593511889
+                    format: int64
+                    minimum: 0
+            description: One page of an exact overlap file version, or an absent file. Read subsequent pages in order to obtain the full text.
+            example:
+                content:
+                    content:
+                        type: omitted
+                        value: non_text
+                next_cursor: Voluptatum porro et qui qui.
+                total_bytes: 4739223868593511889
+            required:
+                - content
+                - total_bytes
         DesignSnapshot:
             type: object
             properties:
@@ -49246,8 +50052,20 @@ components:
                     type: object
                     description: The exact request Highbay accepted from the person.
                     example:
-                        kind: restore
-                        target_revision: Dolorem dignissimos explicabo.
+                        choices:
+                            - answer: "\U000D860F"
+                              decision_key: szs
+                              seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                              selection: custom_answer
+                            - answer: "\U000D860F"
+                              decision_key: szs
+                              seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                              selection: custom_answer
+                            - answer: "\U000D860F"
+                              decision_key: szs
+                              seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                              selection: custom_answer
+                        kind: answer
                     anyOf:
                         - type: object
                           properties:
@@ -49578,6 +50396,35 @@ components:
                             - kind
                         - type: object
                           properties:
+                            instructions:
+                                type: string
+                                description: The owner's exact additional instructions for the Architect. Empty when the selected source describes the entire request.
+                                example: jyo
+                                maxLength: 3500
+                            kind:
+                                type: string
+                                enum:
+                                    - project_refresh
+                            source:
+                                $ref: '#/components/schemas/ProposalSource'
+                          description: The owner asked the Architect to update the proposal using specific project and earlier design versions.
+                          example:
+                            instructions: jyo
+                            source:
+                                earlier_revisions:
+                                    - change_id: q
+                                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                    - change_id: q
+                                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                    - change_id: q
+                                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                project_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                          required:
+                            - source
+                            - instructions
+                            - kind
+                        - type: object
+                          properties:
                             kind:
                                 type: string
                                 enum:
@@ -49635,47 +50482,111 @@ components:
                                 type: object
                                 description: The reason the queue is waiting for a specific response.
                                 example:
-                                    kind: cannot_apply
-                                    reason: Enim pariatur voluptatum tenetur.
+                                    kind: conflict_unavailable
+                                    path: Assumenda quasi qui enim quis.
+                                    reason: "2"
+                                    request_revision: f1aca03c8f6f3cbe859a189ade1a30ee5476831cba5c483bdbf6113a22404521
                                 anyOf:
                                     - type: object
                                       properties:
-                                        architect_text:
-                                            type: string
-                                            description: The replacement lines in the newer proposal.
-                                            example: Quis voluptas atque.
-                                        base_text:
-                                            type: string
-                                            description: Original lines from which the edits began.
-                                            example: Et voluptatibus esse nisi exercitationem et.
+                                        files:
+                                            type: array
+                                            items:
+                                                $ref: '#/components/schemas/DesignOverlapFile'
+                                            description: All overlapping files, in repository path order.
+                                            example:
+                                                - path: r3
+                                                  sources:
+                                                    - after: source_75_after
+                                                      before: source_26_before
+                                                      name: kk9
+                                                    - after: source_75_after
+                                                      before: source_26_before
+                                                      name: kk9
+                                                    - after: source_75_after
+                                                      before: source_26_before
+                                                      name: kk9
+                                                  starting_result: replaced_file
+                                                - path: r3
+                                                  sources:
+                                                    - after: source_75_after
+                                                      before: source_26_before
+                                                      name: kk9
+                                                    - after: source_75_after
+                                                      before: source_26_before
+                                                      name: kk9
+                                                    - after: source_75_after
+                                                      before: source_26_before
+                                                      name: kk9
+                                                  starting_result: replaced_file
+                                            minItems: 1
                                         kind:
                                             type: string
                                             enum:
                                                 - conflict
+                                        request_revision:
+                                            type: string
+                                            description: The proposal against which the complete set was prepared.
+                                            example: 2040b9f1bc897d37bb32a41da56936c7350cabcd016e1e764d56b15b0f9c1e64
+                                            pattern: ^[0-9a-f]{64}$
+                                      example:
+                                        files:
+                                            - path: r3
+                                              sources:
+                                                - after: source_75_after
+                                                  before: source_26_before
+                                                  name: kk9
+                                                - after: source_75_after
+                                                  before: source_26_before
+                                                  name: kk9
+                                                - after: source_75_after
+                                                  before: source_26_before
+                                                  name: kk9
+                                              starting_result: replaced_file
+                                            - path: r3
+                                              sources:
+                                                - after: source_75_after
+                                                  before: source_26_before
+                                                  name: kk9
+                                                - after: source_75_after
+                                                  before: source_26_before
+                                                  name: kk9
+                                                - after: source_75_after
+                                                  before: source_26_before
+                                                  name: kk9
+                                              starting_result: replaced_file
+                                        request_revision: 2040b9f1bc897d37bb32a41da56936c7350cabcd016e1e764d56b15b0f9c1e64
+                                      required:
+                                        - request_revision
+                                        - files
+                                        - kind
+                                    - type: object
+                                      properties:
+                                        kind:
+                                            type: string
+                                            enum:
+                                                - conflict_unavailable
                                         path:
                                             type: string
-                                            description: Path of the authored document.
-                                            example: Qui sint est.
-                                        section_id:
+                                            description: The affected path when Highbay can identify it.
+                                            example: Corrupti voluptatem aut cum.
+                                        reason:
                                             type: string
-                                            description: Affected heading anchor when the overlap is inside one section.
-                                            example: Ipsum recusandae.
-                                        user_text:
+                                            description: What prevents review and how to restart without losing the current proposal.
+                                            example: s
+                                            minLength: 1
+                                        request_revision:
                                             type: string
-                                            description: The person's accepted replacement lines.
-                                            example: Accusantium laboriosam recusandae.
-                                      description: The person and the Architect changed overlapping parts of a document.
+                                            description: The current proposal that would remain if the person stops.
+                                            example: 580f0b55749318d6931639efee6201e43fdd0179b49c947f393d4cf61e6f8cb7
+                                            pattern: ^[0-9a-f]{64}$
                                       example:
-                                        architect_text: Quis voluptas atque.
-                                        base_text: Et voluptatibus esse nisi exercitationem et.
-                                        path: Qui sint est.
-                                        section_id: Ipsum recusandae.
-                                        user_text: Accusantium laboriosam recusandae.
+                                        path: Corrupti voluptatem aut cum.
+                                        reason: s
+                                        request_revision: 580f0b55749318d6931639efee6201e43fdd0179b49c947f393d4cf61e6f8cb7
                                       required:
-                                        - path
-                                        - base_text
-                                        - user_text
-                                        - architect_text
+                                        - request_revision
+                                        - reason
                                         - kind
                                     - type: object
                                       properties:
@@ -49723,8 +50634,10 @@ components:
                                     - needs_attention
                           example:
                             attention:
-                                kind: cannot_apply
-                                reason: Enim pariatur voluptatum tenetur.
+                                kind: conflict_unavailable
+                                path: Assumenda quasi qui enim quis.
+                                reason: "2"
+                                request_revision: f1aca03c8f6f3cbe859a189ade1a30ee5476831cba5c483bdbf6113a22404521
                           required:
                             - attention
                             - state
@@ -49816,8 +50729,20 @@ components:
                         kind: update
                         update_id: e
                 input:
-                    kind: restore
-                    target_revision: Dolorem dignissimos explicabo.
+                    choices:
+                        - answer: "\U000D860F"
+                          decision_key: szs
+                          seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                          selection: custom_answer
+                        - answer: "\U000D860F"
+                          decision_key: szs
+                          seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                          selection: custom_answer
+                        - answer: "\U000D860F"
+                          decision_key: szs
+                          seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                          selection: custom_answer
+                    kind: answer
                 reply:
                     answer: "\U000D860F"
                     decision_key: szs
@@ -49897,11 +50822,11 @@ components:
                           properties:
                             accepted_input_path:
                                 type: string
-                                description: Local JSON file with the person's exact accepted input.
+                                description: Local JSON file with the person's exact accepted input and the resolved_conflicts list of reviewed files and their source version selectors.
                                 example: Atque deserunt.
                             apply_with:
                                 type: string
-                                description: How the Architect publishes this update. Design change requests and evaluated updates to a separate drawing review use refresh_design_update on the assigned source. Other updates use refresh_story first when they affect the evaluated design. With either refresh, pass its succeeded op_id to revise_change.
+                                description: How the Architect publishes this update. Design change requests, proposal refreshes and evaluated updates to a separate drawing review use refresh_design_update on the assigned source. Other updates use refresh_story first when they affect the evaluated design. With either refresh, pass its succeeded op_id to revise_change.
                                 example: refresh_design_update_then_revise_change
                                 enum:
                                     - revise_change
@@ -49919,6 +50844,8 @@ components:
                                 type: string
                                 enum:
                                     - applying
+                            target_commit:
+                                $ref: '#/components/schemas/RepositoryCommit'
                             update_id:
                                 type: string
                                 description: Identifier of the accepted update to apply.
@@ -49929,6 +50856,7 @@ components:
                             apply_with: refresh_design_update_then_revise_change
                             input_directory: Atque dolorum.
                             request_revision: Est officiis magnam vero aliquam esse.
+                            target_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                             update_id: Architecto quasi dignissimos quod nam.
                           required:
                             - update_id
@@ -49974,8 +50902,20 @@ components:
                                 kind: update
                                 update_id: e
                           input:
-                            kind: restore
-                            target_revision: Dolorem dignissimos explicabo.
+                            choices:
+                                - answer: "\U000D860F"
+                                  decision_key: szs
+                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                  selection: custom_answer
+                                - answer: "\U000D860F"
+                                  decision_key: szs
+                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                  selection: custom_answer
+                                - answer: "\U000D860F"
+                                  decision_key: szs
+                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                  selection: custom_answer
+                            kind: answer
                           reply:
                             answer: "\U000D860F"
                             decision_key: szs
@@ -49991,8 +50931,20 @@ components:
                                 kind: update
                                 update_id: e
                           input:
-                            kind: restore
-                            target_revision: Dolorem dignissimos explicabo.
+                            choices:
+                                - answer: "\U000D860F"
+                                  decision_key: szs
+                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                  selection: custom_answer
+                                - answer: "\U000D860F"
+                                  decision_key: szs
+                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                  selection: custom_answer
+                                - answer: "\U000D860F"
+                                  decision_key: szs
+                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                  selection: custom_answer
+                            kind: answer
                           reply:
                             answer: "\U000D860F"
                             decision_key: szs
@@ -50008,8 +50960,20 @@ components:
                                 kind: update
                                 update_id: e
                           input:
-                            kind: restore
-                            target_revision: Dolorem dignissimos explicabo.
+                            choices:
+                                - answer: "\U000D860F"
+                                  decision_key: szs
+                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                  selection: custom_answer
+                                - answer: "\U000D860F"
+                                  decision_key: szs
+                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                  selection: custom_answer
+                                - answer: "\U000D860F"
+                                  decision_key: szs
+                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                  selection: custom_answer
+                            kind: answer
                           reply:
                             answer: "\U000D860F"
                             decision_key: szs
@@ -50035,8 +50999,20 @@ components:
                             kind: update
                             update_id: e
                       input:
-                        kind: restore
-                        target_revision: Dolorem dignissimos explicabo.
+                        choices:
+                            - answer: "\U000D860F"
+                              decision_key: szs
+                              seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                              selection: custom_answer
+                            - answer: "\U000D860F"
+                              decision_key: szs
+                              seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                              selection: custom_answer
+                            - answer: "\U000D860F"
+                              decision_key: szs
+                              seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                              selection: custom_answer
+                        kind: answer
                       reply:
                         answer: "\U000D860F"
                         decision_key: szs
@@ -50052,8 +51028,20 @@ components:
                             kind: update
                             update_id: e
                       input:
-                        kind: restore
-                        target_revision: Dolorem dignissimos explicabo.
+                        choices:
+                            - answer: "\U000D860F"
+                              decision_key: szs
+                              seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                              selection: custom_answer
+                            - answer: "\U000D860F"
+                              decision_key: szs
+                              seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                              selection: custom_answer
+                            - answer: "\U000D860F"
+                              decision_key: szs
+                              seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                              selection: custom_answer
+                        kind: answer
                       reply:
                         answer: "\U000D860F"
                         decision_key: szs
@@ -50069,8 +51057,20 @@ components:
                             kind: update
                             update_id: e
                       input:
-                        kind: restore
-                        target_revision: Dolorem dignissimos explicabo.
+                        choices:
+                            - answer: "\U000D860F"
+                              decision_key: szs
+                              seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                              selection: custom_answer
+                            - answer: "\U000D860F"
+                              decision_key: szs
+                              seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                              selection: custom_answer
+                            - answer: "\U000D860F"
+                              decision_key: szs
+                              seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                              selection: custom_answer
+                        kind: answer
                       reply:
                         answer: "\U000D860F"
                         decision_key: szs
@@ -55962,6 +56962,36 @@ components:
                 - files
                 - offset
                 - total
+        ProposalSource:
+            type: object
+            properties:
+                earlier_revisions:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ChangeRevision'
+                    description: Exact additions and replacements in the proposal's design order. An empty list keeps the earlier designs the proposal already used.
+                    example:
+                        - change_id: q
+                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        - change_id: q
+                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        - change_id: q
+                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                project_commit:
+                    $ref: '#/components/schemas/RepositoryCommit'
+            description: Project commit and earlier designs the owner chose to add or replace before evaluation.
+            example:
+                earlier_revisions:
+                    - change_id: q
+                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    - change_id: q
+                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    - change_id: q
+                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                project_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            required:
+                - project_commit
+                - earlier_revisions
         ProposeChangePayload:
             type: object
             properties:
@@ -59549,6 +60579,46 @@ components:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
             required:
                 - commit
+        RequestProposalRefreshRequestBody:
+            type: object
+            properties:
+                idempotency_key:
+                    type: string
+                    description: Retry key for this proposal, source and instructions.
+                    example: ws
+                    minLength: 1
+                    maxLength: 128
+                instructions:
+                    type: string
+                    description: The owner's exact additional instructions for the Architect. Empty when the selected source describes the entire request.
+                    example: wzu
+                    maxLength: 3500
+                request_revision:
+                    type: string
+                    description: Exact proposal revision the owner was reading.
+                    example: c8a1189c8621390de1b8a3a8068e0369d7b6be5e4b406e93d97b7cbfcfe82c8c
+                    pattern: ^[0-9a-f]{64}$
+                source:
+                    $ref: '#/components/schemas/ProposalSource'
+            description: Request body for request_proposal_refresh.
+            example:
+                idempotency_key: ws
+                instructions: wzu
+                request_revision: c8a1189c8621390de1b8a3a8068e0369d7b6be5e4b406e93d97b7cbfcfe82c8c
+                source:
+                    earlier_revisions:
+                        - change_id: q
+                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        - change_id: q
+                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        - change_id: q
+                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    project_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            required:
+                - request_revision
+                - source
+                - instructions
+                - idempotency_key
         RequiredTest:
             type: object
             properties:
@@ -59637,17 +60707,24 @@ components:
         ResolveDesignUpdateRequestBody:
             type: object
             properties:
+                request_revision:
+                    type: string
+                    description: Exact proposal revision named by the overlap review or active assignment.
+                    example: a67f31e8c640771fb135a6edf7830e72ce10cf2037cc1f0b95de880c684f38f5
+                    pattern: ^[0-9a-f]{64}$
                 resolution:
                     type: string
-                    description: Choose whose edit to apply to the conflicting lines.
-                    example: keep_architect_version
+                    description: Proceed with the reviewed starting files or stop the update.
+                    example: stop
                     enum:
-                        - use_user_edit
-                        - keep_architect_version
+                        - proceed
+                        - stop
             description: Request body for resolve_design_update.
             example:
-                resolution: keep_architect_version
+                request_revision: a67f31e8c640771fb135a6edf7830e72ce10cf2037cc1f0b95de880c684f38f5
+                resolution: stop
             required:
+                - request_revision
                 - resolution
         ResolveWorkingCopyUpdateRequestBody:
             type: object
@@ -72354,6 +73431,67 @@ components:
                     example:
                         - Iste dolores tempore iusto debitis non.
                         - Inventore facere.
+                proposal_recovery:
+                    type: object
+                    description: How the owner can prepare a proposal using selected project and earlier design revisions, or what must be restored first.
+                    example:
+                        kind: restore_proposal_source
+                        reason: z
+                        related_revision:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    anyOf:
+                        - type: object
+                          properties:
+                            kind:
+                                type: string
+                                enum:
+                                    - request_updated_proposal
+                            reason:
+                                type: string
+                                description: What the owner can do with the current proposal and why they may need an updated one.
+                                example: "61"
+                                minLength: 1
+                            source:
+                                $ref: '#/components/schemas/ProposalSource'
+                          description: Ask the Architect to prepare a proposal using this exact project and these earlier designs.
+                          example:
+                            reason: "61"
+                            source:
+                                earlier_revisions:
+                                    - change_id: q
+                                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                    - change_id: q
+                                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                    - change_id: q
+                                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                project_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                          required:
+                            - reason
+                            - source
+                            - kind
+                        - type: object
+                          properties:
+                            kind:
+                                type: string
+                                enum:
+                                    - restore_proposal_source
+                            reason:
+                                type: string
+                                description: What the project, program choice or earlier design needs from the owner.
+                                example: sz
+                                minLength: 1
+                            related_revision:
+                                $ref: '#/components/schemas/ChangeRevision'
+                          description: A required source or choice needs the owner's attention before this proposal can be updated.
+                          example:
+                            reason: sz
+                            related_revision:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                          required:
+                            - reason
+                            - kind
                 proposal_view_key:
                     type: string
                     description: Exact Model view for elements and connections reached by this proposal, when any are known.
@@ -75772,6 +76910,12 @@ components:
                 proposal_flow_keys:
                     - Iste dolores tempore iusto debitis non.
                     - Inventore facere.
+                proposal_recovery:
+                    kind: restore_proposal_source
+                    reason: z
+                    related_revision:
+                        change_id: q
+                        request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
                 proposal_view_key: "5"
                 pulse_pools:
                     - description: Hic dolorem cupiditate aut.
@@ -89870,6 +91014,7 @@ components:
                         - resolve_example_review
                         - resolve_preserved_review
                         - restore
+                        - project_refresh
                         - undo
                 phase:
                     type: string

@@ -221,7 +221,7 @@ installer checked, even if another install replaces the installed path
 meanwhile.
 
 When the project server is running, the command waits for it to report the
-approved version. The browser's **Update & Restart** button also targets
+approved version. The browser's **Update and restart** button also targets
 the displayed release. The page waits for the restarted server and offers
 **Reload** when new assets are ready. You can finish editing before reloading.
 
@@ -244,32 +244,33 @@ once. Agents that Highbay started are not affected.
 
 #### Project state across updates
 
-Updating from v0.5.0 or later keeps the project's saved work: its changes,
-builds and working copies. Project state saved before v0.5.0, such as by
-v0.4.0, is not upgraded: use separate project state for this version, and
-keep the earlier executable with its own project state to finish work there.
-This version may still open older state and show a record with its evidence,
-but that is not a supported upgrade, and recovery actions added since are not
-offered for such records. For example, a failure to prepare the Tester's
-tests saved before v0.5.0 shows its reason without **Prepare tests again**.
+Your Git repository is not tied to one Highbay build, and Highbay can adopt an
+existing repository in any current build. Saved Highbay project state—changes,
+builds, and working copies—is designed for the current version only before
+Highbay 1.0: updating does not convert prior-format records, and another build
+(newer or earlier) may be unable to read state saved by a different build.
+Finish work you want to keep before updating, or wait to update until active
+changes are complete.
 
-One such record needs care. Suppose you agreed to a newer version of a change
-before v0.5.0, and then merge the earlier version with v0.5.0 or later. That
-merge writes none of the positions saved on the change with
+When a newer build still opens a record saved by an earlier build, recovery
+actions added since may not be offered for that record. For example, a failure
+to prepare the Tester's tests saved before v0.5.0 shows its reason without
+**Prepare tests again**.
+
+One earlier layout record needs care. Suppose you agreed to a newer version of
+a change on an earlier build, and then merge the earlier version on a newer
+build. That merge writes none of the positions saved on the change with
 [`save_diagram_layout`](#save_diagram_layout), because the older record doesn't
 tell them apart from the project's own. The project's `diagram/layout.json`
-stays as it is. Before you change versions, keep the earlier executable with
-its project state, and note which boxes and routes you want to keep. After the
-merge, arrange those again in **Current design** and choose **Save layout**.
-Don't copy the agreed drawing over the project's file: it also holds older
-positions of diagrams you may have arranged since.
+stays as it is. Before you change versions, note which boxes and routes you
+want to keep. After the merge, arrange those again in **Current design** and
+choose **Save layout**. Don't copy the agreed drawing over the project's file:
+it also holds older positions of diagrams you may have arranged since.
 
-Keep project state with the Highbay build that wrote it if that build saved
-finalized Studio choices before agreement IDs included them. This version
-requires the choices and the saved ID to match when it opens an agreement.
-Use separate project state for this version with that repository. For rollback,
-keep the earlier executable and its project state together. An earlier build
-cannot open agreements saved by this version with choice-bound IDs.
+Keep separate project state if an earlier build saved finalized Studio choices
+before agreement IDs included them: this version requires the choices and the
+saved ID to match when it opens an agreement, and an earlier build cannot open
+agreements saved by this version with choice-bound IDs.
 
 If an earlier build wrote generated files to the wrong folder because the
 project folder name contains a literal backslash, end that build before
@@ -1522,8 +1523,8 @@ installs that release (through Homebrew or a SHA-256-verified release
 archive), refreshes the companions and global MCP registrations, and
 restarts the server in place, keeping the browser session and the model
 settings it holds. It returns `status` (`restarting`, or `up_to_date` when
-the server already runs that version) and `version`. The workspace's **Update &
-Restart** and [`highbay update`](#highbay-update) use them.
+the server already runs that version) and `version`. The workspace's **Update
+and restart** and [`highbay update`](#highbay-update) use them.
 
 | Refusal | When |
 | --- | --- |
@@ -3025,7 +3026,9 @@ project. It shows its ordinary reconnect state for a lost connection.
   first. `merged` lists the latest landings first. Both orders use change ID
   for ties. `waiting` lists unanswered Project channel requests oldest first.
   `ready_proposals` includes proposals that allow Agreement with an explicit
-  review waiver. The `proposal` entry in `waiting` asks the owner to act when
+  review waiver. Work checks that the proposal saved the required comparison.
+  The proposal view and Agree open its exact files and report how to recover
+  if a read fails. The `proposal` entry in `waiting` asks the owner to act when
   the proposal is ready for ordinary Agreement.
   A `review_recovery` entry opens the exact proposal's Overview when its
   review needs a retry or Highbay cannot confirm that the Skeptic can receive
@@ -3565,8 +3568,8 @@ for a proposal in `agreement.state`. The state is `ready`,
 | `defect` | The proposal needs a passed recheck. If Highbay has assigned a recheck for this proposal, the Skeptic checks it. Otherwise the Architect repairs it in a revised proposal for the Skeptic. The proposal stays out of **Needs you** while any unanswered questions stay visible. | `The Skeptic needs to recheck "<title>" on this proposal before Agreement.` or `The Architect needs to fix "<title>" in a revised proposal. The Skeptic then rechecks it before Agreement.` |
 | `diagnostic` | The evaluation reported a diagnostic other than `missing_service_doc`. An `unresolved_key` or `missing_c4_edge` on an unfinished flow does not block. | `system design still has unresolved diagnostic [<code>]: <message>; ask your Architect to resolve it and revise the change before confirming Agreement` |
 | `missing_specification` | An affected service is missing its required specification or `@service` anchor, or the required overview is missing or empty. See the [design document policy](POLICIES.md#agreeing-to-a-design). | The diagnostic's own message, such as `service "intake" has no specification file at docs/design/intake.md` |
-| `dependencies_unavailable` | Highbay could not verify the saved comparison of the current proposal's committed Go manifests. | `Highbay couldn’t read the dependency comparison…` or `Highbay couldn’t verify the saved dependency comparison…` |
-| `missing_flow_or_example` | The system declares no Goa service or has no finished flow. With a baseline, a proposal must change a service, a finished flow, or an example on a finished flow. Affected services need coverage as described below. | `at least one Goa service contract must be declared before confirming Agreement`, `at least one Studio Flow must reach a complete outcome before confirming Agreement`, or a message naming the service |
+| `missing_flow_or_example` | The system declares no Goa service or has no finished flow. With a baseline, a proposal normally must change a service, a finished flow, or an example on a finished flow. A proposal that only refreshes the selected project source can reuse a finished flow. Affected services still need coverage as described below. | `at least one Goa service contract must be declared before confirming Agreement`, `at least one Studio Flow must reach a complete outcome before confirming Agreement`, or a message naming the service |
+| `dependencies_unavailable` | Highbay cannot read the dependency comparison for the exact revision. The current Studio snapshot identifies the available [recovery action](#request_proposal_refresh). | `Highbay couldn’t read …` or `Highbay couldn’t verify …` |
 | `skeptic_running` | The proposal owes an independent review. The review appears on its own or alongside `architecture_choice`. | `The current proposal still needs a Skeptic review.` |
 
 When only the written specification for a service changes, an existing
@@ -3652,9 +3655,10 @@ message. If the review already finished, confirm normally. The associated build
 verdict reports the waiver, whether the Skeptic has reported, and any late
 observations. The Architect can address late findings in the next proposal.
 
-After updating an existing project, Highbay starts a new review for a waiting
-proposal whose earlier records cannot establish coverage of its current design.
-An existing Agreement and its findings remain available.
+When Highbay can read an existing project's saved records after an update, it
+starts a new review for a waiting proposal whose earlier records cannot
+establish coverage of its current design; readable existing Agreements and
+their findings remain available.
 
 If Highbay knows the Skeptic could not start or stopped before submitting, the owner can [retry the proposal’s review](#retry_design_review).
 
@@ -3907,12 +3911,86 @@ result.
 
 The project owner sends
 `GET /changes/{change_id}/revisions/{request_revision}/dependency-file`
-with a `file` listed in the current proposal's `dependency_changes`.
+with a `file` listed in the current design revision's `dependency_changes`.
 Highbay returns the project's committed version, the proposed version and
 their patch. An unchanged file returns `not_found`. A superseded proposal
-returns `conflict`. An `unavailable` response states whether to restore the
-original project commit and its manifests, retry the read, or ask the
-Architect to publish a proposal with a new comparison.
+returns `conflict`. When the comparison is unavailable, the current Studio
+snapshot supplies an owner recovery action when one is available.
+
+#### `request_proposal_refresh`
+
+The current Studio snapshot can guide the project owner when a comparison
+cannot be read, an earlier request was revised, or a new Build cannot use the
+checked-out project source.
+`dependency_changes.unavailable.can_retry` allows rereading the same
+revision. `restore_proposal_source`
+explains which checkout, program choice, or earlier design the request needs.
+When it supplies `related_revision`, Studio links to that exact earlier design.
+`request_updated_proposal`
+supplies the `source` to send with the current `request_revision`, the owner's
+`instructions` (an empty string is allowed), and an `idempotency_key` to
+`POST /changes/{change_id}/proposal-refreshes`. The source contains a
+`project_commit` and the exact added or replacement `earlier_revisions` in
+design order. An empty list keeps the earlier revisions the proposal already
+used. An added revision is a prerequisite the replacement design already uses.
+Highbay refuses a stale proposal or earlier revision, a different project
+commit, or uncommitted changes to inputs it would use. An exact retry and
+simultaneous requests with the same source and instructions return the same
+unfinished Design update. Highbay checks the saved program
+choices against the selected commit before offering a refresh or saving the
+request. The old proposal's Agreement still checks its own commit. If the
+owner restarts the request with the same program on another branch before
+setup ends, that branch can supply a replacement while the old proposal
+remains blocked. If the saved proposal’s dependency files are unavailable
+because their Git objects are missing, Highbay refuses a new update with
+`unprocessable`. The Architect can still revise the request from the draft.
+
+The Architect takes the update with `take_design_update`, evaluates the
+assigned source with `refresh_design_update`, and sends the succeeded
+operation to `revise_change`. The owner then reviews the resulting proposal
+and can agree to it. If the saved files disappear after the request is
+accepted, `take_design_update` records `needs_attention` with a
+`cannot_apply` reason. The original instructions remain in History and the
+owner can withdraw that exact update. An earlier Agreement stays readable. Its finished Flow
+evidence remains valid when the new proposal preserves the agreed request,
+earlier commitments, authored design, test scenarios, and evaluated behavior.
+Any Skeptic review or waiver applies to the new proposal's review ID.
+
+#### Review overlapping files in a Design update
+
+When a proposal refresh, saved document edit, or undo overlaps the current
+proposal, History lists all affected files for the exact proposal revision.
+For a refresh, Highbay applies the selected project changes and then the
+selected earlier designs in their recorded order before showing the review.
+Each path appears once, with the final file the Architect will receive.
+Highbay compares the authored text of design documents. Its generated
+verification sections stay in the starting file when the document is kept.
+Adding a verification section alone does not create an overlap.
+The project owner opens one listed path with
+`GET /changes/{change_id}/design-updates/{update_id}/conflict-file` and supplies
+the review's `request_revision` and `path`. Highbay returns the file in the
+current proposal, the exact starting file, and the patch between them. A deleted
+file is absent. An empty file has present text of zero bytes.
+The review also identifies paths where both sides added a file and the
+starting result replaces the current file in full.
+
+Each file's `sources` list names the changes in application order. Earlier
+request numbers follow the order shown before requesting the refresh. To see
+what one source changed, pass its `before` or `after` selector to
+`GET /changes/{change_id}/design-updates/{update_id}/conflict-text`. Supply the
+same revision and path. Use `current` or `starting_result` to read a version
+of the final comparison that does not fit inline. Follow `next_cursor` with
+the same selection until there are no more pages.
+
+The owner sends `proceed` or `stop` with the same `request_revision` to
+`POST /changes/{change_id}/design-updates/{update_id}/resolve`. Proceed uses
+the reviewed files to start the Architect's work. Stop ends the update and
+keeps the current proposal. A replaced review or repeated decision returns
+`conflict`. History offers Stop when Highbay cannot read a file as text, a
+newer proposal or earlier request overtakes the review, or the overlap changes
+before the Architect takes the update. Stop keeps the current proposal and the
+saved edit or instructions in History. If Highbay reports unreadable bytes,
+resolve them before requesting the change again.
 
 #### `list_proposal_import_files`
 
@@ -4058,6 +4136,15 @@ blocks the edit, `report_design_update_attention` keeps that update at the
 head of the queue until the person responds or cancels it, storing the
 decision's `question_id` and plain-English `prompt` (or the constraint's
 `reason`) on the saved update row.
+
+For an approved overlap review, `resolved_conflicts` in the assignment's
+`accepted_input_path` file lists the affected paths and their source selectors.
+The assigned Architect passes the change,
+update, revision and listed path to `read_assigned_overlap_input`. Use
+`current` to read the original proposal or pass a listed `before` or `after`
+selector to read one source. Continue with the same file and selector. The
+tool returns exact text or absence, and refuses the read once the assignment
+ends or changes.
 
 If the person picked an exploratory option and the evaluated design still
 offers that same exploratory choice, `revise_change` identifies the choices

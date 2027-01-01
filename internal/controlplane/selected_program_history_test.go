@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -165,8 +166,37 @@ func followSelectedProgram(t *testing.T, step string, changed bool) {
 		moved = commitFiles("Later owner change", later)
 	}
 	if step == "unrelated" {
+		dependent, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
+			Progress: "start", SubmissionKey: "20aa6a2d-d70f-4d38-98be-7411b39e2d51",
+			Brief:       "Add a second service while keeping the existing ping service.",
+			Attachments: []*genhighbay.TeamMessageAttachment{}, Commit: genhighbay.RepositoryCommit(head()),
+			Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
+			Service:  genhighbay.NewAdoptionServiceNewService(&genhighbay.NewService{}),
+		})
+		require.NoError(t, err)
+		cp.work.wait(checkWork)
+		_, err = cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: dependent.ChangeID})
+		require.NoError(t, err)
+		dependentDraft, err := cp.UpdateDraft(guide)
+		require.NoError(t, err)
+		dependentFiles := buildMinimalStudioDesign([]string{"alpha", "beta"})
+		dependentFiles[model] = strings.Replace(dependentFiles[model], `Key("alpha")`, `Key("alpha")
+			Prop("implementationPackage", "`+implementation+`")
+			Prop("commandPackage", "`+command+`")`, 1)
+		dependentFiles[model] = strings.Replace(dependentFiles[model], `Key("beta")`, `Key("beta")
+			Prop("implementationPackage", "services/beta")
+			Prop("commandPackage", "cmd/beta")`, 1)
+		writeWorkspaceFiles(t, dependentDraft.DraftFolder, dependentFiles)
+		dependentStory := mustRefreshStory(t, cp, guide)
+		require.True(t, slices.ContainsFunc(dependentStory.ServicePlacements, func(placement *genhighbay.ServicePlacement) bool {
+			return placement.ServiceKey == "beta"
+		}), "the second service has an evaluated placement before the request uses an earlier proposal")
+		dependentProposal, err := propose(dependent.ChangeID, dependentStory)
+		require.NoError(t, err)
+		require.Equal(t, []*genhighbay.ChangeRevision{{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision}}, dependentProposal.BasedOn)
+
 		other := leaveHistory()
-		_, err := cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
 			Progress: "start", ChangeID: brief.ChangeID, Commit: genhighbay.RepositoryCommit(other),
 			Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")), Service: service,
 		})
@@ -199,9 +229,20 @@ func followSelectedProgram(t *testing.T, step string, changed bool) {
 			return request.architectureChoice
 		}
 		assert.Contains(t, waiting(), "Start that request again from a branch that contains commit "+commit[:7], "Needs you gives the same step")
+		_, compared := page.DependencyChanges.AsCompared()
+		assert.True(t, compared, "the earlier proposal still shows its own dependency comparison")
 
 		// Returning to the first branch does not restore a choice that moved away.
 		land()
+		allowedSource := &genhighbay.ProposalSource{
+			ProjectCommit: genhighbay.RepositoryCommit(other), EarlierRevisions: []*genhighbay.ChangeRevision{},
+		}
+		_, err = cp.RequestProposalRefresh(user, &genhighbay.RequestProposalRefreshPayload{
+			ChangeID: dependent.ChangeID, RequestRevision: dependentProposal.RequestRevision,
+			Source: allowedSource, IdempotencyKey: "cannot-transfer-earlier-program",
+		})
+		assertRefusalSays(t, err, "conflict", "commit where the existing program was selected")
+		assert.Empty(t, loadMetadataRecord(t, cp, dependent.ChangeID).designUpdates)
 		page, err = cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{ChangeID: &card.ChangeID})
 		require.NoError(t, err)
 		assert.NotContains(t, page.Agreement.Blockers[0].Message, goBack)
@@ -213,14 +254,120 @@ func followSelectedProgram(t *testing.T, step string, changed bool) {
 		require.NoError(t, err)
 		_, err = propose(begun.ChangeID, mustRefreshStory(t, cp, guide))
 		assertRefusalSays(t, err, "unprocessable", "unrelated project history")
+		commitFiles("Change the module on the old branch", map[string]string{
+			"go.mod": goMod + "\n// This checkout now needs a new comparison.\n",
+		})
+		page, err = cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{ChangeID: &card.ChangeID})
+		require.NoError(t, err)
+		restore, blocked := page.ProposalRecovery.AsRestoreProposalSource()
+		require.True(t, blocked)
+		assert.Contains(t, restore.Reason, "commit where the existing program was selected")
+		wrongBranch := genhighbay.RequestProposalRefreshPayload{
+			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+			Source:         &genhighbay.ProposalSource{ProjectCommit: genhighbay.RepositoryCommit(head()), EarlierRevisions: []*genhighbay.ChangeRevision{}},
+			IdempotencyKey: "refresh-old-program-branch",
+		}
+		_, err = cp.RequestProposalRefresh(user, &wrongBranch)
+		assertRefusalSays(t, err, "conflict", "commit where the existing program was selected")
+		assert.Empty(t, loadMetadataRecord(t, cp, card.ChangeID).designUpdates)
 
-		// The Architect's revision on the new branch makes the program reviewable again.
+		// The same choice on the new branch permits a replacement after
+		// setup ends. The owner queues it and the Architect uses that commit.
 		productionBuildGit(t, repo, "switch", "unrelated")
-		card, err = revise()
+		page, err = cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{ChangeID: &card.ChangeID})
+		require.NoError(t, err)
+		recovery, allowed := page.ProposalRecovery.AsRequestUpdatedProposal()
+		require.True(t, allowed, "%+v", page.ProposalRecovery)
+		assert.EqualValues(t, other, recovery.Source.ProjectCommit)
+		update, err := cp.RequestProposalRefresh(user, &genhighbay.RequestProposalRefreshPayload{
+			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Source: recovery.Source,
+			IdempotencyKey: "refresh-new-program-branch",
+		})
+		require.NoError(t, err)
+		assignment, err := cp.TakeDesignUpdate(guide, &genhighbay.TakeDesignUpdatePayload{ChangeID: card.ChangeID})
+		require.NoError(t, err)
+		job, applying := assignment.Work.AsApplying()
+		require.True(t, applying)
+		require.NotNil(t, job.TargetCommit)
+		assert.Equal(t, recovery.Source.ProjectCommit, *job.TargetCommit)
+		const notePath, note = "design/source_note.go", "package design\n\nconst sourceNote = \"reviewed on the selected commit\"\n"
+		writeWorkspaceFiles(t, job.InputDirectory, map[string]string{notePath: note})
+		payload := &genhighbay.RefreshDesignUpdatePayload{
+			ChangeID: card.ChangeID, UpdateID: update.UpdateID, RequestRevision: card.RequestRevision,
+		}
+		_, err = cp.RefreshDesignUpdate(guide, payload)
+		require.NoError(t, err)
+		cp.work.wait(storyRefreshWork)
+		result, err := cp.RefreshDesignUpdate(guide, payload)
+		require.NoError(t, err)
+		require.Equal(t, storyRefreshStateSucceeded, result.State, "%+v", result)
+		analysis := studioCP1RevisionAnalysis(card.Examples)
+		analysis.Summary = "Return the supplied text on the current commit."
+		card, err = cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
+			DesignUpdateID: &update.UpdateID, RevisionNote: "Use the current project commit.",
+			StoryRefreshOpID: result.OpID, Analysis: analysis,
+		})
 		require.NoError(t, err)
 		view(card, other, mainSource)
-		_, err = agree()
+		earlierAgreement, err := agree()
 		require.NoError(t, err)
+
+		page, err = cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{ChangeID: &dependent.ChangeID})
+		require.NoError(t, err)
+		require.Len(t, page.BasedOn, 1)
+		_, revised := page.BasedOn[0].State.AsRevised()
+		require.True(t, revised)
+		recovery, allowed = page.ProposalRecovery.AsRequestUpdatedProposal()
+		require.True(t, allowed, "%+v", page.ProposalRecovery)
+		assert.Equal(t, allowedSource.ProjectCommit, recovery.Source.ProjectCommit)
+		require.Equal(t, []*genhighbay.ChangeRevision{{ChangeID: card.ChangeID, RequestRevision: earlierAgreement.RequestRevision}}, recovery.Source.EarlierRevisions)
+		_, err = cp.RequestProposalRefresh(user, &genhighbay.RequestProposalRefreshPayload{
+			ChangeID: dependent.ChangeID, RequestRevision: dependentProposal.RequestRevision,
+			Source: allowedSource, IdempotencyKey: "must-select-earlier-replacement",
+		})
+		assertRefusalSays(t, err, "conflict", "earlier requests changed")
+		assert.Empty(t, loadMetadataRecord(t, cp, dependent.ChangeID).designUpdates)
+
+		update, err = cp.RequestProposalRefresh(user, &genhighbay.RequestProposalRefreshPayload{
+			ChangeID: dependent.ChangeID, RequestRevision: dependentProposal.RequestRevision,
+			Source: recovery.Source, Instructions: "Keep both services.", IdempotencyKey: "refresh-exact-earlier-revision",
+		})
+		require.NoError(t, err)
+		assignment, err = cp.TakeDesignUpdate(guide, &genhighbay.TakeDesignUpdatePayload{ChangeID: dependent.ChangeID})
+		require.NoError(t, err)
+		job, applying = assignment.Work.AsApplying()
+		require.True(t, applying, "%+v", assignment.Work)
+		noteBytes, err := os.ReadFile(filepath.Join(job.InputDirectory, notePath))
+		require.NoError(t, err)
+		assert.Equal(t, note, string(noteBytes))
+		payload = &genhighbay.RefreshDesignUpdatePayload{
+			ChangeID: dependent.ChangeID, UpdateID: update.UpdateID, RequestRevision: dependentProposal.RequestRevision,
+		}
+		_, err = cp.RefreshDesignUpdate(guide, payload)
+		require.NoError(t, err)
+		cp.work.wait(storyRefreshWork)
+		result, err = cp.RefreshDesignUpdate(guide, payload)
+		require.NoError(t, err)
+		require.Equal(t, storyRefreshStateSucceeded, result.State, "%+v", result)
+		updated, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+			ChangeID: dependent.ChangeID, RequestRevision: dependentProposal.RequestRevision, Prompt: dependentProposal.Prompt,
+			DesignUpdateID: &update.UpdateID, RevisionNote: "Use the updated earlier design.",
+			StoryRefreshOpID: result.OpID, Analysis: studioCP1RevisionAnalysis(dependentProposal.Examples),
+		})
+		require.NoError(t, err)
+		assert.Equal(t, recovery.Source.EarlierRevisions, updated.BasedOn)
+		page, err = cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{ChangeID: &dependent.ChangeID})
+		require.NoError(t, err)
+		require.Len(t, page.BasedOn, 1)
+		assert.Equal(t, earlierAgreement.RequestRevision, page.BasedOn[0].RequestRevision)
+		assert.Empty(t, loadMetadataRecord(t, cp, dependent.ChangeID).agreedRevision())
+		confirmed, err := confirmStudioFixture(t, cp, user, &genhighbay.ConfirmIntentPayload{
+			ChangeID: updated.ChangeID, RequestRevision: updated.RequestRevision,
+			Answers: map[string]string{}, Examples: updated.Examples, WaiveSkeptic: true,
+		})
+		require.NoError(t, err)
+		assert.Equal(t, confirmed.RequestRevision, loadMetadataRecord(t, cp, dependent.ChangeID).agreedRevision())
 		return
 	}
 	if step == "restart" {
@@ -272,6 +419,20 @@ func followSelectedProgram(t *testing.T, step string, changed bool) {
 		saveProjectTargetFixture(t, cp, builds)
 		_, err = readProposalCommand(cp, user, next, mainFile)
 		assertServiceError(t, err, "conflict")
+		target := commitFiles("Change the module after setting the earlier request aside", map[string]string{
+			"go.mod": goMod + "\n// Update the module used for the next proposal.\n",
+		})
+		page, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{ChangeID: &next.ChangeID})
+		require.NoError(t, err)
+		_, canRefresh := page.ProposalRecovery.AsRequestUpdatedProposal()
+		assert.False(t, canRefresh, "updating the checkout cannot restore an earlier request's permission")
+		_, err = cp.RequestProposalRefresh(user, &genhighbay.RequestProposalRefreshPayload{
+			ChangeID: next.ChangeID, RequestRevision: next.RequestRevision,
+			Source:         &genhighbay.ProposalSource{ProjectCommit: genhighbay.RepositoryCommit(target), EarlierRevisions: []*genhighbay.ChangeRevision{}},
+			IdempotencyKey: "refresh-withdrawn-program",
+		})
+		assertRefusalSays(t, err, "conflict", "which you set aside")
+		assert.Empty(t, loadMetadataRecord(t, cp, next.ChangeID).designUpdates)
 		return
 	}
 	agreed, err := confirmStudioFixture(t, cp, user, &genhighbay.ConfirmIntentPayload{

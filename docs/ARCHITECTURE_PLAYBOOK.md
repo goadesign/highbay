@@ -925,8 +925,8 @@ Agreement. Each blocker has a kind:
 | `evaluation_failed`, `evaluation_not_run` | The draft's evaluation has run and the design compiles |
 | `existing_program` | The request that chose the existing program still allows this proposal to change it, on one project history |
 | `diagnostic`, `missing_specification` | No blocking diagnostic remains. A required specification finding appears as `missing_specification`. For a `client_package_name` diagnostic, the browser uses wording for the person. |
-| `dependencies_unavailable` | Highbay can read the exact dependency comparison saved for the proposal. |
-| `missing_flow_or_example` | The design has a service and a finished flow. A change to an existing design affects a service, finished flow, or flow example, and each affected service has the [required flow or example coverage](REFERENCE.md#confirm_intent). |
+| `dependencies_unavailable` | Highbay can read the committed dependency comparison or the owner has reviewed a new proposal from the selected project commit. |
+| `missing_flow_or_example` | The design has a service and a finished flow. A change to an existing design affects a service, finished flow, or flow example, and each affected service has the [required flow or example coverage](REFERENCE.md#confirm_intent). A proposal that only refreshes the selected project source can reuse a finished flow. |
 | `defect` | The Architect repairs the open defect and the Skeptic passes its recheck on the proposed design. |
 | `skeptic_running` | The current Skeptic review finishes. While it is the only blocker, the user may agree without it using `waive_skeptic` and the exact `waive_review_id`. |
 
@@ -952,6 +952,28 @@ a resulting proposal. The draft's existing write record names the exact
 saved request whose changes are entering the ordinary draft. Recovery checks
 the saved proposal before writing any file, compares the two saved designs,
 and leaves the project folder's merge history intact.
+
+An owner who asks for an updated proposal reviews the selected project commit,
+the replacement earlier revisions, and their new prerequisites in Studio. The
+control plane records that source and the owner's instructions in the Design
+update queue. It copies
+the selected changes into an isolated assignment and checks that the earlier
+revisions are still current when the Architect evaluates and publishes it.
+The new proposal identifies its project commit, earlier revisions, reviewed
+design, and dependency files. Work on the
+ordinary draft can continue, and the earlier Agreement remains available
+until the owner adopts a replacement. The proposal can reuse the Agreement's
+finished Flow evidence when it preserves the request, earlier commitments,
+authored design, test scenarios, and evaluated behavior. Skeptic review
+is scoped to the new proposal.
+
+When the Architect reevaluates a later request after its predecessors
+merge, Highbay checks the saved project commit against their recorded
+landings and the design files they contributed. If the later request keeps
+its agreed design, Agreement checks its Flow evidence against that evaluated
+project commit. Studio and waived reviews show what changed since the earlier
+Agreement. Build checks the ordered agreements and their inputs against its
+own base.
 
 `AffectedServices` compares the build's base design with the agreed one and
 returns the services whose contract, C4 container, client inputs, flow
@@ -1121,6 +1143,10 @@ arrangement remains in `diagram/layout.json`.
 ```mermaid
 flowchart LR
   Edit["Accepted document edit or Decision answer"] --> Card["Change Card and ordered updates"]
+  Refresh["Owner selects a commit for a new proposal"] --> Card
+  Card --> Review["Owner reviews every overlapping file"]
+  Repo --> Review
+  Review --> Card
   Card --> Draft["Architect evaluates the next update"]
   Draft --> Repo["Private Git revision"]
   Card --> Snapshot["Agreed design and saved layout"]
@@ -1128,12 +1154,32 @@ flowchart LR
   Snapshot --> Render["Model SVG renderer"]
 ```
 
+The control plane reads the saved proposal and pinned Git objects before
+offering a review. For a refresh it applies the project changes and then the
+earlier revisions in their recorded order. Each affected path shows the
+change from the original proposal to the final starting file. The owner can
+read the before and after versions from each source in pages. The same
+preparation supplies the files the Architect will receive. For Markdown it
+merges authored text and carries valid generated sections. When two versions
+contain a section with the same name, a refresh uses the pinned project
+commit's section. A saved edit or undo uses the current proposal's section.
+
+The Change Card holds the exact proposal revision, source selection, overlap
+descriptors and the owner's decision. If an earlier revision is superseded,
+the card read offers Stop and Proceed refuses the stale review. Before taking
+an approved update, the control plane checks that the same path and source
+descriptors still apply. The accepted input file lists the approved selectors
+so the active Architect can read the original proposal or a selected source
+version. The server authorizes each read from the saved card.
+
 The owner confirms a proposal, then chooses which ready agreements to add to a
 build. Each design refresh records the earlier exact revisions that its draft
 incorporates. A revision can enter the build when the earlier designs and their
 commitments match the proposed membership. Confirming an earlier proposal with
-the same design and commitments preserves that match. The last agreement in
-the ordered list provides the target's combined design.
+the same design and commitments preserves that match. When either revision
+records a project commit selected for a proposal refresh, the earlier designs
+must also use the same project commit. The last agreement in the ordered list
+provides the target's combined design.
 
 The control plane saves the open build, finished builds, and agreements set aside
 by the owner in one `build.json` record. It stages the file, renames it and

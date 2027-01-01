@@ -4562,6 +4562,7 @@ type DesignUpdateEdit struct {
 	resolveExampleReview   *DesignUpdateEditResolveExampleReview
 	resolvePreservedReview *DesignUpdateEditResolvePreservedReview
 	restore                *DesignUpdateEditRestore
+	projectRefresh         *DesignUpdateEditProjectRefresh
 	undo                   *DesignUpdateEditUndo
 }
 
@@ -4585,6 +4586,8 @@ const (
 	DesignUpdateEditKindResolvePreservedReview DesignUpdateEditKind = "resolve_preserved_review"
 	// DesignUpdateEditKindRestore identifies the restore branch.
 	DesignUpdateEditKindRestore DesignUpdateEditKind = "restore"
+	// DesignUpdateEditKindProjectRefresh identifies the project_refresh branch.
+	DesignUpdateEditKindProjectRefresh DesignUpdateEditKind = "project_refresh"
 	// DesignUpdateEditKindUndo identifies the undo branch.
 	DesignUpdateEditKindUndo DesignUpdateEditKind = "undo"
 )
@@ -4786,6 +4789,30 @@ func (u *DesignUpdateEdit) SetRestore(v *DesignUpdateEditRestore) {
 	}
 }
 
+// NewDesignUpdateEditProjectRefresh constructs DesignUpdateEdit with the project_refresh branch set.
+func NewDesignUpdateEditProjectRefresh(v *DesignUpdateEditProjectRefresh) DesignUpdateEdit {
+	return DesignUpdateEdit{
+		kind:           DesignUpdateEditKindProjectRefresh,
+		projectRefresh: v,
+	}
+}
+
+// AsProjectRefresh returns the value when the project_refresh branch is selected.
+func (u DesignUpdateEdit) AsProjectRefresh() (_ *DesignUpdateEditProjectRefresh, ok bool) {
+	if u.kind != DesignUpdateEditKindProjectRefresh {
+		return
+	}
+	return u.projectRefresh, true
+}
+
+// SetProjectRefresh selects the project_refresh branch and stores v.
+func (u *DesignUpdateEdit) SetProjectRefresh(v *DesignUpdateEditProjectRefresh) {
+	*u = DesignUpdateEdit{
+		kind:           DesignUpdateEditKindProjectRefresh,
+		projectRefresh: v,
+	}
+}
+
 // NewDesignUpdateEditUndo constructs DesignUpdateEdit with the undo branch set.
 func NewDesignUpdateEditUndo(v *DesignUpdateEditUndo) DesignUpdateEdit {
 	return DesignUpdateEdit{
@@ -4830,6 +4857,7 @@ func (u DesignUpdateEdit) Value() (any, error) {
 			string(DesignUpdateEditKindResolveExampleReview),
 			string(DesignUpdateEditKindResolvePreservedReview),
 			string(DesignUpdateEditKindRestore),
+			string(DesignUpdateEditKindProjectRefresh),
 			string(DesignUpdateEditKindUndo),
 		})
 	case DesignUpdateEditKindChangeRequest:
@@ -4872,6 +4900,11 @@ func (u DesignUpdateEdit) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "DesignUpdateEdit")
 		}
 		return u.restore, nil
+	case DesignUpdateEditKindProjectRefresh:
+		if u.projectRefresh == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateEdit")
+		}
+		return u.projectRefresh, nil
 	case DesignUpdateEditKindUndo:
 		if u.undo == nil {
 			return nil, goa.MissingFieldError("value", "DesignUpdateEdit")
@@ -4887,6 +4920,7 @@ func (u DesignUpdateEdit) Value() (any, error) {
 			string(DesignUpdateEditKindResolveExampleReview),
 			string(DesignUpdateEditKindResolvePreservedReview),
 			string(DesignUpdateEditKindRestore),
+			string(DesignUpdateEditKindProjectRefresh),
 			string(DesignUpdateEditKindUndo),
 		})
 	}
@@ -4995,6 +5029,12 @@ func (u *DesignUpdateEdit) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetRestore(v)
+	case string(DesignUpdateEditKindProjectRefresh):
+		var v *DesignUpdateEditProjectRefresh
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetProjectRefresh(v)
 	case string(DesignUpdateEditKindUndo):
 		var v *DesignUpdateEditUndo
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -5014,6 +5054,7 @@ func (u *DesignUpdateEdit) UnmarshalJSON(data []byte) error {
 			string(DesignUpdateEditKindResolveExampleReview),
 			string(DesignUpdateEditKindResolvePreservedReview),
 			string(DesignUpdateEditKindRestore),
+			string(DesignUpdateEditKindProjectRefresh),
 			string(DesignUpdateEditKindUndo),
 		})
 	}
@@ -5022,10 +5063,11 @@ func (u *DesignUpdateEdit) UnmarshalJSON(data []byte) error {
 
 // DesignUpdateObstacle holds exactly one of its branch values.
 type DesignUpdateObstacle struct {
-	kind           DesignUpdateObstacleKind
-	conflict       *DesignUpdateObstacleConflict
-	openedQuestion *DesignUpdateObstacleOpenedQuestion
-	cannotApply    *DesignUpdateObstacleCannotApply
+	kind                DesignUpdateObstacleKind
+	conflict            *DesignOverlapReview
+	conflictUnavailable *DesignOverlapUnavailable
+	openedQuestion      *DesignUpdateObstacleOpenedQuestion
+	cannotApply         *DesignUpdateObstacleCannotApply
 }
 
 // DesignUpdateObstacleKind records which DesignUpdateObstacle branch is selected.
@@ -5034,6 +5076,8 @@ type DesignUpdateObstacleKind string
 const (
 	// DesignUpdateObstacleKindConflict identifies the conflict branch.
 	DesignUpdateObstacleKindConflict DesignUpdateObstacleKind = "conflict"
+	// DesignUpdateObstacleKindConflictUnavailable identifies the conflict_unavailable branch.
+	DesignUpdateObstacleKindConflictUnavailable DesignUpdateObstacleKind = "conflict_unavailable"
 	// DesignUpdateObstacleKindOpenedQuestion identifies the opened_question branch.
 	DesignUpdateObstacleKindOpenedQuestion DesignUpdateObstacleKind = "opened_question"
 	// DesignUpdateObstacleKindCannotApply identifies the cannot_apply branch.
@@ -5046,7 +5090,7 @@ func (u DesignUpdateObstacle) Kind() DesignUpdateObstacleKind {
 }
 
 // NewDesignUpdateObstacleConflict constructs DesignUpdateObstacle with the conflict branch set.
-func NewDesignUpdateObstacleConflict(v *DesignUpdateObstacleConflict) DesignUpdateObstacle {
+func NewDesignUpdateObstacleConflict(v *DesignOverlapReview) DesignUpdateObstacle {
 	return DesignUpdateObstacle{
 		kind:     DesignUpdateObstacleKindConflict,
 		conflict: v,
@@ -5054,7 +5098,7 @@ func NewDesignUpdateObstacleConflict(v *DesignUpdateObstacleConflict) DesignUpda
 }
 
 // AsConflict returns the value when the conflict branch is selected.
-func (u DesignUpdateObstacle) AsConflict() (_ *DesignUpdateObstacleConflict, ok bool) {
+func (u DesignUpdateObstacle) AsConflict() (_ *DesignOverlapReview, ok bool) {
 	if u.kind != DesignUpdateObstacleKindConflict {
 		return
 	}
@@ -5062,10 +5106,34 @@ func (u DesignUpdateObstacle) AsConflict() (_ *DesignUpdateObstacleConflict, ok 
 }
 
 // SetConflict selects the conflict branch and stores v.
-func (u *DesignUpdateObstacle) SetConflict(v *DesignUpdateObstacleConflict) {
+func (u *DesignUpdateObstacle) SetConflict(v *DesignOverlapReview) {
 	*u = DesignUpdateObstacle{
 		kind:     DesignUpdateObstacleKindConflict,
 		conflict: v,
+	}
+}
+
+// NewDesignUpdateObstacleConflictUnavailable constructs DesignUpdateObstacle with the conflict_unavailable branch set.
+func NewDesignUpdateObstacleConflictUnavailable(v *DesignOverlapUnavailable) DesignUpdateObstacle {
+	return DesignUpdateObstacle{
+		kind:                DesignUpdateObstacleKindConflictUnavailable,
+		conflictUnavailable: v,
+	}
+}
+
+// AsConflictUnavailable returns the value when the conflict_unavailable branch is selected.
+func (u DesignUpdateObstacle) AsConflictUnavailable() (_ *DesignOverlapUnavailable, ok bool) {
+	if u.kind != DesignUpdateObstacleKindConflictUnavailable {
+		return
+	}
+	return u.conflictUnavailable, true
+}
+
+// SetConflictUnavailable selects the conflict_unavailable branch and stores v.
+func (u *DesignUpdateObstacle) SetConflictUnavailable(v *DesignOverlapUnavailable) {
+	*u = DesignUpdateObstacle{
+		kind:                DesignUpdateObstacleKindConflictUnavailable,
+		conflictUnavailable: v,
 	}
 }
 
@@ -5130,6 +5198,7 @@ func (u DesignUpdateObstacle) Value() (any, error) {
 	case "":
 		return nil, goa.InvalidEnumValueError("kind", "", []any{
 			string(DesignUpdateObstacleKindConflict),
+			string(DesignUpdateObstacleKindConflictUnavailable),
 			string(DesignUpdateObstacleKindOpenedQuestion),
 			string(DesignUpdateObstacleKindCannotApply),
 		})
@@ -5138,6 +5207,11 @@ func (u DesignUpdateObstacle) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "DesignUpdateObstacle")
 		}
 		return u.conflict, nil
+	case DesignUpdateObstacleKindConflictUnavailable:
+		if u.conflictUnavailable == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateObstacle")
+		}
+		return u.conflictUnavailable, nil
 	case DesignUpdateObstacleKindOpenedQuestion:
 		if u.openedQuestion == nil {
 			return nil, goa.MissingFieldError("value", "DesignUpdateObstacle")
@@ -5151,6 +5225,7 @@ func (u DesignUpdateObstacle) Value() (any, error) {
 	default:
 		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
 			string(DesignUpdateObstacleKindConflict),
+			string(DesignUpdateObstacleKindConflictUnavailable),
 			string(DesignUpdateObstacleKindOpenedQuestion),
 			string(DesignUpdateObstacleKindCannotApply),
 		})
@@ -5213,11 +5288,17 @@ func (u *DesignUpdateObstacle) UnmarshalJSON(data []byte) error {
 	raw.Value = value
 	switch raw.Type {
 	case string(DesignUpdateObstacleKindConflict):
-		var v *DesignUpdateObstacleConflict
+		var v *DesignOverlapReview
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetConflict(v)
+	case string(DesignUpdateObstacleKindConflictUnavailable):
+		var v *DesignOverlapUnavailable
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetConflictUnavailable(v)
 	case string(DesignUpdateObstacleKindOpenedQuestion):
 		var v *DesignUpdateObstacleOpenedQuestion
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -5236,6 +5317,7 @@ func (u *DesignUpdateObstacle) UnmarshalJSON(data []byte) error {
 		}
 		return goa.InvalidEnumValueError("kind", raw.Type, []any{
 			string(DesignUpdateObstacleKindConflict),
+			string(DesignUpdateObstacleKindConflictUnavailable),
 			string(DesignUpdateObstacleKindOpenedQuestion),
 			string(DesignUpdateObstacleKindCannotApply),
 		})
@@ -5989,6 +6071,199 @@ func (u *ExampleReviewResponse) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("kind", raw.Type, []any{
 			string(ExampleReviewResponseKindKeep),
 			string(ExampleReviewResponseKindAccept),
+		})
+	}
+	return nil
+}
+
+// FileTextContent holds exactly one of its branch values.
+type FileTextContent struct {
+	kind    FileTextContentKind
+	text    FileTextContentText
+	absent  *AbsentFile
+	omitted FileTextOmission
+}
+
+// FileTextContentKind records which FileTextContent branch is selected.
+type FileTextContentKind string
+
+const (
+	// FileTextContentKindText identifies the text branch.
+	FileTextContentKindText FileTextContentKind = "text"
+	// FileTextContentKindAbsent identifies the absent branch.
+	FileTextContentKindAbsent FileTextContentKind = "absent"
+	// FileTextContentKindOmitted identifies the omitted branch.
+	FileTextContentKindOmitted FileTextContentKind = "omitted"
+)
+
+// Kind returns the selected branch.
+func (u FileTextContent) Kind() FileTextContentKind {
+	return u.kind
+}
+
+// NewFileTextContentText constructs FileTextContent with the text branch set.
+func NewFileTextContentText(v FileTextContentText) FileTextContent {
+	return FileTextContent{
+		kind: FileTextContentKindText,
+		text: v,
+	}
+}
+
+// AsText returns the value when the text branch is selected.
+func (u FileTextContent) AsText() (_ FileTextContentText, ok bool) {
+	if u.kind != FileTextContentKindText {
+		return
+	}
+	return u.text, true
+}
+
+// SetText selects the text branch and stores v.
+func (u *FileTextContent) SetText(v FileTextContentText) {
+	*u = FileTextContent{
+		kind: FileTextContentKindText,
+		text: v,
+	}
+}
+
+// NewFileTextContentAbsent constructs FileTextContent with the absent branch set.
+func NewFileTextContentAbsent(v *AbsentFile) FileTextContent {
+	return FileTextContent{
+		kind:   FileTextContentKindAbsent,
+		absent: v,
+	}
+}
+
+// AsAbsent returns the value when the absent branch is selected.
+func (u FileTextContent) AsAbsent() (_ *AbsentFile, ok bool) {
+	if u.kind != FileTextContentKindAbsent {
+		return
+	}
+	return u.absent, true
+}
+
+// SetAbsent selects the absent branch and stores v.
+func (u *FileTextContent) SetAbsent(v *AbsentFile) {
+	*u = FileTextContent{
+		kind:   FileTextContentKindAbsent,
+		absent: v,
+	}
+}
+
+// NewFileTextContentOmitted constructs FileTextContent with the omitted branch set.
+func NewFileTextContentOmitted(v FileTextOmission) FileTextContent {
+	return FileTextContent{
+		kind:    FileTextContentKindOmitted,
+		omitted: v,
+	}
+}
+
+// AsOmitted returns the value when the omitted branch is selected.
+func (u FileTextContent) AsOmitted() (_ FileTextOmission, ok bool) {
+	if u.kind != FileTextContentKindOmitted {
+		return
+	}
+	return u.omitted, true
+}
+
+// SetOmitted selects the omitted branch and stores v.
+func (u *FileTextContent) SetOmitted(v FileTextOmission) {
+	*u = FileTextContent{
+		kind:    FileTextContentKindOmitted,
+		omitted: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u FileTextContent) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u FileTextContent) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(FileTextContentKindText),
+			string(FileTextContentKindAbsent),
+			string(FileTextContentKindOmitted),
+		})
+	case FileTextContentKindText:
+		return u.text, nil
+	case FileTextContentKindAbsent:
+		if u.absent == nil {
+			return nil, goa.MissingFieldError("value", "FileTextContent")
+		}
+		return u.absent, nil
+	case FileTextContentKindOmitted:
+		return u.omitted, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(FileTextContentKindText),
+			string(FileTextContentKindAbsent),
+			string(FileTextContentKindOmitted),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u FileTextContent) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *FileTextContent) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "FileTextContent")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(FileTextContentKindText):
+		var v FileTextContentText
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetText(v)
+	case string(FileTextContentKindAbsent):
+		var v *AbsentFile
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAbsent(v)
+	case string(FileTextContentKindOmitted):
+		var v FileTextOmission
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOmitted(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "FileTextContent")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(FileTextContentKindText),
+			string(FileTextContentKindAbsent),
+			string(FileTextContentKindOmitted),
 		})
 	}
 	return nil

@@ -25,6 +25,8 @@ export interface EarlierRequestBlockersProps {
   waiting: Omit<EarlierRequestStates, "included">;
   ids: EarlierRequestBlockerIDs;
   onNavigate: (address: WorkspaceAddress) => void;
+  recovery?: React.ReactNode;
+  hideConsequence?: boolean;
 }
 
 // earlierRequestKindLabels are the short labels that say what each kind of
@@ -80,18 +82,21 @@ export function earlierRequestConsequence(waiting: Omit<EarlierRequestStates, "i
 }
 
 // EarlierRequestBlockers renders nothing when Agree waits for no earlier request.
-export function EarlierRequestBlockers({ waiting, ids, onNavigate }: EarlierRequestBlockersProps) {
-  const consequence = earlierRequestConsequence(waiting);
-  if (consequence === undefined) return null;
+export function EarlierRequestBlockers({
+  waiting, ids, onNavigate, recovery, hideConsequence = false,
+}: EarlierRequestBlockersProps) {
+  const consequence = hideConsequence ? undefined : earlierRequestConsequence(waiting);
+  if (consequence === undefined && recovery === undefined) return null;
   const listed: Record<EarlierRequestKind, readonly ListedEarlierRequest[]> = {
     agreeFirst: waiting.agreeFirst, alreadyAgreed: waiting.alreadyAgreed,
     notReady: waiting.notReady, changed: waiting.changed, unreadable: waiting.unreadable,
     missing: waiting.missing.map((request) => ({ ...request, address: null })),
   };
   return <div className="proposal-agreement-earlier">
-    <p id={ids.consequence} className="proposal-agreement-note">{consequence}</p>
+    {consequence === undefined ? null : <p id={ids.consequence} className="proposal-agreement-note">{consequence}</p>}
     <EarlierRequestGroups onNavigate={onNavigate}
       groups={earlierRequestKinds.map((kind) => ({ id: ids[kind], label: earlierRequestKindLabels[kind], requests: listed[kind] }))} />
+    {recovery}
   </div>;
 }
 

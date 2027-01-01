@@ -28,10 +28,11 @@ import { ProposalView } from "./features/proposal/proposal-view";
 import { ProposalReviewRecoveryLink, currentReviewRecovery, reviewRecoveryTerminal } from "./features/proposal/proposal-review-recovery";
 import { SavedProposalOverview } from "./features/proposal/proposal-preview";
 import { agreementUnfinishedFlows, pendingReviewText, ProposalActionMessage, ProposalAgreement, type ProposalAgreementProps } from "./features/proposal/proposal-agreement";
+import { pendingDesignUpdateBlocker } from "./features/proposal/proposal-dependency-review";
 import { AnswerReceipt, savedReceiptChoices, type ReceiptDraftActions } from "./features/proposal/answer-receipt";
 import { WalkView } from "./features/walk/walk-view";
 import type { CorrectionRow } from "./domain/corrections";
-import { WorkspaceProposalFeedback } from "./workspace-proposal-feedback";
+import { WorkspaceProposalFeedback, workspaceProposalRecovery } from "./workspace-proposal-feedback";
 import { InspectView } from "./features/inspect/inspect-view";
 import type { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import type { DocumentEditing } from "./features/inspect/design-document";
@@ -40,6 +41,7 @@ import {
   type QuestionDraft,
 } from "./ui";
 import type { AdoptionService, AdoptionStrategy } from "./domain/adoption";
+import { designUpdateConflictAttention } from "./domain/design-note";
 import { isActiveTestRepair } from "./domain/test-repair";
 import { architectRefreshRecovery } from "./domain/drawing-review";
 import { roleNeedsUserInput, serverRoleAttentionByHandle, type ConfigurableAgentRole } from "./domain/roles";
@@ -606,17 +608,10 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const replacingBuild = target?.agreements.some((member) => member.change_id === changeID) === true;
     const updateBlocker = design.snapshot.agreement?.blockers.find(({ kind }) => kind === "pending_design_updates");
     const blockingUpdate = changeUpdates?.items.find(({ update_id }) => update_id === updateBlocker?.target_key);
-    const blockingRequest = blockingUpdate?.input.kind === "change_request" ? blockingUpdate : undefined;
     const documentEditing: DocumentEditing | undefined = !currentDesign || address.proposal?.saved || changeUpdates === undefined ||
       workspace.merged.some((item) => item.change_id === changeID) ? undefined : proposalDocumentEditing({
-      changeID,
-      requestRevision,
-      disabled: proposalDisabled,
-      updates: changeUpdates.items,
-      documentDrafts,
-      companion,
-      onNavigate: (nextAddress) => onNavigate(nextAddress, selected),
-      onRender,
+      changeID, requestRevision, disabled: proposalDisabled, updates: changeUpdates.items,
+      documentDrafts, companion, onNavigate: (nextAddress) => onNavigate(nextAddress, selected), onRender,
     });
     const launchChoices = availableAgents.length > 0 ? (
       <LaunchChoicesBox
@@ -645,14 +640,12 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const { included, ...waiting } = earlierStates;
     const includes = [...readyPredecessors.map((agreement) => ({ ...agreementRow(agreement), changeID: agreement.change_id })), ...included];
     const buildAction = workspaceBuildAction(workspace);
-    const addTo: AddAgreements["base"] | undefined = buildAction.kind === "start_new"
+    const canStartBuild = buildAction.kind === "start_new" && design.snapshot.proposal_recovery === undefined;
+    const addTo: AddAgreements["base"] | undefined = canStartBuild
       ? { kind: "no_open_build", choices: buildOverrides }
-      : buildAction.kind === "update_current"
-        ? { kind: "current_target", target_id: buildAction.targetID }
-        : undefined;
-    const buildEffect = buildAction.kind === "update_current" ? "update_build" as const
-      : buildAction.kind === "start_new" ? "start_build" as const
-      : "agree_only" as const;
+      : buildAction.kind === "update_current" ? { kind: "current_target", target_id: buildAction.targetID } : undefined;
+    const buildEffect = buildAction.kind === "update_current" ? "update_build"
+      : canStartBuild ? "start_build" : "agree_only";
     const agreeWaitReassurance = buildAction.kind === "wait_for_first_use"
       ? `Saves your agreement. Starting a build waits until ${buildAction.reason}.`
       : undefined;
@@ -668,6 +661,11 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       : <ProposalReviewRecoveryLink action={recovery} changeID={changeID} revision={requestRevision} onNavigate={navigateWithinProposal} />;
     const leavesNeedsYou = workspace.waiting.some(({ request }) => (request.type === "review_recovery" || request.type === "question" ||
       request.type === "proposal") && request.value.change_id === changeID && request.value.request_revision === requestRevision);
+    const isConfirmed = design.snapshot.subject_kind === "confirmed";
+    const proposalRecoveryAction = workspaceProposalRecovery(draftScope, changeID, requestRevision,
+      currentDesign && selected.newerProposal === undefined && (isConfirmed || !shownVersion.saved) ? design.snapshot.proposal_recovery : undefined,
+      subjectError !== null || selected.newerProposal !== undefined ? "unavailable" : buildAvailability,
+      companion, design.snapshot.based_on, workspace, navigateWithinProposal);
     const agreement: ProposalAgreementProps = {
       newServiceCode: design.snapshot.new_service_code.map((placement) => ({
         ...placement,
@@ -684,27 +682,27 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         ...buildRecovery,
         onRetry: retry === undefined ? undefined : () => onUpdateBuild({ operation: "add_to_build", payload: retry }),
         availability: buildAvailability,
-        onAskArchitect: buildRecovery.message === undefined ? undefined : () => agents.askArchitect(),
+        onAskArchitect: buildRecovery.message === undefined || proposalRecoveryAction !== undefined
+          ? undefined : () => agents.askArchitect(),
       },
       blocker: currentDesign && updateBlocker !== undefined
-        ? { message: blockingRequest !== undefined
-          ? "The Architect needs to update the design before you can agree. You can also withdraw this request in History."
-          : "Available when the Architect finishes your design update." }
-        : currentDesign ? existingProgramBlocker(design.snapshot, earlierStates, setAsideAgreements, agreementRow, agreementAvailability) : undefined,
+        ? pendingDesignUpdateBlocker(blockingUpdate, (event) => companion.showDesignUpdates(changeID, updateBlocker.target_key, {
+            opener: event.currentTarget,
+            reviewConflict: designUpdateConflictAttention(blockingUpdate) !== undefined,
+          }))
+        : currentDesign && proposalRecoveryAction?.earlier === undefined
+          ? existingProgramBlocker(design.snapshot, earlierStates, setAsideAgreements, agreementRow, agreementAvailability)
+          : undefined,
       dependencyChanges: currentDesign ? design.snapshot.dependency_changes : undefined,
+      proposalRecovery: proposalRecoveryAction,
       architecture: agreementArchitectureForProposal({
         currentDesign, saved: shownVersion.saved, snapshot: design.snapshot, visit,
         designAddress: (position) => ({ kind: "change", id: changeID, proposal: { ...shownVersion, design: position } }),
         onRequestDesignChange: !editableFeedback || subjectError !== null ? undefined : () => {
           const overviewDestination = address.proposal?.walk !== undefined || address.proposal?.design !== undefined
             ? { kind: "change" as const, id: changeID, proposal: { revision: requestRevision } } : undefined;
-          companion.openDesignNote(
-            changeID,
-            design.revision.summary,
-            { kind: "proposal_feedback", mode: "request", revision: requestRevision, target: ["scope"] },
-            "",
-            overviewDestination,
-          );
+          companion.openDesignNote(changeID, design.revision.summary,
+            { kind: "proposal_feedback", mode: "request", revision: requestRevision, target: ["scope"] }, "", overviewDestination);
         },
         architectAction: ((): ArchitectRefreshAction | undefined => {
           const recovery = architectRefreshRecovery(workspace.team.roles, workspace.activity);
@@ -715,8 +713,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         })(),
         onRefresh,
       }),
-      launchUnavailable: buildAction.kind === "start_new" && launchUnavailable,
-      launchChoices: buildAction.kind === "start_new" ? launchChoices : undefined,
+      launchUnavailable: canStartBuild && launchUnavailable,
+      launchChoices: canStartBuild ? launchChoices : undefined,
       buildEffect,
       reassurance: agreeWaitReassurance,
       includes,
@@ -732,7 +730,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         ? (keepArchitecture) => onAgreeProposal({ ...confirmation, ...(keepArchitecture ? { keep_architecture: {} } : {}) }, undefined, readyPredecessors, pendingPredecessors)
         : undefined,
     };
-    const isConfirmed = design.snapshot.subject_kind === "confirmed";
     const showsCommitStart = currentDesign && selected.newerProposal === undefined && workspaceAdoption !== undefined &&
       !workspace.merged.some((item) => item.change_id === changeID) &&
       (isConfirmed || (!shownVersion.saved && design.snapshot.subject_kind === "proposal"));
@@ -745,39 +742,28 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const prominentAgreement = !firstUseLeads;
     const commitStart = showsCommitStart
       ? <WorkspaceProposalCommitStart
-          brief={brief}
-          snapshot={design.snapshot}
-          leadAction={!hasProposalAction}
-          workspaceAdoption={workspaceAdoption}
-          adoption={adoption}
-          actionAvailability={actionAvailability}
-          requestActions={requestActions}
-          savedServiceChoices={savedServiceChoices}
-          onChangeSavedService={onChangeSavedService}
-          onStartSavedBrief={onStartSavedBrief}
-          onNavigate={(destination) => onNavigate(destination, selected)}
+          brief={brief} snapshot={design.snapshot} leadAction={!hasProposalAction} workspaceAdoption={workspaceAdoption}
+          adoption={adoption} actionAvailability={actionAvailability} requestActions={requestActions}
+          savedServiceChoices={savedServiceChoices} onChangeSavedService={onChangeSavedService}
+          onStartSavedBrief={onStartSavedBrief} onNavigate={(destination) => onNavigate(destination, selected)}
         />
       : undefined;
     if (address.proposal?.design !== undefined) {
       return (
         <WorkspaceDesignTab
-          request={request} onRefresh={onRefresh}
-          snapshot={design.snapshot}
-          position={address.proposal.design}
-          openDecisionKeys={address.proposal.saved ? undefined : questionsToAnswer}
-          onNavigate={navigateWithinProposal}
-          reviewOpen={reviewOpen}
-          onToggleReview={onToggleReview}
-          documentEditing={documentEditing}
-          documentHistory={historyButton}
-          notice={revisionNotice} reviewRecovery={reviewRecovery}
-          commitStart={commitStart}
+          draftScope={draftScope} request={request} onRefresh={onRefresh} snapshot={design.snapshot}
+          position={address.proposal.design} openDecisionKeys={address.proposal.saved ? undefined : questionsToAnswer}
+          onNavigate={navigateWithinProposal} reviewOpen={reviewOpen} onToggleReview={onToggleReview}
+          documentEditing={documentEditing} documentHistory={historyButton}
+          notice={revisionNotice} reviewRecovery={reviewRecovery} commitStart={commitStart}
+          proposalUpdates={{
+            items: changeUpdates?.items ?? [],
+            open: (updateID, opener, reviewConflict) => companion.showDesignUpdates(changeID, updateID, { opener, reviewConflict }),
+          }}
+          proposalRecovery={proposalRecoveryAction && { ...proposalRecoveryAction, prominent: isConfirmed && !firstUseLeads }}
           historical={address.proposal.saved === true && !currentDesign}
           onQuestion={(position, subject) => companion.openDesignNote(changeID, subject, {
-            kind: "inspection",
-            revision: requestRevision,
-            saved: address.proposal?.saved,
-            position,
+            kind: "inspection", revision: requestRevision, saved: address.proposal?.saved, position,
           })}
           subject={{
             title: design.revision.summary, changeID, revision: requestRevision, saved: address.proposal.saved,
@@ -930,6 +916,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onSendNote={(options) => void companion.sendDesignNote(options)}
         onDismissNoteAttempt={companion.dismissPendingDesignNoteAttempt}
         onCancelUnbackedNote={companion.cancelUnbackedSend}
+        onOpenHistory={(returnTo, opener) => companion.showDesignUpdates(changeID, undefined, { returnTo, opener })}
       />
     );
   }

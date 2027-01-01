@@ -161,7 +161,8 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 		return ok && proposal.ChangeID == agreed.ChangeID
 	}))
 	_, err = reopened.ResolveDesignUpdate(user, &genhighbay.ResolveDesignUpdatePayload{
-		ChangeID: agreed.ChangeID, UpdateID: third.UpdateID, Resolution: "use_user_edit",
+		ChangeID: agreed.ChangeID, UpdateID: third.UpdateID,
+		RequestRevision: appliedSecond.RequestRevision, Resolution: "proceed",
 	})
 	require.NoError(t, err)
 	assignment, err = reopened.TakeDesignUpdate(guide, &genhighbay.TakeDesignUpdatePayload{ChangeID: agreed.ChangeID})
@@ -1457,7 +1458,8 @@ func testDeclineTakenAnswer(
 		require.NoError(t, err)
 		assert.Equal(t, genhighbay.DesignUpdateWorkKindWaiting, assignment.Work.Kind())
 		_, err = cp.ResolveDesignUpdate(owner, &genhighbay.ResolveDesignUpdatePayload{
-			ChangeID: card.ChangeID, UpdateID: queued.UpdateID, Resolution: "use_user_edit",
+			ChangeID: card.ChangeID, UpdateID: queued.UpdateID,
+			RequestRevision: card.RequestRevision, Resolution: "proceed",
 		})
 		assertRefused(t, err, "conflict")
 		if len(corrections) != 0 {

@@ -213,6 +213,7 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 		"answer_decisions", "change_design_answer", "save_diagram_layout", "save_current_design_layout", "export_agreed_design_view",
 		"submit_design_update", "open_design_document", "cancel_design_update",
 		"resolve_design_update", "undo_design_update", "restore_design_revision",
+		"get_design_update_conflict_file", "get_design_update_conflict_text",
 		"submit_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect"}
 	for _, operation := range httpOnly {
 		assert.NotContains(t, toolNames, operation, "%s stays HTTP-only", operation)

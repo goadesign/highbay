@@ -640,9 +640,21 @@ type Client struct {
 	// save_current_design_layout endpoint.
 	SaveCurrentDesignLayoutDoer goahttp.Doer
 
+	// GetDesignUpdateConflictFile Doer is the HTTP client used to make requests to
+	// the get_design_update_conflict_file endpoint.
+	GetDesignUpdateConflictFileDoer goahttp.Doer
+
+	// GetDesignUpdateConflictText Doer is the HTTP client used to make requests to
+	// the get_design_update_conflict_text endpoint.
+	GetDesignUpdateConflictTextDoer goahttp.Doer
+
 	// SubmitDesignChangeRequest Doer is the HTTP client used to make requests to
 	// the submit_design_change_request endpoint.
 	SubmitDesignChangeRequestDoer goahttp.Doer
+
+	// RequestProposalRefresh Doer is the HTTP client used to make requests to the
+	// request_proposal_refresh endpoint.
+	RequestProposalRefreshDoer goahttp.Doer
 
 	// SubmitDesignUpdate Doer is the HTTP client used to make requests to the
 	// submit_design_update endpoint.
@@ -866,7 +878,10 @@ func NewClient(
 		RecordDissentResponseDoer:           doer,
 		SaveDiagramLayoutDoer:               doer,
 		SaveCurrentDesignLayoutDoer:         doer,
+		GetDesignUpdateConflictFileDoer:     doer,
+		GetDesignUpdateConflictTextDoer:     doer,
 		SubmitDesignChangeRequestDoer:       doer,
+		RequestProposalRefreshDoer:          doer,
 		SubmitDesignUpdateDoer:              doer,
 		OpenDesignDocumentDoer:              doer,
 		CancelDesignUpdateDoer:              doer,
@@ -4366,6 +4381,54 @@ func (c *Client) SaveCurrentDesignLayout() goa.Endpoint {
 	}
 }
 
+// GetDesignUpdateConflictFile returns an endpoint that makes HTTP requests to
+// the highbay service get_design_update_conflict_file server.
+func (c *Client) GetDesignUpdateConflictFile() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetDesignUpdateConflictFileRequest(c.encoder)
+		decodeResponse = DecodeGetDesignUpdateConflictFileResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetDesignUpdateConflictFileRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetDesignUpdateConflictFileDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_design_update_conflict_file", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetDesignUpdateConflictText returns an endpoint that makes HTTP requests to
+// the highbay service get_design_update_conflict_text server.
+func (c *Client) GetDesignUpdateConflictText() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetDesignUpdateConflictTextRequest(c.encoder)
+		decodeResponse = DecodeGetDesignUpdateConflictTextResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetDesignUpdateConflictTextRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetDesignUpdateConflictTextDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_design_update_conflict_text", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
 // SubmitDesignChangeRequest returns an endpoint that makes HTTP requests to
 // the highbay service submit_design_change_request server.
 func (c *Client) SubmitDesignChangeRequest() goa.Endpoint {
@@ -4385,6 +4448,30 @@ func (c *Client) SubmitDesignChangeRequest() goa.Endpoint {
 		resp, err := c.SubmitDesignChangeRequestDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "submit_design_change_request", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// RequestProposalRefresh returns an endpoint that makes HTTP requests to the
+// highbay service request_proposal_refresh server.
+func (c *Client) RequestProposalRefresh() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeRequestProposalRefreshRequest(c.encoder)
+		decodeResponse = DecodeRequestProposalRefreshResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildRequestProposalRefreshRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.RequestProposalRefreshDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "request_proposal_refresh", err)
 		}
 		return decodeResponse(resp)
 	}

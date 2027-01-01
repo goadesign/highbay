@@ -117,7 +117,19 @@
   overflow-wrap: anywhere;
 }
 
-.proposal-agreement-earlier-list .workspace-link {
+.proposal-source-revisions {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-inline-start: 1.35em;
+  max-inline-size: 64ch;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.proposal-agreement-earlier-list .workspace-link,
+.proposal-source-revisions .workspace-link {
   color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -487,6 +499,10 @@
 
 .inspect-notices {
   margin-block-start: var(--s4);
+}
+
+.inspect-notices:empty {
+  display: none;
 }
 
 .inspect-status {

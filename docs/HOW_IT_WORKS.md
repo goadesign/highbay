@@ -463,8 +463,12 @@ remove the question or ask the Architect to restore your earlier choice.
 
 **Agree and build** also agrees each earlier proposal the design builds on,
 in order, when they are all ready. Otherwise the agreement lists what it waits
-for. When an earlier request changed after this design, the agreement says so
-and links to that request's current version.
+for and links to the current version of any earlier request that changed.
+When Highbay offers **Review earlier requests**, open it to see
+the exact revisions in order, including any additional request the new design
+needs. Add any instructions and select **Request updated proposal**. If an
+earlier design changes again, review the new source before sending. The
+current proposal stays readable while the Architect prepares another one.
 When a request you already agreed to follows one you have not, **Agree first**
 names the request to agree to on its own. This proposal's agreement then
 includes both. **Already agreed** opens the agreement you made, even when a
@@ -536,8 +540,20 @@ Use **Ask in Project channel** to follow up if you're still waiting.
 
 You can cancel an edit while it is pending, waiting for an answer, or blocked
 by a constraint.
-If you and the Architect changed the same lines, the update shows both
-versions and the original text before you choose.
+If a saved edit, undo, or request to update the proposal overlaps with changes
+in the current proposal, choose **Review conflicting files** (from the proposal
+or **History**) to open the side review pane. It lists every overlapping file
+together with whether its starting copy updates, replaces, adds, leaves empty,
+or deletes the file. Select each file to inspect the changes from the current
+current proposal first, or switch the **View** selector to the starting file,
+the current proposal, or the **Before** and **After** versions of each source
+that changed that file; large files open in pages so you can read the full
+text. For a proposal refresh with earlier requests, incoming edits replace yours on
+conflicting lines (Highbay applies project changes first, then changes from
+earlier requests in order). Continue with those starting files—and before
+agreeing, check that the new proposal keeps the edits you want or select
+**Request a change**—or stop the request to record it as **Not applied** in
+History and keep the current proposal unchanged.
 An applied update links to the design it produced. **Undo** requests a reversal
 of one update. **Restore this version** requests a new proposal based on that
 version. If another update changes the proposal first, the restore appears in
@@ -708,12 +724,43 @@ proposal, use the Agreement controls to decide what to build.
 When a proposal changes `go.mod` or adds checksums to `go.sum`, choose the link
 beside Agreement that names the changed files, such as **View go.mod changes**.
 The comparison shows the versions in the project commit the Architect worked
-from and the changes the proposal asks you to
-accept. When Highbay cannot read that commit or its dependency files, restore
-them in the project checkout, then select **Try again** on the proposal. If you
-commit a different `go.mod` after the proposal, Highbay may ask the Architect
-to update the same request and propose a revision before you can build from
-that commit.
+from and the changes the proposal asks you to accept. If Highbay cannot read
+the commit or a dependency file from it, restore the item named in the message
+in the project checkout. Select **Try again** when it is offered to reread the
+same saved proposal.
+
+If the current checkout has a different `go.mod`, Highbay may require an
+updated proposal before a Build can use that commit. An open Build keeps
+using its own project commit. Use **Agree to design** to save the reviewed
+proposal without starting a Build.
+
+Use **Request updated proposal** to send the Architect the project commit
+shown with the action. If Highbay asks you to return to the checkout where
+you selected an existing program, switch to that project history and reopen
+the proposal. Commit any changes to files needed for the review before
+requesting an update. Your earlier Agreement remains available while the
+Architect prepares the new proposal. A refresh that preserves the agreed
+behavior can use the existing Flow evidence. Review the new Skeptic findings,
+or choose **Agree without the Skeptic’s review** when offered for the new proposal.
+
+If Highbay can no longer read the saved proposal’s files, ask the Architect to
+update the draft and publish a new proposal. If that happens after you request an
+update, open **History** from the proposal and select **Withdraw request**. You
+can still read the instructions you sent in History.
+
+If another request was designed from the earlier Agreement, it may need
+to be checked again before both can enter one Build. Start with the
+earlier request, or set the later one aside if you want to proceed without
+it. After an earlier request changes or merges, use **Request updated proposal** to
+bring the project and selected earlier designs into this proposal. If those
+sources overlap with the current proposal, choose **Review conflicting files**
+(from the proposal or **History**) to inspect each overlapping file, its changes
+from the current proposal, its starting file, and each contributing source.
+On conflicting lines, incoming edits replace yours—Highbay applies project
+changes first, then changes from earlier requests in order. Continue to build
+from those starting files—and before agreeing, check that the new proposal keeps
+the edits you want or select **Request a change**—or stop the refresh to keep
+the current proposal unchanged.
 
 If Highbay marks the review **Review incomplete**, open the proposal
 from **Needs you** or **Work**. **Overview** shows how to connect the

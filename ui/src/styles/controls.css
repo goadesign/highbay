@@ -390,6 +390,18 @@
   overflow-wrap: anywhere;
 }
 
+.row-request-pending-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.row-request-pending-head > .row-request-label {
+  margin: 0;
+}
+
 .row-request-pending-item {
   display: grid;
   gap: 6px;
@@ -401,7 +413,8 @@
   border-block-start: 1px solid var(--border);
 }
 
-.row-request-pending-quote {
+.row-request-pending-quote,
+.row-request-pending-empty {
   margin: 0;
   padding: var(--s2) var(--s3);
   border-inline-start: 2px solid var(--border);
@@ -410,8 +423,11 @@
   color: var(--text);
   font-size: 13.5px;
   line-height: 1.45;
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.row-request-pending-quote {
+  white-space: pre-wrap;
 }
 
 .earlier-drafts-body {

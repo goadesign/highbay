@@ -15,17 +15,12 @@ import (
 // they carry the same intent, evaluation, source, baseline and Decision choices.
 // The proposal's summary and revision note label the design without changing it.
 func (s *cardStore) sameSkepticInputs(ctx context.Context, before, after storedRevision) (bool, error) {
-	sameContext := before.card.Prompt == after.card.Prompt &&
+	sameContext := samePublishedBehavior(before, after) &&
 		slices.Equal(changeRevisions(before.card.BasedOn), changeRevisions(after.card.BasedOn)) &&
-		maps.Equal(before.card.Answers, after.card.Answers) &&
-		reflect.DeepEqual(nonNilSlice(before.card.Ambiguities), nonNilSlice(after.card.Ambiguities)) &&
-		reflect.DeepEqual(nonNilSlice(before.card.QuestionCarries), nonNilSlice(after.card.QuestionCarries)) &&
-		slices.EqualFunc(before.card.Examples, after.card.Examples, sameExample) &&
-		slices.Equal(before.card.PreservedBehaviors, after.card.PreservedBehaviors) &&
 		maps.Equal(before.designDeps, after.designDeps) &&
+		before.madeFrom.reviewedProjectCommit() == after.madeFrom.reviewedProjectCommit() &&
 		before.baselineCommit == after.baselineCommit && before.baselineDesignCommit == after.baselineDesignCommit &&
-		sameReviewEvaluation(before.baselineEval, after.baselineEval) &&
-		slices.EqualFunc(before.decisionAnswers, after.decisionAnswers, sameReviewedDecisionAnswer)
+		sameReviewEvaluation(before.baselineEval, after.baselineEval)
 	if !sameContext {
 		return false, nil
 	}
@@ -37,6 +32,43 @@ func (s *cardStore) sameSkepticInputs(ctx context.Context, before, after storedR
 		return false, nil
 	}
 	return s.sameAuthoredReviewInputs(ctx, before, after, links)
+}
+
+// samePublishedBehavior compares the stated request and prior choices.
+// Callers separately verify the earlier designs the request relies on.
+func samePublishedBehavior(before, after storedRevision) bool {
+	return before.card.Prompt == after.card.Prompt &&
+		maps.Equal(before.card.Answers, after.card.Answers) &&
+		reflect.DeepEqual(nonNilSlice(before.card.Ambiguities), nonNilSlice(after.card.Ambiguities)) &&
+		reflect.DeepEqual(nonNilSlice(before.card.QuestionCarries), nonNilSlice(after.card.QuestionCarries)) &&
+		slices.EqualFunc(before.card.Examples, after.card.Examples, sameExample) &&
+		slices.Equal(before.card.PreservedBehaviors, after.card.PreservedBehaviors) &&
+		slices.EqualFunc(before.decisionAnswers, after.decisionAnswers, sameReviewedDecisionAnswer)
+}
+
+// sameRefreshedAgreementDesign compares the Agreement and proposal produced
+// by evaluation. Go module versions can move while their evaluated design
+// stays the same. Every other evaluated fact must match.
+func (s *cardStore) sameRefreshedAgreementDesign(before studioBaseline, after storedRevision) (bool, error) {
+	prior, next := before.binding.referenceFor(before.evaluation), after.evaluation.referenceFor(after.systemEval)
+	if sameEvaluation(prior, next) {
+		return true, nil
+	}
+	if prior != nil && next != nil && prior.Workflow != next.Workflow {
+		return false, nil
+	}
+	if err := s.readBoundEvaluation(&before.evaluation, &before.binding); err != nil {
+		return false, err
+	}
+	if err := s.readBoundEvaluation(&after.systemEval, &after.evaluation); err != nil {
+		return false, err
+	}
+	if before.evaluation == nil || after.systemEval == nil {
+		return false, nil
+	}
+	oldDesign, newDesign := *before.evaluation, *after.systemEval
+	oldDesign.DesignDeps, newDesign.DesignDeps = nil, nil
+	return sameReviewEvaluation(&oldDesign, &newDesign), nil
 }
 
 // sameReviewEvaluation compares the design readers' saved evidence. The three

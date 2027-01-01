@@ -1101,8 +1101,16 @@ func (c *ControlPlane) GetChange(ctx context.Context, p *genhighbay.GetChangePay
 	c.mu.RLock()
 	record, err := c.ownedCardWorkflow(principal.ID, p.ChangeID)
 	var builds projectBuilds
+	var staleOverlap string
 	if err == nil {
 		builds, err = c.cards.loadProjectBuilds()
+	}
+	if err == nil && principal.Kind == CallerUser {
+		var sourceErr error
+		staleOverlap, sourceErr = c.overlapSourceChange(record, record.firstUnfinishedDesignUpdate())
+		if sourceErr != nil {
+			err = genhighbay.MakeUnavailable(sourceErr)
+		}
 	}
 	c.mu.RUnlock()
 	if err != nil {
@@ -1115,7 +1123,7 @@ func (c *ControlPlane) GetChange(ctx context.Context, p *genhighbay.GetChangePay
 	result.LastMerge = builds.mergedAgreements()[p.ChangeID].change(record)
 	result.LandedApproval = record.landedApproval(result.LastMerge)
 	if principal.Kind == CallerUser {
-		result.DesignUpdates = record.designUpdateView()
+		result.DesignUpdates = record.designUpdateView(staleOverlap)
 	}
 	return result, nil
 }

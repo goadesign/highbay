@@ -3272,7 +3272,7 @@ paths:
             tags:
                 - highbay
             summary: cancel_design_update highbay
-            description: Cancel the named update while it is pending or waiting for the person to answer a question or resolve a constraint. The person can also withdraw a change request while the Architect applies it. Return the saved outcome.
+            description: Cancel the named update while it is pending or waiting for the person to answer a question or resolve a constraint. The person can also withdraw a change request or proposal refresh while the Architect applies it. Return the saved outcome.
             operationId: highbay#cancel_design_update
             parameters:
                 - name: change_id
@@ -3345,6 +3345,199 @@ paths:
                             id: 123abc
                             message: parameter 'p' must be an integer
                             name: unprocessable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /changes/{change_id}/design-updates/{update_id}/conflict-file:
+        get:
+            tags:
+                - highbay
+            summary: get_design_update_conflict_file highbay
+            description: Open one listed path in the owner's complete overlap review and inspect the starting change.
+            operationId: highbay#get_design_update_conflict_file
+            parameters:
+                - name: request_revision
+                  in: query
+                  description: Exact proposal revision named by the overlap review or active assignment.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{64}$
+                - name: path
+                  in: query
+                  description: Exact path listed by this review or assignment.
+                  required: true
+                  type: string
+                  minLength: 1
+                - name: change_id
+                  in: path
+                  description: Change Card owning the update.
+                  required: true
+                  type: string
+                  minLength: 1
+                - name: update_id
+                  in: path
+                  description: Saved Design update to act on.
+                  required: true
+                  type: string
+                  minLength: 1
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/DesignOverlapDetail'
+                        required:
+                            - path
+                            - current
+                            - starting_result
+                            - patch
+                "403":
+                    description: 'forbidden: The caller does not own the review or have its active Architect assignment.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetDesignUpdateConflictFileForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: The update or the requested overlap file does not exist.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetDesignUpdateConflictFileNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The review, assignment or continuation no longer matches the requested source.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetDesignUpdateConflictFileConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read a required version of the file.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetDesignUpdateConflictFileUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /changes/{change_id}/design-updates/{update_id}/conflict-text:
+        get:
+            tags:
+                - highbay
+            summary: get_design_update_conflict_text highbay
+            description: Read bounded pages of a version listed in the owner's exact overlap review, including large files whose text does not fit the inline comparison.
+            operationId: highbay#get_design_update_conflict_text
+            parameters:
+                - name: request_revision
+                  in: query
+                  description: Exact proposal revision named by the overlap review or active assignment.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{64}$
+                - name: path
+                  in: query
+                  description: Exact path listed by this review or assignment.
+                  required: true
+                  type: string
+                  minLength: 1
+                - name: version
+                  in: query
+                  description: The current proposal, starting result, or a before or after selector listed for this file.
+                  required: true
+                  type: string
+                  pattern: ^(current|starting_result|source_[0-9]+_(before|after))$
+                - name: cursor
+                  in: query
+                  description: Continuation returned for the previous page of this file version.
+                  required: false
+                  type: string
+                - name: change_id
+                  in: path
+                  description: Change Card owning the update.
+                  required: true
+                  type: string
+                  minLength: 1
+                - name: update_id
+                  in: path
+                  description: Saved Design update to act on.
+                  required: true
+                  type: string
+                  minLength: 1
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/DesignOverlapTextPage'
+                        required:
+                            - content
+                            - total_bytes
+                "403":
+                    description: 'forbidden: The caller does not own the review or have its active Architect assignment.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetDesignUpdateConflictTextForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: The update or the requested overlap file does not exist.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetDesignUpdateConflictTextNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The review, assignment or continuation no longer matches the requested source.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetDesignUpdateConflictTextConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read a required version of the file.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetDesignUpdateConflictTextUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
                             temporary: false
                             timeout: false
             schemes:
@@ -3457,7 +3650,7 @@ paths:
             tags:
                 - highbay
             summary: resolve_design_update highbay
-            description: Resolve an overlapping edit by putting the person's text back in the queue or accepting the Architect's text as the outcome.
+            description: Proceed from the complete overlap review for an exact proposal, or stop the update and keep the current proposal.
             operationId: highbay#resolve_design_update
             parameters:
                 - name: change_id
@@ -3478,6 +3671,7 @@ paths:
                   schema:
                     $ref: '#/definitions/HighbayResolveDesignUpdateRequestBody'
                     required:
+                        - request_revision
                         - resolution
             responses:
                 "200":
@@ -3969,6 +4163,92 @@ paths:
                             id: 123abc
                             message: parameter 'p' must be an integer
                             name: unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /changes/{change_id}/proposal-refreshes:
+        post:
+            tags:
+                - highbay
+            summary: request_proposal_refresh highbay
+            description: Queue a new proposal on the exact project commit and earlier revisions the owner saw. Highbay checks the proposal and selected source before saving work for the Architect. An exact retry returns the same Design update.
+            operationId: highbay#request_proposal_refresh
+            parameters:
+                - name: change_id
+                  in: path
+                  description: Change Card owning the proposal.
+                  required: true
+                  type: string
+                  minLength: 1
+                - name: request_proposal_refresh_request_body
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/HighbayRequestProposalRefreshRequestBody'
+                    required:
+                        - request_revision
+                        - source
+                        - instructions
+                        - idempotency_key
+            responses:
+                "202":
+                    description: Accepted response.
+                    schema:
+                        $ref: '#/definitions/DesignUpdate'
+                        required:
+                            - update_id
+                            - accepted_at
+                            - source
+                            - base
+                            - input
+                            - status
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayRequestProposalRefreshForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: The named change, document, or Design update does not exist.'
+                    schema:
+                        $ref: '#/definitions/HighbayRequestProposalRefreshNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The saved revision, update state, or retry key does not permit the requested write.'
+                    schema:
+                        $ref: '#/definitions/HighbayRequestProposalRefreshConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: The supplied input cannot be accepted as a Design update.'
+                    schema:
+                        $ref: '#/definitions/HighbayRequestProposalRefreshUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
                             temporary: false
                             timeout: false
             schemes:
@@ -20704,8 +20984,20 @@ definitions:
                             kind: update
                             update_id: e
                       input:
-                        kind: restore
-                        target_revision: Dolorem dignissimos explicabo.
+                        choices:
+                            - answer: "\U000D860F"
+                              decision_key: szs
+                              seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                              selection: custom_answer
+                            - answer: "\U000D860F"
+                              decision_key: szs
+                              seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                              selection: custom_answer
+                            - answer: "\U000D860F"
+                              decision_key: szs
+                              seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                              selection: custom_answer
+                        kind: answer
                       reply:
                         answer: "\U000D860F"
                         decision_key: szs
@@ -20721,8 +21013,20 @@ definitions:
                             kind: update
                             update_id: e
                       input:
-                        kind: restore
-                        target_revision: Dolorem dignissimos explicabo.
+                        choices:
+                            - answer: "\U000D860F"
+                              decision_key: szs
+                              seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                              selection: custom_answer
+                            - answer: "\U000D860F"
+                              decision_key: szs
+                              seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                              selection: custom_answer
+                            - answer: "\U000D860F"
+                              decision_key: szs
+                              seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                              selection: custom_answer
+                        kind: answer
                       reply:
                         answer: "\U000D860F"
                         decision_key: szs
@@ -20738,8 +21042,20 @@ definitions:
                             kind: update
                             update_id: e
                       input:
-                        kind: restore
-                        target_revision: Dolorem dignissimos explicabo.
+                        choices:
+                            - answer: "\U000D860F"
+                              decision_key: szs
+                              seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                              selection: custom_answer
+                            - answer: "\U000D860F"
+                              decision_key: szs
+                              seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                              selection: custom_answer
+                            - answer: "\U000D860F"
+                              decision_key: szs
+                              seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                              selection: custom_answer
+                        kind: answer
                       reply:
                         answer: "\U000D860F"
                         decision_key: szs
@@ -23993,6 +24309,149 @@ definitions:
         required:
             - reference
             - quotation
+    DesignOverlapDetail:
+        title: DesignOverlapDetail
+        type: object
+        properties:
+            current:
+                $ref: '#/definitions/FileText'
+            patch:
+                $ref: '#/definitions/FilePatch'
+            path:
+                type: string
+                description: The reviewed file's exact repository-relative path.
+                example: Sint et rerum vel.
+            starting_result:
+                $ref: '#/definitions/FileText'
+        description: The current proposal file, its exact proposed starting file, and the patch between them.
+        example:
+            current:
+                content:
+                    type: omitted
+                    value: non_text
+            patch:
+                content:
+                    type: metadata_only
+                    value: {}
+            path: Sint et rerum vel.
+            starting_result:
+                content:
+                    type: omitted
+                    value: non_text
+        required:
+            - path
+            - current
+            - starting_result
+            - patch
+    DesignOverlapFile:
+        title: DesignOverlapFile
+        type: object
+        properties:
+            path:
+                type: string
+                description: Exact repository-relative path of the file.
+                example: r3
+                minLength: 1
+            sources:
+                type: array
+                items:
+                    $ref: '#/definitions/DesignOverlapSource'
+                description: The changes to this file in the order they were applied to prepare it.
+                example:
+                    - after: source_75_after
+                      before: source_26_before
+                      name: kk9
+                    - after: source_75_after
+                      before: source_26_before
+                      name: kk9
+                    - after: source_75_after
+                      before: source_26_before
+                      name: kk9
+                minItems: 1
+            starting_result:
+                type: string
+                description: 'The visible effect of starting from the reviewed file: updated text, an empty file, whole-file replacement, restoration with text, restoration empty, or deletion.'
+                example: replaced_file
+                enum:
+                    - file
+                    - empty_file
+                    - replaced_file
+                    - restored_file
+                    - restored_empty_file
+                    - deleted
+        description: One path whose overlapping changes the person needs to review before the update can proceed.
+        example:
+            path: r3
+            sources:
+                - after: source_75_after
+                  before: source_26_before
+                  name: kk9
+                - after: source_75_after
+                  before: source_26_before
+                  name: kk9
+                - after: source_75_after
+                  before: source_26_before
+                  name: kk9
+            starting_result: replaced_file
+        required:
+            - path
+            - starting_result
+            - sources
+    DesignOverlapSource:
+        title: DesignOverlapSource
+        type: object
+        properties:
+            after:
+                type: string
+                description: The selector for the file after this source changed it.
+                example: source_75_after
+                pattern: ^source_[0-9]+_after$
+            before:
+                type: string
+                description: The selector for the file before this source changed it.
+                example: source_26_before
+                pattern: ^source_[0-9]+_before$
+            name:
+                type: string
+                description: The project commit, earlier request, or saved update that supplied this change.
+                example: kk9
+                minLength: 1
+        description: One source that changed a reviewed file. Read either version using its selector and the review or assignment identity.
+        example:
+            after: source_75_after
+            before: source_26_before
+            name: kk9
+        required:
+            - name
+            - before
+            - after
+    DesignOverlapTextPage:
+        title: DesignOverlapTextPage
+        type: object
+        properties:
+            content:
+                $ref: '#/definitions/FileText'
+            next_cursor:
+                type: string
+                description: Continuation within this exact file version, when more bytes remain.
+                example: Voluptatum porro et qui qui.
+            total_bytes:
+                type: integer
+                description: The length of the complete file's text in UTF-8 bytes.
+                example: 4739223868593511889
+                format: int64
+                minimum: 0
+        description: One page of an exact overlap file version, or an absent file. Read subsequent pages in order to obtain the full text.
+        example:
+            content:
+                content:
+                    type: omitted
+                    value: non_text
+            next_cursor: Voluptatum porro et qui qui.
+            total_bytes: 4739223868593511889
+        required:
+            - content
+            - total_bytes
     DesignSnapshot:
         title: DesignSnapshot
         type: object
@@ -24072,8 +24531,20 @@ definitions:
                 type: object
                 description: The exact request Highbay accepted from the person.
                 example:
-                    kind: restore
-                    target_revision: Dolorem dignissimos explicabo.
+                    choices:
+                        - answer: "\U000D860F"
+                          decision_key: szs
+                          seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                          selection: custom_answer
+                        - answer: "\U000D860F"
+                          decision_key: szs
+                          seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                          selection: custom_answer
+                        - answer: "\U000D860F"
+                          decision_key: szs
+                          seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                          selection: custom_answer
+                    kind: answer
                 anyOf:
                     - type: object
                       properties:
@@ -24309,6 +24780,23 @@ definitions:
                         - kind
                     - type: object
                       properties:
+                        instructions:
+                            type: string
+                            description: The owner's exact additional instructions for the Architect. Empty when the selected source describes the entire request.
+                            example: jyo
+                            maxLength: 3500
+                        kind:
+                            type: string
+                            enum:
+                                - project_refresh
+                        source:
+                            $ref: '#/definitions/ProposalSource'
+                      required:
+                        - source
+                        - instructions
+                        - kind
+                    - type: object
+                      properties:
                         kind:
                             type: string
                             enum:
@@ -24361,40 +24849,80 @@ definitions:
                             type: object
                             description: The reason the queue is waiting for a specific response.
                             example:
-                                kind: cannot_apply
-                                reason: Enim pariatur voluptatum tenetur.
+                                kind: conflict_unavailable
+                                path: Assumenda quasi qui enim quis.
+                                reason: "2"
+                                request_revision: f1aca03c8f6f3cbe859a189ade1a30ee5476831cba5c483bdbf6113a22404521
                             anyOf:
                                 - type: object
                                   properties:
-                                    architect_text:
-                                        type: string
-                                        description: The replacement lines in the newer proposal.
-                                        example: Quis voluptas atque.
-                                    base_text:
-                                        type: string
-                                        description: Original lines from which the edits began.
-                                        example: Et voluptatibus esse nisi exercitationem et.
+                                    files:
+                                        type: array
+                                        items:
+                                            $ref: '#/definitions/DesignOverlapFile'
+                                        description: All overlapping files, in repository path order.
+                                        example:
+                                            - path: r3
+                                              sources:
+                                                - after: source_75_after
+                                                  before: source_26_before
+                                                  name: kk9
+                                                - after: source_75_after
+                                                  before: source_26_before
+                                                  name: kk9
+                                                - after: source_75_after
+                                                  before: source_26_before
+                                                  name: kk9
+                                              starting_result: replaced_file
+                                            - path: r3
+                                              sources:
+                                                - after: source_75_after
+                                                  before: source_26_before
+                                                  name: kk9
+                                                - after: source_75_after
+                                                  before: source_26_before
+                                                  name: kk9
+                                                - after: source_75_after
+                                                  before: source_26_before
+                                                  name: kk9
+                                              starting_result: replaced_file
+                                        minItems: 1
                                     kind:
                                         type: string
                                         enum:
                                             - conflict
+                                    request_revision:
+                                        type: string
+                                        description: The proposal against which the complete set was prepared.
+                                        example: 2040b9f1bc897d37bb32a41da56936c7350cabcd016e1e764d56b15b0f9c1e64
+                                        pattern: ^[0-9a-f]{64}$
+                                  required:
+                                    - request_revision
+                                    - files
+                                    - kind
+                                - type: object
+                                  properties:
+                                    kind:
+                                        type: string
+                                        enum:
+                                            - conflict_unavailable
                                     path:
                                         type: string
-                                        description: Path of the authored document.
-                                        example: Qui sint est.
-                                    section_id:
+                                        description: The affected path when Highbay can identify it.
+                                        example: Corrupti voluptatem aut cum.
+                                    reason:
                                         type: string
-                                        description: Affected heading anchor when the overlap is inside one section.
-                                        example: Ipsum recusandae.
-                                    user_text:
+                                        description: What prevents review and how to restart without losing the current proposal.
+                                        example: s
+                                        minLength: 1
+                                    request_revision:
                                         type: string
-                                        description: The person's accepted replacement lines.
-                                        example: Accusantium laboriosam recusandae.
+                                        description: The current proposal that would remain if the person stops.
+                                        example: 580f0b55749318d6931639efee6201e43fdd0179b49c947f393d4cf61e6f8cb7
+                                        pattern: ^[0-9a-f]{64}$
                                   required:
-                                    - path
-                                    - base_text
-                                    - user_text
-                                    - architect_text
+                                    - request_revision
+                                    - reason
                                     - kind
                                 - type: object
                                   properties:
@@ -24503,8 +25031,20 @@ definitions:
                     kind: update
                     update_id: e
             input:
-                kind: restore
-                target_revision: Dolorem dignissimos explicabo.
+                choices:
+                    - answer: "\U000D860F"
+                      decision_key: szs
+                      seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                      selection: custom_answer
+                    - answer: "\U000D860F"
+                      decision_key: szs
+                      seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                      selection: custom_answer
+                    - answer: "\U000D860F"
+                      decision_key: szs
+                      seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                      selection: custom_answer
+                kind: answer
             reply:
                 answer: "\U000D860F"
                 decision_key: szs
@@ -24583,11 +25123,11 @@ definitions:
                       properties:
                         accepted_input_path:
                             type: string
-                            description: Local JSON file with the person's exact accepted input.
+                            description: Local JSON file with the person's exact accepted input and the resolved_conflicts list of reviewed files and their source version selectors.
                             example: Atque deserunt.
                         apply_with:
                             type: string
-                            description: How the Architect publishes this update. Design change requests and evaluated updates to a separate drawing review use refresh_design_update on the assigned source. Other updates use refresh_story first when they affect the evaluated design. With either refresh, pass its succeeded op_id to revise_change.
+                            description: How the Architect publishes this update. Design change requests, proposal refreshes and evaluated updates to a separate drawing review use refresh_design_update on the assigned source. Other updates use refresh_story first when they affect the evaluated design. With either refresh, pass its succeeded op_id to revise_change.
                             example: refresh_design_update_then_revise_change
                             enum:
                                 - revise_change
@@ -24605,6 +25145,11 @@ definitions:
                             type: string
                             enum:
                                 - applying
+                        target_commit:
+                            type: string
+                            description: For a proposal refresh, the exact project commit Highbay prepared for evaluation in the assigned source.
+                            example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
                         update_id:
                             type: string
                             description: Identifier of the accepted update to apply.
@@ -24654,8 +25199,20 @@ definitions:
                             kind: update
                             update_id: e
                       input:
-                        kind: restore
-                        target_revision: Dolorem dignissimos explicabo.
+                        choices:
+                            - answer: "\U000D860F"
+                              decision_key: szs
+                              seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                              selection: custom_answer
+                            - answer: "\U000D860F"
+                              decision_key: szs
+                              seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                              selection: custom_answer
+                            - answer: "\U000D860F"
+                              decision_key: szs
+                              seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                              selection: custom_answer
+                        kind: answer
                       reply:
                         answer: "\U000D860F"
                         decision_key: szs
@@ -24671,8 +25228,20 @@ definitions:
                             kind: update
                             update_id: e
                       input:
-                        kind: restore
-                        target_revision: Dolorem dignissimos explicabo.
+                        choices:
+                            - answer: "\U000D860F"
+                              decision_key: szs
+                              seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                              selection: custom_answer
+                            - answer: "\U000D860F"
+                              decision_key: szs
+                              seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                              selection: custom_answer
+                            - answer: "\U000D860F"
+                              decision_key: szs
+                              seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                              selection: custom_answer
+                        kind: answer
                       reply:
                         answer: "\U000D860F"
                         decision_key: szs
@@ -24688,8 +25257,20 @@ definitions:
                             kind: update
                             update_id: e
                       input:
-                        kind: restore
-                        target_revision: Dolorem dignissimos explicabo.
+                        choices:
+                            - answer: "\U000D860F"
+                              decision_key: szs
+                              seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                              selection: custom_answer
+                            - answer: "\U000D860F"
+                              decision_key: szs
+                              seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                              selection: custom_answer
+                            - answer: "\U000D860F"
+                              decision_key: szs
+                              seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                              selection: custom_answer
+                        kind: answer
                       reply:
                         answer: "\U000D860F"
                         decision_key: szs
@@ -24715,8 +25296,20 @@ definitions:
                         kind: update
                         update_id: e
                   input:
-                    kind: restore
-                    target_revision: Dolorem dignissimos explicabo.
+                    choices:
+                        - answer: "\U000D860F"
+                          decision_key: szs
+                          seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                          selection: custom_answer
+                        - answer: "\U000D860F"
+                          decision_key: szs
+                          seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                          selection: custom_answer
+                        - answer: "\U000D860F"
+                          decision_key: szs
+                          seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                          selection: custom_answer
+                    kind: answer
                   reply:
                     answer: "\U000D860F"
                     decision_key: szs
@@ -24732,8 +25325,20 @@ definitions:
                         kind: update
                         update_id: e
                   input:
-                    kind: restore
-                    target_revision: Dolorem dignissimos explicabo.
+                    choices:
+                        - answer: "\U000D860F"
+                          decision_key: szs
+                          seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                          selection: custom_answer
+                        - answer: "\U000D860F"
+                          decision_key: szs
+                          seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                          selection: custom_answer
+                        - answer: "\U000D860F"
+                          decision_key: szs
+                          seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                          selection: custom_answer
+                    kind: answer
                   reply:
                     answer: "\U000D860F"
                     decision_key: szs
@@ -24749,8 +25354,20 @@ definitions:
                         kind: update
                         update_id: e
                   input:
-                    kind: restore
-                    target_revision: Dolorem dignissimos explicabo.
+                    choices:
+                        - answer: "\U000D860F"
+                          decision_key: szs
+                          seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                          selection: custom_answer
+                        - answer: "\U000D860F"
+                          decision_key: szs
+                          seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                          selection: custom_answer
+                        - answer: "\U000D860F"
+                          decision_key: szs
+                          seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                          selection: custom_answer
+                    kind: answer
                   reply:
                     answer: "\U000D860F"
                     decision_key: szs
@@ -35363,6 +35980,350 @@ definitions:
             message: parameter 'p' must be an integer
             name: bad_request
             temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetDesignUpdateConflictFileConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetDesignUpdateConflictFileForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetDesignUpdateConflictFileNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetDesignUpdateConflictFileUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetDesignUpdateConflictTextConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetDesignUpdateConflictTextForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetDesignUpdateConflictTextNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetDesignUpdateConflictTextUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
             timeout: false
         required:
             - name
@@ -47630,6 +48591,218 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayRequestProposalRefreshConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRequestProposalRefreshForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRequestProposalRefreshNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRequestProposalRefreshRequestBody:
+        title: HighbayRequestProposalRefreshRequestBody
+        type: object
+        properties:
+            idempotency_key:
+                type: string
+                description: Retry key for this proposal, source and instructions.
+                example: ws
+                minLength: 1
+                maxLength: 128
+            instructions:
+                type: string
+                description: The owner's exact additional instructions for the Architect. Empty when the selected source describes the entire request.
+                example: wzu
+                maxLength: 3500
+            request_revision:
+                type: string
+                description: Exact proposal revision the owner was reading.
+                example: c8a1189c8621390de1b8a3a8068e0369d7b6be5e4b406e93d97b7cbfcfe82c8c
+                pattern: ^[0-9a-f]{64}$
+            source:
+                $ref: '#/definitions/ProposalSource'
+        example:
+            idempotency_key: ws
+            instructions: wzu
+            request_revision: c8a1189c8621390de1b8a3a8068e0369d7b6be5e4b406e93d97b7cbfcfe82c8c
+            source:
+                earlier_revisions:
+                    - change_id: q
+                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    - change_id: q
+                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    - change_id: q
+                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                project_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+        required:
+            - request_revision
+            - source
+            - instructions
+            - idempotency_key
+    HighbayRequestProposalRefreshUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayRerunBaselineCheckConflictResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -47991,16 +49164,23 @@ definitions:
         title: HighbayResolveDesignUpdateRequestBody
         type: object
         properties:
+            request_revision:
+                type: string
+                description: Exact proposal revision named by the overlap review or active assignment.
+                example: a67f31e8c640771fb135a6edf7830e72ce10cf2037cc1f0b95de880c684f38f5
+                pattern: ^[0-9a-f]{64}$
             resolution:
                 type: string
-                description: Choose whose edit to apply to the conflicting lines.
-                example: keep_architect_version
+                description: Proceed with the reviewed starting files or stop the update.
+                example: stop
                 enum:
-                    - use_user_edit
-                    - keep_architect_version
+                    - proceed
+                    - stop
         example:
-            resolution: keep_architect_version
+            request_revision: a67f31e8c640771fb135a6edf7830e72ce10cf2037cc1f0b95de880c684f38f5
+            resolution: stop
         required:
+            - request_revision
             - resolution
     HighbayResolveDesignUpdateUnprocessableResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
@@ -63108,6 +64288,40 @@ definitions:
             - files
             - offset
             - total
+    ProposalSource:
+        title: ProposalSource
+        type: object
+        properties:
+            earlier_revisions:
+                type: array
+                items:
+                    $ref: '#/definitions/ChangeRevision'
+                description: Exact additions and replacements in the proposal's design order. An empty list keeps the earlier designs the proposal already used.
+                example:
+                    - change_id: q
+                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    - change_id: q
+                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    - change_id: q
+                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+            project_commit:
+                type: string
+                description: Exact project commit the Architect will use.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+        description: Project commit and earlier designs the owner chose to add or replace before evaluation.
+        example:
+            earlier_revisions:
+                - change_id: q
+                  request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                - change_id: q
+                  request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                - change_id: q
+                  request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+            project_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+        required:
+            - project_commit
+            - earlier_revisions
     ProposeChangePayload:
         title: ProposeChangePayload
         type: object
@@ -78227,6 +79441,49 @@ definitions:
                 example:
                     - Iste dolores tempore iusto debitis non.
                     - Inventore facere.
+            proposal_recovery:
+                type: object
+                description: How the owner can prepare a proposal using selected project and earlier design revisions, or what must be restored first.
+                example:
+                    kind: restore_proposal_source
+                    reason: z
+                    related_revision:
+                        change_id: q
+                        request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                anyOf:
+                    - type: object
+                      properties:
+                        kind:
+                            type: string
+                            enum:
+                                - request_updated_proposal
+                        reason:
+                            type: string
+                            description: What the owner can do with the current proposal and why they may need an updated one.
+                            example: "61"
+                            minLength: 1
+                        source:
+                            $ref: '#/definitions/ProposalSource'
+                      required:
+                        - reason
+                        - source
+                        - kind
+                    - type: object
+                      properties:
+                        kind:
+                            type: string
+                            enum:
+                                - restore_proposal_source
+                        reason:
+                            type: string
+                            description: What the project, program choice or earlier design needs from the owner.
+                            example: sz
+                            minLength: 1
+                        related_revision:
+                            $ref: '#/definitions/ChangeRevision'
+                      required:
+                        - reason
+                        - kind
             proposal_view_key:
                 type: string
                 description: Exact Model view for elements and connections reached by this proposal, when any are known.
@@ -81648,6 +82905,12 @@ definitions:
             proposal_flow_keys:
                 - Iste dolores tempore iusto debitis non.
                 - Inventore facere.
+            proposal_recovery:
+                kind: restore_proposal_source
+                reason: z
+                related_revision:
+                    change_id: q
+                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
             proposal_view_key: "5"
             pulse_pools:
                 - description: Hic dolorem cupiditate aut.
@@ -94043,6 +95306,7 @@ definitions:
                     - resolve_example_review
                     - resolve_preserved_review
                     - restore
+                    - project_refresh
                     - undo
             phase:
                 type: string

@@ -13,12 +13,14 @@ const fileTextOmission: Record<Extract<FileText["content"], { type: "omitted" }>
   too_large: "This file is too large to show here.",
 };
 
-// FileVersion shows exact text with its final newline, or says why there is
-// none. absent names what a missing file means for this version.
+// FileVersion shows exact text with its final newline, distinguishes an empty
+// file from a missing one, or says why no text is shown. absent names what a
+// missing file means for this version.
 export function FileVersion({ name, version, absent }: { name: string; version: FileText; absent: string }) {
   switch (version.content.type) {
     case "text": {
       const text = version.content.value;
+      if (text === "") return <p>This file is empty.</p>;
       const finalNewline = text.endsWith("\n");
       const lines = text.split("\n");
       if (finalNewline) lines.pop();
@@ -35,12 +37,17 @@ export function FileVersion({ name, version, absent }: { name: string; version: 
 }
 
 // FileComparison shows a labelled comparison with changes to display, and
-// nothing when its two versions are the same.
-export function FileComparison({ label, patch }: { label: string; patch: FilePatch }) {
+// nothing when its two versions are the same. Set hideHeading when the caller
+// already shows the active file and comparison label above the patch.
+export function FileComparison({ label, patch, hideHeading = false }: {
+  label: string;
+  patch: FilePatch;
+  hideHeading?: boolean;
+}) {
   if (patch.content.type === "unchanged") return null;
   return (
-    <section>
-      <h4>{label}</h4>
+    <section aria-label={hideHeading ? label : undefined}>
+      {hideHeading ? null : <h4>{label}</h4>}
       {patch.content.type === "patch" ? <SourceCode label={label} {...patchLines(patch.content.value)} />
         : <p>{patch.content.type === "metadata_only" ? "The file’s metadata changed. Its text is unchanged."
           : fileTextOmission[patch.content.value]}</p>}

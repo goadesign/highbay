@@ -1338,6 +1338,32 @@ type (
 		// Whether the project owner's review is still due.
 		State string
 	}
+	// ReadAssignedOverlapInputPayload defines the JSON payload for the highbay.read_assigned_overlap_input tool.
+	ReadAssignedOverlapInputPayload = struct {
+		// Change Card owning the update.
+		ChangeID string
+		// Saved Design update to act on.
+		UpdateID string
+		// Exact proposal revision named by the overlap review or active assignment.
+		RequestRevision string
+		// Exact path listed by this review or assignment.
+		Path string
+		// Use current for the original proposal, or pass a before or after selector
+		// listed for this assigned file.
+		Version string
+		// Continuation returned for the previous page of this file version.
+		Cursor *string
+	}
+	// ReadAssignedOverlapInputResult defines the JSON result for the highbay.read_assigned_overlap_input tool.
+	ReadAssignedOverlapInputResult = struct {
+		// The next UTF-8 range of the file, empty text for an empty file, or absence
+		// when the file does not exist.
+		Content *FileText
+		// The length of the complete file's text in UTF-8 bytes.
+		TotalBytes int
+		// Continuation within this exact file version, when more bytes remain.
+		NextCursor *string
+	}
 	// ReadCheckOutputPayload defines the JSON payload for the highbay.read_check_output tool.
 	ReadCheckOutputPayload = struct {
 		// Operation identifier from the check result, for the first page.
@@ -2031,6 +2057,9 @@ type (
 		// Answers to this agent's questions, each delivered once; empty when none
 		// await delivery.
 		Answers []*PersonQuestionAnswer
+	}
+	// AbsentFile is a nested type used by the generated JSON contract.
+	AbsentFile = struct {
 	}
 	// AcceptExampleChange is a nested type used by the generated JSON contract.
 	AcceptExampleChange = struct {
@@ -3000,6 +3029,43 @@ type (
 		// Number of Examples declared on the Flow.
 		ExampleCount *int
 	}
+	// DesignOverlapFile is a nested type used by the generated JSON contract.
+	DesignOverlapFile = struct {
+		// Exact repository-relative path of the file.
+		Path string
+		// The visible effect of starting from the reviewed file: updated text, an
+		// empty file, whole-file replacement, restoration with text, restoration
+		// empty, or deletion.
+		StartingResult string
+		// The changes to this file in the order they were applied to prepare it.
+		Sources []*DesignOverlapSource
+	}
+	// DesignOverlapReview is a nested type used by the generated JSON contract.
+	DesignOverlapReview = struct {
+		// The proposal against which the complete set was prepared.
+		RequestRevision string
+		// All overlapping files, in repository path order.
+		Files []*DesignOverlapFile
+	}
+	// DesignOverlapSource is a nested type used by the generated JSON contract.
+	DesignOverlapSource = struct {
+		// The project commit, earlier request, or saved update that supplied this
+		// change.
+		Name string
+		// The selector for the file before this source changed it.
+		Before string
+		// The selector for the file after this source changed it.
+		After string
+	}
+	// DesignOverlapUnavailable is a nested type used by the generated JSON contract.
+	DesignOverlapUnavailable = struct {
+		// The current proposal that would remain if the person stops.
+		RequestRevision string
+		// The affected path when Highbay can identify it.
+		Path *string
+		// What prevents review and how to restart without losing the current proposal.
+		Reason string
+	}
 	// DesignSnapshot is a nested type used by the generated JSON contract.
 	DesignSnapshot = struct {
 		// File contents keyed by module-relative path, such as design/design.go or
@@ -3082,6 +3148,14 @@ type (
 		// Full accepted Markdown, including an outside edit to a generated block.
 		Markdown string
 	}
+	// DesignUpdateEditProjectRefresh is a nested type used by the generated JSON contract.
+	DesignUpdateEditProjectRefresh = struct {
+		// Exact source the owner selected for evaluation.
+		Source *ProposalSource
+		// The owner's exact additional instructions for the Architect. Empty when the
+		// selected source describes the entire request.
+		Instructions string
+	}
 	// DesignUpdateEditResolveExampleReview is a nested type used by the generated JSON contract.
 	DesignUpdateEditResolveExampleReview = struct {
 		// The exact agreed example the person reviewed.
@@ -3135,19 +3209,6 @@ type (
 		// Plain-English reason and the step that can make progress.
 		Reason string
 	}
-	// DesignUpdateObstacleConflict is a nested type used by the generated JSON contract.
-	DesignUpdateObstacleConflict = struct {
-		// Path of the authored document.
-		Path string
-		// Affected heading anchor when the overlap is inside one section.
-		SectionID *string
-		// Original lines from which the edits began.
-		BaseText string
-		// The person's accepted replacement lines.
-		UserText string
-		// The replacement lines in the newer proposal.
-		ArchitectText string
-	}
 	// DesignUpdateObstacleOpenedQuestion is a nested type used by the generated JSON contract.
 	DesignUpdateObstacleOpenedQuestion = struct {
 		// Identifier of the question on this change.
@@ -3175,11 +3236,11 @@ type (
 		UpdateID string
 		// Current revision on which to prepare the result.
 		RequestRevision string
-		// How the Architect publishes this update. Design change requests and
-		// evaluated updates to a separate drawing review use refresh_design_update on
-		// the assigned source. Other updates use refresh_story first when they affect
-		// the evaluated design. With either refresh, pass its succeeded op_id to
-		// revise_change.
+		// How the Architect publishes this update. Design change requests, proposal
+		// refreshes and evaluated updates to a separate drawing review use
+		// refresh_design_update on the assigned source. Other updates use
+		// refresh_story first when they affect the evaluated design. With either
+		// refresh, pass its succeeded op_id to revise_change.
 		ApplyWith string
 		// Local, private source folder. When apply_with is
 		// refresh_design_update_then_revise_change, make the requested edits in this
@@ -3187,8 +3248,12 @@ type (
 		// refresh_story_then_revise_change, apply the prepared input to the ordinary
 		// draft and evaluate that draft with refresh_story.
 		InputDirectory string
-		// Local JSON file with the person's exact accepted input.
+		// Local JSON file with the person's exact accepted input and the
+		// resolved_conflicts list of reviewed files and their source version selectors.
 		AcceptedInputPath string
+		// For a proposal refresh, the exact project commit Highbay prepared for
+		// evaluation in the assigned source.
+		TargetCommit *RepositoryCommit
 	}
 	// DesignUpdates is a nested type used by the generated JSON contract.
 	DesignUpdates = struct {
@@ -3323,6 +3388,15 @@ type (
 		// partial or unavailable record never means fewer tests failed.
 		Capture string
 	}
+	// FileText is a nested type used by the generated JSON contract.
+	FileText = struct {
+		// Exact text, absence, or the reason no text is shown.
+		Content FileTextContent
+	}
+	// FileTextContentText is a nested type used by the generated JSON contract.
+	FileTextContentText = string
+	// FileTextOmission is a nested type used by the generated JSON contract.
+	FileTextOmission = string
 	// GoTestPackages is a nested type used by the generated JSON contract.
 	GoTestPackages = struct {
 		// Packages go test reported as passed, failed or skipped, including packages
@@ -3632,6 +3706,14 @@ type (
 		// Where the verification tests came from: evaluator when using the operator's
 		// stored evaluator, or written_tests with their commit and a notice.
 		TestSource VerificationTestSource
+	}
+	// ProposalSource is a nested type used by the generated JSON contract.
+	ProposalSource = struct {
+		// Exact project commit the Architect will use.
+		ProjectCommit RepositoryCommit
+		// Exact additions and replacements in the proposal's design order. An empty
+		// list keeps the earlier designs the proposal already used.
+		EarlierRevisions []*ChangeRevision
 	}
 	// ProposedRevision is a nested type used by the generated JSON contract.
 	ProposedRevision = struct {

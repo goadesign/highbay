@@ -84,6 +84,7 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 	card, stories, err := decodeRevision(
 		label, f.Owner, f.Card, f.DesignCommit, f.DependencyReview, f.DesignDeps, f.Stories,
 		f.SkepticStatus, f.SkepticFindings, f.DecisionAnswers, f.ArchitectureReview.revisionIdentity(f.BaselineCommit),
+		f.MadeFrom,
 	)
 	if err != nil {
 		return storedChangeCard{}, err
@@ -189,7 +190,7 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 	proposal, proposalStories, err := decodeRevision(
 		label, f.Owner, f.Proposed.Card, f.Proposed.DesignCommit, f.Proposed.DependencyReview, f.Proposed.DesignDeps,
 		f.Proposed.Stories, f.Proposed.SkepticStatus, f.Proposed.SkepticFindings, f.Proposed.DecisionAnswers,
-		f.Proposed.ArchitectureReview.revisionIdentity(baselineCommit),
+		f.Proposed.ArchitectureReview.revisionIdentity(baselineCommit), f.Proposed.MadeFrom,
 	)
 	if err != nil {
 		return storedChangeCard{}, fmt.Errorf("proposed revision: %w", err)

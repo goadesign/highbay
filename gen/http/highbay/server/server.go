@@ -175,7 +175,10 @@ type Server struct {
 	RecordDissentResponse           http.Handler
 	SaveDiagramLayout               http.Handler
 	SaveCurrentDesignLayout         http.Handler
+	GetDesignUpdateConflictFile     http.Handler
+	GetDesignUpdateConflictText     http.Handler
 	SubmitDesignChangeRequest       http.Handler
+	RequestProposalRefresh          http.Handler
 	SubmitDesignUpdate              http.Handler
 	OpenDesignDocument              http.Handler
 	CancelDesignUpdate              http.Handler
@@ -374,7 +377,10 @@ func New(
 			{"RecordDissentResponse", "POST", "/changes/{change_id}/design-review/{finding_id}/response"},
 			{"SaveDiagramLayout", "POST", "/studio/layout"},
 			{"SaveCurrentDesignLayout", "POST", "/studio/layout/current"},
+			{"GetDesignUpdateConflictFile", "GET", "/changes/{change_id}/design-updates/{update_id}/conflict-file"},
+			{"GetDesignUpdateConflictText", "GET", "/changes/{change_id}/design-updates/{update_id}/conflict-text"},
 			{"SubmitDesignChangeRequest", "POST", "/changes/{change_id}/design-change-requests"},
+			{"RequestProposalRefresh", "POST", "/changes/{change_id}/proposal-refreshes"},
 			{"SubmitDesignUpdate", "POST", "/changes/{change_id}/design-updates"},
 			{"OpenDesignDocument", "POST", "/changes/{change_id}/design-document/open"},
 			{"CancelDesignUpdate", "POST", "/changes/{change_id}/design-updates/{update_id}/cancel"},
@@ -540,7 +546,10 @@ func New(
 		RecordDissentResponse:           NewRecordDissentResponseHandler(e.RecordDissentResponse, mux, decoder, encoder, errhandler, formatter),
 		SaveDiagramLayout:               NewSaveDiagramLayoutHandler(e.SaveDiagramLayout, mux, decoder, encoder, errhandler, formatter),
 		SaveCurrentDesignLayout:         NewSaveCurrentDesignLayoutHandler(e.SaveCurrentDesignLayout, mux, decoder, encoder, errhandler, formatter),
+		GetDesignUpdateConflictFile:     NewGetDesignUpdateConflictFileHandler(e.GetDesignUpdateConflictFile, mux, decoder, encoder, errhandler, formatter),
+		GetDesignUpdateConflictText:     NewGetDesignUpdateConflictTextHandler(e.GetDesignUpdateConflictText, mux, decoder, encoder, errhandler, formatter),
 		SubmitDesignChangeRequest:       NewSubmitDesignChangeRequestHandler(e.SubmitDesignChangeRequest, mux, decoder, encoder, errhandler, formatter),
+		RequestProposalRefresh:          NewRequestProposalRefreshHandler(e.RequestProposalRefresh, mux, decoder, encoder, errhandler, formatter),
 		SubmitDesignUpdate:              NewSubmitDesignUpdateHandler(e.SubmitDesignUpdate, mux, decoder, encoder, errhandler, formatter),
 		OpenDesignDocument:              NewOpenDesignDocumentHandler(e.OpenDesignDocument, mux, decoder, encoder, errhandler, formatter),
 		CancelDesignUpdate:              NewCancelDesignUpdateHandler(e.CancelDesignUpdate, mux, decoder, encoder, errhandler, formatter),
@@ -713,7 +722,10 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.RecordDissentResponse = m(s.RecordDissentResponse)
 	s.SaveDiagramLayout = m(s.SaveDiagramLayout)
 	s.SaveCurrentDesignLayout = m(s.SaveCurrentDesignLayout)
+	s.GetDesignUpdateConflictFile = m(s.GetDesignUpdateConflictFile)
+	s.GetDesignUpdateConflictText = m(s.GetDesignUpdateConflictText)
 	s.SubmitDesignChangeRequest = m(s.SubmitDesignChangeRequest)
+	s.RequestProposalRefresh = m(s.RequestProposalRefresh)
 	s.SubmitDesignUpdate = m(s.SubmitDesignUpdate)
 	s.OpenDesignDocument = m(s.OpenDesignDocument)
 	s.CancelDesignUpdate = m(s.CancelDesignUpdate)
@@ -885,7 +897,10 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountRecordDissentResponseHandler(mux, h.RecordDissentResponse)
 	MountSaveDiagramLayoutHandler(mux, h.SaveDiagramLayout)
 	MountSaveCurrentDesignLayoutHandler(mux, h.SaveCurrentDesignLayout)
+	MountGetDesignUpdateConflictFileHandler(mux, h.GetDesignUpdateConflictFile)
+	MountGetDesignUpdateConflictTextHandler(mux, h.GetDesignUpdateConflictText)
 	MountSubmitDesignChangeRequestHandler(mux, h.SubmitDesignChangeRequest)
+	MountRequestProposalRefreshHandler(mux, h.RequestProposalRefresh)
 	MountSubmitDesignUpdateHandler(mux, h.SubmitDesignUpdate)
 	MountOpenDesignDocumentHandler(mux, h.OpenDesignDocument)
 	MountCancelDesignUpdateHandler(mux, h.CancelDesignUpdate)
@@ -9060,6 +9075,114 @@ func NewSaveCurrentDesignLayoutHandler(
 	})
 }
 
+// MountGetDesignUpdateConflictFileHandler configures the mux to serve the
+// "highbay" service "get_design_update_conflict_file" endpoint.
+func MountGetDesignUpdateConflictFileHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/changes/{change_id}/design-updates/{update_id}/conflict-file", f)
+}
+
+// NewGetDesignUpdateConflictFileHandler creates a HTTP handler which loads the
+// HTTP request and calls the "highbay" service
+// "get_design_update_conflict_file" endpoint.
+func NewGetDesignUpdateConflictFileHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetDesignUpdateConflictFileRequest(mux, decoder)
+		encodeResponse = EncodeGetDesignUpdateConflictFileResponse(encoder)
+		encodeError    = EncodeGetDesignUpdateConflictFileError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get_design_update_conflict_file")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetDesignUpdateConflictTextHandler configures the mux to serve the
+// "highbay" service "get_design_update_conflict_text" endpoint.
+func MountGetDesignUpdateConflictTextHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/changes/{change_id}/design-updates/{update_id}/conflict-text", f)
+}
+
+// NewGetDesignUpdateConflictTextHandler creates a HTTP handler which loads the
+// HTTP request and calls the "highbay" service
+// "get_design_update_conflict_text" endpoint.
+func NewGetDesignUpdateConflictTextHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetDesignUpdateConflictTextRequest(mux, decoder)
+		encodeResponse = EncodeGetDesignUpdateConflictTextResponse(encoder)
+		encodeError    = EncodeGetDesignUpdateConflictTextError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get_design_update_conflict_text")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
 // MountSubmitDesignChangeRequestHandler configures the mux to serve the
 // "highbay" service "submit_design_change_request" endpoint.
 func MountSubmitDesignChangeRequestHandler(mux goahttp.Muxer, h http.Handler) {
@@ -9091,6 +9214,59 @@ func NewSubmitDesignChangeRequestHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "submit_design_change_request")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountRequestProposalRefreshHandler configures the mux to serve the "highbay"
+// service "request_proposal_refresh" endpoint.
+func MountRequestProposalRefreshHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/changes/{change_id}/proposal-refreshes", f)
+}
+
+// NewRequestProposalRefreshHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "request_proposal_refresh" endpoint.
+func NewRequestProposalRefreshHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeRequestProposalRefreshRequest(mux, decoder)
+		encodeResponse = EncodeRequestProposalRefreshResponse(encoder)
+		encodeError    = EncodeRequestProposalRefreshError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "request_proposal_refresh")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {
