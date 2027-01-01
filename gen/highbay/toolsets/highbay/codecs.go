@@ -7472,6 +7472,81 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("sources")},
+		JSONType:    "array",
+		Description: "The changes to this file in the order they were applied to prepare it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The changes to this file in the order they were applied to prepare it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("name")},
+		JSONType:    "string",
+		Description: "The project commit, earlier request, or saved update that supplied this change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("before")},
+		JSONType:    "string",
+		Description: "The selector for the file before this source changed it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("after")},
+		JSONType:    "string",
+		Description: "The selector for the file after this source changed it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
 		JSONType:    "object",
 		Description: "Highbay cannot show the complete starting files for this update. The person can stop the update and keep the current proposal.",
@@ -16120,6 +16195,81 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("sources")},
+		JSONType:    "array",
+		Description: "The changes to this file in the order they were applied to prepare it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The changes to this file in the order they were applied to prepare it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("name")},
+		JSONType:    "string",
+		Description: "The project commit, earlier request, or saved update that supplied this change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("before")},
+		JSONType:    "string",
+		Description: "The selector for the file before this source changed it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("after")},
+		JSONType:    "string",
+		Description: "The selector for the file after this source changed it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
 		JSONType:    "object",
 		Description: "Highbay cannot show the complete starting files for this update. The person can stop the update and keep the current proposal.",
@@ -19723,6 +19873,81 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("starting_result")},
 		JSONType:    "string",
 		Description: "The visible effect of starting from the reviewed file: updated text, an empty file, whole-file replacement, restoration with text, restoration empty, or deletion.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("sources")},
+		JSONType:    "array",
+		Description: "The changes to this file in the order they were applied to prepare it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The changes to this file in the order they were applied to prepare it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("name")},
+		JSONType:    "string",
+		Description: "The project commit, earlier request, or saved update that supplied this change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("before")},
+		JSONType:    "string",
+		Description: "The selector for the file before this source changed it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("after")},
+		JSONType:    "string",
+		Description: "The selector for the file after this source changed it.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -37671,6 +37896,81 @@ var getChangeResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("sources")},
+		JSONType:    "array",
+		Description: "The changes to this file in the order they were applied to prepare it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The changes to this file in the order they were applied to prepare it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("name")},
+		JSONType:    "string",
+		Description: "The project commit, earlier request, or saved update that supplied this change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("before")},
+		JSONType:    "string",
+		Description: "The selector for the file before this source changed it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("after")},
+		JSONType:    "string",
+		Description: "The selector for the file after this source changed it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
 		JSONType:    "object",
 		Description: "Highbay cannot show the complete starting files for this update. The person can stop the update and keep the current proposal.",
@@ -49158,6 +49458,81 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("sources")},
+		JSONType:    "array",
+		Description: "The changes to this file in the order they were applied to prepare it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The changes to this file in the order they were applied to prepare it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("name")},
+		JSONType:    "string",
+		Description: "The project commit, earlier request, or saved update that supplied this change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("before")},
+		JSONType:    "string",
+		Description: "The selector for the file before this source changed it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("after")},
+		JSONType:    "string",
+		Description: "The selector for the file after this source changed it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
 		JSONType:    "object",
 		Description: "Highbay cannot show the complete starting files for this update. The person can stop the update and keep the current proposal.",
@@ -50205,6 +50580,11 @@ var readAssignedOverlapInputPayloadFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("path")},
 		JSONType:    "string",
 		Description: "Exact path listed by this review or assignment.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("version")},
+		JSONType:    "string",
+		Description: "Use current for the original proposal, or pass a before or after selector listed for this assigned file.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("cursor")},
@@ -65054,6 +65434,81 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("sources")},
+		JSONType:    "array",
+		Description: "The changes to this file in the order they were applied to prepare it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The changes to this file in the order they were applied to prepare it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("name")},
+		JSONType:    "string",
+		Description: "The project commit, earlier request, or saved update that supplied this change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("before")},
+		JSONType:    "string",
+		Description: "The selector for the file before this source changed it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("sources"), tools.DynamicField{}, tools.FixedField("after")},
+		JSONType:    "string",
+		Description: "The selector for the file after this source changed it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
 		JSONType:    "object",
 		Description: "Highbay cannot show the complete starting files for this update. The person can stop the update and keep the current proposal.",
@@ -66170,7 +66625,7 @@ var takeDesignUpdateResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("accepted_input_path")},
 		JSONType:    "string",
-		Description: "Local JSON file with the person's exact accepted input.",
+		Description: "Local JSON file with the person's exact accepted input and the resolved_conflicts list of reviewed files and their source version selectors.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -66182,28 +66637,6 @@ var takeDesignUpdateResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("target_commit")},
 		JSONType:    "string",
 		Description: "For a proposal refresh, the exact project commit Highbay prepared for evaluation in the assigned source.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "applying",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("resolved_conflicts")},
-		JSONType:    "array",
-		Description: "Paths whose overlapping lines start from the reviewed input. Read the original proposal's version of any listed file with read_assigned_overlap_input.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "applying",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("resolved_conflicts"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Paths whose overlapping lines start from the reviewed input. Read the original proposal's version of any listed file with read_assigned_overlap_input.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -77762,6 +78195,7 @@ func MarshalReadAssignedOverlapInputPayload(v *ReadAssignedOverlapInputPayload) 
 		UpdateID:        &in.UpdateID,
 		RequestRevision: &in.RequestRevision,
 		Path:            &in.Path,
+		Version:         &in.Version,
 		Cursor:          in.Cursor,
 	}
 	return json.Marshal(out)
@@ -77792,6 +78226,7 @@ func UnmarshalReadAssignedOverlapInputPayload(data []byte) (*ReadAssignedOverlap
 		UpdateID:        *in.UpdateID,
 		RequestRevision: *in.RequestRevision,
 		Path:            *in.Path,
+		Version:         *in.Version,
 		Cursor:          in.Cursor,
 	}
 	return out, nil
@@ -84975,6 +85410,13 @@ func validateProposeChangeResultDesignOverlapFileTransportJSONValue(path string,
 			); err != nil {
 				return err
 			}
+		case "sources":
+			if err := validateProposeChangeResultDesignOverlapFileTransportSourcesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The changes to this file in the order they were applied to prepare it.",
+			); err != nil {
+				return err
+			}
 		case "starting_result":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -84985,7 +85427,84 @@ func validateProposeChangeResultDesignOverlapFileTransportJSONValue(path string,
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"path",
+				"sources",
 				"starting_result",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultDesignOverlapFileTransportSourcesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignOverlapFileTransportSourcesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateProposeChangeResultDesignOverlapSourceTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultDesignOverlapSourceTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignOverlapSourceTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "after":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The selector for the file after this source changed it.",
+			); err != nil {
+				return err
+			}
+		case "before":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The selector for the file before this source changed it.",
+			); err != nil {
+				return err
+			}
+		case "name":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The project commit, earlier request, or saved update that supplied this change.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"after",
+				"before",
+				"name",
 			})
 		}
 	}
@@ -104411,6 +104930,13 @@ func validateReadAssignedOverlapInputPayloadJSONValue(path string, value any, de
 			); err != nil {
 				return err
 			}
+		case "version":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Use current for the original proposal, or pass a before or after selector listed for this assigned file.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"change_id",
@@ -104418,6 +104944,7 @@ func validateReadAssignedOverlapInputPayloadJSONValue(path string, value any, de
 				"path",
 				"request_revision",
 				"update_id",
+				"version",
 			})
 		}
 	}
@@ -104726,7 +105253,7 @@ func validateTakeDesignUpdateResultDesignUpdateWorkApplyingTransportJSONValue(pa
 		case "accepted_input_path":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Local JSON file with the person's exact accepted input.",
+				typed[key], "Local JSON file with the person's exact accepted input and the resolved_conflicts list of reviewed files and their source version selectors.",
 			); err != nil {
 				return err
 			}
@@ -104751,13 +105278,6 @@ func validateTakeDesignUpdateResultDesignUpdateWorkApplyingTransportJSONValue(pa
 			); err != nil {
 				return err
 			}
-		case "resolved_conflicts":
-			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Paths whose overlapping lines start from the reviewed input. Read the original proposal's version of any listed file with read_assigned_overlap_input.",
-			); err != nil {
-				return err
-			}
 		case "target_commit":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -104778,7 +105298,6 @@ func validateTakeDesignUpdateResultDesignUpdateWorkApplyingTransportJSONValue(pa
 				"apply_with",
 				"input_directory",
 				"request_revision",
-				"resolved_conflicts",
 				"target_commit",
 				"update_id",
 			})
@@ -107009,6 +107528,23 @@ func decodeDesignOverlapFileTransportToDesignOverlapFile(v *toolhttp.DesignOverl
 		Path:           *v.Path,
 		StartingResult: *v.StartingResult,
 	}
+	res.Sources = make([]*DesignOverlapSource, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = decodeDesignOverlapSourceTransportToDesignOverlapSource(val)
+	}
+
+	return res
+}
+func decodeDesignOverlapSourceTransportToDesignOverlapSource(v *toolhttp.DesignOverlapSourceTransport) *DesignOverlapSource {
+	res := &DesignOverlapSource{
+		Name:   *v.Name,
+		Before: *v.Before,
+		After:  *v.After,
+	}
 
 	return res
 }
@@ -108122,6 +108658,23 @@ func encodeDesignOverlapFileToDesignOverlapFileTransport(v *DesignOverlapFile) *
 	res := &toolhttp.DesignOverlapFileTransport{
 		Path:           &v.Path,
 		StartingResult: &v.StartingResult,
+	}
+	res.Sources = make([]*toolhttp.DesignOverlapSourceTransport, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = encodeDesignOverlapSourceToDesignOverlapSourceTransport(val)
+	}
+
+	return res
+}
+func encodeDesignOverlapSourceToDesignOverlapSourceTransport(v *DesignOverlapSource) *toolhttp.DesignOverlapSourceTransport {
+	res := &toolhttp.DesignOverlapSourceTransport{
+		Name:   &v.Name,
+		Before: &v.Before,
+		After:  &v.After,
 	}
 
 	return res
@@ -115156,10 +115709,6 @@ func decodeDesignUpdateWorkApplyingTransportToDesignUpdateWorkApplying(v *toolht
 		targetCommit := RepositoryCommit(*v.TargetCommit)
 		res.TargetCommit = &targetCommit
 	}
-	res.ResolvedConflicts = make([]string, len(v.ResolvedConflicts))
-	for i, val := range v.ResolvedConflicts {
-		res.ResolvedConflicts[i] = val
-	}
 
 	return res
 }
@@ -115186,10 +115735,6 @@ func encodeDesignUpdateWorkApplyingToDesignUpdateWorkApplyingTransport(v *Design
 	if v.TargetCommit != nil {
 		targetCommit := toolhttp.RepositoryCommitTransport(*v.TargetCommit)
 		res.TargetCommit = &targetCommit
-	}
-	res.ResolvedConflicts = make([]string, len(v.ResolvedConflicts))
-	for i, val := range v.ResolvedConflicts {
-		res.ResolvedConflicts[i] = val
 	}
 
 	return res

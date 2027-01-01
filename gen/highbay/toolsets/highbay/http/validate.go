@@ -2383,6 +2383,9 @@ func ValidateReadAssignedOverlapInputPayloadTransport(body *ReadAssignedOverlapI
 	if body.Path == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
 	}
+	if body.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
+	}
 	if body.ChangeID != nil {
 		if utf8.RuneCountInString(*body.ChangeID) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
@@ -2400,6 +2403,9 @@ func ValidateReadAssignedOverlapInputPayloadTransport(body *ReadAssignedOverlapI
 		if utf8.RuneCountInString(*body.Path) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *body.Path, utf8.RuneCountInString(*body.Path), 1, true))
 		}
+	}
+	if body.Version != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.version", *body.Version, "^(current|source_[0-9]+_(before|after))$"))
 	}
 	return
 }
@@ -6317,6 +6323,9 @@ func ValidateDesignOverlapFileTransport(body *DesignOverlapFileTransport) (err e
 	if body.StartingResult == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("starting_result", "body"))
 	}
+	if body.Sources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sources", "body"))
+	}
 	if body.Path != nil {
 		if utf8.RuneCountInString(*body.Path) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *body.Path, utf8.RuneCountInString(*body.Path), 1, true))
@@ -6325,6 +6334,16 @@ func ValidateDesignOverlapFileTransport(body *DesignOverlapFileTransport) (err e
 	if body.StartingResult != nil {
 		if !(*body.StartingResult == "file" || *body.StartingResult == "empty_file" || *body.StartingResult == "replaced_file" || *body.StartingResult == "restored_file" || *body.StartingResult == "restored_empty_file" || *body.StartingResult == "deleted") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *body.StartingResult, []any{"file", "empty_file", "replaced_file", "restored_file", "restored_empty_file", "deleted"}))
+		}
+	}
+	if len(body.Sources) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.sources", body.Sources, len(body.Sources), 1, true))
+	}
+	for _, e := range body.Sources {
+		if e != nil {
+			if err2 := ValidateDesignOverlapSourceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return
@@ -6350,6 +6369,31 @@ func ValidateDesignOverlapReviewTransport(body *DesignOverlapReviewTransport) (e
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	return
+}
+
+// ValidateDesignOverlapSourceTransport runs the validations defined on DesignOverlapSourceTransport.
+func ValidateDesignOverlapSourceTransport(body *DesignOverlapSourceTransport) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Before == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("before", "body"))
+	}
+	if body.After == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("after", "body"))
+	}
+	if body.Name != nil {
+		if utf8.RuneCountInString(*body.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *body.Name, utf8.RuneCountInString(*body.Name), 1, true))
+		}
+	}
+	if body.Before != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.before", *body.Before, "^source_[0-9]+_before$"))
+	}
+	if body.After != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.after", *body.After, "^source_[0-9]+_after$"))
 	}
 	return
 }
@@ -6918,9 +6962,6 @@ func ValidateDesignUpdateWorkApplyingTransport(body *DesignUpdateWorkApplyingTra
 	}
 	if body.AcceptedInputPath == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_input_path", "body"))
-	}
-	if body.ResolvedConflicts == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("resolved_conflicts", "body"))
 	}
 	if body.ApplyWith != nil {
 		if !(*body.ApplyWith == "revise_change" || *body.ApplyWith == "refresh_story_then_revise_change" || *body.ApplyWith == "refresh_design_update_then_revise_change") {

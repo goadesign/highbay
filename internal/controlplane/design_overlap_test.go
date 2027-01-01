@@ -43,9 +43,9 @@ func TestDesignOverlapDistinguishesAbsence(t *testing.T) {
 			assert.Equal(t, tc.starting, starting)
 			assert.Equal(t, tc.overlap, overlap)
 			if overlap {
-				files := designOverlaps{files: []designOverlap{{
-					path: "design/flows.go", base: tc.base, current: tc.current,
-					incoming: tc.incoming, starting: starting,
+				files := designOverlaps{files: map[string]*designOverlap{"design/flows.go": {
+					current: tc.current, starting: starting, conflicted: true, replaced: !tc.base.present,
+					sources: []designOverlapSource{{name: "Source", before: tc.base, after: tc.incoming}},
 				}}}
 				review, unavailable := files.review(strings.Repeat("a", 64))
 				require.Nil(t, unavailable)
@@ -68,21 +68,25 @@ func TestDesignMarkdownOverlapKeepsPresence(t *testing.T) {
 	var overlaps designOverlaps
 
 	files := map[string]string{}
-	require.NoError(t, overlaps.apply(t.Context(), files, path,
+	require.NoError(t, overlaps.apply(t.Context(), files, path, "Project commit",
 		designFile{text: prose, present: true}, designFile{text: withVerification, present: true},
 		[2]string{"", withVerification},
 	))
 	assert.NotContains(t, files, path, "generated sections cannot restore an intentionally removed file")
-	assert.Empty(t, overlaps.files)
+	review, unavailable := overlaps.review(strings.Repeat("a", 64))
+	assert.Nil(t, review)
+	assert.Nil(t, unavailable)
 
 	files[path] = ""
-	require.NoError(t, overlaps.apply(t.Context(), files, path, designFile{}, empty, [2]string{}))
+	require.NoError(t, overlaps.apply(t.Context(), files, path, "Project commit", designFile{}, empty, [2]string{}))
 	assert.Equal(t, empty, designFileAt(files, path))
-	assert.Empty(t, overlaps.files)
+	review, unavailable = overlaps.review(strings.Repeat("a", 64))
+	assert.Nil(t, review)
+	assert.Nil(t, unavailable)
 
 	const malformed = prose + "\n<!-- highbay:generated verification -->\nMissing closing marker.\n"
 	files[path] = malformed
-	err = overlaps.apply(t.Context(), files, path, empty, empty, [2]string{malformed, ""})
+	err = overlaps.apply(t.Context(), files, path, "Project commit", empty, empty, [2]string{malformed, ""})
 	assert.ErrorIs(t, err, designversion.ErrInvalidGeneratedMarkdown)
 	assert.Equal(t, malformed, files[path], "a refusal leaves the exact file intact")
 }
@@ -244,19 +248,20 @@ func TestUndoReviewsEveryOverlap(t *testing.T) {
 		},
 	}
 	var overlaps designOverlaps
-	files, _, attention, err := cp.prepareDesignUpdateSource(t.Context(), record, update, &overlaps)
+	files, _, attention, err := cp.prepareDesignUpdateSource(t.Context(), record, update, nil, &overlaps)
 	require.NoError(t, err)
 	require.Nil(t, attention)
 	review, unavailable := overlaps.review(current)
 	require.Nil(t, unavailable)
 	require.NotNil(t, review)
+	undo := []*genhighbay.DesignOverlapSource{{Name: "Saved update being undone", Before: "source_0_before", After: "source_0_after"}}
 	assert.Equal(t, []*genhighbay.DesignOverlapFile{
-		{Path: alpha, StartingResult: "file"}, {Path: beta, StartingResult: "file"},
+		{Path: alpha, StartingResult: "file", Sources: undo}, {Path: beta, StartingResult: "file", Sources: undo},
 	}, review.Files)
 	assert.Nil(t, update.ApprovedOverlap)
 	assert.Equal(t, strings.Replace(initialAlpha, "Original check passed.", "Latest check passed.", 1), files[alpha])
-	assert.Equal(t, initialAlpha, overlaps.files[0].incoming.text)
-	assert.Equal(t, files[alpha], overlaps.files[0].starting.text)
+	assert.Equal(t, initialAlpha, overlaps.files[alpha].sources[0].after.text)
+	assert.Equal(t, files[alpha], overlaps.files[alpha].starting.text)
 	assert.Equal(t, "initial beta\n", files[beta])
 	assert.Equal(t, currentVerification, files[recordOnly])
 }
@@ -339,8 +344,9 @@ func TestProposalRefreshReviewsEveryOverlap(t *testing.T) {
 	review, ok := attention.Attention.AsConflict()
 	require.True(t, ok)
 	assert.Equal(t, card.RequestRevision, review.RequestRevision)
+	project := []*genhighbay.DesignOverlapSource{{Name: "Project commit " + projectCommit[:12], Before: "source_0_before", After: "source_0_after"}}
 	require.Equal(t, []*genhighbay.DesignOverlapFile{
-		{Path: story, StartingResult: "replaced_file"}, {Path: "go.mod", StartingResult: "file"},
+		{Path: story, StartingResult: "replaced_file", Sources: project}, {Path: "go.mod", StartingResult: "file", Sources: project},
 	}, review.Files)
 
 	fileRead := &genhighbay.GetDesignUpdateConflictFilePayload{
@@ -396,7 +402,7 @@ func TestProposalRefreshReviewsEveryOverlap(t *testing.T) {
 	require.NoError(t, err)
 	assignment, ok := work.Work.AsApplying()
 	require.True(t, ok)
-	require.Equal(t, []string{story, "go.mod"}, assignment.ResolvedConflicts)
+	require.Equal(t, review.Files, readAssignedOverlapFiles(t, assignment))
 	preparedMod, err := os.ReadFile(filepath.Join(assignment.InputDirectory, "go.mod"))
 	require.NoError(t, err)
 	require.Equal(t, string(preview), string(preparedMod))
@@ -405,6 +411,7 @@ func TestProposalRefreshReviewsEveryOverlap(t *testing.T) {
 	require.Equal(t, verificationIndex, string(preparedIndex), "the assignment keeps the landed verification record")
 	read := &genhighbay.ReadAssignedOverlapInputPayload{
 		ChangeID: card.ChangeID, UpdateID: update.UpdateID, RequestRevision: card.RequestRevision, Path: "go.mod",
+		Version: "current",
 	}
 	_, err = cp.ReadAssignedOverlapInput(asCaller(cp.team.Owner, CallerBuilder), read)
 	assertRefused(t, err, "forbidden")

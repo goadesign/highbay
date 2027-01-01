@@ -23,7 +23,7 @@ type proposalPredecessors struct {
 // proposalPredecessorEdit names the immutable before and after designs of
 // one earlier request whose current revision replaces the original one.
 type proposalPredecessorEdit struct {
-	from, to string
+	name, from, to string
 }
 
 // proposalRefreshPredecessors replaces revised earlier requests in their
@@ -104,7 +104,7 @@ func (c *ControlPlane) selectProposalRefreshPredecessors(
 		}
 		result.basis = append(result.basis, replacement)
 		selected[replacement] = true
-		result.edits = append(result.edits, proposalPredecessorEdit{from: prior.designCommit, to: current.designCommit})
+		result.edits = append(result.edits, earlierProposalEdit(prior, current))
 		markAcceptedEarlierRevision(accepted, replacement, currentState)
 	}
 	for _, ref := range result.basis {
@@ -113,6 +113,102 @@ func (c *ControlPlane) selectProposalRefreshPredecessors(
 		}
 	}
 	return result, nil
+}
+
+// savedProposalPredecessorEdits reads the exact earlier designs recorded on
+// an update, including after another revision becomes current. Newly added
+// prerequisites already appear in the replacement's design. The caller holds
+// the card lock and separately checks eligibility whenever it accepts a choice.
+func (c *ControlPlane) savedProposalPredecessorEdits(
+	record storedChangeCard, source *genhighbay.ProposalSource,
+) ([]proposalPredecessorEdit, error) {
+	if len(source.EarlierRevisions) == 0 {
+		return nil, nil
+	}
+	basis := make(map[string]string, len(record.latest().card.BasedOn))
+	for _, previous := range record.latest().card.BasedOn {
+		basis[previous.ChangeID] = previous.RequestRevision
+	}
+	var edits []proposalPredecessorEdit
+	for _, selected := range source.EarlierRevisions {
+		previous, present := basis[selected.ChangeID]
+		if !present || previous == selected.RequestRevision {
+			continue
+		}
+		earlier, found, err := c.cards.loadWorkflow(selected.ChangeID)
+		if err != nil {
+			return nil, err
+		}
+		if !found || earlier.owner != record.owner {
+			return nil, errors.New("Highbay can’t read an earlier request recorded for this update")
+		}
+		from, found, err := earlier.revisionMetadataAt(previous)
+		if err != nil {
+			return nil, err
+		}
+		if !found || from.designCommit == "" {
+			return nil, fmt.Errorf("Highbay can’t read the original design from %q", earlier.latest().card.Summary)
+		}
+		to, found, err := earlier.revisionMetadataAt(selected.RequestRevision)
+		if err != nil {
+			return nil, err
+		}
+		if !found || to.designCommit == "" {
+			return nil, fmt.Errorf("Highbay can’t read the reviewed design from %q", earlier.latest().card.Summary)
+		}
+		edits = append(edits, earlierProposalEdit(from, to))
+	}
+	return edits, nil
+}
+
+// earlierProposalEdit describes one delta with the name of its saved request.
+func earlierProposalEdit(from, to storedRevision) proposalPredecessorEdit {
+	return proposalPredecessorEdit{
+		name: fmt.Sprintf("Earlier request “%s” (%s)", to.card.Summary, to.card.ChangeID), from: from.designCommit, to: to.designCommit,
+	}
+}
+
+// overlapSourceChange explains why a still-open review cannot use its
+// earlier revisions. The caller holds the card lock. A failed read is an
+// error so the person can retry without ending their review.
+func (c *ControlPlane) overlapSourceChange(record storedChangeCard, update *savedDesignUpdate) (string, error) {
+	if update == nil || len(record.latest().card.BasedOn) == 0 {
+		return "", nil
+	}
+	review := update.waitingOverlap()
+	if review == nil || review.RequestRevision != record.latest().card.RequestRevision {
+		return "", nil
+	}
+	refresh, ok := update.Item.Input.AsProjectRefresh()
+	if !ok {
+		return "", nil
+	}
+	predecessors, err := c.proposalRefreshPredecessors(record)
+	if err != nil {
+		return "", err
+	}
+	if predecessors.require(refresh.Source) == nil {
+		return "", nil
+	}
+	const next = " Stop this update and request it again against the current earlier designs."
+	if predecessors.blocked != "" {
+		return predecessors.blocked + next, nil
+	}
+	expected := changeRevisions(refresh.Source.EarlierRevisions)
+	changed := append(slices.Clone(expected), predecessors.selected...)
+	for _, ref := range changed {
+		if slices.Contains(expected, ref) && slices.Contains(predecessors.selected, ref) {
+			continue
+		}
+		earlier, found, err := c.cards.loadWorkflow(ref.ChangeID)
+		if err != nil {
+			return "", err
+		}
+		if found && earlier.owner == record.owner {
+			return fmt.Sprintf("The earlier request “%s” changed after this overlap review opened.%s", earlier.latest().card.Summary, next), nil
+		}
+	}
+	return "The earlier requests changed after this overlap review opened." + next, nil
 }
 
 // includeProposalPrerequisites places the replacement's exact earlier designs

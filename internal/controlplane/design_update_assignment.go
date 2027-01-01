@@ -124,7 +124,7 @@ func (c *ControlPlane) takeDesignUpdate(
 	var refresh *proposalRefreshSource
 	if attention == nil {
 		var overlaps designOverlaps
-		files, refresh, attention, err = c.prepareDesignUpdateSource(ctx, record, *update, &overlaps)
+		files, refresh, attention, err = c.prepareDesignUpdateSource(ctx, record, *update, predecessors.edits, &overlaps)
 		if err != nil {
 			return nil, err
 		}
@@ -159,18 +159,13 @@ func (c *ControlPlane) takeDesignUpdate(
 		if restore, ok := update.Item.Input.AsRestore(); ok {
 			commit = record.designAtRevision(restore.TargetRevision)
 		}
-		if refresh != nil {
-			refresh.earlier = predecessors.edits
-		}
-		if attention == nil {
-			prepared, err = c.cards.stageDesignUpdateInputs(
-				ctx, *update, files, commit, applyWith == designUpdateAssignedRefresh, refresh,
-			)
-			var conflict *proposalRefreshEmbeddedConflict
-			var earlierConflict *proposalEarlierEditConflict
-			if errors.As(err, &conflict) || errors.As(err, &earlierConflict) {
-				attention, err = proposalRefreshAttention(err.Error()), nil
-			}
+		prepared, err = c.cards.stageDesignUpdateInputs(
+			ctx, *update, files, commit, applyWith == designUpdateAssignedRefresh, refresh,
+		)
+		var conflict *proposalRefreshEmbeddedConflict
+		var earlierConflict *proposalEarlierAssetConflict
+		if errors.As(err, &conflict) || errors.As(err, &earlierConflict) {
+			attention, err = proposalRefreshAttention(err.Error()), nil
 		}
 		if err != nil {
 			return nil, err
@@ -245,7 +240,8 @@ func (c *ControlPlane) takeDesignUpdate(
 // prepareDesignUpdateSource derives the candidate and overlap evidence from
 // one pinned update. The caller decides whether to review or stage the files.
 func (c *ControlPlane) prepareDesignUpdateSource(
-	ctx context.Context, record storedChangeCard, update savedDesignUpdate, overlaps *designOverlaps,
+	ctx context.Context, record storedChangeCard, update savedDesignUpdate,
+	earlier []proposalPredecessorEdit, overlaps *designOverlaps,
 ) (map[string]string, *proposalRefreshSource, *genhighbay.DesignUpdateObstacle, error) {
 	files, attention, err := c.prepareDesignUpdate(ctx, record, update, overlaps)
 	if err != nil || attention != nil {
@@ -256,7 +252,7 @@ func (c *ControlPlane) prepareDesignUpdateSource(
 		return files, nil, nil, nil
 	}
 	refresh, attention, err := c.prepareProposalRefresh(
-		ctx, record.latest(), files, string(projectRefresh.Source.ProjectCommit), overlaps,
+		ctx, record.latest(), files, string(projectRefresh.Source.ProjectCommit), earlier, overlaps,
 	)
 	return files, refresh, attention, err
 }
@@ -375,7 +371,7 @@ func (c *ControlPlane) prepareDesignUpdate(
 		for _, path := range designPaths(nil, before, after) {
 			// Undo the authored edit while keeping the latest saved evidence.
 			generatedSources := [2]string{before[path], files[path]}
-			if err := overlaps.apply(ctx, files, path,
+			if err := overlaps.apply(ctx, files, path, "Saved update being undone",
 				designFileAt(after, path), designFileAt(before, path), generatedSources,
 			); err != nil {
 				return nil, nil, err
@@ -402,7 +398,7 @@ func (c *ControlPlane) prepareDesignDocument(
 	// The proposal supplies the current evidence when it has a section the
 	// saved edit also carried from its base.
 	generatedSources := [2]string{edit.Markdown, files[edit.Path]}
-	err = overlaps.apply(ctx, files, edit.Path,
+	err = overlaps.apply(ctx, files, edit.Path, "Saved document edit",
 		designFile{text: base, present: true}, designFile{text: edit.Markdown, present: true}, generatedSources)
 	return err == nil, err
 }
@@ -427,7 +423,7 @@ func (s *cardStore) stageDesignUpdateInputs(
 			retErr = errors.Join(retErr, os.RemoveAll(directory))
 		}
 	}()
-	input, err := architectUpdateInput(update.Item)
+	input, err := architectUpdateInput(update)
 	if err != nil {
 		return "", err
 	}
@@ -467,7 +463,7 @@ func (s *cardStore) stageDesignUpdateInputs(
 		}
 	}
 	if refresh != nil {
-		if err := s.writeEarlierProposalEdits(ctx, root, entryDir, refresh.earlier); err != nil {
+		if err := writeEarlierProposalAssets(ctx, root, entryDir, refresh.assets); err != nil {
 			return "", err
 		}
 	}
@@ -519,9 +515,10 @@ type architectAnswer struct {
 	Selection   string `json:"selection"`
 }
 
-// architectUpdateInput writes accepted words with the assignment. A revision
-// bound to an individual choice is a control-plane check.
-func architectUpdateInput(update genhighbay.DesignUpdate) ([]byte, error) {
+// architectUpdateInput writes accepted words and approved file selectors for
+// the assignment. The server authorizes reads from the saved approval.
+func architectUpdateInput(saved savedDesignUpdate) ([]byte, error) {
+	update := saved.Item
 	var input json.RawMessage
 	var err error
 	if answers, ok := update.Input.AsAnswer(); ok {
@@ -543,11 +540,16 @@ func architectUpdateInput(update genhighbay.DesignUpdate) ([]byte, error) {
 	if answer := update.Reply; answer != nil {
 		reply = &architectAnswer{answer.DecisionKey, answer.Answer, answer.Selection}
 	}
+	resolved := []*genhighbay.DesignOverlapFile{}
+	if saved.ApprovedOverlap != nil {
+		resolved = saved.ApprovedOverlap.Files
+	}
 	return json.MarshalIndent(struct {
 		genhighbay.DesignUpdate
-		Input json.RawMessage
-		Reply *architectAnswer `json:",omitempty"`
-	}{DesignUpdate: update, Input: input, Reply: reply}, "", "  ")
+		Input             json.RawMessage
+		Reply             *architectAnswer                `json:",omitempty"`
+		ResolvedConflicts []*genhighbay.DesignOverlapFile `json:"resolved_conflicts"`
+	}{DesignUpdate: update, Input: input, Reply: reply, ResolvedConflicts: resolved}, "", "  ")
 }
 
 // publishDesignUpdateInputs installs the prepared source without overwriting
@@ -734,12 +736,6 @@ func assignedDesignUpdate(
 	work := &genhighbay.DesignUpdateWorkBranchApplying{
 		UpdateID: update.Item.UpdateID, RequestRevision: revision, ApplyWith: applyWith,
 		InputDirectory: filepath.Join(directory, "source"), AcceptedInputPath: filepath.Join(directory, "update.json"),
-		ResolvedConflicts: []string{},
-	}
-	if review := update.ApprovedOverlap; review != nil {
-		for _, file := range review.Files {
-			work.ResolvedConflicts = append(work.ResolvedConflicts, file.Path)
-		}
 	}
 	if refresh != nil {
 		work.TargetCommit = &refresh.Source.ProjectCommit

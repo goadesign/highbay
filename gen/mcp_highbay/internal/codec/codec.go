@@ -1739,6 +1739,8 @@ type ApproveMergeResultDesignOverlapFileTransport struct {
 	// empty file, whole-file replacement, restoration with text, restoration
 	// empty, or deletion.
 	StartingResult *string `json:"starting_result"`
+	// The changes to this file in the order they were applied to prepare it.
+	Sources []*ApproveMergeResultDesignOverlapSourceTransport `json:"sources"`
 }
 
 // ValidateApproveMergeResultDesignOverlapFileTransport checks decoded JSON before it becomes a service value.
@@ -1752,6 +1754,9 @@ func ValidateApproveMergeResultDesignOverlapFileTransport(value *ApproveMergeRes
 	if value.StartingResult == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("starting_result", "body"))
 	}
+	if value.Sources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sources", "body"))
+	}
 	if value.Path != nil {
 		if utf8.RuneCountInString(*value.Path) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *value.Path, utf8.RuneCountInString(*value.Path), 1, true))
@@ -1760,6 +1765,16 @@ func ValidateApproveMergeResultDesignOverlapFileTransport(value *ApproveMergeRes
 	if value.StartingResult != nil {
 		if !(*value.StartingResult == "file" || *value.StartingResult == "empty_file" || *value.StartingResult == "replaced_file" || *value.StartingResult == "restored_file" || *value.StartingResult == "restored_empty_file" || *value.StartingResult == "deleted") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *value.StartingResult, []any{"file", "empty_file", "replaced_file", "restored_file", "restored_empty_file", "deleted"}))
+		}
+	}
+	if len(value.Sources) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.sources", value.Sources, len(value.Sources), 1, true))
+	}
+	for _, e := range value.Sources {
+		if e != nil {
+			if err2 := ValidateApproveMergeResultDesignOverlapSourceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -1796,6 +1811,45 @@ func ValidateApproveMergeResultDesignOverlapReviewTransport(value *ApproveMergeR
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	return err
+}
+
+// ApproveMergeResultDesignOverlapSourceTransport stores JSON fields until they have been validated.
+type ApproveMergeResultDesignOverlapSourceTransport struct {
+	// The project commit, earlier request, or saved update that supplied this
+	// change.
+	Name *string `json:"name"`
+	// The selector for the file before this source changed it.
+	Before *string `json:"before"`
+	// The selector for the file after this source changed it.
+	After *string `json:"after"`
+}
+
+// ValidateApproveMergeResultDesignOverlapSourceTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultDesignOverlapSourceTransport(value *ApproveMergeResultDesignOverlapSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Before == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("before", "body"))
+	}
+	if value.After == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("after", "body"))
+	}
+	if value.Name != nil {
+		if utf8.RuneCountInString(*value.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *value.Name, utf8.RuneCountInString(*value.Name), 1, true))
+		}
+	}
+	if value.Before != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.before", *value.Before, "^source_[0-9]+_before$"))
+	}
+	if value.After != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.after", *value.After, "^source_[0-9]+_after$"))
 	}
 	return err
 }
@@ -9563,6 +9617,8 @@ type ConfirmIntentResultDesignOverlapFileTransport struct {
 	// empty file, whole-file replacement, restoration with text, restoration
 	// empty, or deletion.
 	StartingResult *string `json:"starting_result"`
+	// The changes to this file in the order they were applied to prepare it.
+	Sources []*ConfirmIntentResultDesignOverlapSourceTransport `json:"sources"`
 }
 
 // ValidateConfirmIntentResultDesignOverlapFileTransport checks decoded JSON before it becomes a service value.
@@ -9576,6 +9632,9 @@ func ValidateConfirmIntentResultDesignOverlapFileTransport(value *ConfirmIntentR
 	if value.StartingResult == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("starting_result", "body"))
 	}
+	if value.Sources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sources", "body"))
+	}
 	if value.Path != nil {
 		if utf8.RuneCountInString(*value.Path) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *value.Path, utf8.RuneCountInString(*value.Path), 1, true))
@@ -9584,6 +9643,16 @@ func ValidateConfirmIntentResultDesignOverlapFileTransport(value *ConfirmIntentR
 	if value.StartingResult != nil {
 		if !(*value.StartingResult == "file" || *value.StartingResult == "empty_file" || *value.StartingResult == "replaced_file" || *value.StartingResult == "restored_file" || *value.StartingResult == "restored_empty_file" || *value.StartingResult == "deleted") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *value.StartingResult, []any{"file", "empty_file", "replaced_file", "restored_file", "restored_empty_file", "deleted"}))
+		}
+	}
+	if len(value.Sources) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.sources", value.Sources, len(value.Sources), 1, true))
+	}
+	for _, e := range value.Sources {
+		if e != nil {
+			if err2 := ValidateConfirmIntentResultDesignOverlapSourceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -9620,6 +9689,45 @@ func ValidateConfirmIntentResultDesignOverlapReviewTransport(value *ConfirmInten
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	return err
+}
+
+// ConfirmIntentResultDesignOverlapSourceTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultDesignOverlapSourceTransport struct {
+	// The project commit, earlier request, or saved update that supplied this
+	// change.
+	Name *string `json:"name"`
+	// The selector for the file before this source changed it.
+	Before *string `json:"before"`
+	// The selector for the file after this source changed it.
+	After *string `json:"after"`
+}
+
+// ValidateConfirmIntentResultDesignOverlapSourceTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultDesignOverlapSourceTransport(value *ConfirmIntentResultDesignOverlapSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Before == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("before", "body"))
+	}
+	if value.After == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("after", "body"))
+	}
+	if value.Name != nil {
+		if utf8.RuneCountInString(*value.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *value.Name, utf8.RuneCountInString(*value.Name), 1, true))
+		}
+	}
+	if value.Before != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.before", *value.Before, "^source_[0-9]+_before$"))
+	}
+	if value.After != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.after", *value.After, "^source_[0-9]+_after$"))
 	}
 	return err
 }
@@ -12566,6 +12674,8 @@ type DeclineRevisionResultDesignOverlapFileTransport struct {
 	// empty file, whole-file replacement, restoration with text, restoration
 	// empty, or deletion.
 	StartingResult *string `json:"starting_result"`
+	// The changes to this file in the order they were applied to prepare it.
+	Sources []*DeclineRevisionResultDesignOverlapSourceTransport `json:"sources"`
 }
 
 // ValidateDeclineRevisionResultDesignOverlapFileTransport checks decoded JSON before it becomes a service value.
@@ -12579,6 +12689,9 @@ func ValidateDeclineRevisionResultDesignOverlapFileTransport(value *DeclineRevis
 	if value.StartingResult == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("starting_result", "body"))
 	}
+	if value.Sources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sources", "body"))
+	}
 	if value.Path != nil {
 		if utf8.RuneCountInString(*value.Path) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *value.Path, utf8.RuneCountInString(*value.Path), 1, true))
@@ -12587,6 +12700,16 @@ func ValidateDeclineRevisionResultDesignOverlapFileTransport(value *DeclineRevis
 	if value.StartingResult != nil {
 		if !(*value.StartingResult == "file" || *value.StartingResult == "empty_file" || *value.StartingResult == "replaced_file" || *value.StartingResult == "restored_file" || *value.StartingResult == "restored_empty_file" || *value.StartingResult == "deleted") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *value.StartingResult, []any{"file", "empty_file", "replaced_file", "restored_file", "restored_empty_file", "deleted"}))
+		}
+	}
+	if len(value.Sources) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.sources", value.Sources, len(value.Sources), 1, true))
+	}
+	for _, e := range value.Sources {
+		if e != nil {
+			if err2 := ValidateDeclineRevisionResultDesignOverlapSourceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -12623,6 +12746,45 @@ func ValidateDeclineRevisionResultDesignOverlapReviewTransport(value *DeclineRev
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	return err
+}
+
+// DeclineRevisionResultDesignOverlapSourceTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultDesignOverlapSourceTransport struct {
+	// The project commit, earlier request, or saved update that supplied this
+	// change.
+	Name *string `json:"name"`
+	// The selector for the file before this source changed it.
+	Before *string `json:"before"`
+	// The selector for the file after this source changed it.
+	After *string `json:"after"`
+}
+
+// ValidateDeclineRevisionResultDesignOverlapSourceTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultDesignOverlapSourceTransport(value *DeclineRevisionResultDesignOverlapSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Before == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("before", "body"))
+	}
+	if value.After == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("after", "body"))
+	}
+	if value.Name != nil {
+		if utf8.RuneCountInString(*value.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *value.Name, utf8.RuneCountInString(*value.Name), 1, true))
+		}
+	}
+	if value.Before != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.before", *value.Before, "^source_[0-9]+_before$"))
+	}
+	if value.After != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.after", *value.After, "^source_[0-9]+_after$"))
 	}
 	return err
 }
@@ -22606,6 +22768,8 @@ type GetChangeResultDesignOverlapFileTransport struct {
 	// empty file, whole-file replacement, restoration with text, restoration
 	// empty, or deletion.
 	StartingResult *string `json:"starting_result"`
+	// The changes to this file in the order they were applied to prepare it.
+	Sources []*GetChangeResultDesignOverlapSourceTransport `json:"sources"`
 }
 
 // ValidateGetChangeResultDesignOverlapFileTransport checks decoded JSON before it becomes a service value.
@@ -22619,6 +22783,9 @@ func ValidateGetChangeResultDesignOverlapFileTransport(value *GetChangeResultDes
 	if value.StartingResult == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("starting_result", "body"))
 	}
+	if value.Sources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sources", "body"))
+	}
 	if value.Path != nil {
 		if utf8.RuneCountInString(*value.Path) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *value.Path, utf8.RuneCountInString(*value.Path), 1, true))
@@ -22627,6 +22794,16 @@ func ValidateGetChangeResultDesignOverlapFileTransport(value *GetChangeResultDes
 	if value.StartingResult != nil {
 		if !(*value.StartingResult == "file" || *value.StartingResult == "empty_file" || *value.StartingResult == "replaced_file" || *value.StartingResult == "restored_file" || *value.StartingResult == "restored_empty_file" || *value.StartingResult == "deleted") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *value.StartingResult, []any{"file", "empty_file", "replaced_file", "restored_file", "restored_empty_file", "deleted"}))
+		}
+	}
+	if len(value.Sources) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.sources", value.Sources, len(value.Sources), 1, true))
+	}
+	for _, e := range value.Sources {
+		if e != nil {
+			if err2 := ValidateGetChangeResultDesignOverlapSourceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -22663,6 +22840,45 @@ func ValidateGetChangeResultDesignOverlapReviewTransport(value *GetChangeResultD
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	return err
+}
+
+// GetChangeResultDesignOverlapSourceTransport stores JSON fields until they have been validated.
+type GetChangeResultDesignOverlapSourceTransport struct {
+	// The project commit, earlier request, or saved update that supplied this
+	// change.
+	Name *string `json:"name"`
+	// The selector for the file before this source changed it.
+	Before *string `json:"before"`
+	// The selector for the file after this source changed it.
+	After *string `json:"after"`
+}
+
+// ValidateGetChangeResultDesignOverlapSourceTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultDesignOverlapSourceTransport(value *GetChangeResultDesignOverlapSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Before == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("before", "body"))
+	}
+	if value.After == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("after", "body"))
+	}
+	if value.Name != nil {
+		if utf8.RuneCountInString(*value.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *value.Name, utf8.RuneCountInString(*value.Name), 1, true))
+		}
+	}
+	if value.Before != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.before", *value.Before, "^source_[0-9]+_before$"))
+	}
+	if value.After != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.after", *value.After, "^source_[0-9]+_after$"))
 	}
 	return err
 }
@@ -32124,6 +32340,8 @@ type ProposeChangeResultDesignOverlapFileTransport struct {
 	// empty file, whole-file replacement, restoration with text, restoration
 	// empty, or deletion.
 	StartingResult *string `json:"starting_result"`
+	// The changes to this file in the order they were applied to prepare it.
+	Sources []*ProposeChangeResultDesignOverlapSourceTransport `json:"sources"`
 }
 
 // ValidateProposeChangeResultDesignOverlapFileTransport checks decoded JSON before it becomes a service value.
@@ -32137,6 +32355,9 @@ func ValidateProposeChangeResultDesignOverlapFileTransport(value *ProposeChangeR
 	if value.StartingResult == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("starting_result", "body"))
 	}
+	if value.Sources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sources", "body"))
+	}
 	if value.Path != nil {
 		if utf8.RuneCountInString(*value.Path) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *value.Path, utf8.RuneCountInString(*value.Path), 1, true))
@@ -32145,6 +32366,16 @@ func ValidateProposeChangeResultDesignOverlapFileTransport(value *ProposeChangeR
 	if value.StartingResult != nil {
 		if !(*value.StartingResult == "file" || *value.StartingResult == "empty_file" || *value.StartingResult == "replaced_file" || *value.StartingResult == "restored_file" || *value.StartingResult == "restored_empty_file" || *value.StartingResult == "deleted") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *value.StartingResult, []any{"file", "empty_file", "replaced_file", "restored_file", "restored_empty_file", "deleted"}))
+		}
+	}
+	if len(value.Sources) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.sources", value.Sources, len(value.Sources), 1, true))
+	}
+	for _, e := range value.Sources {
+		if e != nil {
+			if err2 := ValidateProposeChangeResultDesignOverlapSourceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -32181,6 +32412,45 @@ func ValidateProposeChangeResultDesignOverlapReviewTransport(value *ProposeChang
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	return err
+}
+
+// ProposeChangeResultDesignOverlapSourceTransport stores JSON fields until they have been validated.
+type ProposeChangeResultDesignOverlapSourceTransport struct {
+	// The project commit, earlier request, or saved update that supplied this
+	// change.
+	Name *string `json:"name"`
+	// The selector for the file before this source changed it.
+	Before *string `json:"before"`
+	// The selector for the file after this source changed it.
+	After *string `json:"after"`
+}
+
+// ValidateProposeChangeResultDesignOverlapSourceTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultDesignOverlapSourceTransport(value *ProposeChangeResultDesignOverlapSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Before == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("before", "body"))
+	}
+	if value.After == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("after", "body"))
+	}
+	if value.Name != nil {
+		if utf8.RuneCountInString(*value.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *value.Name, utf8.RuneCountInString(*value.Name), 1, true))
+		}
+	}
+	if value.Before != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.before", *value.Before, "^source_[0-9]+_before$"))
+	}
+	if value.After != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.after", *value.After, "^source_[0-9]+_after$"))
 	}
 	return err
 }
@@ -35233,6 +35503,9 @@ type ReadAssignedOverlapInputPayloadTransport struct {
 	RequestRevision *string `json:"request_revision"`
 	// Exact path listed by this review or assignment.
 	Path *string `json:"path"`
+	// Use current for the original proposal, or pass a before or after selector
+	// listed for this assigned file.
+	Version *string `json:"version"`
 	// Continuation returned for the previous page of this file version.
 	Cursor *string `json:"cursor,omitempty"`
 }
@@ -35254,6 +35527,9 @@ func ValidateReadAssignedOverlapInputPayloadTransport(value *ReadAssignedOverlap
 	if value.Path == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
 	}
+	if value.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
+	}
 	if value.ChangeID != nil {
 		if utf8.RuneCountInString(*value.ChangeID) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
@@ -35271,6 +35547,9 @@ func ValidateReadAssignedOverlapInputPayloadTransport(value *ReadAssignedOverlap
 		if utf8.RuneCountInString(*value.Path) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *value.Path, utf8.RuneCountInString(*value.Path), 1, true))
 		}
+	}
+	if value.Version != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.version", *value.Version, "^(current|source_[0-9]+_(before|after))$"))
 	}
 	return err
 }
@@ -44271,6 +44550,8 @@ type ReviseChangeResultDesignOverlapFileTransport struct {
 	// empty file, whole-file replacement, restoration with text, restoration
 	// empty, or deletion.
 	StartingResult *string `json:"starting_result"`
+	// The changes to this file in the order they were applied to prepare it.
+	Sources []*ReviseChangeResultDesignOverlapSourceTransport `json:"sources"`
 }
 
 // ValidateReviseChangeResultDesignOverlapFileTransport checks decoded JSON before it becomes a service value.
@@ -44284,6 +44565,9 @@ func ValidateReviseChangeResultDesignOverlapFileTransport(value *ReviseChangeRes
 	if value.StartingResult == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("starting_result", "body"))
 	}
+	if value.Sources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sources", "body"))
+	}
 	if value.Path != nil {
 		if utf8.RuneCountInString(*value.Path) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *value.Path, utf8.RuneCountInString(*value.Path), 1, true))
@@ -44292,6 +44576,16 @@ func ValidateReviseChangeResultDesignOverlapFileTransport(value *ReviseChangeRes
 	if value.StartingResult != nil {
 		if !(*value.StartingResult == "file" || *value.StartingResult == "empty_file" || *value.StartingResult == "replaced_file" || *value.StartingResult == "restored_file" || *value.StartingResult == "restored_empty_file" || *value.StartingResult == "deleted") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *value.StartingResult, []any{"file", "empty_file", "replaced_file", "restored_file", "restored_empty_file", "deleted"}))
+		}
+	}
+	if len(value.Sources) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.sources", value.Sources, len(value.Sources), 1, true))
+	}
+	for _, e := range value.Sources {
+		if e != nil {
+			if err2 := ValidateReviseChangeResultDesignOverlapSourceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -44328,6 +44622,45 @@ func ValidateReviseChangeResultDesignOverlapReviewTransport(value *ReviseChangeR
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	return err
+}
+
+// ReviseChangeResultDesignOverlapSourceTransport stores JSON fields until they have been validated.
+type ReviseChangeResultDesignOverlapSourceTransport struct {
+	// The project commit, earlier request, or saved update that supplied this
+	// change.
+	Name *string `json:"name"`
+	// The selector for the file before this source changed it.
+	Before *string `json:"before"`
+	// The selector for the file after this source changed it.
+	After *string `json:"after"`
+}
+
+// ValidateReviseChangeResultDesignOverlapSourceTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultDesignOverlapSourceTransport(value *ReviseChangeResultDesignOverlapSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Before == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("before", "body"))
+	}
+	if value.After == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("after", "body"))
+	}
+	if value.Name != nil {
+		if utf8.RuneCountInString(*value.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *value.Name, utf8.RuneCountInString(*value.Name), 1, true))
+		}
+	}
+	if value.Before != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.before", *value.Before, "^source_[0-9]+_before$"))
+	}
+	if value.After != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.after", *value.After, "^source_[0-9]+_after$"))
 	}
 	return err
 }
@@ -47581,15 +47914,12 @@ type TakeDesignUpdateResultDesignUpdateWorkApplyingTransport struct {
 	// refresh_story_then_revise_change, apply the prepared input to the ordinary
 	// draft and evaluate that draft with refresh_story.
 	InputDirectory *string `json:"input_directory"`
-	// Local JSON file with the person's exact accepted input.
+	// Local JSON file with the person's exact accepted input and the
+	// resolved_conflicts list of reviewed files and their source version selectors.
 	AcceptedInputPath *string `json:"accepted_input_path"`
 	// For a proposal refresh, the exact project commit Highbay prepared for
 	// evaluation in the assigned source.
 	TargetCommit *TakeDesignUpdateResultRepositoryCommitTransport `json:"target_commit,omitempty"`
-	// Paths whose overlapping lines start from the reviewed input. Read the
-	// original proposal's version of any listed file with
-	// read_assigned_overlap_input.
-	ResolvedConflicts []string `json:"resolved_conflicts"`
 }
 
 // ValidateTakeDesignUpdateResultDesignUpdateWorkApplyingTransport checks decoded JSON before it becomes a service value.
@@ -47611,9 +47941,6 @@ func ValidateTakeDesignUpdateResultDesignUpdateWorkApplyingTransport(value *Take
 	}
 	if value.AcceptedInputPath == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_input_path", "body"))
-	}
-	if value.ResolvedConflicts == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("resolved_conflicts", "body"))
 	}
 	if value.ApplyWith != nil {
 		if !(*value.ApplyWith == "revise_change" || *value.ApplyWith == "refresh_story_then_revise_change" || *value.ApplyWith == "refresh_design_update_then_revise_change") {
@@ -75949,6 +76276,7 @@ func DecodeReadAssignedOverlapInputPayload(data []byte) (out *highbay.ReadAssign
 			UpdateID:        *body.UpdateID,
 			RequestRevision: *body.RequestRevision,
 			Path:            *body.Path,
+			Version:         *body.Version,
 			Cursor:          body.Cursor,
 		}
 	}
@@ -86839,6 +87167,14 @@ func encodeDesignOverlapFileToApproveMergeResultDesignOverlapFileTransport(v *hi
 		Path:           &v.Path,
 		StartingResult: &v.StartingResult,
 	}
+	res.Sources = make([]*ApproveMergeResultDesignOverlapSourceTransport, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = encodeDesignOverlapSourceToApproveMergeResultDesignOverlapSourceTransport(val)
+	}
 
 	return res
 }
@@ -86847,6 +87183,14 @@ func encodeDesignOverlapFileToConfirmIntentResultDesignOverlapFileTransport(v *h
 	res := &ConfirmIntentResultDesignOverlapFileTransport{
 		Path:           &v.Path,
 		StartingResult: &v.StartingResult,
+	}
+	res.Sources = make([]*ConfirmIntentResultDesignOverlapSourceTransport, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = encodeDesignOverlapSourceToConfirmIntentResultDesignOverlapSourceTransport(val)
 	}
 
 	return res
@@ -86857,6 +87201,14 @@ func encodeDesignOverlapFileToDeclineRevisionResultDesignOverlapFileTransport(v 
 		Path:           &v.Path,
 		StartingResult: &v.StartingResult,
 	}
+	res.Sources = make([]*DeclineRevisionResultDesignOverlapSourceTransport, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = encodeDesignOverlapSourceToDeclineRevisionResultDesignOverlapSourceTransport(val)
+	}
 
 	return res
 }
@@ -86865,6 +87217,14 @@ func encodeDesignOverlapFileToGetChangeResultDesignOverlapFileTransport(v *highb
 	res := &GetChangeResultDesignOverlapFileTransport{
 		Path:           &v.Path,
 		StartingResult: &v.StartingResult,
+	}
+	res.Sources = make([]*GetChangeResultDesignOverlapSourceTransport, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = encodeDesignOverlapSourceToGetChangeResultDesignOverlapSourceTransport(val)
 	}
 
 	return res
@@ -86875,6 +87235,14 @@ func encodeDesignOverlapFileToProposeChangeResultDesignOverlapFileTransport(v *h
 		Path:           &v.Path,
 		StartingResult: &v.StartingResult,
 	}
+	res.Sources = make([]*ProposeChangeResultDesignOverlapSourceTransport, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = encodeDesignOverlapSourceToProposeChangeResultDesignOverlapSourceTransport(val)
+	}
 
 	return res
 }
@@ -86883,6 +87251,14 @@ func encodeDesignOverlapFileToReviseChangeResultDesignOverlapFileTransport(v *hi
 	res := &ReviseChangeResultDesignOverlapFileTransport{
 		Path:           &v.Path,
 		StartingResult: &v.StartingResult,
+	}
+	res.Sources = make([]*ReviseChangeResultDesignOverlapSourceTransport, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = encodeDesignOverlapSourceToReviseChangeResultDesignOverlapSourceTransport(val)
 	}
 
 	return res
@@ -86979,6 +87355,66 @@ func encodeDesignOverlapReviewToReviseChangeResultDesignOverlapReviewTransport(v
 			continue
 		}
 		res.Files[i] = encodeDesignOverlapFileToReviseChangeResultDesignOverlapFileTransport(val)
+	}
+
+	return res
+}
+
+func encodeDesignOverlapSourceToApproveMergeResultDesignOverlapSourceTransport(v *highbay.DesignOverlapSource) *ApproveMergeResultDesignOverlapSourceTransport {
+	res := &ApproveMergeResultDesignOverlapSourceTransport{
+		Name:   &v.Name,
+		Before: &v.Before,
+		After:  &v.After,
+	}
+
+	return res
+}
+
+func encodeDesignOverlapSourceToConfirmIntentResultDesignOverlapSourceTransport(v *highbay.DesignOverlapSource) *ConfirmIntentResultDesignOverlapSourceTransport {
+	res := &ConfirmIntentResultDesignOverlapSourceTransport{
+		Name:   &v.Name,
+		Before: &v.Before,
+		After:  &v.After,
+	}
+
+	return res
+}
+
+func encodeDesignOverlapSourceToDeclineRevisionResultDesignOverlapSourceTransport(v *highbay.DesignOverlapSource) *DeclineRevisionResultDesignOverlapSourceTransport {
+	res := &DeclineRevisionResultDesignOverlapSourceTransport{
+		Name:   &v.Name,
+		Before: &v.Before,
+		After:  &v.After,
+	}
+
+	return res
+}
+
+func encodeDesignOverlapSourceToGetChangeResultDesignOverlapSourceTransport(v *highbay.DesignOverlapSource) *GetChangeResultDesignOverlapSourceTransport {
+	res := &GetChangeResultDesignOverlapSourceTransport{
+		Name:   &v.Name,
+		Before: &v.Before,
+		After:  &v.After,
+	}
+
+	return res
+}
+
+func encodeDesignOverlapSourceToProposeChangeResultDesignOverlapSourceTransport(v *highbay.DesignOverlapSource) *ProposeChangeResultDesignOverlapSourceTransport {
+	res := &ProposeChangeResultDesignOverlapSourceTransport{
+		Name:   &v.Name,
+		Before: &v.Before,
+		After:  &v.After,
+	}
+
+	return res
+}
+
+func encodeDesignOverlapSourceToReviseChangeResultDesignOverlapSourceTransport(v *highbay.DesignOverlapSource) *ReviseChangeResultDesignOverlapSourceTransport {
+	res := &ReviseChangeResultDesignOverlapSourceTransport{
+		Name:   &v.Name,
+		Before: &v.Before,
+		After:  &v.After,
 	}
 
 	return res
@@ -89961,10 +90397,6 @@ func encodeDesignUpdateWorkApplyingToTakeDesignUpdateResultDesignUpdateWorkApply
 	if v.TargetCommit != nil {
 		targetCommit := TakeDesignUpdateResultRepositoryCommitTransport(*v.TargetCommit)
 		res.TargetCommit = &targetCommit
-	}
-	res.ResolvedConflicts = make([]string, len(v.ResolvedConflicts))
-	for i, val := range v.ResolvedConflicts {
-		res.ResolvedConflicts[i] = val
 	}
 
 	return res

@@ -1154,17 +1154,23 @@ flowchart LR
   Snapshot --> Render["Model SVG renderer"]
 ```
 
-The control plane derives overlapping paths and their proposed starting
-versions from the pinned Change Card and Git objects before the owner can
-proceed. It merges authored Markdown and carries valid generated sections into
-the same starting files it gives the Architect. When both versions contain a
-section with the same name, a refresh uses the pinned project commit's section.
-A saved edit or undo uses the current proposal's section. The card holds the
-exact proposal revision, path descriptors and the
-owner's decision. File reads return bounded text from the original inputs.
-Before preparing the Architect's assignment, the control plane checks the
-complete overlap set against the accepted review. An active assignment can
-read the exact original proposal version of each affected path.
+The control plane reads the saved proposal and pinned Git objects before
+offering a review. For a refresh it applies the project changes and then the
+earlier revisions in their recorded order. Each affected path shows the
+change from the original proposal to the final starting file. The owner can
+read the before and after versions from each source in pages. The same
+preparation supplies the files the Architect will receive. For Markdown it
+merges authored text and carries valid generated sections. When two versions
+contain a section with the same name, a refresh uses the pinned project
+commit's section. A saved edit or undo uses the current proposal's section.
+
+The Change Card holds the exact proposal revision, source selection, overlap
+descriptors and the owner's decision. If an earlier revision is superseded,
+the card read offers Stop and Proceed refuses the stale review. Before taking
+an approved update, the control plane checks that the same path and source
+descriptors still apply. The accepted input file lists the approved selectors
+so the active Architect can read the original proposal or a selected source
+version. The server authorizes each read from the saved card.
 
 The owner confirms a proposal, then chooses which ready agreements to add to a
 build. Each design refresh records the earlier exact revisions that its draft

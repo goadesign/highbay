@@ -3960,33 +3960,36 @@ Any Skeptic review or waiver applies to the new proposal's review ID.
 
 When a proposal refresh, saved document edit, or undo overlaps the current
 proposal, History lists all affected files for the exact proposal revision.
+For a refresh, Highbay applies the selected project changes and then the
+selected earlier designs in their recorded order before showing the review.
+Each path appears once, with the final file the Architect will receive.
 Highbay compares the authored text of design documents. Its generated
 verification sections stay in the starting file when the document is kept.
 Adding a verification section alone does not create an overlap.
 The project owner opens one listed path with
 `GET /changes/{change_id}/design-updates/{update_id}/conflict-file` and supplies
-the review's `request_revision` and `path`. Highbay returns the current
-proposal, the common base, the incoming version, the proposed starting file,
-and the change from the current proposal to that starting file. A deleted
+the review's `request_revision` and `path`. Highbay returns the file in the
+current proposal, the exact starting file, and the patch between them. A deleted
 file is absent. An empty file has present text of zero bytes.
 The review also identifies paths where both sides added a file and the
 starting result replaces the current file in full.
 
-When a version does not fit inline, the owner reads it through
+Each file's `sources` list names the changes in application order. To see
+what one source changed, pass its `before` or `after` selector to
 `GET /changes/{change_id}/design-updates/{update_id}/conflict-text`. Supply the
-same revision and path and select `base`, `current`, `incoming`, or
-`starting_result`. Follow `next_cursor` with the same selection until there
-are no more pages. If a patch does not fit, the versions are still available.
+same revision and path. Use `current` or `starting_result` to read a version
+of the final comparison that does not fit inline. Follow `next_cursor` with
+the same selection until there are no more pages.
 
 The owner sends `proceed` or `stop` with the same `request_revision` to
 `POST /changes/{change_id}/design-updates/{update_id}/resolve`. Proceed uses
 the reviewed files to start the Architect's work. Stop ends the update and
 keeps the current proposal. A replaced review or repeated decision returns
-`conflict`. When an overlap cannot be reviewed—because a file is not valid UTF-8 text,
-a newer proposal overtook the review, or the overlapping files changed before
-the Architect applied the update—History offers Stop only so you can keep the
-current proposal, resolve any unreadable file bytes if reported, and request
-the change again. The saved edit or refresh instructions remain in History.
+`conflict`. History offers Stop when Highbay cannot read a file as text, a
+newer proposal or earlier request overtakes the review, or the overlap changes
+before the Architect takes the update. Stop keeps the current proposal and the
+saved edit or instructions in History. If Highbay reports unreadable bytes,
+resolve them before requesting the change again.
 
 #### `list_proposal_import_files`
 
@@ -4133,13 +4136,14 @@ head of the queue until the person responds or cancels it, storing the
 decision's `question_id` and plain-English `prompt` (or the constraint's
 `reason`) on the saved update row.
 
-For an approved overlap review, the assignment also lists the affected
-`resolved_conflicts` paths. The assigned Architect uses
-`read_assigned_overlap_input` with the same change, update, revision and one
-listed path to read the original proposal's file, including its `go.mod` if
-that file overlapped. Each page continues the same active assignment and file.
-The tool returns exact text or absence, and refuses the read once the
-assignment ends or changes.
+For an approved overlap review, `resolved_conflicts` in the assignment's
+`accepted_input_path` file lists the affected paths and their source selectors.
+The assigned Architect passes the change,
+update, revision and listed path to `read_assigned_overlap_input`. Use
+`current` to read the original proposal or pass a listed `before` or `after`
+selector to read one source. Continue with the same file and selector. The
+tool returns exact text or absence, and refuses the read once the assignment
+ends or changes.
 
 If the person picked an exploratory option and the evaluated design still
 offers that same exploratory choice, `revise_change` identifies the choices

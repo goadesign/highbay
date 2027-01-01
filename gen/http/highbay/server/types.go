@@ -4480,12 +4480,8 @@ type SaveCurrentDesignLayoutResponseBody struct {
 type GetDesignUpdateConflictFileResponseBody struct {
 	// The reviewed file's exact repository-relative path.
 	Path string `form:"path" json:"path" xml:"path"`
-	// The common version before the two edits.
-	Base *FileTextResponseBody `form:"base" json:"base" xml:"base"`
 	// The file in the current saved proposal.
 	Current *FileTextResponseBody `form:"current" json:"current" xml:"current"`
-	// The file or deletion the update brings in.
-	Incoming *FileTextResponseBody `form:"incoming" json:"incoming" xml:"incoming"`
 	// The exact starting version Highbay prepares if the person proceeds.
 	StartingResult *FileTextResponseBody `form:"starting_result" json:"starting_result" xml:"starting_result"`
 	// The difference from the current proposal to the starting file.
@@ -18767,6 +18763,20 @@ type DesignOverlapFileResponseBody struct {
 	// empty file, whole-file replacement, restoration with text, restoration
 	// empty, or deletion.
 	StartingResult string `form:"starting_result" json:"starting_result" xml:"starting_result"`
+	// The changes to this file in the order they were applied to prepare it.
+	Sources []*DesignOverlapSourceResponseBody `form:"sources" json:"sources" xml:"sources"`
+}
+
+// DesignOverlapSourceResponseBody is used to define fields on response body
+// types.
+type DesignOverlapSourceResponseBody struct {
+	// The project commit, earlier request, or saved update that supplied this
+	// change.
+	Name string `form:"name" json:"name" xml:"name"`
+	// The selector for the file before this source changed it.
+	Before string `form:"before" json:"before" xml:"before"`
+	// The selector for the file after this source changed it.
+	After string `form:"after" json:"after" xml:"after"`
 }
 
 // DesignOverlapUnavailableResponseBody is used to define fields on response
@@ -24112,15 +24122,12 @@ type DesignUpdateWorkApplyingResponseBody struct {
 	// refresh_story_then_revise_change, apply the prepared input to the ordinary
 	// draft and evaluate that draft with refresh_story.
 	InputDirectory string `form:"input_directory" json:"input_directory" xml:"input_directory"`
-	// Local JSON file with the person's exact accepted input.
+	// Local JSON file with the person's exact accepted input and the
+	// resolved_conflicts list of reviewed files and their source version selectors.
 	AcceptedInputPath string `form:"accepted_input_path" json:"accepted_input_path" xml:"accepted_input_path"`
 	// For a proposal refresh, the exact project commit Highbay prepared for
 	// evaluation in the assigned source.
 	TargetCommit *string `form:"target_commit,omitempty" json:"target_commit,omitempty" xml:"target_commit,omitempty"`
-	// Paths whose overlapping lines start from the reviewed input. Read the
-	// original proposal's version of any listed file with
-	// read_assigned_overlap_input.
-	ResolvedConflicts []string `form:"resolved_conflicts" json:"resolved_conflicts" xml:"resolved_conflicts"`
 }
 
 // CP1AnalysisRequestBody is used to define fields on request body types.
@@ -54448,14 +54455,8 @@ func NewGetDesignUpdateConflictFileResponseBody(res *highbay.DesignOverlapDetail
 	body := &GetDesignUpdateConflictFileResponseBody{
 		Path: res.Path,
 	}
-	if res.Base != nil {
-		body.Base = marshalHighbayFileTextToFileTextResponseBody(res.Base)
-	}
 	if res.Current != nil {
 		body.Current = marshalHighbayFileTextToFileTextResponseBody(res.Current)
-	}
-	if res.Incoming != nil {
-		body.Incoming = marshalHighbayFileTextToFileTextResponseBody(res.Incoming)
 	}
 	if res.StartingResult != nil {
 		body.StartingResult = marshalHighbayFileTextToFileTextResponseBody(res.StartingResult)

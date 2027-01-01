@@ -14,7 +14,17 @@ var DesignOverlapFile = Type("DesignOverlapFile", func() {
 	Attribute("starting_result", String, "The visible effect of starting from the reviewed file: updated text, an empty file, whole-file replacement, restoration with text, restoration empty, or deletion.", func() {
 		Enum("file", "empty_file", "replaced_file", "restored_file", "restored_empty_file", "deleted")
 	})
-	Required("path", "starting_result")
+	Attribute("sources", ArrayOf(DesignOverlapSource), "The changes to this file in the order they were applied to prepare it.", func() { MinLength(1) })
+	Required("path", "starting_result", "sources")
+})
+
+// DesignOverlapSource names one contribution and the exact versions the caller can read.
+var DesignOverlapSource = Type("DesignOverlapSource", func() {
+	Description("One source that changed a reviewed file. Read either version using its selector and the review or assignment identity.")
+	Attribute("name", String, "The project commit, earlier request, or saved update that supplied this change.", func() { MinLength(1) })
+	Attribute("before", String, "The selector for the file before this source changed it.", func() { Pattern("^source_[0-9]+_before$") })
+	Attribute("after", String, "The selector for the file after this source changed it.", func() { Pattern("^source_[0-9]+_after$") })
+	Required("name", "before", "after")
 })
 
 // DesignOverlapReview lists the complete choice for one saved proposal revision.
@@ -36,14 +46,12 @@ var DesignOverlapUnavailable = Type("DesignOverlapUnavailable", func() {
 
 // DesignOverlapDetail provides the current-to-starting comparison for one file.
 var DesignOverlapDetail = Type("DesignOverlapDetail", func() {
-	Description("The three input versions of one reviewed overlap, its proposed starting file, and the patch from the current proposal to that file.")
+	Description("The current proposal file, its exact proposed starting file, and the patch between them.")
 	Attribute("path", String, "The reviewed file's exact repository-relative path.")
-	Attribute("base", FileText, "The common version before the two edits.")
 	Attribute("current", FileText, "The file in the current saved proposal.")
-	Attribute("incoming", FileText, "The file or deletion the update brings in.")
 	Attribute("starting_result", FileText, "The exact starting version Highbay prepares if the person proceeds.")
 	Attribute("patch", FilePatch, "The difference from the current proposal to the starting file.")
-	Required("path", "base", "current", "incoming", "starting_result", "patch")
+	Required("path", "current", "starting_result", "patch")
 })
 
 // DesignOverlapTextPage provides one bounded range of one exact file version.
@@ -79,8 +87,8 @@ func designOverlapMethods() {
 		Payload(func() {
 			designOverlapIdentity()
 			designOverlapPath()
-			Attribute("version", String, "The version in the selected overlap file.", func() {
-				Enum("base", "current", "incoming", "starting_result")
+			Attribute("version", String, "The current proposal, starting result, or a before or after selector listed for this file.", func() {
+				Pattern("^(current|starting_result|source_[0-9]+_(before|after))$")
 			})
 			designOverlapCursor()
 			Required("version")
@@ -98,15 +106,19 @@ func designOverlapMethods() {
 		})
 	})
 	Method("read_assigned_overlap_input", func() {
-		Description("Read the original proposal's exact version of one affected file in the Architect's active Design update assignment.")
+		Description("Read the original proposal file or a source version listed for that file in the Architect's active Design update assignment.")
 		Payload(func() {
 			designOverlapIdentity()
 			designOverlapPath()
+			Attribute("version", String, "Use current for the original proposal, or pass a before or after selector listed for this assigned file.", func() {
+				Pattern("^(current|source_[0-9]+_(before|after))$")
+			})
 			designOverlapCursor()
+			Required("version")
 		})
 		Result(DesignOverlapTextPage)
 		designOverlapReadErrors()
-		Tool("read_assigned_overlap_input", "Read an original proposal file at one path listed in the active assignment's resolved_conflicts. Pass the assignment's change_id, update_id and request_revision. Read each returned next_cursor for the same path to obtain the exact original file.")
+		Tool("read_assigned_overlap_input", "Read one file listed in resolved_conflicts at the active assignment's accepted_input_path. Use current for the original proposal, or pass a listed before or after selector. Continue with next_cursor for the same file and version.")
 	})
 }
 

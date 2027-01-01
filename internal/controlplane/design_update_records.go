@@ -106,13 +106,19 @@ func validOverlapReview(review *genhighbay.DesignOverlapReview) bool {
 	}
 	last := ""
 	for _, file := range review.Files {
-		if file == nil || file.Path <= last || file.Path == "." || !fs.ValidPath(file.Path) {
+		if file == nil || file.Path <= last || file.Path == "." || !fs.ValidPath(file.Path) || len(file.Sources) == 0 {
 			return false
 		}
 		switch file.StartingResult {
 		case "file", "empty_file", "replaced_file", "restored_file", "restored_empty_file", "deleted":
 		default:
 			return false
+		}
+		for i, source := range file.Sources {
+			before, after := overlapSourceVersions(i)
+			if source == nil || source.Name == "" || source.Before != before || source.After != after {
+				return false
+			}
 		}
 		last = file.Path
 	}

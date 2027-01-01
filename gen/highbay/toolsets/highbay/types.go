@@ -1348,6 +1348,9 @@ type (
 		RequestRevision string
 		// Exact path listed by this review or assignment.
 		Path string
+		// Use current for the original proposal, or pass a before or after selector
+		// listed for this assigned file.
+		Version string
 		// Continuation returned for the previous page of this file version.
 		Cursor *string
 	}
@@ -3034,6 +3037,8 @@ type (
 		// empty file, whole-file replacement, restoration with text, restoration
 		// empty, or deletion.
 		StartingResult string
+		// The changes to this file in the order they were applied to prepare it.
+		Sources []*DesignOverlapSource
 	}
 	// DesignOverlapReview is a nested type used by the generated JSON contract.
 	DesignOverlapReview = struct {
@@ -3041,6 +3046,16 @@ type (
 		RequestRevision string
 		// All overlapping files, in repository path order.
 		Files []*DesignOverlapFile
+	}
+	// DesignOverlapSource is a nested type used by the generated JSON contract.
+	DesignOverlapSource = struct {
+		// The project commit, earlier request, or saved update that supplied this
+		// change.
+		Name string
+		// The selector for the file before this source changed it.
+		Before string
+		// The selector for the file after this source changed it.
+		After string
 	}
 	// DesignOverlapUnavailable is a nested type used by the generated JSON contract.
 	DesignOverlapUnavailable = struct {
@@ -3233,15 +3248,12 @@ type (
 		// refresh_story_then_revise_change, apply the prepared input to the ordinary
 		// draft and evaluate that draft with refresh_story.
 		InputDirectory string
-		// Local JSON file with the person's exact accepted input.
+		// Local JSON file with the person's exact accepted input and the
+		// resolved_conflicts list of reviewed files and their source version selectors.
 		AcceptedInputPath string
 		// For a proposal refresh, the exact project commit Highbay prepared for
 		// evaluation in the assigned source.
 		TargetCommit *RepositoryCommit
-		// Paths whose overlapping lines start from the reviewed input. Read the
-		// original proposal's version of any listed file with
-		// read_assigned_overlap_input.
-		ResolvedConflicts []string
 	}
 	// DesignUpdates is a nested type used by the generated JSON contract.
 	DesignUpdates = struct {

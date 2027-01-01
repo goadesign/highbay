@@ -161,6 +161,9 @@ func (c *ControlPlane) ResolveDesignUpdate(
 		if review.RequestRevision != p.RequestRevision {
 			return nil, genhighbay.MakeConflict(errors.New(overlapProposalChangedMessage))
 		}
+		if err := c.checkOverlapSources(record, update); err != nil {
+			return nil, err
+		}
 		if _, err := c.readDesignOverlaps(ctx, record, *update, review, ""); err != nil {
 			return nil, err
 		}
@@ -178,6 +181,13 @@ func (c *ControlPlane) ResolveDesignUpdate(
 			}
 			if review.RequestRevision != p.RequestRevision {
 				return false, genhighbay.MakeConflict(errors.New(overlapProposalChangedMessage))
+			}
+			reason, err := c.overlapSourceChange(record, update)
+			if err != nil {
+				return false, genhighbay.MakeUnavailable(err)
+			}
+			if reason != "" {
+				return false, genhighbay.MakeConflict(errors.New(reason))
 			}
 			if !sameDesignUpdatePreparation(observed, update) || !reflect.DeepEqual(observed.waitingOverlap(), review) {
 				return false, genhighbay.MakeConflict(errors.New("This overlap review changed. Your choice wasn’t applied. Check the update in History."))
@@ -801,12 +811,16 @@ func (record storedChangeCard) questionBeforeReview(previous *genhighbay.Recorde
 }
 
 // designUpdateView reports the change's saved queue and the two current counts.
-func (record storedChangeCard) designUpdateView() *genhighbay.DesignUpdates {
+func (record storedChangeCard) designUpdateView(staleOverlap string) *genhighbay.DesignUpdates {
 	result := &genhighbay.DesignUpdates{Items: make([]*genhighbay.DesignUpdate, 0, len(record.designUpdates))}
 	revision := record.latest().card.RequestRevision
+	active := record.firstUnfinishedDesignUpdate()
 	for _, update := range record.designUpdates {
 		item := update.Item
 		item.Status = update.overlapStatusFor(revision)
+		if staleOverlap != "" && active.Item.UpdateID == item.UpdateID {
+			item.Status = unavailableDesignOverlap(revision, nil, staleOverlap)
+		}
 		result.Items = append(result.Items, &item)
 		switch item.Status.Kind() {
 		case genhighbay.DesignUpdateStateKindPending, genhighbay.DesignUpdateStateKindApplying:
