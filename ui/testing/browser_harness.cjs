@@ -2422,6 +2422,7 @@ async function main() {
       },
     };
     if (input.goa_source) await runGoaSourceScenario(dt, input, facts);
+    else if (input.flow_actions) await runFlowActionsScenario(dt, input);
     else if (input.milestones) await runMilestonesScenario(dt, input, facts);
     else if (input.service_placement) await runServicePlacementScenario(dt, input);
     else if (input.working_copy_review) await runWorkingCopyReviewScenario(dt, input);
@@ -2445,6 +2446,96 @@ async function main() {
     process.stdout.write(JSON.stringify(facts));
   } finally {
     dt.close();
+  }
+}
+
+// runFlowActionsScenario follows one approval action to its contract, checks
+// the saved usage, and returns to the focused link with both navigation paths.
+async function runFlowActionsScenario(dt, input) {
+  const tab = await openTab(dt);
+  try {
+    await setViewport(tab, 1280, 820);
+    const query = new URLSearchParams({ change: input.change, revision: input.revision, view: "overview", flow: input.flow });
+    await navigate(tab, `${input.origin}/views?${query}#link=${input.link}`);
+    const link = `Array.from(document.querySelectorAll("a[data-flow-link]")).find((el) => el.textContent.trim() === "Approve rollback")`;
+    const focused = `document.activeElement === (${link})`;
+    const ready = async (condition, message) => {
+      if (!(await until(tab, condition)).timed_out) return;
+      if (input.capture_directory) {
+        fs.mkdirSync(input.capture_directory, { recursive: true });
+        await captureScreenshot(tab, path.join(input.capture_directory, "flow-actions-debug.png"));
+      }
+      throw new Error(`${message}: ${await evaluate(tab, "document.body.innerText.slice(0, 1400)")}`);
+    };
+    const approval = `(${link})?.closest(".flow-actions")`;
+    await ready(`(${approval})?.innerText.includes("Asks a person first") &&
+      (${approval})?.innerText.includes("Handled by Research · steps not shown in this flow")`,
+    "The saved step did not name its action, approval, and destination");
+    const diagnostic = 'document.querySelector(".overview-step .flow-action-diagnostic")';
+    await ready(`(${diagnostic})?.innerText.includes("does not ask for it")`, "The flow did not show the approval mismatch");
+    const viewports = [[1920, 1080, "1920"], [1440, 900, "1440"], [1280, 820, "1280"], [390, 844, "390"]];
+    const fits = async () => {
+      assert.equal(await evaluate(tab, `Array.from(document.querySelectorAll(".flow-action")).every((row) => row.scrollWidth <= row.clientWidth + 1)`), true);
+      assert.equal(await evaluate(tab, `(() => {
+        const note = ${diagnostic};
+        const right = note.closest(".overview-step").getBoundingClientRect().right + 1;
+        const text = document.createRange();
+        text.selectNodeContents(note);
+        return note.getBoundingClientRect().right <= right && Array.from(text.getClientRects()).every(line => line.right <= right);
+      })()`), true, "The approval diagnostic extends past its flow card");
+    };
+    for (const [width, height] of viewports) {
+      await setViewport(tab, width, height, width <= 390);
+      await fits();
+    }
+    await captureBriefScreens(tab, input.capture_directory, "flow-actions", undefined, viewports);
+    await captureBriefScreens(tab, input.capture_directory, "flow-action-mismatch", async () => {
+      await evaluate(tab, `(${diagnostic}).closest(".overview-step").scrollIntoView({ block: "center", inline: "center" }), true`);
+      await fits();
+    }, viewports);
+    await setViewport(tab, 1280, 820);
+    await evaluate(tab, `(${link}).click(), true`);
+    const contract = `document.querySelector('section[aria-label="Approve rollback"]')`;
+    await ready(`(${contract})?.innerText.includes("Ask the responder for permission to roll back the release.") &&
+      (${contract})?.innerText.includes("Used in 1 flow")`, "The link did not open its exact contract and usage");
+    await captureBriefScreens(tab, input.capture_directory, "flow-action-contract", undefined, viewports);
+    await evaluate(tab, "history.back(), true");
+    await ready(focused, "Browser Back did not restore the action link");
+    await evaluate(tab, `(${link}).click(), true`);
+    const back = `Array.from(document.querySelectorAll("a")).find((el) => el.textContent.trim() === "Back to flow")`;
+    await ready(`Boolean(${back})`, "The contract did not offer a return to its flow");
+    await evaluate(tab, `(${back}).click(), true`);
+    await ready(focused, "Back to flow did not focus its step action");
+    const unused = `document.querySelector(".flow-other-actions button")`;
+    await evaluate(tab, `(${unused}).click(), true`);
+    await ready(`document.querySelector(".flow-other-actions").innerText.includes("Publish summary")`,
+      "The unused action did not open from its group");
+    const unusedLink = `document.querySelector(".flow-other-actions a[data-flow-link]")`;
+    await evaluate(tab, `(${unusedLink}).click(), true`);
+    await ready(`document.querySelector('section[aria-label="Publish summary"]')?.innerText.includes("Not listed in a finished flow yet")`,
+      "The unused action link did not open its contract");
+    await evaluate(tab, "history.back(), true");
+    await ready(`document.activeElement === (${unusedLink})`, "Browser Back did not reopen the unused action");
+    await evaluate(tab, `(${unusedLink}).click(), true`);
+    await ready(`Boolean(${back})`, "An unused action's contract did not offer Back to flow");
+    await evaluate(tab, `(${back}).click(), true`);
+    await ready(`document.activeElement === (${unusedLink})`, "Back to flow did not reopen the unused action");
+
+    await setViewport(tab, 1280, 820);
+    const walk = new URLSearchParams({ change: input.change, revision: input.revision, walk: "flow", flow: input.flow, step: input.step });
+    await navigate(tab, `${input.origin}/views?${walk}`);
+    const system = `Array.from(document.querySelectorAll('.walk-view-toggle button')).find((el) => el.textContent.trim() === 'System diagram')`;
+    const systemSelected = `(${system})?.getAttribute('aria-pressed') === 'true'`;
+    await ready(`Boolean(${link}) && (${system})?.getAttribute('aria-pressed') === 'false'`, "Walk did not offer a System diagram beside Sequence");
+    await evaluate(tab, `(${system}).click(), true`);
+    await ready(systemSelected, "Walk did not open the selected System diagram");
+    await evaluate(tab, `(${link}).click(), true`);
+    await ready(`Boolean(${contract}) && Boolean(${back})`, "Walk did not open the action contract with a return link");
+    await evaluate(tab, `(${back}).click(), true`);
+    await ready(`(${systemSelected}) && (${focused})`, "Back to flow did not restore the chosen Walk diagram and focus");
+    await captureBriefScreens(tab, input.capture_directory, "flow-action-walk-return", undefined, viewports);
+  } finally {
+    await dt.send("Target.closeTarget", { targetId: tab.targetId });
   }
 }
 

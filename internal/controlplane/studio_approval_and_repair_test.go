@@ -199,28 +199,29 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 			{
 				Key: "intake-accepts-alert", Title: "Intake accepts alert", Story: "Incident triage", Complete: true,
 				Steps: []*genhighbay.StudioFlowStep{
-					{Key: "send", Kind: "trigger", ActorKey: strPtr("caller")},
-					{Key: "accepted", Kind: "happens", AreaKey: strPtr("intake_area"), IsOutcome: true},
+					{Key: "send", Kind: "trigger", ActorKey: strPtr("caller"), UsesTools: []string{}},
+					{Key: "accepted", Kind: "happens", AreaKey: strPtr("intake_area"), IsOutcome: true, UsesTools: []string{}},
 				},
 			},
 			{
 				Key: "intake-fans-out", Title: "Intake fans out alert", Story: "Incident triage", Complete: true,
 				Steps: []*genhighbay.StudioFlowStep{
-					{Key: "send", Kind: "trigger", ActorKey: strPtr("caller")},
+					{Key: "send", Kind: "trigger", ActorKey: strPtr("caller"), UsesTools: []string{}},
 					{
 						Key:       "queued",
 						Kind:      "happens",
 						AreaKey:   strPtr("intake_area"),
 						Publishes: []*genhighbay.StudioFlowStreamEvent{{StreamKey: "alerts", Topic: "created"}},
 						IsOutcome: true,
+						UsesTools: []string{},
 					},
 				},
 			},
 			{
 				Key: "unbound-flow", Title: "Unbound flow", Story: "Incident triage", Complete: true,
 				Steps: []*genhighbay.StudioFlowStep{
-					{Key: "send", Kind: "trigger", ActorKey: strPtr("caller")},
-					{Key: "done", Kind: "happens", AreaKey: strPtr("missing_area"), IsOutcome: true},
+					{Key: "send", Kind: "trigger", ActorKey: strPtr("caller"), UsesTools: []string{}},
+					{Key: "done", Kind: "happens", AreaKey: strPtr("missing_area"), IsOutcome: true, UsesTools: []string{}},
 				},
 			},
 		},
@@ -668,8 +669,8 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 			{
 				Key: "intake-accepts-alert", Title: "Intake accepts alert", Story: "Incident triage", Complete: true,
 				Steps: []*genhighbay.StudioFlowStep{
-					{Key: "send", Kind: "trigger", ActorKey: strPtr("caller")},
-					{Key: "accepted", Kind: "happens", AreaKey: strPtr("intake_area"), IsOutcome: true},
+					{Key: "send", Kind: "trigger", ActorKey: strPtr("caller"), UsesTools: []string{}},
+					{Key: "accepted", Kind: "happens", AreaKey: strPtr("intake_area"), IsOutcome: true, UsesTools: []string{}},
 				},
 			},
 		},
@@ -712,10 +713,11 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 			{
 				Key: "intake-accepts-alert", Title: "Intake accepts alert", Story: "Incident triage", Complete: true,
 				Steps: []*genhighbay.StudioFlowStep{
-					{Key: "send", Kind: "trigger", ActorKey: strPtr("caller")},
+					{Key: "send", Kind: "trigger", ActorKey: strPtr("caller"), UsesTools: []string{}},
 					{
 						Key: "accepted", Kind: "happens", AreaKey: strPtr("intake_area"), IsOutcome: true,
-						Calls: []*genhighbay.StudioFlowCall{{ServiceKey: "triage_ctr", Operation: "classify"}},
+						Calls:     []*genhighbay.StudioFlowCall{{ServiceKey: "triage_ctr", Operation: "classify"}},
+						UsesTools: []string{},
 					},
 				},
 			},

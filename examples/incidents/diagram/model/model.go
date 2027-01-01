@@ -80,6 +80,11 @@ var _ = Design("Incident Platform", "AI-native live incident response and autono
 
 	Person("On-Call Engineer", "Reviews correlated telemetry and confirms production mitigations.", func() {
 		Key("oncall_engineer")
+		Uses("Incident Platform/Incident Commander", "Approves or rejects a pending rollback", "gRPC", func() {
+			Key("confirm_pending_rollback")
+			Transport("grpc")
+			Calls("confirm_mitigation")
+		})
 		Uses("Incident Platform/Incident Intake", "Streams live timeline and receives alerts", "HTTPS / SSE", func() {
 			Key("watch_timeline")
 			Transport("http")

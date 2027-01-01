@@ -142,6 +142,7 @@ func buildStudioSnapshotFromEval(
 		DefectsToRecheck:   []string{},
 		TraceTicks:         []*genhighbay.TraceTick{},
 		ServiceContracts:   []*genhighbay.StudioServiceContract{},
+		ToolUsage:          []*genhighbay.StudioToolUsage{},
 		NewServiceCode:     []*genhighbay.ServicePlacement{},
 		PulseStreams:       []*genhighbay.StudioPulseStream{},
 		PulsePools:         []*genhighbay.StudioPulsePool{},
@@ -168,6 +169,7 @@ func buildStudioSnapshotFromEval(
 		res.DecisionRemovals = nonNilSlice(assessment.removals)
 		res.TraceTicks = nonNilSlice(sysEval.TraceTicks)
 		res.ServiceContracts = nonNilSlice(sysEval.ServiceContracts)
+		res.ToolUsage = studioToolUsage(res)
 		if subjectKind == "proposal" {
 			res.NewServiceCode = servicePlacements(sysEval, sysEval.NewServiceCode)
 		}
@@ -557,6 +559,12 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	if err := c.cards.readRevisionDetail(&targetRev); err != nil {
 		return nil, err
 	}
+	if !hasStudioActionEvidence(targetRev.systemEval) {
+		return nil, genhighbay.MakeConflict(errors.New(
+			"This saved design lacks the action evidence required by this version of Highbay. " +
+				"Open it with the Highbay version that saved it, or start a new request.",
+		))
+	}
 	changeBaseline := baseline.forDesignChanges()
 	if err := c.cards.readBoundEvaluation(&changeBaseline.evaluation, &changeBaseline.binding); err != nil {
 		return nil, err
@@ -708,6 +716,33 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		design.reviewID = string(*reviewID)
 	}
 	return design, nil
+}
+
+// hasStudioActionEvidence checks the selected revision before opening it in
+// Studio. An unevaluated proposal or a step with an empty action list is valid.
+func hasStudioActionEvidence(eval *designeval.SystemEvaluation) bool {
+	if eval == nil {
+		return true
+	}
+	for _, flow := range eval.Flows {
+		for _, step := range flow.Steps {
+			if step.UsesTools == nil {
+				return false
+			}
+		}
+	}
+	missingWork := func(tool *genhighbay.ToolContract) bool {
+		return tool.Work.Kind() == ""
+	}
+	if slices.ContainsFunc(eval.Tools, missingWork) {
+		return false
+	}
+	for _, service := range eval.ServiceContracts {
+		if slices.ContainsFunc(service.AgentTools, missingWork) {
+			return false
+		}
+	}
+	return true
 }
 
 // headCommitVerified reports whether owner has a completed passing verification

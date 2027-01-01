@@ -870,6 +870,11 @@ design once and connects its parts in this order:
 4. **Story**: each Area's container and each step's calls, publications and jobs are checked against the contracts and Model. A later `ByActor` step needs a relationship from the actor for its calls. Highbay checks each `UsesTool` against the step's `ByAgent` agent and any `RequiresConfirmation` declaration.
 5. **Design doc**: each `@` anchor resolved, and the required files present.
 
+The evaluator combines the generated catalog with Goa-AI's selected tool
+route to record where each action sends work. The Story validation and saved
+flow use the same step tool list. Studio counts usage from finished flows
+once per snapshot. The page and the Skeptic's paged evidence use those counts.
+
 Go loads the authored packages with the supplied `go.mod` and `go.sum`.
 Highbay resolves the generated evaluator's own requirements in compiler
 scratch and loads both module graphs in read-only mode. Go still rejects

@@ -24,6 +24,7 @@ var StudioFlowCall = Type("StudioFlowCall", func() {
 	Description("Synchronous Goa service method or MCP tool call declared on a Flow step.")
 	Attribute("service_key", String, "Target Goa service / C4 container key.", func() { MinLength(1) })
 	Attribute("operation", String, "Method or MCP tool name.", func() { MinLength(1) })
+	Attribute("mcp_tool", String, "Exact MCP exposure key when the actor on this step calls the service's MCP tool.", func() { MinLength(1) })
 	Required("service_key", "operation")
 })
 
@@ -50,7 +51,7 @@ var StudioFlowStep = Type("StudioFlowStep", func() {
 	Attribute("kind", String, "Causal step role.", func() {
 		Enum("trigger", "happens", "reaction")
 	})
-	Attribute("actor_key", String, "Actor who initiates a Trigger or performs a later step.")
+	Attribute("actor_key", String, "Key of the actor who does this step.")
 	Attribute("area_key", String, "Area key hosting this step when assigned.")
 	Attribute("chapter", String, "Optional chapter band title for large multi-flow overviews.")
 	Attribute("summary", String, "Plain-English step sentence (may be empty in an incomplete early draft).")
@@ -60,6 +61,8 @@ var StudioFlowStep = Type("StudioFlowStep", func() {
 	Attribute("after", ArrayOf(String), "Predecessor step keys that precede this step.")
 	Attribute("when", String, "Preceding step key that triggers a Reaction.")
 	Attribute("by_agent", String, "Goa-AI Agent key when an agent performs this step.")
+	Attribute("agent_id", String, "Exact compiled identity of the agent after the step is bound to a service.", func() { MinLength(1) })
+	Attribute("uses_tools", ArrayOf(String), "Exact tool IDs declared on the step for the named agent without its consumer prefix. Empty when no tool is named.")
 	Attribute("requires_confirmation", Boolean, "True when this step gates side effects behind human Confirmation.")
 	Attribute("is_outcome", Boolean, "True when this step marks a terminal Flow or Branch outcome.")
 	Attribute("branch_label", String, "Authored Branch label when declared inside a Branch; omitted for trunk steps.")
@@ -75,6 +78,7 @@ var StudioFlowStep = Type("StudioFlowStep", func() {
 		"requires_confirmation",
 		"is_outcome",
 		"after",
+		"uses_tools",
 		"calls",
 		"publishes",
 		"dispatches",
@@ -622,6 +626,7 @@ var StudioSnapshot = Type("StudioSnapshot", func() {
 	Attribute("proposal_architecture", ProposalArchitecture, "The reviewed architecture evidence for a proposal adopting a committed project.")
 	Attribute("trace_ticks", ArrayOf(TraceTick), "Compiled Step-through TraceTicks across Flows, Branches, and Examples.")
 	Attribute("service_contracts", ArrayOf(StudioServiceContract), "Per-service Contract Sheet summaries.")
+	Attribute("tool_usage", ArrayOf(StudioToolUsage), "Finished flows that name each action offered to agents. Actions with no finished flows are review information.")
 	Attribute("new_service_code", ArrayOf(ServicePlacement), "Locations the proposed design reserves for the Builder to write new service code. Empty when the proposal reserves none or the snapshot describes the current or agreed design.")
 	Attribute("pulse_streams", ArrayOf(StudioPulseStream), "Declared Pulse event streams.")
 	Attribute("pulse_pools", ArrayOf(StudioPulsePool), "Declared Pulse worker pools.")
@@ -656,6 +661,7 @@ var StudioSnapshot = Type("StudioSnapshot", func() {
 		"defects_to_recheck",
 		"trace_ticks",
 		"service_contracts",
+		"tool_usage",
 		"new_service_code",
 		"pulse_streams",
 		"pulse_pools",
@@ -759,7 +765,7 @@ func studioMethods() {
 		})
 		Result(StudioSnapshot)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
-		Error("conflict", ErrorResult, "request_revision does not name the agreed revision, waiting proposal, or waived review's proposal.")
+		Error("conflict", ErrorResult, "The revision is unavailable or its saved design lacks action evidence required by this version.")
 		Error("unprocessable", ErrorResult, "Reading a request_revision requires a change_id.")
 		Error("unavailable", ErrorResult, "The committed design evaluation exceeded its time budget. The caller can retry.")
 		HTTP(func() {

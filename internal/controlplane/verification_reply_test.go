@@ -42,8 +42,8 @@ func TestVerificationReplyUsesSavedCheckAndAssignment(t *testing.T) {
 		systemEval: &designeval.SystemEvaluation{
 			Bindings: designeval.CrossLayerBindings{AreaContainers: map[string]string{catalog: "catalog", stock: "stock"}},
 			Flows: []*genhighbay.StudioFlow{
-				{Key: "show-catalog", Steps: []*genhighbay.StudioFlowStep{{AreaKey: &catalog}}},
-				{Key: "reserve-stock", Steps: []*genhighbay.StudioFlowStep{{AreaKey: &stock}}},
+				{Key: "show-catalog", Steps: []*genhighbay.StudioFlowStep{{AreaKey: &catalog, UsesTools: []string{}}}},
+				{Key: "reserve-stock", Steps: []*genhighbay.StudioFlowStep{{AreaKey: &stock, UsesTools: []string{}}}},
 			},
 		},
 	}

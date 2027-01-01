@@ -1391,6 +1391,14 @@ type AgentReport struct {
 // Saved request the agent reported about.
 type AgentReportSubjectBranchRequest string
 
+// Goa-AI selected this agent's export to handle the action.
+type AgentToolWork struct {
+	// Exact compiled identity of the agent that exported the tool.
+	AgentID string
+	// Name of the exporting agent as declared in the design.
+	Name string
+}
+
 // The run used the tests Highbay accepted for the change's build, which a
 // separate agent on this machine wrote.
 type AgentWrittenTests struct {
@@ -4590,6 +4598,12 @@ type ExportAgreedDesignViewResult struct {
 	Svg string
 }
 
+// The design names an external MCP server or registry for this action.
+type ExternalToolWork struct {
+	// Name of the external server or registry when declared.
+	Provider *string
+}
+
 // The baseline check whose tests failed on the request's commit. The person
 // decides how to fix the tests; the Architect can read the check's output
 // meanwhile.
@@ -5593,6 +5607,12 @@ type LocalDependencyLaunch struct {
 	Sources []*StartupCitation
 }
 
+// The action calls an MCP server offered by a Goa service in this design.
+type MCPToolWork struct {
+	// Goa service offering the action over MCP.
+	ServiceKey string
+}
+
 // The coding client and launch options of one managed terminal. Omitted model
 // or effort means the client chose its own default.
 type ManagedAgentLaunch struct {
@@ -5698,6 +5718,14 @@ type MergedChange struct {
 
 // Exact handle of the only participant the message addresses.
 type MessageRecipientBranchOne string
+
+// The action binds to a Goa service method in this design.
+type MethodToolWork struct {
+	// Goa service that declares the bound method.
+	ServiceKey string
+	// Name of the bound Goa method.
+	Method string
+}
 
 // The owner-authorized migration and its checked starting commit. The
 // Architect uses both to frame the migration, so an older notice cannot start
@@ -9186,6 +9214,9 @@ type StudioFlowCall struct {
 	ServiceKey string
 	// Method or MCP tool name.
 	Operation string
+	// Exact MCP exposure key when the actor on this step calls the service's MCP
+	// tool.
+	McpTool *string
 }
 
 // Concrete acceptance Example attached to a Flow, supplying input, step
@@ -9225,7 +9256,7 @@ type StudioFlowStep struct {
 	Key string
 	// Causal step role.
 	Kind string
-	// Actor who initiates a Trigger or performs a later step.
+	// Key of the actor who does this step.
 	ActorKey *string
 	// Area key hosting this step when assigned.
 	AreaKey *string
@@ -9246,6 +9277,11 @@ type StudioFlowStep struct {
 	When *string
 	// Goa-AI Agent key when an agent performs this step.
 	ByAgent *string
+	// Exact compiled identity of the agent after the step is bound to a service.
+	AgentID *string
+	// Exact tool IDs declared on the step for the named agent without its consumer
+	// prefix. Empty when no tool is named.
+	UsesTools []string
 	// True when this step gates side effects behind human Confirmation.
 	RequiresConfirmation bool
 	// True when this step marks a terminal Flow or Branch outcome.
@@ -9569,6 +9605,9 @@ type StudioSnapshot struct {
 	TraceTicks []*TraceTick
 	// Per-service Contract Sheet summaries.
 	ServiceContracts []*StudioServiceContract
+	// Finished flows that name each action offered to agents. Actions with no
+	// finished flows are review information.
+	ToolUsage []*StudioToolUsage
 	// Locations the proposed design reserves for the Builder to write new service
 	// code. Empty when the proposal reserves none or the snapshot describes the
 	// current or agreed design.
@@ -9627,6 +9666,23 @@ type StudioSourceSelection struct {
 
 // Read the repository HEAD already displayed in the workspace.
 type StudioSourceTargetBranchHeadCommit string
+
+// Consumer-scoped ID of a tool an inside agent can run.
+type StudioToolReferenceBranchAgent string
+
+// Exposure key of an MCP tool offered by this service to outside agents.
+type StudioToolReferenceBranchMcp string
+
+// Flows that document an action offered to an inside or outside agent.
+type StudioToolUsage struct {
+	// Service containing the action's contract.
+	ServiceKey string
+	// Exact action referenced by the finished flows.
+	Tool StudioToolReference
+	// Distinct finished flows that use this action, in flow order. Empty when none
+	// uses it.
+	FlowKeys []string
+}
 
 // A declared mapping between a service attribute and its transport field.
 type StudioWireField struct {
@@ -10565,6 +10621,9 @@ type ToolContract struct {
 	RequiresConfirmation bool
 	// True when the tool declares a BoundedResult cursor/truncation contract.
 	BoundedResult bool
+	// Where the compiled tool declaration sends its work. This describes the
+	// design, without inferring runtime behavior.
+	Work ToolWork
 }
 
 // Compiled consumer input contracts declared for one selected tool. The
@@ -10824,6 +10883,9 @@ type UnsavedRepositoryCheck struct {
 	// Why the latest save failed.
 	Reason RepositoryCheckSaveFailure
 }
+
+// The design does not say what handles the action.
+type UnspecifiedToolWork struct{}
 
 // No brief has been accepted for this submission key.
 type UnsubmittedBrief struct{}
@@ -13195,6 +13257,38 @@ func validatejsonAgentReportTransport(value *jsonAgentReportTransport) (err erro
 			}
 		}
 
+	}
+	return err
+}
+
+// jsonAgentToolWorkTransport stores JSON fields until they have been validated.
+type jsonAgentToolWorkTransport struct {
+	// Exact compiled identity of the agent that exported the tool.
+	AgentID *string `json:"agent_id"`
+	// Name of the exporting agent as declared in the design.
+	Name *string `json:"name"`
+}
+
+// validatejsonAgentToolWorkTransport checks decoded JSON before it becomes a service value.
+func validatejsonAgentToolWorkTransport(value *jsonAgentToolWorkTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.AgentID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agent_id", "body"))
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.AgentID != nil {
+		if utf8.RuneCountInString(*value.AgentID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.agent_id", *value.AgentID, utf8.RuneCountInString(*value.AgentID), 1, true))
+		}
+	}
+	if value.Name != nil {
+		if utf8.RuneCountInString(*value.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *value.Name, utf8.RuneCountInString(*value.Name), 1, true))
+		}
 	}
 	return err
 }
@@ -19668,8 +19762,8 @@ func validatejsonDesignEvidenceCatalogTransport(value *jsonDesignEvidenceCatalog
 		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
 	if value.Kind != nil {
-		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "architecture_repair_gaps" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "architecture_repair_gaps" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references" || string(*value.Kind) == "unused_tools") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references", "unused_tools"}))
 		}
 	}
 	if value.Cursor != nil {
@@ -19745,8 +19839,8 @@ func validatejsonDesignEvidenceCountTransport(value *jsonDesignEvidenceCountTran
 		err = goa.MergeErrors(err, goa.MissingFieldError("count", "body"))
 	}
 	if value.Kind != nil {
-		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "architecture_repair_gaps" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "architecture_repair_gaps" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references" || string(*value.Kind) == "unused_tools") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references", "unused_tools"}))
 		}
 	}
 	if value.Count != nil {
@@ -19779,8 +19873,8 @@ func validatejsonDesignEvidenceItemTransport(value *jsonDesignEvidenceItemTransp
 		err = goa.MergeErrors(err, goa.MissingFieldError("reference", "body"))
 	}
 	if value.Kind != nil {
-		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "architecture_repair_gaps" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "architecture_repair_gaps" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references" || string(*value.Kind) == "unused_tools") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references", "unused_tools"}))
 		}
 	}
 	if value.Reference != nil {
@@ -19801,8 +19895,8 @@ type jsonDesignEvidenceKindTransport string
 
 // validatejsonDesignEvidenceKindTransport checks decoded JSON before it becomes a service value.
 func validatejsonDesignEvidenceKindTransport(value jsonDesignEvidenceKindTransport) (err error) {
-	if !(string(value) == "agreement_blockers" || string(value) == "diagnostics" || string(value) == "flows" || string(value) == "changes" || string(value) == "decisions" || string(value) == "decision_removals" || string(value) == "decision_answers" || string(value) == "findings" || string(value) == "areas" || string(value) == "services" || string(value) == "operations" || string(value) == "types" || string(value) == "containers" || string(value) == "relationships" || string(value) == "agent_policies" || string(value) == "agent_tools" || string(value) == "service_policies" || string(value) == "service_tools" || string(value) == "streams" || string(value) == "pools" || string(value) == "documents" || string(value) == "dependency_floor" || string(value) == "verification_plan" || string(value) == "trace_ticks" || string(value) == "embedded_files" || string(value) == "model" || string(value) == "design_predecessors" || string(value) == "architecture_summary" || string(value) == "architecture_repair_gaps" || string(value) == "source_files" || string(value) == "agreed_predecessors" || string(value) == "clients" || string(value) == "published_events" || string(value) == "subscribed_events" || string(value) == "dispatched_jobs" || string(value) == "processed_jobs" || string(value) == "service_placements" || string(value) == "document_references") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+	if !(string(value) == "agreement_blockers" || string(value) == "diagnostics" || string(value) == "flows" || string(value) == "changes" || string(value) == "decisions" || string(value) == "decision_removals" || string(value) == "decision_answers" || string(value) == "findings" || string(value) == "areas" || string(value) == "services" || string(value) == "operations" || string(value) == "types" || string(value) == "containers" || string(value) == "relationships" || string(value) == "agent_policies" || string(value) == "agent_tools" || string(value) == "service_policies" || string(value) == "service_tools" || string(value) == "streams" || string(value) == "pools" || string(value) == "documents" || string(value) == "dependency_floor" || string(value) == "verification_plan" || string(value) == "trace_ticks" || string(value) == "embedded_files" || string(value) == "model" || string(value) == "design_predecessors" || string(value) == "architecture_summary" || string(value) == "architecture_repair_gaps" || string(value) == "source_files" || string(value) == "agreed_predecessors" || string(value) == "clients" || string(value) == "published_events" || string(value) == "subscribed_events" || string(value) == "dispatched_jobs" || string(value) == "processed_jobs" || string(value) == "service_placements" || string(value) == "document_references" || string(value) == "unused_tools") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references", "unused_tools"}))
 	}
 	return err
 }
@@ -19936,8 +20030,8 @@ func validatejsonDesignEvidenceReferenceTransport(value *jsonDesignEvidenceRefer
 		err = goa.MergeErrors(err, goa.MissingFieldError("reference", "body"))
 	}
 	if value.Kind != nil {
-		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "architecture_repair_gaps" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "architecture_repair_gaps" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references" || string(*value.Kind) == "unused_tools") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references", "unused_tools"}))
 		}
 	}
 	if value.Reference != nil {
@@ -22509,6 +22603,25 @@ func validatejsonExistingServiceTransport(value *jsonExistingServiceTransport) (
 	return err
 }
 
+// jsonExternalToolWorkTransport stores JSON fields until they have been validated.
+type jsonExternalToolWorkTransport struct {
+	// Name of the external server or registry when declared.
+	Provider *string `json:"provider,omitempty"`
+}
+
+// validatejsonExternalToolWorkTransport checks decoded JSON before it becomes a service value.
+func validatejsonExternalToolWorkTransport(value *jsonExternalToolWorkTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Provider != nil {
+		if utf8.RuneCountInString(*value.Provider) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.provider", *value.Provider, utf8.RuneCountInString(*value.Provider), 1, true))
+		}
+	}
+	return err
+}
+
 // jsonFailedBaselineTransport stores JSON fields until they have been validated.
 type jsonFailedBaselineTransport struct {
 	// Operation ID of the failed baseline. Pass it to read_check_output to read
@@ -24263,6 +24376,28 @@ func validatejsonLocalDependencyLaunchTransport(value *jsonLocalDependencyLaunch
 	return err
 }
 
+// jsonMCPToolWorkTransport stores JSON fields until they have been validated.
+type jsonMCPToolWorkTransport struct {
+	// Goa service offering the action over MCP.
+	ServiceKey *string `json:"service_key"`
+}
+
+// validatejsonMCPToolWorkTransport checks decoded JSON before it becomes a service value.
+func validatejsonMCPToolWorkTransport(value *jsonMCPToolWorkTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "body"))
+	}
+	if value.ServiceKey != nil {
+		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
+		}
+	}
+	return err
+}
+
 // jsonManagedAgentLaunchTransport stores JSON fields until they have been validated.
 type jsonManagedAgentLaunchTransport struct {
 	// Family of the coding client that Highbay started.
@@ -24632,6 +24767,38 @@ type jsonMessageRecipientBranchOneTransport string
 func validatejsonMessageRecipientBranchOneTransport(value jsonMessageRecipientBranchOneTransport) (err error) {
 	if utf8.RuneCountInString(string(value)) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("body", string(value), utf8.RuneCountInString(string(value)), 1, true))
+	}
+	return err
+}
+
+// jsonMethodToolWorkTransport stores JSON fields until they have been validated.
+type jsonMethodToolWorkTransport struct {
+	// Goa service that declares the bound method.
+	ServiceKey *string `json:"service_key"`
+	// Name of the bound Goa method.
+	Method *string `json:"method"`
+}
+
+// validatejsonMethodToolWorkTransport checks decoded JSON before it becomes a service value.
+func validatejsonMethodToolWorkTransport(value *jsonMethodToolWorkTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "body"))
+	}
+	if value.Method == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("method", "body"))
+	}
+	if value.ServiceKey != nil {
+		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
+		}
+	}
+	if value.Method != nil {
+		if utf8.RuneCountInString(*value.Method) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.method", *value.Method, utf8.RuneCountInString(*value.Method), 1, true))
+		}
 	}
 	return err
 }
@@ -33892,6 +34059,9 @@ type jsonStudioFlowCallTransport struct {
 	ServiceKey *string `json:"service_key"`
 	// Method or MCP tool name.
 	Operation *string `json:"operation"`
+	// Exact MCP exposure key when the actor on this step calls the service's MCP
+	// tool.
+	McpTool *string `json:"mcp_tool,omitempty"`
 }
 
 // validatejsonStudioFlowCallTransport checks decoded JSON before it becomes a service value.
@@ -33913,6 +34083,11 @@ func validatejsonStudioFlowCallTransport(value *jsonStudioFlowCallTransport) (er
 	if value.Operation != nil {
 		if utf8.RuneCountInString(*value.Operation) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.operation", *value.Operation, utf8.RuneCountInString(*value.Operation), 1, true))
+		}
+	}
+	if value.McpTool != nil {
+		if utf8.RuneCountInString(*value.McpTool) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.mcp_tool", *value.McpTool, utf8.RuneCountInString(*value.McpTool), 1, true))
 		}
 	}
 	return err
@@ -34023,7 +34198,7 @@ type jsonStudioFlowStepTransport struct {
 	Key *string `json:"key"`
 	// Causal step role.
 	Kind *string `json:"kind"`
-	// Actor who initiates a Trigger or performs a later step.
+	// Key of the actor who does this step.
 	ActorKey *string `json:"actor_key,omitempty"`
 	// Area key hosting this step when assigned.
 	AreaKey *string `json:"area_key,omitempty"`
@@ -34044,6 +34219,11 @@ type jsonStudioFlowStepTransport struct {
 	When *string `json:"when,omitempty"`
 	// Goa-AI Agent key when an agent performs this step.
 	ByAgent *string `json:"by_agent,omitempty"`
+	// Exact compiled identity of the agent after the step is bound to a service.
+	AgentID *string `json:"agent_id,omitempty"`
+	// Exact tool IDs declared on the step for the named agent without its consumer
+	// prefix. Empty when no tool is named.
+	UsesTools []string `json:"uses_tools"`
 	// True when this step gates side effects behind human Confirmation.
 	RequiresConfirmation *bool `json:"requires_confirmation"`
 	// True when this step marks a terminal Flow or Branch outcome.
@@ -34086,6 +34266,9 @@ func validatejsonStudioFlowStepTransport(value *jsonStudioFlowStepTransport) (er
 	if value.After == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("after", "body"))
 	}
+	if value.UsesTools == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("uses_tools", "body"))
+	}
 	if value.Calls == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("calls", "body"))
 	}
@@ -34106,6 +34289,11 @@ func validatejsonStudioFlowStepTransport(value *jsonStudioFlowStepTransport) (er
 	if value.Kind != nil {
 		if !(*value.Kind == "trigger" || *value.Kind == "happens" || *value.Kind == "reaction") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"trigger", "happens", "reaction"}))
+		}
+	}
+	if value.AgentID != nil {
+		if utf8.RuneCountInString(*value.AgentID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.agent_id", *value.AgentID, utf8.RuneCountInString(*value.AgentID), 1, true))
 		}
 	}
 	for _, e := range value.Calls {
@@ -35038,6 +35226,9 @@ type jsonStudioSnapshotTransport struct {
 	TraceTicks []*jsonTraceTickTransport `json:"trace_ticks"`
 	// Per-service Contract Sheet summaries.
 	ServiceContracts []*jsonStudioServiceContractTransport `json:"service_contracts"`
+	// Finished flows that name each action offered to agents. Actions with no
+	// finished flows are review information.
+	ToolUsage []*jsonStudioToolUsageTransport `json:"tool_usage"`
 	// Locations the proposed design reserves for the Builder to write new service
 	// code. Empty when the proposal reserves none or the snapshot describes the
 	// current or agreed design.
@@ -35137,6 +35328,9 @@ func validatejsonStudioSnapshotTransport(value *jsonStudioSnapshotTransport) (er
 	}
 	if value.ServiceContracts == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("service_contracts", "body"))
+	}
+	if value.ToolUsage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("tool_usage", "body"))
 	}
 	if value.NewServiceCode == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("new_service_code", "body"))
@@ -35356,6 +35550,13 @@ func validatejsonStudioSnapshotTransport(value *jsonStudioSnapshotTransport) (er
 			}
 		}
 	}
+	for _, e := range value.ToolUsage {
+		if e != nil {
+			if err2 := validatejsonStudioToolUsageTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	for _, e := range value.NewServiceCode {
 		if e != nil {
 			if err2 := validatejsonServicePlacementTransport(e); err2 != nil {
@@ -35563,6 +35764,81 @@ type jsonStudioSourceTargetBranchHeadCommitTransport string
 // validatejsonStudioSourceTargetBranchHeadCommitTransport checks decoded JSON before it becomes a service value.
 func validatejsonStudioSourceTargetBranchHeadCommitTransport(value jsonStudioSourceTargetBranchHeadCommitTransport) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{40}([0-9a-f]{24})?$"))
+	return err
+}
+
+// jsonStudioToolReferenceBranchAgentTransport stores JSON fields until they have been validated.
+type jsonStudioToolReferenceBranchAgentTransport string
+
+// validatejsonStudioToolReferenceBranchAgentTransport checks decoded JSON before it becomes a service value.
+func validatejsonStudioToolReferenceBranchAgentTransport(value jsonStudioToolReferenceBranchAgentTransport) (err error) {
+	if utf8.RuneCountInString(string(value)) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body", string(value), utf8.RuneCountInString(string(value)), 1, true))
+	}
+	return err
+}
+
+// jsonStudioToolReferenceBranchMcpTransport stores JSON fields until they have been validated.
+type jsonStudioToolReferenceBranchMcpTransport string
+
+// validatejsonStudioToolReferenceBranchMcpTransport checks decoded JSON before it becomes a service value.
+func validatejsonStudioToolReferenceBranchMcpTransport(value jsonStudioToolReferenceBranchMcpTransport) (err error) {
+	if utf8.RuneCountInString(string(value)) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body", string(value), utf8.RuneCountInString(string(value)), 1, true))
+	}
+	return err
+}
+
+// jsonStudioToolUsageTransport stores JSON fields until they have been validated.
+type jsonStudioToolUsageTransport struct {
+	// Service containing the action's contract.
+	ServiceKey *string `json:"service_key"`
+	// Exact action referenced by the finished flows.
+	Tool *jsonStudioToolReferenceTransport `json:"tool"`
+	// Distinct finished flows that use this action, in flow order. Empty when none
+	// uses it.
+	FlowKeys []string `json:"flow_keys"`
+}
+
+// validatejsonStudioToolUsageTransport checks decoded JSON before it becomes a service value.
+func validatejsonStudioToolUsageTransport(value *jsonStudioToolUsageTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "body"))
+	}
+	if value.Tool == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("tool", "body"))
+	}
+	if value.FlowKeys == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_keys", "body"))
+	}
+	if value.ServiceKey != nil {
+		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
+		}
+	}
+	if value.Tool != nil {
+
+		if err2 := value.Tool.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Tool.Kind()) {
+			case "agent":
+				actual, _ := value.Tool.AsAgent()
+				if utf8.RuneCountInString(string(actual)) < 1 {
+					err = goa.MergeErrors(err, goa.InvalidLengthError("body.tool.value", string(actual), utf8.RuneCountInString(string(actual)), 1, true))
+				}
+			case "mcp":
+				actual, _ := value.Tool.AsMcp()
+				if utf8.RuneCountInString(string(actual)) < 1 {
+					err = goa.MergeErrors(err, goa.InvalidLengthError("body.tool.value", string(actual), utf8.RuneCountInString(string(actual)), 1, true))
+				}
+			}
+		}
+
+	}
 	return err
 }
 
@@ -38332,6 +38608,9 @@ type jsonToolContractTransport struct {
 	RequiresConfirmation *bool `json:"requires_confirmation"`
 	// True when the tool declares a BoundedResult cursor/truncation contract.
 	BoundedResult *bool `json:"bounded_result"`
+	// Where the compiled tool declaration sends its work. This describes the
+	// design, without inferring runtime behavior.
+	Work *jsonToolWorkTransport `json:"work"`
 }
 
 // validatejsonToolContractTransport checks decoded JSON before it becomes a service value.
@@ -38369,10 +38648,51 @@ func validatejsonToolContractTransport(value *jsonToolContractTransport) (err er
 	if value.BoundedResult == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("bounded_result", "body"))
 	}
+	if value.Work == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("work", "body"))
+	}
 	if value.InputBinding != nil {
 		if err2 := validatejsonToolInputBindingTransport(value.InputBinding); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	if value.Work != nil {
+
+		if err2 := value.Work.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Work.Kind()) {
+			case "agent":
+				actual, _ := value.Work.AsAgent()
+				if actual != nil {
+					if err2 := validatejsonAgentToolWorkTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "method":
+				actual, _ := value.Work.AsMethod()
+				if actual != nil {
+					if err2 := validatejsonMethodToolWorkTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "mcp":
+				actual, _ := value.Work.AsMcp()
+				if actual != nil {
+					if err2 := validatejsonMCPToolWorkTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "outside_design":
+				actual, _ := value.Work.AsOutsideDesign()
+				if actual != nil {
+					if err2 := validatejsonExternalToolWorkTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return err
 }
@@ -38991,6 +39311,18 @@ func validatejsonUnsavedRepositoryCheckTransport(value *jsonUnsavedRepositoryChe
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", string(*value.Reason), []any{"no_space", "storage"}))
 		}
 	}
+	return err
+}
+
+// jsonUnspecifiedToolWorkTransport stores JSON fields until they have been validated.
+type jsonUnspecifiedToolWorkTransport struct{}
+
+// validatejsonUnspecifiedToolWorkTransport checks decoded JSON before it becomes a service value.
+func validatejsonUnspecifiedToolWorkTransport(value *jsonUnspecifiedToolWorkTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
 	return err
 }
 
@@ -43403,6 +43735,17 @@ func validateProgressStepOriginal(value *ProgressStep) (err error) {
 	return err
 }
 
+// validateAgentToolWorkOriginal checks the original typed value before JSON conversion.
+func validateAgentToolWorkOriginal(value *AgentToolWork) (err error) {
+	if utf8.RuneCountInString(value.AgentID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.agent_id", value.AgentID, utf8.RuneCountInString(value.AgentID), 1, true))
+	}
+	if utf8.RuneCountInString(value.Name) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.name", value.Name, utf8.RuneCountInString(value.Name), 1, true))
+	}
+	return err
+}
+
 // validateAgreedChangeSummaryOriginal checks the original typed value before JSON conversion.
 func validateAgreedChangeSummaryOriginal(value *AgreedChangeSummary) (err error) {
 	if utf8.RuneCountInString(value.Summary) < 1 {
@@ -44739,8 +45082,8 @@ func validateDesignEvidencePageOriginal(value *DesignEvidencePage) (err error) {
 
 // validateDesignEvidenceReferenceOriginal checks the original typed value before JSON conversion.
 func validateDesignEvidenceReferenceOriginal(value *DesignEvidenceReference) (err error) {
-	if !(string(value.Kind) == "agreement_blockers" || string(value.Kind) == "diagnostics" || string(value.Kind) == "flows" || string(value.Kind) == "changes" || string(value.Kind) == "decisions" || string(value.Kind) == "decision_removals" || string(value.Kind) == "decision_answers" || string(value.Kind) == "findings" || string(value.Kind) == "areas" || string(value.Kind) == "services" || string(value.Kind) == "operations" || string(value.Kind) == "types" || string(value.Kind) == "containers" || string(value.Kind) == "relationships" || string(value.Kind) == "agent_policies" || string(value.Kind) == "agent_tools" || string(value.Kind) == "service_policies" || string(value.Kind) == "service_tools" || string(value.Kind) == "streams" || string(value.Kind) == "pools" || string(value.Kind) == "documents" || string(value.Kind) == "dependency_floor" || string(value.Kind) == "verification_plan" || string(value.Kind) == "trace_ticks" || string(value.Kind) == "embedded_files" || string(value.Kind) == "model" || string(value.Kind) == "design_predecessors" || string(value.Kind) == "architecture_summary" || string(value.Kind) == "architecture_repair_gaps" || string(value.Kind) == "source_files" || string(value.Kind) == "agreed_predecessors" || string(value.Kind) == "clients" || string(value.Kind) == "published_events" || string(value.Kind) == "subscribed_events" || string(value.Kind) == "dispatched_jobs" || string(value.Kind) == "processed_jobs" || string(value.Kind) == "service_placements" || string(value.Kind) == "document_references") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", string(value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+	if !(string(value.Kind) == "agreement_blockers" || string(value.Kind) == "diagnostics" || string(value.Kind) == "flows" || string(value.Kind) == "changes" || string(value.Kind) == "decisions" || string(value.Kind) == "decision_removals" || string(value.Kind) == "decision_answers" || string(value.Kind) == "findings" || string(value.Kind) == "areas" || string(value.Kind) == "services" || string(value.Kind) == "operations" || string(value.Kind) == "types" || string(value.Kind) == "containers" || string(value.Kind) == "relationships" || string(value.Kind) == "agent_policies" || string(value.Kind) == "agent_tools" || string(value.Kind) == "service_policies" || string(value.Kind) == "service_tools" || string(value.Kind) == "streams" || string(value.Kind) == "pools" || string(value.Kind) == "documents" || string(value.Kind) == "dependency_floor" || string(value.Kind) == "verification_plan" || string(value.Kind) == "trace_ticks" || string(value.Kind) == "embedded_files" || string(value.Kind) == "model" || string(value.Kind) == "design_predecessors" || string(value.Kind) == "architecture_summary" || string(value.Kind) == "architecture_repair_gaps" || string(value.Kind) == "source_files" || string(value.Kind) == "agreed_predecessors" || string(value.Kind) == "clients" || string(value.Kind) == "published_events" || string(value.Kind) == "subscribed_events" || string(value.Kind) == "dispatched_jobs" || string(value.Kind) == "processed_jobs" || string(value.Kind) == "service_placements" || string(value.Kind) == "document_references" || string(value.Kind) == "unused_tools") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", string(value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references", "unused_tools"}))
 	}
 	if utf8.RuneCountInString(value.Reference) > 120 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.reference", value.Reference, utf8.RuneCountInString(value.Reference), 120, false))
@@ -44874,8 +45217,8 @@ func validateArchitectureOverviewOriginal(value *ArchitectureOverview) (err erro
 
 // validateDesignEvidenceCountOriginal checks the original typed value before JSON conversion.
 func validateDesignEvidenceCountOriginal(value *DesignEvidenceCount) (err error) {
-	if !(string(value.Kind) == "agreement_blockers" || string(value.Kind) == "diagnostics" || string(value.Kind) == "flows" || string(value.Kind) == "changes" || string(value.Kind) == "decisions" || string(value.Kind) == "decision_removals" || string(value.Kind) == "decision_answers" || string(value.Kind) == "findings" || string(value.Kind) == "areas" || string(value.Kind) == "services" || string(value.Kind) == "operations" || string(value.Kind) == "types" || string(value.Kind) == "containers" || string(value.Kind) == "relationships" || string(value.Kind) == "agent_policies" || string(value.Kind) == "agent_tools" || string(value.Kind) == "service_policies" || string(value.Kind) == "service_tools" || string(value.Kind) == "streams" || string(value.Kind) == "pools" || string(value.Kind) == "documents" || string(value.Kind) == "dependency_floor" || string(value.Kind) == "verification_plan" || string(value.Kind) == "trace_ticks" || string(value.Kind) == "embedded_files" || string(value.Kind) == "model" || string(value.Kind) == "design_predecessors" || string(value.Kind) == "architecture_summary" || string(value.Kind) == "architecture_repair_gaps" || string(value.Kind) == "source_files" || string(value.Kind) == "agreed_predecessors" || string(value.Kind) == "clients" || string(value.Kind) == "published_events" || string(value.Kind) == "subscribed_events" || string(value.Kind) == "dispatched_jobs" || string(value.Kind) == "processed_jobs" || string(value.Kind) == "service_placements" || string(value.Kind) == "document_references") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", string(value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+	if !(string(value.Kind) == "agreement_blockers" || string(value.Kind) == "diagnostics" || string(value.Kind) == "flows" || string(value.Kind) == "changes" || string(value.Kind) == "decisions" || string(value.Kind) == "decision_removals" || string(value.Kind) == "decision_answers" || string(value.Kind) == "findings" || string(value.Kind) == "areas" || string(value.Kind) == "services" || string(value.Kind) == "operations" || string(value.Kind) == "types" || string(value.Kind) == "containers" || string(value.Kind) == "relationships" || string(value.Kind) == "agent_policies" || string(value.Kind) == "agent_tools" || string(value.Kind) == "service_policies" || string(value.Kind) == "service_tools" || string(value.Kind) == "streams" || string(value.Kind) == "pools" || string(value.Kind) == "documents" || string(value.Kind) == "dependency_floor" || string(value.Kind) == "verification_plan" || string(value.Kind) == "trace_ticks" || string(value.Kind) == "embedded_files" || string(value.Kind) == "model" || string(value.Kind) == "design_predecessors" || string(value.Kind) == "architecture_summary" || string(value.Kind) == "architecture_repair_gaps" || string(value.Kind) == "source_files" || string(value.Kind) == "agreed_predecessors" || string(value.Kind) == "clients" || string(value.Kind) == "published_events" || string(value.Kind) == "subscribed_events" || string(value.Kind) == "dispatched_jobs" || string(value.Kind) == "processed_jobs" || string(value.Kind) == "service_placements" || string(value.Kind) == "document_references" || string(value.Kind) == "unused_tools") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", string(value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references", "unused_tools"}))
 	}
 	if value.Count < 0 {
 		err = goa.MergeErrors(err, goa.InvalidRangeError("value.count", value.Count, 0, true))
@@ -44927,11 +45270,50 @@ func validateToolContractOriginal(value *ToolContract) (err error) {
 	if value.InjectedFields == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("injected_fields", "value"))
 	}
+	if value.Work.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("work", "value"))
+	}
 	if value.InputBinding != nil {
 		if err2 := validateToolInputBindingOriginal(value.InputBinding); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+
+	if err2 := value.Work.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Work.Kind()) {
+		case "agent":
+			actual, _ := value.Work.AsAgent()
+			if actual != nil {
+				if err2 := validateAgentToolWorkOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "method":
+			actual, _ := value.Work.AsMethod()
+			if actual != nil {
+				if err2 := validateMethodToolWorkOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "mcp":
+			actual, _ := value.Work.AsMcp()
+			if actual != nil {
+				if err2 := validateMCPToolWorkOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "outside_design":
+			actual, _ := value.Work.AsOutsideDesign()
+			if actual != nil {
+				if err2 := validateExternalToolWorkOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+
 	return err
 }
 
@@ -44939,6 +45321,35 @@ func validateToolContractOriginal(value *ToolContract) (err error) {
 func validateToolInputBindingOriginal(value *ToolInputBinding) (err error) {
 	if value.InjectedFields == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("injected_fields", "value"))
+	}
+	return err
+}
+
+// validateMethodToolWorkOriginal checks the original typed value before JSON conversion.
+func validateMethodToolWorkOriginal(value *MethodToolWork) (err error) {
+	if utf8.RuneCountInString(value.ServiceKey) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.service_key", value.ServiceKey, utf8.RuneCountInString(value.ServiceKey), 1, true))
+	}
+	if utf8.RuneCountInString(value.Method) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.method", value.Method, utf8.RuneCountInString(value.Method), 1, true))
+	}
+	return err
+}
+
+// validateMCPToolWorkOriginal checks the original typed value before JSON conversion.
+func validateMCPToolWorkOriginal(value *MCPToolWork) (err error) {
+	if utf8.RuneCountInString(value.ServiceKey) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.service_key", value.ServiceKey, utf8.RuneCountInString(value.ServiceKey), 1, true))
+	}
+	return err
+}
+
+// validateExternalToolWorkOriginal checks the original typed value before JSON conversion.
+func validateExternalToolWorkOriginal(value *ExternalToolWork) (err error) {
+	if value.Provider != nil {
+		if utf8.RuneCountInString(*value.Provider) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.provider", *value.Provider, utf8.RuneCountInString(*value.Provider), 1, true))
+		}
 	}
 	return err
 }
@@ -49150,8 +49561,8 @@ func validateDesignCheckStepOriginal(value DesignCheckStep) (err error) {
 
 // validateDesignEvidenceCatalogOriginal checks the original typed value before JSON conversion.
 func validateDesignEvidenceCatalogOriginal(value *DesignEvidenceCatalog) (err error) {
-	if !(string(value.Kind) == "agreement_blockers" || string(value.Kind) == "diagnostics" || string(value.Kind) == "flows" || string(value.Kind) == "changes" || string(value.Kind) == "decisions" || string(value.Kind) == "decision_removals" || string(value.Kind) == "decision_answers" || string(value.Kind) == "findings" || string(value.Kind) == "areas" || string(value.Kind) == "services" || string(value.Kind) == "operations" || string(value.Kind) == "types" || string(value.Kind) == "containers" || string(value.Kind) == "relationships" || string(value.Kind) == "agent_policies" || string(value.Kind) == "agent_tools" || string(value.Kind) == "service_policies" || string(value.Kind) == "service_tools" || string(value.Kind) == "streams" || string(value.Kind) == "pools" || string(value.Kind) == "documents" || string(value.Kind) == "dependency_floor" || string(value.Kind) == "verification_plan" || string(value.Kind) == "trace_ticks" || string(value.Kind) == "embedded_files" || string(value.Kind) == "model" || string(value.Kind) == "design_predecessors" || string(value.Kind) == "architecture_summary" || string(value.Kind) == "architecture_repair_gaps" || string(value.Kind) == "source_files" || string(value.Kind) == "agreed_predecessors" || string(value.Kind) == "clients" || string(value.Kind) == "published_events" || string(value.Kind) == "subscribed_events" || string(value.Kind) == "dispatched_jobs" || string(value.Kind) == "processed_jobs" || string(value.Kind) == "service_placements" || string(value.Kind) == "document_references") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", string(value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+	if !(string(value.Kind) == "agreement_blockers" || string(value.Kind) == "diagnostics" || string(value.Kind) == "flows" || string(value.Kind) == "changes" || string(value.Kind) == "decisions" || string(value.Kind) == "decision_removals" || string(value.Kind) == "decision_answers" || string(value.Kind) == "findings" || string(value.Kind) == "areas" || string(value.Kind) == "services" || string(value.Kind) == "operations" || string(value.Kind) == "types" || string(value.Kind) == "containers" || string(value.Kind) == "relationships" || string(value.Kind) == "agent_policies" || string(value.Kind) == "agent_tools" || string(value.Kind) == "service_policies" || string(value.Kind) == "service_tools" || string(value.Kind) == "streams" || string(value.Kind) == "pools" || string(value.Kind) == "documents" || string(value.Kind) == "dependency_floor" || string(value.Kind) == "verification_plan" || string(value.Kind) == "trace_ticks" || string(value.Kind) == "embedded_files" || string(value.Kind) == "model" || string(value.Kind) == "design_predecessors" || string(value.Kind) == "architecture_summary" || string(value.Kind) == "architecture_repair_gaps" || string(value.Kind) == "source_files" || string(value.Kind) == "agreed_predecessors" || string(value.Kind) == "clients" || string(value.Kind) == "published_events" || string(value.Kind) == "subscribed_events" || string(value.Kind) == "dispatched_jobs" || string(value.Kind) == "processed_jobs" || string(value.Kind) == "service_placements" || string(value.Kind) == "document_references" || string(value.Kind) == "unused_tools") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", string(value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references", "unused_tools"}))
 	}
 	if value.Cursor != nil {
 		if utf8.RuneCountInString(*value.Cursor) > 120 {
@@ -49179,8 +49590,8 @@ func validateDesignEvidenceContentOriginal(value *DesignEvidenceContent) (err er
 
 // validateDesignEvidenceItemOriginal checks the original typed value before JSON conversion.
 func validateDesignEvidenceItemOriginal(value *DesignEvidenceItem) (err error) {
-	if !(string(value.Kind) == "agreement_blockers" || string(value.Kind) == "diagnostics" || string(value.Kind) == "flows" || string(value.Kind) == "changes" || string(value.Kind) == "decisions" || string(value.Kind) == "decision_removals" || string(value.Kind) == "decision_answers" || string(value.Kind) == "findings" || string(value.Kind) == "areas" || string(value.Kind) == "services" || string(value.Kind) == "operations" || string(value.Kind) == "types" || string(value.Kind) == "containers" || string(value.Kind) == "relationships" || string(value.Kind) == "agent_policies" || string(value.Kind) == "agent_tools" || string(value.Kind) == "service_policies" || string(value.Kind) == "service_tools" || string(value.Kind) == "streams" || string(value.Kind) == "pools" || string(value.Kind) == "documents" || string(value.Kind) == "dependency_floor" || string(value.Kind) == "verification_plan" || string(value.Kind) == "trace_ticks" || string(value.Kind) == "embedded_files" || string(value.Kind) == "model" || string(value.Kind) == "design_predecessors" || string(value.Kind) == "architecture_summary" || string(value.Kind) == "architecture_repair_gaps" || string(value.Kind) == "source_files" || string(value.Kind) == "agreed_predecessors" || string(value.Kind) == "clients" || string(value.Kind) == "published_events" || string(value.Kind) == "subscribed_events" || string(value.Kind) == "dispatched_jobs" || string(value.Kind) == "processed_jobs" || string(value.Kind) == "service_placements" || string(value.Kind) == "document_references") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", string(value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+	if !(string(value.Kind) == "agreement_blockers" || string(value.Kind) == "diagnostics" || string(value.Kind) == "flows" || string(value.Kind) == "changes" || string(value.Kind) == "decisions" || string(value.Kind) == "decision_removals" || string(value.Kind) == "decision_answers" || string(value.Kind) == "findings" || string(value.Kind) == "areas" || string(value.Kind) == "services" || string(value.Kind) == "operations" || string(value.Kind) == "types" || string(value.Kind) == "containers" || string(value.Kind) == "relationships" || string(value.Kind) == "agent_policies" || string(value.Kind) == "agent_tools" || string(value.Kind) == "service_policies" || string(value.Kind) == "service_tools" || string(value.Kind) == "streams" || string(value.Kind) == "pools" || string(value.Kind) == "documents" || string(value.Kind) == "dependency_floor" || string(value.Kind) == "verification_plan" || string(value.Kind) == "trace_ticks" || string(value.Kind) == "embedded_files" || string(value.Kind) == "model" || string(value.Kind) == "design_predecessors" || string(value.Kind) == "architecture_summary" || string(value.Kind) == "architecture_repair_gaps" || string(value.Kind) == "source_files" || string(value.Kind) == "agreed_predecessors" || string(value.Kind) == "clients" || string(value.Kind) == "published_events" || string(value.Kind) == "subscribed_events" || string(value.Kind) == "dispatched_jobs" || string(value.Kind) == "processed_jobs" || string(value.Kind) == "service_placements" || string(value.Kind) == "document_references" || string(value.Kind) == "unused_tools") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", string(value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references", "unused_tools"}))
 	}
 	if utf8.RuneCountInString(value.Reference) > 120 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.reference", value.Reference, utf8.RuneCountInString(value.Reference), 120, false))
@@ -49195,8 +49606,8 @@ func validateDesignEvidenceItemOriginal(value *DesignEvidenceItem) (err error) {
 
 // validateDesignEvidenceKindOriginal checks the original typed value before JSON conversion.
 func validateDesignEvidenceKindOriginal(value DesignEvidenceKind) (err error) {
-	if !(string(value) == "agreement_blockers" || string(value) == "diagnostics" || string(value) == "flows" || string(value) == "changes" || string(value) == "decisions" || string(value) == "decision_removals" || string(value) == "decision_answers" || string(value) == "findings" || string(value) == "areas" || string(value) == "services" || string(value) == "operations" || string(value) == "types" || string(value) == "containers" || string(value) == "relationships" || string(value) == "agent_policies" || string(value) == "agent_tools" || string(value) == "service_policies" || string(value) == "service_tools" || string(value) == "streams" || string(value) == "pools" || string(value) == "documents" || string(value) == "dependency_floor" || string(value) == "verification_plan" || string(value) == "trace_ticks" || string(value) == "embedded_files" || string(value) == "model" || string(value) == "design_predecessors" || string(value) == "architecture_summary" || string(value) == "architecture_repair_gaps" || string(value) == "source_files" || string(value) == "agreed_predecessors" || string(value) == "clients" || string(value) == "published_events" || string(value) == "subscribed_events" || string(value) == "dispatched_jobs" || string(value) == "processed_jobs" || string(value) == "service_placements" || string(value) == "document_references") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+	if !(string(value) == "agreement_blockers" || string(value) == "diagnostics" || string(value) == "flows" || string(value) == "changes" || string(value) == "decisions" || string(value) == "decision_removals" || string(value) == "decision_answers" || string(value) == "findings" || string(value) == "areas" || string(value) == "services" || string(value) == "operations" || string(value) == "types" || string(value) == "containers" || string(value) == "relationships" || string(value) == "agent_policies" || string(value) == "agent_tools" || string(value) == "service_policies" || string(value) == "service_tools" || string(value) == "streams" || string(value) == "pools" || string(value) == "documents" || string(value) == "dependency_floor" || string(value) == "verification_plan" || string(value) == "trace_ticks" || string(value) == "embedded_files" || string(value) == "model" || string(value) == "design_predecessors" || string(value) == "architecture_summary" || string(value) == "architecture_repair_gaps" || string(value) == "source_files" || string(value) == "agreed_predecessors" || string(value) == "clients" || string(value) == "published_events" || string(value) == "subscribed_events" || string(value) == "dispatched_jobs" || string(value) == "processed_jobs" || string(value) == "service_placements" || string(value) == "document_references" || string(value) == "unused_tools") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references", "unused_tools"}))
 	}
 	return err
 }
@@ -52957,6 +53368,9 @@ func validateStudioFlowStepOriginal(value *StudioFlowStep) (err error) {
 	if value.After == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("after", "value"))
 	}
+	if value.UsesTools == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("uses_tools", "value"))
+	}
 	if value.Calls == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("calls", "value"))
 	}
@@ -52974,6 +53388,11 @@ func validateStudioFlowStepOriginal(value *StudioFlowStep) (err error) {
 	}
 	if !(value.Kind == "trigger" || value.Kind == "happens" || value.Kind == "reaction") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", value.Kind, []any{"trigger", "happens", "reaction"}))
+	}
+	if value.AgentID != nil {
+		if utf8.RuneCountInString(*value.AgentID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.agent_id", *value.AgentID, utf8.RuneCountInString(*value.AgentID), 1, true))
+		}
 	}
 	for _, e := range value.Calls {
 		if e != nil {
@@ -53013,6 +53432,11 @@ func validateStudioFlowCallOriginal(value *StudioFlowCall) (err error) {
 	}
 	if utf8.RuneCountInString(value.Operation) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.operation", value.Operation, utf8.RuneCountInString(value.Operation), 1, true))
+	}
+	if value.McpTool != nil {
+		if utf8.RuneCountInString(*value.McpTool) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.mcp_tool", *value.McpTool, utf8.RuneCountInString(*value.McpTool), 1, true))
+		}
 	}
 	return err
 }
@@ -53496,6 +53920,9 @@ func validateStudioSnapshotOriginal(value *StudioSnapshot) (err error) {
 	if value.ServiceContracts == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("service_contracts", "value"))
 	}
+	if value.ToolUsage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("tool_usage", "value"))
+	}
 	if value.NewServiceCode == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("new_service_code", "value"))
 	}
@@ -53704,6 +54131,13 @@ func validateStudioSnapshotOriginal(value *StudioSnapshot) (err error) {
 			}
 		}
 	}
+	for _, e := range value.ToolUsage {
+		if e != nil {
+			if err2 := validateStudioToolUsageOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	for _, e := range value.NewServiceCode {
 		if e != nil {
 			if err2 := validateServicePlacementOriginal(e); err2 != nil {
@@ -53820,6 +54254,38 @@ func validateTraceStepCueOriginal(value *TraceStepCue) (err error) {
 	if utf8.RuneCountInString(value.StepKey) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.step_key", value.StepKey, utf8.RuneCountInString(value.StepKey), 1, true))
 	}
+	return err
+}
+
+// validateStudioToolUsageOriginal checks the original typed value before JSON conversion.
+func validateStudioToolUsageOriginal(value *StudioToolUsage) (err error) {
+	if value.Tool.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("tool", "value"))
+	}
+	if value.FlowKeys == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_keys", "value"))
+	}
+	if utf8.RuneCountInString(value.ServiceKey) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.service_key", value.ServiceKey, utf8.RuneCountInString(value.ServiceKey), 1, true))
+	}
+
+	if err2 := value.Tool.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Tool.Kind()) {
+		case "agent":
+			actual, _ := value.Tool.AsAgent()
+			if utf8.RuneCountInString(string(actual)) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("value.tool.value", string(actual), utf8.RuneCountInString(string(actual)), 1, true))
+			}
+		case "mcp":
+			actual, _ := value.Tool.AsMcp()
+			if utf8.RuneCountInString(string(actual)) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("value.tool.value", string(actual), utf8.RuneCountInString(string(actual)), 1, true))
+			}
+		}
+	}
+
 	return err
 }
 
@@ -71659,6 +72125,149 @@ func (u *jsonStudioSourceTargetTransport) UnmarshalJSON(data []byte) error {
 	return u.Validate()
 }
 
+// jsonStudioToolReferenceTransport stores exactly one selected Goa OneOf branch.
+type jsonStudioToolReferenceTransport struct {
+	kind  jsonStudioToolReferenceTransportKind
+	Agent jsonStudioToolReferenceBranchAgentTransport
+	Mcp   jsonStudioToolReferenceBranchMcpTransport
+}
+
+// jsonStudioToolReferenceTransportKind identifies the selected branch of jsonStudioToolReferenceTransport.
+type jsonStudioToolReferenceTransportKind string
+
+const (
+	jsonStudioToolReferenceTransportKindAgent jsonStudioToolReferenceTransportKind = "agent"
+	jsonStudioToolReferenceTransportKindMcp   jsonStudioToolReferenceTransportKind = "mcp"
+)
+
+// Kind returns the selected branch.
+func (u jsonStudioToolReferenceTransport) Kind() jsonStudioToolReferenceTransportKind {
+	return u.kind
+}
+
+// newjsonStudioToolReferenceTransportAgent creates jsonStudioToolReferenceTransport with its agent branch selected.
+func newjsonStudioToolReferenceTransportAgent(value jsonStudioToolReferenceBranchAgentTransport) jsonStudioToolReferenceTransport {
+	return jsonStudioToolReferenceTransport{kind: jsonStudioToolReferenceTransportKindAgent, Agent: value}
+}
+
+// AsAgent returns the agent branch when it is selected.
+func (u jsonStudioToolReferenceTransport) AsAgent() (_ jsonStudioToolReferenceBranchAgentTransport, ok bool) {
+	if u.kind != jsonStudioToolReferenceTransportKindAgent {
+		return
+	}
+	return u.Agent, true
+}
+
+// SetAgent selects the agent branch.
+func (u *jsonStudioToolReferenceTransport) SetAgent(value jsonStudioToolReferenceBranchAgentTransport) {
+	u.kind = jsonStudioToolReferenceTransportKindAgent
+	u.Agent = value
+}
+
+// newjsonStudioToolReferenceTransportMcp creates jsonStudioToolReferenceTransport with its mcp branch selected.
+func newjsonStudioToolReferenceTransportMcp(value jsonStudioToolReferenceBranchMcpTransport) jsonStudioToolReferenceTransport {
+	return jsonStudioToolReferenceTransport{kind: jsonStudioToolReferenceTransportKindMcp, Mcp: value}
+}
+
+// AsMcp returns the mcp branch when it is selected.
+func (u jsonStudioToolReferenceTransport) AsMcp() (_ jsonStudioToolReferenceBranchMcpTransport, ok bool) {
+	if u.kind != jsonStudioToolReferenceTransportKindMcp {
+		return
+	}
+	return u.Mcp, true
+}
+
+// SetMcp selects the mcp branch.
+func (u *jsonStudioToolReferenceTransport) SetMcp(value jsonStudioToolReferenceBranchMcpTransport) {
+	u.kind = jsonStudioToolReferenceTransportKindMcp
+	u.Mcp = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonStudioToolReferenceTransport) Validate() error {
+	switch u.kind {
+	case jsonStudioToolReferenceTransportKindAgent:
+		return nil
+	case jsonStudioToolReferenceTransportKindMcp:
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "jsonStudioToolReferenceTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonStudioToolReferenceTransportKindAgent), string(jsonStudioToolReferenceTransportKindMcp)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonStudioToolReferenceTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonStudioToolReferenceTransportKindAgent:
+		value = u.Agent
+	case jsonStudioToolReferenceTransportKindMcp:
+		value = u.Mcp
+	default:
+		return nil, fmt.Errorf("unexpected jsonStudioToolReferenceTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonStudioToolReferenceTransport) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&raw); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("decode jsonStudioToolReferenceTransport JSON: multiple JSON values")
+		}
+		return err
+	}
+	if raw.Type == "" {
+		return goa.MissingFieldError("type", "jsonStudioToolReferenceTransport")
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "jsonStudioToolReferenceTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(jsonStudioToolReferenceTransportKindAgent):
+		var value jsonStudioToolReferenceBranchAgentTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonStudioToolReferenceTransportKindAgent
+		u.Agent = value
+	case string(jsonStudioToolReferenceTransportKindMcp):
+		var value jsonStudioToolReferenceBranchMcpTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonStudioToolReferenceTransportKindMcp
+		u.Mcp = value
+	default:
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonStudioToolReferenceTransportKindAgent), string(jsonStudioToolReferenceTransportKindMcp)})
+	}
+	return u.Validate()
+}
+
 // jsonTeamMessageSubjectTransport stores exactly one selected Goa OneOf branch.
 type jsonTeamMessageSubjectTransport struct {
 	kind                jsonTeamMessageSubjectTransportKind
@@ -73295,6 +73904,266 @@ func (u *jsonTestWriterWorkTransport) UnmarshalJSON(data []byte) error {
 		u.NoWork = value
 	default:
 		return goa.InvalidEnumValueError("state", raw.Type, []any{string(jsonTestWriterWorkTransportKindStartup), string(jsonTestWriterWorkTransportKindAssigned), string(jsonTestWriterWorkTransportKindReported), string(jsonTestWriterWorkTransportKindFindings), string(jsonTestWriterWorkTransportKindAccepted), string(jsonTestWriterWorkTransportKindCouldNotRun), string(jsonTestWriterWorkTransportKindDropped), string(jsonTestWriterWorkTransportKindReplaced), string(jsonTestWriterWorkTransportKindWaiting), string(jsonTestWriterWorkTransportKindNoWork)})
+	}
+	return u.Validate()
+}
+
+// jsonToolWorkTransport stores exactly one selected Goa OneOf branch.
+type jsonToolWorkTransport struct {
+	kind          jsonToolWorkTransportKind
+	Agent         *jsonAgentToolWorkTransport
+	Method        *jsonMethodToolWorkTransport
+	Mcp           *jsonMCPToolWorkTransport
+	OutsideDesign *jsonExternalToolWorkTransport
+	Unspecified   *jsonUnspecifiedToolWorkTransport
+}
+
+// jsonToolWorkTransportKind identifies the selected branch of jsonToolWorkTransport.
+type jsonToolWorkTransportKind string
+
+const (
+	jsonToolWorkTransportKindAgent         jsonToolWorkTransportKind = "agent"
+	jsonToolWorkTransportKindMethod        jsonToolWorkTransportKind = "method"
+	jsonToolWorkTransportKindMcp           jsonToolWorkTransportKind = "mcp"
+	jsonToolWorkTransportKindOutsideDesign jsonToolWorkTransportKind = "outside_design"
+	jsonToolWorkTransportKindUnspecified   jsonToolWorkTransportKind = "unspecified"
+)
+
+// Kind returns the selected branch.
+func (u jsonToolWorkTransport) Kind() jsonToolWorkTransportKind {
+	return u.kind
+}
+
+// newjsonToolWorkTransportAgent creates jsonToolWorkTransport with its agent branch selected.
+func newjsonToolWorkTransportAgent(value *jsonAgentToolWorkTransport) jsonToolWorkTransport {
+	return jsonToolWorkTransport{kind: jsonToolWorkTransportKindAgent, Agent: value}
+}
+
+// AsAgent returns the agent branch when it is selected.
+func (u jsonToolWorkTransport) AsAgent() (_ *jsonAgentToolWorkTransport, ok bool) {
+	if u.kind != jsonToolWorkTransportKindAgent {
+		return
+	}
+	return u.Agent, true
+}
+
+// SetAgent selects the agent branch.
+func (u *jsonToolWorkTransport) SetAgent(value *jsonAgentToolWorkTransport) {
+	u.kind = jsonToolWorkTransportKindAgent
+	u.Agent = value
+}
+
+// newjsonToolWorkTransportMethod creates jsonToolWorkTransport with its method branch selected.
+func newjsonToolWorkTransportMethod(value *jsonMethodToolWorkTransport) jsonToolWorkTransport {
+	return jsonToolWorkTransport{kind: jsonToolWorkTransportKindMethod, Method: value}
+}
+
+// AsMethod returns the method branch when it is selected.
+func (u jsonToolWorkTransport) AsMethod() (_ *jsonMethodToolWorkTransport, ok bool) {
+	if u.kind != jsonToolWorkTransportKindMethod {
+		return
+	}
+	return u.Method, true
+}
+
+// SetMethod selects the method branch.
+func (u *jsonToolWorkTransport) SetMethod(value *jsonMethodToolWorkTransport) {
+	u.kind = jsonToolWorkTransportKindMethod
+	u.Method = value
+}
+
+// newjsonToolWorkTransportMcp creates jsonToolWorkTransport with its mcp branch selected.
+func newjsonToolWorkTransportMcp(value *jsonMCPToolWorkTransport) jsonToolWorkTransport {
+	return jsonToolWorkTransport{kind: jsonToolWorkTransportKindMcp, Mcp: value}
+}
+
+// AsMcp returns the mcp branch when it is selected.
+func (u jsonToolWorkTransport) AsMcp() (_ *jsonMCPToolWorkTransport, ok bool) {
+	if u.kind != jsonToolWorkTransportKindMcp {
+		return
+	}
+	return u.Mcp, true
+}
+
+// SetMcp selects the mcp branch.
+func (u *jsonToolWorkTransport) SetMcp(value *jsonMCPToolWorkTransport) {
+	u.kind = jsonToolWorkTransportKindMcp
+	u.Mcp = value
+}
+
+// newjsonToolWorkTransportOutsideDesign creates jsonToolWorkTransport with its outside_design branch selected.
+func newjsonToolWorkTransportOutsideDesign(value *jsonExternalToolWorkTransport) jsonToolWorkTransport {
+	return jsonToolWorkTransport{kind: jsonToolWorkTransportKindOutsideDesign, OutsideDesign: value}
+}
+
+// AsOutsideDesign returns the outside_design branch when it is selected.
+func (u jsonToolWorkTransport) AsOutsideDesign() (_ *jsonExternalToolWorkTransport, ok bool) {
+	if u.kind != jsonToolWorkTransportKindOutsideDesign {
+		return
+	}
+	return u.OutsideDesign, true
+}
+
+// SetOutsideDesign selects the outside_design branch.
+func (u *jsonToolWorkTransport) SetOutsideDesign(value *jsonExternalToolWorkTransport) {
+	u.kind = jsonToolWorkTransportKindOutsideDesign
+	u.OutsideDesign = value
+}
+
+// newjsonToolWorkTransportUnspecified creates jsonToolWorkTransport with its unspecified branch selected.
+func newjsonToolWorkTransportUnspecified(value *jsonUnspecifiedToolWorkTransport) jsonToolWorkTransport {
+	return jsonToolWorkTransport{kind: jsonToolWorkTransportKindUnspecified, Unspecified: value}
+}
+
+// AsUnspecified returns the unspecified branch when it is selected.
+func (u jsonToolWorkTransport) AsUnspecified() (_ *jsonUnspecifiedToolWorkTransport, ok bool) {
+	if u.kind != jsonToolWorkTransportKindUnspecified {
+		return
+	}
+	return u.Unspecified, true
+}
+
+// SetUnspecified selects the unspecified branch.
+func (u *jsonToolWorkTransport) SetUnspecified(value *jsonUnspecifiedToolWorkTransport) {
+	u.kind = jsonToolWorkTransportKindUnspecified
+	u.Unspecified = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonToolWorkTransport) Validate() error {
+	switch u.kind {
+	case jsonToolWorkTransportKindAgent:
+		if u.Agent == nil {
+			return goa.MissingFieldError("value", "jsonToolWorkTransport")
+		}
+		return nil
+	case jsonToolWorkTransportKindMethod:
+		if u.Method == nil {
+			return goa.MissingFieldError("value", "jsonToolWorkTransport")
+		}
+		return nil
+	case jsonToolWorkTransportKindMcp:
+		if u.Mcp == nil {
+			return goa.MissingFieldError("value", "jsonToolWorkTransport")
+		}
+		return nil
+	case jsonToolWorkTransportKindOutsideDesign:
+		if u.OutsideDesign == nil {
+			return goa.MissingFieldError("value", "jsonToolWorkTransport")
+		}
+		return nil
+	case jsonToolWorkTransportKindUnspecified:
+		if u.Unspecified == nil {
+			return goa.MissingFieldError("value", "jsonToolWorkTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "jsonToolWorkTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonToolWorkTransportKindAgent), string(jsonToolWorkTransportKindMethod), string(jsonToolWorkTransportKindMcp), string(jsonToolWorkTransportKindOutsideDesign), string(jsonToolWorkTransportKindUnspecified)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonToolWorkTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonToolWorkTransportKindAgent:
+		value = u.Agent
+	case jsonToolWorkTransportKindMethod:
+		value = u.Method
+	case jsonToolWorkTransportKindMcp:
+		value = u.Mcp
+	case jsonToolWorkTransportKindOutsideDesign:
+		value = u.OutsideDesign
+	case jsonToolWorkTransportKindUnspecified:
+		value = u.Unspecified
+	default:
+		return nil, fmt.Errorf("unexpected jsonToolWorkTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonToolWorkTransport) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&raw); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("decode jsonToolWorkTransport JSON: multiple JSON values")
+		}
+		return err
+	}
+	if raw.Type == "" {
+		return goa.MissingFieldError("type", "jsonToolWorkTransport")
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "jsonToolWorkTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(jsonToolWorkTransportKindAgent):
+		var value *jsonAgentToolWorkTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonToolWorkTransportKindAgent
+		u.Agent = value
+	case string(jsonToolWorkTransportKindMethod):
+		var value *jsonMethodToolWorkTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonToolWorkTransportKindMethod
+		u.Method = value
+	case string(jsonToolWorkTransportKindMcp):
+		var value *jsonMCPToolWorkTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonToolWorkTransportKindMcp
+		u.Mcp = value
+	case string(jsonToolWorkTransportKindOutsideDesign):
+		var value *jsonExternalToolWorkTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonToolWorkTransportKindOutsideDesign
+		u.OutsideDesign = value
+	case string(jsonToolWorkTransportKindUnspecified):
+		var value *jsonUnspecifiedToolWorkTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonToolWorkTransportKindUnspecified
+		u.Unspecified = value
+	default:
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonToolWorkTransportKindAgent), string(jsonToolWorkTransportKindMethod), string(jsonToolWorkTransportKindMcp), string(jsonToolWorkTransportKindOutsideDesign), string(jsonToolWorkTransportKindUnspecified)})
 	}
 	return u.Validate()
 }
@@ -76582,6 +77451,92 @@ func DecodeAgentReport(data []byte) (out *AgentReport, err error) {
 			u := out.Subject
 			u.SetBuild((*AgentBuildReportSubject)(obj))
 			out.Subject = u
+		}
+	}
+	return out, nil
+}
+
+// EncodeAgentToolWork turns a service value into JSON using the field names in the Goa design.
+func EncodeAgentToolWork(in *AgentToolWork) ([]byte, error) {
+	if err := checkAgentToolWorkValue(in); err != nil {
+		return nil, fmt.Errorf("encode AgentToolWork JSON: %w", err)
+	}
+	if err := validateAgentToolWorkOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate AgentToolWork value: %w", err)
+	}
+	var body *jsonAgentToolWorkTransport
+	{
+		body = &jsonAgentToolWorkTransport{
+			AgentID: &in.AgentID,
+			Name:    &in.Name,
+		}
+	}
+	if err := validatejsonAgentToolWorkTransport(body); err != nil {
+		return nil, fmt.Errorf("validate AgentToolWork JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode AgentToolWork JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateAgentToolWorkValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateAgentToolWorkValue(in *AgentToolWork) error {
+	if err := checkAgentToolWorkValue(in); err != nil {
+		return fmt.Errorf("validate AgentToolWork value: %w", err)
+	}
+	if err := validateAgentToolWorkOriginal(in); err != nil {
+		return fmt.Errorf("validate AgentToolWork value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "AgentToolWork")
+	}
+
+	var body *jsonAgentToolWorkTransport
+	{
+		body = &jsonAgentToolWorkTransport{
+			AgentID: &in.AgentID,
+			Name:    &in.Name,
+		}
+	}
+	if err := validatejsonAgentToolWorkTransport(body); err != nil {
+		return fmt.Errorf("validate AgentToolWork value: %w", err)
+	}
+	return nil
+}
+
+// DecodeAgentToolWork checks JSON field names from the Goa design and returns a service value.
+func DecodeAgentToolWork(data []byte) (out *AgentToolWork, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode AgentToolWork JSON: %w", err)
+	}
+	if err := validateAgentToolWorkJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode AgentToolWork JSON: %w", err)
+	}
+	var body *jsonAgentToolWorkTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode AgentToolWork JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode AgentToolWork JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode AgentToolWork JSON after first value: %w", err)
+	}
+	if err := validatejsonAgentToolWorkTransport(body); err != nil {
+		return out, fmt.Errorf("validate AgentToolWork JSON: %w", err)
+	}
+	{
+		out = &AgentToolWork{
+			AgentID: *body.AgentID,
+			Name:    *body.Name,
 		}
 	}
 	return out, nil
@@ -87133,7 +88088,7 @@ func DecodeC4Container(data []byte) (out *C4Container, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode C4Container JSON: %w", err)
 	}
-	if err := validateArchitecturePreviewResultJSONValue5("", root, ""); err != nil {
+	if err := validateArchitecturePreviewResultJSONValue10("", root, ""); err != nil {
 		return out, fmt.Errorf("decode C4Container JSON: %w", err)
 	}
 	var body *jsonC4ContainerTransport
@@ -87217,7 +88172,7 @@ func DecodeC4Edge(data []byte) (out *C4Edge, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode C4Edge JSON: %w", err)
 	}
-	if err := validateArchitecturePreviewResultJSONValue7("", root, ""); err != nil {
+	if err := validateArchitecturePreviewResultJSONValue12("", root, ""); err != nil {
 		return out, fmt.Errorf("decode C4Edge JSON: %w", err)
 	}
 	var body *jsonC4EdgeTransport
@@ -100115,6 +101070,89 @@ func DecodeExistingService(data []byte) (out *ExistingService, err error) {
 	return out, nil
 }
 
+// EncodeExternalToolWork turns a service value into JSON using the field names in the Goa design.
+func EncodeExternalToolWork(in *ExternalToolWork) ([]byte, error) {
+	if err := checkExternalToolWorkValue(in); err != nil {
+		return nil, fmt.Errorf("encode ExternalToolWork JSON: %w", err)
+	}
+	if err := validateExternalToolWorkOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate ExternalToolWork value: %w", err)
+	}
+	var body *jsonExternalToolWorkTransport
+	{
+		body = &jsonExternalToolWorkTransport{
+			Provider: in.Provider,
+		}
+	}
+	if err := validatejsonExternalToolWorkTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ExternalToolWork JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ExternalToolWork JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateExternalToolWorkValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateExternalToolWorkValue(in *ExternalToolWork) error {
+	if err := checkExternalToolWorkValue(in); err != nil {
+		return fmt.Errorf("validate ExternalToolWork value: %w", err)
+	}
+	if err := validateExternalToolWorkOriginal(in); err != nil {
+		return fmt.Errorf("validate ExternalToolWork value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ExternalToolWork")
+	}
+
+	var body *jsonExternalToolWorkTransport
+	{
+		body = &jsonExternalToolWorkTransport{
+			Provider: in.Provider,
+		}
+	}
+	if err := validatejsonExternalToolWorkTransport(body); err != nil {
+		return fmt.Errorf("validate ExternalToolWork value: %w", err)
+	}
+	return nil
+}
+
+// DecodeExternalToolWork checks JSON field names from the Goa design and returns a service value.
+func DecodeExternalToolWork(data []byte) (out *ExternalToolWork, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ExternalToolWork JSON: %w", err)
+	}
+	if err := validateArchitecturePreviewResultJSONValue7("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ExternalToolWork JSON: %w", err)
+	}
+	var body *jsonExternalToolWorkTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ExternalToolWork JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ExternalToolWork JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ExternalToolWork JSON after first value: %w", err)
+	}
+	if err := validatejsonExternalToolWorkTransport(body); err != nil {
+		return out, fmt.Errorf("validate ExternalToolWork JSON: %w", err)
+	}
+	{
+		out = &ExternalToolWork{
+			Provider: body.Provider,
+		}
+	}
+	return out, nil
+}
+
 // EncodeFailedBaseline turns a service value into JSON using the field names in the Goa design.
 func EncodeFailedBaseline(in *FailedBaseline) ([]byte, error) {
 	if err := checkFailedBaselineValue(in); err != nil {
@@ -105151,6 +106189,89 @@ func DecodeLocalDependencyLaunch(data []byte) (out *LocalDependencyLaunch, err e
 	return out, nil
 }
 
+// EncodeMCPToolWork turns a service value into JSON using the field names in the Goa design.
+func EncodeMCPToolWork(in *MCPToolWork) ([]byte, error) {
+	if err := checkMCPToolWorkValue(in); err != nil {
+		return nil, fmt.Errorf("encode MCPToolWork JSON: %w", err)
+	}
+	if err := validateMCPToolWorkOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate MCPToolWork value: %w", err)
+	}
+	var body *jsonMCPToolWorkTransport
+	{
+		body = &jsonMCPToolWorkTransport{
+			ServiceKey: &in.ServiceKey,
+		}
+	}
+	if err := validatejsonMCPToolWorkTransport(body); err != nil {
+		return nil, fmt.Errorf("validate MCPToolWork JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode MCPToolWork JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateMCPToolWorkValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateMCPToolWorkValue(in *MCPToolWork) error {
+	if err := checkMCPToolWorkValue(in); err != nil {
+		return fmt.Errorf("validate MCPToolWork value: %w", err)
+	}
+	if err := validateMCPToolWorkOriginal(in); err != nil {
+		return fmt.Errorf("validate MCPToolWork value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "MCPToolWork")
+	}
+
+	var body *jsonMCPToolWorkTransport
+	{
+		body = &jsonMCPToolWorkTransport{
+			ServiceKey: &in.ServiceKey,
+		}
+	}
+	if err := validatejsonMCPToolWorkTransport(body); err != nil {
+		return fmt.Errorf("validate MCPToolWork value: %w", err)
+	}
+	return nil
+}
+
+// DecodeMCPToolWork checks JSON field names from the Goa design and returns a service value.
+func DecodeMCPToolWork(data []byte) (out *MCPToolWork, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode MCPToolWork JSON: %w", err)
+	}
+	if err := validateArchitecturePreviewResultJSONValue6("", root, ""); err != nil {
+		return out, fmt.Errorf("decode MCPToolWork JSON: %w", err)
+	}
+	var body *jsonMCPToolWorkTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode MCPToolWork JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode MCPToolWork JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode MCPToolWork JSON after first value: %w", err)
+	}
+	if err := validatejsonMCPToolWorkTransport(body); err != nil {
+		return out, fmt.Errorf("validate MCPToolWork JSON: %w", err)
+	}
+	{
+		out = &MCPToolWork{
+			ServiceKey: *body.ServiceKey,
+		}
+	}
+	return out, nil
+}
+
 // EncodeManagedAgentLaunch turns a service value into JSON using the field names in the Goa design.
 func EncodeManagedAgentLaunch(in *ManagedAgentLaunch) ([]byte, error) {
 	if err := checkManagedAgentLaunchValue(in); err != nil {
@@ -106016,6 +107137,92 @@ func DecodeMergedChange(data []byte) (out *MergedChange, err error) {
 		}
 		if body.Landing != nil {
 			out.Landing = decodeBranchCommitTransportToBranchCommit(body.Landing)
+		}
+	}
+	return out, nil
+}
+
+// EncodeMethodToolWork turns a service value into JSON using the field names in the Goa design.
+func EncodeMethodToolWork(in *MethodToolWork) ([]byte, error) {
+	if err := checkMethodToolWorkValue(in); err != nil {
+		return nil, fmt.Errorf("encode MethodToolWork JSON: %w", err)
+	}
+	if err := validateMethodToolWorkOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate MethodToolWork value: %w", err)
+	}
+	var body *jsonMethodToolWorkTransport
+	{
+		body = &jsonMethodToolWorkTransport{
+			ServiceKey: &in.ServiceKey,
+			Method:     &in.Method,
+		}
+	}
+	if err := validatejsonMethodToolWorkTransport(body); err != nil {
+		return nil, fmt.Errorf("validate MethodToolWork JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode MethodToolWork JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateMethodToolWorkValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateMethodToolWorkValue(in *MethodToolWork) error {
+	if err := checkMethodToolWorkValue(in); err != nil {
+		return fmt.Errorf("validate MethodToolWork value: %w", err)
+	}
+	if err := validateMethodToolWorkOriginal(in); err != nil {
+		return fmt.Errorf("validate MethodToolWork value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "MethodToolWork")
+	}
+
+	var body *jsonMethodToolWorkTransport
+	{
+		body = &jsonMethodToolWorkTransport{
+			ServiceKey: &in.ServiceKey,
+			Method:     &in.Method,
+		}
+	}
+	if err := validatejsonMethodToolWorkTransport(body); err != nil {
+		return fmt.Errorf("validate MethodToolWork value: %w", err)
+	}
+	return nil
+}
+
+// DecodeMethodToolWork checks JSON field names from the Goa design and returns a service value.
+func DecodeMethodToolWork(data []byte) (out *MethodToolWork, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode MethodToolWork JSON: %w", err)
+	}
+	if err := validateArchitecturePreviewResultJSONValue5("", root, ""); err != nil {
+		return out, fmt.Errorf("decode MethodToolWork JSON: %w", err)
+	}
+	var body *jsonMethodToolWorkTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode MethodToolWork JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode MethodToolWork JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode MethodToolWork JSON after first value: %w", err)
+	}
+	if err := validatejsonMethodToolWorkTransport(body); err != nil {
+		return out, fmt.Errorf("validate MethodToolWork JSON: %w", err)
+	}
+	{
+		out = &MethodToolWork{
+			ServiceKey: *body.ServiceKey,
+			Method:     *body.Method,
 		}
 	}
 	return out, nil
@@ -131761,7 +132968,7 @@ func DecodeStudioFlowBranch(data []byte) (out *StudioFlowBranch, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode StudioFlowBranch JSON: %w", err)
 	}
-	if err := validateStudioFlowJSONValue12("", root, ""); err != nil {
+	if err := validateStudioFlowJSONValue13("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StudioFlowBranch JSON: %w", err)
 	}
 	var body *jsonStudioFlowBranchTransport
@@ -131805,6 +133012,7 @@ func EncodeStudioFlowCall(in *StudioFlowCall) ([]byte, error) {
 		body = &jsonStudioFlowCallTransport{
 			ServiceKey: &in.ServiceKey,
 			Operation:  &in.Operation,
+			McpTool:    in.McpTool,
 		}
 	}
 	if err := validatejsonStudioFlowCallTransport(body); err != nil {
@@ -131837,6 +133045,7 @@ func ValidateStudioFlowCallValue(in *StudioFlowCall) error {
 		body = &jsonStudioFlowCallTransport{
 			ServiceKey: &in.ServiceKey,
 			Operation:  &in.Operation,
+			McpTool:    in.McpTool,
 		}
 	}
 	if err := validatejsonStudioFlowCallTransport(body); err != nil {
@@ -131873,6 +133082,7 @@ func DecodeStudioFlowCall(data []byte) (out *StudioFlowCall, err error) {
 		out = &StudioFlowCall{
 			ServiceKey: *body.ServiceKey,
 			Operation:  *body.Operation,
+			McpTool:    body.McpTool,
 		}
 	}
 	return out, nil
@@ -131959,7 +133169,7 @@ func DecodeStudioFlowExample(data []byte) (out *StudioFlowExample, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode StudioFlowExample JSON: %w", err)
 	}
-	if err := validateStudioFlowJSONValue16("", root, ""); err != nil {
+	if err := validateStudioFlowJSONValue17("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StudioFlowExample JSON: %w", err)
 	}
 	var body *jsonStudioFlowExampleTransport
@@ -132104,6 +133314,7 @@ func EncodeStudioFlowStep(in *StudioFlowStep) ([]byte, error) {
 			Sees:                 in.Sees,
 			When:                 in.When,
 			ByAgent:              in.ByAgent,
+			AgentID:              in.AgentID,
 			RequiresConfirmation: &in.RequiresConfirmation,
 			IsOutcome:            &in.IsOutcome,
 			BranchLabel:          in.BranchLabel,
@@ -132115,6 +133326,10 @@ func EncodeStudioFlowStep(in *StudioFlowStep) ([]byte, error) {
 		body.After = make([]string, len(in.After))
 		for i, val := range in.After {
 			body.After[i] = val
+		}
+		body.UsesTools = make([]string, len(in.UsesTools))
+		for i, val := range in.UsesTools {
+			body.UsesTools[i] = val
 		}
 		body.Calls = make([]*jsonStudioFlowCallTransport, len(in.Calls))
 		for i, val := range in.Calls {
@@ -132187,6 +133402,7 @@ func ValidateStudioFlowStepValue(in *StudioFlowStep) error {
 			Sees:                 in.Sees,
 			When:                 in.When,
 			ByAgent:              in.ByAgent,
+			AgentID:              in.AgentID,
 			RequiresConfirmation: &in.RequiresConfirmation,
 			IsOutcome:            &in.IsOutcome,
 			BranchLabel:          in.BranchLabel,
@@ -132198,6 +133414,10 @@ func ValidateStudioFlowStepValue(in *StudioFlowStep) error {
 		body.After = make([]string, len(in.After))
 		for i, val := range in.After {
 			body.After[i] = val
+		}
+		body.UsesTools = make([]string, len(in.UsesTools))
+		for i, val := range in.UsesTools {
+			body.UsesTools[i] = val
 		}
 		body.Calls = make([]*jsonStudioFlowCallTransport, len(in.Calls))
 		for i, val := range in.Calls {
@@ -132244,7 +133464,7 @@ func DecodeStudioFlowStep(data []byte) (out *StudioFlowStep, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode StudioFlowStep JSON: %w", err)
 	}
-	if err := validateStudioFlowJSONValue19("", root, ""); err != nil {
+	if err := validateStudioFlowJSONValue20("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StudioFlowStep JSON: %w", err)
 	}
 	var body *jsonStudioFlowStepTransport
@@ -132274,6 +133494,7 @@ func DecodeStudioFlowStep(data []byte) (out *StudioFlowStep, err error) {
 			Sees:                 body.Sees,
 			When:                 body.When,
 			ByAgent:              body.ByAgent,
+			AgentID:              body.AgentID,
 			RequiresConfirmation: *body.RequiresConfirmation,
 			IsOutcome:            *body.IsOutcome,
 			BranchLabel:          body.BranchLabel,
@@ -132285,6 +133506,10 @@ func DecodeStudioFlowStep(data []byte) (out *StudioFlowStep, err error) {
 		out.After = make([]string, len(body.After))
 		for i, val := range body.After {
 			out.After[i] = val
+		}
+		out.UsesTools = make([]string, len(body.UsesTools))
+		for i, val := range body.UsesTools {
+			out.UsesTools[i] = val
 		}
 		out.Calls = make([]*StudioFlowCall, len(body.Calls))
 		for i, val := range body.Calls {
@@ -134117,6 +135342,14 @@ func EncodeStudioSnapshot(in *StudioSnapshot) ([]byte, error) {
 			}
 			body.ServiceContracts[i] = encodeStudioServiceContractToStudioServiceContractTransport(val)
 		}
+		body.ToolUsage = make([]*jsonStudioToolUsageTransport, len(in.ToolUsage))
+		for i, val := range in.ToolUsage {
+			if val == nil {
+				body.ToolUsage[i] = nil
+				continue
+			}
+			body.ToolUsage[i] = encodeStudioToolUsageToStudioToolUsageTransport(val)
+		}
 		body.NewServiceCode = make([]*jsonServicePlacementTransport, len(in.NewServiceCode))
 		for i, val := range in.NewServiceCode {
 			if val == nil {
@@ -134392,6 +135625,14 @@ func ValidateStudioSnapshotValue(in *StudioSnapshot) error {
 			}
 			body.ServiceContracts[i] = encodeStudioServiceContractToStudioServiceContractTransport(val)
 		}
+		body.ToolUsage = make([]*jsonStudioToolUsageTransport, len(in.ToolUsage))
+		for i, val := range in.ToolUsage {
+			if val == nil {
+				body.ToolUsage[i] = nil
+				continue
+			}
+			body.ToolUsage[i] = encodeStudioToolUsageToStudioToolUsageTransport(val)
+		}
 		body.NewServiceCode = make([]*jsonServicePlacementTransport, len(in.NewServiceCode))
 		for i, val := range in.NewServiceCode {
 			if val == nil {
@@ -134666,6 +135907,14 @@ func DecodeStudioSnapshot(data []byte) (out *StudioSnapshot, err error) {
 				continue
 			}
 			out.ServiceContracts[i] = decodeStudioServiceContractTransportToStudioServiceContract(val)
+		}
+		out.ToolUsage = make([]*StudioToolUsage, len(body.ToolUsage))
+		for i, val := range body.ToolUsage {
+			if val == nil {
+				out.ToolUsage[i] = nil
+				continue
+			}
+			out.ToolUsage[i] = decodeStudioToolUsageTransportToStudioToolUsage(val)
 		}
 		out.NewServiceCode = make([]*ServicePlacement, len(body.NewServiceCode))
 		for i, val := range body.NewServiceCode {
@@ -135154,6 +136403,153 @@ func DecodeStudioSourceSelection(data []byte) (out *StudioSourceSelection, err e
 			u := out.Target
 			u.SetHeadCommit((StudioSourceTargetBranchHeadCommit)(obj))
 			out.Target = u
+		}
+	}
+	return out, nil
+}
+
+// EncodeStudioToolUsage turns a service value into JSON using the field names in the Goa design.
+func EncodeStudioToolUsage(in *StudioToolUsage) ([]byte, error) {
+	if err := checkStudioToolUsageValue(in); err != nil {
+		return nil, fmt.Errorf("encode StudioToolUsage JSON: %w", err)
+	}
+	if err := validateStudioToolUsageOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate StudioToolUsage value: %w", err)
+	}
+	var body *jsonStudioToolUsageTransport
+	{
+		body = &jsonStudioToolUsageTransport{
+			ServiceKey: &in.ServiceKey,
+		}
+		var toolValue jsonStudioToolReferenceTransport
+		switch string(in.Tool.Kind()) {
+		case "agent":
+			actual, _ := in.Tool.AsAgent()
+			obj := jsonStudioToolReferenceBranchAgentTransport(actual)
+
+			u := toolValue
+			u.SetAgent((jsonStudioToolReferenceBranchAgentTransport)(obj))
+			toolValue = u
+		case "mcp":
+			actual, _ := in.Tool.AsMcp()
+			obj := jsonStudioToolReferenceBranchMcpTransport(actual)
+
+			u := toolValue
+			u.SetMcp((jsonStudioToolReferenceBranchMcpTransport)(obj))
+			toolValue = u
+		}
+		body.Tool = &toolValue
+		body.FlowKeys = make([]string, len(in.FlowKeys))
+		for i, val := range in.FlowKeys {
+			body.FlowKeys[i] = val
+		}
+	}
+	if err := validatejsonStudioToolUsageTransport(body); err != nil {
+		return nil, fmt.Errorf("validate StudioToolUsage JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode StudioToolUsage JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateStudioToolUsageValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateStudioToolUsageValue(in *StudioToolUsage) error {
+	if err := checkStudioToolUsageValue(in); err != nil {
+		return fmt.Errorf("validate StudioToolUsage value: %w", err)
+	}
+	if err := validateStudioToolUsageOriginal(in); err != nil {
+		return fmt.Errorf("validate StudioToolUsage value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "StudioToolUsage")
+	}
+
+	var body *jsonStudioToolUsageTransport
+	{
+		body = &jsonStudioToolUsageTransport{
+			ServiceKey: &in.ServiceKey,
+		}
+		var toolValue jsonStudioToolReferenceTransport
+		switch string(in.Tool.Kind()) {
+		case "agent":
+			actual, _ := in.Tool.AsAgent()
+			obj := jsonStudioToolReferenceBranchAgentTransport(actual)
+
+			u := toolValue
+			u.SetAgent((jsonStudioToolReferenceBranchAgentTransport)(obj))
+			toolValue = u
+		case "mcp":
+			actual, _ := in.Tool.AsMcp()
+			obj := jsonStudioToolReferenceBranchMcpTransport(actual)
+
+			u := toolValue
+			u.SetMcp((jsonStudioToolReferenceBranchMcpTransport)(obj))
+			toolValue = u
+		}
+		body.Tool = &toolValue
+		body.FlowKeys = make([]string, len(in.FlowKeys))
+		for i, val := range in.FlowKeys {
+			body.FlowKeys[i] = val
+		}
+	}
+	if err := validatejsonStudioToolUsageTransport(body); err != nil {
+		return fmt.Errorf("validate StudioToolUsage value: %w", err)
+	}
+	return nil
+}
+
+// DecodeStudioToolUsage checks JSON field names from the Goa design and returns a service value.
+func DecodeStudioToolUsage(data []byte) (out *StudioToolUsage, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode StudioToolUsage JSON: %w", err)
+	}
+	if err := validateStudioSnapshotJSONValue20("", root, ""); err != nil {
+		return out, fmt.Errorf("decode StudioToolUsage JSON: %w", err)
+	}
+	var body *jsonStudioToolUsageTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode StudioToolUsage JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode StudioToolUsage JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode StudioToolUsage JSON after first value: %w", err)
+	}
+	if err := validatejsonStudioToolUsageTransport(body); err != nil {
+		return out, fmt.Errorf("validate StudioToolUsage JSON: %w", err)
+	}
+	{
+		out = &StudioToolUsage{
+			ServiceKey: *body.ServiceKey,
+		}
+		switch string(body.Tool.Kind()) {
+		case "agent":
+			actual, _ := body.Tool.AsAgent()
+			obj := StudioToolReferenceBranchAgent(actual)
+
+			u := out.Tool
+			u.SetAgent((StudioToolReferenceBranchAgent)(obj))
+			out.Tool = u
+		case "mcp":
+			actual, _ := body.Tool.AsMcp()
+			obj := StudioToolReferenceBranchMcp(actual)
+
+			u := out.Tool
+			u.SetMcp((StudioToolReferenceBranchMcp)(obj))
+			out.Tool = u
+		}
+		out.FlowKeys = make([]string, len(body.FlowKeys))
+		for i, val := range body.FlowKeys {
+			out.FlowKeys[i] = val
 		}
 	}
 	return out, nil
@@ -141876,6 +143272,55 @@ func EncodeToolContract(in *ToolContract) ([]byte, error) {
 		for i, val := range in.InjectedFields {
 			body.InjectedFields[i] = val
 		}
+		var workValue jsonToolWorkTransport
+		switch string(in.Work.Kind()) {
+		case "agent":
+			actual, _ := in.Work.AsAgent()
+			var obj *jsonAgentToolWorkTransport
+			if actual != nil {
+				obj = encodeAgentToolWorkToAgentToolWorkTransport(actual)
+			}
+			u := workValue
+			u.SetAgent((*jsonAgentToolWorkTransport)(obj))
+			workValue = u
+		case "method":
+			actual, _ := in.Work.AsMethod()
+			var obj *jsonMethodToolWorkTransport
+			if actual != nil {
+				obj = encodeMethodToolWorkToMethodToolWorkTransport(actual)
+			}
+			u := workValue
+			u.SetMethod((*jsonMethodToolWorkTransport)(obj))
+			workValue = u
+		case "mcp":
+			actual, _ := in.Work.AsMcp()
+			var obj *jsonMCPToolWorkTransport
+			if actual != nil {
+				obj = encodeMCPToolWorkToMCPToolWorkTransport(actual)
+			}
+			u := workValue
+			u.SetMcp((*jsonMCPToolWorkTransport)(obj))
+			workValue = u
+		case "outside_design":
+			actual, _ := in.Work.AsOutsideDesign()
+			var obj *jsonExternalToolWorkTransport
+			if actual != nil {
+				obj = encodeExternalToolWorkToExternalToolWorkTransport(actual)
+			}
+			u := workValue
+			u.SetOutsideDesign((*jsonExternalToolWorkTransport)(obj))
+			workValue = u
+		case "unspecified":
+			actual, _ := in.Work.AsUnspecified()
+			var obj *jsonUnspecifiedToolWorkTransport
+			if actual != nil {
+				obj = encodeUnspecifiedToolWorkToUnspecifiedToolWorkTransport(actual)
+			}
+			u := workValue
+			u.SetUnspecified((*jsonUnspecifiedToolWorkTransport)(obj))
+			workValue = u
+		}
+		body.Work = &workValue
 	}
 	if err := validatejsonToolContractTransport(body); err != nil {
 		return nil, fmt.Errorf("validate ToolContract JSON: %w", err)
@@ -141923,6 +143368,55 @@ func ValidateToolContractValue(in *ToolContract) error {
 		for i, val := range in.InjectedFields {
 			body.InjectedFields[i] = val
 		}
+		var workValue jsonToolWorkTransport
+		switch string(in.Work.Kind()) {
+		case "agent":
+			actual, _ := in.Work.AsAgent()
+			var obj *jsonAgentToolWorkTransport
+			if actual != nil {
+				obj = encodeAgentToolWorkToAgentToolWorkTransport(actual)
+			}
+			u := workValue
+			u.SetAgent((*jsonAgentToolWorkTransport)(obj))
+			workValue = u
+		case "method":
+			actual, _ := in.Work.AsMethod()
+			var obj *jsonMethodToolWorkTransport
+			if actual != nil {
+				obj = encodeMethodToolWorkToMethodToolWorkTransport(actual)
+			}
+			u := workValue
+			u.SetMethod((*jsonMethodToolWorkTransport)(obj))
+			workValue = u
+		case "mcp":
+			actual, _ := in.Work.AsMcp()
+			var obj *jsonMCPToolWorkTransport
+			if actual != nil {
+				obj = encodeMCPToolWorkToMCPToolWorkTransport(actual)
+			}
+			u := workValue
+			u.SetMcp((*jsonMCPToolWorkTransport)(obj))
+			workValue = u
+		case "outside_design":
+			actual, _ := in.Work.AsOutsideDesign()
+			var obj *jsonExternalToolWorkTransport
+			if actual != nil {
+				obj = encodeExternalToolWorkToExternalToolWorkTransport(actual)
+			}
+			u := workValue
+			u.SetOutsideDesign((*jsonExternalToolWorkTransport)(obj))
+			workValue = u
+		case "unspecified":
+			actual, _ := in.Work.AsUnspecified()
+			var obj *jsonUnspecifiedToolWorkTransport
+			if actual != nil {
+				obj = encodeUnspecifiedToolWorkToUnspecifiedToolWorkTransport(actual)
+			}
+			u := workValue
+			u.SetUnspecified((*jsonUnspecifiedToolWorkTransport)(obj))
+			workValue = u
+		}
+		body.Work = &workValue
 	}
 	if err := validatejsonToolContractTransport(body); err != nil {
 		return fmt.Errorf("validate ToolContract value: %w", err)
@@ -141936,7 +143430,7 @@ func DecodeToolContract(data []byte) (out *ToolContract, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode ToolContract JSON: %w", err)
 	}
-	if err := validateArchitecturePreviewResultJSONValue9("", root, ""); err != nil {
+	if err := validateArchitecturePreviewResultJSONValue14("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ToolContract JSON: %w", err)
 	}
 	var body *jsonToolContractTransport
@@ -141973,6 +143467,53 @@ func DecodeToolContract(data []byte) (out *ToolContract, err error) {
 		out.InjectedFields = make([]string, len(body.InjectedFields))
 		for i, val := range body.InjectedFields {
 			out.InjectedFields[i] = val
+		}
+		switch string(body.Work.Kind()) {
+		case "agent":
+			actual, _ := body.Work.AsAgent()
+			var obj *AgentToolWork
+			if actual != nil {
+				obj = decodeAgentToolWorkTransportToAgentToolWork(actual)
+			}
+			u := out.Work
+			u.SetAgent((*AgentToolWork)(obj))
+			out.Work = u
+		case "method":
+			actual, _ := body.Work.AsMethod()
+			var obj *MethodToolWork
+			if actual != nil {
+				obj = decodeMethodToolWorkTransportToMethodToolWork(actual)
+			}
+			u := out.Work
+			u.SetMethod((*MethodToolWork)(obj))
+			out.Work = u
+		case "mcp":
+			actual, _ := body.Work.AsMcp()
+			var obj *MCPToolWork
+			if actual != nil {
+				obj = decodeMCPToolWorkTransportToMCPToolWork(actual)
+			}
+			u := out.Work
+			u.SetMcp((*MCPToolWork)(obj))
+			out.Work = u
+		case "outside_design":
+			actual, _ := body.Work.AsOutsideDesign()
+			var obj *ExternalToolWork
+			if actual != nil {
+				obj = decodeExternalToolWorkTransportToExternalToolWork(actual)
+			}
+			u := out.Work
+			u.SetOutsideDesign((*ExternalToolWork)(obj))
+			out.Work = u
+		case "unspecified":
+			actual, _ := body.Work.AsUnspecified()
+			var obj *UnspecifiedToolWork
+			if actual != nil {
+				obj = decodeUnspecifiedToolWorkTransportToUnspecifiedToolWork(actual)
+			}
+			u := out.Work
+			u.SetUnspecified((*UnspecifiedToolWork)(obj))
+			out.Work = u
 		}
 	}
 	return out, nil
@@ -142049,7 +143590,7 @@ func DecodeToolInputBinding(data []byte) (out *ToolInputBinding, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode ToolInputBinding JSON: %w", err)
 	}
-	if err := validateArchitecturePreviewResultJSONValue11("", root, ""); err != nil {
+	if err := validateArchitecturePreviewResultJSONValue16("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ToolInputBinding JSON: %w", err)
 	}
 	var body *jsonToolInputBindingTransport
@@ -142397,7 +143938,7 @@ func DecodeTraceStepCue(data []byte) (out *TraceStepCue, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TraceStepCue JSON: %w", err)
 	}
-	if err := validateStudioSnapshotJSONValue22("", root, ""); err != nil {
+	if err := validateStudioSnapshotJSONValue27("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TraceStepCue JSON: %w", err)
 	}
 	var body *jsonTraceStepCueTransport
@@ -142513,7 +144054,7 @@ func DecodeTraceTick(data []byte) (out *TraceTick, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TraceTick JSON: %w", err)
 	}
-	if err := validateStudioSnapshotJSONValue20("", root, ""); err != nil {
+	if err := validateStudioSnapshotJSONValue25("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TraceTick JSON: %w", err)
 	}
 	var body *jsonTraceTickTransport
@@ -143776,6 +145317,77 @@ func DecodeUnsavedRepositoryCheck(data []byte) (out *UnsavedRepositoryCheck, err
 		out = &UnsavedRepositoryCheck{
 			Reason: RepositoryCheckSaveFailure(*body.Reason),
 		}
+	}
+	return out, nil
+}
+
+// EncodeUnspecifiedToolWork turns a service value into JSON using the field names in the Goa design.
+func EncodeUnspecifiedToolWork(in *UnspecifiedToolWork) ([]byte, error) {
+	if err := checkUnspecifiedToolWorkValue(in); err != nil {
+		return nil, fmt.Errorf("encode UnspecifiedToolWork JSON: %w", err)
+	}
+	var body *jsonUnspecifiedToolWorkTransport
+	{
+		body = &jsonUnspecifiedToolWorkTransport{}
+	}
+	if err := validatejsonUnspecifiedToolWorkTransport(body); err != nil {
+		return nil, fmt.Errorf("validate UnspecifiedToolWork JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode UnspecifiedToolWork JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateUnspecifiedToolWorkValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateUnspecifiedToolWorkValue(in *UnspecifiedToolWork) error {
+	if err := checkUnspecifiedToolWorkValue(in); err != nil {
+		return fmt.Errorf("validate UnspecifiedToolWork value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "UnspecifiedToolWork")
+	}
+
+	var body *jsonUnspecifiedToolWorkTransport
+	{
+		body = &jsonUnspecifiedToolWorkTransport{}
+	}
+	if err := validatejsonUnspecifiedToolWorkTransport(body); err != nil {
+		return fmt.Errorf("validate UnspecifiedToolWork value: %w", err)
+	}
+	return nil
+}
+
+// DecodeUnspecifiedToolWork checks JSON field names from the Goa design and returns a service value.
+func DecodeUnspecifiedToolWork(data []byte) (out *UnspecifiedToolWork, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode UnspecifiedToolWork JSON: %w", err)
+	}
+	if err := validateArchitecturePreviewResultJSONValue8("", root, ""); err != nil {
+		return out, fmt.Errorf("decode UnspecifiedToolWork JSON: %w", err)
+	}
+	var body *jsonUnspecifiedToolWorkTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode UnspecifiedToolWork JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode UnspecifiedToolWork JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode UnspecifiedToolWork JSON after first value: %w", err)
+	}
+	if err := validatejsonUnspecifiedToolWorkTransport(body); err != nil {
+		return out, fmt.Errorf("validate UnspecifiedToolWork JSON: %w", err)
+	}
+	{
+		out = &UnspecifiedToolWork{}
 	}
 	return out, nil
 }
@@ -152925,6 +154537,15 @@ func decodeAgentReportTransportToAgentReport(v *jsonAgentReportTransport) *Agent
 	return res
 }
 
+func decodeAgentToolWorkTransportToAgentToolWork(v *jsonAgentToolWorkTransport) *AgentToolWork {
+	res := &AgentToolWork{
+		AgentID: *v.AgentID,
+		Name:    *v.Name,
+	}
+
+	return res
+}
+
 func decodeAgentWrittenTestsTransportToAgentWrittenTests(v *jsonAgentWrittenTestsTransport) *AgentWrittenTests {
 	res := &AgentWrittenTests{
 		Commit: *v.Commit,
@@ -155963,6 +157584,14 @@ func decodeExistingServiceTransportToExistingService(v *jsonExistingServiceTrans
 	return res
 }
 
+func decodeExternalToolWorkTransportToExternalToolWork(v *jsonExternalToolWorkTransport) *ExternalToolWork {
+	res := &ExternalToolWork{
+		Provider: v.Provider,
+	}
+
+	return res
+}
+
 func decodeFailedBaselineTransportToFailedBaseline(v *jsonFailedBaselineTransport) *FailedBaseline {
 	res := &FailedBaseline{
 		OpID:         *v.OpID,
@@ -156385,6 +158014,14 @@ func decodeLocalDependencyLaunchTransportToLocalDependencyLaunch(v *jsonLocalDep
 	return res
 }
 
+func decodeMCPToolWorkTransportToMCPToolWork(v *jsonMCPToolWorkTransport) *MCPToolWork {
+	res := &MCPToolWork{
+		ServiceKey: *v.ServiceKey,
+	}
+
+	return res
+}
+
 func decodeManagedAgentLaunchTransportToManagedAgentLaunch(v *jsonManagedAgentLaunchTransport) *ManagedAgentLaunch {
 	res := &ManagedAgentLaunch{
 		Client:          *v.Client,
@@ -156436,6 +158073,15 @@ func decodeMergedChangeTransportToMergedChange(v *jsonMergedChangeTransport) *Me
 	}
 	if v.Landing != nil {
 		res.Landing = decodeBranchCommitTransportToBranchCommit(v.Landing)
+	}
+
+	return res
+}
+
+func decodeMethodToolWorkTransportToMethodToolWork(v *jsonMethodToolWorkTransport) *MethodToolWork {
+	res := &MethodToolWork{
+		ServiceKey: *v.ServiceKey,
+		Method:     *v.Method,
 	}
 
 	return res
@@ -159555,6 +161201,7 @@ func decodeStudioFlowCallTransportToStudioFlowCall(v *jsonStudioFlowCallTranspor
 	res := &StudioFlowCall{
 		ServiceKey: *v.ServiceKey,
 		Operation:  *v.Operation,
+		McpTool:    v.McpTool,
 	}
 
 	return res
@@ -159601,6 +161248,7 @@ func decodeStudioFlowStepTransportToStudioFlowStep(v *jsonStudioFlowStepTranspor
 		Sees:                 v.Sees,
 		When:                 v.When,
 		ByAgent:              v.ByAgent,
+		AgentID:              v.AgentID,
 		RequiresConfirmation: *v.RequiresConfirmation,
 		IsOutcome:            *v.IsOutcome,
 		BranchLabel:          v.BranchLabel,
@@ -159612,6 +161260,10 @@ func decodeStudioFlowStepTransportToStudioFlowStep(v *jsonStudioFlowStepTranspor
 	res.After = make([]string, len(v.After))
 	for i, val := range v.After {
 		res.After[i] = val
+	}
+	res.UsesTools = make([]string, len(v.UsesTools))
+	for i, val := range v.UsesTools {
+		res.UsesTools[i] = val
 	}
 	res.Calls = make([]*StudioFlowCall, len(v.Calls))
 	for i, val := range v.Calls {
@@ -160005,6 +161657,34 @@ func decodeStudioSourceRevisionTransportToStudioSourceRevision(v *jsonStudioSour
 	res := &StudioSourceRevision{
 		ChangeID:        *v.ChangeID,
 		RequestRevision: *v.RequestRevision,
+	}
+
+	return res
+}
+
+func decodeStudioToolUsageTransportToStudioToolUsage(v *jsonStudioToolUsageTransport) *StudioToolUsage {
+	res := &StudioToolUsage{
+		ServiceKey: *v.ServiceKey,
+	}
+	switch string(v.Tool.Kind()) {
+	case "agent":
+		actual, _ := v.Tool.AsAgent()
+		obj := StudioToolReferenceBranchAgent(actual)
+
+		u := res.Tool
+		u.SetAgent((StudioToolReferenceBranchAgent)(obj))
+		res.Tool = u
+	case "mcp":
+		actual, _ := v.Tool.AsMcp()
+		obj := StudioToolReferenceBranchMcp(actual)
+
+		u := res.Tool
+		u.SetMcp((StudioToolReferenceBranchMcp)(obj))
+		res.Tool = u
+	}
+	res.FlowKeys = make([]string, len(v.FlowKeys))
+	for i, val := range v.FlowKeys {
+		res.FlowKeys[i] = val
 	}
 
 	return res
@@ -160847,6 +162527,53 @@ func decodeToolContractTransportToToolContract(v *jsonToolContractTransport) *To
 	for i, val := range v.InjectedFields {
 		res.InjectedFields[i] = val
 	}
+	switch string(v.Work.Kind()) {
+	case "agent":
+		actual, _ := v.Work.AsAgent()
+		var obj *AgentToolWork
+		if actual != nil {
+			obj = decodeAgentToolWorkTransportToAgentToolWork(actual)
+		}
+		u := res.Work
+		u.SetAgent((*AgentToolWork)(obj))
+		res.Work = u
+	case "method":
+		actual, _ := v.Work.AsMethod()
+		var obj *MethodToolWork
+		if actual != nil {
+			obj = decodeMethodToolWorkTransportToMethodToolWork(actual)
+		}
+		u := res.Work
+		u.SetMethod((*MethodToolWork)(obj))
+		res.Work = u
+	case "mcp":
+		actual, _ := v.Work.AsMcp()
+		var obj *MCPToolWork
+		if actual != nil {
+			obj = decodeMCPToolWorkTransportToMCPToolWork(actual)
+		}
+		u := res.Work
+		u.SetMcp((*MCPToolWork)(obj))
+		res.Work = u
+	case "outside_design":
+		actual, _ := v.Work.AsOutsideDesign()
+		var obj *ExternalToolWork
+		if actual != nil {
+			obj = decodeExternalToolWorkTransportToExternalToolWork(actual)
+		}
+		u := res.Work
+		u.SetOutsideDesign((*ExternalToolWork)(obj))
+		res.Work = u
+	case "unspecified":
+		actual, _ := v.Work.AsUnspecified()
+		var obj *UnspecifiedToolWork
+		if actual != nil {
+			obj = decodeUnspecifiedToolWorkTransportToUnspecifiedToolWork(actual)
+		}
+		u := res.Work
+		u.SetUnspecified((*UnspecifiedToolWork)(obj))
+		res.Work = u
+	}
 
 	return res
 }
@@ -161036,6 +162763,12 @@ func decodeUnsavedRepositoryCheckTransportToUnsavedRepositoryCheck(v *jsonUnsave
 	res := &UnsavedRepositoryCheck{
 		Reason: RepositoryCheckSaveFailure(*v.Reason),
 	}
+
+	return res
+}
+
+func decodeUnspecifiedToolWorkTransportToUnspecifiedToolWork(v *jsonUnspecifiedToolWorkTransport) *UnspecifiedToolWork {
+	res := &UnspecifiedToolWork{}
 
 	return res
 }
@@ -162453,6 +164186,15 @@ func encodeAgentReportToAgentReportTransport2(v *AgentReport) *jsonAgentReportTr
 		subjectValue = u
 	}
 	res.Subject = &subjectValue
+
+	return res
+}
+
+func encodeAgentToolWorkToAgentToolWorkTransport(v *AgentToolWork) *jsonAgentToolWorkTransport {
+	res := &jsonAgentToolWorkTransport{
+		AgentID: &v.AgentID,
+		Name:    &v.Name,
+	}
 
 	return res
 }
@@ -166781,6 +168523,14 @@ func encodeExistingServiceToExistingServiceTransport(v *ExistingService) *jsonEx
 	return res
 }
 
+func encodeExternalToolWorkToExternalToolWorkTransport(v *ExternalToolWork) *jsonExternalToolWorkTransport {
+	res := &jsonExternalToolWorkTransport{
+		Provider: v.Provider,
+	}
+
+	return res
+}
+
 func encodeFailedBaselineToFailedBaselineTransport(v *FailedBaseline) *jsonFailedBaselineTransport {
 	res := &jsonFailedBaselineTransport{
 		OpID:    &v.OpID,
@@ -167631,6 +169381,14 @@ func encodeLocalDependencyLaunchToLocalDependencyLaunchTransport(v *LocalDepende
 	return res
 }
 
+func encodeMCPToolWorkToMCPToolWorkTransport(v *MCPToolWork) *jsonMCPToolWorkTransport {
+	res := &jsonMCPToolWorkTransport{
+		ServiceKey: &v.ServiceKey,
+	}
+
+	return res
+}
+
 func encodeManagedAgentLaunchToManagedAgentLaunchTransport(v *ManagedAgentLaunch) *jsonManagedAgentLaunchTransport {
 	res := &jsonManagedAgentLaunchTransport{
 		Client:          &v.Client,
@@ -167717,6 +169475,15 @@ func encodeMergedChangeToMergedChangeTransport3(v *MergedChange) *jsonMergedChan
 	res.TargetID = &targetID
 	if v.Landing != nil {
 		res.Landing = encodeBranchCommitToBranchCommitTransport(v.Landing)
+	}
+
+	return res
+}
+
+func encodeMethodToolWorkToMethodToolWorkTransport(v *MethodToolWork) *jsonMethodToolWorkTransport {
+	res := &jsonMethodToolWorkTransport{
+		ServiceKey: &v.ServiceKey,
+		Method:     &v.Method,
 	}
 
 	return res
@@ -172454,6 +174221,7 @@ func encodeStudioFlowCallToStudioFlowCallTransport(v *StudioFlowCall) *jsonStudi
 	res := &jsonStudioFlowCallTransport{
 		ServiceKey: &v.ServiceKey,
 		Operation:  &v.Operation,
+		McpTool:    v.McpTool,
 	}
 
 	return res
@@ -172500,6 +174268,7 @@ func encodeStudioFlowStepToStudioFlowStepTransport(v *StudioFlowStep) *jsonStudi
 		Sees:                 v.Sees,
 		When:                 v.When,
 		ByAgent:              v.ByAgent,
+		AgentID:              v.AgentID,
 		RequiresConfirmation: &v.RequiresConfirmation,
 		IsOutcome:            &v.IsOutcome,
 		BranchLabel:          v.BranchLabel,
@@ -172511,6 +174280,10 @@ func encodeStudioFlowStepToStudioFlowStepTransport(v *StudioFlowStep) *jsonStudi
 	res.After = make([]string, len(v.After))
 	for i, val := range v.After {
 		res.After[i] = val
+	}
+	res.UsesTools = make([]string, len(v.UsesTools))
+	for i, val := range v.UsesTools {
+		res.UsesTools[i] = val
 	}
 	res.Calls = make([]*jsonStudioFlowCallTransport, len(v.Calls))
 	for i, val := range v.Calls {
@@ -172915,6 +174688,36 @@ func encodeStudioSourceRevisionToStudioSourceRevisionTransport2(v *StudioSourceR
 	res := &jsonStudioSourceRevisionTransport{
 		ChangeID:        &v.ChangeID,
 		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeStudioToolUsageToStudioToolUsageTransport(v *StudioToolUsage) *jsonStudioToolUsageTransport {
+	res := &jsonStudioToolUsageTransport{
+		ServiceKey: &v.ServiceKey,
+	}
+	var toolValue jsonStudioToolReferenceTransport
+	switch string(v.Tool.Kind()) {
+	case "agent":
+		actual, _ := v.Tool.AsAgent()
+		obj := jsonStudioToolReferenceBranchAgentTransport(actual)
+
+		u := toolValue
+		u.SetAgent((jsonStudioToolReferenceBranchAgentTransport)(obj))
+		toolValue = u
+	case "mcp":
+		actual, _ := v.Tool.AsMcp()
+		obj := jsonStudioToolReferenceBranchMcpTransport(actual)
+
+		u := toolValue
+		u.SetMcp((jsonStudioToolReferenceBranchMcpTransport)(obj))
+		toolValue = u
+	}
+	res.Tool = &toolValue
+	res.FlowKeys = make([]string, len(v.FlowKeys))
+	for i, val := range v.FlowKeys {
+		res.FlowKeys[i] = val
 	}
 
 	return res
@@ -174055,6 +175858,55 @@ func encodeToolContractToToolContractTransport(v *ToolContract) *jsonToolContrac
 	for i, val := range v.InjectedFields {
 		res.InjectedFields[i] = val
 	}
+	var workValue jsonToolWorkTransport
+	switch string(v.Work.Kind()) {
+	case "agent":
+		actual, _ := v.Work.AsAgent()
+		var obj *jsonAgentToolWorkTransport
+		if actual != nil {
+			obj = encodeAgentToolWorkToAgentToolWorkTransport(actual)
+		}
+		u := workValue
+		u.SetAgent((*jsonAgentToolWorkTransport)(obj))
+		workValue = u
+	case "method":
+		actual, _ := v.Work.AsMethod()
+		var obj *jsonMethodToolWorkTransport
+		if actual != nil {
+			obj = encodeMethodToolWorkToMethodToolWorkTransport(actual)
+		}
+		u := workValue
+		u.SetMethod((*jsonMethodToolWorkTransport)(obj))
+		workValue = u
+	case "mcp":
+		actual, _ := v.Work.AsMcp()
+		var obj *jsonMCPToolWorkTransport
+		if actual != nil {
+			obj = encodeMCPToolWorkToMCPToolWorkTransport(actual)
+		}
+		u := workValue
+		u.SetMcp((*jsonMCPToolWorkTransport)(obj))
+		workValue = u
+	case "outside_design":
+		actual, _ := v.Work.AsOutsideDesign()
+		var obj *jsonExternalToolWorkTransport
+		if actual != nil {
+			obj = encodeExternalToolWorkToExternalToolWorkTransport(actual)
+		}
+		u := workValue
+		u.SetOutsideDesign((*jsonExternalToolWorkTransport)(obj))
+		workValue = u
+	case "unspecified":
+		actual, _ := v.Work.AsUnspecified()
+		var obj *jsonUnspecifiedToolWorkTransport
+		if actual != nil {
+			obj = encodeUnspecifiedToolWorkToUnspecifiedToolWorkTransport(actual)
+		}
+		u := workValue
+		u.SetUnspecified((*jsonUnspecifiedToolWorkTransport)(obj))
+		workValue = u
+	}
+	res.Work = &workValue
 
 	return res
 }
@@ -174249,6 +176101,12 @@ func encodeUnsavedRepositoryCheckToUnsavedRepositoryCheckTransport(v *UnsavedRep
 	res := &jsonUnsavedRepositoryCheckTransport{}
 	reason := jsonRepositoryCheckSaveFailureTransport(v.Reason)
 	res.Reason = &reason
+
+	return res
+}
+
+func encodeUnspecifiedToolWorkToUnspecifiedToolWorkTransport(v *UnspecifiedToolWork) *jsonUnspecifiedToolWorkTransport {
+	res := &jsonUnspecifiedToolWorkTransport{}
 
 	return res
 }
@@ -176377,6 +178235,50 @@ func validateAgentReportJSONValue5(path string, value any, description string) e
 		switch key {
 		default:
 			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateAgentToolWorkJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAgentToolWorkJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "agent_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact compiled identity of the agent that exported the tool.",
+			); err != nil {
+				return err
+			}
+		case "name":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Name of the exporting agent as declared in the design.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"agent_id",
+				"name",
+			})
 		}
 	}
 	return nil
@@ -182021,7 +183923,7 @@ func validateArchitecturePreviewResultJSONValue(path string, value any, descript
 				return err
 			}
 		case "containers":
-			if err := validateArchitecturePreviewResultJSONValue4(
+			if err := validateArchitecturePreviewResultJSONValue9(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Derived C4 containers.",
 			); err != nil {
@@ -182035,7 +183937,7 @@ func validateArchitecturePreviewResultJSONValue(path string, value any, descript
 				return err
 			}
 		case "edges":
-			if err := validateArchitecturePreviewResultJSONValue6(
+			if err := validateArchitecturePreviewResultJSONValue11(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Validated directed edges between declared containers.",
 			); err != nil {
@@ -182056,7 +183958,7 @@ func validateArchitecturePreviewResultJSONValue(path string, value any, descript
 				return err
 			}
 		case "tools":
-			if err := validateArchitecturePreviewResultJSONValue8(
+			if err := validateArchitecturePreviewResultJSONValue13(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Evaluated Goa-AI tool contracts.",
 			); err != nil {
@@ -182106,8 +184008,8 @@ func validateArchitecturePreviewResultJSONValue2(path string, value any, descrip
 	return nil
 }
 
-// validateArchitecturePreviewResultJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitecturePreviewResultJSONValue4(path string, value any, description string) error {
+// validateArchitecturePreviewResultJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitecturePreviewResultJSONValue9(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -182123,7 +184025,7 @@ func validateArchitecturePreviewResultJSONValue4(path string, value any, descrip
 		if item == nil {
 			continue
 		}
-		if err := validateArchitecturePreviewResultJSONValue5(
+		if err := validateArchitecturePreviewResultJSONValue10(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -182133,8 +184035,8 @@ func validateArchitecturePreviewResultJSONValue4(path string, value any, descrip
 	return nil
 }
 
-// validateArchitecturePreviewResultJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitecturePreviewResultJSONValue5(path string, value any, description string) error {
+// validateArchitecturePreviewResultJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitecturePreviewResultJSONValue10(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -182193,8 +184095,8 @@ func validateArchitecturePreviewResultJSONValue5(path string, value any, descrip
 	return nil
 }
 
-// validateArchitecturePreviewResultJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitecturePreviewResultJSONValue6(path string, value any, description string) error {
+// validateArchitecturePreviewResultJSONValue11 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitecturePreviewResultJSONValue11(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -182210,7 +184112,7 @@ func validateArchitecturePreviewResultJSONValue6(path string, value any, descrip
 		if item == nil {
 			continue
 		}
-		if err := validateArchitecturePreviewResultJSONValue7(
+		if err := validateArchitecturePreviewResultJSONValue12(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -182220,8 +184122,8 @@ func validateArchitecturePreviewResultJSONValue6(path string, value any, descrip
 	return nil
 }
 
-// validateArchitecturePreviewResultJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitecturePreviewResultJSONValue7(path string, value any, description string) error {
+// validateArchitecturePreviewResultJSONValue12 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitecturePreviewResultJSONValue12(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -182272,8 +184174,8 @@ func validateArchitecturePreviewResultJSONValue7(path string, value any, descrip
 	return nil
 }
 
-// validateArchitecturePreviewResultJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitecturePreviewResultJSONValue8(path string, value any, description string) error {
+// validateArchitecturePreviewResultJSONValue13 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitecturePreviewResultJSONValue13(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -182289,7 +184191,7 @@ func validateArchitecturePreviewResultJSONValue8(path string, value any, descrip
 		if item == nil {
 			continue
 		}
-		if err := validateArchitecturePreviewResultJSONValue9(
+		if err := validateArchitecturePreviewResultJSONValue14(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -182299,8 +184201,8 @@ func validateArchitecturePreviewResultJSONValue8(path string, value any, descrip
 	return nil
 }
 
-// validateArchitecturePreviewResultJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitecturePreviewResultJSONValue9(path string, value any, description string) error {
+// validateArchitecturePreviewResultJSONValue14 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitecturePreviewResultJSONValue14(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -182348,14 +184250,14 @@ func validateArchitecturePreviewResultJSONValue9(path string, value any, descrip
 				return err
 			}
 		case "injected_fields":
-			if err := validateArchitecturePreviewResultJSONValue10(
+			if err := validateArchitecturePreviewResultJSONValue15(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Compiler-listed runtime or provider fields omitted from the provider model input.",
 			); err != nil {
 				return err
 			}
 		case "input_binding":
-			if err := validateArchitecturePreviewResultJSONValue11(
+			if err := validateArchitecturePreviewResultJSONValue16(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Compiled consumer input choices, when binding is declared.",
 			); err != nil {
@@ -182403,6 +184305,13 @@ func validateArchitecturePreviewResultJSONValue9(path string, value any, descrip
 			); err != nil {
 				return err
 			}
+		case "work":
+			if err := validateArchitecturePreviewResultJSONValue4(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Where the compiled tool declaration sends its work. This describes the design, without inferring runtime behavior.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"args_schema",
@@ -182417,14 +184326,15 @@ func validateArchitecturePreviewResultJSONValue9(path string, value any, descrip
 				"return_schema",
 				"text_only_args_schema",
 				"toolset",
+				"work",
 			})
 		}
 	}
 	return nil
 }
 
-// validateArchitecturePreviewResultJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitecturePreviewResultJSONValue10(path string, value any, description string) error {
+// validateArchitecturePreviewResultJSONValue15 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitecturePreviewResultJSONValue15(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -182447,8 +184357,8 @@ func validateArchitecturePreviewResultJSONValue10(path string, value any, descri
 	return nil
 }
 
-// validateArchitecturePreviewResultJSONValue11 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateArchitecturePreviewResultJSONValue11(path string, value any, description string) error {
+// validateArchitecturePreviewResultJSONValue16 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitecturePreviewResultJSONValue16(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -182534,6 +184444,191 @@ func validateArchitecturePreviewResultJSONValue3(path string, value any, descrip
 			item, description,
 		); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// validateArchitecturePreviewResultJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitecturePreviewResultJSONValue4(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	discriminator, ok := typed["type"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return fmt.Errorf("%s: missing union value", field)
+	}
+	switch discriminator {
+	case "agent":
+		return validateAgentToolWorkJSONValue(generatedJSONChildPath(path, "value", false), branch, "A selected agent export handles the tool.")
+	case "method":
+		return validateArchitecturePreviewResultJSONValue5(generatedJSONChildPath(path, "value", false), branch, "The tool binds to a Goa service method.")
+	case "mcp":
+		return validateArchitecturePreviewResultJSONValue6(generatedJSONChildPath(path, "value", false), branch, "The tool calls an MCP server in this design.")
+	case "outside_design":
+		return validateArchitecturePreviewResultJSONValue7(generatedJSONChildPath(path, "value", false), branch, "An external MCP server or registry handles the tool.")
+	case "unspecified":
+		return validateArchitecturePreviewResultJSONValue8(generatedJSONChildPath(path, "value", false), branch, "The design does not name who handles the tool.")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateArchitecturePreviewResultJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitecturePreviewResultJSONValue5(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "method":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Name of the bound Goa method.",
+			); err != nil {
+				return err
+			}
+		case "service_key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Goa service that declares the bound method.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"method",
+				"service_key",
+			})
+		}
+	}
+	return nil
+}
+
+// validateArchitecturePreviewResultJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitecturePreviewResultJSONValue6(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "service_key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Goa service offering the action over MCP.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"service_key",
+			})
+		}
+	}
+	return nil
+}
+
+// validateArchitecturePreviewResultJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitecturePreviewResultJSONValue7(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "provider":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Name of the external server or registry when declared.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"provider",
+			})
+		}
+	}
+	return nil
+}
+
+// validateArchitecturePreviewResultJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitecturePreviewResultJSONValue8(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
 		}
 	}
 	return nil
@@ -213800,7 +215895,7 @@ func validateStudioFlowJSONValue(path string, value any, description string) err
 				return err
 			}
 		case "decisions":
-			if err := validateStudioFlowJSONValue14(
+			if err := validateStudioFlowJSONValue15(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Flow- and step-anchored Decisions.",
 			); err != nil {
@@ -213821,7 +215916,7 @@ func validateStudioFlowJSONValue(path string, value any, description string) err
 				return err
 			}
 		case "examples":
-			if err := validateStudioFlowJSONValue15(
+			if err := validateStudioFlowJSONValue16(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Concrete per-flow Examples.",
 			); err != nil {
@@ -213835,7 +215930,7 @@ func validateStudioFlowJSONValue(path string, value any, description string) err
 				return err
 			}
 		case "steps":
-			if err := validateStudioFlowJSONValue18(
+			if err := validateStudioFlowJSONValue19(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "All trunk and branch steps in declaration order.",
 			); err != nil {
@@ -213890,7 +215985,7 @@ func validateStudioFlowJSONValue2(path string, value any, description string) er
 		if item == nil {
 			continue
 		}
-		if err := validateStudioFlowJSONValue12(
+		if err := validateStudioFlowJSONValue13(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -213900,8 +215995,8 @@ func validateStudioFlowJSONValue2(path string, value any, description string) er
 	return nil
 }
 
-// validateStudioFlowJSONValue12 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioFlowJSONValue12(path string, value any, description string) error {
+// validateStudioFlowJSONValue13 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioFlowJSONValue13(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -213935,7 +216030,7 @@ func validateStudioFlowJSONValue12(path string, value any, description string) e
 				return err
 			}
 		case "step_keys":
-			if err := validateStudioFlowJSONValue13(
+			if err := validateStudioFlowJSONValue14(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Ordered step keys declared inside this branch.",
 			); err != nil {
@@ -213947,30 +216042,6 @@ func validateStudioFlowJSONValue12(path string, value any, description string) e
 				"label",
 				"step_keys",
 			})
-		}
-	}
-	return nil
-}
-
-// validateStudioFlowJSONValue13 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioFlowJSONValue13(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if err := validateAcceptanceExampleJSONValue2(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
 		}
 	}
 	return nil
@@ -213990,10 +216061,7 @@ func validateStudioFlowJSONValue14(path string, value any, description string) e
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateStudioDecisionJSONValue(
+		if err := validateAcceptanceExampleJSONValue2(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -214020,7 +216088,7 @@ func validateStudioFlowJSONValue15(path string, value any, description string) e
 		if item == nil {
 			continue
 		}
-		if err := validateStudioFlowJSONValue16(
+		if err := validateStudioDecisionJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -214032,6 +216100,33 @@ func validateStudioFlowJSONValue15(path string, value any, description string) e
 
 // validateStudioFlowJSONValue16 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateStudioFlowJSONValue16(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateStudioFlowJSONValue17(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioFlowJSONValue17 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioFlowJSONValue17(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -214086,7 +216181,7 @@ func validateStudioFlowJSONValue16(path string, value any, description string) e
 				return err
 			}
 		case "step_values":
-			if err := validateStudioFlowJSONValue17(
+			if err := validateStudioFlowJSONValue18(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Concrete intermediate payloads or observations keyed by step_key.",
 			); err != nil {
@@ -214122,8 +216217,8 @@ func validateStudioFlowJSONValue16(path string, value any, description string) e
 	return nil
 }
 
-// validateStudioFlowJSONValue17 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioFlowJSONValue17(path string, value any, description string) error {
+// validateStudioFlowJSONValue18 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioFlowJSONValue18(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -214151,8 +216246,8 @@ func validateStudioFlowJSONValue17(path string, value any, description string) e
 	return nil
 }
 
-// validateStudioFlowJSONValue18 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioFlowJSONValue18(path string, value any, description string) error {
+// validateStudioFlowJSONValue19 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioFlowJSONValue19(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -214168,7 +216263,7 @@ func validateStudioFlowJSONValue18(path string, value any, description string) e
 		if item == nil {
 			continue
 		}
-		if err := validateStudioFlowJSONValue19(
+		if err := validateStudioFlowJSONValue20(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -214178,8 +216273,8 @@ func validateStudioFlowJSONValue18(path string, value any, description string) e
 	return nil
 }
 
-// validateStudioFlowJSONValue19 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioFlowJSONValue19(path string, value any, description string) error {
+// validateStudioFlowJSONValue20 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioFlowJSONValue20(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -214201,7 +216296,7 @@ func validateStudioFlowJSONValue19(path string, value any, description string) e
 		case "actor_key":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Actor who initiates a Trigger or performs a later step.",
+				typed[key], "Key of the actor who does this step.",
 			); err != nil {
 				return err
 			}
@@ -214209,6 +216304,13 @@ func validateStudioFlowJSONValue19(path string, value any, description string) e
 			if err := validateStudioFlowJSONValue3(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Predecessor step keys that precede this step.",
+			); err != nil {
+				return err
+			}
+		case "agent_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact compiled identity of the agent after the step is bound to a service.",
 			); err != nil {
 				return err
 			}
@@ -214324,6 +216426,13 @@ func validateStudioFlowJSONValue19(path string, value any, description string) e
 			); err != nil {
 				return err
 			}
+		case "uses_tools":
+			if err := validateStudioFlowJSONValue12(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact tool IDs declared on the step for the named agent without its consumer prefix. Empty when no tool is named.",
+			); err != nil {
+				return err
+			}
 		case "when":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -214335,6 +216444,7 @@ func validateStudioFlowJSONValue19(path string, value any, description string) e
 			return unknownJSONFieldError(path, key, []string{
 				"actor_key",
 				"after",
+				"agent_id",
 				"area_key",
 				"assumptions",
 				"branch_label",
@@ -214351,6 +216461,7 @@ func validateStudioFlowJSONValue19(path string, value any, description string) e
 				"requires_confirmation",
 				"sees",
 				"summary",
+				"uses_tools",
 				"when",
 			})
 		}
@@ -214453,6 +216564,13 @@ func validateStudioFlowJSONValue6(path string, value any, description string) er
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "mcp_tool":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact MCP exposure key when the actor on this step calls the service's MCP tool.",
+			); err != nil {
+				return err
+			}
 		case "operation":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -214469,6 +216587,7 @@ func validateStudioFlowJSONValue6(path string, value any, description string) er
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"mcp_tool",
 				"operation",
 				"service_key",
 			})
@@ -214641,6 +216760,30 @@ func validateStudioFlowJSONValue11(path string, value any, description string) e
 				"stream_key",
 				"topic",
 			})
+		}
+	}
+	return nil
+}
+
+// validateStudioFlowJSONValue12 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioFlowJSONValue12(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -215894,7 +218037,7 @@ func validateStudioServiceContractJSONValue2(path string, value any, description
 		if item == nil {
 			continue
 		}
-		if err := validateArchitecturePreviewResultJSONValue9(
+		if err := validateArchitecturePreviewResultJSONValue14(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -216255,7 +218398,7 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "changes":
-			if err := validateStudioSnapshotJSONValue26(
+			if err := validateStudioSnapshotJSONValue30(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Added, changed, and removed items relative to compared_with (empty when compared_with is none or nothing changed).",
 			); err != nil {
@@ -216269,35 +218412,35 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "decision_answers":
-			if err := validateStudioSnapshotJSONValue27(
+			if err := validateStudioSnapshotJSONValue31(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Revision-bound Decision answer records.",
 			); err != nil {
 				return err
 			}
 		case "decision_removals":
-			if err := validateStudioSnapshotJSONValue28(
+			if err := validateStudioSnapshotJSONValue32(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Previously accepted choices whose removal still needs a response.",
 			); err != nil {
 				return err
 			}
 		case "decisions":
-			if err := validateStudioSnapshotJSONValue29(
+			if err := validateStudioSnapshotJSONValue33(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "All Decisions across Flows and which options this revision implements.",
 			); err != nil {
 				return err
 			}
 		case "defects_to_recheck":
-			if err := validateStudioSnapshotJSONValue30(
+			if err := validateStudioSnapshotJSONValue34(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Finding IDs the Skeptic must recheck on this proposal. Empty when no check is owed.",
 			); err != nil {
 				return err
 			}
 		case "dependency_changes":
-			if err := validateStudioSnapshotJSONValue31(
+			if err := validateStudioSnapshotJSONValue35(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "For the project owner, the dependency comparison on the selected proposal or the reason it is unavailable. Absent outside a saved Studio proposal.",
 			); err != nil {
@@ -216513,15 +218656,22 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 			); err != nil {
 				return err
 			}
-		case "trace_ticks":
+		case "tool_usage":
 			if err := validateStudioSnapshotJSONValue19(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Finished flows that name each action offered to agents. Actions with no finished flows are review information.",
+			); err != nil {
+				return err
+			}
+		case "trace_ticks":
+			if err := validateStudioSnapshotJSONValue23(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Compiled Step-through TraceTicks across Flows, Branches, and Examples.",
 			); err != nil {
 				return err
 			}
 		case "view_layout_digests":
-			if err := validateStudioSnapshotJSONValue25(
+			if err := validateStudioSnapshotJSONValue29(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Digest of each saved arrangement in layout_json, by view key. A view that is not listed has no saved arrangement. Present with layout_digest when at least one view has one.",
 			); err != nil {
@@ -216572,6 +218722,7 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				"stale",
 				"subject_kind",
 				"system_context_views",
+				"tool_usage",
 				"trace_ticks",
 				"view_layout_digests",
 			})
@@ -216661,8 +218812,8 @@ func validateStudioSnapshotJSONValue24(path string, value any, description strin
 	return nil
 }
 
-// validateStudioSnapshotJSONValue26 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotJSONValue26(path string, value any, description string) error {
+// validateStudioSnapshotJSONValue30 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue30(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -216688,8 +218839,8 @@ func validateStudioSnapshotJSONValue26(path string, value any, description strin
 	return nil
 }
 
-// validateStudioSnapshotJSONValue27 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotJSONValue27(path string, value any, description string) error {
+// validateStudioSnapshotJSONValue31 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue31(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -216715,8 +218866,8 @@ func validateStudioSnapshotJSONValue27(path string, value any, description strin
 	return nil
 }
 
-// validateStudioSnapshotJSONValue28 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotJSONValue28(path string, value any, description string) error {
+// validateStudioSnapshotJSONValue32 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue32(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -216742,8 +218893,8 @@ func validateStudioSnapshotJSONValue28(path string, value any, description strin
 	return nil
 }
 
-// validateStudioSnapshotJSONValue29 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotJSONValue29(path string, value any, description string) error {
+// validateStudioSnapshotJSONValue33 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue33(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -216769,8 +218920,8 @@ func validateStudioSnapshotJSONValue29(path string, value any, description strin
 	return nil
 }
 
-// validateStudioSnapshotJSONValue30 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotJSONValue30(path string, value any, description string) error {
+// validateStudioSnapshotJSONValue34 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue34(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -216793,8 +218944,8 @@ func validateStudioSnapshotJSONValue30(path string, value any, description strin
 	return nil
 }
 
-// validateStudioSnapshotJSONValue31 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotJSONValue31(path string, value any, description string) error {
+// validateStudioSnapshotJSONValue35 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue35(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -217332,6 +219483,145 @@ func validateStudioSnapshotJSONValue20(path string, value any, description strin
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "flow_keys":
+			if err := validateStudioSnapshotJSONValue21(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Distinct finished flows that use this action, in flow order. Empty when none uses it.",
+			); err != nil {
+				return err
+			}
+		case "service_key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Service containing the action's contract.",
+			); err != nil {
+				return err
+			}
+		case "tool":
+			if err := validateStudioSnapshotJSONValue22(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact action referenced by the finished flows.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"flow_keys",
+				"service_key",
+				"tool",
+			})
+		}
+	}
+	return nil
+}
+
+// validateStudioSnapshotJSONValue21 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue21(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioSnapshotJSONValue22 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue22(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	discriminator, ok := typed["type"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return fmt.Errorf("%s: missing union value", field)
+	}
+	switch discriminator {
+	case "agent":
+		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "Consumer-scoped ID of a tool an inside agent can run.")
+	case "mcp":
+		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "Exposure key of an MCP tool offered by this service to outside agents.")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateStudioSnapshotJSONValue23 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue23(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateStudioSnapshotJSONValue25(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioSnapshotJSONValue25 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue25(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
 		case "branch_label":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -217354,7 +219644,7 @@ func validateStudioSnapshotJSONValue20(path string, value any, description strin
 				return err
 			}
 		case "steps":
-			if err := validateStudioSnapshotJSONValue21(
+			if err := validateStudioSnapshotJSONValue26(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Steps firing concurrently at this rank.",
 			); err != nil {
@@ -217380,8 +219670,8 @@ func validateStudioSnapshotJSONValue20(path string, value any, description strin
 	return nil
 }
 
-// validateStudioSnapshotJSONValue21 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotJSONValue21(path string, value any, description string) error {
+// validateStudioSnapshotJSONValue26 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue26(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -217397,7 +219687,7 @@ func validateStudioSnapshotJSONValue21(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateStudioSnapshotJSONValue22(
+		if err := validateStudioSnapshotJSONValue27(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -217407,8 +219697,8 @@ func validateStudioSnapshotJSONValue21(path string, value any, description strin
 	return nil
 }
 
-// validateStudioSnapshotJSONValue22 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotJSONValue22(path string, value any, description string) error {
+// validateStudioSnapshotJSONValue27 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue27(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -217435,7 +219725,7 @@ func validateStudioSnapshotJSONValue22(path string, value any, description strin
 				return err
 			}
 		case "c4_edge_keys":
-			if err := validateStudioSnapshotJSONValue23(
+			if err := validateStudioSnapshotJSONValue28(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "All C4 relationship keys traversed by this step.",
 			); err != nil {
@@ -217491,8 +219781,8 @@ func validateStudioSnapshotJSONValue22(path string, value any, description strin
 	return nil
 }
 
-// validateStudioSnapshotJSONValue23 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotJSONValue23(path string, value any, description string) error {
+// validateStudioSnapshotJSONValue28 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue28(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -217515,8 +219805,8 @@ func validateStudioSnapshotJSONValue23(path string, value any, description strin
 	return nil
 }
 
-// validateStudioSnapshotJSONValue25 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotJSONValue25(path string, value any, description string) error {
+// validateStudioSnapshotJSONValue29 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue29(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -224978,6 +227268,39 @@ func checkAgentReportAgentReportSubjectRequestValue(in AgentReportSubjectBranchR
 	return "", nil
 }
 
+// checkAgentToolWorkValue checks text and cycles before conversion.
+func checkAgentToolWorkValue(in *AgentToolWork) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkAgentToolWorkAgentToolWorkValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkAgentToolWorkAgentToolWorkValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkAgentToolWorkAgentToolWorkValue(in *AgentToolWork, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.AgentID)) {
+			return generatedJSONChildPath("", "agent_id", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Name)) {
+			return generatedJSONChildPath("", "name", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
 // checkAgentWrittenTestsValue checks text and cycles before conversion.
 func checkAgentWrittenTestsValue(in *AgentWrittenTests) error {
 	if in == nil {
@@ -227887,6 +230210,36 @@ func checkArchitecturePreviewResultToolContractValue(in *ToolContract, active ma
 				return generatedJSONChildPath(generatedJSONChildPath("", "injected_fields", false), strconv.Itoa(index1), true), fmt.Errorf("invalid UTF-8")
 			}
 		}
+		if branch1, ok := in.Work.AsAgent(); ok {
+			_ = branch1
+			if suffix, err := checkAgentToolWorkAgentToolWorkValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "work", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Work.AsMethod(); ok {
+			_ = branch1
+			if suffix, err := checkArchitecturePreviewResultMethodToolWorkValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "work", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Work.AsMcp(); ok {
+			_ = branch1
+			if suffix, err := checkArchitecturePreviewResultMCPToolWorkValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "work", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Work.AsOutsideDesign(); ok {
+			_ = branch1
+			if suffix, err := checkArchitecturePreviewResultExternalToolWorkValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "work", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Work.AsUnspecified(); ok {
+			_ = branch1
+			if suffix, err := checkArchitecturePreviewResultUnspecifiedToolWorkValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "work", false), "value", false) + suffix, err
+			}
+		}
 	}
 	return "", nil
 }
@@ -227927,6 +230280,80 @@ func checkArchitecturePreviewResultToolInputBindingValue(in *ToolInputBinding, a
 				return generatedJSONChildPath(generatedJSONChildPath("", "injected_fields", false), strconv.Itoa(index1), true), fmt.Errorf("invalid UTF-8")
 			}
 		}
+	}
+	return "", nil
+}
+
+// checkArchitecturePreviewResultMethodToolWorkValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkArchitecturePreviewResultMethodToolWorkValue(in *MethodToolWork, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.ServiceKey)) {
+			return generatedJSONChildPath("", "service_key", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Method)) {
+			return generatedJSONChildPath("", "method", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkArchitecturePreviewResultMCPToolWorkValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkArchitecturePreviewResultMCPToolWorkValue(in *MCPToolWork, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.ServiceKey)) {
+			return generatedJSONChildPath("", "service_key", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkArchitecturePreviewResultExternalToolWorkValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkArchitecturePreviewResultExternalToolWorkValue(in *ExternalToolWork, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if in.Provider != nil {
+			if !utf8.ValidString(string(*in.Provider)) {
+				return generatedJSONChildPath("", "provider", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkArchitecturePreviewResultUnspecifiedToolWorkValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkArchitecturePreviewResultUnspecifiedToolWorkValue(in *UnspecifiedToolWork, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
 	}
 	return "", nil
 }
@@ -238455,6 +240882,18 @@ func checkExistingServiceValue(in *ExistingService) error {
 	return nil
 }
 
+// checkExternalToolWorkValue checks text and cycles before conversion.
+func checkExternalToolWorkValue(in *ExternalToolWork) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkArchitecturePreviewResultExternalToolWorkValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
 // checkFailedBaselineValue checks text and cycles before conversion.
 func checkFailedBaselineValue(in *FailedBaseline) error {
 	if in == nil {
@@ -240307,6 +242746,18 @@ func checkLocalDependencyLaunchValue(in *LocalDependencyLaunch) error {
 	return nil
 }
 
+// checkMCPToolWorkValue checks text and cycles before conversion.
+func checkMCPToolWorkValue(in *MCPToolWork) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkArchitecturePreviewResultMCPToolWorkValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
 // checkManagedAgentLaunchValue checks text and cycles before conversion.
 func checkManagedAgentLaunchValue(in *ManagedAgentLaunch) error {
 	if in == nil {
@@ -240531,6 +242982,18 @@ func checkMergedChangeValue(in *MergedChange) error {
 	}
 	active := make(map[any]bool)
 	if suffix, err := checkChangeBuildMergedChangeValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkMethodToolWorkValue checks text and cycles before conversion.
+func checkMethodToolWorkValue(in *MethodToolWork) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkArchitecturePreviewResultMethodToolWorkValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
@@ -247222,6 +249685,18 @@ func checkStudioFlowStudioFlowStepValue(in *StudioFlowStep, active map[any]bool)
 				return generatedJSONChildPath("", "by_agent", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
+		if in.AgentID != nil {
+			if !utf8.ValidString(string(*in.AgentID)) {
+				return generatedJSONChildPath("", "agent_id", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+		for index1, item1 := range in.UsesTools {
+			_ = index1
+			_ = item1
+			if !utf8.ValidString(string(item1)) {
+				return generatedJSONChildPath(generatedJSONChildPath("", "uses_tools", false), strconv.Itoa(index1), true), fmt.Errorf("invalid UTF-8")
+			}
+		}
 		if in.BranchLabel != nil {
 			if !utf8.ValidString(string(*in.BranchLabel)) {
 				return generatedJSONChildPath("", "branch_label", false), fmt.Errorf("invalid UTF-8")
@@ -247275,6 +249750,11 @@ func checkStudioFlowStudioFlowCallValue(in *StudioFlowCall, active map[any]bool)
 		}
 		if !utf8.ValidString(string(in.Operation)) {
 			return generatedJSONChildPath("", "operation", false), fmt.Errorf("invalid UTF-8")
+		}
+		if in.McpTool != nil {
+			if !utf8.ValidString(string(*in.McpTool)) {
+				return generatedJSONChildPath("", "mcp_tool", false), fmt.Errorf("invalid UTF-8")
+			}
 		}
 	}
 	return "", nil
@@ -248352,6 +250832,13 @@ func checkStudioSnapshotStudioSnapshotValue(in *StudioSnapshot, active map[any]b
 				return generatedJSONChildPath(generatedJSONChildPath("", "service_contracts", false), strconv.Itoa(index1), true) + suffix, err
 			}
 		}
+		for index1, item1 := range in.ToolUsage {
+			_ = index1
+			_ = item1
+			if suffix, err := checkStudioSnapshotStudioToolUsageValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "tool_usage", false), strconv.Itoa(index1), true) + suffix, err
+			}
+		}
 		for index1, item1 := range in.NewServiceCode {
 			_ = index1
 			_ = item1
@@ -248538,6 +251025,59 @@ func checkStudioSnapshotTraceStepCueValue(in *TraceStepCue, active map[any]bool)
 	return "", nil
 }
 
+// checkStudioSnapshotStudioToolUsageValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkStudioSnapshotStudioToolUsageValue(in *StudioToolUsage, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.ServiceKey)) {
+			return generatedJSONChildPath("", "service_key", false), fmt.Errorf("invalid UTF-8")
+		}
+		if branch1, ok := in.Tool.AsAgent(); ok {
+			_ = branch1
+			if suffix, err := checkStudioSnapshotStudioToolReferenceAgentValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "tool", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Tool.AsMcp(); ok {
+			_ = branch1
+			if suffix, err := checkStudioSnapshotStudioToolReferenceMcpValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "tool", false), "value", false) + suffix, err
+			}
+		}
+		for index1, item1 := range in.FlowKeys {
+			_ = index1
+			_ = item1
+			if !utf8.ValidString(string(item1)) {
+				return generatedJSONChildPath(generatedJSONChildPath("", "flow_keys", false), strconv.Itoa(index1), true), fmt.Errorf("invalid UTF-8")
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkStudioSnapshotStudioToolReferenceAgentValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkStudioSnapshotStudioToolReferenceAgentValue(in StudioToolReferenceBranchAgent, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
+// checkStudioSnapshotStudioToolReferenceMcpValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkStudioSnapshotStudioToolReferenceMcpValue(in StudioToolReferenceBranchMcp, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
 // checkStudioSourceIndexValue checks text and cycles before conversion.
 func checkStudioSourceIndexValue(in *StudioSourceIndex) error {
 	if in == nil {
@@ -248654,6 +251194,18 @@ func checkStudioSourceSelectionStudioSourceSelectionValue(in *StudioSourceSelect
 		}
 	}
 	return "", nil
+}
+
+// checkStudioToolUsageValue checks text and cycles before conversion.
+func checkStudioToolUsageValue(in *StudioToolUsage) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkStudioSnapshotStudioToolUsageValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
 }
 
 // checkStudioWireFieldValue checks text and cycles before conversion.
@@ -250854,6 +253406,18 @@ func checkUnsavedRepositoryCheckValue(in *UnsavedRepositoryCheck) error {
 	}
 	active := make(map[any]bool)
 	if suffix, err := checkArchitectBriefUnsavedRepositoryCheckValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkUnspecifiedToolWorkValue checks text and cycles before conversion.
+func checkUnspecifiedToolWorkValue(in *UnspecifiedToolWork) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkArchitecturePreviewResultUnspecifiedToolWorkValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil

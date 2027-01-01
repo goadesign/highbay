@@ -1453,7 +1453,7 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 		Title:    "Draft secondary escalation",
 		Story:    "Incident triage",
 		Complete: false,
-		Steps:    []*genhighbay.StudioFlowStep{{Key: "draft_step", Kind: "trigger", Summary: "Draft"}},
+		Steps:    []*genhighbay.StudioFlowStep{{Key: "draft_step", Kind: "trigger", Summary: "Draft", UsesTools: []string{}}},
 	})
 	evalDraft.Diagnostics = []*genhighbay.StudioDesignDiagnostic{
 		{

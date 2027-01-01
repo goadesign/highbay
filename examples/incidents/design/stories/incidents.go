@@ -65,24 +65,21 @@ var _ = Story("Live Incident Response", func() {
 			Publishes("incident_events", "incident.correlated")
 		})
 
-		Reaction("agent_triages", "Incident Commander inspects bounded error spans and proposes rollback", func() {
+		Reaction("agent_triages", "Incident Commander reads errors for the suspect release", func() {
 			When("bundle_published")
 			InArea("autonomous_mitigation")
 			ByAgent("incident-commander")
+			UsesTool("intake-telemetry.read_error_spans")
 			Calls("correlator", "get_correlation")
 			Calls("intake", "read_error_spans")
 		})
 
-		Reaction("execute_rollback", "Deploy controller rolls back suspect canary after responder confirmation", func() {
+		Reaction("agent_proposes", "Incident Commander proposes rollback and waits for approval", func() {
 			When("agent_triages")
 			InArea("autonomous_mitigation")
 			ByAgent("incident-commander")
 			UsesTool("commander-mitigations.execute_canary_rollback")
 			RequiresConfirmation()
-			Calls("commander", "confirm_mitigation")
-			Publishes("incident_events", "mitigation.completed")
-			AsOutcome()
-
 			Decision("rollback_gate", "Should canary rollback require human responder confirmation during Sev-1?", func() {
 				ArchitectView("Require explicit responder confirmation so noisy telemetry spikes cannot trigger cascading rollbacks.")
 				AddressesFinding("finding_01")
@@ -97,12 +94,31 @@ var _ = Story("Live Incident Response", func() {
 			})
 		})
 
+		Reaction("responder_approves", "On-call engineer approves the pending rollback", func() {
+			When("agent_proposes")
+			InArea("autonomous_mitigation")
+			ByActor("oncall_engineer")
+			Calls("commander", "confirm_mitigation")
+		})
+
+		Happens("execute_rollback", "Deploy controller rolls back the suspect canary", func() {
+			After("responder_approves")
+			InArea("autonomous_mitigation")
+			Publishes("incident_events", "mitigation.completed")
+			AsOutcome()
+		})
+
 		Branch("responder_rejects_rollback", func() {
 			Description("Responder rejects rollback and pins feature flag.")
-			Happens("rollback_rejected", "On-call engineer rejects rollback and keeps current release pinned", func() {
-				After("agent_triages")
+			Reaction("responder_rejects", "On-call engineer rejects the pending rollback", func() {
+				When("agent_proposes")
 				InArea("autonomous_mitigation")
+				ByActor("oncall_engineer")
 				Calls("commander", "confirm_mitigation")
+			})
+			Happens("rollback_rejected", "The current release stays pinned", func() {
+				After("responder_rejects")
+				InArea("autonomous_mitigation")
 				Publishes("incident_events", "mitigation.completed")
 				AsOutcome()
 			})

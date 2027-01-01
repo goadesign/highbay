@@ -1,11 +1,12 @@
 // Contracts shows every evaluated service, event stream, job pool, exposure, and
 // named type using DDD's rail-and-pane layout (assets/contracts.css).
 import React, { useState } from "react";
+import { actionName, toolWorkNote } from "../../domain/flow-actions";
 import { designChecked, tabHasContent, uncheckedDesignText } from "../../domain/design-path";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import { modelItemLabels } from "../../domain/model-items";
 import { modelClientTarget, serviceContractForClient } from "../../domain/service-contracts";
-import { Badge, Button, Select, SplitPane, TextInput, WorkspaceLink } from "../../ui";
+import { Badge, Button, Icon, Select, SplitPane, TextInput, WorkspaceLink } from "../../ui";
 import type {
   StudioArea, StudioContractType, StudioContractValue, StudioMethod, StudioPulsePool, StudioPulseStream,
   StudioServiceContract, StudioSnapshot,
@@ -14,6 +15,7 @@ import {
   ContractValue, ToolRecord, TypeDetailPanel, WireFields,
   exposureLabels, grpcStatuses, methodWireSummary, type TypeResolver,
 } from "./contracts-value";
+import { ActionUsage, contractFlowAddress } from "./flow-tool-usage";
 
 const CLIENT_KIND_LABELS: Readonly<Record<string, string>> = {
   http: "HTTP",
@@ -87,7 +89,9 @@ export function ContractsView({ snapshot, position, address, onNavigate, onAsk }
       ? snapshot.service_contracts[0]
       : snapshot.service_contracts.find((item) => item.service_key === position.serviceKey);
   const method = service?.methods.find((item) => item.exposure_key === position.exposure);
+  const tool = service?.agent_tools.find((item) => item.id === position.exposure);
   const selectedType = service?.types.find((item) => item.type_key === position.typeKey);
+  const backToFlow = contractFlowAddress(position, address);
   const mobileContracts = [
     ...serviceGroups.flatMap(({ entries }) => entries.map(({ service }) => ({ value: service.service_key, label: service.title }))),
     ...matchingStreams.map((stream) => ({ value: `stream:${stream.key}`, label: `Stream · ${stream.key}` })),
@@ -176,6 +180,12 @@ export function ContractsView({ snapshot, position, address, onNavigate, onAsk }
               {entries.map(({ service: item, methods }) => {
                 const isOpen = service?.service_key === item.service_key;
                 const showChildren = methods.length > 0 && (isOpen || term !== "");
+                const methodCount = item.methods.length;
+                const actionCount = item.agent_tools.length;
+                const counts = [
+                  methodCount > 0 ? `${methodCount} ${methodCount === 1 ? "method" : "methods"}` : "",
+                  actionCount > 0 ? `${actionCount} ${actionCount === 1 ? "action" : "actions"}` : "",
+                ].filter(Boolean).join(" · ");
                 return (
                   <li key={item.service_key} className="ct-item" data-open={isOpen || undefined}>
                     <div className="ct-svc">
@@ -185,7 +195,7 @@ export function ContractsView({ snapshot, position, address, onNavigate, onAsk }
                         onNavigate={onNavigate}
                       >
                         <code>{item.service_key}</code>
-                        <span className="ct-count">{item.methods.length} {item.methods.length === 1 ? "method" : "methods"}</span>
+                        {counts === "" ? null : <span className="ct-count">{counts}</span>}
                       </WorkspaceLink>
                     </div>
                     {showChildren ? (
@@ -356,12 +366,26 @@ export function ContractsView({ snapshot, position, address, onNavigate, onAsk }
             ) : null}
           </div>
 
-        {selectedStream !== undefined ? (
+        {backToFlow === undefined ? null : <div className="ct-back">
+          <WorkspaceLink variant="accent" address={backToFlow} onNavigate={onNavigate}>
+            <Icon name="back" />Back to flow
+          </WorkspaceLink>
+        </div>}
+        {position.fromFlow !== undefined && tool === undefined && method === undefined ? (
+          <p role="status">This action is no longer in the current design.</p>
+        ) : selectedStream !== undefined ? (
           <StreamContract stream={selectedStream} selectedTopic={position.exposure} snapshot={snapshot} address={address} onNavigate={onNavigate} />
         ) : selectedPool !== undefined ? (
           <PoolContract pool={selectedPool} selectedJob={position.exposure} snapshot={snapshot} address={address} onNavigate={onNavigate} />
         ) : service === undefined ? (
           <p>{position.serviceKey === undefined ? "The design has no evaluated service contracts." : "This service is unavailable in the selected design."}</p>
+        ) : tool !== undefined ? (
+          <section className="ct-view" aria-label={actionName(tool.name)}>
+            <div className="ct-head"><h2>{actionName(tool.name)}</h2></div>
+            <dl className="ct-fields"><ToolRecord tool={tool} work={toolWorkNote(snapshot, tool)}
+              usage={<ActionUsage snapshot={snapshot} address={address} onNavigate={onNavigate}
+                serviceKey={service.service_key} toolKey={tool.id} />} /></dl>
+          </section>
         ) : method !== undefined ? (
           <div className="ct-view">
             <div className="ct-back">
@@ -496,6 +520,8 @@ function MethodContract({ service, method, selectedType, snapshot, resolver, add
       </div>
       {wireLine === undefined ? null : <p className="ct-meta"><code>{wireLine}</code></p>}
       {method.description === undefined ? null : <p className="ct-sum">{method.description}</p>}
+      {method.kind !== "mcp_tool" ? null : <ActionUsage snapshot={snapshot} address={address} onNavigate={onNavigate}
+        serviceKey={service.service_key} toolKey={method.exposure_key} />}
       {method.wire.body_attribute === undefined && method.wire.query_map_attribute === undefined ? null : (
         <p className="ct-note">
           {method.wire.body_attribute === undefined ? null : <>Body uses <code>{method.wire.body_attribute}</code>. </>}
@@ -960,7 +986,11 @@ function ServiceRecords({ service, snapshot, resolver, address, onNavigate }: Co
         <section className="ct-sec">
           <h3>Agent tools</h3>
           <dl className="ct-fields">
-            {service.agent_tools.map((tool) => <ToolRecord key={tool.id} tool={tool} />)}
+            {service.agent_tools.map((tool) => <ToolRecord key={tool.id} tool={tool} work={toolWorkNote(snapshot, tool)}
+              link={<WorkspaceLink address={address({ kind: "contracts", serviceKey: service.service_key, exposure: tool.id })}
+                onNavigate={onNavigate}>{actionName(tool.name)}</WorkspaceLink>}
+              usage={<ActionUsage snapshot={snapshot} address={address} onNavigate={onNavigate}
+                serviceKey={service.service_key} toolKey={tool.id} />} />)}
           </dl>
         </section>
       )}

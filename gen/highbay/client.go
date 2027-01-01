@@ -2864,7 +2864,7 @@ func (c *Client) GetProposalImportFile(ctx context.Context, p *GetProposalImport
 // service.
 // GetStudioSnapshot may return the following errors:
 //   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id.
-//   - "conflict" (type *goa.ServiceError): request_revision does not name the agreed revision, waiting proposal, or waived review's proposal.
+//   - "conflict" (type *goa.ServiceError): The revision is unavailable or its saved design lacks action evidence required by this version.
 //   - "unprocessable" (type *goa.ServiceError): Reading a request_revision requires a change_id.
 //   - "unavailable" (type *goa.ServiceError): The committed design evaluation exceeded its time budget. The caller can retry.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.

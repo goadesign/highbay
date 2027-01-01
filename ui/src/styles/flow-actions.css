@@ -1,0 +1,113 @@
+/* Action links belong with the step they describe, including on narrow screens. */
+.overview-step-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  min-inline-size: 0;
+  inline-size: 100%;
+  align-content: start;
+}
+
+.flow-actions {
+  display: grid;
+  flex: 1 0 100%;
+  gap: 4px;
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+
+.flow-action-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 5px;
+  min-inline-size: 0;
+}
+
+.flow-actions[data-stacked="true"] .flow-action {
+  flex-basis: 100%;
+}
+
+.flow-action {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.flow-action-label {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.flow-action-work {
+  display: block;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.flow-actions > .ui-badge {
+  justify-self: start;
+}
+
+.flow-action .workspace-link[data-variant="accent"] {
+  font-size: inherit;
+}
+
+.flow-action .workspace-link:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.flow-other-actions .flow-usage {
+  border-block-start: 1px solid var(--border);
+  padding-block: 8px;
+}
+
+.flow-other-actions ul,
+.flow-usage ul {
+  margin-block: 6px;
+  padding-inline-start: 22px;
+}
+
+.flow-other-actions li p {
+  margin-block: 2px 8px;
+  color: var(--muted);
+}
+
+.flow-usage .ui-button {
+  justify-content: flex-start;
+  text-align: start;
+}
+
+@media (max-width: 640px) {
+  .flow-actions[data-stacked="true"] .flow-action-list {
+    row-gap: 10px;
+  }
+  .flow-actions[data-stacked="true"] .flow-action {
+    position: relative;
+    min-block-size: 44px;
+  }
+  .flow-actions[data-stacked="true"] .workspace-link {
+    display: inline;
+    min-block-size: 0;
+  }
+  .flow-actions[data-stacked="true"] .workspace-link::after {
+    /* Tap the whole row so the link can sit next to its note. */
+    position: absolute;
+    inset: 0;
+    content: "";
+  }
+  .flow-action .workspace-link,
+  .flow-action-list > .ui-link-button,
+  .flow-other-actions .workspace-link,
+  .flow-usage button {
+    min-block-size: 44px;
+    align-content: center;
+  }
+  .flow-action .workspace-link {
+    display: inline-grid;
+  }
+}
