@@ -5625,9 +5625,9 @@ app, leaving the source files unchanged.
 
 Normally `next_actions` contains [`get_builder_assignment`](#get_builder_assignment),
 which reads the Builder's current work even if the app runs an earlier commit.
-If the working copy is held for review, `next_actions` is empty and the reply
-tells the Builder to wait for the assignment notice. If Highbay cannot read
-the copy's status, it confirms the draft and still names `get_builder_assignment`.
+If a working copy held for review blocks that read, `next_actions` is empty and
+the reply tells the Builder to wait for the assignment notice. If Highbay cannot
+read the copy's status, it confirms the draft and still names `get_builder_assignment`.
 
 On a multi-service target, Highbay sends the draft to the service that
 registers `prompt_id`. `service_key` chooses the service; it is required only

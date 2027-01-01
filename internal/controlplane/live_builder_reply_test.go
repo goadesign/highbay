@@ -57,9 +57,9 @@ func TestLiveDraftReplyLeadsToBuilderWork(t *testing.T) {
 	base := saveAssignedBuildFixture(t, cp, card)
 	makeBuildFixtureBuilderCopy(t, cp)
 	server := roleServer(t, cp)
-	check := func(t *testing.T, wantWork, detail string) {
+	check := func(t *testing.T, wantWork, detail string) json.RawMessage {
 		t.Helper()
-		checkBuilderDraftReply(t, server.URL, "triage.plan", "triage", commit, wantWork, detail)
+		return checkBuilderDraftReply(t, server.URL, "triage.plan", "triage", commit, wantWork, detail)
 	}
 
 	t.Run("unread service", func(t *testing.T) {
@@ -104,16 +104,31 @@ func TestLiveDraftReplyLeadsToBuilderWork(t *testing.T) {
 		check(t, "repair", "")
 	})
 
+	setupHold := workingCopyUpdate{
+		ID: newOperationID(), BuildNumber: active.Number, AttemptID: active.AttemptID,
+		TargetID: active.Targets[0].ID, Slot: 0,
+		Setup: setupCopyRecovery{Registration: testwriter.WorkingCopyFolder{Device: 1, Inode: 1}, ServiceKey: "shop"},
+	}
 	t.Run("copy held during setup recovery", func(t *testing.T) {
-		state := projectBuilds{Current: &active, CopyUpdates: []workingCopyUpdate{{
-			ID: newOperationID(), BuildNumber: active.Number, AttemptID: active.AttemptID,
-			TargetID: active.Targets[0].ID, Slot: 0,
-			Setup: setupCopyRecovery{Registration: testwriter.WorkingCopyFolder{Device: 1, Inode: 1}, ServiceKey: "shop"},
-		}}}
-		saveProjectTargetFixture(t, cp, state)
+		saveProjectTargetFixture(t, cp, projectBuilds{Current: &active, CopyUpdates: []workingCopyUpdate{setupHold}})
 		failure, _ := mcpToolCall(t, server.URL, "builder", "get_builder_assignment", `{}`)
 		require.Contains(t, failure, "The project owner is reviewing this working copy")
 		check(t, "", "Wait for the assignment notice")
+	})
+	t.Run("paused build with a held copy", func(t *testing.T) {
+		saveProjectTargetFixture(t, cp, projectBuilds{Current: &active, CopyUpdates: []workingCopyUpdate{setupHold}})
+		paused, err := cp.pauseBuildTarget(t.Context(), active.Targets[0].ID)
+		require.NoError(t, err)
+		require.True(t, paused.Paused)
+		state, err := cp.cards.loadProjectBuilds()
+		require.NoError(t, err)
+		require.Equal(t, &setupHold, state.copyUpdate(0))
+		answer := fixturePersonAnswer("q-1", "Which wording should I keep?", "Use the trial wording.")
+		seedPersonAnswers(t, cp, "builder", answer)
+
+		result := check(t, "waiting", "")
+		assert.JSONEq(t, fmt.Sprintf("%q", workerWaitOwner), jsonAt(t, result, "work", "reason"))
+		assert.JSONEq(t, fmt.Sprintf("%q", answer.Answer), jsonAt(t, result, "answers", "0", "answer"))
 	})
 	t.Run("copy held for review", func(t *testing.T) {
 		saveProjectTargetFixture(t, cp, projectBuilds{Current: &active})
@@ -133,9 +148,9 @@ func TestLiveDraftReplyLeadsToBuilderWork(t *testing.T) {
 }
 
 // checkBuilderDraftReply reads the wire result and makes the call it names.
-// Held copies have no call. An unreadable hold permits a later assignment
-// read, once storage is available again.
-func checkBuilderDraftReply(t *testing.T, server, prompt, service, commit, wantWork, detail string) {
+// A hold that blocks the assignment read has no call. An unreadable hold
+// permits a later assignment read, once storage is available again.
+func checkBuilderDraftReply(t *testing.T, server, prompt, service, commit, wantWork, detail string) json.RawMessage {
 	t.Helper()
 	const wording = "Answer in French."
 	arguments := fmt.Sprintf(`{"prompt_id":%q,"new_content":%q}`, prompt, wording)
@@ -162,7 +177,7 @@ func checkBuilderDraftReply(t *testing.T, server, prompt, service, commit, wantW
 	if wantWork == "" && strings.HasPrefix(detail, "Wait") {
 		assert.Equal(t, []string{}, reply.NextActions)
 		assert.NotContains(t, reply.Message, "get_builder_assignment")
-		return
+		return nil
 	}
 	assert.Contains(t, reply.Message, "get_builder_assignment")
 	require.Equal(t, []string{"get_builder_assignment"}, reply.NextActions)
@@ -170,5 +185,7 @@ func checkBuilderDraftReply(t *testing.T, server, prompt, service, commit, wantW
 		failure, result = mcpToolCall(t, server, "builder", reply.NextActions[0], `{}`)
 		require.Empty(t, failure)
 		assert.JSONEq(t, fmt.Sprintf("%q", wantWork), jsonAt(t, result, "work", "state"))
+		return result
 	}
+	return nil
 }

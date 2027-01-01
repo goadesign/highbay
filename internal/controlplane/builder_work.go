@@ -24,6 +24,9 @@ type (
 		reason string
 		// closure identifies the earlier assignment in a dropped or replaced outcome.
 		closure builderClosure
+		// copyHeldForReview reports whether a saved hold in this reading
+		// would block joining the assignment's working copy.
+		copyHeldForReview bool
 		// answersPending reports that a person answer awaits delivery to
 		// this handle. Only the wait derivation sets it; it decides when
 		// the wait ends, never what is served.
@@ -91,23 +94,31 @@ func (c *ControlPlane) GetBuilderAssignment(ctx context.Context) (*genhighbay.Bu
 func (c *ControlPlane) deriveBuilderWork(ctx context.Context, principal Principal) (builderWorkSnapshot, error) {
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
-	work, err := c.builderWorkOnDisk(principal)
+	work, state, err := c.builderWorkOnDisk(principal)
 	if err != nil || work.kind != genhighbay.BuilderWorkKindAssigned {
 		return work, err
 	}
-	return c.builderVerificationWork(ctx, principal, work)
+	work, err = c.builderVerificationWork(ctx, principal, work)
+	if err == nil && work.needsWorkingCopy() {
+		slot, _ := resolveBuilderSlot(work.held.file, principal.CallerID)
+		work.copyHeldForReview = state.requireBuilderCopyAvailable(slot) != nil
+	}
+	return work, err
 }
 
 // builderWorkOnDisk resolves work from the project record and caller's handle.
 // It never treats another build's slot number as assignment to this caller.
-func (c *ControlPlane) builderWorkOnDisk(principal Principal) (builderWorkSnapshot, error) {
+func (c *ControlPlane) builderWorkOnDisk(
+	principal Principal,
+) (builderWorkSnapshot, projectBuilds, error) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	state, err := c.cards.loadProjectBuilds()
 	if err != nil {
-		return builderWorkSnapshot{}, err
+		return builderWorkSnapshot{}, projectBuilds{}, err
 	}
-	return c.builderWorkForOwner(state, principal)
+	work, err := c.builderWorkForOwner(state, principal)
+	return work, state, err
 }
 
 // builderWorkForOwner selects the authorized work from the same project
@@ -273,8 +284,7 @@ func (c *ControlPlane) serveBuilderWork(
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	switch work.kind {
-	case genhighbay.BuilderWorkKindAssigned, genhighbay.BuilderWorkKindRepair:
+	if work.needsWorkingCopy() {
 		read, err := c.readBuilderAssignment(ctx, work.held.file)
 		if err != nil {
 			// An interrupted Git replay returns its recovery instructions
@@ -302,7 +312,8 @@ func (c *ControlPlane) serveBuilderWork(
 			work.kind = genhighbay.BuilderWorkKindRepair
 		}
 		return builderOutcome(work, read.assignment), nil
-	case genhighbay.BuilderWorkKindDropped, genhighbay.BuilderWorkKindReplaced:
+	}
+	if work.kind == genhighbay.BuilderWorkKindDropped || work.kind == genhighbay.BuilderWorkKindReplaced {
 		if err := c.markBuilderClosureRead(ctx, principal, work); err != nil {
 			return nil, err
 		}
@@ -470,6 +481,12 @@ func sameBuilderTarget(left, right buildFile) bool {
 		return a == b
 	}
 	return a.ID == b.ID
+}
+
+// needsWorkingCopy reports whether serving this outcome must join a checkout.
+// Waiting and terminal outcomes can be read while a copy is held for review.
+func (work builderWorkSnapshot) needsWorkingCopy() bool {
+	return work.kind == genhighbay.BuilderWorkKindAssigned || work.kind == genhighbay.BuilderWorkKindRepair
 }
 
 // waiting reports whether the next read waits for news about this outcome.

@@ -70,10 +70,9 @@ commit and the build's evaluator is ready, it can start a live copy with
 only the running app. Follow the reply to read the current assignment or wait
 for its notice while the person reviews the working copy.
 
-To keep the wording, create your own Git branch from the commit you tried and
-save the wording in `systemPrompt` in `services/[[.Name]]/internal/helper/planner.go`.
-Commit the edit, then follow [Verify a commit from a terminal](#verify-a-commit-from-a-terminal)
-to check it.
+To keep the wording, ask your coding agent for a change that uses it.
+Follow [Next steps](#next-steps) for that change, then approve and merge the
+result in Highbay.
 
 The gateway holds the provider
 credentials. The live service takes a separate key for `PUT /prompts/{prompt_id}`

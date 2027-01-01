@@ -1030,6 +1030,11 @@ channel can read the request.
 The Builder can try new prompt wording on the running app. When the app
 accepts it, only that app changes. The reply tells the Builder how to find its
 current assignment or when to wait for a notice while you review its copy.
+
+To keep the wording, start a request in Highbay with the text you want to use,
+then agree to the design, build it, and choose **Approve and merge** when
+verification passes.
+
 [Live target operations](REFERENCE.md#live-target-prompt-contract).
 
 ## Verifying the candidate
