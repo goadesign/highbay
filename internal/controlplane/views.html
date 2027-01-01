@@ -7242,6 +7242,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     color: var(--success);
     background: var(--success-soft);
   }
+  .answer-receipt[data-declined=true] .answer-receipt-mark {
+    color: var(--muted);
+    background: var(--surface-2);
+  }
   .answer-receipt-mark > .icon {
     inline-size: 12px;
     block-size: 12px;
@@ -7272,6 +7276,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .answer-receipt-result[data-outcome] {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     min-block-size: calc(44px + 2 * var(--s3) + 1px);
@@ -7340,7 +7345,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     min-block-size: 44px;
     padding-block: var(--s2);
   }
-  .answer-receipt-result[data-outcome=applied] > strong:before {
+  .answer-receipt-result[data-outcome=applied] > strong:before,
+  .answer-receipt-result[data-outcome=declined] > strong:before {
     content: "";
     display: inline-block;
     inline-size: 8px;
@@ -7348,6 +7354,12 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     border-radius: 50%;
     margin-inline-end: var(--s2);
     background: var(--success);
+  }
+  .answer-receipt-result[data-outcome=declined] > strong {
+    color: var(--muted);
+  }
+  .answer-receipt-result[data-outcome=declined] > strong:before {
+    background: var(--muted);
   }
   .answer-receipt-result p {
     margin: 0;
@@ -8661,22 +8673,29 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .st {
     display: inline-flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 6px;
+    max-width: 100%;
     margin: 8px 0 0;
-    height: 24px;
-    padding: 0 9px;
-    border-radius: var(--r-pill);
-    font: 600 12.5px/1 var(--font);
+    min-height: 24px;
+    padding: 4px 10px;
+    border-radius: 12px;
+    font: 600 12.5px/16px var(--font);
     background: var(--surface-2);
     color: var(--muted);
   }
   .st:before {
     content: "";
+    flex: 0 0 auto;
     width: 7px;
     height: 7px;
+    margin-top: 4.5px;
     border-radius: 50%;
     background: currentColor;
+  }
+  .st > span {
+    min-width: 0;
+    overflow-wrap: break-word;
   }
   .st[data-tone=ok] {
     background: var(--success-soft);
@@ -8693,7 +8712,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .st small {
     font-weight: 500;
     color: var(--muted);
-    margin-left: 2px;
   }
   .words {
     margin: 12px 0 0;
@@ -102497,6 +102515,7 @@ required: [
 "request_revision",
 "changes",
 "reworded",
+"proposal_outcome",
 "state"
 ],
 properties: {
@@ -102505,6 +102524,14 @@ type: "array",
 items: {
 $ref: "#/$defs/StudioChange"
 }
+},
+proposal_outcome: {
+type: "string",
+enum: [
+"waiting",
+"agreed",
+"declined"
+]
 },
 request_revision: {
 type: "string"
@@ -117767,6 +117794,23 @@ if (update === void 0) return !1;
 let { input: input2, status } = update, withdrawableRequest = input2.kind === "change_request" || input2.kind === "project_refresh";
 return status.state === "pending" || withdrawableRequest && status.state === "applying" || status.state === "needs_attention" && designUpdateConflictAttention(update) === void 0;
 }
+function canUndoDesignUpdate(update) {
+if (update?.status.state !== "applied") return !1;
+switch (update.input.kind) {
+case "project_refresh":
+case "resolve_question_answer":
+case "resolve_example_review":
+case "resolve_preserved_review":
+return !1;
+case "change_request":
+case "document_edit":
+case "answer":
+case "resolve_removal":
+case "restore":
+case "undo":
+return !0;
+}
+}
 function settledConflictRefreshMessage(outcome) {
 switch (outcome) {
 case "saved":
@@ -117844,6 +117888,10 @@ announcement: isRefresh ? "Your updated proposal request needs attention in Hist
 inlineError: null
 };
 case "applied":
+if (update.status.proposal_outcome === "declined") {
+let statusText = "That earlier request was applied to a proposal that was later declined.", hint = "Choose ".concat(retryAction, " again to send a new request.");
+return { active: !1, clearDraft: !1, announcement: "".concat(statusText, " ").concat(hint), inlineError: statusText, errorHint: hint };
+}
 return {
 active: !1,
 clearDraft: !0,
@@ -143885,11 +143933,15 @@ return words === "" ? filePath : words.charAt(0).toUpperCase() + words.slice(1);
 }
 function statusPill({ input: input2, status }) {
 switch (status.state) {
-case "applied":
-return input2.kind === "change_request" || input2.kind === "project_refresh" ? { tone: "ok", label: "Applied" } : { tone: "ok", label: "Applied", sub: [
+case "applied": {
+let declined = status.proposal_outcome === "declined", tone = declined ? "" : "ok", label = declined ? "Proposal declined" : "Applied";
+if (input2.kind === "change_request" || input2.kind === "project_refresh") return { tone, label };
+let rewordedLabel = declined ? "Reworded" : "Reworded by the Architect", sub = [
 status.changes.length === 0 ? "Wording only" : "Updated design",
-status.reworded ? "Reworded by the Architect" : null
-].filter((part) => part !== null).join(" \xB7 ") };
+status.reworded ? rewordedLabel : null
+].filter((part) => part !== null).join(" \xB7 ");
+return { tone, label, sub };
+}
 case "applying":
 return { tone: "run", label: "Applying" };
 case "needs_attention":
@@ -143930,7 +143982,7 @@ id: controls.changeID,
 proposal: withdrawableRequest ? { revision, saved: !0, design: { kind: "overview" } } : { revision, saved: !0, design: { kind: "document", file: path } }
 }), viewVersion = controls.onViewVersion ?? controls.onNavigate, openUpdateLink = (next) => {
 controls.onOpenUpdateLink === void 0 ? controls.onNavigate(next) : controls.onOpenUpdateLink(next, id);
-}, subjectLabel = request?.flow_title === void 0 ? title : "".concat(title, " in ").concat(request.flow_title), outside = source === "outside_file", showTextToggle = input2.kind === "document_edit", showAppliedActions = status.state === "applied" && input2.kind !== "resolve_question_answer", showUndoAction = input2.kind !== "project_refresh", showConflictAction = conflictAttention !== void 0, showActions = showTextToggle || canCancel || showAppliedActions || showConflictAction || canReviewAnswers;
+}, subjectLabel = request?.flow_title === void 0 ? title : "".concat(title, " in ").concat(request.flow_title), outside = source === "outside_file", showTextToggle = input2.kind === "document_edit", showAppliedActions = status.state === "applied" && input2.kind !== "resolve_question_answer", showUndoAction = canUndoDesignUpdate(item), showConflictAction = conflictAttention !== void 0, showActions = showTextToggle || canCancel || showAppliedActions || showConflictAction || canReviewAnswers;
 return /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(
 "article",
 {
@@ -143989,13 +144041,13 @@ children: [
 }
 ) }, ref.change_id)) }),
 projectRefresh === void 0 || projectRefresh.instructions === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("div", { className: "words", children: renderMessageMarkdown(projectRefresh.instructions, { softBreak: "space" }) }),
-/* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("span", { className: "st", "data-tone": pill.tone === "" ? void 0 : pill.tone, children: [
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("span", { className: "st", "data-tone": pill.tone === "" ? void 0 : pill.tone, children: /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("span", { children: [
 pill.label,
 pill.sub === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("small", { children: [
 " \xB7 ",
 pill.sub
 ] })
-] }),
+] }) }),
 input2.kind === "answer" ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("div", { className: "words", children: input2.choices.map((choice) => /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("div", { children: renderMessageMarkdown(choice.answer, { softBreak: "space" }) }, choice.decision_key)) }) : null,
 request === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("div", { className: "words", children: renderMessageMarkdown(request.text, { softBreak: "space" }) }),
 input2.kind !== "resolve_removal" ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("div", { className: "words", children: [
@@ -144091,7 +144143,7 @@ onNavigate: withdrawableRequest ? openUpdateLink : viewVersion,
 children: withdrawableRequest ? "View resulting version" : "View this version"
 }
 ),
-showUndoAction ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(WorkspaceWriteButton, { variant: "ghost", availability: controls.availability, disabled: actionBusy, onClick: () => controls.onUndo(id), children: "Undo" }) : null,
+showUndoAction ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(WorkspaceWriteButton, { variant: "ghost", availability: controls.availability, disabled: actionBusy, onClick: () => controls.onUndo(id), children: status.proposal_outcome === "declined" ? "Undo in current design" : "Undo" }) : null,
 status.request_revision === controls.revision ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
 WorkspaceWriteButton,
 {
@@ -152875,7 +152927,7 @@ children: opening ? "Opening\u2026" : "Copy path"
 },
 pending: (file2) => documentDrafts.status(changeID, file2).accepted || pendingDocumentEdit(updates, file2) !== void 0,
 feedback: (file2, jump) => {
-let path = companionState.editablePath?.changeID === changeID && companionState.editablePath.file === file2 ? companionState.editablePath : void 0, draft = documentDrafts.status(changeID, file2), pending = pendingDocumentEdit(updates, file2), applied = lastDocumentEdit(updates, file2, (status) => status.state === "applied" && status.request_revision === requestRevision), dismissKey = applied === void 0 ? void 0 : "highbay.design-result:" + JSON.stringify([changeID, applied.update_id]);
+let path = companionState.editablePath?.changeID === changeID && companionState.editablePath.file === file2 ? companionState.editablePath : void 0, draft = documentDrafts.status(changeID, file2), pending = pendingDocumentEdit(updates, file2), applied = lastDocumentEdit(updates, file2, (status) => status.state === "applied" && status.proposal_outcome !== "declined" && status.request_revision === requestRevision), dismissKey = applied === void 0 ? void 0 : "highbay.design-result:" + JSON.stringify([changeID, applied.update_id]);
 return /* @__PURE__ */ (0, import_jsx_runtime133.jsxs)("div", { className: "document-update-feedback", children: [
 path?.error === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime133.jsx)("p", { role: "alert", children: path.error }),
 draft.paused && draft.error === null ? /* @__PURE__ */ (0, import_jsx_runtime133.jsxs)("div", { className: "workspace-actions document-save-prompt", children: [
@@ -152904,7 +152956,7 @@ children: change.title
 },
 JSON.stringify([change.kind, change.parent_key, change.key])
 )),
-/* @__PURE__ */ (0, import_jsx_runtime133.jsx)(
+canUndoDesignUpdate(applied) ? /* @__PURE__ */ (0, import_jsx_runtime133.jsx)(
 WorkspaceWriteButton,
 {
 variant: "ghost",
@@ -152912,7 +152964,7 @@ disabled: disabled || companionState.designUpdatePending,
 onClick: () => companion.requestDesignAction(changeID, requestRevision, "undo", applied.update_id),
 children: "Undo"
 }
-),
+) : null,
 dismissKey === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime133.jsx)(Button, { variant: "ghost", onClick: () => {
 saveStoredValue(dismissKey, "true"), onRender();
 }, children: "Dismiss" })
@@ -155811,7 +155863,7 @@ onChange,
 onOpenChannel,
 onNavigate
 }) {
-let draftAvailability = draftActions?.availability ?? "unavailable", questionID = (0, import_react109.useId)(), editorRef = (0, import_react109.useRef)(null), receiptRef = (0, import_react109.useRef)(null), receiptHeading = (0, import_react109.useRef)(null), editing = editor?.key, draftDialogID = "workspace-receipt-unsent-change", [changesOpen, setChangesOpen] = (0, import_react109.useState)(!1), [draft, setDraft] = (0, import_react109.useState)(), [keptNewerDraft, setKeptNewerDraft] = (0, import_react109.useState)(), attemptedAnswer = draft?.value.attempt?.answer, shownChoice = attemptedAnswer?.type === "custom_answer" ? void 0 : attemptedAnswer, hasVisibleWords = draft !== void 0 && shownChoice === void 0 && draft.value.words.trim() !== "", saveNotice = draft === void 0 ? void 0 : proposalAnswerSaveNotice(draft.value, "dialog", hasVisibleWords), readError = draft?.check.state === "failed" ? draft.check.error : void 0, reload = (0, import_react109.useContext)(WorkspaceReloadContext), designReload = designReloadNotice(readError, reload !== void 0), hasNotice = saveNotice !== void 0 || readError !== void 0 || draft?.error !== void 0, status = update?.status, applied = status?.state === "applied" ? status : void 0, waiting = status?.state === "pending" || status?.state === "applying", links = applied?.changes ?? [], failure2 = status?.state === "needs_attention" && status.attention.kind === "cannot_apply" ? status.attention.reason : void 0, canChange = status === void 0 || status.state === "pending" || status.state === "applying", reviewable = failure2 === void 0 || update === void 0 ? void 0 : reviewableUpdateAnswers(update, decisions), failedChoices = reviewable === void 0 ? [] : choices.filter((choice) => choice.updateID === update?.update_id && reviewable.has(choice.key)), singleFailure = failedChoices.length === 1 ? failedChoices[0] : void 0;
+let draftAvailability = draftActions?.availability ?? "unavailable", questionID = (0, import_react109.useId)(), editorRef = (0, import_react109.useRef)(null), receiptRef = (0, import_react109.useRef)(null), receiptHeading = (0, import_react109.useRef)(null), editing = editor?.key, draftDialogID = "workspace-receipt-unsent-change", [changesOpen, setChangesOpen] = (0, import_react109.useState)(!1), [draft, setDraft] = (0, import_react109.useState)(), [keptNewerDraft, setKeptNewerDraft] = (0, import_react109.useState)(), attemptedAnswer = draft?.value.attempt?.answer, shownChoice = attemptedAnswer?.type === "custom_answer" ? void 0 : attemptedAnswer, hasVisibleWords = draft !== void 0 && shownChoice === void 0 && draft.value.words.trim() !== "", saveNotice = draft === void 0 ? void 0 : proposalAnswerSaveNotice(draft.value, "dialog", hasVisibleWords), readError = draft?.check.state === "failed" ? draft.check.error : void 0, reload = (0, import_react109.useContext)(WorkspaceReloadContext), designReload = designReloadNotice(readError, reload !== void 0), hasNotice = saveNotice !== void 0 || readError !== void 0 || draft?.error !== void 0, status = update?.status, applied = status?.state === "applied" ? status : void 0, appliedDeclined = applied?.proposal_outcome === "declined", waiting = status?.state === "pending" || status?.state === "applying", links = applied?.changes ?? [], failure2 = status?.state === "needs_attention" && status.attention.kind === "cannot_apply" ? status.attention.reason : void 0, canChange = status === void 0 || status.state === "pending" || status.state === "applying", reviewable = failure2 === void 0 || update === void 0 ? void 0 : reviewableUpdateAnswers(update, decisions), failedChoices = reviewable === void 0 ? [] : choices.filter((choice) => choice.updateID === update?.update_id && reviewable.has(choice.key)), singleFailure = failedChoices.length === 1 ? failedChoices[0] : void 0;
 (0, import_react109.useLayoutEffect)(() => {
 let opened = editorRef.current;
 if (opened === null) return;
@@ -155887,6 +155939,7 @@ tabIndex: -1,
 className: "answer-receipt",
 "aria-label": "Your answers",
 "data-compact": compact || void 0,
+"data-declined": appliedDeclined || void 0,
 "data-answer-update": update?.update_id,
 children: [
 compact ? null : /* @__PURE__ */ (0, import_jsx_runtime143.jsxs)("header", { className: "answer-receipt-heading", children: [
@@ -155935,8 +155988,13 @@ children: choosingAgain ? "Choose again" : "Change"
 editor?.key === choice.key ? /* @__PURE__ */ (0, import_jsx_runtime143.jsx)("div", { className: "answer-receipt-editor", ref: editorRef, tabIndex: -1, "aria-labelledby": label, children: editor.render(label) }) : null
 ] }, choice.key);
 }) }),
-applied !== void 0 || waiting && !compact ? /* @__PURE__ */ (0, import_jsx_runtime143.jsxs)("div", { className: "answer-receipt-result", "data-outcome": applied === void 0 ? "waiting" : "applied", children: [
-/* @__PURE__ */ (0, import_jsx_runtime143.jsx)("strong", { role: "status", children: applied !== void 0 ? "Applied" : status?.state === "applying" ? "The Architect has taken your answers" : "Saved \xB7 waiting for the Architect to pick it up" }),
+applied !== void 0 || waiting && !compact ? /* @__PURE__ */ (0, import_jsx_runtime143.jsxs)(
+"div",
+{
+className: "answer-receipt-result",
+"data-outcome": applied === void 0 ? "waiting" : appliedDeclined ? "declined" : "applied",
+children: [
+/* @__PURE__ */ (0, import_jsx_runtime143.jsx)("strong", { role: "status", children: appliedDeclined ? "Proposal declined" : applied !== void 0 ? "Applied" : status?.state === "applying" ? "The Architect has taken your answers" : "Saved \xB7 waiting for the Architect to pick it up" }),
 status?.state === "pending" && onOpenChannel !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime143.jsx)(Button, { variant: "ghost", onClick: onOpenChannel, children: "Ask in Project channel" }) : null,
 applied !== void 0 && links.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime143.jsxs)(
 Popover2,
@@ -155970,7 +156028,9 @@ JSON.stringify([change.kind, change.parent_key, change.key])
 ]
 }
 ) : null
-] }) : null,
+]
+}
+) : null,
 failure2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime143.jsxs)("div", { className: "answer-receipt-result", children: [
 /* @__PURE__ */ (0, import_jsx_runtime143.jsx)("strong", { children: "Couldn\u2019t apply these answers" }),
 renderMessageMarkdown(failure2, { softBreak: "space" })
