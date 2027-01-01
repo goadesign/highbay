@@ -66,33 +66,42 @@ func (c *ControlPlane) BeginMigrationChange(
 	if !ok || principal.Kind != CallerGuide || principal.ID != c.team.Owner || principal.CallerID == "" {
 		return nil, genhighbay.MakeForbidden(errors.New("an authenticated Architect session is required"))
 	}
+	brief, err := c.saveMigrationBrief(ctx, principal, p)
+	if err != nil {
+		return nil, err
+	}
+	return c.openSavedBrief(ctx, brief), nil
+}
+
+// saveMigrationBrief checks the owner's authorization on every call. It holds
+// the checkout and card stable through the save, never through the following read.
+func (c *ControlPlane) saveMigrationBrief(
+	ctx context.Context, principal Principal, p *genhighbay.BeginMigrationChangePayload,
+) (briefRecord, error) {
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	start, err := c.loadMigrationAuthorization(p.ChangeID)
 	if err != nil {
-		return nil, err
+		return briefRecord{}, err
 	}
 	if start.standalone != nil && start.standalone.Stopped {
-		return nil, genhighbay.MakeConflict(errors.New("the owner stopped this migration; read list_changes for current work"))
+		return briefRecord{}, genhighbay.MakeConflict(errors.New("the owner stopped this migration; read list_changes for current work"))
 	}
 	if start.binding.Target.Commit != p.StartingCommit {
-		return nil, genhighbay.MakeConflict(errors.New("the migration's starting commit changed; read list_changes for the current assignment"))
+		return briefRecord{}, genhighbay.MakeConflict(errors.New("the migration's starting commit changed; read list_changes for the current assignment"))
 	}
 	changeID := p.ChangeID
-	if _, found, err := c.cards.loadBrief(changeID); err != nil {
-		return nil, err
-	} else if found {
-		return &genhighbay.BegunChange{ChangeID: changeID}, nil
+	if existing, found, err := c.cards.loadBrief(changeID); err != nil || found {
+		return existing, err
 	}
 	insp, observed, err := c.inspectAdoption(ctx)
 	if err != nil {
-		return nil, err
+		return briefRecord{}, err
 	}
-	adoption, err := c.migrationStartingPoint(ctx, start, insp, observed)
-	if err != nil {
-		return nil, err
+	if err := c.migrationStartingPoint(ctx, start, insp, observed); err != nil {
+		return briefRecord{}, err
 	}
 	scope := briefRepositoryScope{Commit: start.binding.Target.Commit}
 	if start.feature != nil {
@@ -108,10 +117,7 @@ func (c *ControlPlane) BeginMigrationChange(
 			State:                "sent",
 		},
 	}
-	if err := c.cards.saveBrief(brief, nil); err != nil {
-		return nil, err
-	}
-	return &genhighbay.BegunChange{ChangeID: changeID, Adoption: adoption}, nil
+	return brief, c.cards.saveBrief(brief, nil)
 }
 
 // planTakesNoImportReview refuses a plan that carries a choice about the
@@ -196,26 +202,26 @@ func recordImportReview(
 	return nil
 }
 
-// migrationStartingPoint returns readiness of the inspected checkout (insp,
+// migrationStartingPoint checks readiness of the inspected checkout (insp,
 // target) only for the saved module and branch. A manually switched branch
 // cannot inherit the migration decision. The caller holds the workspace and
 // card locks.
 func (c *ControlPlane) migrationStartingPoint(
 	ctx context.Context, start migrationAuthorization, insp repoclass.Inspection, target adoptionTarget,
-) (*genhighbay.WorkspaceAdoption, error) {
+) error {
 	saved, err := c.reviewedAdoption()
 	if err != nil {
-		return nil, err
+		return err
 	}
-	adoption, err := c.migrationReady(ctx, start, insp, target, saved)
+	err = c.migrationReady(ctx, start, insp, target, saved)
 	if errors.Is(err, errMigrationCheckoutMoved) &&
 		target.Directory != "" && !c.sameAdoptionWorkspace(start.binding.Target, target) {
-		return nil, migrationFolderRequired()
+		return migrationFolderRequired()
 	}
 	if err != nil {
-		return nil, migrationReadinessRefusal{err}
+		return migrationReadinessRefusal{err}
 	}
-	return adoption, nil
+	return nil
 }
 
 // migrationReady decides whether the held migration can start on the observed
@@ -226,31 +232,31 @@ func (c *ControlPlane) migrationStartingPoint(
 func (c *ControlPlane) migrationReady(
 	ctx context.Context, start migrationAuthorization, insp repoclass.Inspection, target adoptionTarget,
 	saved savedAdoption,
-) (*genhighbay.WorkspaceAdoption, error) {
+) error {
 	migration := start.binding
 	if !c.sameAdoptionTarget(migration.Target, target) || insp.GitRoot != migration.Repo {
-		return nil, migrationStartingPointChanged()
+		return migrationStartingPointChanged()
 	}
 	ref, err := existingStarterBranch(ctx, migration.Repo)
 	if err != nil || ref != migration.Ref {
-		return nil, migrationStartingPointChanged()
+		return migrationStartingPointChanged()
 	}
 	adoption := c.adoptionForDesign(insp, target, saved, c.activeAdoptionBaseline)
 	switch c.rerunMigrationStep(migration, start.importCheck(), saved) {
 	case migrationImportReviewRequired:
-		return nil, genhighbay.MakeUnprocessable(errors.New("review the service imports from the rerun before starting migration in Discover"))
+		return genhighbay.MakeUnprocessable(errors.New("review the service imports from the rerun before starting migration in Discover"))
 	case "ready":
-		return nil, genhighbay.MakeUnprocessable(errors.New("this passing Golden Path commit is ready for the saved feature"))
+		return genhighbay.MakeUnprocessable(errors.New("this passing Golden Path commit is ready for the saved feature"))
 	}
 	if adoption.NextAction == "send_request" {
-		return adoption, nil
+		return nil
 	}
 	if adoption.NextAction == "review_service_imports" {
 		if err := migrationBlocker(adoption.ServiceImports); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	return nil, genhighbay.MakeUnprocessable(errors.New("the migration needs a passing baseline on its starting commit"))
+	return genhighbay.MakeUnprocessable(errors.New("the migration needs a passing baseline on its starting commit"))
 }
 
 // rerunMigrationStep derives the owner action after a fresh passing run for
@@ -641,7 +647,7 @@ func (c *ControlPlane) claimMigrationNoticeLocked(
 	if err != nil {
 		return ArchitectNotice{}, err
 	}
-	if _, err := c.migrationStartingPoint(ctx, start, insp, observed); err != nil {
+	if err := c.migrationStartingPoint(ctx, start, insp, observed); err != nil {
 		return ArchitectNotice{}, err
 	}
 	notice := ArchitectNotice{
@@ -803,7 +809,7 @@ func (c *ControlPlane) unframedMigrationStep(
 	if pendingDesign {
 		startErr = c.requireMigrationCheckout(ctx, *migration, saved.BaselineTarget.Commit)
 	} else {
-		_, startErr = c.migrationStartingPoint(ctx, start, insp, observed)
+		startErr = c.migrationStartingPoint(ctx, start, insp, observed)
 	}
 	switch {
 	case errors.As(startErr, &unowned):

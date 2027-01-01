@@ -14,6 +14,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhighbayhttp "github.com/goadesign/highbay/gen/http/highbay/client"
+	"github.com/goadesign/highbay/internal/testchange"
 )
 
 const (
@@ -92,24 +93,25 @@ func prepareBuild(ctx context.Context, ws *workspace) error {
 func (ws *workspace) proposeLibraryChange(
 	ctx context.Context, draft *genhighbay.StoryRefresh, summary string,
 ) (*genhighbay.ChangeCard, error) {
-	begun, err := invoke[genhighbay.BegunChange](ctx, ws.guide.BeginChange(),
-		&genhighbay.BeginChangePayload{Brief: summary})
+	begun, err := testchange.OpenedRequest(invoke[genhighbay.BegunChange](ctx, ws.guide.BeginChange(),
+		&genhighbay.BeginChangePayload{Brief: summary}))
 	if err != nil {
 		return nil, fmt.Errorf("begin library change: %w", err)
 	}
 	// During first use (before the first change merges), each additional
 	// request must also be authorized on the current commit through Start.
+	brief := begun
 	if begun.NextAction != nil && begun.NextAction.Actor == "person" {
 		if err := ws.startSavedBrief(ctx, begun.ChangeID, true); err != nil {
 			return nil, err
 		}
+		brief, err = invoke[genhighbay.ArchitectBrief](ctx, ws.guide.GetBrief(),
+			&genhighbay.GetBriefPayload{ChangeID: begun.ChangeID})
+		if err != nil {
+			return nil, fmt.Errorf("read library brief %s: %w", begun.ChangeID, err)
+		}
 	}
-	brief, err := invoke[genhighbay.ArchitectBrief](ctx, ws.guide.GetBrief(),
-		&genhighbay.GetBriefPayload{ChangeID: begun.ChangeID})
-	if err != nil {
-		return nil, fmt.Errorf("read library brief %s: %w", begun.ChangeID, err)
-	}
-	proposal, err := invoke[genhighbay.ChangeCard](ctx, ws.guide.ProposeChange(),
+	proposal, err := testchange.OpenedDesignCard(invoke[genhighbay.SavedDesign](ctx, ws.guide.ProposeChange(),
 		&genhighbay.ProposeChangePayload{
 			ChangeID: begun.ChangeID, StoryRefreshOpID: draft.OpID, OutcomesRevision: brief.Revision,
 			Analysis: &genhighbay.CP1Analysis{
@@ -117,7 +119,7 @@ func (ws *workspace) proposeLibraryChange(
 				Examples:           []*genhighbay.CP1AnalysisExample{},
 				PreservedBehaviors: []string{"Members can still search the catalog."},
 			},
-		})
+		}))
 	if err != nil {
 		return nil, fmt.Errorf("propose library change: %w", err)
 	}
@@ -198,11 +200,12 @@ func (ws *workspace) reviewProposal(ctx context.Context, changeID, revision stri
 		return err
 	}
 	if withFindings {
-		card, err := invoke[genhighbay.ChangeCard](ctx, ws.user.GetChange(),
+		cardDetail, err := invoke[genhighbay.ChangeDetail](ctx, ws.user.GetChange(),
 			&genhighbay.GetChangePayload{ChangeID: changeID})
 		if err != nil {
 			return err
 		}
+		card := cardDetail.Card
 		var dissentID string
 		for _, finding := range card.SkepticFindings {
 			if finding.Title == "Staff approval for every reservation" {
@@ -502,11 +505,12 @@ func proposeExpiryUpdate(ctx context.Context, ws *workspace) error {
 
 // proposeBuildQuestion publishes questions for the same change as the active build.
 func proposeBuildQuestion(ctx context.Context, ws *workspace) error {
-	card, err := invoke[genhighbay.ChangeCard](ctx, ws.user.GetChange(),
+	cardDetail, err := invoke[genhighbay.ChangeDetail](ctx, ws.user.GetChange(),
 		&genhighbay.GetChangePayload{ChangeID: ws.run.changeID})
 	if err != nil {
 		return err
 	}
+	card := cardDetail.Card
 	draft, err := ws.prepareReservationQuestions(ctx)
 	if err != nil {
 		return err
@@ -521,16 +525,17 @@ func proposeBuildQuestion(ctx context.Context, ws *workspace) error {
 
 // proposeBuildUpdate evaluates and reviews a replacement beside the active agreement.
 func proposeBuildUpdate(ctx context.Context, ws *workspace, summary string) error {
-	card, err := invoke[genhighbay.ChangeCard](ctx, ws.user.GetChange(),
+	cardDetail, err := invoke[genhighbay.ChangeDetail](ctx, ws.user.GetChange(),
 		&genhighbay.GetChangePayload{ChangeID: ws.run.changeID})
 	if err != nil {
 		return err
 	}
+	card := cardDetail.Card
 	draft, err := ws.refreshLibraryFlowTitle(ctx, "loans", summary)
 	if err != nil {
 		return err
 	}
-	updated, err := invoke[genhighbay.ChangeCard](ctx, ws.guide.ReviseChange(), &genhighbay.ReviseChangePayload{
+	updated, err := testchange.OpenedDesignCard(invoke[genhighbay.SavedDesign](ctx, ws.guide.ReviseChange(), &genhighbay.ReviseChangePayload{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
 		RevisionNote: summary, StoryRefreshOpID: draft.OpID,
 		Analysis: &genhighbay.CP1RevisionAnalysis{
@@ -538,7 +543,7 @@ func proposeBuildUpdate(ctx context.Context, ws *workspace, summary string) erro
 			Examples: []*genhighbay.CP1RevisionAnalysisExample{}, RemovedExampleIds: []string{},
 			PreservedBehaviors: []string{"Members can still search the catalog."},
 		},
-	})
+	}))
 	if err != nil {
 		return err
 	}

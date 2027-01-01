@@ -402,13 +402,13 @@ func (c *Client) ModelDiagramWriting(ctx context.Context) (res string, err error
 //   - "drafted_before_drop" (type *goa.ServiceError): A build was dropped after this refresh. Call refresh_story to remake and evaluate the draft.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) ProposeChange(ctx context.Context, p *ProposeChangePayload) (res *ChangeCard, err error) {
+func (c *Client) ProposeChange(ctx context.Context, p *ProposeChangePayload) (res *SavedDesign, err error) {
 	var ires any
 	ires, err = c.ProposeChangeEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*ChangeCard), nil
+	return ires.(*SavedDesign), nil
 }
 
 // ReviseChange calls the "revise_change" endpoint of the "highbay" service.
@@ -419,13 +419,13 @@ func (c *Client) ProposeChange(ctx context.Context, p *ProposeChangePayload) (re
 //   - "drafted_before_drop" (type *goa.ServiceError): The evaluation used a design from before a dropped build. The message identifies how the Architect can proceed.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) ReviseChange(ctx context.Context, p *ReviseChangePayload) (res *ChangeCard, err error) {
+func (c *Client) ReviseChange(ctx context.Context, p *ReviseChangePayload) (res *SavedDesign, err error) {
 	var ires any
 	ires, err = c.ReviseChangeEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*ChangeCard), nil
+	return ires.(*SavedDesign), nil
 }
 
 // ConfirmIntent calls the "confirm_intent" endpoint of the "highbay" service.
@@ -450,13 +450,13 @@ func (c *Client) ConfirmIntent(ctx context.Context, p *ConfirmIntentPayload) (re
 //   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) GetChange(ctx context.Context, p *GetChangePayload) (res *ChangeCard, err error) {
+func (c *Client) GetChange(ctx context.Context, p *GetChangePayload) (res *ChangeDetail, err error) {
 	var ires any
 	ires, err = c.GetChangeEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*ChangeCard), nil
+	return ires.(*ChangeDetail), nil
 }
 
 // DeclineRevision calls the "decline_revision" endpoint of the "highbay"

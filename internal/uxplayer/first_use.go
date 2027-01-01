@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 )
 
 // startCheckSteps are the workspace steps between a request's Start and the
@@ -148,8 +149,8 @@ func (ws *workspace) startFirstUseDesign(ctx context.Context, summary string, wa
 	if err != nil {
 		return "", err
 	}
-	begun, err := invoke[genhighbay.BegunChange](ctx, ws.guide.BeginChange(),
-		&genhighbay.BeginChangePayload{Brief: summary})
+	begun, err := testchange.OpenedRequest(invoke[genhighbay.BegunChange](ctx, ws.guide.BeginChange(),
+		&genhighbay.BeginChangePayload{Brief: summary}))
 	if err != nil {
 		return "", fmt.Errorf("begin first-use brief: %w", err)
 	}
@@ -162,8 +163,8 @@ func (ws *workspace) startFirstUseDesign(ctx context.Context, summary string, wa
 	if !waitForReady {
 		return begun.ChangeID, nil
 	}
-	started, err := invoke[genhighbay.BegunChange](ctx, ws.guide.BeginChange(),
-		&genhighbay.BeginChangePayload{Brief: summary})
+	started, err := testchange.OpenedRequest(invoke[genhighbay.BegunChange](ctx, ws.guide.BeginChange(),
+		&genhighbay.BeginChangePayload{Brief: summary}))
 	if err != nil {
 		return "", fmt.Errorf("recheck started brief: %w", err)
 	}

@@ -101,7 +101,9 @@ func (c *ControlPlane) beginOperationActivity(
 			end = RoleStepRetain
 			switch name {
 			case "propose_change":
-				savedChangeID = result.(*genhighbay.ChangeCard).ChangeID
+				// A successful save always belongs to the submitted request,
+				// even when Highbay could not reopen the card afterwards.
+				savedChangeID = req.(*genhighbay.ProposeChangePayload).ChangeID
 			case "get_brief":
 				// A result that tells the Architect to wait hands the next action
 				// to the person or Highbay, so the read is no longer its work. A

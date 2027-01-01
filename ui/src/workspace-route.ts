@@ -752,6 +752,12 @@ function verificationReadError(failure: Failure): string {
     : failure.message;
 }
 
+// pendingProposal selects the same revision for review and agreement.
+// A revision waiting beside an agreed design takes precedence.
+function pendingProposal(card: ChangeCard): ChangeCard | ProposedRevision | undefined {
+  return card.proposed_revision ?? (card.status === "needs_confirmation" ? card : undefined);
+}
+
 // readSelectedChange loads the submitted brief, Change Card, and evaluated
 // StudioSnapshot for a change address while preserving active edits on older revisions.
 export async function readSelectedChange(
@@ -807,9 +813,9 @@ export async function readSelectedChange(
   }
   if (proposal === null) return { kind: "ok", selected: { brief: briefRead.result }, subjectError: null };
 
-  const card = proposal.result;
+  const card = proposal.result.card;
   const workspaceProposal = latest.designing.find((item) => item.state === "proposal" && item.change_id === current.id);
-  const savedProposal = card.proposed_revision ?? (card.status === "needs_confirmation" ? card : undefined);
+  const savedProposal = pendingProposal(card);
   // An ordinary revision can land between the two reads. Keep the previous
   // view until the workspace and Change Card describe the same live proposal.
   if (opened?.saved !== true && workspaceProposal?.request_revision !== savedProposal?.request_revision) {
@@ -936,13 +942,14 @@ export async function collectPendingConfirmations(
   | { ok: true; confirmations: { confirmation: Operations["confirm_intent"]["request"]; title: string }[] }
   | { ok: false; message: string }
 > {
-  const cards = await Promise.all(pending.map((ref) => request("get_change", { change_id: ref.change_id })));
+  const details = await Promise.all(pending.map((ref) => request("get_change", { change_id: ref.change_id })));
   const confirmations: { confirmation: Operations["confirm_intent"]["request"]; title: string }[] = [];
-  for (const [index, card] of cards.entries()) {
+  for (const [index, detail] of details.entries()) {
     const expected = pending[index];
-    if (!card.ok) return { ok: false, message: card.message };
-    const proposed = card.result.proposed_revision ?? (card.result.status === "needs_confirmation" ? card.result : undefined);
-    if (proposed === undefined || card.result.change_id !== expected.change_id || proposed.request_revision !== expected.request_revision) {
+    if (!detail.ok) return { ok: false, message: detail.message };
+    const { card } = detail.result;
+    const proposed = pendingProposal(card);
+    if (proposed === undefined || card.change_id !== expected.change_id || proposed.request_revision !== expected.request_revision) {
       return { ok: false, message: "An earlier proposal changed. Review the current proposals before agreeing." };
     }
     confirmations.push({ confirmation: confirmationFor(expected.change_id, proposed), title: proposed.summary });

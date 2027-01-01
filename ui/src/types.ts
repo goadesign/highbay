@@ -419,6 +419,11 @@ export interface ChangeDesignAnswerRequestBody {
   request_revision: string;
 }
 
+export interface ChangeDetail {
+  card: ChangeCard;
+  verification?: ChangeVerification;
+}
+
 export interface ChangeListVersion {
   version: string;
 }
@@ -435,6 +440,11 @@ export interface ChangeRevision2 {
 export interface ChangeRevisionRef {
   change_id: string;
   request_revision: string;
+}
+
+export interface ChangeVerification {
+  latest_verification?: VerificationRunSummary;
+  verification_unreadable: boolean;
 }
 
 export interface CheckOutputPage {
@@ -770,6 +780,10 @@ export interface FileText {
 
 export interface GetRepositoryDocumentResponseBody {
   markdown: string;
+}
+
+export interface GetVerificationPayload {
+  run_id: string;
 }
 
 export interface GoSourceLocation {
@@ -2553,6 +2567,7 @@ export interface VerificationActivitySubject {
 export interface VerificationAttempt {
   accepted_at: string;
   failure_reasons: VerificationFailure[];
+  get_verification?: GetVerificationPayload;
   inputs_current: boolean;
   missing_required_test_count?: number;
   number: number;
@@ -2656,6 +2671,15 @@ export interface VerificationRun {
   suite_commit: string;
   target_id: string;
   test_source: ({ "source": "evaluator" } | { "commit": string; "notice": string; "source": "written_tests" });
+}
+
+export interface VerificationRunSummary {
+  accepted_at: string;
+  get_verification?: GetVerificationPayload;
+  inputs_current: boolean;
+  progress?: ({ "type": "preparing"; "value": VerificationPreparation } | { "type": "running_scenarios"; "value": VerificationScenarios });
+  run_id: string;
+  state: "running" | "passed" | "failed" | "not_completed";
 }
 
 export interface VerificationRunning {
@@ -3431,7 +3455,7 @@ export interface Operations {
   withdraw_brief_correction: { request: WithdrawBriefCorrectionRequest; result: BriefCorrection; failure: ServerError };
   send_brief_to_architect: { request: SendBriefToArchitectRequest; result: undefined; failure: ServerError };
   confirm_intent: { request: ConfirmIntentRequest; result: ChangeCard; failure: ServerError };
-  get_change: { request: GetChangeRequest; result: ChangeCard; failure: ServerError };
+  get_change: { request: GetChangeRequest; result: ChangeDetail; failure: ServerError };
   get_build: { request: GetBuildRequest; result: ChangeBuild; failure: ServerError };
   get_test_findings: { request: GetTestFindingsRequest; result: TestFindings; failure: ServerError };
   add_to_build: { request: AddToBuildRequest; result: BuildTargetProgress; failure: ServerError | BuildTargetChanged };
@@ -4863,7 +4887,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   withdraw_brief_correction: { method: "DELETE", success: 200, encode: encodeWithdrawBriefCorrection, decode: isBriefCorrection, decodeFailure: decodeWithdrawBriefCorrectionFailure },
   send_brief_to_architect: { method: "POST", success: 204, encode: encodeSendBriefToArchitect, decode: isNoContent, decodeFailure: decodeSendBriefToArchitectFailure },
   confirm_intent: { method: "POST", success: 200, encode: encodeConfirmIntent, decode: isChangeCard, decodeFailure: decodeConfirmIntentFailure },
-  get_change: { method: "GET", success: 200, encode: encodeGetChange, decode: isChangeCard, decodeFailure: decodeGetChangeFailure },
+  get_change: { method: "GET", success: 200, encode: encodeGetChange, decode: isChangeDetail, decodeFailure: decodeGetChangeFailure },
   get_build: { method: "GET", success: 200, encode: encodeGetBuild, decode: isChangeBuild, decodeFailure: decodeGetBuildFailure },
   get_test_findings: { method: "GET", success: 200, encode: encodeGetTestFindings, decode: isTestFindings, decodeFailure: decodeGetTestFindingsFailure },
   add_to_build: { method: "POST", success: 200, encode: encodeAddToBuild, decode: isBuildTargetProgress, decodeFailure: decodeAddToBuildFailure },
@@ -7523,6 +7547,21 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "ChangeDetail": {
+    "type": "object",
+    "required": [
+      "card"
+    ],
+    "properties": {
+      "card": {
+        "$ref": "#/$defs/ChangeCard"
+      },
+      "verification": {
+        "$ref": "#/$defs/ChangeVerification"
+      }
+    },
+    "additionalProperties": false
+  },
   "ChangeListVersion": {
     "type": "object",
     "required": [
@@ -7575,6 +7614,21 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "request_revision": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ChangeVerification": {
+    "type": "object",
+    "required": [
+      "verification_unreadable"
+    ],
+    "properties": {
+      "latest_verification": {
+        "$ref": "#/$defs/VerificationRunSummary"
+      },
+      "verification_unreadable": {
+        "type": "boolean"
       }
     },
     "additionalProperties": false
@@ -10192,6 +10246,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     ],
     "properties": {
       "markdown": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "GetVerificationPayload": {
+    "type": "object",
+    "required": [
+      "run_id"
+    ],
+    "properties": {
+      "run_id": {
         "type": "string"
       }
     },
@@ -20076,6 +20142,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "$ref": "#/$defs/VerificationFailure"
         }
       },
+      "get_verification": {
+        "$ref": "#/$defs/GetVerificationPayload"
+      },
       "inputs_current": {
         "type": "boolean"
       },
@@ -21042,6 +21111,83 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
             },
             "additionalProperties": false
           }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "VerificationRunSummary": {
+    "type": "object",
+    "required": [
+      "run_id",
+      "state",
+      "inputs_current",
+      "accepted_at"
+    ],
+    "properties": {
+      "accepted_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "get_verification": {
+        "$ref": "#/$defs/GetVerificationPayload"
+      },
+      "inputs_current": {
+        "type": "boolean"
+      },
+      "progress": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "preparing"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/VerificationPreparation"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "running_scenarios"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/VerificationScenarios"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "run_id": {
+        "type": "string"
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "running",
+          "passed",
+          "failed",
+          "not_completed"
         ]
       }
     },
@@ -23149,6 +23295,11 @@ export function isChangeBuild(value: unknown): value is ChangeBuild {
 // isChangeCard validates a parsed answer against the generated ChangeCard schema.
 export function isChangeCard(value: unknown): value is ChangeCard {
   return matchesSchema(value, { $ref: "#/$defs/ChangeCard" });
+}
+
+// isChangeDetail validates a parsed answer against the generated ChangeDetail schema.
+export function isChangeDetail(value: unknown): value is ChangeDetail {
+  return matchesSchema(value, { $ref: "#/$defs/ChangeDetail" });
 }
 
 // isChangeListVersion validates a parsed answer against the generated ChangeListVersion schema.
