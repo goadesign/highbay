@@ -1257,12 +1257,10 @@ func unmarshalRequiredClientCapabilitiesResponseBodyToMcphighbayRequiredClientCa
 func unmarshalElicitationCapabilitiesResponseBodyToMcphighbayElicitationCapabilities(v *ElicitationCapabilitiesResponseBody) *mcphighbay.ElicitationCapabilities {
 	res := &mcphighbay.ElicitationCapabilities{}
 	if v.Form != nil {
-		res.Form = &struct {
-		}{}
+		res.Form = &struct{}{}
 	}
 	if v.URL != nil {
-		res.URL = &struct {
-		}{}
+		res.URL = &struct{}{}
 	}
 
 	return res

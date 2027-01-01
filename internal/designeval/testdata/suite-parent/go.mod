@@ -5,7 +5,7 @@ go 1.27.3
 require (
 	github.com/davecgh/go-spew v1.1.1
 	github.com/kr/text v0.2.0
-	goa.design/goa/v3 v3.38.0
+	goa.design/goa/v3 v3.39.0
 )
 
 require (
