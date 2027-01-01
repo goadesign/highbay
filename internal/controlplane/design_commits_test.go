@@ -89,6 +89,14 @@ func decodeFixtureDesign(t *testing.T, source, goMod string) map[string]string {
 // synthesized evaluation, creating the first generation if needed.
 func fixtureStoryProvenance(t *testing.T, cp *ControlPlane) *madeFromSnapshot {
 	t.Helper()
+	provenance := fixtureDraftProvenance(t, cp)
+	return cloneMadeFromSnapshot(&madeFromSnapshot{Start: provenance.Start, Entries: provenance.Entries})
+}
+
+// fixtureDraftProvenance reads the draft record for synthetic evaluations that
+// need its write number alongside the history, without evaluating design files.
+func fixtureDraftProvenance(t *testing.T, cp *ControlPlane) madeFromRecord {
+	t.Helper()
 	cp.draftMu.Lock()
 	defer cp.draftMu.Unlock()
 	provenance, exists, err := cp.cards.loadMadeFrom()
@@ -97,7 +105,7 @@ func fixtureStoryProvenance(t *testing.T, cp *ControlPlane) *madeFromSnapshot {
 		provenance = madeFromRecord{Write: 1, Start: madeFromStart{Write: 1}}
 		require.NoError(t, cp.cards.saveMadeFrom(provenance))
 	}
-	return cloneMadeFromSnapshot(&madeFromSnapshot{Start: provenance.Start, Entries: provenance.Entries})
+	return provenance
 }
 
 // TestDesignCommitSurvivesCardWriterRestart checks that a commit anchored before
