@@ -45477,9 +45477,9 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
 
       assert.match(h.document.querySelector(".dp-sub")?.textContent ?? "", /Project commit bbbbbbb and 2 earlier requests/);
       assert.match(h.document.body.textContent,
-        /Highbay applies project changes first, then earlier requests in order; where edits conflict, the last one wins\. You’ll review the new proposal before agreeing\./);
+        /Where changes conflict, the project and earlier requests replace your current proposal\. Highbay applies project changes first, then earlier requests in order, each replacing earlier conflicts\. You’ll review the new proposal before agreeing\./);
       assert.match(h.document.body.textContent,
-        /Both sides added this file; the starting copy replaces it with the last applied source\./);
+        /Both sides added this file; the starting copy replaces your file with the last applied source\./);
 
       const flowOptions = await h.openViewMenu();
       assert.deepEqual(flowOptions.map((el) => el.textContent.trim()), [
@@ -45553,6 +45553,21 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       assert.equal(abortedVersions.includes("source_2_before"), true, "switching away aborts in-flight source read");
       await h.React.act(async () => { releaseSlowBefore(); await Promise.resolve(); });
       assert.doesNotMatch(h.document.body.textContent, /STALE_ABORTED_SOURCE/);
+
+      // Single earlier request uses singular wording while still stating current proposal is replaced.
+      await h.render({
+        ...multiSourceRefresh,
+        input: {
+          ...multiSourceRefresh.input,
+          source: {
+            project_commit: "b".repeat(40),
+            earlier_revisions: [{ change_id: "chg-a", request_revision: "1".repeat(64) }],
+          },
+        },
+      });
+      assert.match(h.document.querySelector(".dp-sub")?.textContent ?? "", /Project commit bbbbbbb and 1 earlier request(?!s)/);
+      assert.match(h.document.body.textContent,
+        /Where changes conflict, the project and earlier request replace your current proposal\. Highbay applies project changes first, then the earlier request, replacing earlier conflicts\. You’ll review the new proposal before agreeing\./);
 
       // Changed earlier request turns the review into Stop-only conflict_unavailable with verbatim server reason.
       const changedReason = "Earlier request “Checkout” changed while this review was open. Stop this update and request it again against the current earlier designs.";

@@ -548,11 +548,12 @@ empty, or deletes the file. Select each file to inspect the changes from the
 current proposal first, or switch the **View** selector to the starting file,
 the current proposal, or the **Before** and **After** versions of each source
 that changed that file; large files open in pages so you can read the full
-text. For a proposal refresh with earlier requests, Highbay applies project
-changes first and then earlier requests in order; where edits conflict, the
-last one wins. Continue with those starting files—and before agreeing, check
-that the new proposal keeps the edits you want or select **Request a change**—or
-stop the request to record it as **Not applied** in History and keep the current
+text. For a proposal refresh with earlier requests, conflicting changes from the
+project and earlier requests replace your current proposal (Highbay applies
+project changes first, then earlier requests in order, each replacing earlier
+conflicts). Continue with those starting files—and before agreeing, check that
+the new proposal keeps the edits you want or select **Request a change**—or stop
+the request to record it as **Not applied** in History and keep the current
 proposal unchanged.
 An applied update links to the design it produced. **Undo** requests a reversal
 of one update. **Restore this version** requests a new proposal based on that
@@ -756,8 +757,9 @@ bring the project and selected earlier designs into this proposal. If those
 sources overlap with the current proposal, choose **Review conflicting files**
 (from the proposal or **History**) to inspect each overlapping file, its changes
 from the current proposal, its starting file, and each contributing source.
-Highbay applies project changes first, then earlier requests in order; where
-edits conflict, the last one wins. Continue to build from those starting
+Where changes conflict, the project and earlier requests replace your current
+proposal—Highbay applies project changes first, then earlier requests in order,
+each replacing earlier conflicts. Continue to build from those starting
 files—and before agreeing, check that the new proposal keeps the edits you want
 or select **Request a change**—or stop the refresh to keep the current proposal
 unchanged.
