@@ -604,7 +604,7 @@
   max-inline-size: 100%;
   min-block-size: 58px;
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template: auto 1fr auto / minmax(0, 1fr);
   justify-items: start;
   gap: 5px;
   padding: 7px 9px;
@@ -620,7 +620,7 @@
   border-color: var(--border-input);
 }
 @media (min-width: 641px) {
-  .overview-step:has([data-stacked="true"]) {
+  .overview-step:has([data-stacked="true"], .flow-action-diagnostic) {
     inline-size: 216px;
   }
 }

@@ -6630,7 +6630,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     max-inline-size: 100%;
     min-block-size: 58px;
     display: grid;
-    grid-template-rows: auto 1fr auto;
+    grid-template: auto 1fr auto / minmax(0, 1fr);
     justify-items: start;
     gap: 5px;
     padding: 7px 9px;
@@ -6646,7 +6646,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     border-color: var(--border-input);
   }
   @media (min-width: 641px) {
-    .overview-step:has([data-stacked=true]) {
+    .overview-step:has([data-stacked=true], .flow-action-diagnostic) {
       inline-size: 216px;
     }
   }
@@ -7076,6 +7076,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
 @layer layouts {
   .overview-step-content {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 5px;
     min-inline-size: 0;
     inline-size: 100%;
@@ -7108,10 +7109,12 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .flow-action-work {
     display: block;
+    min-inline-size: 0;
+    max-inline-size: 100%;
     color: var(--muted);
     font-size: 11px;
     line-height: 1.35;
-    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
   }
   .flow-actions > .ui-badge {
     justify-self: start;
@@ -119915,7 +119918,7 @@ expanded ? "Show fewer" : "+".concat(hidden, " more"),
 ] })
 ] })
 ] }),
-diagnostics.map((item) => /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("span", { className: "flow-action-work", children: item.message }, item.message))
+diagnostics.map((item) => /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("span", { className: "flow-action-work flow-action-diagnostic", children: item.message }, item.message))
 ] });
 }
 

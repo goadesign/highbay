@@ -1,6 +1,7 @@
 /* Action links belong with the step they describe, including on narrow screens. */
 .overview-step-content {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 5px;
   min-inline-size: 0;
   inline-size: 100%;
@@ -39,10 +40,12 @@
 
 .flow-action-work {
   display: block;
+  min-inline-size: 0;
+  max-inline-size: 100%;
   color: var(--muted);
   font-size: 11px;
   line-height: 1.35;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 .flow-actions > .ui-badge {

@@ -74,6 +74,6 @@ export function FlowActions({ snapshot, flow, step, address, onNavigate, walk, f
         </div>
       </div>
     )}
-    {diagnostics.map((item) => <span key={item.message} className="flow-action-work">{item.message}</span>)}
+    {diagnostics.map((item) => <span key={item.message} className="flow-action-work flow-action-diagnostic">{item.message}</span>)}
   </>;
 }

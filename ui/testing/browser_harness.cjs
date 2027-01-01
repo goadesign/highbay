@@ -2467,12 +2467,32 @@ async function runFlowActionsScenario(dt, input) {
       }
       throw new Error(`${message}: ${await evaluate(tab, "document.body.innerText.slice(0, 1400)")}`);
     };
-    await ready(`Boolean(${link}) && document.querySelector(".flow-actions").innerText.includes("Asks a person first") &&
-      document.querySelector(".flow-actions").innerText.includes("Handled by Research · steps not shown in this flow")`,
+    const approval = `(${link})?.closest(".flow-actions")`;
+    await ready(`(${approval})?.innerText.includes("Asks a person first") &&
+      (${approval})?.innerText.includes("Handled by Research · steps not shown in this flow")`,
     "The saved step did not name its action, approval, and destination");
+    const diagnostic = 'document.querySelector(".overview-step .flow-action-diagnostic")';
+    await ready(`(${diagnostic})?.innerText.includes("does not ask for it")`, "The flow did not show the approval mismatch");
     const viewports = [[1920, 1080, "1920"], [1440, 900, "1440"], [1280, 820, "1280"], [390, 844, "390"]];
-    const fits = async () => assert.equal(await evaluate(tab, `Array.from(document.querySelectorAll(".flow-action")).every((row) => row.scrollWidth <= row.clientWidth + 1)`), true);
-    await captureBriefScreens(tab, input.capture_directory, "flow-actions", fits, viewports);
+    const fits = async () => {
+      assert.equal(await evaluate(tab, `Array.from(document.querySelectorAll(".flow-action")).every((row) => row.scrollWidth <= row.clientWidth + 1)`), true);
+      assert.equal(await evaluate(tab, `(() => {
+        const note = ${diagnostic};
+        const right = note.closest(".overview-step").getBoundingClientRect().right + 1;
+        const text = document.createRange();
+        text.selectNodeContents(note);
+        return note.getBoundingClientRect().right <= right && Array.from(text.getClientRects()).every(line => line.right <= right);
+      })()`), true, "The approval diagnostic extends past its flow card");
+    };
+    for (const [width, height] of viewports) {
+      await setViewport(tab, width, height, width <= 390);
+      await fits();
+    }
+    await captureBriefScreens(tab, input.capture_directory, "flow-actions", undefined, viewports);
+    await captureBriefScreens(tab, input.capture_directory, "flow-action-mismatch", async () => {
+      await evaluate(tab, `(${diagnostic}).closest(".overview-step").scrollIntoView({ block: "center", inline: "center" }), true`);
+      await fits();
+    }, viewports);
     await setViewport(tab, 1280, 820);
     await evaluate(tab, `(${link}).click(), true`);
     const contract = `document.querySelector('section[aria-label="Approve rollback"]')`;

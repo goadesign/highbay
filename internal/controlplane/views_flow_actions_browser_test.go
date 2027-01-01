@@ -15,11 +15,13 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/stretchr/testify/require"
 )
 
 // TestFlowActionsInARealBrowser opens approval and unused actions from a saved
-// flow and restores the step, focus and selected Walk diagram on return.
+// flow and restores the step, focus and selected Walk diagram on return. A
+// different step's approval diagnostic must stay inside its flow card.
 func TestFlowActionsInARealBrowser(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -41,13 +43,29 @@ func TestFlowActionsInARealBrowser(t *testing.T) {
 	unused := *tool
 	unused.ID, unused.Name = "commander.triage/actions.publish_summary", "publish_summary"
 	unused.RequiresConfirmation = false
-	evaluation.ServiceContracts[1].AgentTools = []*genhighbay.ToolContract{tool, &unused}
+	preview := unused
+	preview.ID, preview.Name = "commander.triage/actions.preview_canary_rollback", "preview_canary_rollback"
+	preview.Description = "Preview the effect of rolling back the suspect release."
+	preview.Work = genhighbay.NewToolWorkMethod(&genhighbay.MethodToolWork{ServiceKey: "intake", Method: "preview_rollback"})
+	evaluation.ServiceContracts[1].AgentTools = []*genhighbay.ToolContract{tool, &unused, &preview}
 	step := flow.Steps[1]
 	step.ByAgent = new("triage")
 	step.AgentID = new("commander.triage")
 	step.UsesTools = []string{"actions.approve_rollback"}
 	step.RequiresConfirmation = true
 	step.Summary = "Ask whether to roll back"
+	mismatch := *step
+	mismatch.Key = "preview_rollback"
+	mismatch.Summary = "Preview a canary rollback"
+	mismatch.IsOutcome = false
+	mismatch.UsesTools = []string{"actions.preview_canary_rollback"}
+	step.After = []string{mismatch.Key}
+	flow.Steps = []*genhighbay.StudioFlowStep{flow.Steps[0], &mismatch, step}
+	evaluation.Outcome = designeval.OutcomeSucceededWithDiagnostics
+	evaluation.Diagnostics = []*genhighbay.StudioDesignDiagnostic{{
+		Code: "unresolved_key", FlowKey: &flow.Key, StepKey: &mismatch.Key,
+		Message: `Step "preview_rollback" in flow "auto_triage_and_rollback" requires approval, but tool "actions.preview_canary_rollback" does not ask for it. Use a tool of agent "triage" that asks for approval (UsesTool("actions.approve_rollback")), add Confirmation() to "actions.preview_canary_rollback", or remove RequiresConfirmation().`,
+	}}
 	evaluation.ModelJSON = `{
 		"name":"Incident Platform",
 		"model":{"softwareSystems":[{"id":"sys-1","key":"incidents","name":"Incident Platform","containers":[
@@ -61,6 +79,9 @@ func TestFlowActionsInARealBrowser(t *testing.T) {
 			StepKey: flow.Steps[0].Key, AreaKey: flow.Steps[0].AreaKey, ContainerKey: new("intake"), C4EdgeKeys: []string{},
 		}}},
 		{FlowKey: flow.Key, TickIndex: 1, Steps: []*genhighbay.TraceStepCue{{
+			StepKey: mismatch.Key, AreaKey: mismatch.AreaKey, ContainerKey: new("commander"), C4EdgeKeys: []string{},
+		}}},
+		{FlowKey: flow.Key, TickIndex: 2, Steps: []*genhighbay.TraceStepCue{{
 			StepKey: step.Key, AreaKey: step.AreaKey, ContainerKey: new("commander"), C4EdgeKeys: []string{},
 		}}},
 	}
