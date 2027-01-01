@@ -3,7 +3,7 @@
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { resolveObjectURL } from "node:buffer";
-import { webcrypto } from "node:crypto";
+import { createHash, webcrypto } from "node:crypto";
 import { once } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
@@ -15,7 +15,7 @@ import { createRequire } from "node:module";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import { buildSync } from "esbuild";
 import postcss from "postcss";
-import { generateTypesModule, indentationStripIsSafe, inlineScriptText } from "./build.mjs";
+import { generateTypesModule, indentationStripIsSafe, inlineScriptText, verifyVendoredModelViewer } from "./build.mjs";
 import { checkWorkspaceArchitecture } from "./arch_check.mjs";
 import buildHeadingCases from "./testing/build_heading_cases.cjs";
 import testAgentsFocus from "./testing/agents_focus.cjs";
@@ -1466,6 +1466,29 @@ test("the recovery contract validates the saved brief or unsubmitted branch", ()
   assert.equal(encode({ submission_key: key }).path, "/changes/brief-submissions/" + key);
 });
 
+test("the build accepts only the viewer and font files the pinned Model version wrote", (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "highbay-model-viewer-"));
+  t.after(() => fs.rmSync(directory, { recursive: true }));
+  const version = fs.readFileSync(path.join(dirname, "../go.mod"), "utf8").match(/goa\.design\/model (\S+)/)[1];
+  const files = {
+    "model-viewer.js": "export const viewer = 1;",
+    "model-viewer-font.js": "export const font = 1;",
+    "LICENSE.elk.txt": "Eclipse Public License - v 2.0",
+  };
+  const digest = (name) => createHash("sha256").update(files[name]).digest("hex");
+  const manifest = { modelVersion: version, sha256: digest("model-viewer.js"), fontSha256: digest("model-viewer-font.js") };
+  const check = (changes) => {
+    for (const [name, text] of Object.entries({ ...files, "manifest.json": JSON.stringify(manifest), ...changes })) {
+      fs.writeFileSync(path.join(directory, name), text);
+    }
+    return verifyVendoredModelViewer(directory);
+  };
+  assert.deepEqual(check({}), { version, digest: manifest.sha256, license: files["LICENSE.elk.txt"] });
+  assert.throws(() => check({ "model-viewer.js": "changed" }), /model-viewer\.js does not match its manifest checksum/);
+  assert.throws(() => check({ "model-viewer-font.js": "changed" }), /model-viewer-font\.js does not match its manifest checksum/);
+  assert.throws(() => check({ "manifest.json": JSON.stringify({ ...manifest, modelVersion: "v0.0.1" }) }), /targets v0\.0\.1; go\.mod selects/);
+});
+
 test("the workspace architecture check rejects broken imports, controls, and styles", (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "highbay-workspace-check-"));
   t.after(() => fs.rmSync(root, { recursive: true }));
@@ -1486,6 +1509,7 @@ test("the workspace architecture check rejects broken imports, controls, and sty
     'export const Lasting = () => <Button availability={availability} disabled={availability === "unavailable" || empty} />;',
   ].join("\n"));
   const check = () => checkWorkspaceArchitecture(root, "");
+  write("src/workspace-bootstrap.tsx", 'import { enableBundledFont } from "@goadesign/model-viewer-font";');
   assert.doesNotThrow(check);
 
   const feature = "src/features/brief/invalid.tsx";
@@ -1511,6 +1535,8 @@ test("the workspace architecture check rejects broken imports, controls, and sty
     [feature, 'import { Button } from "../../ui/primitives";', /import shared controls through src\/ui/],
     [feature, 'import { ModelViewer } from "@goadesign/model-viewer";', /through src\/ui/],
     [feature, 'import { ModelViewer } from "../../model-viewer/model-viewer.js";', /through src\/ui/],
+    [feature, 'import { enableBundledFont } from "@goadesign/model-viewer-font";', /once, in workspace-bootstrap\.tsx/],
+    ["src/ui/bad_font.ts", 'import { enableBundledFont } from "../model-viewer/model-viewer-font.js";', /once, in workspace-bootstrap\.tsx/],
     [feature, 'const view = <div className="missing" />;', /No stylesheet declares \.missing/],
     [feature, 'const title = `All ${count} agreements →`;', /use "request" for the person's work/],
     [feature, 'const title = "Open build (7 agreements)";', /use "request" for the person's work/],
