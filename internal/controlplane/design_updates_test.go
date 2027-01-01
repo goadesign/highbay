@@ -1130,10 +1130,11 @@ var _ = Story("starter", func() {
 	require.NoError(t, err)
 
 	agreed2, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
-		ChangeID:        followCard.ChangeID,
-		RequestRevision: followCard.RequestRevision,
-		Answers:         map[string]string{},
-		Examples:        followCard.Examples,
+		ChangeID:             followCard.ChangeID,
+		RequestRevision:      followCard.RequestRevision,
+		ReviewedPredecessors: followCard.BasedOn,
+		Answers:              map[string]string{},
+		Examples:             followCard.Examples,
 	})
 	require.NoError(t, err)
 
