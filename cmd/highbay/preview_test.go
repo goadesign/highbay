@@ -40,7 +40,10 @@ func TestWritePreviewResultKeepsJSONOnStdout(t *testing.T) {
 				SystemName:   tc.systemName,
 				Declarations: map[string]string{},
 				Containers:   []*genhighbay.C4Container{{ID: "orders"}},
-				Tools:        []*genhighbay.ToolContract{{Name: "price"}},
+				Tools: []*genhighbay.ToolContract{{
+					Name: "price",
+					Work: genhighbay.NewToolWorkUnspecified(&genhighbay.UnspecifiedToolWork{}),
+				}},
 			}
 			var stdout, stderr bytes.Buffer
 			require.NoError(t, writePreviewResult(&stdout, &stderr, res))

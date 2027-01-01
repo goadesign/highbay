@@ -1,7 +1,7 @@
 // Contract value and schema renderers for Goa exposures, wire fields, named
 // types, and agent tools inside the Contracts view.
 import React, { useState } from "react";
-import { Button } from "../../ui";
+import { Button, Icon } from "../../ui";
 import type {
   StudioContractType, StudioContractValue, StudioMethod, StudioWireField, ToolContract,
 } from "../../types";
@@ -35,18 +35,22 @@ export function TypeDetailPanel({ type, resolver }: { type: StudioContractType; 
 }
 
 // ToolRecord opens a Goa-AI agent tool's argument and return schemas only when requested.
-export function ToolRecord({ tool }: { tool: ToolContract }) {
+export function ToolRecord({ tool, link, work, usage }: { tool: ToolContract; link?: React.ReactNode; work?: string; usage?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <div>
       <dt>
-        <code>{tool.name}</code>
-        <span className="ct-type">{tool.toolset}{tool.bounded_result ? " · BoundedResult" : ""}</span>
+        {link ?? <code>{tool.name}</code>}
+        <span className="ct-type"> · {tool.toolset}{tool.bounded_result ? " · BoundedResult" : ""}</span>
       </dt>
       <dd>
         <p>{tool.description}</p>
+        {work === undefined ? null : <p className="ct-note">{work}</p>}
+        {usage}
         {tool.requires_confirmation ? <p className="ct-note">Waits for a person’s approval</p> : null}
-        <Button variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide schemas" : "View schemas"}</Button>
+        <Button variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <Icon name={open ? "caret" : "chevron"} />{open ? "Hide schemas" : "View schemas"}
+        </Button>
         {open ? <><pre><code>{tool.args_schema}</code></pre><pre><code>{tool.return_schema}</code></pre></> : null}
       </dd>
     </div>

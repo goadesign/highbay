@@ -4,6 +4,7 @@ package designeval
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -94,4 +95,76 @@ var _ = Service("reader", func() {
 		require.NoError(t, err)
 		assert.NotEmpty(t, encoded)
 	}
+}
+
+// TestToolCardsReportSelectedWork verifies the route that Goa-AI actually
+// selects, including when every agent-owning service also declares a method.
+func TestToolCardsReportSelectedWork(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs the target's Go compiler")
+	}
+	files := testmodule.Snapshot(t, "", `package design
+import (
+ . "goa.design/goa-ai/dsl"
+ . "goa.design/goa/v3/dsl"
+)
+var shared = Toolset("shared", func() { Tool("investigate", "Investigate the issue") })
+var single = Toolset("single", func() { Tool("review", "Review the draft") })
+var direct = Toolset("direct", func() {
+ Tool("find", "Find a record", func() { BindTo("provider", "find") })
+ Tool("summarize", "Summarize a record")
+})
+var internal = Toolset("inside", FromMCP("provider", "records"))
+var outside = Toolset("external", FromExternalMCP("outside", "records"), func() {
+ Tool("remote", "Read an outside record", func() { Args(func() { Attribute("id", String) }) })
+})
+var _ = Service("provider", func() {
+ MCP("records", "1.0.0")
+ JSONRPC(func() { POST("/records") })
+ Method("find", func() {
+  Payload(func() { Attribute("id", String) })
+  Result(func() { Attribute("record", String) })
+  Tool("find_record", "Read a record")
+ })
+ Agent("first", "First investigator", func() { Export(shared) })
+})
+var _ = Service("outside", func() { Method("status", func() {}) })
+var _ = Service("research", func() {
+ Method("status", func() {})
+ Agent("reviewer", "Selected investigator", func() { Export(shared); Export(single) })
+})
+var _ = Service("reader", func() {
+ Method("read", func() {})
+ Agent("worker", "Reads records", func() {
+  Use(AgentToolset("research", "reviewer", "shared"))
+  Use(single)
+  Use(direct)
+  Use(internal)
+  Use(outside)
+ })
+})`)
+	result, err := testEvaluator.Evaluate(t.Context(), ModuleSnapshot{Files: files})
+	require.NoError(t, err)
+	byName := make(map[string]genhighbay.ToolWork)
+	for _, tool := range result.Tools {
+		if strings.HasPrefix(tool.ID, "reader.worker/") {
+			byName[tool.Name] = tool.Work
+		}
+	}
+	require.Len(t, byName, 6)
+	for _, name := range []string{"investigate", "review"} {
+		work, ok := byName[name].AsAgent()
+		require.True(t, ok, name)
+		assert.Equal(t, "research.reviewer", work.AgentID)
+	}
+	work, ok := byName["find"].AsMethod()
+	require.True(t, ok)
+	assert.Equal(t, &genhighbay.MethodToolWork{ServiceKey: "provider", Method: "find"}, work)
+	mcp, ok := byName["find_record"].AsMcp()
+	require.True(t, ok)
+	assert.Equal(t, "provider", mcp.ServiceKey)
+	external, ok := byName["remote"].AsOutsideDesign()
+	require.True(t, ok)
+	assert.Equal(t, new("outside"), external.Provider)
+	assert.Equal(t, genhighbay.ToolWorkKindUnspecified, byName["summarize"].Kind())
 }

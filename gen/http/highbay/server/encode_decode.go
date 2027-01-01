@@ -23426,6 +23426,55 @@ func marshalHighbayToolContractToToolContractResponseBody(v *highbay.ToolContrac
 	} else {
 		res.InjectedFields = []string{}
 	}
+	if v.Work.Kind() != "" {
+		switch string(v.Work.Kind()) {
+		case "agent":
+			actual, _ := v.Work.AsAgent()
+			var obj *AgentToolWorkResponseBody
+			if actual != nil {
+				obj = marshalHighbayAgentToolWorkToAgentToolWorkResponseBody(actual)
+			}
+			u := res.Work
+			u.SetAgent((*AgentToolWorkResponseBody)(obj))
+			res.Work = u
+		case "method":
+			actual, _ := v.Work.AsMethod()
+			var obj *MethodToolWorkResponseBody
+			if actual != nil {
+				obj = marshalHighbayMethodToolWorkToMethodToolWorkResponseBody(actual)
+			}
+			u := res.Work
+			u.SetMethod((*MethodToolWorkResponseBody)(obj))
+			res.Work = u
+		case "mcp":
+			actual, _ := v.Work.AsMcp()
+			var obj *MCPToolWorkResponseBody
+			if actual != nil {
+				obj = marshalHighbayMCPToolWorkToMCPToolWorkResponseBody(actual)
+			}
+			u := res.Work
+			u.SetMcp((*MCPToolWorkResponseBody)(obj))
+			res.Work = u
+		case "outside_design":
+			actual, _ := v.Work.AsOutsideDesign()
+			var obj *ExternalToolWorkResponseBody
+			if actual != nil {
+				obj = marshalHighbayExternalToolWorkToExternalToolWorkResponseBody(actual)
+			}
+			u := res.Work
+			u.SetOutsideDesign((*ExternalToolWorkResponseBody)(obj))
+			res.Work = u
+		case "unspecified":
+			actual, _ := v.Work.AsUnspecified()
+			var obj *UnspecifiedToolWorkResponseBody
+			if actual != nil {
+				obj = marshalHighbayUnspecifiedToolWorkToUnspecifiedToolWorkResponseBody(actual)
+			}
+			u := res.Work
+			u.SetUnspecified((*UnspecifiedToolWorkResponseBody)(obj))
+			res.Work = u
+		}
+	}
 
 	return res
 }
@@ -23448,6 +23497,59 @@ func marshalHighbayToolInputBindingToToolInputBindingResponseBody(v *highbay.Too
 	} else {
 		res.InjectedFields = []string{}
 	}
+
+	return res
+}
+
+// marshalHighbayAgentToolWorkToAgentToolWorkResponseBody builds a value of
+// type *AgentToolWorkResponseBody from a value of type *highbay.AgentToolWork.
+func marshalHighbayAgentToolWorkToAgentToolWorkResponseBody(v *highbay.AgentToolWork) *AgentToolWorkResponseBody {
+	res := &AgentToolWorkResponseBody{
+		AgentID: v.AgentID,
+		Name:    v.Name,
+	}
+
+	return res
+}
+
+// marshalHighbayMethodToolWorkToMethodToolWorkResponseBody builds a value of
+// type *MethodToolWorkResponseBody from a value of type
+// *highbay.MethodToolWork.
+func marshalHighbayMethodToolWorkToMethodToolWorkResponseBody(v *highbay.MethodToolWork) *MethodToolWorkResponseBody {
+	res := &MethodToolWorkResponseBody{
+		ServiceKey: v.ServiceKey,
+		Method:     v.Method,
+	}
+
+	return res
+}
+
+// marshalHighbayMCPToolWorkToMCPToolWorkResponseBody builds a value of type
+// *MCPToolWorkResponseBody from a value of type *highbay.MCPToolWork.
+func marshalHighbayMCPToolWorkToMCPToolWorkResponseBody(v *highbay.MCPToolWork) *MCPToolWorkResponseBody {
+	res := &MCPToolWorkResponseBody{
+		ServiceKey: v.ServiceKey,
+	}
+
+	return res
+}
+
+// marshalHighbayExternalToolWorkToExternalToolWorkResponseBody builds a value
+// of type *ExternalToolWorkResponseBody from a value of type
+// *highbay.ExternalToolWork.
+func marshalHighbayExternalToolWorkToExternalToolWorkResponseBody(v *highbay.ExternalToolWork) *ExternalToolWorkResponseBody {
+	res := &ExternalToolWorkResponseBody{
+		Provider: v.Provider,
+	}
+
+	return res
+}
+
+// marshalHighbayUnspecifiedToolWorkToUnspecifiedToolWorkResponseBody builds a
+// value of type *UnspecifiedToolWorkResponseBody from a value of type
+// *highbay.UnspecifiedToolWork.
+func marshalHighbayUnspecifiedToolWorkToUnspecifiedToolWorkResponseBody(v *highbay.UnspecifiedToolWork) *UnspecifiedToolWorkResponseBody {
+	res := &UnspecifiedToolWorkResponseBody{}
 
 	return res
 }
@@ -32042,6 +32144,7 @@ func marshalHighbayStudioFlowStepToStudioFlowStepResponseBody(v *highbay.StudioF
 		Sees:                 v.Sees,
 		When:                 v.When,
 		ByAgent:              v.ByAgent,
+		AgentID:              v.AgentID,
 		RequiresConfirmation: v.RequiresConfirmation,
 		IsOutcome:            v.IsOutcome,
 		BranchLabel:          v.BranchLabel,
@@ -32061,6 +32164,14 @@ func marshalHighbayStudioFlowStepToStudioFlowStepResponseBody(v *highbay.StudioF
 		}
 	} else {
 		res.After = []string{}
+	}
+	if v.UsesTools != nil {
+		res.UsesTools = make([]string, len(v.UsesTools))
+		for i, val := range v.UsesTools {
+			res.UsesTools[i] = val
+		}
+	} else {
+		res.UsesTools = []string{}
 	}
 	if v.Calls != nil {
 		res.Calls = make([]*StudioFlowCallResponseBody, len(v.Calls))
@@ -32121,6 +32232,7 @@ func marshalHighbayStudioFlowCallToStudioFlowCallResponseBody(v *highbay.StudioF
 	res := &StudioFlowCallResponseBody{
 		ServiceKey: v.ServiceKey,
 		Operation:  v.Operation,
+		McpTool:    v.McpTool,
 	}
 
 	return res
@@ -33264,6 +33376,43 @@ func marshalHighbayStudioClientPackageToStudioClientPackageResponseBody(v *highb
 		}
 	} else {
 		res.Operations = []string{}
+	}
+
+	return res
+}
+
+// marshalHighbayStudioToolUsageToStudioToolUsageResponseBody builds a value of
+// type *StudioToolUsageResponseBody from a value of type
+// *highbay.StudioToolUsage.
+func marshalHighbayStudioToolUsageToStudioToolUsageResponseBody(v *highbay.StudioToolUsage) *StudioToolUsageResponseBody {
+	res := &StudioToolUsageResponseBody{
+		ServiceKey: v.ServiceKey,
+	}
+	if v.Tool.Kind() != "" {
+		switch string(v.Tool.Kind()) {
+		case "agent":
+			actual, _ := v.Tool.AsAgent()
+			obj := string(actual)
+
+			u := res.Tool
+			u.SetAgent((string)(obj))
+			res.Tool = u
+		case "mcp":
+			actual, _ := v.Tool.AsMcp()
+			obj := string(actual)
+
+			u := res.Tool
+			u.SetMcp((string)(obj))
+			res.Tool = u
+		}
+	}
+	if v.FlowKeys != nil {
+		res.FlowKeys = make([]string, len(v.FlowKeys))
+		for i, val := range v.FlowKeys {
+			res.FlowKeys[i] = val
+		}
+	} else {
+		res.FlowKeys = []string{}
 	}
 
 	return res

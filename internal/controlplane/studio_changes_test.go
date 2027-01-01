@@ -127,7 +127,8 @@ func TestComputeStudioChangesCoversAllLayersAndServiceContainerPropagation(t *te
 					{AgentID: "alpha.triage_agent", MaxExecutionSeconds: 60},
 				},
 				AgentTools: []*genhighbay.ToolContract{
-					{ID: "alpha.triage_agent/tools.lookup", Toolset: "tools", Name: "lookup", Description: "Lookup"},
+					{ID: "alpha.triage_agent/tools.lookup", Toolset: "tools", Name: "lookup", Description: "Lookup",
+						Work: genhighbay.NewToolWorkUnspecified(&genhighbay.UnspecifiedToolWork{})},
 				},
 				Clients: []*genhighbay.StudioClientPackage{
 					{CallerService: "alpha", PackageName: "beta", TargetKey: "beta", Kind: "grpc", Operations: []string{"run"}, DocSymbol: "@client:alpha.beta"},
@@ -281,7 +282,7 @@ func TestComputeStudioChangesCoversAllLayersAndServiceContainerPropagation(t *te
 	assert.Contains(t, derefStr(itemsByID["agent:alpha/alpha.triage_agent"].Before), "max 60s")
 	assert.Contains(t, derefStr(itemsByID["agent:alpha/alpha.triage_agent"].After), "max 120s")
 	assert.Equal(t, "removed", got["tool:alpha/alpha.triage_agent/tools.lookup"])
-	assert.Equal(t, "toolset: tools · Lookup", derefStr(itemsByID["tool:alpha/alpha.triage_agent/tools.lookup"].Before))
+	assert.Equal(t, "toolset: tools · design doesn’t say what runs this · Lookup", derefStr(itemsByID["tool:alpha/alpha.triage_agent/tools.lookup"].Before))
 	assert.Nil(t, itemsByID["tool:alpha/alpha.triage_agent/tools.lookup"].After)
 	assert.Equal(t, "removed", got["client:alpha/beta"])
 	assert.Equal(t, "added", got["client:alpha/gamma"])

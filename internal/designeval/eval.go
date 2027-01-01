@@ -178,18 +178,11 @@ type (
 		// Areas identifies the Story's business responsibilities in source order.
 		Areas []*genhighbay.StudioArea
 		// Flows preserves the steps, alternatives, examples, and decisions of each Story.
-		Flows []evaluatedStoryFlow
+		Flows []*genhighbay.StudioFlow
 		// PulseStreams enumerates the event topics declared in the design.
 		PulseStreams []*genhighbay.StudioPulseStream
 		// PulsePools enumerates the worker-pool jobs declared in the design.
 		PulsePools []*genhighbay.StudioPulsePool
-	}
-
-	// evaluatedStoryFlow carries the compiler's step tool declarations until
-	// cross-layer validation. The Studio flow is the shape saved in a proposal.
-	evaluatedStoryFlow struct {
-		*genhighbay.StudioFlow
-		ToolsByStep map[string][]string
 	}
 
 	// StorySummary describes one evaluated domain Story in declaration order.

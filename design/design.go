@@ -327,36 +327,6 @@ var ToolInputBinding = Type("ToolInputBinding", func() {
 	Required("args_schema", "injected_fields")
 })
 
-// ToolContract reports the evaluated tool schema, server-data injections,
-// confirmation gate, and bounded-result contract for one tool.
-var ToolContract = Type("ToolContract", func() {
-	Description("Evaluated Goa-AI tool contract summary surfaced at Checkpoint 2.")
-	Attribute("id", String, "Consumer agent ID followed by the compiler's tool ID (<agent_id>/<tool_id>).")
-	Attribute("toolset", String, "Compiler-selected toolset registration route.")
-	Attribute("name", String, "Tool name.")
-	Attribute("description", String, "Tool description.")
-	Attribute("args_schema", String, "Generated provider model input before consumer binding.")
-	Attribute("text_only_args_schema", String, "Generated provider text-only input, when supported.")
-	Attribute("input_binding", ToolInputBinding, "Compiled consumer input choices, when binding is declared.")
-	Attribute("return_schema", String, "Generated model-visible result schema; empty when the tool declares no result.")
-	Attribute("injected_fields", ArrayOf(String), "Compiler-listed runtime or provider fields omitted from the provider model input.")
-	Attribute("requires_ui", Boolean, "True when the tool requires a UI-capable runtime.")
-	Attribute("requires_confirmation", Boolean, "True when the tool declares a design-time Confirmation gate. This is a declaration: it does not show that the application delivers the approval request or continues after the answer.")
-	Attribute("bounded_result", Boolean, "True when the tool declares a BoundedResult cursor/truncation contract.")
-	Required(
-		"id",
-		"toolset",
-		"name",
-		"description",
-		"args_schema",
-		"return_schema",
-		"injected_fields",
-		"requires_confirmation",
-		"requires_ui",
-		"bounded_result",
-	)
-})
-
 // DesignSnapshot is an immutable copy of a Go module holding a Goa design.
 var DesignSnapshot = Type("DesignSnapshot", func() {
 	Description("Exact files of one Go module containing a Goa/Goa-AI design package at design/. Paths are clean, relative to the module root, and name only .go, go.mod and go.sum files; go.mod, go.sum and at least one design/*.go file are required. The evaluator stages exactly these bytes, resolves dependencies only from go.mod and go.sum, and never reads host paths.")
