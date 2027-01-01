@@ -638,7 +638,7 @@ export interface DesignUpdate {
   input: ({ "flow_title"?: string; "kind": "change_request"; "subject": DesignChangeSubject; "subject_title": string; "text": string } | { "kind": "document_edit"; "markdown": string; "path": string } | { "choices": DesignAnswer[]; "kind": "answer" } | { "action": "remove" | "keep"; "decision_key": string; "kind": "resolve_removal"; "previous": RecordedCommitment } | { "kind": "resolve_question_answer"; "previous": RecordedQuestionAnswer; "response": ({ "kind": "keep" } | { "kind": "remove" } | { "answer": string; "kind": "choose" }) } | { "current"?: AcceptanceExample; "kind": "resolve_example_review"; "previous": RecordedExample; "response": ({ "kind": "keep" } | { "kind": "accept" }) } | { "kind": "resolve_preserved_review"; "previous": RecordedPreservedBehavior; "response": ({ "kind": "keep" } | { "kind": "accept" }) } | { "kind": "restore"; "target_revision": string } | { "instructions": string; "kind": "project_refresh"; "source": ProposalSource } | { "kind": "undo"; "target_update_id": string });
   reply?: DesignAnswer;
   source: "document" | "outside_file" | "answer" | "restore" | "undo" | "request";
-  status: ({ "state": "pending" } | { "state": "applying" } | { "attention": ({ "files": DesignOverlapFile[]; "kind": "conflict"; "request_revision": string } | { "kind": "conflict_unavailable"; "path"?: string; "reason": string; "request_revision": string } | { "kind": "opened_question"; "prompt": string; "question_id": string } | { "kind": "cannot_apply"; "reason": string }); "state": "needs_attention" } | { "changes": StudioChange[]; "request_revision": string; "reworded": boolean; "state": "applied" } | { "state": "not_applied" } | { "state": "cancelled" });
+  status: ({ "state": "pending" } | { "state": "applying" } | { "attention": ({ "files": DesignOverlapFile[]; "kind": "conflict"; "request_revision": string } | { "kind": "conflict_unavailable"; "path"?: string; "reason": string; "request_revision": string } | { "kind": "opened_question"; "prompt": string; "question_id": string } | { "kind": "cannot_apply"; "reason": string }); "state": "needs_attention" } | { "changes": StudioChange[]; "proposal_outcome": "waiting" | "agreed" | "declined"; "request_revision": string; "reworded": boolean; "state": "applied" } | { "state": "not_applied" } | { "state": "cancelled" });
   update_id: string;
 }
 
@@ -9445,6 +9445,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               "request_revision",
               "changes",
               "reworded",
+              "proposal_outcome",
               "state"
             ],
             "properties": {
@@ -9453,6 +9454,14 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 "items": {
                   "$ref": "#/$defs/StudioChange"
                 }
+              },
+              "proposal_outcome": {
+                "type": "string",
+                "enum": [
+                  "waiting",
+                  "agreed",
+                  "declined"
+                ]
               },
               "request_revision": {
                 "type": "string"

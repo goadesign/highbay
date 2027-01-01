@@ -678,24 +678,39 @@ func activeWorkspaceProposal(
 	return changeRevision{ChangeID: active.card.ChangeID, RequestRevision: active.latest().card.RequestRevision}, maxSequence
 }
 
-// nextDraftSeqLocked orders Studio publications and reviews that start when
-// the person changes a Decision within the same publication. Callers hold c.mu.
-func (c *ControlPlane) nextDraftSeqLocked() uint64 {
+// nextDraftSeqLocked numbers the next Studio publication on record, or a review
+// that starts when the person changes a Decision within the same publication.
+// The number is above every number the change still holds, so a saved version
+// never shares one with a later draft, even while another change is unreadable.
+// It returns an error when the card store cannot be read. Callers hold c.mu.
+func (c *ControlPlane) nextDraftSeqLocked(record storedChangeCard) (uint64, error) {
 	if c.lastDraftSeq == 0 {
-		if records, _, err := c.cards.scan(); err == nil {
-			for _, rec := range records {
-				c.lastDraftSeq = max(c.lastDraftSeq, rec.draftSeq, rec.skepticPass.DraftSeq, rec.earlyAgreementReview.DraftSeq)
-				if rec.proposed != nil {
-					c.lastDraftSeq = max(c.lastDraftSeq, rec.proposed.draftSeq, rec.proposed.skepticPass.DraftSeq)
-				}
-				for _, waived := range rec.waivedReviewHistory {
-					c.lastDraftSeq = max(c.lastDraftSeq, waived.DraftSeq)
-				}
-			}
+		records, _, err := c.cards.scan()
+		if err != nil {
+			return 0, fmt.Errorf("read the saved draft numbers: %w", err)
+		}
+		for _, saved := range records {
+			c.lastDraftSeq = max(c.lastDraftSeq, saved.highestDraftSeq())
 		}
 	}
-	c.lastDraftSeq++
-	return c.lastDraftSeq
+	c.lastDraftSeq = max(c.lastDraftSeq, record.highestDraftSeq()) + 1
+	return c.lastDraftSeq, nil
+}
+
+// highestDraftSeq returns the highest draft or review number the change holds,
+// including those of versions that left its current slots.
+func (record storedChangeCard) highestDraftSeq() uint64 {
+	highest := max(record.draftSeq, record.skepticPass.DraftSeq, record.earlyAgreementReview.DraftSeq)
+	if record.proposed != nil {
+		highest = max(highest, record.proposed.draftSeq, record.proposed.skepticPass.DraftSeq)
+	}
+	for _, waived := range record.waivedReviewHistory {
+		highest = max(highest, waived.DraftSeq)
+	}
+	for _, past := range record.designHistory {
+		highest = max(highest, past.Revision.DraftSeq, past.Revision.SkepticPass.DraftSeq)
+	}
+	return highest
 }
 
 // activeProposalOpState returns the bound workspace's Story refresh operation

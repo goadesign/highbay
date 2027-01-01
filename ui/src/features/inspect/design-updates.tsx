@@ -11,8 +11,9 @@ import type { DesignConflictView } from "../../workspace-design-updates";
 import type { WorkspaceRequest } from "../../workspace-route";
 import { shortCommit } from "../../domain/adoption";
 import {
-  canCancelDesignUpdate, designUpdateConflictAttention, isCurrentUpdate, settledConflictRefreshMessage,
-  type DesignUpdateConflictAttention, type DesignUpdateFocusTarget, type SettledDesignConflict,
+  canCancelDesignUpdate, canUndoDesignUpdate, designUpdateConflictAttention, isCurrentUpdate,
+  settledConflictRefreshMessage, type DesignUpdateConflictAttention, type DesignUpdateFocusTarget,
+  type SettledDesignConflict,
 } from "../../domain/design-note";
 import { designChangePosition } from "../../domain/design-path";
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
@@ -354,10 +355,14 @@ function formatUpdatePath(filePath: string): string {
 function statusPill({ input, status }: DesignUpdate): { tone: string; label: string; sub?: string } {
   switch (status.state) {
     case "applied": {
-      if (input.kind === "change_request" || input.kind === "project_refresh") return { tone: "ok", label: "Applied" };
+      const declined = status.proposal_outcome === "declined";
+      const tone = declined ? "" : "ok";
+      const label = declined ? "Proposal declined" : "Applied";
+      if (input.kind === "change_request" || input.kind === "project_refresh") return { tone, label };
+      const rewordedLabel = declined ? "Reworded" : "Reworded by the Architect";
       const sub = [status.changes.length === 0 ? "Wording only" : "Updated design",
-        status.reworded ? "Reworded by the Architect" : null].filter((part) => part !== null).join(" · ");
-      return { tone: "ok", label: "Applied", sub };
+        status.reworded ? rewordedLabel : null].filter((part) => part !== null).join(" · ");
+      return { tone, label, sub };
     }
     case "applying":
       return { tone: "run", label: "Applying" };
@@ -452,7 +457,7 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: UpdateRow
   const outside = source === "outside_file";
   const showTextToggle = input.kind === "document_edit";
   const showAppliedActions = status.state === "applied" && input.kind !== "resolve_question_answer";
-  const showUndoAction = input.kind !== "project_refresh";
+  const showUndoAction = canUndoDesignUpdate(item);
   const showConflictAction = conflictAttention !== undefined;
   const showActions = showTextToggle || canCancel || showAppliedActions || showConflictAction || canReviewAnswers;
   return (
@@ -497,8 +502,10 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: UpdateRow
         <div className="words">{renderMessageMarkdown(projectRefresh.instructions, { softBreak: "space" })}</div>
       )}
       <span className="st" data-tone={pill.tone === "" ? undefined : pill.tone}>
-        {pill.label}
-        {pill.sub === undefined ? null : <small> · {pill.sub}</small>}
+        <span>
+          {pill.label}
+          {pill.sub === undefined ? null : <small> · {pill.sub}</small>}
+        </span>
       </span>
       {input.kind === "answer" ? (
         <div className="words">
@@ -606,7 +613,9 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: UpdateRow
                 {withdrawableRequest ? "View resulting version" : "View this version"}
               </WorkspaceLink>
               {!showUndoAction ? null : (
-                <WorkspaceWriteButton variant="ghost" availability={controls.availability} disabled={actionBusy} onClick={() => controls.onUndo(id)}>Undo</WorkspaceWriteButton>
+                <WorkspaceWriteButton variant="ghost" availability={controls.availability} disabled={actionBusy} onClick={() => controls.onUndo(id)}>
+                  {status.proposal_outcome === "declined" ? "Undo in current design" : "Undo"}
+                </WorkspaceWriteButton>
               )}
               {status.request_revision === controls.revision ? null : (
                 <WorkspaceWriteButton variant="ghost" availability={controls.availability} disabled={actionBusy}

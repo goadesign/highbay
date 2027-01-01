@@ -82,6 +82,31 @@ export function canCancelDesignUpdate(update: DesignUpdate | undefined): boolean
     (status.state === "needs_attention" && designUpdateConflictAttention(update) === undefined);
 }
 
+// canUndoDesignUpdate is the single undo eligibility predicate shared by
+// History rows and inline proposal document-edit feedback, matching
+// UndoDesignUpdate on the server (suppressing non-applied updates and the
+// four input kinds the server always refuses with 422, while keeping declined
+// applied rows undoable as a request against the current design).
+export function canUndoDesignUpdate(
+  update: Pick<DesignUpdate, "input" | "status"> | undefined,
+): boolean {
+  if (update?.status.state !== "applied") return false;
+  switch (update.input.kind) {
+    case "project_refresh":
+    case "resolve_question_answer":
+    case "resolve_example_review":
+    case "resolve_preserved_review":
+      return false;
+    case "change_request":
+    case "document_edit":
+    case "answer":
+    case "resolve_removal":
+    case "restore":
+    case "undo":
+      return true;
+  }
+}
+
 // settledConflictRefreshMessage is the single status line shared by History
 // rows and the side overlap footer when a choice settled on the server (saved
 // or refused with 409) or had an unconfirmed reply before History refreshed.
@@ -228,6 +253,11 @@ export function describeDesignUpdateReply(update: Pick<DesignUpdate, "input" | "
         inlineError: null,
       };
     case "applied":
+      if (update.status.proposal_outcome === "declined") {
+        const statusText = "That earlier request was applied to a proposal that was later declined.";
+        const hint = `Choose ${retryAction} again to send a new request.`;
+        return { active: false, clearDraft: false, announcement: `${statusText} ${hint}`, inlineError: statusText, errorHint: hint };
+      }
       return {
         active: false,
         clearDraft: true,

@@ -4,6 +4,7 @@ package controlplane
 import (
 	"errors"
 	"io/fs"
+	"slices"
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -24,6 +25,10 @@ func validateSavedDesignUpdates(file cardFile) error {
 		if update.Item.UpdateID == "" || update.RetryKey == "" || update.Item.Base == nil ||
 			update.Item.Base.From.Validate() != nil || update.Item.Input.Validate() != nil || update.Item.Status.Validate() != nil {
 			return errors.New("a saved Design update has an invalid identity, input or state")
+		}
+		if applied, ok := update.Item.Status.AsApplied(); ok &&
+			!slices.Contains([]string{proposalWaiting, proposalAgreed, proposalDeclined}, applied.ProposalOutcome) {
+			return errors.New("an applied Design update does not say what the person decided about its proposal")
 		}
 		if overlap := update.ApprovedOverlap; overlap != nil && !validOverlapReview(overlap) {
 			return errors.New("a saved Design update has an invalid overlap approval")

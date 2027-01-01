@@ -23,18 +23,18 @@ func TestProposalRefreshBindsReviewToSelectedCommit(t *testing.T) {
 	before := storedRevision{card: card, madeFrom: basis}
 	revision, err := computeCanonicalRevision(card, owner, "")
 	require.NoError(t, err)
-	legacy, err := computeCanonicalRevisionWithEvidence(card, owner, "", nil, nil, nil, nil, nil, basis)
+	legacy, err := computeCanonicalRevisionWithEvidence(card, owner, "", nil, nil, nil, nil, nil, nil, basis)
 	require.NoError(t, err)
 	require.Equal(t, revision, legacy, "the existing commit recorded by an ordinary proposal retains its old identity")
 
 	selected := cloneMadeFromSnapshot(basis)
 	selected.Start.Origin = projectRefreshOrigin
 	after := storedRevision{card: card, madeFrom: selected}
-	next, err := computeCanonicalRevisionWithEvidence(card, owner, "", nil, nil, nil, nil, nil, selected)
+	next, err := computeCanonicalRevisionWithEvidence(card, owner, "", nil, nil, nil, nil, nil, nil, selected)
 	require.NoError(t, err)
 	require.NotEqual(t, legacy, next)
 	card.RequestRevision = next
-	_, _, err = decodeRevision(card.ChangeID, owner, savedCardOf(card), "", nil, nil, nil, "", nil, nil, nil, selected)
+	_, _, err = decodeRevision(card.ChangeID, owner, savedCardOf(card), "", nil, nil, nil, "", nil, nil, nil, nil, selected)
 	require.NoError(t, err)
 	same, err := cp.cards.sameSkepticInputs(t.Context(), before, after)
 	require.NoError(t, err)
@@ -56,7 +56,7 @@ func TestProposalRefreshBindsReviewToSelectedCommit(t *testing.T) {
 
 	altered := cloneMadeFromSnapshot(selected)
 	altered.Start.ProjectCommit = strings.Repeat("b", 40)
-	_, _, err = decodeRevision(card.ChangeID, owner, savedCardOf(card), "", nil, nil, nil, "", nil, nil, nil, altered)
+	_, _, err = decodeRevision(card.ChangeID, owner, savedCardOf(card), "", nil, nil, nil, "", nil, nil, nil, nil, altered)
 	require.ErrorContains(t, err, "does not match its request_revision")
 }
 
@@ -72,7 +72,7 @@ func TestPredecessorRequiresRefreshedProjectSource(t *testing.T) {
 	ordinary := &madeFromSnapshot{Start: madeFromStart{Write: 1, ProjectCommit: strings.Repeat("b", 40)}}
 	original := storedRevision{card: &card, designCommit: moduleCommit, architecture: architecture, madeFrom: ordinary}
 	var err error
-	card.RequestRevision, err = record.confirmedRevisionIdentity(&card, &original, nil, false)
+	card.RequestRevision, err = record.confirmedRevisionIdentity(&card, &original, nil, nil, false)
 	require.NoError(t, err)
 	record.designHistory = map[string]savedHistoricalDesign{
 		card.RequestRevision: {Revision: revisionFileOf(original)},
@@ -104,7 +104,7 @@ func TestPredecessorRequiresRefreshedProjectSource(t *testing.T) {
 				Write: 2, ProjectCommit: tc.project, Origin: projectRefreshOrigin,
 			}}
 			refreshed := storedRevision{card: &next, designCommit: moduleCommit, architecture: architecture, madeFrom: nextSource}
-			next.RequestRevision, err = record.confirmedRevisionIdentity(&next, &refreshed, nil, false)
+			next.RequestRevision, err = record.confirmedRevisionIdentity(&next, &refreshed, nil, nil, false)
 			require.NoError(t, err)
 			require.NotEqual(t, card.RequestRevision, next.RequestRevision)
 			current := record
@@ -114,6 +114,39 @@ func TestPredecessorRequiresRefreshedProjectSource(t *testing.T) {
 			assert.Equal(t, tc.matches, matches)
 		})
 	}
+}
+
+// TestRecoveredAgreementCoversEndedChoices agrees to a dropped agreement's
+// design from a newer source commit. Equal decisions keep its ID. Ending an
+// earlier request's choice gives a new one, and older references stop matching.
+func TestRecoveredAgreementCoversEndedChoices(t *testing.T) {
+	t.Parallel()
+	record := storedChangeCard{
+		card:         &genhighbay.ChangeCard{ChangeID: "receipts", Status: StatusConfirmed, Summary: "Send receipts."},
+		owner:        "owner",
+		designCommit: "dropped",
+	}
+	ended := []savedDecisionChange{{DecisionKey: "format", Ended: &savedEndedChoice{
+		Source: changeRevision{ChangeID: "earlier", RequestRevision: "agreed"}, Commitment: "Send a brief receipt.",
+	}}}
+	original := record.revisionInForce()
+	first, err := record.confirmedRevisionIdentity(record.card, &original, nil, nil, false)
+	require.NoError(t, err)
+	recover := func(changes []savedDecisionChange) string {
+		base := record.revisionInForce()
+		base.designCommit = "recovered"
+		revision, err := record.confirmedRevisionIdentity(record.card, &base, nil, changes, true)
+		require.NoError(t, err)
+		assert.Equal(t, "dropped", base.designCommit)
+		return revision
+	}
+	assert.Equal(t, first, recover(nil))
+	assert.NotEqual(t, first, recover(ended))
+
+	current := original
+	current.decisionChanges = ended
+	assert.False(t, studioCommitmentsMatch(original, current))
+	assert.True(t, studioCommitmentsMatch(current, current))
 }
 
 // TestConfirmedStudioChoicesKeepExactAgreementReferences reuses the ID of an
@@ -130,7 +163,7 @@ func TestConfirmedStudioChoicesKeepExactAgreementReferences(t *testing.T) {
 		confirmedChoiceForIdentity("recipient", "Requester", "Send the receipt to the requester."),
 	}
 	base := record.revisionInForce()
-	first, err := record.confirmedRevisionIdentity(card, &base, original, false)
+	first, err := record.confirmedRevisionIdentity(card, &base, original, nil, false)
 	require.NoError(t, err)
 	card.RequestRevision = first
 	record.decisionAnswers = original
@@ -140,14 +173,14 @@ func TestConfirmedStudioChoicesKeepExactAgreementReferences(t *testing.T) {
 	slices.Reverse(reordered)
 	reordered[0].SeenRevision = "second proposal"
 	base = record.revisionInForce()
-	unchanged, err := record.confirmedRevisionIdentity(card, &base, reordered, false)
+	unchanged, err := record.confirmedRevisionIdentity(card, &base, reordered, nil, false)
 	require.NoError(t, err)
 	assert.Equal(t, first, unchanged)
 
 	changed := cloneDecisionAnswers(original)
 	changed[1].Answer = "Both teams"
 	changed[1].Commitment = new("Send the receipt to the requester and the operating team.")
-	next, err := record.confirmedRevisionIdentity(card, &base, changed, false)
+	next, err := record.confirmedRevisionIdentity(card, &base, changed, nil, false)
 	require.NoError(t, err)
 	require.NotEqual(t, first, next, "a changed choice must produce a different agreement ID")
 
@@ -155,7 +188,7 @@ func TestConfirmedStudioChoicesKeepExactAgreementReferences(t *testing.T) {
 	slices.Reverse(reordered)
 	reordered[0].SeenRevision = "another proposal"
 	reordered[0].VerifiedAtRevision = new("another reviewed proposal")
-	same, err := record.confirmedRevisionIdentity(card, &base, reordered, false)
+	same, err := record.confirmedRevisionIdentity(card, &base, reordered, nil, false)
 	require.NoError(t, err)
 	assert.Equal(t, next, same)
 
@@ -175,7 +208,7 @@ func TestConfirmedStudioChoicesKeepExactAgreementReferences(t *testing.T) {
 	assert.False(t, matches, "an earlier agreement cannot use the changed promise")
 
 	base = record.revisionInForce()
-	retake, err := record.confirmedRevisionIdentity(card, &base, original, false)
+	retake, err := record.confirmedRevisionIdentity(card, &base, original, nil, false)
 	require.NoError(t, err)
 	assert.Equal(t, first, retake)
 
@@ -192,6 +225,49 @@ func TestConfirmedStudioChoicesKeepExactAgreementReferences(t *testing.T) {
 	assert.ErrorContains(t, err, "does not match its request_revision")
 }
 
+// TestAgreementIDCoversUnfinishedAnswers changes one part of an answer the
+// design does not implement yet. What the person said changes the ID. How and
+// when it was recorded does not.
+func TestAgreementIDCoversUnfinishedAnswers(t *testing.T) {
+	t.Parallel()
+	card := &genhighbay.ChangeCard{ChangeID: "receipts", Status: StatusConfirmed, Summary: "Send receipts."}
+	record := storedChangeCard{card: card, owner: "owner"}
+	identity := func(answers []*genhighbay.DecisionAnswerState) string {
+		base := record.revisionInForce()
+		revision, err := record.confirmedRevisionIdentity(card, &base, answers, nil, false)
+		require.NoError(t, err)
+		return revision
+	}
+	original := []*genhighbay.DecisionAnswerState{
+		{DecisionKey: "delivery", Answer: "Send it on Monday.", Status: decisionStatusPendingArchitect, SeenRevision: "first"},
+		{
+			DecisionKey: "format", Answer: "Brief", Commitment: new("Record the result."),
+			Status: decisionStatusOptionsUpdated, SeenRevision: "first",
+		},
+	}
+	for name, test := range map[string]struct {
+		change func(answers []*genhighbay.DecisionAnswerState)
+		sameID bool
+	}{
+		"own words":      {change: func(a []*genhighbay.DecisionAnswerState) { a[0].Answer = "Send it on Friday." }},
+		"question":       {change: func(a []*genhighbay.DecisionAnswerState) { a[0].DecisionKey = "schedule" }},
+		"option label":   {change: func(a []*genhighbay.DecisionAnswerState) { a[1].Answer = "Short" }},
+		"option promise": {change: func(a []*genhighbay.DecisionAnswerState) { a[1].Commitment = new("Record the time.") }},
+		"order":          {change: slices.Reverse[[]*genhighbay.DecisionAnswerState], sameID: true},
+		"status and version": {sameID: true, change: func(a []*genhighbay.DecisionAnswerState) {
+			a[0].Status, a[0].SeenRevision = decisionStatusOptionsUpdated, "second"
+			a[1].Status, a[1].SupersededBy = decisionStatusSuperseded, new("intervening_edit")
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			changed := cloneDecisionAnswers(original)
+			test.change(changed)
+			assert.Equal(t, test.sameID, identity(original) == identity(changed))
+		})
+	}
+}
+
 // TestSavedAgreementRejectsAddedChoices requires the reader to reject choices
 // added to an agreement whose ID was computed without them.
 func TestSavedAgreementRejectsAddedChoices(t *testing.T) {
@@ -206,7 +282,7 @@ func TestSavedAgreementRejectsAddedChoices(t *testing.T) {
 	choices := []*genhighbay.DecisionAnswerState{
 		confirmedChoiceForIdentity("recipient", "Requester", "Send the receipt to the requester."),
 	}
-	_, _, err = decodeRevision(card.ChangeID, owner, savedCardOf(card), "", nil, nil, nil, "", nil, choices, nil, nil)
+	_, _, err = decodeRevision(card.ChangeID, owner, savedCardOf(card), "", nil, nil, nil, "", nil, choices, nil, nil, nil)
 	assert.ErrorContains(t, err, "does not match its request_revision")
 }
 

@@ -213,7 +213,11 @@ func (c *ControlPlane) saveDecisionChoices(
 	newReview := anyImmediate && latest.reviewableForSkeptic() &&
 		!slices.EqualFunc(latest.decisionAnswers, record.latest().decisionAnswers, sameReviewedDecisionAnswer)
 	if newReview {
-		record.setProposalReview(skepticStatusPending, newSkepticPass(c.nextDraftSeqLocked()))
+		draftSeq, err := c.nextDraftSeqLocked(record)
+		if err != nil {
+			return nil, err
+		}
+		record.setProposalReview(skepticStatusPending, newSkepticPass(draftSeq))
 	}
 	record.deferredProposalRevision = ""
 	if err := c.cards.save(record); err != nil {

@@ -64,7 +64,8 @@ func TestProposalDependencyFilesReadPinnedChanges(t *testing.T) {
 	)
 	require.NoError(t, err)
 	unchangedID, err := computeCanonicalRevisionWithEvidence(
-		record.card, record.owner, record.designCommit, record.designDeps, record.stories, nil, emptyReview, nil, record.madeFrom,
+		record.card, record.owner, record.designCommit, record.designDeps, record.stories,
+		nil, nil, emptyReview, nil, record.madeFrom,
 	)
 	require.NoError(t, err)
 	assert.Equal(t, oldID, unchangedID, "recording a completed empty comparison preserves the revision")
@@ -80,7 +81,7 @@ func TestProposalDependencyFilesReadPinnedChanges(t *testing.T) {
 	record.dependencyReview = review
 	record.card.RequestRevision, err = computeCanonicalRevisionWithEvidence(
 		record.card, record.owner, record.designCommit, record.designDeps, record.stories,
-		nil, review, nil, record.madeFrom,
+		nil, nil, review, nil, record.madeFrom,
 	)
 	require.NoError(t, err)
 	saveMetadataRecord(t, cp, record)
@@ -96,7 +97,7 @@ func TestProposalDependencyFilesReadPinnedChanges(t *testing.T) {
 	require.NoError(t, err)
 	renewedID, err := computeCanonicalRevisionWithEvidence(
 		record.card, record.owner, record.designCommit, record.designDeps, record.stories,
-		nil, renewed, nil, &olderBasis,
+		nil, nil, renewed, nil, &olderBasis,
 	)
 	require.NoError(t, err)
 	assert.NotEqual(t, file.RequestRevision, renewedID, "the same draft compared to other project bytes is a different proposal")

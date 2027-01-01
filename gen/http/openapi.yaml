@@ -24986,6 +24986,14 @@ definitions:
                                   kind: tool
                                   parent_key: iad
                                   title: ys
+                        proposal_outcome:
+                            type: string
+                            description: What the person decided about the proposal this update changed. waiting means neither agreed nor declined. agreed means the result counts toward the agreed design. declined means its answers and removals no longer count, though the version stays readable.
+                            example: agreed
+                            enum:
+                                - waiting
+                                - agreed
+                                - declined
                         request_revision:
                             type: string
                             description: New proposal produced by this update.
@@ -25002,6 +25010,7 @@ definitions:
                         - request_revision
                         - changes
                         - reworded
+                        - proposal_outcome
                         - state
                     - type: object
                       properties:

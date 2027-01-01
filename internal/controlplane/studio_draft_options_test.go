@@ -28,13 +28,14 @@ func TestStudioDraftOptionUsesCurrentCommitment(t *testing.T) {
 	answer := &genhighbay.DesignAnswer{DecisionKey: key, Selection: "selected_option", Answer: oldLabel}
 	card := &genhighbay.ChangeCard{RequestRevision: revisionID}
 	record := storedChangeCard{
-		card: card,
+		card:          card,
+		revisionOrder: []string{revisionID},
 		designUpdates: []savedDesignUpdate{{Item: genhighbay.DesignUpdate{
 			Input: genhighbay.NewDesignUpdateEditAnswer(&genhighbay.DesignUpdateEditBranchAnswer{
 				Choices: []*genhighbay.DesignAnswer{answer},
 			}),
 			Status: genhighbay.NewDesignUpdateStateApplied(&genhighbay.DesignUpdateStateBranchApplied{
-				RequestRevision: revisionID,
+				RequestRevision: revisionID, ProposalOutcome: proposalWaiting,
 			}),
 		}}},
 	}
@@ -66,6 +67,30 @@ func TestStudioDraftOptionUsesCurrentCommitment(t *testing.T) {
 			assert.Equal(t, test.want, choices[1].InDraft, choices[1].Label)
 		})
 	}
+}
+
+// TestDeclinedAnswerShowsOnlyOnItsOwnVersion checks that an answer applied on a
+// declined proposal shows when the person reopens that version, and does not
+// settle a later proposal that repeats its content.
+func TestDeclinedAnswerShowsOnlyOnItsOwnVersion(t *testing.T) {
+	t.Parallel()
+	f := newDeclinedAnswersFixture(t)
+	f.agreeToTimeline()
+	f.revise("declined", declinedNewKey)
+	declined := f.latest()
+	f.saveAppliedWords("Send it on Monday.")
+	f.decline()
+	applied := func() map[string]studioAppliedChoice {
+		record := loadMetadataRecord(t, f.cp, f.card.ChangeID)
+		revision, found, err := record.revisionMetadataAt(declined)
+		require.NoError(t, err)
+		require.True(t, found)
+		return record.studioAppliedAnswers(revision)
+	}
+	assert.Contains(t, applied(), declinedNewKey)
+	f.revise("declined", declinedNewKey)
+	require.Equal(t, declined, f.latest())
+	assert.Empty(t, applied())
 }
 
 // TestConfirmIntentRecordsAppliedFinalizedCommitment checks that an

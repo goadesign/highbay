@@ -514,7 +514,7 @@ func newProposalArchitectureFixture(t *testing.T, allowedPackages ...string) pro
 		record.architectureReview = review
 		identity := review.revisionIdentity(commit)
 		revision, err := computeCanonicalRevisionWithEvidence(
-			record.card, owner, record.designCommit, record.designDeps, record.stories, nil,
+			record.card, owner, record.designCommit, record.designDeps, record.stories, nil, nil,
 			record.dependencyReview, identity, record.madeFrom,
 		)
 		require.NoError(t, err)

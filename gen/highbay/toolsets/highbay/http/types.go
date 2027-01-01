@@ -3916,6 +3916,11 @@ type (
 		// Whether the resulting authored document differs from the prepared merge of
 		// the person's edit.
 		Reworded *bool `json:"reworded"`
+		// What the person decided about the proposal this update changed. waiting
+		// means neither agreed nor declined. agreed means the result counts toward the
+		// agreed design. declined means its answers and removals no longer count,
+		// though the version stays readable.
+		ProposalOutcome *string `json:"proposal_outcome"`
 	}
 	// DesignUpdateTransport is the internal JSON transport type for DesignUpdateTransport.
 	// It lives in the toolset-local http package and is used only for JSON

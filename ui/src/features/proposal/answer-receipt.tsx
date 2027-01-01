@@ -317,6 +317,7 @@ export function AnswerReceipt({
   const hasNotice = saveNotice !== undefined || readError !== undefined || draft?.error !== undefined;
   const status = update?.status;
   const applied = status?.state === "applied" ? status : undefined;
+  const appliedDeclined = applied?.proposal_outcome === "declined";
   const waiting = status?.state === "pending" || status?.state === "applying";
   const links = applied?.changes ?? [];
   const failure = status?.state === "needs_attention" && status.attention.kind === "cannot_apply"
@@ -411,7 +412,9 @@ export function AnswerReceipt({
   }
 
   return (
-    <section ref={receiptRef} tabIndex={-1} className="answer-receipt" aria-label="Your answers" data-compact={compact || undefined}
+    <section ref={receiptRef} tabIndex={-1} className="answer-receipt" aria-label="Your answers"
+      data-compact={compact || undefined}
+      data-declined={appliedDeclined || undefined}
       data-answer-update={update?.update_id}>
       {!compact ? (
         <header className="answer-receipt-heading">
@@ -466,9 +469,12 @@ export function AnswerReceipt({
         })}
       </ul>
       {applied !== undefined || (waiting && !compact) ? (
-        <div className="answer-receipt-result" data-outcome={applied === undefined ? "waiting" : "applied"}>
-          <strong role="status">{applied !== undefined ? "Applied" : status?.state === "applying"
-            ? "The Architect has taken your answers" : "Saved · waiting for the Architect to pick it up"}</strong>
+        <div className="answer-receipt-result"
+          data-outcome={applied === undefined ? "waiting" : appliedDeclined ? "declined" : "applied"}>
+          <strong role="status">{appliedDeclined ? "Proposal declined"
+            : applied !== undefined ? "Applied"
+            : status?.state === "applying" ? "The Architect has taken your answers"
+            : "Saved · waiting for the Architect to pick it up"}</strong>
           {status?.state === "pending" && onOpenChannel !== undefined ? (
             <Button variant="ghost" onClick={onOpenChannel}>Ask in Project channel</Button>
           ) : null}

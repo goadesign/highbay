@@ -3534,7 +3534,9 @@ Confirmation saves the agreement at its exact revision and keeps the
 finalized Story choices readable at that revision. If the person chooses
 a different finalized option during Drop recovery, the new agreement gets
 its own revision even when the evaluated design is unchanged. Agreeing
-again to the same content and choices keeps its revision. The owner can add
+again to the same content and choices keeps its revision. Confirming an agreed
+Studio change by its own `request_revision` also keeps that agreement, even if a
+choice in an earlier request has changed since. The owner can add
 an eligible prefix of agreements to a build. Agreements left outside the
 current target stay visible in the project workspace.
 
@@ -4129,8 +4131,9 @@ a removal question, the version it started from decides the outcome:
 For example, an edit made on the proposal's notes ends, and so does one made on
 a proposal declined earlier. An edit sent from a browser tab that still shows
 the agreed notes stays open. An edit of earlier unapplied words starts where
-those words started. An undo, or an edit of applied words, starts from the
-version on which the Architect applied them. Version IDs identify content. If a
+those words started. An undo, or an edit of applied words, belongs to the
+proposal that the earlier update changed. It stays open when the person agreed to
+that proposal. Version IDs identify content. If a
 design from before the agreement is proposed again and declined, an edit that
 names its ID ends as if it were made on the later proposal. The person finds the
 words in History and can submit them again.
@@ -4141,6 +4144,43 @@ the person. A reply given on a proposal moves to its own History entry as
 behaviors end with the proposal. Change requests stay open. One the Architect is
 applying returns to the Architect when its subject still exists. Otherwise it
 waits for the person.
+
+An answer saved on any version of a declined proposal does not settle a later
+one. The next proposal asks that question again, even when it repeats the
+declined content. If the person let the declined proposal drop a choice from the
+agreed design, that permission ends too. A later proposal that leaves the choice
+out asks about it again. Answers and removals accepted before the agreement still
+count.
+
+When the person agrees to or declines a proposal, Highbay records the Decisions
+behind each of its versions. `get_studio_snapshot` reads that record, so nothing
+this change proposes afterwards changes the answers an agreement or a declined
+version shows from it. Each version shows answers and removals from the versions
+before it and nothing from later ones. Choices from an earlier request still come
+from that request's own record, so they can change when that request is agreed
+again. A request proposed on a version that was still waiting reads the earlier
+request's current agreement to that design.
+
+A version ID identifies content, so a later proposal can repeat one. The ID then
+shows the latest version saved with that content. An agreement has its own ID,
+which repeating a draft never changes.
+
+Agreeing twice to the same design with the same answers gives the same ID. If
+the person's answers differ, the new agreement gets its own ID. For example, they
+may have dropped a choice made in an earlier request. On a Flow that is not
+finished, they may have typed "Send it on Friday" where they first typed "Send it
+on Monday". The first agreement keeps the answers the person gave on this change.
+
+Each applied update reports the person's decision in `proposal_outcome`:
+
+| `proposal_outcome` | Meaning |
+| --- | --- |
+| `waiting` | The person has neither agreed to nor declined the proposal. |
+| `agreed` | The person agreed. The update counts toward the agreed design. |
+| `declined` | The person declined. The version it produced stays readable, and its answers and removals no longer count. |
+
+Highbay saves `agreed` or `declined` once. A later proposal with the same content
+has its own updates and does not change earlier ones.
 
 Declining a proposal also ends any answer update containing only choices made
 on that proposal. History keeps the saved words. For a mixed update, answers

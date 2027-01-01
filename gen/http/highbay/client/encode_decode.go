@@ -27323,6 +27323,7 @@ func unmarshalDesignUpdateStateAppliedResponseBodyToHighbayDesignUpdateStateAppl
 	res := &highbay.DesignUpdateStateBranchApplied{
 		RequestRevision: *v.RequestRevision,
 		Reworded:        *v.Reworded,
+		ProposalOutcome: *v.ProposalOutcome,
 	}
 	res.Changes = make([]*highbay.StudioChange, len(v.Changes))
 	for i, val := range v.Changes {

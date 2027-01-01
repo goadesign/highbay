@@ -223,7 +223,7 @@ func skepticReviewComplete(record storedChangeCard) bool {
 func designUpdateTaken(record storedChangeCard) bool {
 	latest := record.latest().card.RequestRevision
 	for _, update := range record.designUpdates {
-		if applied, ok := update.Item.Status.AsApplied(); ok && applied.RequestRevision == latest {
+		if applied, ok := update.standingResult(); ok && applied.RequestRevision == latest {
 			return true
 		}
 	}

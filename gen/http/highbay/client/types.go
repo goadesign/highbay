@@ -18820,6 +18820,11 @@ type DesignUpdateStateAppliedResponseBody struct {
 	// Whether the resulting authored document differs from the prepared merge of
 	// the person's edit.
 	Reworded *bool `form:"reworded,omitempty" json:"reworded,omitempty" xml:"reworded,omitempty"`
+	// What the person decided about the proposal this update changed. waiting
+	// means neither agreed nor declined. agreed means the result counts toward the
+	// agreed design. declined means its answers and removals no longer count,
+	// though the version stays readable.
+	ProposalOutcome *string `form:"proposal_outcome,omitempty" json:"proposal_outcome,omitempty" xml:"proposal_outcome,omitempty"`
 }
 
 // StudioChangeResponseBody is used to define fields on response body types.
@@ -96310,11 +96315,19 @@ func ValidateDesignUpdateStateAppliedResponseBody(body *DesignUpdateStateApplied
 	if body.Reworded == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reworded", "body"))
 	}
+	if body.ProposalOutcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_outcome", "body"))
+	}
 	for _, e := range body.Changes {
 		if e != nil {
 			if err2 := validateStudioChangeResponseBody(e, "body.changes[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if body.ProposalOutcome != nil {
+		if !(*body.ProposalOutcome == "waiting" || *body.ProposalOutcome == "agreed" || *body.ProposalOutcome == "declined") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.proposal_outcome", *body.ProposalOutcome, []any{"waiting", "agreed", "declined"}))
 		}
 	}
 	return
@@ -96332,11 +96345,19 @@ func validateDesignUpdateStateAppliedResponseBody(body *DesignUpdateStateApplied
 	if body.Reworded == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reworded", path))
 	}
+	if body.ProposalOutcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_outcome", path))
+	}
 	for _, e := range body.Changes {
 		if e != nil {
 			if err2 := validateStudioChangeResponseBody(e, path+".changes[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if body.ProposalOutcome != nil {
+		if !(*body.ProposalOutcome == "waiting" || *body.ProposalOutcome == "agreed" || *body.ProposalOutcome == "declined") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".proposal_outcome", *body.ProposalOutcome, []any{"waiting", "agreed", "declined"}))
 		}
 	}
 	return
