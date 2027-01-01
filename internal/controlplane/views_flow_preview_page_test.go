@@ -292,8 +292,12 @@ expect(submitted.length === 1 && submitted[0].body.text === requestWords &&
   submitted[0].body.subject.target.example_key === "after_hours",
   "the change request did not carry the exact revision, example and words");
 expect(page.sent("POST", "/team/messages").length === 0, "the change request also posted a chat message");
-await until(() => page.text('.proposal-agreement').includes("You can also withdraw this request in History."),
-  "Agreement did not show the accepted request's hold");
+const reviewAfterRequest = await until(() => page.$$('.walk-bar-end a').find(link => link.textContent === "Review choices"),
+  "the middle flow did not link to Scope after the change request");
+const scopeAfterRequest = await openPage(origin, { search: new URL(reviewAfterRequest.href).search, storage: page.win.localStorage });
+await until(() => scopeAfterRequest.text('.proposal-agreement').includes("You can also withdraw this request in History."),
+  "Agreement on Scope did not show the accepted request's hold");
+scopeAfterRequest.close();
 await until(() => liveOverview.text('.proposal-agreement').includes("You can also withdraw this request in History."),
   "the other reader did not receive the same Agreement hold");
 expect(liveOverview.$('section[aria-label="Cases to check"] .walk-case-card') === visibleCase,
