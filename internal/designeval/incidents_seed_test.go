@@ -142,11 +142,6 @@ func TestIncidentsV2SeedEvaluatesEndToEnd(t *testing.T) {
 	assert.True(t, sysEval.Flows[0].Complete)
 	assumptions := make(map[string][]string)
 	for _, step := range sysEval.Flows[0].Steps {
-		if step.Key == "execute_rollback" {
-			assert.Equal(t, []string{"commander-mitigations.execute_canary_rollback"}, step.UsesTools)
-		} else {
-			assert.Equal(t, []string{}, step.UsesTools, "step %s declares no tool", step.Key)
-		}
 		if step.Key == "execute_rollback" || step.Key == "rollback_rejected" {
 			assumptions[step.Key] = step.Assumptions
 		} else {

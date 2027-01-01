@@ -37485,10 +37485,6 @@ func unmarshalStudioFlowStepResponseBodyToHighbayStudioFlowStep(v *StudioFlowSte
 	for i, val := range v.After {
 		res.After[i] = val
 	}
-	res.UsesTools = make([]string, len(v.UsesTools))
-	for i, val := range v.UsesTools {
-		res.UsesTools[i] = val
-	}
 	res.Calls = make([]*highbay.StudioFlowCall, len(v.Calls))
 	for i, val := range v.Calls {
 		if val == nil {

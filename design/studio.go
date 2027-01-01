@@ -60,7 +60,6 @@ var StudioFlowStep = Type("StudioFlowStep", func() {
 	Attribute("after", ArrayOf(String), "Predecessor step keys that precede this step.")
 	Attribute("when", String, "Preceding step key that triggers a Reaction.")
 	Attribute("by_agent", String, "Goa-AI Agent key when an agent performs this step.")
-	Attribute("uses_tools", ArrayOf(String), "Tool IDs declared for the agent performing this step, in declaration order. Empty when the step declares no tools.")
 	Attribute("requires_confirmation", Boolean, "True when this step gates side effects behind human Confirmation.")
 	Attribute("is_outcome", Boolean, "True when this step marks a terminal Flow or Branch outcome.")
 	Attribute("branch_label", String, "Authored Branch label when declared inside a Branch; omitted for trunk steps.")
@@ -73,7 +72,6 @@ var StudioFlowStep = Type("StudioFlowStep", func() {
 		"kind",
 		"summary",
 		"assumptions",
-		"uses_tools",
 		"requires_confirmation",
 		"is_outcome",
 		"after",

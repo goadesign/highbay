@@ -23542,9 +23542,6 @@ type StudioFlowStepResponseBody struct {
 	When *string `form:"when,omitempty" json:"when,omitempty" xml:"when,omitempty"`
 	// Goa-AI Agent key when an agent performs this step.
 	ByAgent *string `form:"by_agent,omitempty" json:"by_agent,omitempty" xml:"by_agent,omitempty"`
-	// Tool IDs declared for the agent performing this step, in declaration order.
-	// Empty when the step declares no tools.
-	UsesTools []string `form:"uses_tools,omitempty" json:"uses_tools,omitempty" xml:"uses_tools,omitempty"`
 	// True when this step gates side effects behind human Confirmation.
 	RequiresConfirmation *bool `form:"requires_confirmation,omitempty" json:"requires_confirmation,omitempty" xml:"requires_confirmation,omitempty"`
 	// True when this step marks a terminal Flow or Branch outcome.
@@ -116915,9 +116912,6 @@ func ValidateStudioFlowStepResponseBody(body *StudioFlowStepResponseBody) (err e
 	if body.Assumptions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("assumptions", "body"))
 	}
-	if body.UsesTools == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("uses_tools", "body"))
-	}
 	if body.RequiresConfirmation == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("requires_confirmation", "body"))
 	}
@@ -116994,9 +116988,6 @@ func validateStudioFlowStepResponseBody(body *StudioFlowStepResponseBody, path s
 	}
 	if body.Assumptions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("assumptions", path))
-	}
-	if body.UsesTools == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("uses_tools", path))
 	}
 	if body.RequiresConfirmation == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("requires_confirmation", path))

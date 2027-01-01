@@ -3,6 +3,7 @@
 package designeval
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -202,6 +203,7 @@ var _ = Story("   ", func() {
 // way a step can report an approval inconsistent with that catalog.
 func TestStoryStepTools(t *testing.T) {
 	const (
+		inspect  = "ops.inspect"
 		lookup   = "ops.lookup"
 		rollback = "ops.rollback"
 		undo     = "ops.undo"
@@ -214,6 +216,7 @@ func TestStoryStepTools(t *testing.T) {
 		AgentTools: []*genhighbay.ToolContract{
 			{ID: "intake.triage/" + undo, RequiresConfirmation: true},
 			{ID: "intake.triage/" + lookup},
+			{ID: "intake.triage/" + inspect},
 			{ID: "intake.triage/" + rollback, RequiresConfirmation: true},
 			{ID: "intake.reporter/" + lookup},
 		},
@@ -228,19 +231,26 @@ func TestStoryStepTools(t *testing.T) {
 		tools       []string
 		approval    bool
 		want        string
+		otherArea   bool
 	}{
 		{name: "ordinary step", agent: "triage", tools: []string{lookup}},
 		{name: "one approval tool", agent: "intake.triage", tools: []string{rollback}, approval: true},
 		{name: "judgment step", agent: "triage"},
-		{name: "exact ID required", agent: "triage", tools: []string{"lookup"}, want: "Check the tool ID (without the agent prefix)"},
+		{name: "exact ID required", agent: "triage", tools: []string{"lookup"},
+			want: `Use one of the tools agent "triage" can call (UsesTool("ops.inspect"), UsesTool("ops.lookup"), UsesTool("ops.rollback"), UsesTool("ops.undo")).`},
 		{name: "one other agent", agent: "reporter", tools: []string{rollback}, want: `Agent "intake.triage" can call it.`},
-		{name: "two other agents", agent: "reporter", tools: []string{undo}, want: `Agents "admin.operator", "intake.triage" can call it.`},
+		{name: "two other agents", agent: "reporter", tools: []string{undo}, want: `Agents "admin.operator", "intake.triage" can call it.`, otherArea: true},
 		{name: "no tool and several choices", agent: "triage", approval: true, want: `UsesTool("ops.rollback"), UsesTool("ops.undo")`},
 		{name: "no tool and no choice", agent: "reporter", approval: true, want: `agent "reporter" has no tool with Confirmation(). Add Confirmation()`},
 		{name: "no tool and one choice", agent: "operator", approval: true, want: `Declare it with UsesTool("ops.undo").`},
-		{name: "too many tools", agent: "triage", tools: []string{lookup, rollback}, approval: true, want: "it names 2"},
+		{name: "one approval among several tools", agent: "triage", tools: []string{lookup, rollback}, approval: true,
+			want: `Keep only UsesTool("ops.rollback") on this step and move the other calls to separate steps.`},
+		{name: "several tools but none asks for approval", agent: "triage", tools: []string{lookup, inspect}, approval: true,
+			want: `None of the tools on this step asks for approval. Choose one approval tool (UsesTool("ops.rollback"), UsesTool("ops.undo"))`},
+		{name: "several approval tools", agent: "triage", tools: []string{rollback, undo}, approval: true,
+			want: `Put each of UsesTool("ops.rollback"), UsesTool("ops.undo") on its own step with RequiresConfirmation().`},
 		{name: "wrong tool with choices", agent: "triage", tools: []string{lookup}, approval: true, want: `Use a tool of agent "triage" that asks for approval (UsesTool("ops.rollback"), UsesTool("ops.undo"))`},
-		{name: "wrong tool without choices", agent: "reporter", tools: []string{lookup}, approval: true, want: `Add Confirmation() to "ops.lookup".`},
+		{name: "wrong tool without choices", agent: "reporter", tools: []string{lookup}, approval: true, want: `Add Confirmation() to "ops.lookup" or remove RequiresConfirmation().`},
 		{name: "hidden approval", agent: "triage", tools: []string{rollback}, want: "Add RequiresConfirmation() to this step."},
 		{name: "hidden approval alongside another tool", agent: "triage", tools: []string{lookup, rollback}, want: `Move "ops.rollback" to its own step with RequiresConfirmation().`},
 	}
@@ -249,13 +259,13 @@ func TestStoryStepTools(t *testing.T) {
 			out := &SystemEvaluation{ServiceContracts: []*genhighbay.StudioServiceContract{service, otherService}}
 			compiler := studioCompiler{out: out}
 			step := &genhighbay.StudioFlowStep{
-				Key: "mitigate", ByAgent: &tt.agent, UsesTools: tt.tools, RequiresConfirmation: tt.approval,
+				Key: "mitigate", ByAgent: &tt.agent, RequiresConfirmation: tt.approval,
 			}
 			owner := service
 			if tt.agent == "operator" {
 				owner = otherService
 			}
-			compiler.checkStepAgent("response", step, owner)
+			compiler.checkStepAgent("response", step, tt.tools, owner)
 			if tt.want == "" {
 				assert.Empty(t, out.Diagnostics)
 				return
@@ -267,6 +277,7 @@ func TestStoryStepTools(t *testing.T) {
 			assert.Equal(t, new("mitigate"), diagnostic.StepKey)
 			assert.Contains(t, diagnostic.Message, `Step "mitigate" in flow "response"`)
 			assert.Contains(t, diagnostic.Message, tt.want)
+			assert.Equal(t, tt.otherArea, strings.Contains(diagnostic.Message, "use InArea(...)"), diagnostic.Message)
 		})
 	}
 }
@@ -307,7 +318,7 @@ func TestStoryActorCallBindings(t *testing.T) {
 			step := compiler.compileStep("triage", &genhighbay.StudioFlowStep{
 				Key: "route", Kind: tt.kind, AreaKey: new("response"), ActorKey: new("engineer"),
 				Calls: []*genhighbay.StudioFlowCall{{ServiceKey: "intake", Operation: tt.operation}},
-			}, nil)
+			}, nil, nil)
 			cue := buildStepCue(step, out.Bindings, nil)
 			assert.Equal(t, tt.wantEdges, cue.C4EdgeKeys)
 			assert.Equal(t, tt.wantCode != "", cue.Unbound)
@@ -322,7 +333,7 @@ func TestStoryActorCallBindings(t *testing.T) {
 			assert.Equal(t, new("route"), diagnostic.StepKey)
 			assert.Contains(t, diagnostic.Message, `"intake.`+tt.operation+`"`)
 			if tt.wantCode == "missing_c4_edge" {
-				assert.Contains(t, diagnostic.Message, `Add a Model relationship from "engineer" to "intake" for "assign".`)
+				assert.Contains(t, diagnostic.Message, `Add a Model relationship from "engineer" to container "intake-node" for "assign".`)
 			}
 		})
 	}

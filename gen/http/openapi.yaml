@@ -82602,11 +82602,6 @@ definitions:
                       requires_confirmation: true
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
-                      uses_tools:
-                        - Libero voluptatibus qui quos est.
-                        - Quaerat qui dignissimos neque voluptas velit.
-                        - Dolore sit occaecati doloremque culpa iure omnis.
-                        - Beatae molestias voluptatum reprehenderit.
                       when: Fuga rerum eius id incidunt et.
                     - actor_key: Veritatis doloribus vero illum iste saepe.
                       after:
@@ -82646,11 +82641,6 @@ definitions:
                       requires_confirmation: true
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
-                      uses_tools:
-                        - Libero voluptatibus qui quos est.
-                        - Quaerat qui dignissimos neque voluptas velit.
-                        - Dolore sit occaecati doloremque culpa iure omnis.
-                        - Beatae molestias voluptatum reprehenderit.
                       when: Fuga rerum eius id incidunt et.
                     - actor_key: Veritatis doloribus vero illum iste saepe.
                       after:
@@ -82690,11 +82680,6 @@ definitions:
                       requires_confirmation: true
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
-                      uses_tools:
-                        - Libero voluptatibus qui quos est.
-                        - Quaerat qui dignissimos neque voluptas velit.
-                        - Dolore sit occaecati doloremque culpa iure omnis.
-                        - Beatae molestias voluptatum reprehenderit.
                       when: Fuga rerum eius id incidunt et.
                     - actor_key: Veritatis doloribus vero illum iste saepe.
                       after:
@@ -82734,11 +82719,6 @@ definitions:
                       requires_confirmation: true
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
-                      uses_tools:
-                        - Libero voluptatibus qui quos est.
-                        - Quaerat qui dignissimos neque voluptas velit.
-                        - Dolore sit occaecati doloremque culpa iure omnis.
-                        - Beatae molestias voluptatum reprehenderit.
                       when: Fuga rerum eius id incidunt et.
             story:
                 type: string
@@ -83104,11 +83084,6 @@ definitions:
                   requires_confirmation: true
                   sees: Molestiae aspernatur.
                   summary: Ipsa ut incidunt ut.
-                  uses_tools:
-                    - Libero voluptatibus qui quos est.
-                    - Quaerat qui dignissimos neque voluptas velit.
-                    - Dolore sit occaecati doloremque culpa iure omnis.
-                    - Beatae molestias voluptatum reprehenderit.
                   when: Fuga rerum eius id incidunt et.
                 - actor_key: Veritatis doloribus vero illum iste saepe.
                   after:
@@ -83148,11 +83123,6 @@ definitions:
                   requires_confirmation: true
                   sees: Molestiae aspernatur.
                   summary: Ipsa ut incidunt ut.
-                  uses_tools:
-                    - Libero voluptatibus qui quos est.
-                    - Quaerat qui dignissimos neque voluptas velit.
-                    - Dolore sit occaecati doloremque culpa iure omnis.
-                    - Beatae molestias voluptatum reprehenderit.
                   when: Fuga rerum eius id incidunt et.
                 - actor_key: Veritatis doloribus vero illum iste saepe.
                   after:
@@ -83192,11 +83162,6 @@ definitions:
                   requires_confirmation: true
                   sees: Molestiae aspernatur.
                   summary: Ipsa ut incidunt ut.
-                  uses_tools:
-                    - Libero voluptatibus qui quos est.
-                    - Quaerat qui dignissimos neque voluptas velit.
-                    - Dolore sit occaecati doloremque culpa iure omnis.
-                    - Beatae molestias voluptatum reprehenderit.
                   when: Fuga rerum eius id incidunt et.
                 - actor_key: Veritatis doloribus vero illum iste saepe.
                   after:
@@ -83236,11 +83201,6 @@ definitions:
                   requires_confirmation: true
                   sees: Molestiae aspernatur.
                   summary: Ipsa ut incidunt ut.
-                  uses_tools:
-                    - Libero voluptatibus qui quos est.
-                    - Quaerat qui dignissimos neque voluptas velit.
-                    - Dolore sit occaecati doloremque culpa iure omnis.
-                    - Beatae molestias voluptatum reprehenderit.
                   when: Fuga rerum eius id incidunt et.
             story: yro
             title: Ex corrupti.
@@ -83509,17 +83469,6 @@ definitions:
                 type: string
                 description: Plain-English step sentence (may be empty in an incomplete early draft).
                 example: Ipsa ut incidunt ut.
-            uses_tools:
-                type: array
-                items:
-                    type: string
-                    example: Libero voluptatibus qui quos est.
-                description: Tool IDs declared for the agent performing this step, in declaration order. Empty when the step declares no tools.
-                example:
-                    - Libero voluptatibus qui quos est.
-                    - Quaerat qui dignissimos neque voluptas velit.
-                    - Dolore sit occaecati doloremque culpa iure omnis.
-                    - Beatae molestias voluptatum reprehenderit.
             when:
                 type: string
                 description: Preceding step key that triggers a Reaction.
@@ -83564,18 +83513,12 @@ definitions:
             requires_confirmation: true
             sees: Molestiae aspernatur.
             summary: Ipsa ut incidunt ut.
-            uses_tools:
-                - Libero voluptatibus qui quos est.
-                - Quaerat qui dignissimos neque voluptas velit.
-                - Dolore sit occaecati doloremque culpa iure omnis.
-                - Beatae molestias voluptatum reprehenderit.
             when: Fuga rerum eius id incidunt et.
         required:
             - key
             - kind
             - summary
             - assumptions
-            - uses_tools
             - requires_confirmation
             - is_outcome
             - after
@@ -86559,11 +86502,6 @@ definitions:
                           requires_confirmation: true
                           sees: Molestiae aspernatur.
                           summary: Ipsa ut incidunt ut.
-                          uses_tools:
-                            - Libero voluptatibus qui quos est.
-                            - Quaerat qui dignissimos neque voluptas velit.
-                            - Dolore sit occaecati doloremque culpa iure omnis.
-                            - Beatae molestias voluptatum reprehenderit.
                           when: Fuga rerum eius id incidunt et.
                         - actor_key: Veritatis doloribus vero illum iste saepe.
                           after:
@@ -86603,11 +86541,6 @@ definitions:
                           requires_confirmation: true
                           sees: Molestiae aspernatur.
                           summary: Ipsa ut incidunt ut.
-                          uses_tools:
-                            - Libero voluptatibus qui quos est.
-                            - Quaerat qui dignissimos neque voluptas velit.
-                            - Dolore sit occaecati doloremque culpa iure omnis.
-                            - Beatae molestias voluptatum reprehenderit.
                           when: Fuga rerum eius id incidunt et.
                         - actor_key: Veritatis doloribus vero illum iste saepe.
                           after:
@@ -86647,11 +86580,6 @@ definitions:
                           requires_confirmation: true
                           sees: Molestiae aspernatur.
                           summary: Ipsa ut incidunt ut.
-                          uses_tools:
-                            - Libero voluptatibus qui quos est.
-                            - Quaerat qui dignissimos neque voluptas velit.
-                            - Dolore sit occaecati doloremque culpa iure omnis.
-                            - Beatae molestias voluptatum reprehenderit.
                           when: Fuga rerum eius id incidunt et.
                         - actor_key: Veritatis doloribus vero illum iste saepe.
                           after:
@@ -86691,11 +86619,6 @@ definitions:
                           requires_confirmation: true
                           sees: Molestiae aspernatur.
                           summary: Ipsa ut incidunt ut.
-                          uses_tools:
-                            - Libero voluptatibus qui quos est.
-                            - Quaerat qui dignissimos neque voluptas velit.
-                            - Dolore sit occaecati doloremque culpa iure omnis.
-                            - Beatae molestias voluptatum reprehenderit.
                           when: Fuga rerum eius id incidunt et.
                       story: yro
                       title: Ex corrupti.
@@ -87052,11 +86975,6 @@ definitions:
                           requires_confirmation: true
                           sees: Molestiae aspernatur.
                           summary: Ipsa ut incidunt ut.
-                          uses_tools:
-                            - Libero voluptatibus qui quos est.
-                            - Quaerat qui dignissimos neque voluptas velit.
-                            - Dolore sit occaecati doloremque culpa iure omnis.
-                            - Beatae molestias voluptatum reprehenderit.
                           when: Fuga rerum eius id incidunt et.
                         - actor_key: Veritatis doloribus vero illum iste saepe.
                           after:
@@ -87096,11 +87014,6 @@ definitions:
                           requires_confirmation: true
                           sees: Molestiae aspernatur.
                           summary: Ipsa ut incidunt ut.
-                          uses_tools:
-                            - Libero voluptatibus qui quos est.
-                            - Quaerat qui dignissimos neque voluptas velit.
-                            - Dolore sit occaecati doloremque culpa iure omnis.
-                            - Beatae molestias voluptatum reprehenderit.
                           when: Fuga rerum eius id incidunt et.
                         - actor_key: Veritatis doloribus vero illum iste saepe.
                           after:
@@ -87140,11 +87053,6 @@ definitions:
                           requires_confirmation: true
                           sees: Molestiae aspernatur.
                           summary: Ipsa ut incidunt ut.
-                          uses_tools:
-                            - Libero voluptatibus qui quos est.
-                            - Quaerat qui dignissimos neque voluptas velit.
-                            - Dolore sit occaecati doloremque culpa iure omnis.
-                            - Beatae molestias voluptatum reprehenderit.
                           when: Fuga rerum eius id incidunt et.
                         - actor_key: Veritatis doloribus vero illum iste saepe.
                           after:
@@ -87184,11 +87092,6 @@ definitions:
                           requires_confirmation: true
                           sees: Molestiae aspernatur.
                           summary: Ipsa ut incidunt ut.
-                          uses_tools:
-                            - Libero voluptatibus qui quos est.
-                            - Quaerat qui dignissimos neque voluptas velit.
-                            - Dolore sit occaecati doloremque culpa iure omnis.
-                            - Beatae molestias voluptatum reprehenderit.
                           when: Fuga rerum eius id incidunt et.
                       story: yro
                       title: Ex corrupti.
@@ -87545,11 +87448,6 @@ definitions:
                           requires_confirmation: true
                           sees: Molestiae aspernatur.
                           summary: Ipsa ut incidunt ut.
-                          uses_tools:
-                            - Libero voluptatibus qui quos est.
-                            - Quaerat qui dignissimos neque voluptas velit.
-                            - Dolore sit occaecati doloremque culpa iure omnis.
-                            - Beatae molestias voluptatum reprehenderit.
                           when: Fuga rerum eius id incidunt et.
                         - actor_key: Veritatis doloribus vero illum iste saepe.
                           after:
@@ -87589,11 +87487,6 @@ definitions:
                           requires_confirmation: true
                           sees: Molestiae aspernatur.
                           summary: Ipsa ut incidunt ut.
-                          uses_tools:
-                            - Libero voluptatibus qui quos est.
-                            - Quaerat qui dignissimos neque voluptas velit.
-                            - Dolore sit occaecati doloremque culpa iure omnis.
-                            - Beatae molestias voluptatum reprehenderit.
                           when: Fuga rerum eius id incidunt et.
                         - actor_key: Veritatis doloribus vero illum iste saepe.
                           after:
@@ -87633,11 +87526,6 @@ definitions:
                           requires_confirmation: true
                           sees: Molestiae aspernatur.
                           summary: Ipsa ut incidunt ut.
-                          uses_tools:
-                            - Libero voluptatibus qui quos est.
-                            - Quaerat qui dignissimos neque voluptas velit.
-                            - Dolore sit occaecati doloremque culpa iure omnis.
-                            - Beatae molestias voluptatum reprehenderit.
                           when: Fuga rerum eius id incidunt et.
                         - actor_key: Veritatis doloribus vero illum iste saepe.
                           after:
@@ -87677,11 +87565,6 @@ definitions:
                           requires_confirmation: true
                           sees: Molestiae aspernatur.
                           summary: Ipsa ut incidunt ut.
-                          uses_tools:
-                            - Libero voluptatibus qui quos est.
-                            - Quaerat qui dignissimos neque voluptas velit.
-                            - Dolore sit occaecati doloremque culpa iure omnis.
-                            - Beatae molestias voluptatum reprehenderit.
                           when: Fuga rerum eius id incidunt et.
                       story: yro
                       title: Ex corrupti.
@@ -90172,11 +90055,6 @@ definitions:
                       requires_confirmation: true
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
-                      uses_tools:
-                        - Libero voluptatibus qui quos est.
-                        - Quaerat qui dignissimos neque voluptas velit.
-                        - Dolore sit occaecati doloremque culpa iure omnis.
-                        - Beatae molestias voluptatum reprehenderit.
                       when: Fuga rerum eius id incidunt et.
                     - actor_key: Veritatis doloribus vero illum iste saepe.
                       after:
@@ -90216,11 +90094,6 @@ definitions:
                       requires_confirmation: true
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
-                      uses_tools:
-                        - Libero voluptatibus qui quos est.
-                        - Quaerat qui dignissimos neque voluptas velit.
-                        - Dolore sit occaecati doloremque culpa iure omnis.
-                        - Beatae molestias voluptatum reprehenderit.
                       when: Fuga rerum eius id incidunt et.
                     - actor_key: Veritatis doloribus vero illum iste saepe.
                       after:
@@ -90260,11 +90133,6 @@ definitions:
                       requires_confirmation: true
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
-                      uses_tools:
-                        - Libero voluptatibus qui quos est.
-                        - Quaerat qui dignissimos neque voluptas velit.
-                        - Dolore sit occaecati doloremque culpa iure omnis.
-                        - Beatae molestias voluptatum reprehenderit.
                       when: Fuga rerum eius id incidunt et.
                     - actor_key: Veritatis doloribus vero illum iste saepe.
                       after:
@@ -90304,11 +90172,6 @@ definitions:
                       requires_confirmation: true
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
-                      uses_tools:
-                        - Libero voluptatibus qui quos est.
-                        - Quaerat qui dignissimos neque voluptas velit.
-                        - Dolore sit occaecati doloremque culpa iure omnis.
-                        - Beatae molestias voluptatum reprehenderit.
                       when: Fuga rerum eius id incidunt et.
                   story: yro
                   title: Ex corrupti.
@@ -90665,11 +90528,6 @@ definitions:
                       requires_confirmation: true
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
-                      uses_tools:
-                        - Libero voluptatibus qui quos est.
-                        - Quaerat qui dignissimos neque voluptas velit.
-                        - Dolore sit occaecati doloremque culpa iure omnis.
-                        - Beatae molestias voluptatum reprehenderit.
                       when: Fuga rerum eius id incidunt et.
                     - actor_key: Veritatis doloribus vero illum iste saepe.
                       after:
@@ -90709,11 +90567,6 @@ definitions:
                       requires_confirmation: true
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
-                      uses_tools:
-                        - Libero voluptatibus qui quos est.
-                        - Quaerat qui dignissimos neque voluptas velit.
-                        - Dolore sit occaecati doloremque culpa iure omnis.
-                        - Beatae molestias voluptatum reprehenderit.
                       when: Fuga rerum eius id incidunt et.
                     - actor_key: Veritatis doloribus vero illum iste saepe.
                       after:
@@ -90753,11 +90606,6 @@ definitions:
                       requires_confirmation: true
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
-                      uses_tools:
-                        - Libero voluptatibus qui quos est.
-                        - Quaerat qui dignissimos neque voluptas velit.
-                        - Dolore sit occaecati doloremque culpa iure omnis.
-                        - Beatae molestias voluptatum reprehenderit.
                       when: Fuga rerum eius id incidunt et.
                     - actor_key: Veritatis doloribus vero illum iste saepe.
                       after:
@@ -90797,11 +90645,6 @@ definitions:
                       requires_confirmation: true
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
-                      uses_tools:
-                        - Libero voluptatibus qui quos est.
-                        - Quaerat qui dignissimos neque voluptas velit.
-                        - Dolore sit occaecati doloremque culpa iure omnis.
-                        - Beatae molestias voluptatum reprehenderit.
                       when: Fuga rerum eius id incidunt et.
                   story: yro
                   title: Ex corrupti.
@@ -91158,11 +91001,6 @@ definitions:
                       requires_confirmation: true
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
-                      uses_tools:
-                        - Libero voluptatibus qui quos est.
-                        - Quaerat qui dignissimos neque voluptas velit.
-                        - Dolore sit occaecati doloremque culpa iure omnis.
-                        - Beatae molestias voluptatum reprehenderit.
                       when: Fuga rerum eius id incidunt et.
                     - actor_key: Veritatis doloribus vero illum iste saepe.
                       after:
@@ -91202,11 +91040,6 @@ definitions:
                       requires_confirmation: true
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
-                      uses_tools:
-                        - Libero voluptatibus qui quos est.
-                        - Quaerat qui dignissimos neque voluptas velit.
-                        - Dolore sit occaecati doloremque culpa iure omnis.
-                        - Beatae molestias voluptatum reprehenderit.
                       when: Fuga rerum eius id incidunt et.
                     - actor_key: Veritatis doloribus vero illum iste saepe.
                       after:
@@ -91246,11 +91079,6 @@ definitions:
                       requires_confirmation: true
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
-                      uses_tools:
-                        - Libero voluptatibus qui quos est.
-                        - Quaerat qui dignissimos neque voluptas velit.
-                        - Dolore sit occaecati doloremque culpa iure omnis.
-                        - Beatae molestias voluptatum reprehenderit.
                       when: Fuga rerum eius id incidunt et.
                     - actor_key: Veritatis doloribus vero illum iste saepe.
                       after:
@@ -91290,11 +91118,6 @@ definitions:
                       requires_confirmation: true
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
-                      uses_tools:
-                        - Libero voluptatibus qui quos est.
-                        - Quaerat qui dignissimos neque voluptas velit.
-                        - Dolore sit occaecati doloremque culpa iure omnis.
-                        - Beatae molestias voluptatum reprehenderit.
                       when: Fuga rerum eius id incidunt et.
                   story: yro
                   title: Ex corrupti.

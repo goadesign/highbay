@@ -30352,14 +30352,6 @@ func marshalHighbayStudioFlowStepToStudioFlowStepResponseBody(v *highbay.StudioF
 	} else {
 		res.After = []string{}
 	}
-	if v.UsesTools != nil {
-		res.UsesTools = make([]string, len(v.UsesTools))
-		for i, val := range v.UsesTools {
-			res.UsesTools[i] = val
-		}
-	} else {
-		res.UsesTools = []string{}
-	}
 	if v.Calls != nil {
 		res.Calls = make([]*StudioFlowCallResponseBody, len(v.Calls))
 		for i, val := range v.Calls {

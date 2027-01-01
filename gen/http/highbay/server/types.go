@@ -23542,9 +23542,6 @@ type StudioFlowStepResponseBody struct {
 	When *string `form:"when,omitempty" json:"when,omitempty" xml:"when,omitempty"`
 	// Goa-AI Agent key when an agent performs this step.
 	ByAgent *string `form:"by_agent,omitempty" json:"by_agent,omitempty" xml:"by_agent,omitempty"`
-	// Tool IDs declared for the agent performing this step, in declaration order.
-	// Empty when the step declares no tools.
-	UsesTools []string `form:"uses_tools" json:"uses_tools" xml:"uses_tools"`
 	// True when this step gates side effects behind human Confirmation.
 	RequiresConfirmation bool `form:"requires_confirmation" json:"requires_confirmation" xml:"requires_confirmation"`
 	// True when this step marks a terminal Flow or Branch outcome.
