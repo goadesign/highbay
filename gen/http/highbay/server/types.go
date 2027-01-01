@@ -18817,6 +18817,11 @@ type DesignUpdateStateAppliedResponseBody struct {
 	// Whether the resulting authored document differs from the prepared merge of
 	// the person's edit.
 	Reworded bool `form:"reworded" json:"reworded" xml:"reworded"`
+	// What the person decided about the proposal this update changed. waiting
+	// means neither agreed nor declined. agreed means the result counts toward the
+	// agreed design. declined means its answers and removals no longer count,
+	// though the version stays readable.
+	ProposalOutcome string `form:"proposal_outcome" json:"proposal_outcome" xml:"proposal_outcome"`
 }
 
 // StudioChangeResponseBody is used to define fields on response body types.

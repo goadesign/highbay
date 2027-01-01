@@ -3229,6 +3229,11 @@ type (
 		// Whether the resulting authored document differs from the prepared merge of
 		// the person's edit.
 		Reworded bool
+		// What the person decided about the proposal this update changed. waiting
+		// means neither agreed nor declined. agreed means the result counts toward the
+		// agreed design. declined means its answers and removals no longer count,
+		// though the version stays readable.
+		ProposalOutcome string
 	}
 	// DesignUpdateWorkApplying is a nested type used by the generated JSON contract.
 	DesignUpdateWorkApplying = struct {

@@ -34,7 +34,7 @@ func TestStudioDraftOptionUsesCurrentCommitment(t *testing.T) {
 				Choices: []*genhighbay.DesignAnswer{answer},
 			}),
 			Status: genhighbay.NewDesignUpdateStateApplied(&genhighbay.DesignUpdateStateBranchApplied{
-				RequestRevision: revisionID,
+				RequestRevision: revisionID, ProposalOutcome: proposalAgreed,
 			}),
 		}}},
 	}
@@ -66,6 +66,31 @@ func TestStudioDraftOptionUsesCurrentCommitment(t *testing.T) {
 			assert.Equal(t, test.want, choices[1].InDraft, choices[1].Label)
 		})
 	}
+}
+
+// TestDeclinedAnswerShowsOnlyOnItsOwnVersion checks that an answer applied on a
+// declined proposal shows when the person reopens that version, and does not
+// settle a later proposal that repeats its content.
+func TestDeclinedAnswerShowsOnlyOnItsOwnVersion(t *testing.T) {
+	t.Parallel()
+	const declined = "declined-revision"
+	answer := &genhighbay.DesignAnswer{DecisionKey: "notify", Selection: "selected_option", Answer: "Notify requester"}
+	revision := storedRevision{card: &genhighbay.ChangeCard{RequestRevision: declined}}
+	record := storedChangeCard{
+		card: &genhighbay.ChangeCard{RequestRevision: "agreed-revision"}, revisionOrder: []string{"agreed-revision"},
+		designUpdates: []savedDesignUpdate{{Item: genhighbay.DesignUpdate{
+			Input: genhighbay.NewDesignUpdateEditAnswer(&genhighbay.DesignUpdateEditBranchAnswer{
+				Choices: []*genhighbay.DesignAnswer{answer},
+			}),
+			Status: genhighbay.NewDesignUpdateStateApplied(&genhighbay.DesignUpdateStateBranchApplied{
+				RequestRevision: declined, ProposalOutcome: proposalDeclined,
+			}),
+		}}},
+	}
+	assert.Contains(t, record.studioAppliedAnswers(revision), "notify")
+	record.proposed = &revision
+	record.revisionOrder = append(record.revisionOrder, declined)
+	assert.Empty(t, record.studioAppliedAnswers(revision))
 }
 
 // TestConfirmIntentRecordsAppliedFinalizedCommitment checks that an

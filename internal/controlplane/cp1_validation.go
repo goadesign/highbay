@@ -874,6 +874,7 @@ func (c *ControlPlane) confirm(
 	if adopting {
 		saved.rememberDesign(*record.proposed)
 	}
+	saved.recordProposalOutcome(proposalAgreed)
 	if err := c.cards.save(saved); err != nil {
 		return storedChangeCard{}, false, err
 	}

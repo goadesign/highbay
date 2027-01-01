@@ -556,7 +556,11 @@ agreeing, check that the new proposal keeps the edits you want or select
 **Request a change**—or stop the request to record it as **Not applied** in
 History and keep the current proposal unchanged.
 An applied update links to the design it produced. **Undo** requests a reversal
-of one update. **Restore this version** requests a new proposal based on that
+of one update in the current design, which may have changed since. This also
+works for an update on a declined proposal, for example after you restore that
+version and want to drop one of its edits. If the current design changed the same
+text, you review the conflict first. The Architect returns the reversal as a
+proposal for you to read. **Restore this version** requests a new proposal based on that
 version. If another update changes the proposal first, the restore appears in
 **Needs you**. Cancel it, review the newer design, then request the restore
 again. The agreed design and its build keep their saved addresses.
@@ -827,7 +831,7 @@ checks. If the choice changes, you choose again.
 
 Declining keeps your agreed design in place and stops work based on newer
 proposals. Change requests and work on the agreed design stay open. A later
-proposal asks again about anything you decided only on the one you declined.
+proposal asks again about anything you decided only on a declined proposal.
 **History** keeps what you submitted.
 
 Open a question from **Needs you** to jump straight to it in the

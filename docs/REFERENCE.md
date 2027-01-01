@@ -4121,8 +4121,9 @@ a removal question, the version it started from decides the outcome:
 For example, an edit made on the proposal's notes ends, and so does one made on
 a proposal declined earlier. An edit sent from a browser tab that still shows
 the agreed notes stays open. An edit of earlier unapplied words starts where
-those words started. An undo, or an edit of applied words, starts from the
-version on which the Architect applied them. Version IDs identify content. If a
+those words started. An undo, or an edit of applied words, belongs to the
+proposal that the earlier update changed. It stays open when the person agreed to
+that proposal. Version IDs identify content. If a
 design from before the agreement is proposed again and declined, an edit that
 names its ID ends as if it were made on the later proposal. The person finds the
 words in History and can submit them again.
@@ -4137,9 +4138,20 @@ waits for the person.
 An answer saved on any version of a declined proposal does not settle a later
 one. The next proposal asks that question again, even when it repeats the
 declined content. If the person let the declined proposal drop a choice from the
-agreed design, that permission ends too, and History shows it as **Not applied**.
-A later proposal that leaves the choice out asks about it again. Answers and
-removals accepted before the agreement still count.
+agreed design, that permission ends too. A later proposal that leaves the choice
+out asks about it again. Answers and removals accepted before the agreement still
+count.
+
+Each applied update reports the person's decision in `proposal_outcome`:
+
+| `proposal_outcome` | Meaning |
+| --- | --- |
+| `waiting` | The person has neither agreed to nor declined the proposal. |
+| `agreed` | The person agreed. The update counts toward the agreed design. |
+| `declined` | The person declined. The version it produced stays readable, and its answers and removals no longer count. |
+
+Highbay saves `agreed` or `declined` once. A later proposal with the same content
+has its own updates and does not change earlier ones.
 
 Declining a proposal also ends any answer update containing only choices made
 on that proposal. History keeps the saved words. For a mixed update, answers

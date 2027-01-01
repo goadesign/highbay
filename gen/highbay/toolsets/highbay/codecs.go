@@ -7814,6 +7814,17 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("proposal_outcome")},
+		JSONType:    "string",
+		Description: "What the person decided about the proposal this update changed. waiting means neither agreed nor declined. agreed means the result counts toward the agreed design. declined means its answers and removals no longer count, though the version stays readable.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
 		JSONType:    "object",
 		Description: "The input had no effect on the kept design. The person kept the Architect's version of an overlapping edit, or declined a proposal whose decisions are absent from the kept design.",
@@ -16537,6 +16548,17 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("proposal_outcome")},
+		JSONType:    "string",
+		Description: "What the person decided about the proposal this update changed. waiting means neither agreed nor declined. agreed means the result counts toward the agreed design. declined means its answers and removals no longer count, though the version stays readable.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
 		JSONType:    "object",
 		Description: "The input had no effect on the kept design. The person kept the Architect's version of an overlapping edit, or declined a proposal whose decisions are absent from the kept design.",
@@ -20219,6 +20241,17 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("reworded")},
 		JSONType:    "boolean",
 		Description: "Whether the resulting authored document differs from the prepared merge of the person's edit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("proposal_outcome")},
+		JSONType:    "string",
+		Description: "What the person decided about the proposal this update changed. waiting means neither agreed nor declined. agreed means the result counts toward the agreed design. declined means its answers and removals no longer count, though the version stays readable.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -38238,6 +38271,17 @@ var getChangeResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("proposal_outcome")},
+		JSONType:    "string",
+		Description: "What the person decided about the proposal this update changed. waiting means neither agreed nor declined. agreed means the result counts toward the agreed design. declined means its answers and removals no longer count, though the version stays readable.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status")},
 		JSONType:    "object",
 		Description: "The input had no effect on the kept design. The person kept the Architect's version of an overlapping edit, or declined a proposal whose decisions are absent from the kept design.",
@@ -49792,6 +49836,17 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("reworded")},
 		JSONType:    "boolean",
 		Description: "Whether the resulting authored document differs from the prepared merge of the person's edit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("proposal_outcome")},
+		JSONType:    "string",
+		Description: "What the person decided about the proposal this update changed. waiting means neither agreed nor declined. agreed means the result counts toward the agreed design. declined means its answers and removals no longer count, though the version stays readable.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -65768,6 +65823,17 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("reworded")},
 		JSONType:    "boolean",
 		Description: "Whether the resulting authored document differs from the prepared merge of the person's edit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "applied",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("proposal_outcome")},
+		JSONType:    "string",
+		Description: "What the person decided about the proposal this update changed. waiting means neither agreed nor declined. agreed means the result counts toward the agreed design. declined means its answers and removals no longer count, though the version stays readable.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -85670,6 +85736,13 @@ func validateProposeChangeResultDesignUpdateStateAppliedTransportJSONValue(path 
 			); err != nil {
 				return err
 			}
+		case "proposal_outcome":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What the person decided about the proposal this update changed. waiting means neither agreed nor declined. agreed means the result counts toward the agreed design. declined means its answers and removals no longer count, though the version stays readable.",
+			); err != nil {
+				return err
+			}
 		case "request_revision":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -85687,6 +85760,7 @@ func validateProposeChangeResultDesignUpdateStateAppliedTransportJSONValue(path 
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"changes",
+				"proposal_outcome",
 				"request_revision",
 				"reworded",
 			})
@@ -107576,6 +107650,7 @@ func decodeDesignUpdateStateAppliedTransportToDesignUpdateStateApplied(v *toolht
 	res := &DesignUpdateStateApplied{
 		RequestRevision: *v.RequestRevision,
 		Reworded:        *v.Reworded,
+		ProposalOutcome: *v.ProposalOutcome,
 	}
 	res.Changes = make([]*StudioChange, len(v.Changes))
 	for i, val := range v.Changes {
@@ -108707,6 +108782,7 @@ func encodeDesignUpdateStateAppliedToDesignUpdateStateAppliedTransport(v *Design
 	res := &toolhttp.DesignUpdateStateAppliedTransport{
 		RequestRevision: &v.RequestRevision,
 		Reworded:        &v.Reworded,
+		ProposalOutcome: &v.ProposalOutcome,
 	}
 	res.Changes = make([]*toolhttp.StudioChangeTransport, len(v.Changes))
 	for i, val := range v.Changes {

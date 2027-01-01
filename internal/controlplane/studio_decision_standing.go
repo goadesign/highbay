@@ -99,7 +99,7 @@ func (c *ControlPlane) assessWorkflowDecisions(
 func (record storedChangeCard) readEarlierDecisionChoices(revision storedRevision, basis decisionBasis) error {
 	id := revision.card.RequestRevision
 	seq := record.revisionDraftSeq(id)
-	removals := record.acceptedRemovals()
+	removals := record.acceptedRemovals(id)
 	// A declined version left the order. It followed the agreed versions.
 	earlier := record.revisionOrder
 	if versions := record.versionsThrough(id); len(versions) != 0 {
@@ -326,12 +326,12 @@ func (b decisionBasis) assessDecisions(
 	return assessment
 }
 
-// acceptedRemovals groups the removals the person accepted by the version that
-// applied them, so each ends only a choice recorded up to that version.
-func (record storedChangeCard) acceptedRemovals() map[string][]*genhighbay.DesignUpdateEditBranchResolveRemoval {
+// acceptedRemovals groups the removals that count on the named version by the
+// version that applied them, so each ends only a choice recorded up to then.
+func (record storedChangeCard) acceptedRemovals(revision string) map[string][]*genhighbay.DesignUpdateEditBranchResolveRemoval {
 	removals := make(map[string][]*genhighbay.DesignUpdateEditBranchResolveRemoval)
 	for _, update := range record.designUpdates {
-		applied, ok := update.Item.Status.AsApplied()
+		applied, ok := record.resultFor(update, revision)
 		if !ok {
 			continue
 		}

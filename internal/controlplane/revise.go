@@ -665,6 +665,7 @@ func (c *ControlPlane) saveRevision(
 			appliedAnswers[answer.DecisionKey] = true
 		}
 		updateResult.Result.RequestRevision = rev
+		updateResult.Result.ProposalOutcome = proposalWaiting
 		applying.Item.Status = genhighbay.NewDesignUpdateStateApplied(&updateResult.Result)
 		applying.ApprovedOverlap = nil
 	}

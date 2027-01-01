@@ -29,7 +29,7 @@ func (record storedChangeCard) studioAppliedAnswers(revision storedRevision) map
 	sequence := record.revisionDraftSeq(id)
 	choices := make(map[string]studioAppliedChoice)
 	for _, update := range record.designUpdates {
-		applied, ok := update.Item.Status.AsApplied()
+		applied, ok := record.resultFor(update, id)
 		if !ok {
 			continue
 		}

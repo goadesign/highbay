@@ -6791,11 +6791,19 @@ func ValidateDesignUpdateStateAppliedTransport(body *DesignUpdateStateAppliedTra
 	if body.Reworded == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reworded", "body"))
 	}
+	if body.ProposalOutcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_outcome", "body"))
+	}
 	for _, e := range body.Changes {
 		if e != nil {
 			if err2 := ValidateStudioChangeTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if body.ProposalOutcome != nil {
+		if !(*body.ProposalOutcome == "waiting" || *body.ProposalOutcome == "agreed" || *body.ProposalOutcome == "declined") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.proposal_outcome", *body.ProposalOutcome, []any{"waiting", "agreed", "declined"}))
 		}
 	}
 	return

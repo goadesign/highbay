@@ -100,7 +100,8 @@ func TestDeclinedAnswersDoNotReachTheNextProposal(t *testing.T) {
 
 // TestDeclinedRemovalAsksAgain accepts the removal of an agreed answer on a
 // proposal the person then declines. The next proposal without the question asks
-// about it, even when it repeats the declined content or an earlier version.
+// about it, even when it repeats the declined content or an earlier version. A
+// removal accepted before the agreement keeps its own outcome.
 func TestDeclinedRemovalAsksAgain(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct {
@@ -118,7 +119,9 @@ func TestDeclinedRemovalAsksAgain(t *testing.T) {
 				f.propose("start", declinedAgreedKey)
 				f.answer(declinedAgreedKey, 0)
 				f.revise("without the question")
+				f.saveAppliedRemoval()
 				f.revise("restored", declinedAgreedKey)
+				f.answer(declinedAgreedKey, 0)
 				require.NoError(f.t, f.agree())
 			},
 			declined: "without the question", next: "next",
@@ -128,12 +131,19 @@ func TestDeclinedRemovalAsksAgain(t *testing.T) {
 			t.Parallel()
 			f := newDeclinedAnswersFixture(t)
 			test.before(f)
+			kept := loadMetadataRecord(t, f.cp, f.card.ChangeID).designUpdates
 			f.revise(test.declined)
 			removal := f.saveAppliedRemoval()
 			f.assertQuestions(nil, nil)
 			f.decline()
-			saved := loadMetadataRecord(t, f.cp, f.card.ChangeID).designUpdate(removal)
-			assert.Equal(t, genhighbay.DesignUpdateStateKindNotApplied, saved.Item.Status.Kind())
+			record := loadMetadataRecord(t, f.cp, f.card.ChangeID)
+			applied, ok := record.designUpdate(removal).Item.Status.AsApplied()
+			require.True(t, ok, "the declined version stays readable from History")
+			assert.Equal(t, proposalDeclined, applied.ProposalOutcome)
+			for _, update := range record.designUpdates[:len(kept)] {
+				applied, _ := update.Item.Status.AsApplied()
+				assert.Equal(t, proposalAgreed, applied.ProposalOutcome)
+			}
 			f.revise(test.next)
 			f.assertQuestions(nil, []string{"Send live timeline updates to incident responders."})
 		})
@@ -373,7 +383,7 @@ func (f *declinedAnswersFixture) saveAppliedRemoval() string {
 	require.Len(f.t, snapshot.DecisionRemovals, 1)
 	dropped := snapshot.DecisionRemovals[0]
 	record := loadMetadataRecord(f.t, f.cp, f.card.ChangeID)
-	queued := record.queueDesignUpdate("removal", genhighbay.DesignUpdate{
+	queued := record.queueDesignUpdate(fmt.Sprintf("removal-%d", len(record.designUpdates)), genhighbay.DesignUpdate{
 		Source: "answer", Base: designRevisionBase(version),
 		Input: genhighbay.NewDesignUpdateEditResolveRemoval(&genhighbay.DesignUpdateEditBranchResolveRemoval{
 			DecisionKey: dropped.DecisionKey, Action: "remove", Previous: dropped.Previous,
@@ -382,7 +392,7 @@ func (f *declinedAnswersFixture) saveAppliedRemoval() string {
 	saved := record.designUpdate(queued.UpdateID)
 	saved.AppliedFrom = version
 	saved.Item.Status = genhighbay.NewDesignUpdateStateApplied(&genhighbay.DesignUpdateStateBranchApplied{
-		RequestRevision: version, Changes: []*genhighbay.StudioChange{},
+		RequestRevision: version, Changes: []*genhighbay.StudioChange{}, ProposalOutcome: proposalWaiting,
 	})
 	saveMetadataRecord(f.t, f.cp, record)
 	return queued.UpdateID

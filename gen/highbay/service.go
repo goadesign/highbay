@@ -4012,6 +4012,11 @@ type DesignUpdateStateBranchApplied struct {
 	// Whether the resulting authored document differs from the prepared merge of
 	// the person's edit.
 	Reworded bool
+	// What the person decided about the proposal this update changed. waiting
+	// means neither agreed nor declined. agreed means the result counts toward the
+	// agreed design. declined means its answers and removals no longer count,
+	// though the version stays readable.
+	ProposalOutcome string
 }
 
 // The update assigned to the Architect against an exact revision.
@@ -20528,6 +20533,11 @@ type jsonDesignUpdateStateBranchAppliedTransport struct {
 	// Whether the resulting authored document differs from the prepared merge of
 	// the person's edit.
 	Reworded *bool `json:"reworded"`
+	// What the person decided about the proposal this update changed. waiting
+	// means neither agreed nor declined. agreed means the result counts toward the
+	// agreed design. declined means its answers and removals no longer count,
+	// though the version stays readable.
+	ProposalOutcome *string `json:"proposal_outcome"`
 }
 
 // validatejsonDesignUpdateStateBranchAppliedTransport checks decoded JSON before it becomes a service value.
@@ -20544,11 +20554,19 @@ func validatejsonDesignUpdateStateBranchAppliedTransport(value *jsonDesignUpdate
 	if value.Reworded == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reworded", "body"))
 	}
+	if value.ProposalOutcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_outcome", "body"))
+	}
 	for _, e := range value.Changes {
 		if e != nil {
 			if err2 := validatejsonStudioChangeTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.ProposalOutcome != nil {
+		if !(*value.ProposalOutcome == "waiting" || *value.ProposalOutcome == "agreed" || *value.ProposalOutcome == "declined") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.proposal_outcome", *value.ProposalOutcome, []any{"waiting", "agreed", "declined"}))
 		}
 	}
 	return err
@@ -47088,6 +47106,9 @@ func validateDesignUpdateStateBranchAppliedOriginal(value *DesignUpdateStateBran
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	if !(value.ProposalOutcome == "waiting" || value.ProposalOutcome == "agreed" || value.ProposalOutcome == "declined") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.proposal_outcome", value.ProposalOutcome, []any{"waiting", "agreed", "declined"}))
 	}
 	return err
 }
@@ -151170,6 +151191,7 @@ func decodeDesignUpdateStateAppliedTransportToDesignUpdateStateApplied(v *jsonDe
 	res := &DesignUpdateStateBranchApplied{
 		RequestRevision: *v.RequestRevision,
 		Reworded:        *v.Reworded,
+		ProposalOutcome: *v.ProposalOutcome,
 	}
 	res.Changes = make([]*StudioChange, len(v.Changes))
 	for i, val := range v.Changes {
@@ -161556,6 +161578,7 @@ func encodeDesignUpdateStateAppliedToDesignUpdateStateAppliedTransport(v *Design
 	res := &jsonDesignUpdateStateBranchAppliedTransport{
 		RequestRevision: &v.RequestRevision,
 		Reworded:        &v.Reworded,
+		ProposalOutcome: &v.ProposalOutcome,
 	}
 	res.Changes = make([]*jsonStudioChangeTransport, len(v.Changes))
 	for i, val := range v.Changes {
@@ -189197,6 +189220,13 @@ func validateChangeCardJSONValue62(path string, value any, description string) e
 			); err != nil {
 				return err
 			}
+		case "proposal_outcome":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What the person decided about the proposal this update changed. waiting means neither agreed nor declined. agreed means the result counts toward the agreed design. declined means its answers and removals no longer count, though the version stays readable.",
+			); err != nil {
+				return err
+			}
 		case "request_revision":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -189214,6 +189244,7 @@ func validateChangeCardJSONValue62(path string, value any, description string) e
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"changes",
+				"proposal_outcome",
 				"request_revision",
 				"reworded",
 			})
@@ -228188,6 +228219,9 @@ func checkChangeCardDesignUpdateStateAppliedValue(in *DesignUpdateStateBranchApp
 			if suffix, err := checkChangeCardStudioChangeValue(item1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "changes", false), strconv.Itoa(index1), true) + suffix, err
 			}
+		}
+		if !utf8.ValidString(string(in.ProposalOutcome)) {
+			return generatedJSONChildPath("", "proposal_outcome", false), fmt.Errorf("invalid UTF-8")
 		}
 	}
 	return "", nil
