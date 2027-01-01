@@ -55,7 +55,7 @@ func (w isolatedWorktree) captureDiscardedCopy(ctx context.Context) (*discardedR
 }
 
 // readDiscardedCopy observes the linked folder and the same Git metadata that
-// Reopen and removal require. It cannot turn a Git command failure into a
+// Reopen and approved-repair cleanup require. It cannot turn a Git command failure into a
 // positive claim that the checkout changed.
 func (w isolatedWorktree) readDiscardedCopy() (*discardedRepairCopy, error) {
 	folder, err := discardedDirectoryAt(w.Directory)

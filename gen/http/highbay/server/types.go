@@ -457,15 +457,6 @@ type ReopenDiscardedRepairRequestBody struct {
 	RetentionID *string `form:"retention_id,omitempty" json:"retention_id,omitempty" xml:"retention_id,omitempty"`
 }
 
-// DeleteDiscardedRepairRequestBody is the type of the "highbay" service
-// "delete_discarded_repair" endpoint HTTP request body.
-type DeleteDiscardedRepairRequestBody struct {
-	// The exact discard whose deletion was reviewed.
-	RetentionID *string `form:"retention_id,omitempty" json:"retention_id,omitempty" xml:"retention_id,omitempty"`
-	// The version from the owner's deletion preview.
-	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
-}
-
 // RestoreMissingWorkingCopyRequestBody is the type of the "highbay" service
 // "restore_missing_working_copy" endpoint HTTP request body.
 type RestoreMissingWorkingCopyRequestBody struct {
@@ -2636,42 +2627,6 @@ type GetServiceImportFileResponseBody struct {
 	Findings []*ServiceImportFindingResponseBody `form:"findings" json:"findings" xml:"findings"`
 	// The file's text, or why it is not shown.
 	Content CheckedSourceContentResponseBody `form:"content" json:"content" xml:"content"`
-}
-
-// PreviewDiscardedRepairDeletionResponseBody is the type of the "highbay"
-// service "preview_discarded_repair_deletion" endpoint HTTP response body.
-type PreviewDiscardedRepairDeletionResponseBody struct {
-	// The exact files, Git state and prior operation the owner reviewed.
-	Version string `form:"version" json:"version" xml:"version"`
-	// The original or moved working copy folder.
-	Folder string `form:"folder" json:"folder" xml:"folder"`
-	// The folder where the working copy was kept before any move.
-	OriginalFolder string `form:"original_folder" json:"original_folder" xml:"original_folder"`
-	// Whether the working copy folder remains.
-	FolderPresent bool `form:"folder_present" json:"folder_present" xml:"folder_present"`
-	// The original private branch name.
-	Branch string `form:"branch" json:"branch" xml:"branch"`
-	// Whether the original private branch remains.
-	BranchPresent bool `form:"branch_present" json:"branch_present" xml:"branch_present"`
-	// The commit the remaining branch points to. Omitted if the branch is absent.
-	BranchTip *string `form:"branch_tip,omitempty" json:"branch_tip,omitempty" xml:"branch_tip,omitempty"`
-	// The Git registration that remains for this copy. Omitted if it is absent.
-	Registration *string `form:"registration,omitempty" json:"registration,omitempty" xml:"registration,omitempty"`
-	// Whether the owner is reviewing the remainder of an interrupted deletion.
-	Interrupted bool `form:"interrupted" json:"interrupted" xml:"interrupted"`
-	// Paths with changes in the Git index.
-	Staged []string `form:"staged" json:"staged" xml:"staged"`
-	// Tracked paths with changes outside the Git index.
-	Unstaged []string `form:"unstaged" json:"unstaged" xml:"unstaged"`
-	// Paths Git does not track.
-	Untracked []string `form:"untracked" json:"untracked" xml:"untracked"`
-	// Paths ignored by Git.
-	Ignored []string `form:"ignored" json:"ignored" xml:"ignored"`
-	// Nested Git repositories kept inside this folder.
-	Nested []string `form:"nested" json:"nested" xml:"nested"`
-	// Symbolic links in the copy and their target text. Highbay does not follow
-	// the targets.
-	Links []*DiscardedRepairLinkResponseBody `form:"links" json:"links" xml:"links"`
 }
 
 // GetWorkspaceResponseBody is the type of the "highbay" service
@@ -10473,120 +10428,6 @@ type ReopenDiscardedRepairNotFoundResponseBody struct {
 // service "reopen_discarded_repair" endpoint HTTP response body for the
 // "conflict" error.
 type ReopenDiscardedRepairConflictResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
-// PreviewDiscardedRepairDeletionForbiddenResponseBody is the type of the
-// "highbay" service "preview_discarded_repair_deletion" endpoint HTTP response
-// body for the "forbidden" error.
-type PreviewDiscardedRepairDeletionForbiddenResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
-// PreviewDiscardedRepairDeletionNotFoundResponseBody is the type of the
-// "highbay" service "preview_discarded_repair_deletion" endpoint HTTP response
-// body for the "not_found" error.
-type PreviewDiscardedRepairDeletionNotFoundResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
-// PreviewDiscardedRepairDeletionConflictResponseBody is the type of the
-// "highbay" service "preview_discarded_repair_deletion" endpoint HTTP response
-// body for the "conflict" error.
-type PreviewDiscardedRepairDeletionConflictResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
-// DeleteDiscardedRepairForbiddenResponseBody is the type of the "highbay"
-// service "delete_discarded_repair" endpoint HTTP response body for the
-// "forbidden" error.
-type DeleteDiscardedRepairForbiddenResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
-// DeleteDiscardedRepairConflictResponseBody is the type of the "highbay"
-// service "delete_discarded_repair" endpoint HTTP response body for the
-// "conflict" error.
-type DeleteDiscardedRepairConflictResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
-// DeleteDiscardedRepairPreviewChangedResponseBody is the type of the "highbay"
-// service "delete_discarded_repair" endpoint HTTP response body for the
-// "preview_changed" error.
-type DeleteDiscardedRepairPreviewChangedResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -20524,15 +20365,6 @@ type CheckedSourceResponseBody struct {
 	RefusedLines []int `form:"refused_lines" json:"refused_lines" xml:"refused_lines"`
 }
 
-// DiscardedRepairLinkResponseBody is used to define fields on response body
-// types.
-type DiscardedRepairLinkResponseBody struct {
-	// The symbolic link's path relative to the working copy.
-	Path string `form:"path" json:"path" xml:"path"`
-	// The path the symbolic link points to.
-	Target string `form:"target" json:"target" xml:"target"`
-}
-
 // TeamSnapshotResponseBody is used to define fields on response body types.
 type TeamSnapshotResponseBody struct {
 	// Stable Chorus swarm name for this project.
@@ -22064,8 +21896,6 @@ type DiscardedRepairResponseBody struct {
 	CopyAvailable bool `form:"copy_available" json:"copy_available" xml:"copy_available"`
 	// Why the copy cannot be reopened. Omitted when the owner can reopen it.
 	ReopenBlocker *string `form:"reopen_blocker,omitempty" json:"reopen_blocker,omitempty" xml:"reopen_blocker,omitempty"`
-	// Whether the owner needs to review what remains after an interrupted deletion.
-	DeletionInterrupted bool `form:"deletion_interrupted" json:"deletion_interrupted" xml:"deletion_interrupted"`
 }
 
 // TesterCheckRecoveryResponseBody is used to define fields on response body
@@ -51697,76 +51527,6 @@ func NewGetServiceImportFileResponseBody(res *highbay.ServiceImportFile) *GetSer
 	return body
 }
 
-// NewPreviewDiscardedRepairDeletionResponseBody builds the HTTP response body
-// from the result of the "preview_discarded_repair_deletion" endpoint of the
-// "highbay" service.
-func NewPreviewDiscardedRepairDeletionResponseBody(res *highbay.DiscardedRepairDeletion) *PreviewDiscardedRepairDeletionResponseBody {
-	body := &PreviewDiscardedRepairDeletionResponseBody{
-		Version:        res.Version,
-		Folder:         res.Folder,
-		OriginalFolder: res.OriginalFolder,
-		FolderPresent:  res.FolderPresent,
-		Branch:         res.Branch,
-		BranchPresent:  res.BranchPresent,
-		BranchTip:      res.BranchTip,
-		Registration:   res.Registration,
-		Interrupted:    res.Interrupted,
-	}
-	if res.Staged != nil {
-		body.Staged = make([]string, len(res.Staged))
-		for i, val := range res.Staged {
-			body.Staged[i] = val
-		}
-	} else {
-		body.Staged = []string{}
-	}
-	if res.Unstaged != nil {
-		body.Unstaged = make([]string, len(res.Unstaged))
-		for i, val := range res.Unstaged {
-			body.Unstaged[i] = val
-		}
-	} else {
-		body.Unstaged = []string{}
-	}
-	if res.Untracked != nil {
-		body.Untracked = make([]string, len(res.Untracked))
-		for i, val := range res.Untracked {
-			body.Untracked[i] = val
-		}
-	} else {
-		body.Untracked = []string{}
-	}
-	if res.Ignored != nil {
-		body.Ignored = make([]string, len(res.Ignored))
-		for i, val := range res.Ignored {
-			body.Ignored[i] = val
-		}
-	} else {
-		body.Ignored = []string{}
-	}
-	if res.Nested != nil {
-		body.Nested = make([]string, len(res.Nested))
-		for i, val := range res.Nested {
-			body.Nested[i] = val
-		}
-	} else {
-		body.Nested = []string{}
-	}
-	if res.Links != nil {
-		body.Links = make([]*DiscardedRepairLinkResponseBody, len(res.Links))
-		for i, val := range res.Links {
-			if val == nil {
-				body.Links[i] = nil
-				continue
-			}
-			body.Links[i] = marshalHighbayDiscardedRepairLinkToDiscardedRepairLinkResponseBody(val)
-		}
-	} else {
-		body.Links = []*DiscardedRepairLinkResponseBody{}
-	}
-	return body
-}
-
 // NewGetWorkspaceResponseBody builds the HTTP response body from the result of
 // the "get_workspace" endpoint of the "highbay" service.
 func NewGetWorkspaceResponseBody(res *highbay.WorkspaceOverview) *GetWorkspaceResponseBody {
@@ -61080,96 +60840,6 @@ func NewReopenDiscardedRepairConflictResponseBody(res *goa.ServiceError) *Reopen
 	return body
 }
 
-// NewPreviewDiscardedRepairDeletionForbiddenResponseBody builds the HTTP
-// response body from the result of the "preview_discarded_repair_deletion"
-// endpoint of the "highbay" service.
-func NewPreviewDiscardedRepairDeletionForbiddenResponseBody(res *goa.ServiceError) *PreviewDiscardedRepairDeletionForbiddenResponseBody {
-	body := &PreviewDiscardedRepairDeletionForbiddenResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
-// NewPreviewDiscardedRepairDeletionNotFoundResponseBody builds the HTTP
-// response body from the result of the "preview_discarded_repair_deletion"
-// endpoint of the "highbay" service.
-func NewPreviewDiscardedRepairDeletionNotFoundResponseBody(res *goa.ServiceError) *PreviewDiscardedRepairDeletionNotFoundResponseBody {
-	body := &PreviewDiscardedRepairDeletionNotFoundResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
-// NewPreviewDiscardedRepairDeletionConflictResponseBody builds the HTTP
-// response body from the result of the "preview_discarded_repair_deletion"
-// endpoint of the "highbay" service.
-func NewPreviewDiscardedRepairDeletionConflictResponseBody(res *goa.ServiceError) *PreviewDiscardedRepairDeletionConflictResponseBody {
-	body := &PreviewDiscardedRepairDeletionConflictResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
-// NewDeleteDiscardedRepairForbiddenResponseBody builds the HTTP response body
-// from the result of the "delete_discarded_repair" endpoint of the "highbay"
-// service.
-func NewDeleteDiscardedRepairForbiddenResponseBody(res *goa.ServiceError) *DeleteDiscardedRepairForbiddenResponseBody {
-	body := &DeleteDiscardedRepairForbiddenResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
-// NewDeleteDiscardedRepairConflictResponseBody builds the HTTP response body
-// from the result of the "delete_discarded_repair" endpoint of the "highbay"
-// service.
-func NewDeleteDiscardedRepairConflictResponseBody(res *goa.ServiceError) *DeleteDiscardedRepairConflictResponseBody {
-	body := &DeleteDiscardedRepairConflictResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
-// NewDeleteDiscardedRepairPreviewChangedResponseBody builds the HTTP response
-// body from the result of the "delete_discarded_repair" endpoint of the
-// "highbay" service.
-func NewDeleteDiscardedRepairPreviewChangedResponseBody(res *goa.ServiceError) *DeleteDiscardedRepairPreviewChangedResponseBody {
-	body := &DeleteDiscardedRepairPreviewChangedResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
 // NewGetWorkspaceForbiddenResponseBody builds the HTTP response body from the
 // result of the "get_workspace" endpoint of the "highbay" service.
 func NewGetWorkspaceForbiddenResponseBody(res *goa.ServiceError) *GetWorkspaceForbiddenResponseBody {
@@ -68401,28 +68071,6 @@ func NewReopenDiscardedRepairPayload(body *ReopenDiscardedRepairRequestBody, id 
 	return v
 }
 
-// NewPreviewDiscardedRepairDeletionPayload builds a highbay service
-// preview_discarded_repair_deletion endpoint payload.
-func NewPreviewDiscardedRepairDeletionPayload(id string, retentionID string) *highbay.PreviewDiscardedRepairDeletionPayload {
-	v := &highbay.PreviewDiscardedRepairDeletionPayload{}
-	v.ID = id
-	v.RetentionID = retentionID
-
-	return v
-}
-
-// NewDeleteDiscardedRepairPayload builds a highbay service
-// delete_discarded_repair endpoint payload.
-func NewDeleteDiscardedRepairPayload(body *DeleteDiscardedRepairRequestBody, id string) *highbay.DeleteDiscardedRepairPayload {
-	v := &highbay.DeleteDiscardedRepairPayload{
-		RetentionID: *body.RetentionID,
-		Version:     *body.Version,
-	}
-	v.ID = id
-
-	return v
-}
-
 // NewGetWorkingCopyUpdatePayload builds a highbay service
 // get_working_copy_update endpoint payload.
 func NewGetWorkingCopyUpdatePayload(updateID string, page *string, stagedPage *string) *highbay.GetWorkingCopyUpdatePayload {
@@ -70533,24 +70181,6 @@ func ValidateReopenDiscardedRepairRequestBody(body *ReopenDiscardedRepairRequest
 	}
 	if body.RetentionID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.retention_id", *body.RetentionID, "^[0-9a-f]{32}$"))
-	}
-	return
-}
-
-// ValidateDeleteDiscardedRepairRequestBody runs the validations defined on
-// DeleteDiscardedRepairRequestBody
-func ValidateDeleteDiscardedRepairRequestBody(body *DeleteDiscardedRepairRequestBody) (err error) {
-	if body.RetentionID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("retention_id", "body"))
-	}
-	if body.Version == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
-	}
-	if body.RetentionID != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.retention_id", *body.RetentionID, "^[0-9a-f]{32}$"))
-	}
-	if body.Version != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.version", *body.Version, "^[a-f0-9]{64}$"))
 	}
 	return
 }

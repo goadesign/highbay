@@ -847,9 +847,6 @@ func TestUserGETRoutesOnlyRead(t *testing.T) {
 		called = append(called, operation)
 		before := savedProjectFiles(t, cp.cards.dir, workspace)
 		path := param.ReplaceAllStringFunc(route.Pattern, func(name string) string {
-			if operation == "preview_discarded_repair_deletion" && name == "{id}" {
-				return strings.Repeat("a", 32)
-			}
 			switch name {
 			case "{submission_key}":
 				return "056b336d-1e0f-41ad-bb39-093d3cbe960d"
@@ -870,8 +867,6 @@ func TestUserGETRoutesOnlyRead(t *testing.T) {
 		})
 		query := url.Values{"since": {"unread"}}
 		switch operation {
-		case "preview_discarded_repair_deletion":
-			query.Set("retention_id", strings.Repeat("b", 32))
 		case "get_repository_document":
 			query.Set("commit", strings.Repeat("a", 40))
 			query.Set("path", "README.md")

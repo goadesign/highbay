@@ -7772,206 +7772,6 @@ func EncodeReopenDiscardedRepairError(encoder func(context.Context, http.Respons
 	}
 }
 
-// EncodePreviewDiscardedRepairDeletionResponse returns an encoder for
-// responses returned by the highbay preview_discarded_repair_deletion endpoint.
-func EncodePreviewDiscardedRepairDeletionResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
-	return func(ctx context.Context, w http.ResponseWriter, v any) error {
-		res, _ := v.(*highbay.DiscardedRepairDeletion)
-		enc := encoder(ctx, w)
-		body := NewPreviewDiscardedRepairDeletionResponseBody(res)
-		w.WriteHeader(http.StatusOK)
-		return enc.Encode(body)
-	}
-}
-
-// DecodePreviewDiscardedRepairDeletionRequest returns a decoder for requests
-// sent to the highbay preview_discarded_repair_deletion endpoint.
-func DecodePreviewDiscardedRepairDeletionRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.PreviewDiscardedRepairDeletionPayload, error) {
-	return func(r *http.Request) (*highbay.PreviewDiscardedRepairDeletionPayload, error) {
-		var payload *highbay.PreviewDiscardedRepairDeletionPayload
-		var (
-			id          string
-			retentionID string
-			err         error
-
-			params = mux.Vars(r)
-		)
-		id = params["id"]
-		err = goa.MergeErrors(err, goa.ValidatePattern("id", id, "^[0-9a-f]{32}$"))
-		retentionID = r.URL.Query().Get("retention_id")
-		if retentionID == "" {
-			err = goa.MergeErrors(err, goa.MissingFieldError("retention_id", "query string"))
-		}
-		err = goa.MergeErrors(err, goa.ValidatePattern("retention_id", retentionID, "^[0-9a-f]{32}$"))
-		if err != nil {
-			return payload, err
-		}
-		payload = NewPreviewDiscardedRepairDeletionPayload(id, retentionID)
-
-		return payload, nil
-	}
-}
-
-// EncodePreviewDiscardedRepairDeletionError returns an encoder for errors
-// returned by the preview_discarded_repair_deletion highbay endpoint.
-func EncodePreviewDiscardedRepairDeletionError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
-	encodeError := goahttp.ErrorEncoder(encoder, formatter)
-	return func(ctx context.Context, w http.ResponseWriter, v error) error {
-		var en goa.GoaErrorNamer
-		if !errors.As(v, &en) {
-			return encodeError(ctx, w, v)
-		}
-		switch en.GoaErrorName() {
-		case "forbidden":
-			var res *goa.ServiceError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewPreviewDiscardedRepairDeletionForbiddenResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusForbidden)
-			return enc.Encode(body)
-		case "not_found":
-			var res *goa.ServiceError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewPreviewDiscardedRepairDeletionNotFoundResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusNotFound)
-			return enc.Encode(body)
-		case "conflict":
-			var res *goa.ServiceError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewPreviewDiscardedRepairDeletionConflictResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusConflict)
-			return enc.Encode(body)
-		default:
-			return encodeError(ctx, w, v)
-		}
-	}
-}
-
-// EncodeDeleteDiscardedRepairResponse returns an encoder for responses
-// returned by the highbay delete_discarded_repair endpoint.
-func EncodeDeleteDiscardedRepairResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
-	return func(ctx context.Context, w http.ResponseWriter, v any) error {
-		w.WriteHeader(http.StatusNoContent)
-		return nil
-	}
-}
-
-// DecodeDeleteDiscardedRepairRequest returns a decoder for requests sent to
-// the highbay delete_discarded_repair endpoint.
-func DecodeDeleteDiscardedRepairRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.DeleteDiscardedRepairPayload, error) {
-	return func(r *http.Request) (*highbay.DeleteDiscardedRepairPayload, error) {
-		var payload *highbay.DeleteDiscardedRepairPayload
-		var (
-			body DeleteDiscardedRepairRequestBody
-			err  error
-		)
-		err = decoder(r).Decode(&body)
-		if err != nil {
-			if errors.Is(err, io.EOF) {
-				return payload, goa.MissingPayloadError()
-			}
-			var gerr *goa.ServiceError
-			if errors.As(err, &gerr) {
-				return payload, gerr
-			}
-			return payload, goa.DecodePayloadError(err.Error())
-		}
-		err = ValidateDeleteDiscardedRepairRequestBody(&body)
-		if err != nil {
-			return payload, err
-		}
-
-		var (
-			id string
-
-			params = mux.Vars(r)
-		)
-		id = params["id"]
-		err = goa.MergeErrors(err, goa.ValidatePattern("id", id, "^[0-9a-f]{32}$"))
-		if err != nil {
-			return payload, err
-		}
-		payload = NewDeleteDiscardedRepairPayload(&body, id)
-
-		return payload, nil
-	}
-}
-
-// EncodeDeleteDiscardedRepairError returns an encoder for errors returned by
-// the delete_discarded_repair highbay endpoint.
-func EncodeDeleteDiscardedRepairError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
-	encodeError := goahttp.ErrorEncoder(encoder, formatter)
-	return func(ctx context.Context, w http.ResponseWriter, v error) error {
-		var en goa.GoaErrorNamer
-		if !errors.As(v, &en) {
-			return encodeError(ctx, w, v)
-		}
-		switch en.GoaErrorName() {
-		case "forbidden":
-			var res *goa.ServiceError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewDeleteDiscardedRepairForbiddenResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusForbidden)
-			return enc.Encode(body)
-		case "conflict":
-			var res *goa.ServiceError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewDeleteDiscardedRepairConflictResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusConflict)
-			return enc.Encode(body)
-		case "preview_changed":
-			var res *goa.ServiceError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewDeleteDiscardedRepairPreviewChangedResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusConflict)
-			return enc.Encode(body)
-		default:
-			return encodeError(ctx, w, v)
-		}
-	}
-}
-
 // EncodeGetWorkspaceResponse returns an encoder for responses returned by the
 // highbay get_workspace endpoint.
 func EncodeGetWorkspaceResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -23525,18 +23325,6 @@ func marshalHighbayCheckedSourceToCheckedSourceResponseBody(v *highbay.CheckedSo
 	return res
 }
 
-// marshalHighbayDiscardedRepairLinkToDiscardedRepairLinkResponseBody builds a
-// value of type *DiscardedRepairLinkResponseBody from a value of type
-// *highbay.DiscardedRepairLink.
-func marshalHighbayDiscardedRepairLinkToDiscardedRepairLinkResponseBody(v *highbay.DiscardedRepairLink) *DiscardedRepairLinkResponseBody {
-	res := &DiscardedRepairLinkResponseBody{
-		Path:   v.Path,
-		Target: v.Target,
-	}
-
-	return res
-}
-
 // marshalHighbayTeamSnapshotToTeamSnapshotResponseBody builds a value of type
 // *TeamSnapshotResponseBody from a value of type *highbay.TeamSnapshot.
 func marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(v *highbay.TeamSnapshot) *TeamSnapshotResponseBody {
@@ -26487,14 +26275,13 @@ func marshalHighbayRepairApprovalUnavailableToRepairApprovalUnavailableResponseB
 // *highbay.DiscardedRepair.
 func marshalHighbayDiscardedRepairToDiscardedRepairResponseBody(v *highbay.DiscardedRepair) *DiscardedRepairResponseBody {
 	res := &DiscardedRepairResponseBody{
-		ID:                  v.ID,
-		RetentionID:         v.RetentionID,
-		Kind:                v.Kind,
-		Folder:              v.Folder,
-		Branch:              v.Branch,
-		CopyAvailable:       v.CopyAvailable,
-		ReopenBlocker:       v.ReopenBlocker,
-		DeletionInterrupted: v.DeletionInterrupted,
+		ID:            v.ID,
+		RetentionID:   v.RetentionID,
+		Kind:          v.Kind,
+		Folder:        v.Folder,
+		Branch:        v.Branch,
+		CopyAvailable: v.CopyAvailable,
+		ReopenBlocker: v.ReopenBlocker,
 	}
 
 	return res

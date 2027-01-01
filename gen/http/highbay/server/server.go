@@ -88,8 +88,6 @@ type Server struct {
 	ListServiceImportFiles          http.Handler
 	GetServiceImportFile            http.Handler
 	ReopenDiscardedRepair           http.Handler
-	PreviewDiscardedRepairDeletion  http.Handler
-	DeleteDiscardedRepair           http.Handler
 	GetWorkspace                    http.Handler
 	GetWorkingCopyUpdate            http.Handler
 	GetWorkingCopyUpdateFile        http.Handler
@@ -295,8 +293,6 @@ func New(
 			{"ListServiceImportFiles", "GET", "/workspace/adoption/service-imports/files"},
 			{"GetServiceImportFile", "GET", "/workspace/adoption/service-imports/file"},
 			{"ReopenDiscardedRepair", "POST", "/workspace/discarded-repairs/{id}/reopen"},
-			{"PreviewDiscardedRepairDeletion", "GET", "/workspace/discarded-repairs/{id}/deletion"},
-			{"DeleteDiscardedRepair", "DELETE", "/workspace/discarded-repairs/{id}"},
 			{"GetWorkspace", "GET", "/workspace/overview"},
 			{"GetWorkingCopyUpdate", "GET", "/workspace/working-copy-updates/{update_id}"},
 			{"GetWorkingCopyUpdateFile", "GET", "/workspace/working-copy-updates/{update_id}/files/{file}"},
@@ -469,8 +465,6 @@ func New(
 		ListServiceImportFiles:          NewListServiceImportFilesHandler(e.ListServiceImportFiles, mux, decoder, encoder, errhandler, formatter),
 		GetServiceImportFile:            NewGetServiceImportFileHandler(e.GetServiceImportFile, mux, decoder, encoder, errhandler, formatter),
 		ReopenDiscardedRepair:           NewReopenDiscardedRepairHandler(e.ReopenDiscardedRepair, mux, decoder, encoder, errhandler, formatter),
-		PreviewDiscardedRepairDeletion:  NewPreviewDiscardedRepairDeletionHandler(e.PreviewDiscardedRepairDeletion, mux, decoder, encoder, errhandler, formatter),
-		DeleteDiscardedRepair:           NewDeleteDiscardedRepairHandler(e.DeleteDiscardedRepair, mux, decoder, encoder, errhandler, formatter),
 		GetWorkspace:                    NewGetWorkspaceHandler(e.GetWorkspace, mux, decoder, encoder, errhandler, formatter),
 		GetWorkingCopyUpdate:            NewGetWorkingCopyUpdateHandler(e.GetWorkingCopyUpdate, mux, decoder, encoder, errhandler, formatter),
 		GetWorkingCopyUpdateFile:        NewGetWorkingCopyUpdateFileHandler(e.GetWorkingCopyUpdateFile, mux, decoder, encoder, errhandler, formatter),
@@ -650,8 +644,6 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.ListServiceImportFiles = m(s.ListServiceImportFiles)
 	s.GetServiceImportFile = m(s.GetServiceImportFile)
 	s.ReopenDiscardedRepair = m(s.ReopenDiscardedRepair)
-	s.PreviewDiscardedRepairDeletion = m(s.PreviewDiscardedRepairDeletion)
-	s.DeleteDiscardedRepair = m(s.DeleteDiscardedRepair)
 	s.GetWorkspace = m(s.GetWorkspace)
 	s.GetWorkingCopyUpdate = m(s.GetWorkingCopyUpdate)
 	s.GetWorkingCopyUpdateFile = m(s.GetWorkingCopyUpdateFile)
@@ -830,8 +822,6 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountListServiceImportFilesHandler(mux, h.ListServiceImportFiles)
 	MountGetServiceImportFileHandler(mux, h.GetServiceImportFile)
 	MountReopenDiscardedRepairHandler(mux, h.ReopenDiscardedRepair)
-	MountPreviewDiscardedRepairDeletionHandler(mux, h.PreviewDiscardedRepairDeletion)
-	MountDeleteDiscardedRepairHandler(mux, h.DeleteDiscardedRepair)
 	MountGetWorkspaceHandler(mux, h.GetWorkspace)
 	MountGetWorkingCopyUpdateHandler(mux, h.GetWorkingCopyUpdate)
 	MountGetWorkingCopyUpdateFileHandler(mux, h.GetWorkingCopyUpdateFile)
@@ -4503,113 +4493,6 @@ func NewReopenDiscardedRepairHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "reopen_discarded_repair")
-		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
-		payload, err := decodeRequest(r)
-		if err != nil {
-			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-			return
-		}
-		res, err := endpoint(ctx, payload)
-		if err != nil {
-			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-			return
-		}
-		if err := encodeResponse(ctx, w, res); err != nil {
-			if errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-		}
-	})
-}
-
-// MountPreviewDiscardedRepairDeletionHandler configures the mux to serve the
-// "highbay" service "preview_discarded_repair_deletion" endpoint.
-func MountPreviewDiscardedRepairDeletionHandler(mux goahttp.Muxer, h http.Handler) {
-	f, ok := h.(http.HandlerFunc)
-	if !ok {
-		f = func(w http.ResponseWriter, r *http.Request) {
-			h.ServeHTTP(w, r)
-		}
-	}
-	mux.Handle("GET", "/workspace/discarded-repairs/{id}/deletion", f)
-}
-
-// NewPreviewDiscardedRepairDeletionHandler creates a HTTP handler which loads
-// the HTTP request and calls the "highbay" service
-// "preview_discarded_repair_deletion" endpoint.
-func NewPreviewDiscardedRepairDeletionHandler(
-	endpoint goa.Endpoint,
-	mux goahttp.Muxer,
-	decoder func(*http.Request) goahttp.Decoder,
-	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
-	errhandler func(context.Context, http.ResponseWriter, error),
-	formatter func(ctx context.Context, err error) goahttp.Statuser,
-) http.Handler {
-	var (
-		decodeRequest  = DecodePreviewDiscardedRepairDeletionRequest(mux, decoder)
-		encodeResponse = EncodePreviewDiscardedRepairDeletionResponse(encoder)
-		encodeError    = EncodePreviewDiscardedRepairDeletionError(encoder, formatter)
-	)
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
-		ctx = context.WithValue(ctx, goa.MethodKey, "preview_discarded_repair_deletion")
-		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
-		payload, err := decodeRequest(r)
-		if err != nil {
-			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-			return
-		}
-		res, err := endpoint(ctx, payload)
-		if err != nil {
-			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-			return
-		}
-		if err := encodeResponse(ctx, w, res); err != nil {
-			if errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-		}
-	})
-}
-
-// MountDeleteDiscardedRepairHandler configures the mux to serve the "highbay"
-// service "delete_discarded_repair" endpoint.
-func MountDeleteDiscardedRepairHandler(mux goahttp.Muxer, h http.Handler) {
-	f, ok := h.(http.HandlerFunc)
-	if !ok {
-		f = func(w http.ResponseWriter, r *http.Request) {
-			h.ServeHTTP(w, r)
-		}
-	}
-	mux.Handle("DELETE", "/workspace/discarded-repairs/{id}", f)
-}
-
-// NewDeleteDiscardedRepairHandler creates a HTTP handler which loads the HTTP
-// request and calls the "highbay" service "delete_discarded_repair" endpoint.
-func NewDeleteDiscardedRepairHandler(
-	endpoint goa.Endpoint,
-	mux goahttp.Muxer,
-	decoder func(*http.Request) goahttp.Decoder,
-	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
-	errhandler func(context.Context, http.ResponseWriter, error),
-	formatter func(ctx context.Context, err error) goahttp.Statuser,
-) http.Handler {
-	var (
-		decodeRequest  = DecodeDeleteDiscardedRepairRequest(mux, decoder)
-		encodeResponse = EncodeDeleteDiscardedRepairResponse(encoder)
-		encodeError    = EncodeDeleteDiscardedRepairError(encoder, formatter)
-	)
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
-		ctx = context.WithValue(ctx, goa.MethodKey, "delete_discarded_repair")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

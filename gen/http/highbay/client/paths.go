@@ -354,16 +354,6 @@ func ReopenDiscardedRepairHighbayPath(id string) string {
 	return fmt.Sprintf("/workspace/discarded-repairs/%v/reopen", id)
 }
 
-// PreviewDiscardedRepairDeletionHighbayPath returns the URL path to the highbay service preview_discarded_repair_deletion HTTP endpoint.
-func PreviewDiscardedRepairDeletionHighbayPath(id string) string {
-	return fmt.Sprintf("/workspace/discarded-repairs/%v/deletion", id)
-}
-
-// DeleteDiscardedRepairHighbayPath returns the URL path to the highbay service delete_discarded_repair HTTP endpoint.
-func DeleteDiscardedRepairHighbayPath(id string) string {
-	return fmt.Sprintf("/workspace/discarded-repairs/%v", id)
-}
-
 // GetWorkspaceHighbayPath returns the URL path to the highbay service get_workspace HTTP endpoint.
 func GetWorkspaceHighbayPath() string {
 	return "/workspace/overview"

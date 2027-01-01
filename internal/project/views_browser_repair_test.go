@@ -240,15 +240,7 @@ var additionalTotals = [][3]int{
 	assert.True(t, facts.TestRepair.ApproveGated, "Approve and merge fix was not gated behind the deliberate confirmation checkbox")
 	assert.True(t, facts.TestRepair.ApprovedAndPassed, "approving the fix did not settle the repair and report Passed baseline tests")
 	assert.Empty(t, facts.TestRepair.Violations, "baseline test repair flow triggered CSP violations")
-	require.NotEmpty(t, facts.TestRepair.DeletedRepairFolder)
 	require.NotEmpty(t, facts.TestRepair.KeptRepairFolder)
-	_, err = os.Lstat(facts.TestRepair.DeletedRepairFolder)
-	assert.ErrorIs(t, err, os.ErrNotExist)
-	deletedRef := exec.CommandContext(t.Context(), "git", "-C", repo,
-		"show-ref", "--verify", "--quiet", "refs/heads/"+facts.TestRepair.DeletedRepairBranch)
-	var missingRef *exec.ExitError
-	require.ErrorAs(t, deletedRef.Run(), &missingRef)
-	assert.Equal(t, 1, missingRef.ExitCode())
 	runBrowserGit(t, repo, "show-ref", "--verify", "refs/heads/"+facts.TestRepair.KeptRepairBranch)
 	keptEdit, err := os.ReadFile(filepath.Join(facts.TestRepair.KeptRepairFolder+"-original", "retained-edit.txt"))
 	require.NoError(t, err)
@@ -256,7 +248,7 @@ var additionalTotals = [][3]int{
 	replacementEdit, err := os.ReadFile(filepath.Join(facts.TestRepair.KeptRepairFolder, "replacement-edit.txt"))
 	require.NoError(t, err)
 	assert.Equal(t, "Leave the replacement alone.\n", string(replacementEdit))
-	t.Logf("discard, reopen, restart and delete browser steps took %.2fs", facts.TestRepair.RetentionSeconds)
+	t.Logf("discard, reopen and restart browser steps took %.2fs", facts.TestRepair.RetentionSeconds)
 	for _, r := range facts.TestRepair.Responsive {
 		assert.LessOrEqual(t, r.DocumentScrollWidth, r.ViewportWidth, "horizontal overflow at %dpx", r.Width)
 	}
@@ -274,7 +266,7 @@ var additionalTotals = [][3]int{
 }
 
 // installRepairRetentionRoutes edits only the browser fixture's active linked
-// folder. The browser uses the real owner routes to retain and delete copies.
+// folder. The browser uses the real owner routes to discard and reopen copies.
 func installRepairRetentionRoutes(t *testing.T, vp *viewsProject, restart func() error) {
 	t.Helper()
 	upstream := *vp.handler.Load()
@@ -290,7 +282,7 @@ func installRepairRetentionRoutes(t *testing.T, vp *viewsProject, restart func()
 				return
 			}
 			w.WriteHeader(http.StatusNoContent)
-		case "/__test/edit-retained-repair", "/__test/replace-retained-repair":
+		case "/__test/edit-retained-repair", "/__test/replace-retained-repair", "/__test/active-repair":
 			owner := controlplane.WithPrincipal(r.Context(), controlplane.Principal{
 				ID: vp.state.Record.Owner, Kind: controlplane.CallerUser,
 			})
@@ -300,9 +292,10 @@ func installRepairRetentionRoutes(t *testing.T, vp *viewsProject, restart func()
 				return
 			}
 			folder := filepath.Join(vp.state.CardsDir(), ".highbay-test-repair-"+string(view.TestRepair.RepairID))
-			if r.URL.Path == "/__test/edit-retained-repair" {
+			switch r.URL.Path {
+			case "/__test/edit-retained-repair":
 				err = os.WriteFile(filepath.Join(folder, "retained-edit.txt"), []byte("Retain the unfinished repair.\n"), 0o600)
-			} else {
+			case "/__test/replace-retained-repair":
 				err = replaceRetainedRepairFixture(folder)
 			}
 			if err != nil {

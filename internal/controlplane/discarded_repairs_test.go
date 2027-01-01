@@ -23,7 +23,7 @@ func TestDiscardedRepairRestoresOriginalCopy(t *testing.T) {
 			name = "restart before active discard was saved"
 		}
 		t.Run(name, func(t *testing.T) {
-			cp, options, repair := discardedRepairFixture(t, false)
+			cp, options, repair := discardedRepairFixture(t)
 			owner := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, Kind: CallerUser})
 			checkout := repair.checkout(cp.cards.dir)
 			notes := filepath.Join(checkout.Directory, "notes.txt")
@@ -91,7 +91,7 @@ func TestReopenedRepairDoesNotReplaceOriginalCopy(t *testing.T) {
 		}},
 	} {
 		t.Run(change.name, func(t *testing.T) {
-			cp, options, repair := discardedRepairFixture(t, false)
+			cp, options, repair := discardedRepairFixture(t)
 			owner := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, Kind: CallerUser})
 			_, err := cp.DiscardTestRepair(owner, &genhighbay.DiscardTestRepairPayload{RepairID: repair.ID})
 			require.NoError(t, err)
@@ -141,7 +141,7 @@ func TestReopenedRepairDoesNotReplaceOriginalCopy(t *testing.T) {
 // TestRecoveredRepairMergeSupersedesOnlyItsBranch recovers B's Git merge,
 // then replaces the active slot by reopening and discarding a copy from A.
 func TestRecoveredRepairMergeSupersedesOnlyItsBranch(t *testing.T) {
-	cp, options, a := discardedRepairFixture(t, false)
+	cp, options, a := discardedRepairFixture(t)
 	owner := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, Kind: CallerUser})
 	_, err := cp.DiscardTestRepair(owner, &genhighbay.DiscardTestRepairPayload{RepairID: a.ID})
 	require.NoError(t, err)
@@ -211,7 +211,7 @@ func TestRecoveredRepairMergeSupersedesOnlyItsBranch(t *testing.T) {
 // TestDiscardedRepairRefusesReplacement gives a different directory the
 // original Git link and checks both the workspace version and reopen write.
 func TestDiscardedRepairRefusesReplacement(t *testing.T) {
-	cp, _, repair := discardedRepairFixture(t, false)
+	cp, _, repair := discardedRepairFixture(t)
 	owner := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, Kind: CallerUser})
 	_, err := cp.DiscardTestRepair(owner, &genhighbay.DiscardTestRepairPayload{RepairID: repair.ID})
 	require.NoError(t, err)
@@ -238,7 +238,7 @@ func TestDiscardedRepairRefusesReplacement(t *testing.T) {
 // TestDiscardedRepairRefusesDifferentGitDirectory keeps the checkout and both
 // worktree links intact while changing which repository its registration uses.
 func TestDiscardedRepairRefusesDifferentGitDirectory(t *testing.T) {
-	cp, _, repair := discardedRepairFixture(t, false)
+	cp, _, repair := discardedRepairFixture(t)
 	owner := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, Kind: CallerUser})
 	_, err := cp.DiscardTestRepair(owner, &genhighbay.DiscardTestRepairPayload{RepairID: repair.ID})
 	require.NoError(t, err)
@@ -270,7 +270,7 @@ func TestDiscardedRepairKeepsUnverifiableFirstCopy(t *testing.T) {
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			cp, opts, repair := discardedRepairFixture(t, false)
+			cp, opts, repair := discardedRepairFixture(t)
 			owner := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, Kind: CallerUser})
 			checkout := repair.checkout(cp.cards.dir)
 			tc.change(t, checkout.Directory)
@@ -303,7 +303,7 @@ func TestDiscardedRepairKeepsUnverifiableFirstCopy(t *testing.T) {
 // TestDiscardedRepairRetriesAfterGitReadFailure distinguishes an unreadable
 // repository from a read that established the checkout could not reopen.
 func TestDiscardedRepairRetriesAfterGitReadFailure(t *testing.T) {
-	cp, _, repair := discardedRepairFixture(t, false)
+	cp, _, repair := discardedRepairFixture(t)
 	owner := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, Kind: CallerUser})
 	config := filepath.Join(repair.Repo, ".git", "config")
 	original, err := os.ReadFile(config)
@@ -342,16 +342,13 @@ func replaceDiscardedRepairFolder(t *testing.T, folder string) string {
 
 // discardedRepairFixture prepares a linked repair with uncommitted work and a
 // stoppable worker fixture. No check runs to create the fixture.
-func discardedRepairFixture(t *testing.T, relativeLinks bool) (*ControlPlane, Options, testRepairRecord) {
+func discardedRepairFixture(t *testing.T) (*ControlPlane, Options, testRepairRecord) {
 	t.Helper()
 	repo := realTempDir(t)
 	writeWorkspaceFiles(t, repo, map[string]string{
 		"go.mod": "module example.com/repair\n", "repair.go": "package repair\n",
 	})
 	adoptionTestGit(t, repo, "init", "--initial-branch=main")
-	if relativeLinks {
-		adoptionTestGit(t, repo, "config", "worktree.useRelativePaths", "true")
-	}
 	adoptionTestGit(t, repo, "add", "go.mod", "repair.go")
 	adoptionTestGit(t, repo, "commit", "-m", "Starting module")
 	options := Options{

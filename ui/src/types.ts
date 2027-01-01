@@ -596,11 +596,6 @@ export interface DeclineRevisionPayload {
   request_revision: string;
 }
 
-export interface DeleteDiscardedRepairRequestBody {
-  retention_id: string;
-  version: string;
-}
-
 export interface DependencyCheck {
   commit: string;
   message?: string;
@@ -682,35 +677,11 @@ export type DetachedWorkingCopy = Record<string, never>;
 export interface DiscardedRepair {
   branch: string;
   copy_available: boolean;
-  deletion_interrupted: boolean;
   folder: string;
   id: string;
   kind: "test_repair" | "legacy_cleanup";
   reopen_blocker?: string;
   retention_id: string;
-}
-
-export interface DiscardedRepairDeletion {
-  branch: string;
-  branch_present: boolean;
-  branch_tip?: string;
-  folder: string;
-  folder_present: boolean;
-  ignored: string[];
-  interrupted: boolean;
-  links: DiscardedRepairLink[];
-  nested: string[];
-  original_folder: string;
-  registration?: string;
-  staged: string[];
-  unstaged: string[];
-  untracked: string[];
-  version: string;
-}
-
-export interface DiscardedRepairLink {
-  path: string;
-  target: string;
 }
 
 export interface DraftAmbiguityAnswers {
@@ -3159,13 +3130,6 @@ export interface DiscardTestRepairRequest {
 
 export type ReopenDiscardedRepairRequest = ReopenDiscardedRepairRequestBody & { "id": string };
 
-export interface PreviewDiscardedRepairDeletionRequest {
-  "retention_id": string;
-  "id": string;
-}
-
-export type DeleteDiscardedRepairRequest = DeleteDiscardedRepairRequestBody & { "id": string };
-
 export interface GetTestRepairDiffRequest {
   "cursor"?: string;
   "repair_id": string;
@@ -3533,8 +3497,6 @@ export interface Operations {
   recover_repository_diff: { request: RecoverRepositoryDiffRequest; result: undefined; failure: ServerError };
   discard_test_repair: { request: DiscardTestRepairRequest; result: TestRepair; failure: ServerError };
   reopen_discarded_repair: { request: ReopenDiscardedRepairRequest; result: undefined; failure: ServerError };
-  preview_discarded_repair_deletion: { request: PreviewDiscardedRepairDeletionRequest; result: DiscardedRepairDeletion; failure: ServerError };
-  delete_discarded_repair: { request: DeleteDiscardedRepairRequest; result: undefined; failure: ServerError };
   get_test_repair_diff: { request: GetTestRepairDiffRequest; result: RepairDiffPage; failure: ServerError };
   get_test_repair_file: { request: GetTestRepairFileRequest; result: RepairFileComparison; failure: ServerError };
   get_test_repair_file_source: { request: GetTestRepairFileSourceRequest; result: CheckedFileSource; failure: ServerError };
@@ -3902,18 +3864,6 @@ function encodeDiscardTestRepair(request: DiscardTestRepairRequest): EncodedRequ
 function encodeReopenDiscardedRepair(request: ReopenDiscardedRepairRequest): EncodedRequest {
   const { id: _id, ...payload } = request;
   return { path: "/workspace/discarded-repairs/" + encodeURIComponent(String(request.id)) + "/reopen", body: JSON.stringify(payload) };
-}
-
-function encodePreviewDiscardedRepairDeletion(request: PreviewDiscardedRepairDeletionRequest): EncodedRequest {
-  const query = new URLSearchParams();
-  query.set("retention_id", String(request.retention_id));
-  const search = query.toString();
-  return { path: "/workspace/discarded-repairs/" + encodeURIComponent(String(request.id)) + "/deletion" + (search === "" ? "" : "?" + search), body: undefined };
-}
-
-function encodeDeleteDiscardedRepair(request: DeleteDiscardedRepairRequest): EncodedRequest {
-  const { id: _id, ...payload } = request;
-  return { path: "/workspace/discarded-repairs/" + encodeURIComponent(String(request.id)), body: JSON.stringify(payload) };
 }
 
 function encodeGetTestRepairDiff(request: GetTestRepairDiffRequest): EncodedRequest {
@@ -4596,14 +4546,6 @@ function decodeReopenDiscardedRepairFailure(_status: number, value: unknown): va
   return isServerError(value);
 }
 
-function decodePreviewDiscardedRepairDeletionFailure(_status: number, value: unknown): value is Operations["preview_discarded_repair_deletion"]["failure"] {
-  return isServerError(value);
-}
-
-function decodeDeleteDiscardedRepairFailure(_status: number, value: unknown): value is Operations["delete_discarded_repair"]["failure"] {
-  return isServerError(value);
-}
-
 function decodeGetTestRepairDiffFailure(_status: number, value: unknown): value is Operations["get_test_repair_diff"]["failure"] {
   return isServerError(value);
 }
@@ -5013,8 +4955,6 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   recover_repository_diff: { method: "POST", success: 204, encode: encodeRecoverRepositoryDiff, decode: isNoContent, decodeFailure: decodeRecoverRepositoryDiffFailure },
   discard_test_repair: { method: "POST", success: 200, encode: encodeDiscardTestRepair, decode: isTestRepair, decodeFailure: decodeDiscardTestRepairFailure },
   reopen_discarded_repair: { method: "POST", success: 204, encode: encodeReopenDiscardedRepair, decode: isNoContent, decodeFailure: decodeReopenDiscardedRepairFailure },
-  preview_discarded_repair_deletion: { method: "GET", success: 200, encode: encodePreviewDiscardedRepairDeletion, decode: isDiscardedRepairDeletion, decodeFailure: decodePreviewDiscardedRepairDeletionFailure },
-  delete_discarded_repair: { method: "DELETE", success: 204, encode: encodeDeleteDiscardedRepair, decode: isNoContent, decodeFailure: decodeDeleteDiscardedRepairFailure },
   get_test_repair_diff: { method: "GET", success: 200, encode: encodeGetTestRepairDiff, decode: isRepairDiffPage, decodeFailure: decodeGetTestRepairDiffFailure },
   get_test_repair_file: { method: "GET", success: 200, encode: encodeGetTestRepairFile, decode: isRepairFileComparison, decodeFailure: decodeGetTestRepairFileFailure },
   get_test_repair_file_source: { method: "GET", success: 200, encode: encodeGetTestRepairFileSource, decode: isCheckedFileSource, decodeFailure: decodeGetTestRepairFileSourceFailure },
@@ -8821,22 +8761,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "DeleteDiscardedRepairRequestBody": {
-    "type": "object",
-    "required": [
-      "retention_id",
-      "version"
-    ],
-    "properties": {
-      "retention_id": {
-        "type": "string"
-      },
-      "version": {
-        "type": "string"
-      }
-    },
-    "additionalProperties": false
-  },
   "DependencyCheck": {
     "type": "object",
     "required": [
@@ -9840,17 +9764,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "kind",
       "folder",
       "branch",
-      "copy_available",
-      "deletion_interrupted"
+      "copy_available"
     ],
     "properties": {
       "branch": {
         "type": "string"
       },
       "copy_available": {
-        "type": "boolean"
-      },
-      "deletion_interrupted": {
         "type": "boolean"
       },
       "folder": {
@@ -9870,106 +9790,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "retention_id": {
-        "type": "string"
-      }
-    },
-    "additionalProperties": false
-  },
-  "DiscardedRepairDeletion": {
-    "type": "object",
-    "required": [
-      "version",
-      "folder",
-      "original_folder",
-      "folder_present",
-      "branch",
-      "branch_present",
-      "interrupted",
-      "staged",
-      "unstaged",
-      "untracked",
-      "ignored",
-      "nested",
-      "links"
-    ],
-    "properties": {
-      "branch": {
-        "type": "string"
-      },
-      "branch_present": {
-        "type": "boolean"
-      },
-      "branch_tip": {
-        "type": "string"
-      },
-      "folder": {
-        "type": "string"
-      },
-      "folder_present": {
-        "type": "boolean"
-      },
-      "ignored": {
-        "type": "array",
-        "items": {
-          "type": "string"
-        }
-      },
-      "interrupted": {
-        "type": "boolean"
-      },
-      "links": {
-        "type": "array",
-        "items": {
-          "$ref": "#/$defs/DiscardedRepairLink"
-        }
-      },
-      "nested": {
-        "type": "array",
-        "items": {
-          "type": "string"
-        }
-      },
-      "original_folder": {
-        "type": "string"
-      },
-      "registration": {
-        "type": "string"
-      },
-      "staged": {
-        "type": "array",
-        "items": {
-          "type": "string"
-        }
-      },
-      "unstaged": {
-        "type": "array",
-        "items": {
-          "type": "string"
-        }
-      },
-      "untracked": {
-        "type": "array",
-        "items": {
-          "type": "string"
-        }
-      },
-      "version": {
-        "type": "string"
-      }
-    },
-    "additionalProperties": false
-  },
-  "DiscardedRepairLink": {
-    "type": "object",
-    "required": [
-      "path",
-      "target"
-    ],
-    "properties": {
-      "path": {
-        "type": "string"
-      },
-      "target": {
         "type": "string"
       }
     },
@@ -23798,11 +23618,6 @@ export function isDesignTextOrigin(value: unknown): value is DesignTextOrigin {
 // isDesignUpdate validates a parsed answer against the generated DesignUpdate schema.
 export function isDesignUpdate(value: unknown): value is DesignUpdate {
   return matchesSchema(value, { $ref: "#/$defs/DesignUpdate" });
-}
-
-// isDiscardedRepairDeletion validates a parsed answer against the generated DiscardedRepairDeletion schema.
-export function isDiscardedRepairDeletion(value: unknown): value is DiscardedRepairDeletion {
-  return matchesSchema(value, { $ref: "#/$defs/DiscardedRepairDeletion" });
 }
 
 // isEditableDesignDocument validates a parsed answer against the generated EditableDesignDocument schema.

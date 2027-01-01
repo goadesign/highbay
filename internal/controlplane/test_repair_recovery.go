@@ -18,7 +18,6 @@ import (
 // cannot be read, the pass that first reads it resumes the import scan.
 func (c *ControlPlane) resumeFirstUseWork() {
 	c.resumeDiscardedReopens()
-	c.resumeDiscardedMoves()
 	c.resumeDependencyCheck()
 	c.resumeHeldBaseline()
 	if err := c.resumeAdoptionImports(); err != nil && !expectedRequestRefusal(err) {

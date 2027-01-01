@@ -489,7 +489,7 @@ func (w isolatedWorktree) deleteBranch(ctx context.Context, tip string) error {
 	if tip == "" {
 		return nil
 	}
-	_, err := runMergeGit(ctx, w.Repo, os.DevNull, "", "update-ref", "--no-deref", "-d", "refs/heads/"+w.Branch, tip)
+	_, err := runMergeGit(ctx, w.Repo, os.DevNull, "", "update-ref", "-d", "refs/heads/"+w.Branch, tip)
 	return err
 }
 

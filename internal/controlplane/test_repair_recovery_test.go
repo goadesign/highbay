@@ -142,19 +142,6 @@ func TestRepairRecoversAcceptedWork(t *testing.T) {
 				cp = newControlPlane(t, options)
 				cp.work.wait(checkWork)
 			} else {
-				if !tc.replaced {
-					// A failed Git read alone must leave the discard pending.
-					link := filepath.Join(worktree, ".git")
-					require.NoError(t, os.Rename(link, link+".saved"))
-					_, err = cp.DiscardTestRepair(user, discard)
-					require.Error(t, err)
-					view, err := cp.GetWorkspace(user)
-					require.NoError(t, err)
-					require.NotNil(t, view.TestRepair)
-					assert.Equal(t, genhighbay.TestRepairState("discarding"), view.TestRepair.State)
-					assert.FileExists(t, notes)
-					require.NoError(t, os.Rename(link+".saved", link))
-				}
 				result, err := cp.DiscardTestRepair(user, discard)
 				require.NoError(t, err)
 				assert.Equal(t, tc.want, result.State)

@@ -73,8 +73,7 @@ func (c *ControlPlane) discardedRepairViews() ([]*genhighbay.DiscardedRepair, er
 		_, available, err := c.reopenEligibility(record)
 		result := &genhighbay.DiscardedRepair{
 			ID: record.id(), RetentionID: record.RetentionID, Kind: kind,
-			Folder: record.retainedFolder(), Branch: record.Checkout.Branch, CopyAvailable: available,
-			DeletionInterrupted: record.Deletion != nil,
+			Folder: record.Checkout.Directory, Branch: record.Checkout.Branch, CopyAvailable: available,
 		}
 		if err != nil {
 			var refusal *goa.ServiceError
@@ -124,16 +123,6 @@ func (c *ControlPlane) reopenEligibility(
 	record discardedRepair,
 ) (migrationAuthorization, bool, error) {
 	var start migrationAuthorization
-	if record.Deletion != nil {
-		var available bool
-		if record.Copy != nil {
-			copy, checkout := *record.Copy, record.Checkout
-			checkout.Directory = record.retainedFolder()
-			copy.Directory.Path = checkout.Directory
-			available = copy.verify(checkout) == nil
-		}
-		return start, available, genhighbay.MakeConflict(errors.New("Review what remains of the interrupted deletion before trying again."))
-	}
 	copyErr := record.Copy.verify(record.Checkout)
 	if copyErr != nil {
 		return start, false, genhighbay.MakeConflict(errors.New("Highbay could not verify the original working copy and Git registration."))

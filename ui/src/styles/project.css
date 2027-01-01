@@ -221,14 +221,6 @@ main[data-view="project"] > .ui-button[aria-disabled="true"]:not(:disabled, [ari
   color: var(--muted);
 }
 
-.discarded-deletion-contents {
-  overflow-wrap: anywhere;
-}
-
-.discarded-deletion-contents dd {
-  margin: 0 0 8px;
-}
-
 .workspace-rows :is(.workspace-link, .ui-link-button:where([data-variant="navigation"])) {
   width: 100%;
   min-height: 48px;

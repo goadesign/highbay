@@ -1338,8 +1338,6 @@ all act for that owner.
 | [`approve_test_repair`](#approve_test_repair) | ✓ |  | | | | | HTTP |
 | [`discard_test_repair`](#discard_test_repair) | ✓ |  | | | | | HTTP |
 | [`reopen_discarded_repair`](#reopen_discarded_repair) | ✓ |  | | | | | HTTP |
-| [`preview_discarded_repair_deletion`](#preview_discarded_repair_deletion) | ✓ |  | | | | | HTTP |
-| [`delete_discarded_repair`](#delete_discarded_repair) | ✓ |  | | | | | HTTP |
 | [`get_test_repair_diff`](#get_test_repair_diff) | ✓ |  | | | | | HTTP |
 | [`recover_repository_diff`](#recover_repository_diff) | ✓ |  | | | | | HTTP |
 | [`get_test_repair_file`](#get_test_repair_file) | ✓ |  | | | | | HTTP |
@@ -2147,27 +2145,6 @@ A later merge or **Keep legacy code** leaves the copy available for inspection
 only. A missing or replaced copy cannot reopen. Returns `204 No Content`,
 `not_found` (`404`) for an unknown attempt, or `conflict` (`409`) when the copy,
 discard, or available slot changed. Read `get_workspace` for the saved result.
-
-#### `preview_discarded_repair_deletion`
-
-`GET /workspace/discarded-repairs/{id}/deletion?retention_id=...`, the browser
-user. Read the folder and branch that remain, with staged, unstaged, untracked,
-ignored, and nested Git work listed. The preview includes symbolic link targets
-and any remaining Git registration. Returns `DiscardedRepairDeletion`
-(`200 OK`) with the reviewed version. If the copy changed or Highbay cannot
-verify its Git information, the read returns `conflict` (`409`). An unknown
-attempt returns `not_found` (`404`).
-
-#### `delete_discarded_repair`
-
-`DELETE /workspace/discarded-repairs/{id}`, the browser user. Send
-`retention_id` and `version` from the reviewed copy and its deletion preview.
-Highbay verifies the evidence, moves the copy aside for a second check, and
-removes the reviewed files and branch. A changed preview returns
-`preview_changed` (`409`) before any removal. A stopped deletion returns
-`conflict` (`409`) and keeps the record so the owner can review what remains. Success
-returns `204 No Content`. Inspect the updated list through
-[`get_workspace`](#get_workspace).
 
 #### `get_test_repair_diff`
 

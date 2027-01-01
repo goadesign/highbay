@@ -308,10 +308,10 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           {build}
         </>}
         setAside={setAside}
-        discardedRepairs={<WorkspaceDiscardedRepairs workspace={workspace} adoption={adoption} disabled={disabled}
-          availability={actionAvailability} request={request} onRefresh={onRefresh} />}
-        mergeChecks={mergeChecks} onRetry={onRefresh}
+        discardedRepairs={<WorkspaceDiscardedRepairs workspace={workspace} adoption={adoption} disabled={disabled} />}
+        mergeChecks={mergeChecks}
         mergeCheckNotice={buildPress?.operation === "run_checks_again" ? pressNoticeText(buildPress, agreementRow) : undefined}
+        onRetry={onRefresh}
       />
     );
   }

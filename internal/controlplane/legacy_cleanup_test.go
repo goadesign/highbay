@@ -130,18 +130,6 @@ func checkDiscardedCleanup(t *testing.T, withFeature, replaceCheckout bool) {
 		err = cp.ReopenDiscardedRepair(user, &genhighbay.ReopenDiscardedRepairPayload{ID: kept.ID, RetentionID: kept.RetentionID})
 		assertServiceError(t, err, "conflict")
 		assert.FileExists(t, notes)
-		preview, err := cp.PreviewDiscardedRepairDeletion(user, &genhighbay.PreviewDiscardedRepairDeletionPayload{
-			ID: kept.ID, RetentionID: kept.RetentionID,
-		})
-		require.NoError(t, err)
-		require.NoError(t, cp.DeleteDiscardedRepair(user, &genhighbay.DeleteDiscardedRepairPayload{
-			ID: kept.ID, RetentionID: kept.RetentionID, Version: preview.Version,
-		}))
-		assert.NoFileExists(t, notes)
-		settled, err := cp.loadMigrationAuthorization(migrationID)
-		require.NoError(t, err)
-		require.NotNil(t, settled.binding.Cleanup)
-		assert.Equal(t, "skipped", settled.binding.Cleanup.State)
 		return
 	}
 	require.NoError(t, os.Rename(repo, original))

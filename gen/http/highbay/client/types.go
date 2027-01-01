@@ -457,15 +457,6 @@ type ReopenDiscardedRepairRequestBody struct {
 	RetentionID string `form:"retention_id" json:"retention_id" xml:"retention_id"`
 }
 
-// DeleteDiscardedRepairRequestBody is the type of the "highbay" service
-// "delete_discarded_repair" endpoint HTTP request body.
-type DeleteDiscardedRepairRequestBody struct {
-	// The exact discard whose deletion was reviewed.
-	RetentionID string `form:"retention_id" json:"retention_id" xml:"retention_id"`
-	// The version from the owner's deletion preview.
-	Version string `form:"version" json:"version" xml:"version"`
-}
-
 // RestoreMissingWorkingCopyRequestBody is the type of the "highbay" service
 // "restore_missing_working_copy" endpoint HTTP request body.
 type RestoreMissingWorkingCopyRequestBody struct {
@@ -2636,42 +2627,6 @@ type GetServiceImportFileResponseBody struct {
 	Findings []*ServiceImportFindingResponseBody `form:"findings,omitempty" json:"findings,omitempty" xml:"findings,omitempty"`
 	// The file's text, or why it is not shown.
 	Content *CheckedSourceContentResponseBody `form:"content,omitempty" json:"content,omitempty" xml:"content,omitempty"`
-}
-
-// PreviewDiscardedRepairDeletionResponseBody is the type of the "highbay"
-// service "preview_discarded_repair_deletion" endpoint HTTP response body.
-type PreviewDiscardedRepairDeletionResponseBody struct {
-	// The exact files, Git state and prior operation the owner reviewed.
-	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
-	// The original or moved working copy folder.
-	Folder *string `form:"folder,omitempty" json:"folder,omitempty" xml:"folder,omitempty"`
-	// The folder where the working copy was kept before any move.
-	OriginalFolder *string `form:"original_folder,omitempty" json:"original_folder,omitempty" xml:"original_folder,omitempty"`
-	// Whether the working copy folder remains.
-	FolderPresent *bool `form:"folder_present,omitempty" json:"folder_present,omitempty" xml:"folder_present,omitempty"`
-	// The original private branch name.
-	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
-	// Whether the original private branch remains.
-	BranchPresent *bool `form:"branch_present,omitempty" json:"branch_present,omitempty" xml:"branch_present,omitempty"`
-	// The commit the remaining branch points to. Omitted if the branch is absent.
-	BranchTip *string `form:"branch_tip,omitempty" json:"branch_tip,omitempty" xml:"branch_tip,omitempty"`
-	// The Git registration that remains for this copy. Omitted if it is absent.
-	Registration *string `form:"registration,omitempty" json:"registration,omitempty" xml:"registration,omitempty"`
-	// Whether the owner is reviewing the remainder of an interrupted deletion.
-	Interrupted *bool `form:"interrupted,omitempty" json:"interrupted,omitempty" xml:"interrupted,omitempty"`
-	// Paths with changes in the Git index.
-	Staged []string `form:"staged,omitempty" json:"staged,omitempty" xml:"staged,omitempty"`
-	// Tracked paths with changes outside the Git index.
-	Unstaged []string `form:"unstaged,omitempty" json:"unstaged,omitempty" xml:"unstaged,omitempty"`
-	// Paths Git does not track.
-	Untracked []string `form:"untracked,omitempty" json:"untracked,omitempty" xml:"untracked,omitempty"`
-	// Paths ignored by Git.
-	Ignored []string `form:"ignored,omitempty" json:"ignored,omitempty" xml:"ignored,omitempty"`
-	// Nested Git repositories kept inside this folder.
-	Nested []string `form:"nested,omitempty" json:"nested,omitempty" xml:"nested,omitempty"`
-	// Symbolic links in the copy and their target text. Highbay does not follow
-	// the targets.
-	Links []*DiscardedRepairLinkResponseBody `form:"links,omitempty" json:"links,omitempty" xml:"links,omitempty"`
 }
 
 // GetWorkspaceResponseBody is the type of the "highbay" service
@@ -10473,120 +10428,6 @@ type ReopenDiscardedRepairNotFoundResponseBody struct {
 // service "reopen_discarded_repair" endpoint HTTP response body for the
 // "conflict" error.
 type ReopenDiscardedRepairConflictResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// PreviewDiscardedRepairDeletionForbiddenResponseBody is the type of the
-// "highbay" service "preview_discarded_repair_deletion" endpoint HTTP response
-// body for the "forbidden" error.
-type PreviewDiscardedRepairDeletionForbiddenResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// PreviewDiscardedRepairDeletionNotFoundResponseBody is the type of the
-// "highbay" service "preview_discarded_repair_deletion" endpoint HTTP response
-// body for the "not_found" error.
-type PreviewDiscardedRepairDeletionNotFoundResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// PreviewDiscardedRepairDeletionConflictResponseBody is the type of the
-// "highbay" service "preview_discarded_repair_deletion" endpoint HTTP response
-// body for the "conflict" error.
-type PreviewDiscardedRepairDeletionConflictResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// DeleteDiscardedRepairForbiddenResponseBody is the type of the "highbay"
-// service "delete_discarded_repair" endpoint HTTP response body for the
-// "forbidden" error.
-type DeleteDiscardedRepairForbiddenResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// DeleteDiscardedRepairConflictResponseBody is the type of the "highbay"
-// service "delete_discarded_repair" endpoint HTTP response body for the
-// "conflict" error.
-type DeleteDiscardedRepairConflictResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// DeleteDiscardedRepairPreviewChangedResponseBody is the type of the "highbay"
-// service "delete_discarded_repair" endpoint HTTP response body for the
-// "preview_changed" error.
-type DeleteDiscardedRepairPreviewChangedResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -20524,15 +20365,6 @@ type CheckedSourceResponseBody struct {
 	RefusedLines []int `form:"refused_lines,omitempty" json:"refused_lines,omitempty" xml:"refused_lines,omitempty"`
 }
 
-// DiscardedRepairLinkResponseBody is used to define fields on response body
-// types.
-type DiscardedRepairLinkResponseBody struct {
-	// The symbolic link's path relative to the working copy.
-	Path *string `form:"path,omitempty" json:"path,omitempty" xml:"path,omitempty"`
-	// The path the symbolic link points to.
-	Target *string `form:"target,omitempty" json:"target,omitempty" xml:"target,omitempty"`
-}
-
 // TeamSnapshotResponseBody is used to define fields on response body types.
 type TeamSnapshotResponseBody struct {
 	// Stable Chorus swarm name for this project.
@@ -22064,8 +21896,6 @@ type DiscardedRepairResponseBody struct {
 	CopyAvailable *bool `form:"copy_available,omitempty" json:"copy_available,omitempty" xml:"copy_available,omitempty"`
 	// Why the copy cannot be reopened. Omitted when the owner can reopen it.
 	ReopenBlocker *string `form:"reopen_blocker,omitempty" json:"reopen_blocker,omitempty" xml:"reopen_blocker,omitempty"`
-	// Whether the owner needs to review what remains after an interrupted deletion.
-	DeletionInterrupted *bool `form:"deletion_interrupted,omitempty" json:"deletion_interrupted,omitempty" xml:"deletion_interrupted,omitempty"`
 }
 
 // TesterCheckRecoveryResponseBody is used to define fields on response body
@@ -49564,16 +49394,6 @@ func NewReopenDiscardedRepairRequestBody(p *highbay.ReopenDiscardedRepairPayload
 	return body
 }
 
-// NewDeleteDiscardedRepairRequestBody builds the HTTP request body from the
-// payload of the "delete_discarded_repair" endpoint of the "highbay" service.
-func NewDeleteDiscardedRepairRequestBody(p *highbay.DeleteDiscardedRepairPayload) *DeleteDiscardedRepairRequestBody {
-	body := &DeleteDiscardedRepairRequestBody{
-		RetentionID: p.RetentionID,
-		Version:     p.Version,
-	}
-	return body
-}
-
 // NewRestoreMissingWorkingCopyRequestBody builds the HTTP request body from
 // the payload of the "restore_missing_working_copy" endpoint of the "highbay"
 // service.
@@ -57324,143 +57144,6 @@ func NewReopenDiscardedRepairNotFound(body *ReopenDiscardedRepairNotFoundRespons
 // NewReopenDiscardedRepairConflict builds a highbay service
 // reopen_discarded_repair endpoint conflict error.
 func NewReopenDiscardedRepairConflict(body *ReopenDiscardedRepairConflictResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewPreviewDiscardedRepairDeletionDiscardedRepairDeletionOK builds a
-// "highbay" service "preview_discarded_repair_deletion" endpoint result from a
-// HTTP "OK" response.
-func NewPreviewDiscardedRepairDeletionDiscardedRepairDeletionOK(body *PreviewDiscardedRepairDeletionResponseBody) *highbay.DiscardedRepairDeletion {
-	v := &highbay.DiscardedRepairDeletion{
-		Version:        *body.Version,
-		Folder:         *body.Folder,
-		OriginalFolder: *body.OriginalFolder,
-		FolderPresent:  *body.FolderPresent,
-		Branch:         *body.Branch,
-		BranchPresent:  *body.BranchPresent,
-		BranchTip:      body.BranchTip,
-		Registration:   body.Registration,
-		Interrupted:    *body.Interrupted,
-	}
-	v.Staged = make([]string, len(body.Staged))
-	for i, val := range body.Staged {
-		v.Staged[i] = val
-	}
-	v.Unstaged = make([]string, len(body.Unstaged))
-	for i, val := range body.Unstaged {
-		v.Unstaged[i] = val
-	}
-	v.Untracked = make([]string, len(body.Untracked))
-	for i, val := range body.Untracked {
-		v.Untracked[i] = val
-	}
-	v.Ignored = make([]string, len(body.Ignored))
-	for i, val := range body.Ignored {
-		v.Ignored[i] = val
-	}
-	v.Nested = make([]string, len(body.Nested))
-	for i, val := range body.Nested {
-		v.Nested[i] = val
-	}
-	v.Links = make([]*highbay.DiscardedRepairLink, len(body.Links))
-	for i, val := range body.Links {
-		if val == nil {
-			v.Links[i] = nil
-			continue
-		}
-		v.Links[i] = unmarshalDiscardedRepairLinkResponseBodyToHighbayDiscardedRepairLink(val)
-	}
-
-	return v
-}
-
-// NewPreviewDiscardedRepairDeletionForbidden builds a highbay service
-// preview_discarded_repair_deletion endpoint forbidden error.
-func NewPreviewDiscardedRepairDeletionForbidden(body *PreviewDiscardedRepairDeletionForbiddenResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewPreviewDiscardedRepairDeletionNotFound builds a highbay service
-// preview_discarded_repair_deletion endpoint not_found error.
-func NewPreviewDiscardedRepairDeletionNotFound(body *PreviewDiscardedRepairDeletionNotFoundResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewPreviewDiscardedRepairDeletionConflict builds a highbay service
-// preview_discarded_repair_deletion endpoint conflict error.
-func NewPreviewDiscardedRepairDeletionConflict(body *PreviewDiscardedRepairDeletionConflictResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewDeleteDiscardedRepairForbidden builds a highbay service
-// delete_discarded_repair endpoint forbidden error.
-func NewDeleteDiscardedRepairForbidden(body *DeleteDiscardedRepairForbiddenResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewDeleteDiscardedRepairConflict builds a highbay service
-// delete_discarded_repair endpoint conflict error.
-func NewDeleteDiscardedRepairConflict(body *DeleteDiscardedRepairConflictResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewDeleteDiscardedRepairPreviewChanged builds a highbay service
-// delete_discarded_repair endpoint preview_changed error.
-func NewDeleteDiscardedRepairPreviewChanged(body *DeleteDiscardedRepairPreviewChangedResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -71325,61 +71008,6 @@ func ValidateGetServiceImportFileResponseBody(body *GetServiceImportFileResponse
 	return
 }
 
-// ValidatePreviewDiscardedRepairDeletionResponseBody runs the validations
-// defined on PreviewDiscardedRepairDeletionResponseBody
-func ValidatePreviewDiscardedRepairDeletionResponseBody(body *PreviewDiscardedRepairDeletionResponseBody) (err error) {
-	if body.Version == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
-	}
-	if body.Folder == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
-	}
-	if body.OriginalFolder == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("original_folder", "body"))
-	}
-	if body.FolderPresent == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("folder_present", "body"))
-	}
-	if body.Branch == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
-	}
-	if body.BranchPresent == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("branch_present", "body"))
-	}
-	if body.Interrupted == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("interrupted", "body"))
-	}
-	if body.Staged == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("staged", "body"))
-	}
-	if body.Unstaged == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("unstaged", "body"))
-	}
-	if body.Untracked == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("untracked", "body"))
-	}
-	if body.Ignored == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("ignored", "body"))
-	}
-	if body.Nested == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("nested", "body"))
-	}
-	if body.Links == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("links", "body"))
-	}
-	if body.Version != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.version", *body.Version, "^[a-f0-9]{64}$"))
-	}
-	for _, e := range body.Links {
-		if e != nil {
-			if err2 := validateDiscardedRepairLinkResponseBody(e, "body.links[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return
-}
-
 // ValidateGetWorkspaceResponseBody runs the validations defined on
 // GetWorkspaceResponseBody
 func ValidateGetWorkspaceResponseBody(body *GetWorkspaceResponseBody) (err error) {
@@ -84455,150 +84083,6 @@ func ValidateReopenDiscardedRepairNotFoundResponseBody(body *ReopenDiscardedRepa
 // ValidateReopenDiscardedRepairConflictResponseBody runs the validations
 // defined on ReopenDiscardedRepairConflictResponseBody
 func ValidateReopenDiscardedRepairConflictResponseBody(body *ReopenDiscardedRepairConflictResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidatePreviewDiscardedRepairDeletionForbiddenResponseBody runs the
-// validations defined on PreviewDiscardedRepairDeletionForbiddenResponseBody
-func ValidatePreviewDiscardedRepairDeletionForbiddenResponseBody(body *PreviewDiscardedRepairDeletionForbiddenResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidatePreviewDiscardedRepairDeletionNotFoundResponseBody runs the
-// validations defined on PreviewDiscardedRepairDeletionNotFoundResponseBody
-func ValidatePreviewDiscardedRepairDeletionNotFoundResponseBody(body *PreviewDiscardedRepairDeletionNotFoundResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidatePreviewDiscardedRepairDeletionConflictResponseBody runs the
-// validations defined on PreviewDiscardedRepairDeletionConflictResponseBody
-func ValidatePreviewDiscardedRepairDeletionConflictResponseBody(body *PreviewDiscardedRepairDeletionConflictResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateDeleteDiscardedRepairForbiddenResponseBody runs the validations
-// defined on DeleteDiscardedRepairForbiddenResponseBody
-func ValidateDeleteDiscardedRepairForbiddenResponseBody(body *DeleteDiscardedRepairForbiddenResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateDeleteDiscardedRepairConflictResponseBody runs the validations
-// defined on DeleteDiscardedRepairConflictResponseBody
-func ValidateDeleteDiscardedRepairConflictResponseBody(body *DeleteDiscardedRepairConflictResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateDeleteDiscardedRepairPreviewChangedResponseBody runs the validations
-// defined on DeleteDiscardedRepairPreviewChangedResponseBody
-func ValidateDeleteDiscardedRepairPreviewChangedResponseBody(body *DeleteDiscardedRepairPreviewChangedResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -102738,30 +102222,6 @@ func validateCheckedSourceResponseBody(body *CheckedSourceResponseBody, path str
 	return
 }
 
-// ValidateDiscardedRepairLinkResponseBody runs the validations defined on
-// DiscardedRepairLink
-func ValidateDiscardedRepairLinkResponseBody(body *DiscardedRepairLinkResponseBody) (err error) {
-	if body.Path == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
-	}
-	if body.Target == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("target", "body"))
-	}
-	return
-}
-
-// validateDiscardedRepairLinkResponseBody checks DiscardedRepairLink and
-// reports errors using the path supplied by its caller
-func validateDiscardedRepairLinkResponseBody(body *DiscardedRepairLinkResponseBody, path string) (err error) {
-	if body.Path == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("path", path))
-	}
-	if body.Target == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("target", path))
-	}
-	return
-}
-
 // ValidateTeamSnapshotResponseBody runs the validations defined on TeamSnapshot
 func ValidateTeamSnapshotResponseBody(body *TeamSnapshotResponseBody) (err error) {
 	if body.Team == nil {
@@ -109847,9 +109307,6 @@ func ValidateDiscardedRepairResponseBody(body *DiscardedRepairResponseBody) (err
 	if body.CopyAvailable == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("copy_available", "body"))
 	}
-	if body.DeletionInterrupted == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("deletion_interrupted", "body"))
-	}
 	if body.ID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.id", *body.ID, "^[0-9a-f]{32}$"))
 	}
@@ -109884,9 +109341,6 @@ func validateDiscardedRepairResponseBody(body *DiscardedRepairResponseBody, path
 	}
 	if body.CopyAvailable == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("copy_available", path))
-	}
-	if body.DeletionInterrupted == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("deletion_interrupted", path))
 	}
 	if body.ID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".id", *body.ID, "^[0-9a-f]{32}$"))

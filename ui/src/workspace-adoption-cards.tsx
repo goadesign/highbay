@@ -27,7 +27,7 @@ import type { PendingDesignNoteAttempt } from "./domain/design-note-storage";
 import type { DiscoverIntent, WorkspaceAddress } from "./domain/journey";
 import { migrationHoldsComposer, migrationOffersImportReview } from "./domain/migration";
 import type { Transport } from "./transport";
-import { LinkButton, WorkspaceLink, type ActionAvailability } from "./ui";
+import { LinkButton, WorkspaceLink } from "./ui";
 import {
   describeRoleAttention, describeRoleError, roleAttentionKind, type RoleAttentionMap,
 } from "./domain/roles";
@@ -66,18 +66,16 @@ export interface AdoptionCardsOptions {
   placement?: "above" | "below";
 }
 
-// WorkspaceDiscardedRepairs keeps the deletion result mounted after the last
-// retained copy leaves Work and connects Reopen to the restored card.
-export function WorkspaceDiscardedRepairs({ workspace, adoption, disabled, availability, request, onRefresh }: {
+// WorkspaceDiscardedRepairs connects the Work list to the controller that
+// reopens the retained attempt and returns focus to the restored card.
+export function WorkspaceDiscardedRepairs({ workspace, adoption, disabled }: {
   workspace: WorkspaceOverview;
   adoption: AdoptionController;
   disabled: boolean;
-  availability: ActionAvailability;
-  request: Transport;
-  onRefresh: () => Promise<boolean>;
 }) {
+  if (workspace.discarded_repairs.length === 0 && adoption.state.discarded.error === null) return null;
   return <DiscardedRepairs copies={workspace.discarded_repairs} disabled={disabled}
-    reopenState={() => adoption.state.discarded} availability={availability} request={request} onRefresh={onRefresh}
+    pending={adoption.state.discarded.pending} error={adoption.state.discarded.error}
     onHeading={(node) => adoption.focusRepairTarget(node, "list")}
     onCheckAgain={(copy) => void adoption.checkReopenedRepair(copy)}
     onReopen={(copy) => void adoption.reopenDiscardedRepair(copy)} />;

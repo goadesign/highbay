@@ -628,13 +628,6 @@ type Service interface {
 	// use the original working copy. Work shows whether a later decision or active
 	// attempt prevents reopening.
 	ReopenDiscardedRepair(context.Context, *ReopenDiscardedRepairPayload) (err error)
-	// Show what remains of one discarded repair, including saved and unsaved work
-	// and the exact private branch. Return a version for the owner's deletion
-	// confirmation.
-	PreviewDiscardedRepairDeletion(context.Context, *PreviewDiscardedRepairDeletionPayload) (res *DiscardedRepairDeletion, err error)
-	// Permanently delete one retained working copy and its private branch after
-	// the owner confirms the unchanged deletion preview.
-	DeleteDiscardedRepair(context.Context, *DeleteDiscardedRepairPayload) (err error)
 	// Read the project owner's saved changes, requests for the user, repository
 	// setup, open build, and team. Report unreadable Change Cards and pending
 	// briefs alongside the readable records.
@@ -1198,7 +1191,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [177]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "start_result", "stop_live_target", "stop_result", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "refresh_drawing_review", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "retry_check_cleanup", "confirm_check_stopped", "stop_repository_check", "retry_repository_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "reopen_discarded_repair", "preview_discarded_repair_deletion", "delete_discarded_repair", "get_workspace", "get_working_copy_update", "get_working_copy_update_file", "restore_missing_working_copy", "resolve_working_copy_update", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "continue_repository_design", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "start_repository_migration", "stop_repository_migration", "resume_repository_migration", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "recover_repository_diff", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_ignored_collision_paths", "list_build_working_copy_files", "get_build_working_copy_file", "list_service_commit_files", "get_service_commit_file", "set_aside_change", "restore_set_aside_change", "verify_build_target", "list_target_verifications", "run_checks_again", "prepare_tests_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "list_proposal_command_files", "get_proposal_command_file", "get_proposal_dependency_file", "start_architecture_repair", "abandon_architecture_repair", "continue_after_architecture_repair", "list_proposal_import_files", "get_proposal_import_file", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "retry_design_review", "submit_design_review", "record_dissent_response", "save_diagram_layout", "save_current_design_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "get_design_update_conflict_file", "get_design_update_conflict_text", "read_assigned_overlap_input", "submit_design_change_request", "request_proposal_refresh", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [175]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "start_result", "stop_live_target", "stop_result", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "refresh_drawing_review", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "retry_check_cleanup", "confirm_check_stopped", "stop_repository_check", "retry_repository_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "reopen_discarded_repair", "get_workspace", "get_working_copy_update", "get_working_copy_update_file", "restore_missing_working_copy", "resolve_working_copy_update", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "continue_repository_design", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "start_repository_migration", "stop_repository_migration", "resume_repository_migration", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "recover_repository_diff", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_ignored_collision_paths", "list_build_working_copy_files", "get_build_working_copy_file", "list_service_commit_files", "get_service_commit_file", "set_aside_change", "restore_set_aside_change", "verify_build_target", "list_target_verifications", "run_checks_again", "prepare_tests_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "list_proposal_command_files", "get_proposal_command_file", "get_proposal_dependency_file", "start_architecture_repair", "abandon_architecture_repair", "continue_after_architecture_repair", "list_proposal_import_files", "get_proposal_import_file", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "retry_design_review", "submit_design_review", "record_dissent_response", "save_diagram_layout", "save_current_design_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "get_design_update_conflict_file", "get_design_update_conflict_text", "read_assigned_overlap_input", "submit_design_change_request", "request_proposal_refresh", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -3553,17 +3546,6 @@ type DeclineRevisionPayload struct {
 	RequestRevision string
 }
 
-// DeleteDiscardedRepairPayload is the payload type of the highbay service
-// delete_discarded_repair method.
-type DeleteDiscardedRepairPayload struct {
-	// The repair or cleanup whose deletion was reviewed.
-	ID string
-	// The exact discard whose deletion was reviewed.
-	RetentionID string
-	// The version from the owner's deletion preview.
-	Version string
-}
-
 // Highbay asks Go to select the dependencies of the committed module before
 // design. On first use Go downloads the modules it needs, which can take a
 // long time: the check runs until Go finishes or the owner stops it. Every
@@ -4243,52 +4225,6 @@ type DiscardedRepair struct {
 	CopyAvailable bool
 	// Why the copy cannot be reopened. Omitted when the owner can reopen it.
 	ReopenBlocker *string
-	// Whether the owner needs to review what remains after an interrupted deletion.
-	DeletionInterrupted bool
-}
-
-// DiscardedRepairDeletion is the result type of the highbay service
-// preview_discarded_repair_deletion method.
-type DiscardedRepairDeletion struct {
-	// The exact files, Git state and prior operation the owner reviewed.
-	Version string
-	// The original or moved working copy folder.
-	Folder string
-	// The folder where the working copy was kept before any move.
-	OriginalFolder string
-	// Whether the working copy folder remains.
-	FolderPresent bool
-	// The original private branch name.
-	Branch string
-	// Whether the original private branch remains.
-	BranchPresent bool
-	// The commit the remaining branch points to. Omitted if the branch is absent.
-	BranchTip *string
-	// The Git registration that remains for this copy. Omitted if it is absent.
-	Registration *string
-	// Whether the owner is reviewing the remainder of an interrupted deletion.
-	Interrupted bool
-	// Paths with changes in the Git index.
-	Staged []string
-	// Tracked paths with changes outside the Git index.
-	Unstaged []string
-	// Paths Git does not track.
-	Untracked []string
-	// Paths ignored by Git.
-	Ignored []string
-	// Nested Git repositories kept inside this folder.
-	Nested []string
-	// Symbolic links in the copy and their target text. Highbay does not follow
-	// the targets.
-	Links []*DiscardedRepairLink
-}
-
-// One symbolic link the owner will delete from the discarded working copy.
-type DiscardedRepairLink struct {
-	// The symbolic link's path relative to the working copy.
-	Path string
-	// The path the symbolic link points to.
-	Target string
 }
 
 // DismissPersonQuestionPayload is the payload type of the highbay service
@@ -6104,15 +6040,6 @@ type PreviewArchitecturePayload struct {
 	// request_revision of the revision to show: the revision in force, confirmed
 	// or awaiting confirmation, or the revision proposed beside a confirmed card.
 	RequestRevision string
-}
-
-// PreviewDiscardedRepairDeletionPayload is the payload type of the highbay
-// service preview_discarded_repair_deletion method.
-type PreviewDiscardedRepairDeletionPayload struct {
-	// The repair or cleanup in Discarded repairs.
-	ID string
-	// The exact discard shown in Work.
-	RetentionID string
 }
 
 // One server-owned milestone derived from saved assignment state for the
@@ -12180,11 +12107,6 @@ func MakeStaleMergeReview(err error) *goa.ServiceError {
 // MakeMergeAlreadyRecorded builds a goa.ServiceError from an error.
 func MakeMergeAlreadyRecorded(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "merge_already_recorded", false, false, false)
-}
-
-// MakePreviewChanged builds a goa.ServiceError from an error.
-func MakePreviewChanged(err error) *goa.ServiceError {
-	return goa.NewServiceError(err, "preview_changed", false, false, false)
 }
 
 // MakeWorkspaceReplaced builds a goa.ServiceError from an error.
@@ -21476,120 +21398,6 @@ func validatejsonDiffResultTransport(value *jsonDiffResultTransport) (err error)
 	return err
 }
 
-// jsonDiscardedRepairDeletionTransport stores JSON fields until they have been validated.
-type jsonDiscardedRepairDeletionTransport struct {
-	// The exact files, Git state and prior operation the owner reviewed.
-	Version *string `json:"version"`
-	// The original or moved working copy folder.
-	Folder *string `json:"folder"`
-	// The folder where the working copy was kept before any move.
-	OriginalFolder *string `json:"original_folder"`
-	// Whether the working copy folder remains.
-	FolderPresent *bool `json:"folder_present"`
-	// The original private branch name.
-	Branch *string `json:"branch"`
-	// Whether the original private branch remains.
-	BranchPresent *bool `json:"branch_present"`
-	// The commit the remaining branch points to. Omitted if the branch is absent.
-	BranchTip *string `json:"branch_tip,omitempty"`
-	// The Git registration that remains for this copy. Omitted if it is absent.
-	Registration *string `json:"registration,omitempty"`
-	// Whether the owner is reviewing the remainder of an interrupted deletion.
-	Interrupted *bool `json:"interrupted"`
-	// Paths with changes in the Git index.
-	Staged []string `json:"staged"`
-	// Tracked paths with changes outside the Git index.
-	Unstaged []string `json:"unstaged"`
-	// Paths Git does not track.
-	Untracked []string `json:"untracked"`
-	// Paths ignored by Git.
-	Ignored []string `json:"ignored"`
-	// Nested Git repositories kept inside this folder.
-	Nested []string `json:"nested"`
-	// Symbolic links in the copy and their target text. Highbay does not follow
-	// the targets.
-	Links []*jsonDiscardedRepairLinkTransport `json:"links"`
-}
-
-// validatejsonDiscardedRepairDeletionTransport checks decoded JSON before it becomes a service value.
-func validatejsonDiscardedRepairDeletionTransport(value *jsonDiscardedRepairDeletionTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Version == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
-	}
-	if value.Folder == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
-	}
-	if value.OriginalFolder == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("original_folder", "body"))
-	}
-	if value.FolderPresent == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("folder_present", "body"))
-	}
-	if value.Branch == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
-	}
-	if value.BranchPresent == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("branch_present", "body"))
-	}
-	if value.Interrupted == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("interrupted", "body"))
-	}
-	if value.Staged == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("staged", "body"))
-	}
-	if value.Unstaged == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("unstaged", "body"))
-	}
-	if value.Untracked == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("untracked", "body"))
-	}
-	if value.Ignored == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("ignored", "body"))
-	}
-	if value.Nested == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("nested", "body"))
-	}
-	if value.Links == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("links", "body"))
-	}
-	if value.Version != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.version", *value.Version, "^[a-f0-9]{64}$"))
-	}
-	for _, e := range value.Links {
-		if e != nil {
-			if err2 := validatejsonDiscardedRepairLinkTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return err
-}
-
-// jsonDiscardedRepairLinkTransport stores JSON fields until they have been validated.
-type jsonDiscardedRepairLinkTransport struct {
-	// The symbolic link's path relative to the working copy.
-	Path *string `json:"path"`
-	// The path the symbolic link points to.
-	Target *string `json:"target"`
-}
-
-// validatejsonDiscardedRepairLinkTransport checks decoded JSON before it becomes a service value.
-func validatejsonDiscardedRepairLinkTransport(value *jsonDiscardedRepairLinkTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Path == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
-	}
-	if value.Target == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("target", "body"))
-	}
-	return err
-}
-
 // jsonDiscardedRepairTransport stores JSON fields until they have been validated.
 type jsonDiscardedRepairTransport struct {
 	// The original repair or cleanup attempt ID.
@@ -21608,8 +21416,6 @@ type jsonDiscardedRepairTransport struct {
 	CopyAvailable *bool `json:"copy_available"`
 	// Why the copy cannot be reopened. Omitted when the owner can reopen it.
 	ReopenBlocker *string `json:"reopen_blocker,omitempty"`
-	// Whether the owner needs to review what remains after an interrupted deletion.
-	DeletionInterrupted *bool `json:"deletion_interrupted"`
 }
 
 // validatejsonDiscardedRepairTransport checks decoded JSON before it becomes a service value.
@@ -21634,9 +21440,6 @@ func validatejsonDiscardedRepairTransport(value *jsonDiscardedRepairTransport) (
 	}
 	if value.CopyAvailable == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("copy_available", "body"))
-	}
-	if value.DeletionInterrupted == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("deletion_interrupted", "body"))
 	}
 	if value.ID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.id", *value.ID, "^[0-9a-f]{32}$"))
@@ -49292,30 +49095,6 @@ func validateDiscardedRepairOriginal(value *DiscardedRepair) (err error) {
 	if !(value.Kind == "test_repair" || value.Kind == "legacy_cleanup") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", value.Kind, []any{"test_repair", "legacy_cleanup"}))
 	}
-	return err
-}
-
-// validateDiscardedRepairDeletionOriginal checks the original typed value before JSON conversion.
-func validateDiscardedRepairDeletionOriginal(value *DiscardedRepairDeletion) (err error) {
-	if value.Staged == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("staged", "value"))
-	}
-	if value.Unstaged == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("unstaged", "value"))
-	}
-	if value.Untracked == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("untracked", "value"))
-	}
-	if value.Ignored == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("ignored", "value"))
-	}
-	if value.Nested == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("nested", "value"))
-	}
-	if value.Links == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("links", "value"))
-	}
-	err = goa.MergeErrors(err, goa.ValidatePattern("value.version", value.Version, "^[a-f0-9]{64}$"))
 	return err
 }
 
@@ -96572,14 +96351,13 @@ func EncodeDiscardedRepair(in *DiscardedRepair) ([]byte, error) {
 	var body *jsonDiscardedRepairTransport
 	{
 		body = &jsonDiscardedRepairTransport{
-			ID:                  &in.ID,
-			RetentionID:         &in.RetentionID,
-			Kind:                &in.Kind,
-			Folder:              &in.Folder,
-			Branch:              &in.Branch,
-			CopyAvailable:       &in.CopyAvailable,
-			ReopenBlocker:       in.ReopenBlocker,
-			DeletionInterrupted: &in.DeletionInterrupted,
+			ID:            &in.ID,
+			RetentionID:   &in.RetentionID,
+			Kind:          &in.Kind,
+			Folder:        &in.Folder,
+			Branch:        &in.Branch,
+			CopyAvailable: &in.CopyAvailable,
+			ReopenBlocker: in.ReopenBlocker,
 		}
 	}
 	if err := validatejsonDiscardedRepairTransport(body); err != nil {
@@ -96610,14 +96388,13 @@ func ValidateDiscardedRepairValue(in *DiscardedRepair) error {
 	var body *jsonDiscardedRepairTransport
 	{
 		body = &jsonDiscardedRepairTransport{
-			ID:                  &in.ID,
-			RetentionID:         &in.RetentionID,
-			Kind:                &in.Kind,
-			Folder:              &in.Folder,
-			Branch:              &in.Branch,
-			CopyAvailable:       &in.CopyAvailable,
-			ReopenBlocker:       in.ReopenBlocker,
-			DeletionInterrupted: &in.DeletionInterrupted,
+			ID:            &in.ID,
+			RetentionID:   &in.RetentionID,
+			Kind:          &in.Kind,
+			Folder:        &in.Folder,
+			Branch:        &in.Branch,
+			CopyAvailable: &in.CopyAvailable,
+			ReopenBlocker: in.ReopenBlocker,
 		}
 	}
 	if err := validatejsonDiscardedRepairTransport(body); err != nil {
@@ -96652,285 +96429,13 @@ func DecodeDiscardedRepair(data []byte) (out *DiscardedRepair, err error) {
 	}
 	{
 		out = &DiscardedRepair{
-			ID:                  *body.ID,
-			RetentionID:         *body.RetentionID,
-			Kind:                *body.Kind,
-			Folder:              *body.Folder,
-			Branch:              *body.Branch,
-			CopyAvailable:       *body.CopyAvailable,
-			ReopenBlocker:       body.ReopenBlocker,
-			DeletionInterrupted: *body.DeletionInterrupted,
-		}
-	}
-	return out, nil
-}
-
-// EncodeDiscardedRepairDeletion turns a service value into JSON using the field names in the Goa design.
-func EncodeDiscardedRepairDeletion(in *DiscardedRepairDeletion) ([]byte, error) {
-	if err := checkDiscardedRepairDeletionValue(in); err != nil {
-		return nil, fmt.Errorf("encode DiscardedRepairDeletion JSON: %w", err)
-	}
-	if err := validateDiscardedRepairDeletionOriginal(in); err != nil {
-		return nil, fmt.Errorf("validate DiscardedRepairDeletion value: %w", err)
-	}
-	var body *jsonDiscardedRepairDeletionTransport
-	{
-		body = &jsonDiscardedRepairDeletionTransport{
-			Version:        &in.Version,
-			Folder:         &in.Folder,
-			OriginalFolder: &in.OriginalFolder,
-			FolderPresent:  &in.FolderPresent,
-			Branch:         &in.Branch,
-			BranchPresent:  &in.BranchPresent,
-			BranchTip:      in.BranchTip,
-			Registration:   in.Registration,
-			Interrupted:    &in.Interrupted,
-		}
-		body.Staged = make([]string, len(in.Staged))
-		for i, val := range in.Staged {
-			body.Staged[i] = val
-		}
-		body.Unstaged = make([]string, len(in.Unstaged))
-		for i, val := range in.Unstaged {
-			body.Unstaged[i] = val
-		}
-		body.Untracked = make([]string, len(in.Untracked))
-		for i, val := range in.Untracked {
-			body.Untracked[i] = val
-		}
-		body.Ignored = make([]string, len(in.Ignored))
-		for i, val := range in.Ignored {
-			body.Ignored[i] = val
-		}
-		body.Nested = make([]string, len(in.Nested))
-		for i, val := range in.Nested {
-			body.Nested[i] = val
-		}
-		body.Links = make([]*jsonDiscardedRepairLinkTransport, len(in.Links))
-		for i, val := range in.Links {
-			if val == nil {
-				body.Links[i] = nil
-				continue
-			}
-			body.Links[i] = encodeDiscardedRepairLinkToDiscardedRepairLinkTransport(val)
-		}
-	}
-	if err := validatejsonDiscardedRepairDeletionTransport(body); err != nil {
-		return nil, fmt.Errorf("validate DiscardedRepairDeletion JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode DiscardedRepairDeletion JSON: %w", err)
-	}
-	return data, nil
-}
-
-// ValidateDiscardedRepairDeletionValue checks the original Go fields against their declared constraints.
-// It returns validation errors without encoding the value as JSON.
-
-func ValidateDiscardedRepairDeletionValue(in *DiscardedRepairDeletion) error {
-	if err := checkDiscardedRepairDeletionValue(in); err != nil {
-		return fmt.Errorf("validate DiscardedRepairDeletion value: %w", err)
-	}
-	if err := validateDiscardedRepairDeletionOriginal(in); err != nil {
-		return fmt.Errorf("validate DiscardedRepairDeletion value: %w", err)
-	}
-
-	if in == nil {
-		return goa.MissingFieldError("result", "DiscardedRepairDeletion")
-	}
-
-	var body *jsonDiscardedRepairDeletionTransport
-	{
-		body = &jsonDiscardedRepairDeletionTransport{
-			Version:        &in.Version,
-			Folder:         &in.Folder,
-			OriginalFolder: &in.OriginalFolder,
-			FolderPresent:  &in.FolderPresent,
-			Branch:         &in.Branch,
-			BranchPresent:  &in.BranchPresent,
-			BranchTip:      in.BranchTip,
-			Registration:   in.Registration,
-			Interrupted:    &in.Interrupted,
-		}
-		body.Staged = make([]string, len(in.Staged))
-		for i, val := range in.Staged {
-			body.Staged[i] = val
-		}
-		body.Unstaged = make([]string, len(in.Unstaged))
-		for i, val := range in.Unstaged {
-			body.Unstaged[i] = val
-		}
-		body.Untracked = make([]string, len(in.Untracked))
-		for i, val := range in.Untracked {
-			body.Untracked[i] = val
-		}
-		body.Ignored = make([]string, len(in.Ignored))
-		for i, val := range in.Ignored {
-			body.Ignored[i] = val
-		}
-		body.Nested = make([]string, len(in.Nested))
-		for i, val := range in.Nested {
-			body.Nested[i] = val
-		}
-		body.Links = make([]*jsonDiscardedRepairLinkTransport, len(in.Links))
-		for i, val := range in.Links {
-			if val == nil {
-				body.Links[i] = nil
-				continue
-			}
-			body.Links[i] = encodeDiscardedRepairLinkToDiscardedRepairLinkTransport(val)
-		}
-	}
-	if err := validatejsonDiscardedRepairDeletionTransport(body); err != nil {
-		return fmt.Errorf("validate DiscardedRepairDeletion value: %w", err)
-	}
-	return nil
-}
-
-// DecodeDiscardedRepairDeletion checks JSON field names from the Goa design and returns a service value.
-func DecodeDiscardedRepairDeletion(data []byte) (out *DiscardedRepairDeletion, err error) {
-	root, err := readStrictJSON(data)
-	if err != nil {
-		return out, fmt.Errorf("decode DiscardedRepairDeletion JSON: %w", err)
-	}
-	if err := validateDiscardedRepairDeletionJSONValue("", root, ""); err != nil {
-		return out, fmt.Errorf("decode DiscardedRepairDeletion JSON: %w", err)
-	}
-	var body *jsonDiscardedRepairDeletionTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode DiscardedRepairDeletion JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode DiscardedRepairDeletion JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode DiscardedRepairDeletion JSON after first value: %w", err)
-	}
-	if err := validatejsonDiscardedRepairDeletionTransport(body); err != nil {
-		return out, fmt.Errorf("validate DiscardedRepairDeletion JSON: %w", err)
-	}
-	{
-		out = &DiscardedRepairDeletion{
-			Version:        *body.Version,
-			Folder:         *body.Folder,
-			OriginalFolder: *body.OriginalFolder,
-			FolderPresent:  *body.FolderPresent,
-			Branch:         *body.Branch,
-			BranchPresent:  *body.BranchPresent,
-			BranchTip:      body.BranchTip,
-			Registration:   body.Registration,
-			Interrupted:    *body.Interrupted,
-		}
-		out.Staged = make([]string, len(body.Staged))
-		for i, val := range body.Staged {
-			out.Staged[i] = val
-		}
-		out.Unstaged = make([]string, len(body.Unstaged))
-		for i, val := range body.Unstaged {
-			out.Unstaged[i] = val
-		}
-		out.Untracked = make([]string, len(body.Untracked))
-		for i, val := range body.Untracked {
-			out.Untracked[i] = val
-		}
-		out.Ignored = make([]string, len(body.Ignored))
-		for i, val := range body.Ignored {
-			out.Ignored[i] = val
-		}
-		out.Nested = make([]string, len(body.Nested))
-		for i, val := range body.Nested {
-			out.Nested[i] = val
-		}
-		out.Links = make([]*DiscardedRepairLink, len(body.Links))
-		for i, val := range body.Links {
-			if val == nil {
-				out.Links[i] = nil
-				continue
-			}
-			out.Links[i] = decodeDiscardedRepairLinkTransportToDiscardedRepairLink(val)
-		}
-	}
-	return out, nil
-}
-
-// EncodeDiscardedRepairLink turns a service value into JSON using the field names in the Goa design.
-func EncodeDiscardedRepairLink(in *DiscardedRepairLink) ([]byte, error) {
-	if err := checkDiscardedRepairLinkValue(in); err != nil {
-		return nil, fmt.Errorf("encode DiscardedRepairLink JSON: %w", err)
-	}
-	var body *jsonDiscardedRepairLinkTransport
-	{
-		body = &jsonDiscardedRepairLinkTransport{
-			Path:   &in.Path,
-			Target: &in.Target,
-		}
-	}
-	if err := validatejsonDiscardedRepairLinkTransport(body); err != nil {
-		return nil, fmt.Errorf("validate DiscardedRepairLink JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode DiscardedRepairLink JSON: %w", err)
-	}
-	return data, nil
-}
-
-// ValidateDiscardedRepairLinkValue checks the original Go fields against their declared constraints.
-// It returns validation errors without encoding the value as JSON.
-
-func ValidateDiscardedRepairLinkValue(in *DiscardedRepairLink) error {
-	if err := checkDiscardedRepairLinkValue(in); err != nil {
-		return fmt.Errorf("validate DiscardedRepairLink value: %w", err)
-	}
-
-	if in == nil {
-		return goa.MissingFieldError("result", "DiscardedRepairLink")
-	}
-
-	var body *jsonDiscardedRepairLinkTransport
-	{
-		body = &jsonDiscardedRepairLinkTransport{
-			Path:   &in.Path,
-			Target: &in.Target,
-		}
-	}
-	if err := validatejsonDiscardedRepairLinkTransport(body); err != nil {
-		return fmt.Errorf("validate DiscardedRepairLink value: %w", err)
-	}
-	return nil
-}
-
-// DecodeDiscardedRepairLink checks JSON field names from the Goa design and returns a service value.
-func DecodeDiscardedRepairLink(data []byte) (out *DiscardedRepairLink, err error) {
-	root, err := readStrictJSON(data)
-	if err != nil {
-		return out, fmt.Errorf("decode DiscardedRepairLink JSON: %w", err)
-	}
-	if err := validateDiscardedRepairDeletionJSONValue4("", root, ""); err != nil {
-		return out, fmt.Errorf("decode DiscardedRepairLink JSON: %w", err)
-	}
-	var body *jsonDiscardedRepairLinkTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode DiscardedRepairLink JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode DiscardedRepairLink JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode DiscardedRepairLink JSON after first value: %w", err)
-	}
-	if err := validatejsonDiscardedRepairLinkTransport(body); err != nil {
-		return out, fmt.Errorf("validate DiscardedRepairLink JSON: %w", err)
-	}
-	{
-		out = &DiscardedRepairLink{
-			Path:   *body.Path,
-			Target: *body.Target,
+			ID:            *body.ID,
+			RetentionID:   *body.RetentionID,
+			Kind:          *body.Kind,
+			Folder:        *body.Folder,
+			Branch:        *body.Branch,
+			CopyAvailable: *body.CopyAvailable,
+			ReopenBlocker: body.ReopenBlocker,
 		}
 	}
 	return out, nil
@@ -154119,25 +153624,15 @@ func decodeDetachedWorkingCopyTransportToDetachedWorkingCopy(v *jsonDetachedWork
 	return res
 }
 
-func decodeDiscardedRepairLinkTransportToDiscardedRepairLink(v *jsonDiscardedRepairLinkTransport) *DiscardedRepairLink {
-	res := &DiscardedRepairLink{
-		Path:   *v.Path,
-		Target: *v.Target,
-	}
-
-	return res
-}
-
 func decodeDiscardedRepairTransportToDiscardedRepair(v *jsonDiscardedRepairTransport) *DiscardedRepair {
 	res := &DiscardedRepair{
-		ID:                  *v.ID,
-		RetentionID:         *v.RetentionID,
-		Kind:                *v.Kind,
-		Folder:              *v.Folder,
-		Branch:              *v.Branch,
-		CopyAvailable:       *v.CopyAvailable,
-		ReopenBlocker:       v.ReopenBlocker,
-		DeletionInterrupted: *v.DeletionInterrupted,
+		ID:            *v.ID,
+		RetentionID:   *v.RetentionID,
+		Kind:          *v.Kind,
+		Folder:        *v.Folder,
+		Branch:        *v.Branch,
+		CopyAvailable: *v.CopyAvailable,
+		ReopenBlocker: v.ReopenBlocker,
 	}
 
 	return res
@@ -164692,25 +164187,15 @@ func encodeDetachedWorkingCopyToDetachedWorkingCopyTransport2(v *DetachedWorking
 	return res
 }
 
-func encodeDiscardedRepairLinkToDiscardedRepairLinkTransport(v *DiscardedRepairLink) *jsonDiscardedRepairLinkTransport {
-	res := &jsonDiscardedRepairLinkTransport{
-		Path:   &v.Path,
-		Target: &v.Target,
-	}
-
-	return res
-}
-
 func encodeDiscardedRepairToDiscardedRepairTransport(v *DiscardedRepair) *jsonDiscardedRepairTransport {
 	res := &jsonDiscardedRepairTransport{
-		ID:                  &v.ID,
-		RetentionID:         &v.RetentionID,
-		Kind:                &v.Kind,
-		Folder:              &v.Folder,
-		Branch:              &v.Branch,
-		CopyAvailable:       &v.CopyAvailable,
-		ReopenBlocker:       v.ReopenBlocker,
-		DeletionInterrupted: &v.DeletionInterrupted,
+		ID:            &v.ID,
+		RetentionID:   &v.RetentionID,
+		Kind:          &v.Kind,
+		Folder:        &v.Folder,
+		Branch:        &v.Branch,
+		CopyAvailable: &v.CopyAvailable,
+		ReopenBlocker: v.ReopenBlocker,
 	}
 
 	return res
@@ -198493,13 +197978,6 @@ func validateDiscardedRepairJSONValue(path string, value any, description string
 			); err != nil {
 				return err
 			}
-		case "deletion_interrupted":
-			if err := validateAgentPolicyJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether the owner needs to review what remains after an interrupted deletion.",
-			); err != nil {
-				return err
-			}
 		case "folder":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -198539,352 +198017,12 @@ func validateDiscardedRepairJSONValue(path string, value any, description string
 			return unknownJSONFieldError(path, key, []string{
 				"branch",
 				"copy_available",
-				"deletion_interrupted",
 				"folder",
 				"id",
 				"kind",
 				"reopen_blocker",
 				"retention_id",
 			})
-		}
-	}
-	return nil
-}
-
-// validateDiscardedRepairDeletionJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateDiscardedRepairDeletionJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "branch":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The original private branch name.",
-			); err != nil {
-				return err
-			}
-		case "branch_present":
-			if err := validateAgentPolicyJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether the original private branch remains.",
-			); err != nil {
-				return err
-			}
-		case "branch_tip":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The commit the remaining branch points to. Omitted if the branch is absent.",
-			); err != nil {
-				return err
-			}
-		case "folder":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The original or moved working copy folder.",
-			); err != nil {
-				return err
-			}
-		case "folder_present":
-			if err := validateAgentPolicyJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether the working copy folder remains.",
-			); err != nil {
-				return err
-			}
-		case "ignored":
-			if err := validateDiscardedRepairDeletionJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Paths ignored by Git.",
-			); err != nil {
-				return err
-			}
-		case "interrupted":
-			if err := validateAgentPolicyJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether the owner is reviewing the remainder of an interrupted deletion.",
-			); err != nil {
-				return err
-			}
-		case "links":
-			if err := validateDiscardedRepairDeletionJSONValue3(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Symbolic links in the copy and their target text. Highbay does not follow the targets.",
-			); err != nil {
-				return err
-			}
-		case "nested":
-			if err := validateDiscardedRepairDeletionJSONValue5(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Nested Git repositories kept inside this folder.",
-			); err != nil {
-				return err
-			}
-		case "original_folder":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The folder where the working copy was kept before any move.",
-			); err != nil {
-				return err
-			}
-		case "registration":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The Git registration that remains for this copy. Omitted if it is absent.",
-			); err != nil {
-				return err
-			}
-		case "staged":
-			if err := validateDiscardedRepairDeletionJSONValue6(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Paths with changes in the Git index.",
-			); err != nil {
-				return err
-			}
-		case "unstaged":
-			if err := validateDiscardedRepairDeletionJSONValue7(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Tracked paths with changes outside the Git index.",
-			); err != nil {
-				return err
-			}
-		case "untracked":
-			if err := validateDiscardedRepairDeletionJSONValue8(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Paths Git does not track.",
-			); err != nil {
-				return err
-			}
-		case "version":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The exact files, Git state and prior operation the owner reviewed.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"branch",
-				"branch_present",
-				"branch_tip",
-				"folder",
-				"folder_present",
-				"ignored",
-				"interrupted",
-				"links",
-				"nested",
-				"original_folder",
-				"registration",
-				"staged",
-				"unstaged",
-				"untracked",
-				"version",
-			})
-		}
-	}
-	return nil
-}
-
-// validateDiscardedRepairDeletionJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateDiscardedRepairDeletionJSONValue2(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if err := validateAcceptanceExampleJSONValue2(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateDiscardedRepairDeletionJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateDiscardedRepairDeletionJSONValue3(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateDiscardedRepairDeletionJSONValue4(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateDiscardedRepairDeletionJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateDiscardedRepairDeletionJSONValue4(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "path":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The symbolic link's path relative to the working copy.",
-			); err != nil {
-				return err
-			}
-		case "target":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The path the symbolic link points to.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"path",
-				"target",
-			})
-		}
-	}
-	return nil
-}
-
-// validateDiscardedRepairDeletionJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateDiscardedRepairDeletionJSONValue5(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if err := validateAcceptanceExampleJSONValue2(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateDiscardedRepairDeletionJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateDiscardedRepairDeletionJSONValue6(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if err := validateAcceptanceExampleJSONValue2(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateDiscardedRepairDeletionJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateDiscardedRepairDeletionJSONValue7(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if err := validateAcceptanceExampleJSONValue2(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateDiscardedRepairDeletionJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateDiscardedRepairDeletionJSONValue8(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if err := validateAcceptanceExampleJSONValue2(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
 		}
 	}
 	return nil
@@ -235557,130 +234695,6 @@ func checkDiscardedRepairDiscardedRepairValue(in *DiscardedRepair, active map[an
 		}
 	}
 	return "", nil
-}
-
-// checkDiscardedRepairDeletionValue checks text and cycles before conversion.
-func checkDiscardedRepairDeletionValue(in *DiscardedRepairDeletion) error {
-	if in == nil {
-		return fmt.Errorf("missing root value")
-	}
-	active := make(map[any]bool)
-	if suffix, err := checkDiscardedRepairDeletionDiscardedRepairDeletionValue(in, active); err != nil {
-		return fmt.Errorf("%s%s: %w", "$", suffix, err)
-	}
-	return nil
-}
-
-// checkDiscardedRepairDeletionDiscardedRepairDeletionValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
-func checkDiscardedRepairDeletionDiscardedRepairDeletionValue(in *DiscardedRepairDeletion, active map[any]bool) (string, error) {
-	if in == nil {
-		return "", nil
-	}
-	if active[in] {
-		return "", fmt.Errorf("cyclic Go value")
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
-		if !utf8.ValidString(string(in.Version)) {
-			return generatedJSONChildPath("", "version", false), fmt.Errorf("invalid UTF-8")
-		}
-		if !utf8.ValidString(string(in.Folder)) {
-			return generatedJSONChildPath("", "folder", false), fmt.Errorf("invalid UTF-8")
-		}
-		if !utf8.ValidString(string(in.OriginalFolder)) {
-			return generatedJSONChildPath("", "original_folder", false), fmt.Errorf("invalid UTF-8")
-		}
-		if !utf8.ValidString(string(in.Branch)) {
-			return generatedJSONChildPath("", "branch", false), fmt.Errorf("invalid UTF-8")
-		}
-		if in.BranchTip != nil {
-			if !utf8.ValidString(string(*in.BranchTip)) {
-				return generatedJSONChildPath("", "branch_tip", false), fmt.Errorf("invalid UTF-8")
-			}
-		}
-		if in.Registration != nil {
-			if !utf8.ValidString(string(*in.Registration)) {
-				return generatedJSONChildPath("", "registration", false), fmt.Errorf("invalid UTF-8")
-			}
-		}
-		for index1, item1 := range in.Staged {
-			_ = index1
-			_ = item1
-			if !utf8.ValidString(string(item1)) {
-				return generatedJSONChildPath(generatedJSONChildPath("", "staged", false), strconv.Itoa(index1), true), fmt.Errorf("invalid UTF-8")
-			}
-		}
-		for index1, item1 := range in.Unstaged {
-			_ = index1
-			_ = item1
-			if !utf8.ValidString(string(item1)) {
-				return generatedJSONChildPath(generatedJSONChildPath("", "unstaged", false), strconv.Itoa(index1), true), fmt.Errorf("invalid UTF-8")
-			}
-		}
-		for index1, item1 := range in.Untracked {
-			_ = index1
-			_ = item1
-			if !utf8.ValidString(string(item1)) {
-				return generatedJSONChildPath(generatedJSONChildPath("", "untracked", false), strconv.Itoa(index1), true), fmt.Errorf("invalid UTF-8")
-			}
-		}
-		for index1, item1 := range in.Ignored {
-			_ = index1
-			_ = item1
-			if !utf8.ValidString(string(item1)) {
-				return generatedJSONChildPath(generatedJSONChildPath("", "ignored", false), strconv.Itoa(index1), true), fmt.Errorf("invalid UTF-8")
-			}
-		}
-		for index1, item1 := range in.Nested {
-			_ = index1
-			_ = item1
-			if !utf8.ValidString(string(item1)) {
-				return generatedJSONChildPath(generatedJSONChildPath("", "nested", false), strconv.Itoa(index1), true), fmt.Errorf("invalid UTF-8")
-			}
-		}
-		for index1, item1 := range in.Links {
-			_ = index1
-			_ = item1
-			if suffix, err := checkDiscardedRepairDeletionDiscardedRepairLinkValue(item1, active); err != nil {
-				return generatedJSONChildPath(generatedJSONChildPath("", "links", false), strconv.Itoa(index1), true) + suffix, err
-			}
-		}
-	}
-	return "", nil
-}
-
-// checkDiscardedRepairDeletionDiscardedRepairLinkValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
-func checkDiscardedRepairDeletionDiscardedRepairLinkValue(in *DiscardedRepairLink, active map[any]bool) (string, error) {
-	if in == nil {
-		return "", nil
-	}
-	if active[in] {
-		return "", fmt.Errorf("cyclic Go value")
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
-		if !utf8.ValidString(string(in.Path)) {
-			return generatedJSONChildPath("", "path", false), fmt.Errorf("invalid UTF-8")
-		}
-		if !utf8.ValidString(string(in.Target)) {
-			return generatedJSONChildPath("", "target", false), fmt.Errorf("invalid UTF-8")
-		}
-	}
-	return "", nil
-}
-
-// checkDiscardedRepairLinkValue checks text and cycles before conversion.
-func checkDiscardedRepairLinkValue(in *DiscardedRepairLink) error {
-	if in == nil {
-		return fmt.Errorf("missing root value")
-	}
-	active := make(map[any]bool)
-	if suffix, err := checkDiscardedRepairDeletionDiscardedRepairLinkValue(in, active); err != nil {
-		return fmt.Errorf("%s%s: %w", "$", suffix, err)
-	}
-	return nil
 }
 
 // checkDraftAmbiguityAnswersValue checks text and cycles before conversion.

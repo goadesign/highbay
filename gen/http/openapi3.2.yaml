@@ -35452,189 +35452,6 @@ paths:
                                 name: unavailable
                                 temporary: false
                                 timeout: false
-    /workspace/discarded-repairs/{id}:
-        delete:
-            tags:
-                - highbay
-            summary: delete_discarded_repair highbay
-            description: Permanently delete one retained working copy and its private branch after the owner confirms the unchanged deletion preview.
-            operationId: highbay#delete_discarded_repair
-            parameters:
-                - name: id
-                  in: path
-                  description: The repair or cleanup whose deletion was reviewed.
-                  required: true
-                  schema:
-                    type: string
-                    description: The repair or cleanup whose deletion was reviewed.
-                    example: 784b8357504e7e021262324f766e7aab
-                    pattern: ^[0-9a-f]{32}$
-                  example: 784b8357504e7e021262324f766e7aab
-            requestBody:
-                description: Request body for delete_discarded_repair.
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            $ref: '#/components/schemas/DeleteDiscardedRepairRequestBody'
-                        example:
-                            retention_id: bb1ddef6f4830c7e050eb9b22aa7538e
-                            version: da45901e56cee73d9fdbc6038b704c279faea263ccb4038923328d865b0778e6
-            responses:
-                "204":
-                    description: No Content response.
-                "403":
-                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
-                    content:
-                        application/vnd.goa.error:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: forbidden
-                                temporary: false
-                                timeout: false
-                "409":
-                    description: |-
-                        conflict: The retained copy changed or another actor changed its Git registration. Review what remains before confirming again.
-
-                        preview_changed: The files or Git state changed. Highbay removed nothing and the owner must review a new preview.
-                    content:
-                        application/vnd.goa.error:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            examples:
-                                conflict:
-                                    value:
-                                        fault: false
-                                        id: 123abc
-                                        message: parameter 'p' must be an integer
-                                        name: conflict
-                                        temporary: false
-                                        timeout: false
-                                preview_changed:
-                                    value:
-                                        fault: false
-                                        id: 123abc
-                                        message: parameter 'p' must be an integer
-                                        name: preview_changed
-                                        temporary: false
-                                        timeout: false
-    /workspace/discarded-repairs/{id}/deletion:
-        get:
-            tags:
-                - highbay
-            summary: preview_discarded_repair_deletion highbay
-            description: Show what remains of one discarded repair, including saved and unsaved work and the exact private branch. Return a version for the owner's deletion confirmation.
-            operationId: highbay#preview_discarded_repair_deletion
-            parameters:
-                - name: retention_id
-                  in: query
-                  description: The exact discard shown in Work.
-                  allowEmptyValue: true
-                  required: true
-                  schema:
-                    type: string
-                    description: The exact discard shown in Work.
-                    example: 6ae8b50ae79b076914450a8f7a462d49
-                    pattern: ^[0-9a-f]{32}$
-                  example: 6ae8b50ae79b076914450a8f7a462d49
-                - name: id
-                  in: path
-                  description: The repair or cleanup in Discarded repairs.
-                  required: true
-                  schema:
-                    type: string
-                    description: The repair or cleanup in Discarded repairs.
-                    example: 8a2561760b138b4cb3847c8d67895fcb
-                    pattern: ^[0-9a-f]{32}$
-                  example: 8a2561760b138b4cb3847c8d67895fcb
-            responses:
-                "200":
-                    description: OK response.
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/DiscardedRepairDeletion'
-                            example:
-                                branch: Optio adipisci qui blanditiis illo maxime.
-                                branch_present: false
-                                branch_tip: Deserunt modi sapiente.
-                                folder: Magni ut.
-                                folder_present: true
-                                ignored:
-                                    - Soluta optio quis sit.
-                                    - Maiores officiis et.
-                                    - Non qui aliquid consectetur atque natus.
-                                interrupted: true
-                                links:
-                                    - path: Ut aut impedit et aut qui impedit.
-                                      target: Distinctio repellat debitis non.
-                                    - path: Ut aut impedit et aut qui impedit.
-                                      target: Distinctio repellat debitis non.
-                                    - path: Ut aut impedit et aut qui impedit.
-                                      target: Distinctio repellat debitis non.
-                                nested:
-                                    - Esse non reprehenderit non.
-                                    - Ea consectetur officiis neque magni sed.
-                                    - Debitis sed id consequatur sed velit quis.
-                                    - Officia dolorem porro possimus aliquam sint.
-                                original_folder: Et esse qui iste odit eaque.
-                                registration: Reiciendis nostrum.
-                                staged:
-                                    - Architecto veniam laboriosam quis aliquid.
-                                    - Assumenda voluptatem totam.
-                                    - Excepturi et qui incidunt vel rerum.
-                                unstaged:
-                                    - Consequatur dolore dolorem voluptatem expedita qui.
-                                    - Repellendus quibusdam optio iure soluta possimus explicabo.
-                                untracked:
-                                    - Illo et.
-                                    - Optio esse ipsam odio dolor inventore.
-                                    - Accusantium facilis a totam.
-                                    - Praesentium non at.
-                                version: 816914bc36f63daa5043f071175b42220efb4200c490593f52e4cf3b6ea72846
-                "403":
-                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
-                    content:
-                        application/vnd.goa.error:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: forbidden
-                                temporary: false
-                                timeout: false
-                "404":
-                    description: 'not_found: There is no retained repair with this ID.'
-                    content:
-                        application/vnd.goa.error:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: not_found
-                                temporary: false
-                                timeout: false
-                "409":
-                    description: 'conflict: Highbay could not verify or review the retained work safely.'
-                    content:
-                        application/vnd.goa.error:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: conflict
-                                temporary: false
-                                timeout: false
     /workspace/discarded-repairs/{id}/reopen:
         post:
             tags:
@@ -36288,7 +36105,6 @@ paths:
                                 discarded_repairs:
                                     - branch: Eos aut numquam.
                                       copy_available: false
-                                      deletion_interrupted: true
                                       folder: Pariatur dolor ipsa itaque et quia facilis.
                                       id: fb129a104623926379519d079cca5877
                                       kind: legacy_cleanup
@@ -36296,7 +36112,6 @@ paths:
                                       retention_id: daf41366d22f89d563a3fe053e44c625
                                     - branch: Eos aut numquam.
                                       copy_available: false
-                                      deletion_interrupted: true
                                       folder: Pariatur dolor ipsa itaque et quia facilis.
                                       id: fb129a104623926379519d079cca5877
                                       kind: legacy_cleanup
@@ -50413,26 +50228,6 @@ components:
             required:
                 - change_id
                 - request_revision
-        DeleteDiscardedRepairRequestBody:
-            type: object
-            properties:
-                retention_id:
-                    type: string
-                    description: The exact discard whose deletion was reviewed.
-                    example: bb1ddef6f4830c7e050eb9b22aa7538e
-                    pattern: ^[0-9a-f]{32}$
-                version:
-                    type: string
-                    description: The version from the owner's deletion preview.
-                    example: da45901e56cee73d9fdbc6038b704c279faea263ccb4038923328d865b0778e6
-                    pattern: ^[a-f0-9]{64}$
-            description: Request body for delete_discarded_repair.
-            example:
-                retention_id: bb1ddef6f4830c7e050eb9b22aa7538e
-                version: da45901e56cee73d9fdbc6038b704c279faea263ccb4038923328d865b0778e6
-            required:
-                - retention_id
-                - version
         DependencyCheck:
             type: object
             properties:
@@ -52236,10 +52031,6 @@ components:
                     type: boolean
                     description: Whether the saved folder and its original Git registration are still verifiable.
                     example: false
-                deletion_interrupted:
-                    type: boolean
-                    description: Whether the owner needs to review what remains after an interrupted deletion.
-                    example: true
                 folder:
                     type: string
                     description: The recorded path of the working copy.
@@ -52269,7 +52060,6 @@ components:
             example:
                 branch: Eos aut numquam.
                 copy_available: false
-                deletion_interrupted: true
                 folder: Pariatur dolor ipsa itaque et quia facilis.
                 id: fb129a104623926379519d079cca5877
                 kind: legacy_cleanup
@@ -52282,181 +52072,6 @@ components:
                 - folder
                 - branch
                 - copy_available
-                - deletion_interrupted
-        DiscardedRepairDeletion:
-            type: object
-            properties:
-                branch:
-                    type: string
-                    description: The original private branch name.
-                    example: Optio adipisci qui blanditiis illo maxime.
-                branch_present:
-                    type: boolean
-                    description: Whether the original private branch remains.
-                    example: false
-                branch_tip:
-                    type: string
-                    description: The commit the remaining branch points to. Omitted if the branch is absent.
-                    example: Deserunt modi sapiente.
-                folder:
-                    type: string
-                    description: The original or moved working copy folder.
-                    example: Magni ut.
-                folder_present:
-                    type: boolean
-                    description: Whether the working copy folder remains.
-                    example: true
-                ignored:
-                    type: array
-                    items:
-                        type: string
-                        example: Soluta optio quis sit.
-                    description: Paths ignored by Git.
-                    example:
-                        - Soluta optio quis sit.
-                        - Maiores officiis et.
-                        - Non qui aliquid consectetur atque natus.
-                interrupted:
-                    type: boolean
-                    description: Whether the owner is reviewing the remainder of an interrupted deletion.
-                    example: true
-                links:
-                    type: array
-                    items:
-                        $ref: '#/components/schemas/DiscardedRepairLink'
-                    description: Symbolic links in the copy and their target text. Highbay does not follow the targets.
-                    example:
-                        - path: Ut aut impedit et aut qui impedit.
-                          target: Distinctio repellat debitis non.
-                        - path: Ut aut impedit et aut qui impedit.
-                          target: Distinctio repellat debitis non.
-                        - path: Ut aut impedit et aut qui impedit.
-                          target: Distinctio repellat debitis non.
-                nested:
-                    type: array
-                    items:
-                        type: string
-                        example: Esse non reprehenderit non.
-                    description: Nested Git repositories kept inside this folder.
-                    example:
-                        - Esse non reprehenderit non.
-                        - Ea consectetur officiis neque magni sed.
-                        - Debitis sed id consequatur sed velit quis.
-                        - Officia dolorem porro possimus aliquam sint.
-                original_folder:
-                    type: string
-                    description: The folder where the working copy was kept before any move.
-                    example: Et esse qui iste odit eaque.
-                registration:
-                    type: string
-                    description: The Git registration that remains for this copy. Omitted if it is absent.
-                    example: Reiciendis nostrum.
-                staged:
-                    type: array
-                    items:
-                        type: string
-                        example: Architecto veniam laboriosam quis aliquid.
-                    description: Paths with changes in the Git index.
-                    example:
-                        - Architecto veniam laboriosam quis aliquid.
-                        - Assumenda voluptatem totam.
-                        - Excepturi et qui incidunt vel rerum.
-                unstaged:
-                    type: array
-                    items:
-                        type: string
-                        example: Consequatur dolore dolorem voluptatem expedita qui.
-                    description: Tracked paths with changes outside the Git index.
-                    example:
-                        - Consequatur dolore dolorem voluptatem expedita qui.
-                        - Repellendus quibusdam optio iure soluta possimus explicabo.
-                untracked:
-                    type: array
-                    items:
-                        type: string
-                        example: Illo et.
-                    description: Paths Git does not track.
-                    example:
-                        - Illo et.
-                        - Optio esse ipsam odio dolor inventore.
-                        - Accusantium facilis a totam.
-                        - Praesentium non at.
-                version:
-                    type: string
-                    description: The exact files, Git state and prior operation the owner reviewed.
-                    example: 816914bc36f63daa5043f071175b42220efb4200c490593f52e4cf3b6ea72846
-                    pattern: ^[a-f0-9]{64}$
-            description: The retained working copy and Git reference that the project owner can permanently delete after reviewing them.
-            example:
-                branch: Optio adipisci qui blanditiis illo maxime.
-                branch_present: false
-                branch_tip: Deserunt modi sapiente.
-                folder: Magni ut.
-                folder_present: true
-                ignored:
-                    - Soluta optio quis sit.
-                    - Maiores officiis et.
-                    - Non qui aliquid consectetur atque natus.
-                interrupted: true
-                links:
-                    - path: Ut aut impedit et aut qui impedit.
-                      target: Distinctio repellat debitis non.
-                    - path: Ut aut impedit et aut qui impedit.
-                      target: Distinctio repellat debitis non.
-                    - path: Ut aut impedit et aut qui impedit.
-                      target: Distinctio repellat debitis non.
-                nested:
-                    - Esse non reprehenderit non.
-                    - Ea consectetur officiis neque magni sed.
-                    - Debitis sed id consequatur sed velit quis.
-                    - Officia dolorem porro possimus aliquam sint.
-                original_folder: Et esse qui iste odit eaque.
-                registration: Reiciendis nostrum.
-                staged:
-                    - Architecto veniam laboriosam quis aliquid.
-                    - Assumenda voluptatem totam.
-                    - Excepturi et qui incidunt vel rerum.
-                unstaged:
-                    - Consequatur dolore dolorem voluptatem expedita qui.
-                    - Repellendus quibusdam optio iure soluta possimus explicabo.
-                untracked:
-                    - Illo et.
-                    - Optio esse ipsam odio dolor inventore.
-                    - Accusantium facilis a totam.
-                    - Praesentium non at.
-                version: 816914bc36f63daa5043f071175b42220efb4200c490593f52e4cf3b6ea72846
-            required:
-                - version
-                - folder
-                - original_folder
-                - folder_present
-                - branch
-                - branch_present
-                - interrupted
-                - staged
-                - unstaged
-                - untracked
-                - ignored
-                - nested
-                - links
-        DiscardedRepairLink:
-            type: object
-            properties:
-                path:
-                    type: string
-                    description: The symbolic link's path relative to the working copy.
-                    example: Ut aut impedit et aut qui impedit.
-                target:
-                    type: string
-                    description: The path the symbolic link points to.
-                    example: Distinctio repellat debitis non.
-            description: One symbolic link the owner will delete from the discarded working copy.
-            example:
-                path: Ut aut impedit et aut qui impedit.
-                target: Distinctio repellat debitis non.
-            required:
-                - path
-                - target
         DismissTeamNoticeRequestBody:
             type: object
             properties:
@@ -93022,7 +92637,6 @@ components:
                     example:
                         - branch: Eos aut numquam.
                           copy_available: false
-                          deletion_interrupted: true
                           folder: Pariatur dolor ipsa itaque et quia facilis.
                           id: fb129a104623926379519d079cca5877
                           kind: legacy_cleanup
@@ -93030,7 +92644,6 @@ components:
                           retention_id: daf41366d22f89d563a3fe053e44c625
                         - branch: Eos aut numquam.
                           copy_available: false
-                          deletion_interrupted: true
                           folder: Pariatur dolor ipsa itaque et quia facilis.
                           id: fb129a104623926379519d079cca5877
                           kind: legacy_cleanup
@@ -93488,7 +93101,6 @@ components:
                 discarded_repairs:
                     - branch: Eos aut numquam.
                       copy_available: false
-                      deletion_interrupted: true
                       folder: Pariatur dolor ipsa itaque et quia facilis.
                       id: fb129a104623926379519d079cca5877
                       kind: legacy_cleanup
@@ -93496,7 +93108,6 @@ components:
                       retention_id: daf41366d22f89d563a3fe053e44c625
                     - branch: Eos aut numquam.
                       copy_available: false
-                      deletion_interrupted: true
                       folder: Pariatur dolor ipsa itaque et quia facilis.
                       id: fb129a104623926379519d079cca5877
                       kind: legacy_cleanup

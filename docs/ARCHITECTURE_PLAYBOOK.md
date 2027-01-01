@@ -507,15 +507,6 @@ slot before and after restart. A later Skip or merge makes the old copy availabl
 for inspection only. A missing or replaced copy stops a reopened attempt before
 Highbay launches its agent.
 
-Permanent deletion uses a preview of the original directory, its contents,
-the Git index, the registered folder and the branch tip. The server compares
-it to current evidence before saving the deletion and moving the folder
-exclusively to a private path beside its original location. It then verifies
-the moved directory and both Git links, updates only the saved registration
-and checks the files and branch again. If an operation stops, Highbay may
-repair that one link at startup. The owner reviews the remaining work before
-any more files or refs are removed.
-
 `init_project` stages and checks the starter before publication and writes a
 random workspace identity token into `.git/highbay-workspace-id` (inside Git
 metadata so it never appears in the working tree) alongside the volume and
