@@ -10727,6 +10727,14 @@ test("Set aside asks one fixed question about the request it names once, and an 
     ["No confirmation received", unsure, true, ["Close"], false, "build-set-aside-close", 0]);
     await show(offered, { kind: "unconfirmed" });
     assert.deepEqual(buttons(), ["Close"], "a read that still offers the request never offers Set aside again here");
+    // A request outside the build may come from Waiting requests or from
+    // Preparing the next build, so only its destination is named.
+    const waiting = { kind: "waiting", id: "chg-refunds@2", title, holdsApproval: false, blocksOrder: true, confirm() {} };
+    await React.act(() => root.render(React.createElement(SetAsideDialog, {
+      selection: waiting, outcome: { kind: "unconfirmed" }, rows: [row(waiting)], availability: "available", home: "Work", onClose() {},
+    })));
+    assert.deepEqual([alert(), buttons()],
+      ["The change may still go through. Before trying again, check in Work whether this request is under Set aside.", ["Close"]]);
 
     // A refusal shows the server's reason here. Set aside is offered again
     // only while a read after the reply still offers it.
