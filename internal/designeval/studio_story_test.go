@@ -234,12 +234,14 @@ func TestStoryStepTools(t *testing.T) {
 		otherArea   bool
 	}{
 		{name: "ordinary step", agent: "triage", tools: []string{lookup}},
-		{name: "one approval tool", agent: "intake.triage", tools: []string{rollback}, approval: true},
+		{name: "one approval tool", agent: "triage", tools: []string{rollback}, approval: true},
 		{name: "judgment step", agent: "triage"},
 		{name: "exact ID required", agent: "triage", tools: []string{"lookup"},
 			want: `Use one of the tools agent "triage" can call (UsesTool("ops.inspect"), UsesTool("ops.lookup"), UsesTool("ops.rollback"), UsesTool("ops.undo")).`},
-		{name: "one other agent", agent: "reporter", tools: []string{rollback}, want: `Agent "intake.triage" can call it.`},
-		{name: "two other agents", agent: "reporter", tools: []string{undo}, want: `Agents "admin.operator", "intake.triage" can call it.`, otherArea: true},
+		{name: "one other agent", agent: "reporter", tools: []string{rollback},
+			want: `Use ByAgent("triage") in service "intake"`},
+		{name: "two other agents", agent: "reporter", tools: []string{undo},
+			want: `Use ByAgent("operator") in service "admin" or ByAgent("triage") in service "intake"`, otherArea: true},
 		{name: "no tool and several choices", agent: "triage", approval: true, want: `UsesTool("ops.rollback"), UsesTool("ops.undo")`},
 		{name: "no tool and no choice", agent: "reporter", approval: true, want: `agent "reporter" has no tool with Confirmation(). Add Confirmation()`},
 		{name: "no tool and one choice", agent: "operator", approval: true, want: `Declare it with UsesTool("ops.undo").`},

@@ -327,8 +327,8 @@ func (c *studioCompiler) unknownStepTool(
 	subject, name, id, currentService string, selected map[string]*genhighbay.ToolContract,
 ) string {
 	base := fmt.Sprintf("%s uses tool %q, which", subject, id)
-	agents, otherService := c.agentsWithTool(id, currentService)
-	if len(agents) == 0 {
+	choices, otherService := c.agentsWithTool(id, currentService)
+	if len(choices) == 0 {
 		base += " no agent in this design can call."
 		if len(selected) == 0 {
 			return base + fmt.Sprintf(" Agent %q has no tools. Remove UsesTool(...) from this step or give the agent a tool to use.", name)
@@ -339,20 +339,16 @@ func (c *studioCompiler) unknownStepTool(
 		}
 		return base + fmt.Sprintf(" Use one of the tools agent %q can call (%s).", name, strings.Join(choices, ", "))
 	}
-	base += fmt.Sprintf(" agent %q cannot call.", name)
-	if len(agents) == 1 {
-		base += fmt.Sprintf(" Agent %s can call it. Set ByAgent(%s) or choose a tool %q can call.", agents[0], agents[0], name)
-	} else {
-		base += fmt.Sprintf(" Agents %s can call it. Choose one with ByAgent(...) or choose a tool %q can call.", strings.Join(agents, ", "), name)
-	}
+	base += fmt.Sprintf(" agent %q cannot call. Use %s, or choose a tool %q can call.",
+		name, strings.Join(choices, " or "), name)
 	if otherService {
 		base += " If you choose an agent in another service, also use InArea(...) to assign the step to an Area owned by that service."
 	}
 	return base
 }
 
-// agentsWithTool finds other agents that can call the same exact tool ID,
-// using the ownership already resolved for each service's catalog.
+// agentsWithTool names valid ByAgent expressions for the exact tool ID and
+// states which service owns each agent.
 func (c *studioCompiler) agentsWithTool(id, currentService string) ([]string, bool) {
 	var agents []string
 	var otherService bool
@@ -363,7 +359,7 @@ func (c *studioCompiler) agentsWithTool(id, currentService string) ([]string, bo
 			if slices.ContainsFunc(service.AgentTools, func(tool *genhighbay.ToolContract) bool {
 				return tool.ID == qualifiedID
 			}) {
-				agents = append(agents, fmt.Sprintf("%q", service.ServiceKey+"."+name))
+				agents = append(agents, fmt.Sprintf("ByAgent(%q) in service %q", name, service.ServiceKey))
 				otherService = otherService || service.ServiceKey != currentService
 			}
 		}
