@@ -10277,6 +10277,7 @@ func EncodeDeleteDiscardedRepairRequest(encoder func(*http.Request) goahttp.Enco
 // DecodeDeleteDiscardedRepairResponse may return the following errors:
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "preview_changed" (type *goa.ServiceError): http.StatusConflict
 //   - error: internal error
 func DecodeDeleteDiscardedRepairResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
 	return func(resp *http.Response) (result any, decodeErr error) {
@@ -10316,19 +10317,43 @@ func DecodeDeleteDiscardedRepairResponse(decoder func(*http.Response) goahttp.De
 			}
 			return nil, NewDeleteDiscardedRepairForbidden(&body)
 		case http.StatusConflict:
-			var (
-				body DeleteDiscardedRepairConflictResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "delete_discarded_repair", err)
+			en := resp.Header.Get("goa-error")
+			switch en {
+			case "conflict":
+				var (
+					body DeleteDiscardedRepairConflictResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "delete_discarded_repair", err)
+				}
+				err = ValidateDeleteDiscardedRepairConflictResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "delete_discarded_repair", err)
+				}
+				return nil, NewDeleteDiscardedRepairConflict(&body)
+			case "preview_changed":
+				var (
+					body DeleteDiscardedRepairPreviewChangedResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "delete_discarded_repair", err)
+				}
+				err = ValidateDeleteDiscardedRepairPreviewChangedResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "delete_discarded_repair", err)
+				}
+				return nil, NewDeleteDiscardedRepairPreviewChanged(&body)
+			default:
+				body, err := io.ReadAll(resp.Body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "delete_discarded_repair", err)
+				}
+				return nil, goahttp.ErrInvalidResponse("highbay", "delete_discarded_repair", resp.StatusCode, string(body))
 			}
-			err = ValidateDeleteDiscardedRepairConflictResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "delete_discarded_repair", err)
-			}
-			return nil, NewDeleteDiscardedRepairConflict(&body)
 		default:
 			body, err := io.ReadAll(resp.Body)
 			if err != nil {
@@ -30190,6 +30215,18 @@ func unmarshalCheckedSourceResponseBodyToHighbayCheckedSource(v *CheckedSourceRe
 	res.RefusedLines = make([]int, len(v.RefusedLines))
 	for i, val := range v.RefusedLines {
 		res.RefusedLines[i] = val
+	}
+
+	return res
+}
+
+// unmarshalDiscardedRepairLinkResponseBodyToHighbayDiscardedRepairLink builds
+// a value of type *highbay.DiscardedRepairLink from a value of type
+// *DiscardedRepairLinkResponseBody.
+func unmarshalDiscardedRepairLinkResponseBodyToHighbayDiscardedRepairLink(v *DiscardedRepairLinkResponseBody) *highbay.DiscardedRepairLink {
+	res := &highbay.DiscardedRepairLink{
+		Path:   *v.Path,
+		Target: *v.Target,
 	}
 
 	return res

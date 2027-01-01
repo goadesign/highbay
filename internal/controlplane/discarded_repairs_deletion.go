@@ -48,13 +48,21 @@ func (c *ControlPlane) PreviewDiscardedRepairDeletion(
 	if err != nil {
 		return nil, err
 	}
-	return &genhighbay.DiscardedRepairDeletion{
+	preview := &genhighbay.DiscardedRepairDeletion{
 		Version: scope.version(record), Folder: scope.folder, FolderPresent: scope.copy != nil,
-		Branch: record.Checkout.Branch, BranchPresent: scope.tip != "", Interrupted: record.Deletion != nil,
+		OriginalFolder: record.Checkout.Directory,
+		Branch:         record.Checkout.Branch, BranchPresent: scope.tip != "", Interrupted: record.Deletion != nil,
 		Staged: nonNilSlice(scope.contents.staged), Unstaged: nonNilSlice(scope.contents.unstaged),
 		Untracked: nonNilSlice(scope.contents.untracked), Ignored: nonNilSlice(scope.contents.ignored),
-		Nested: nonNilSlice(scope.contents.nested),
-	}, nil
+		Nested: nonNilSlice(scope.contents.nested), Links: nonNilSlice(scope.contents.links),
+	}
+	if scope.tip != "" {
+		preview.BranchTip = &scope.tip
+	}
+	if scope.registration != nil {
+		preview.Registration = &scope.registration.Path
+	}
+	return preview, nil
 }
 
 // DeleteDiscardedRepair removes only work the owner reviewed. A failure keeps
@@ -76,7 +84,7 @@ func (c *ControlPlane) DeleteDiscardedRepair(ctx context.Context, p *genhighbay.
 		return err
 	}
 	if p.Version != scope.version(record) {
-		return genhighbay.MakeConflict(errors.New("The repair changed since you reviewed it. Review what remains before confirming again."))
+		return genhighbay.MakePreviewChanged(errors.New("The repair changed since you reviewed it. Review what remains before confirming again."))
 	}
 	if err := c.recordDiscardedDeletion(&record, scope); err != nil {
 		return err
@@ -176,16 +184,29 @@ func inspectDiscardedDeletion(ctx context.Context, record discardedRepair) (reta
 				return scope, err
 			}
 		}
-	case record.Copy != nil && !removing:
-		return scope, fmt.Errorf("the original working copy is missing from %s", scope.folder)
 	}
 	if record.Copy != nil {
-		scope.registration, err = retainedDeletionRegistration(record, scope.folder, removing)
+		scope.registration, err = retainedDeletionRegistration(record, scope.folder, removing || !present)
 		if err != nil {
 			return scope, err
 		}
 	}
 	scope.tip, err = checkout.branchTip(ctx)
+	if err != nil {
+		return scope, err
+	}
+	if !present && !removing && scope.registration != nil {
+		return scope, fmt.Errorf("Restore the original working copy to %s before deleting. Its Git registration can hold staged work", scope.folder)
+	}
+	if scope.copy == nil && scope.registration == nil && scope.tip != "" {
+		inUse, err := branchCheckedOut(ctx, checkout.Repo, checkout.Branch)
+		if err != nil {
+			return scope, err
+		}
+		if inUse {
+			return scope, fmt.Errorf("Review the working copy that uses branch %s before deleting it", checkout.Branch)
+		}
+	}
 	return scope, err
 }
 
@@ -235,9 +256,11 @@ func discardedEmptyMetadata(dir, marker string, removing bool) (bool, error) {
 // recordDiscardedDeletion saves the target and the backlink before moving.
 // Each confirmed attempt invalidates any preview made before its write.
 func (c *ControlPlane) recordDiscardedDeletion(record *discardedRepair, scope retainedDeletionScope) error {
-	if record.Deletion == nil {
-		record.Deletion = &discardedRepairDeletion{
-			Folder: filepath.Join(filepath.Dir(scope.folder), "discarded-delete-"+newOperationID()),
+	if record.Deletion == nil ||
+		(record.Deletion.Folder == record.Checkout.Directory && scope.copy != nil) {
+		record.Deletion = &discardedRepairDeletion{Folder: scope.folder}
+		if scope.copy != nil {
+			record.Deletion.Folder = filepath.Join(filepath.Dir(scope.folder), "discarded-delete-"+newOperationID())
 		}
 		if scope.registration != nil {
 			raw, err := readDiscardedGitFile(filepath.Join(scope.registration.Path, "gitdir"))
@@ -270,18 +293,26 @@ func (c *ControlPlane) finishDiscardedDeletion(
 	}
 	if (reviewed.copy == nil) != (current.copy == nil) || (reviewed.registration == nil) != (current.registration == nil) ||
 		reviewed.tip != current.tip || reviewed.contents.fingerprint != current.contents.fingerprint {
-		return genhighbay.MakeConflict(fmt.Errorf("The copy changed after you confirmed. Review what remains at %s", current.folder))
+		return genhighbay.MakePreviewChanged(fmt.Errorf("The copy changed after you confirmed. Review what remains at %s", current.folder))
 	}
 	record.Deletion.Removing = true
 	if err := c.cards.saveDiscardedRepair(record); err != nil {
 		return err
 	}
 	if current.copy != nil {
+		if current.folder == record.Checkout.Directory {
+			return genhighbay.MakeConflict(errors.New("Highbay kept the working copy because it could not verify the move."))
+		}
 		if err := removeDiscardedDirectory(*current.copy, ".git"); err != nil {
 			return genhighbay.MakeConflict(fmt.Errorf("Review the remaining files at %s: %w", current.folder, err))
 		}
 	}
 	if current.registration != nil {
+		if current.copy == nil {
+			if _, err := os.Lstat(current.folder); !errors.Is(err, fs.ErrNotExist) {
+				return genhighbay.MakePreviewChanged(fmt.Errorf("A folder appeared at %s. Highbay kept the Git registration.", current.folder))
+			}
+		}
 		if _, err := retainedDeletionRegistration(record, current.folder, true); err != nil {
 			return genhighbay.MakeConflict(err)
 		}
@@ -316,19 +347,22 @@ func (c *ControlPlane) finishDiscardedDeletion(
 	return syncDir(c.cards.dir)
 }
 
-// FirstDiscardedRepairForReset names a retained copy the owner needs to
+// DiscardedRepairsForReset counts the retained copies the owner needs to
 // review before Reset. This read never repairs Git or deletes files.
-func FirstDiscardedRepairForReset(cardsDir string) (string, error) {
+func DiscardedRepairsForReset(cardsDir string) (firstFolder string, count int, err error) {
 	records, err := readDiscardedRepairs(cardsDir)
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
 	for _, record := range records {
 		if record.Phase != reopenedDiscard {
-			return record.retainedFolder(), nil
+			count++
+			if firstFolder == "" {
+				firstFolder = record.retainedFolder()
+			}
 		}
 	}
-	return "", nil
+	return firstFolder, count, nil
 }
 
 // removeDiscardedDirectory deletes entries through the verified directory

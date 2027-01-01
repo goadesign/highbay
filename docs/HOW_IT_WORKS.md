@@ -327,8 +327,9 @@ observed repository class, module path, commit, and any readiness findings:
   You can still inspect a cleanup you later skipped or merged.
   To remove a retained copy, close the programs using its folder, choose
   **Delete copy permanently**, and review its files and branch before confirming.
-  If the files change or deletion stops partway through, review what remains
-  and confirm again. Reset directs you to **Discarded repairs** while a copy
+  If the files change, review the updated list and confirm again. When an
+  interrupted deletion stops partway through, choose **Finish deleting copy**
+  and review what remains. Reset directs you to **Discarded repairs** while a copy
   needs review.
   If a repair check stops during testing, Discover shows the package failures
   Go confirmed and keeps the saved output. Approval stays unavailable until

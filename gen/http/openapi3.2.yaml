@@ -35173,18 +35173,31 @@ paths:
                                 temporary: false
                                 timeout: false
                 "409":
-                    description: 'conflict: The retained copy changed or another actor changed its Git registration. Review what remains before confirming again.'
+                    description: |-
+                        conflict: The retained copy changed or another actor changed its Git registration. Review what remains before confirming again.
+
+                        preview_changed: The files or Git state changed. Highbay removed nothing and the owner must review a new preview.
                     content:
                         application/vnd.goa.error:
                             schema:
                                 $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: conflict
-                                temporary: false
-                                timeout: false
+                            examples:
+                                conflict:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: conflict
+                                        temporary: false
+                                        timeout: false
+                                preview_changed:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: preview_changed
+                                        temporary: false
+                                        timeout: false
     /workspace/discarded-repairs/{id}/deletion:
         get:
             tags:
@@ -35224,6 +35237,7 @@ paths:
                             example:
                                 branch: Optio adipisci qui blanditiis illo maxime.
                                 branch_present: false
+                                branch_tip: Deserunt modi sapiente.
                                 folder: Magni ut.
                                 folder_present: true
                                 ignored:
@@ -35231,11 +35245,20 @@ paths:
                                     - Maiores officiis et.
                                     - Non qui aliquid consectetur atque natus.
                                 interrupted: true
+                                links:
+                                    - path: Ut aut impedit et aut qui impedit.
+                                      target: Distinctio repellat debitis non.
+                                    - path: Ut aut impedit et aut qui impedit.
+                                      target: Distinctio repellat debitis non.
+                                    - path: Ut aut impedit et aut qui impedit.
+                                      target: Distinctio repellat debitis non.
                                 nested:
                                     - Esse non reprehenderit non.
                                     - Ea consectetur officiis neque magni sed.
                                     - Debitis sed id consequatur sed velit quis.
                                     - Officia dolorem porro possimus aliquam sint.
+                                original_folder: Et esse qui iste odit eaque.
+                                registration: Reiciendis nostrum.
                                 staged:
                                     - Architecto veniam laboriosam quis aliquid.
                                     - Assumenda voluptatem totam.
@@ -51604,6 +51627,10 @@ components:
                     type: boolean
                     description: Whether the original private branch remains.
                     example: false
+                branch_tip:
+                    type: string
+                    description: The commit the remaining branch points to. Omitted if the branch is absent.
+                    example: Deserunt modi sapiente.
                 folder:
                     type: string
                     description: The original or moved working copy folder.
@@ -51626,6 +51653,18 @@ components:
                     type: boolean
                     description: Whether the owner is reviewing the remainder of an interrupted deletion.
                     example: true
+                links:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/DiscardedRepairLink'
+                    description: Symbolic links in the copy and their target text. Highbay does not follow the targets.
+                    example:
+                        - path: Ut aut impedit et aut qui impedit.
+                          target: Distinctio repellat debitis non.
+                        - path: Ut aut impedit et aut qui impedit.
+                          target: Distinctio repellat debitis non.
+                        - path: Ut aut impedit et aut qui impedit.
+                          target: Distinctio repellat debitis non.
                 nested:
                     type: array
                     items:
@@ -51637,6 +51676,14 @@ components:
                         - Ea consectetur officiis neque magni sed.
                         - Debitis sed id consequatur sed velit quis.
                         - Officia dolorem porro possimus aliquam sint.
+                original_folder:
+                    type: string
+                    description: The folder where the working copy was kept before any move.
+                    example: Et esse qui iste odit eaque.
+                registration:
+                    type: string
+                    description: The Git registration that remains for this copy. Omitted if it is absent.
+                    example: Reiciendis nostrum.
                 staged:
                     type: array
                     items:
@@ -51676,6 +51723,7 @@ components:
             example:
                 branch: Optio adipisci qui blanditiis illo maxime.
                 branch_present: false
+                branch_tip: Deserunt modi sapiente.
                 folder: Magni ut.
                 folder_present: true
                 ignored:
@@ -51683,11 +51731,20 @@ components:
                     - Maiores officiis et.
                     - Non qui aliquid consectetur atque natus.
                 interrupted: true
+                links:
+                    - path: Ut aut impedit et aut qui impedit.
+                      target: Distinctio repellat debitis non.
+                    - path: Ut aut impedit et aut qui impedit.
+                      target: Distinctio repellat debitis non.
+                    - path: Ut aut impedit et aut qui impedit.
+                      target: Distinctio repellat debitis non.
                 nested:
                     - Esse non reprehenderit non.
                     - Ea consectetur officiis neque magni sed.
                     - Debitis sed id consequatur sed velit quis.
                     - Officia dolorem porro possimus aliquam sint.
+                original_folder: Et esse qui iste odit eaque.
+                registration: Reiciendis nostrum.
                 staged:
                     - Architecto veniam laboriosam quis aliquid.
                     - Assumenda voluptatem totam.
@@ -51704,6 +51761,7 @@ components:
             required:
                 - version
                 - folder
+                - original_folder
                 - folder_present
                 - branch
                 - branch_present
@@ -51713,6 +51771,25 @@ components:
                 - untracked
                 - ignored
                 - nested
+                - links
+        DiscardedRepairLink:
+            type: object
+            properties:
+                path:
+                    type: string
+                    description: The symbolic link's path relative to the working copy.
+                    example: Ut aut impedit et aut qui impedit.
+                target:
+                    type: string
+                    description: The path the symbolic link points to.
+                    example: Distinctio repellat debitis non.
+            description: One symbolic link the owner will delete from the discarded working copy.
+            example:
+                path: Ut aut impedit et aut qui impedit.
+                target: Distinctio repellat debitis non.
+            required:
+                - path
+                - target
         DismissTeamNoticeRequestBody:
             type: object
             properties:

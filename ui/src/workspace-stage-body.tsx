@@ -305,9 +305,11 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           {build}
         </>}
         setAside={setAside}
-        discardedRepairs={workspace.discarded_repairs.length === 0 ? null : <DiscardedRepairs copies={workspace.discarded_repairs}
-          disabled={disabled} pending={adoption.state.discarded.pending} error={adoption.state.discarded.error}
+        discardedRepairs={<DiscardedRepairs copies={workspace.discarded_repairs}
+          disabled={disabled} reopenState={() => adoption.state.discarded}
           availability={actionAvailability} request={request} onRefresh={onRefresh}
+          onHeading={(node) => adoption.focusRepairTarget(node, "list")}
+          onCheckAgain={(copy) => void adoption.checkReopenedRepair(copy)}
           onReopen={(copy) => void adoption.reopenDiscardedRepair(copy)} />}
         mergeChecks={mergeChecks}
         mergeCheckNotice={buildPress?.operation === "run_checks_again" ? pressNoticeText(buildPress, agreementRow) : undefined}

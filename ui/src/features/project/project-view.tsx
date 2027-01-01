@@ -4,7 +4,7 @@ import { Button, Icon, StageLead, WorkspaceLink, WorkspaceStage, WorkspaceWriteB
 import { deliveryRowLabel } from "../../domain/adoption";
 import { architectRefreshRecovery, drawingReviewStep, pendingDrawingReviewTitles } from "../../domain/drawing-review";
 import { changeRevisionKey, type WorkspaceAddress } from "../../domain/journey";
-import { baselineRepairUnderway, discardedRepairNotice } from "../../domain/test-repair";
+import { baselineRepairUnderway } from "../../domain/test-repair";
 import type { StudioSnapshot, WorkspaceChange, WorkspaceOverview, WorkspaceProposal } from "../../types";
 import type { WorkspaceActionAvailability } from "../../workspace-route";
 
@@ -161,7 +161,6 @@ export function ProjectHome({
     if (workspace.initializing_phase === undefined) restoreWorkReadingPlace();
   });
   const repair = baselineRepairUnderway(workspace.test_repair, workspace.adoption);
-  const discardedNotice = discardedRepairNotice(workspace.test_repair);
   const drawingReviewTitles = pendingDrawingReviewTitles(workspace.designing);
   const architectRecovery = architectRefreshRecovery(workspace.team.roles, workspace.activity)?.kind;
   const request = composer === null ? null : <section className="project-composer-card">{composer}</section>;
@@ -169,7 +168,6 @@ export function ProjectHome({
     <WorkspaceStage layout="project" view="project">
       {repair === undefined ? <>
         {adoptionFirst ? adoptionPanel : null}
-        {discardedNotice === undefined ? null : <p className="repair-copy repair-discard-notice">{discardedNotice}</p>}
         {request}
         {adoptionFirst ? null : adoptionPanel}
       </> : (

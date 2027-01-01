@@ -2573,12 +2573,18 @@ type PreviewDiscardedRepairDeletionResponseBody struct {
 	Version string `form:"version" json:"version" xml:"version"`
 	// The original or moved working copy folder.
 	Folder string `form:"folder" json:"folder" xml:"folder"`
+	// The folder where the working copy was kept before any move.
+	OriginalFolder string `form:"original_folder" json:"original_folder" xml:"original_folder"`
 	// Whether the working copy folder remains.
 	FolderPresent bool `form:"folder_present" json:"folder_present" xml:"folder_present"`
 	// The original private branch name.
 	Branch string `form:"branch" json:"branch" xml:"branch"`
 	// Whether the original private branch remains.
 	BranchPresent bool `form:"branch_present" json:"branch_present" xml:"branch_present"`
+	// The commit the remaining branch points to. Omitted if the branch is absent.
+	BranchTip *string `form:"branch_tip,omitempty" json:"branch_tip,omitempty" xml:"branch_tip,omitempty"`
+	// The Git registration that remains for this copy. Omitted if it is absent.
+	Registration *string `form:"registration,omitempty" json:"registration,omitempty" xml:"registration,omitempty"`
 	// Whether the owner is reviewing the remainder of an interrupted deletion.
 	Interrupted bool `form:"interrupted" json:"interrupted" xml:"interrupted"`
 	// Paths with changes in the Git index.
@@ -2591,6 +2597,9 @@ type PreviewDiscardedRepairDeletionResponseBody struct {
 	Ignored []string `form:"ignored" json:"ignored" xml:"ignored"`
 	// Nested Git repositories kept inside this folder.
 	Nested []string `form:"nested" json:"nested" xml:"nested"`
+	// Symbolic links in the copy and their target text. Highbay does not follow
+	// the targets.
+	Links []*DiscardedRepairLinkResponseBody `form:"links" json:"links" xml:"links"`
 }
 
 // GetWorkspaceResponseBody is the type of the "highbay" service
@@ -10209,6 +10218,25 @@ type DeleteDiscardedRepairForbiddenResponseBody struct {
 // service "delete_discarded_repair" endpoint HTTP response body for the
 // "conflict" error.
 type DeleteDiscardedRepairConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// DeleteDiscardedRepairPreviewChangedResponseBody is the type of the "highbay"
+// service "delete_discarded_repair" endpoint HTTP response body for the
+// "preview_changed" error.
+type DeleteDiscardedRepairPreviewChangedResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -20126,6 +20154,15 @@ type CheckedSourceResponseBody struct {
 	// directives in the file do not change them. Empty when every finding refuses
 	// the whole file.
 	RefusedLines []int `form:"refused_lines" json:"refused_lines" xml:"refused_lines"`
+}
+
+// DiscardedRepairLinkResponseBody is used to define fields on response body
+// types.
+type DiscardedRepairLinkResponseBody struct {
+	// The symbolic link's path relative to the working copy.
+	Path string `form:"path" json:"path" xml:"path"`
+	// The path the symbolic link points to.
+	Target string `form:"target" json:"target" xml:"target"`
 }
 
 // TeamSnapshotResponseBody is used to define fields on response body types.
@@ -51120,12 +51157,15 @@ func NewGetServiceImportFileResponseBody(res *highbay.ServiceImportFile) *GetSer
 // "highbay" service.
 func NewPreviewDiscardedRepairDeletionResponseBody(res *highbay.DiscardedRepairDeletion) *PreviewDiscardedRepairDeletionResponseBody {
 	body := &PreviewDiscardedRepairDeletionResponseBody{
-		Version:       res.Version,
-		Folder:        res.Folder,
-		FolderPresent: res.FolderPresent,
-		Branch:        res.Branch,
-		BranchPresent: res.BranchPresent,
-		Interrupted:   res.Interrupted,
+		Version:        res.Version,
+		Folder:         res.Folder,
+		OriginalFolder: res.OriginalFolder,
+		FolderPresent:  res.FolderPresent,
+		Branch:         res.Branch,
+		BranchPresent:  res.BranchPresent,
+		BranchTip:      res.BranchTip,
+		Registration:   res.Registration,
+		Interrupted:    res.Interrupted,
 	}
 	if res.Staged != nil {
 		body.Staged = make([]string, len(res.Staged))
@@ -51166,6 +51206,18 @@ func NewPreviewDiscardedRepairDeletionResponseBody(res *highbay.DiscardedRepairD
 		}
 	} else {
 		body.Nested = []string{}
+	}
+	if res.Links != nil {
+		body.Links = make([]*DiscardedRepairLinkResponseBody, len(res.Links))
+		for i, val := range res.Links {
+			if val == nil {
+				body.Links[i] = nil
+				continue
+			}
+			body.Links[i] = marshalHighbayDiscardedRepairLinkToDiscardedRepairLinkResponseBody(val)
+		}
+	} else {
+		body.Links = []*DiscardedRepairLinkResponseBody{}
 	}
 	return body
 }
@@ -60337,6 +60389,21 @@ func NewDeleteDiscardedRepairForbiddenResponseBody(res *goa.ServiceError) *Delet
 // service.
 func NewDeleteDiscardedRepairConflictResponseBody(res *goa.ServiceError) *DeleteDiscardedRepairConflictResponseBody {
 	body := &DeleteDiscardedRepairConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewDeleteDiscardedRepairPreviewChangedResponseBody builds the HTTP response
+// body from the result of the "delete_discarded_repair" endpoint of the
+// "highbay" service.
+func NewDeleteDiscardedRepairPreviewChangedResponseBody(res *goa.ServiceError) *DeleteDiscardedRepairPreviewChangedResponseBody {
+	body := &DeleteDiscardedRepairPreviewChangedResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,

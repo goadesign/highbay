@@ -669,15 +669,24 @@ export interface DiscardedRepair {
 export interface DiscardedRepairDeletion {
   branch: string;
   branch_present: boolean;
+  branch_tip?: string;
   folder: string;
   folder_present: boolean;
   ignored: string[];
   interrupted: boolean;
+  links: DiscardedRepairLink[];
   nested: string[];
+  original_folder: string;
+  registration?: string;
   staged: string[];
   unstaged: string[];
   untracked: string[];
   version: string;
+}
+
+export interface DiscardedRepairLink {
+  path: string;
+  target: string;
 }
 
 export interface DraftAmbiguityAnswers {
@@ -9702,6 +9711,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "required": [
       "version",
       "folder",
+      "original_folder",
       "folder_present",
       "branch",
       "branch_present",
@@ -9710,7 +9720,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "unstaged",
       "untracked",
       "ignored",
-      "nested"
+      "nested",
+      "links"
     ],
     "properties": {
       "branch": {
@@ -9718,6 +9729,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "branch_present": {
         "type": "boolean"
+      },
+      "branch_tip": {
+        "type": "string"
       },
       "folder": {
         "type": "string"
@@ -9734,11 +9748,23 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "interrupted": {
         "type": "boolean"
       },
+      "links": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/DiscardedRepairLink"
+        }
+      },
       "nested": {
         "type": "array",
         "items": {
           "type": "string"
         }
+      },
+      "original_folder": {
+        "type": "string"
+      },
+      "registration": {
+        "type": "string"
       },
       "staged": {
         "type": "array",
@@ -9759,6 +9785,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         }
       },
       "version": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "DiscardedRepairLink": {
+    "type": "object",
+    "required": [
+      "path",
+      "target"
+    ],
+    "properties": {
+      "path": {
+        "type": "string"
+      },
+      "target": {
         "type": "string"
       }
     },

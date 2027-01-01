@@ -93,9 +93,9 @@ func (record discardedRepair) validate(id string) error {
 	}
 	if deletion := record.Deletion; deletion != nil {
 		if record.Phase != keptDiscard || !opIDPattern.MatchString(deletion.Approval) ||
-			filepath.Dir(deletion.Folder) != filepath.Dir(record.Checkout.Directory) ||
-			!strings.HasPrefix(filepath.Base(deletion.Folder), "discarded-delete-") ||
-			!opIDPattern.MatchString(strings.TrimPrefix(filepath.Base(deletion.Folder), "discarded-delete-")) {
+			(deletion.Folder != record.Checkout.Directory && (filepath.Dir(deletion.Folder) != filepath.Dir(record.Checkout.Directory) ||
+				!strings.HasPrefix(filepath.Base(deletion.Folder), "discarded-delete-") ||
+				!opIDPattern.MatchString(strings.TrimPrefix(filepath.Base(deletion.Folder), "discarded-delete-")))) {
 			return errors.New("discarded work has an invalid deletion record")
 		}
 	}

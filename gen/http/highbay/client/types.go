@@ -2573,12 +2573,18 @@ type PreviewDiscardedRepairDeletionResponseBody struct {
 	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 	// The original or moved working copy folder.
 	Folder *string `form:"folder,omitempty" json:"folder,omitempty" xml:"folder,omitempty"`
+	// The folder where the working copy was kept before any move.
+	OriginalFolder *string `form:"original_folder,omitempty" json:"original_folder,omitempty" xml:"original_folder,omitempty"`
 	// Whether the working copy folder remains.
 	FolderPresent *bool `form:"folder_present,omitempty" json:"folder_present,omitempty" xml:"folder_present,omitempty"`
 	// The original private branch name.
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
 	// Whether the original private branch remains.
 	BranchPresent *bool `form:"branch_present,omitempty" json:"branch_present,omitempty" xml:"branch_present,omitempty"`
+	// The commit the remaining branch points to. Omitted if the branch is absent.
+	BranchTip *string `form:"branch_tip,omitempty" json:"branch_tip,omitempty" xml:"branch_tip,omitempty"`
+	// The Git registration that remains for this copy. Omitted if it is absent.
+	Registration *string `form:"registration,omitempty" json:"registration,omitempty" xml:"registration,omitempty"`
 	// Whether the owner is reviewing the remainder of an interrupted deletion.
 	Interrupted *bool `form:"interrupted,omitempty" json:"interrupted,omitempty" xml:"interrupted,omitempty"`
 	// Paths with changes in the Git index.
@@ -2591,6 +2597,9 @@ type PreviewDiscardedRepairDeletionResponseBody struct {
 	Ignored []string `form:"ignored,omitempty" json:"ignored,omitempty" xml:"ignored,omitempty"`
 	// Nested Git repositories kept inside this folder.
 	Nested []string `form:"nested,omitempty" json:"nested,omitempty" xml:"nested,omitempty"`
+	// Symbolic links in the copy and their target text. Highbay does not follow
+	// the targets.
+	Links []*DiscardedRepairLinkResponseBody `form:"links,omitempty" json:"links,omitempty" xml:"links,omitempty"`
 }
 
 // GetWorkspaceResponseBody is the type of the "highbay" service
@@ -10209,6 +10218,25 @@ type DeleteDiscardedRepairForbiddenResponseBody struct {
 // service "delete_discarded_repair" endpoint HTTP response body for the
 // "conflict" error.
 type DeleteDiscardedRepairConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// DeleteDiscardedRepairPreviewChangedResponseBody is the type of the "highbay"
+// service "delete_discarded_repair" endpoint HTTP response body for the
+// "preview_changed" error.
+type DeleteDiscardedRepairPreviewChangedResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -20126,6 +20154,15 @@ type CheckedSourceResponseBody struct {
 	// directives in the file do not change them. Empty when every finding refuses
 	// the whole file.
 	RefusedLines []int `form:"refused_lines,omitempty" json:"refused_lines,omitempty" xml:"refused_lines,omitempty"`
+}
+
+// DiscardedRepairLinkResponseBody is used to define fields on response body
+// types.
+type DiscardedRepairLinkResponseBody struct {
+	// The symbolic link's path relative to the working copy.
+	Path *string `form:"path,omitempty" json:"path,omitempty" xml:"path,omitempty"`
+	// The path the symbolic link points to.
+	Target *string `form:"target,omitempty" json:"target,omitempty" xml:"target,omitempty"`
 }
 
 // TeamSnapshotResponseBody is used to define fields on response body types.
@@ -56453,12 +56490,15 @@ func NewReopenDiscardedRepairConflict(body *ReopenDiscardedRepairConflictRespons
 // HTTP "OK" response.
 func NewPreviewDiscardedRepairDeletionDiscardedRepairDeletionOK(body *PreviewDiscardedRepairDeletionResponseBody) *highbay.DiscardedRepairDeletion {
 	v := &highbay.DiscardedRepairDeletion{
-		Version:       *body.Version,
-		Folder:        *body.Folder,
-		FolderPresent: *body.FolderPresent,
-		Branch:        *body.Branch,
-		BranchPresent: *body.BranchPresent,
-		Interrupted:   *body.Interrupted,
+		Version:        *body.Version,
+		Folder:         *body.Folder,
+		OriginalFolder: *body.OriginalFolder,
+		FolderPresent:  *body.FolderPresent,
+		Branch:         *body.Branch,
+		BranchPresent:  *body.BranchPresent,
+		BranchTip:      body.BranchTip,
+		Registration:   body.Registration,
+		Interrupted:    *body.Interrupted,
 	}
 	v.Staged = make([]string, len(body.Staged))
 	for i, val := range body.Staged {
@@ -56479,6 +56519,14 @@ func NewPreviewDiscardedRepairDeletionDiscardedRepairDeletionOK(body *PreviewDis
 	v.Nested = make([]string, len(body.Nested))
 	for i, val := range body.Nested {
 		v.Nested[i] = val
+	}
+	v.Links = make([]*highbay.DiscardedRepairLink, len(body.Links))
+	for i, val := range body.Links {
+		if val == nil {
+			v.Links[i] = nil
+			continue
+		}
+		v.Links[i] = unmarshalDiscardedRepairLinkResponseBodyToHighbayDiscardedRepairLink(val)
 	}
 
 	return v
@@ -56547,6 +56595,21 @@ func NewDeleteDiscardedRepairForbidden(body *DeleteDiscardedRepairForbiddenRespo
 // NewDeleteDiscardedRepairConflict builds a highbay service
 // delete_discarded_repair endpoint conflict error.
 func NewDeleteDiscardedRepairConflict(body *DeleteDiscardedRepairConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewDeleteDiscardedRepairPreviewChanged builds a highbay service
+// delete_discarded_repair endpoint preview_changed error.
+func NewDeleteDiscardedRepairPreviewChanged(body *DeleteDiscardedRepairPreviewChangedResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -70389,6 +70452,9 @@ func ValidatePreviewDiscardedRepairDeletionResponseBody(body *PreviewDiscardedRe
 	if body.Folder == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
 	}
+	if body.OriginalFolder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("original_folder", "body"))
+	}
 	if body.FolderPresent == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("folder_present", "body"))
 	}
@@ -70416,8 +70482,18 @@ func ValidatePreviewDiscardedRepairDeletionResponseBody(body *PreviewDiscardedRe
 	if body.Nested == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("nested", "body"))
 	}
+	if body.Links == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("links", "body"))
+	}
 	if body.Version != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.version", *body.Version, "^[a-f0-9]{64}$"))
+	}
+	for _, e := range body.Links {
+		if e != nil {
+			if err2 := validateDiscardedRepairLinkResponseBody(e, "body.links[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return
 }
@@ -83257,6 +83333,30 @@ func ValidateDeleteDiscardedRepairForbiddenResponseBody(body *DeleteDiscardedRep
 // ValidateDeleteDiscardedRepairConflictResponseBody runs the validations
 // defined on DeleteDiscardedRepairConflictResponseBody
 func ValidateDeleteDiscardedRepairConflictResponseBody(body *DeleteDiscardedRepairConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateDeleteDiscardedRepairPreviewChangedResponseBody runs the validations
+// defined on DeleteDiscardedRepairPreviewChangedResponseBody
+func ValidateDeleteDiscardedRepairPreviewChangedResponseBody(body *DeleteDiscardedRepairPreviewChangedResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -101334,6 +101434,30 @@ func validateCheckedSourceResponseBody(body *CheckedSourceResponseBody, path str
 		if e < 1 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".refused_lines[*]", e, 1, true))
 		}
+	}
+	return
+}
+
+// ValidateDiscardedRepairLinkResponseBody runs the validations defined on
+// DiscardedRepairLink
+func ValidateDiscardedRepairLinkResponseBody(body *DiscardedRepairLinkResponseBody) (err error) {
+	if body.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if body.Target == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target", "body"))
+	}
+	return
+}
+
+// validateDiscardedRepairLinkResponseBody checks DiscardedRepairLink and
+// reports errors using the path supplied by its caller
+func validateDiscardedRepairLinkResponseBody(body *DiscardedRepairLinkResponseBody, path string) (err error) {
+	if body.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", path))
+	}
+	if body.Target == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target", path))
 	}
 	return
 }

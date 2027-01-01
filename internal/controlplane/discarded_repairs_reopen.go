@@ -145,7 +145,7 @@ func (c *ControlPlane) reopenEligibility(
 		return start, true, genhighbay.MakeConflict(errors.New("Wait for the current repository operation to finish before reopening this copy."))
 	}
 	if record.Superseded {
-		return start, true, genhighbay.MakeConflict(errors.New("A later repair merged. You can still inspect this copy."))
+		return start, true, genhighbay.MakeConflict(errors.New("A later repair merged. Its folder and branch remain on disk."))
 	}
 	var target adoptionTarget
 	if record.Repair != nil {
@@ -155,34 +155,34 @@ func (c *ControlPlane) reopenEligibility(
 		}
 		if found && current.State == "merged" &&
 			current.Repo == record.Repair.Repo && current.TargetRef == record.Repair.TargetRef {
-			return start, true, genhighbay.MakeConflict(errors.New("A later repair merged. You can still inspect this copy."))
+			return start, true, genhighbay.MakeConflict(errors.New("A later repair merged. Its folder and branch remain on disk."))
 		}
 		if found && current.State != "discarded" && current.State != "merged" {
 			return start, true, genhighbay.MakeConflict(errors.New("Finish or discard the active repair before reopening this copy."))
 		}
 		if record.Repair.State == "discarding" {
-			return start, true, genhighbay.MakeConflict(errors.New("Highbay did not record the original repair phase. You can still inspect this copy."))
+			return start, true, genhighbay.MakeConflict(errors.New("Highbay did not record the original repair phase. Its folder and branch remain on disk."))
 		}
 		target = record.Repair.Target
 	} else {
 		var err error
 		start, err = c.loadMigrationAuthorization(record.MigrationID)
 		if expectedRequestRefusal(err) {
-			return start, true, genhighbay.MakeConflict(errors.New("The migration’s cleanup is no longer available. You can still inspect this copy."))
+			return start, true, genhighbay.MakeConflict(errors.New("The migration’s cleanup is no longer available. Its folder and branch remain on disk."))
 		}
 		if err != nil {
 			return start, true, err
 		}
 		if cleanup := start.binding.Cleanup; cleanup != nil {
 			if cleanup.settled() {
-				return start, true, genhighbay.MakeConflict(errors.New("The cleanup was skipped or merged. You can still inspect this copy."))
+				return start, true, genhighbay.MakeConflict(errors.New("The cleanup was skipped or merged. Its folder and branch remain on disk."))
 			}
 			if cleanup.State != "discarded" {
 				return start, true, genhighbay.MakeConflict(errors.New("Finish or discard the active cleanup before reopening this copy."))
 			}
 		}
 		if record.Cleanup.State == "discarding" || (start.standalone != nil && start.standalone.Stopped) {
-			return start, true, genhighbay.MakeConflict(errors.New("The original cleanup can no longer be reopened. You can still inspect this copy."))
+			return start, true, genhighbay.MakeConflict(errors.New("The original cleanup can no longer be reopened. Its folder and branch remain on disk."))
 		}
 		target = start.binding.Target
 	}

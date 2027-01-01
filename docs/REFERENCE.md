@@ -2165,7 +2165,8 @@ discard, or available slot changed. Read `get_workspace` for the saved result.
 
 `GET /workspace/discarded-repairs/{id}/deletion?retention_id=...`, the browser
 user. Read the folder and branch that remain, with staged, unstaged, untracked,
-ignored, and nested Git work listed. Returns `DiscardedRepairDeletion`
+ignored, and nested Git work listed. The preview includes symbolic link targets
+and any remaining Git registration. Returns `DiscardedRepairDeletion`
 (`200 OK`) with the reviewed version. If the copy changed or Highbay cannot
 verify its Git information, the read returns `conflict` (`409`). An unknown
 attempt returns `not_found` (`404`).
@@ -2175,8 +2176,9 @@ attempt returns `not_found` (`404`).
 `DELETE /workspace/discarded-repairs/{id}`, the browser user. Send
 `retention_id` and `version` from the reviewed copy and its deletion preview.
 Highbay verifies the evidence, moves the copy aside for a second check, and
-removes the reviewed files and branch. A changed copy or stopped deletion
-returns `conflict` (`409`). Read a new preview and confirm again. Success
+removes the reviewed files and branch. A changed preview returns
+`preview_changed` (`409`) before any removal. A stopped deletion returns
+`conflict` (`409`) and keeps the record so the owner can review what remains. Success
 returns `204 No Content`. Inspect the updated list through
 [`get_workspace`](#get_workspace).
 

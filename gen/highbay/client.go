@@ -1492,6 +1492,7 @@ func (c *Client) PreviewDiscardedRepairDeletion(ctx context.Context, p *PreviewD
 // DeleteDiscardedRepair may return the following errors:
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - "conflict" (type *goa.ServiceError): The retained copy changed or another actor changed its Git registration. Review what remains before confirming again.
+//   - "preview_changed" (type *goa.ServiceError): The files or Git state changed. Highbay removed nothing and the owner must review a new preview.
 //   - error: internal error
 func (c *Client) DeleteDiscardedRepair(ctx context.Context, p *DeleteDiscardedRepairPayload) (err error) {
 	_, err = c.DeleteDiscardedRepairEndpoint(ctx, p)

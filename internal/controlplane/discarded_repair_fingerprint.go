@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"golang.org/x/sys/unix"
 )
 
@@ -27,6 +28,7 @@ type retainedCopyContents struct {
 	untracked   []string
 	ignored     []string
 	nested      []string
+	links       []*genhighbay.DiscardedRepairLink
 }
 
 // inspectRetainedCopy inventories one verified worktree. Its caller compares
@@ -59,7 +61,7 @@ func inspectRetainedCopy(ctx context.Context, folder string) (retainedCopyConten
 			}
 			contents.nested = append(contents.nested, path.Dir(name))
 		}
-		if err := fingerprintRetainedFile(root, digest, name, entry); err != nil {
+		if err := fingerprintRetainedFile(root, digest, name, entry, &contents); err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
 		return nil
@@ -106,7 +108,9 @@ func inspectRetainedCopy(ctx context.Context, folder string) (retainedCopyConten
 
 // fingerprintRetainedFile records link text without following it and refuses
 // special files. Regular-file reads stay inside the checked-out folder.
-func fingerprintRetainedFile(root *os.Root, digest hash.Hash, name string, entry fs.DirEntry) error {
+func fingerprintRetainedFile(
+	root *os.Root, digest hash.Hash, name string, entry fs.DirEntry, contents *retainedCopyContents,
+) error {
 	info, err := entry.Info()
 	if err != nil {
 		return err
@@ -121,6 +125,7 @@ func fingerprintRetainedFile(root *os.Root, digest hash.Hash, name string, entry
 			return err
 		}
 		fmt.Fprintf(digest, "%q\n", target)
+		contents.links = append(contents.links, &genhighbay.DiscardedRepairLink{Path: name, Target: target})
 		return nil
 	case info.Mode().IsRegular():
 		file, err := root.OpenFile(name, os.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)

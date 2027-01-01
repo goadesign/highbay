@@ -39,9 +39,10 @@ func TestDiscardedRepairDeletionRequiresUnchangedPreview(t *testing.T) {
 	kept := view.DiscardedRepairs[0]
 	inspect := &genhighbay.PreviewDiscardedRepairDeletionPayload{ID: kept.ID, RetentionID: kept.RetentionID}
 
-	hold, err := FirstDiscardedRepairForReset(cp.cards.dir)
+	hold, count, err := DiscardedRepairsForReset(cp.cards.dir)
 	require.NoError(t, err)
 	assert.Equal(t, kept.Folder, hold)
+	assert.Equal(t, 1, count)
 	preview, err := cp.PreviewDiscardedRepairDeletion(owner, inspect)
 	require.NoError(t, err)
 	assert.True(t, preview.FolderPresent)
@@ -51,9 +52,10 @@ func TestDiscardedRepairDeletionRequiresUnchangedPreview(t *testing.T) {
 	assert.Equal(t, []string{"local.log"}, preview.Ignored)
 	assert.Contains(t, preview.Untracked, "notes.txt")
 	assert.Equal(t, []string{"nested"}, preview.Nested)
+	assert.Equal(t, []*genhighbay.DiscardedRepairLink{{Path: "outside-link", Target: outside}}, preview.Links)
 	request := &genhighbay.DeleteDiscardedRepairPayload{ID: kept.ID, RetentionID: kept.RetentionID, Version: preview.Version}
 	require.NoError(t, os.WriteFile(filepath.Join(kept.Folder, "local.log"), []byte("new data"), 0o600))
-	assertServiceError(t, cp.DeleteDiscardedRepair(owner, request), "conflict")
+	assertServiceError(t, cp.DeleteDiscardedRepair(owner, request), "preview_changed")
 	assert.DirExists(t, kept.Folder)
 	assert.FileExists(t, outside)
 
@@ -67,9 +69,10 @@ func TestDiscardedRepairDeletionRequiresUnchangedPreview(t *testing.T) {
 	assert.FileExists(t, outside)
 	assert.Empty(t, adoptionTestGit(t, repair.Repo, "branch", "--list", checkout.Branch))
 	assert.Equal(t, string(repair.Target.Commit), adoptionTestGit(t, repair.Repo, "rev-parse", "HEAD"))
-	hold, err = FirstDiscardedRepairForReset(cp.cards.dir)
+	hold, count, err = DiscardedRepairsForReset(cp.cards.dir)
 	require.NoError(t, err)
 	assert.Empty(t, hold)
+	assert.Zero(t, count)
 }
 
 // TestDiscardedRepairDeletionRecoversRelativeMove interrupts after the folder
@@ -123,7 +126,11 @@ func TestDiscardedRepairDeletionRecoversRelativeMove(t *testing.T) {
 			assert.True(t, view.DiscardedRepairs[0].DeletionInterrupted)
 			assert.FileExists(t, replacement)
 			assert.FileExists(t, filepath.Join(moved, "notes.txt"))
-			assertServiceError(t, cp.DeleteDiscardedRepair(owner, stale), "conflict")
+			want := "preview_changed"
+			if changedRegistration {
+				want = "conflict"
+			}
+			assertServiceError(t, cp.DeleteDiscardedRepair(owner, stale), want)
 			assert.Equal(t, scope.tip, adoptionTestGit(t, repair.Repo, "rev-parse", "refs/heads/"+record.Checkout.Branch))
 			read := &genhighbay.PreviewDiscardedRepairDeletionPayload{ID: record.id(), RetentionID: record.RetentionID}
 			fresh, err := cp.PreviewDiscardedRepairDeletion(owner, read)
@@ -175,4 +182,39 @@ func TestDiscardedRepairDeletionRefusesExternalNestedGit(t *testing.T) {
 	assert.ErrorContains(t, err, "external Git history")
 	assert.DirExists(t, separate)
 	assert.FileExists(t, filepath.Join(kept.Folder, "nested", ".git"))
+}
+
+// TestDiscardedRepairDeletionClearsMissingFolder leaves a replacement at the
+// old name alone until the owner can confirm what remains.
+func TestDiscardedRepairDeletionClearsMissingFolder(t *testing.T) {
+	cp, _, repair := discardedRepairFixture(t, false)
+	owner := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, Kind: CallerUser})
+	_, err := cp.DiscardTestRepair(owner, &genhighbay.DiscardTestRepairPayload{RepairID: repair.ID})
+	require.NoError(t, err)
+	view, err := cp.GetWorkspace(owner)
+	require.NoError(t, err)
+	require.Len(t, view.DiscardedRepairs, 1)
+	kept := view.DiscardedRepairs[0]
+	saved := kept.Folder + "-saved"
+	require.NoError(t, os.Rename(kept.Folder, saved))
+	read := &genhighbay.PreviewDiscardedRepairDeletionPayload{ID: kept.ID, RetentionID: kept.RetentionID}
+	_, err = cp.PreviewDiscardedRepairDeletion(owner, read)
+	assertServiceError(t, err, "conflict")
+	assert.ErrorContains(t, err, "Git registration can hold staged work")
+	assert.FileExists(t, filepath.Join(saved, "notes.txt"))
+	require.NoError(t, os.Rename(saved, kept.Folder))
+	adoptionTestGit(t, repair.Repo, "worktree", "remove", "--force", "--", kept.Folder)
+	preview, err := cp.PreviewDiscardedRepairDeletion(owner, read)
+	require.NoError(t, err)
+	assert.False(t, preview.FolderPresent)
+	assert.True(t, preview.BranchPresent)
+	assert.Nil(t, preview.Registration)
+	confirm := &genhighbay.DeleteDiscardedRepairPayload{ID: kept.ID, RetentionID: kept.RetentionID, Version: preview.Version}
+	writeWorkspaceFiles(t, kept.Folder, map[string]string{"replacement.txt": "leave me"})
+	assertServiceError(t, cp.DeleteDiscardedRepair(owner, confirm), "conflict")
+	assert.FileExists(t, filepath.Join(kept.Folder, "replacement.txt"))
+	require.NoError(t, os.Rename(kept.Folder, kept.Folder+"-replacement"))
+	require.NoError(t, cp.DeleteDiscardedRepair(owner, confirm))
+	assert.FileExists(t, filepath.Join(kept.Folder+"-replacement", "replacement.txt"))
+	assert.Empty(t, adoptionTestGit(t, repair.Repo, "branch", "--list", kept.Branch))
 }

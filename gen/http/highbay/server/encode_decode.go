@@ -7642,6 +7642,19 @@ func EncodeDeleteDiscardedRepairError(encoder func(context.Context, http.Respons
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusConflict)
 			return enc.Encode(body)
+		case "preview_changed":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewDeleteDiscardedRepairPreviewChangedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
 		default:
 			return encodeError(ctx, w, v)
 		}
@@ -23118,6 +23131,18 @@ func marshalHighbayCheckedSourceToCheckedSourceResponseBody(v *highbay.CheckedSo
 		}
 	} else {
 		res.RefusedLines = []int{}
+	}
+
+	return res
+}
+
+// marshalHighbayDiscardedRepairLinkToDiscardedRepairLinkResponseBody builds a
+// value of type *DiscardedRepairLinkResponseBody from a value of type
+// *highbay.DiscardedRepairLink.
+func marshalHighbayDiscardedRepairLinkToDiscardedRepairLinkResponseBody(v *highbay.DiscardedRepairLink) *DiscardedRepairLinkResponseBody {
+	res := &DiscardedRepairLinkResponseBody{
+		Path:   v.Path,
+		Target: v.Target,
 	}
 
 	return res

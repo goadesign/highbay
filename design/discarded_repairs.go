@@ -24,17 +24,29 @@ var DiscardedRepairDeletion = Type("DiscardedRepairDeletion", func() {
 		Pattern("^[a-f0-9]{64}$")
 	})
 	Attribute("folder", String, "The original or moved working copy folder.")
+	Attribute("original_folder", String, "The folder where the working copy was kept before any move.")
 	Attribute("folder_present", Boolean, "Whether the working copy folder remains.")
 	Attribute("branch", String, "The original private branch name.")
 	Attribute("branch_present", Boolean, "Whether the original private branch remains.")
+	Attribute("branch_tip", String, "The commit the remaining branch points to. Omitted if the branch is absent.")
+	Attribute("registration", String, "The Git registration that remains for this copy. Omitted if it is absent.")
 	Attribute("interrupted", Boolean, "Whether the owner is reviewing the remainder of an interrupted deletion.")
 	Attribute("staged", ArrayOf(String), "Paths with changes in the Git index.")
 	Attribute("unstaged", ArrayOf(String), "Tracked paths with changes outside the Git index.")
 	Attribute("untracked", ArrayOf(String), "Paths Git does not track.")
 	Attribute("ignored", ArrayOf(String), "Paths ignored by Git.")
 	Attribute("nested", ArrayOf(String), "Nested Git repositories kept inside this folder.")
-	Required("version", "folder", "folder_present", "branch", "branch_present", "interrupted",
-		"staged", "unstaged", "untracked", "ignored", "nested")
+	Attribute("links", ArrayOf(DiscardedRepairLink), "Symbolic links in the copy and their target text. Highbay does not follow the targets.")
+	Required("version", "folder", "original_folder", "folder_present", "branch", "branch_present", "interrupted",
+		"staged", "unstaged", "untracked", "ignored", "nested", "links")
+})
+
+// DiscardedRepairLink shows the link and the target text stored in the copy.
+var DiscardedRepairLink = Type("DiscardedRepairLink", func() {
+	Description("One symbolic link the owner will delete from the discarded working copy.")
+	Attribute("path", String, "The symbolic link's path relative to the working copy.")
+	Attribute("target", String, "The path the symbolic link points to.")
+	Required("path", "target")
 })
 
 // discardedRepairMethods lets the owner restore a retained attempt from Work.
@@ -89,11 +101,13 @@ func discardedRepairMethods() {
 		})
 		Error("forbidden")
 		Error("conflict", ErrorResult, "The retained copy changed or another actor changed its Git registration. Review what remains before confirming again.")
+		Error("preview_changed", ErrorResult, "The files or Git state changed. Highbay removed nothing and the owner must review a new preview.")
 		HTTP(func() {
 			DELETE("/workspace/discarded-repairs/{id}")
 			Response(StatusNoContent)
 			Response("forbidden", StatusForbidden)
 			Response("conflict", StatusConflict)
+			Response("preview_changed", StatusConflict)
 		})
 	})
 }
