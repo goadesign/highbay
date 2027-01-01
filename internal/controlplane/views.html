@@ -11860,6 +11860,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     display: grid;
     gap: var(--s2);
   }
+  .verdict-merge-destination {
+    font-size: 13.5px;
+    line-height: 1.45;
+    color: var(--muted);
+  }
   .verdict-decide-actions > .ui-button {
     inline-size: 100%;
     justify-content: center;
@@ -13617,6 +13622,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     flex-wrap: wrap;
     align-items: center;
     gap: var(--s2);
+  }
+  .repair-merge-destination {
+    font-size: 13.5px;
+    line-height: 1.45;
+    color: var(--muted);
   }
   .adoption-actions > .ui-button[data-primary-action=true][aria-disabled=true]:not(:disabled, [aria-busy=true]) {
     background-color: var(--surface-2);
@@ -40140,6 +40150,9 @@ return canStartRoleSession(role) && !guideNeedsRestart;
 }
 function canRestartErroredRole(role) {
 return role.state === "error" && isConfigurableAgentRole(role.role) && (role.availability === "running" || role.availability === "stopped");
+}
+function terminalRestartCanStart(role) {
+return canStartRoleSession(role) && (role.role !== "builder" || role.service_key !== void 0);
 }
 function canInspectTerminal(role) {
 return role.has_terminal || canRestartErroredRole(role) || role.state === "not_started" && canStartRoleSession(role);
@@ -133457,11 +133470,37 @@ await applyAgentChange(
 ) && choice !== void 0 && state.modelDraft[role] === choice && (delete state.modelDraft[role], host.render());
 }
 async function restartTerminal(role, choice) {
-if (!isConfigurableAgentRole(role.role) || state.restartRole || !host.canAct()) return;
+if (!(!isConfigurableAgentRole(role.role) || state.restartRole || state.pendingRestart !== null || !host.canAct())) {
+if (role.availability === "connected") {
+state.restartFailure = {
+handle: role.handle,
+role: role.role,
+serviceKey: role.service_key,
+source: state.modelsOpen ? "models" : "workspace",
+message: "This agent runs in a session Highbay didn\u2019t start. Restart it there."
+}, host.render();
+return;
+}
+if (!terminalRestartCanStart(role)) {
+state.pendingRestart = { role, choice }, host.render();
+return;
+}
+await performRestart(role, choice);
+}
+}
+function confirmRestart() {
+let pending = state.pendingRestart;
+pending !== null && (state.pendingRestart = null, performRestart(pending.role, pending.choice));
+}
+function cancelRestart() {
+state.pendingRestart !== null && (state.pendingRestart = null, host.render());
+}
+async function performRestart(role, choice) {
+if (!isConfigurableAgentRole(role.role)) return;
 let roleKind = role.role, source = state.modelsOpen ? "models" : "workspace";
 if (choice !== void 0 && !await saveModelChoice(roleKind, choice, "explicit")) return;
 state.restartRole = !0, state.restartingHandle = role.handle, state.restartFailure?.handle === role.handle && (state.restartFailure = null), state.modelActionFailure !== null && matchesStart(state.modelActionFailure.target, roleKind, role.service_key) && (state.modelActionFailure = null), host.render();
-let out = await host.request("restart_team_role", { role: roleKind, service_key: role.service_key });
+let operation = terminalRestartCanStart(role) ? "start_team_role" : "restart_team_role", out = await host.request(operation, { role: roleKind, service_key: role.service_key });
 state.restartRole = !1, state.restartingHandle = null, out.ok ? (state.terminalRevisions.set(role.handle, (state.terminalRevisions.get(role.handle) ?? 0) + 1), state.modelDraft[roleKind] === choice && delete state.modelDraft[roleKind]) : state.restartFailure = { handle: role.handle, role: roleKind, serviceKey: role.service_key, source, message: out.message }, host.render(), host.refresh();
 }
 function setParallelBuilderLimit(limit) {
@@ -133476,6 +133515,8 @@ saveModelChoice,
 saveModelPermissions,
 startModelRole,
 restartTerminal,
+confirmRestart,
+cancelRestart,
 setParallelBuilderLimit,
 reconcileStartFailure
 };
@@ -133906,7 +133947,8 @@ hasOffscreenLatest: !1
 ...{
 pendingModelAction: null,
 modelActionFailure: null,
-restartFailure: null
+restartFailure: null,
+pendingRestart: null
 },
 open: !1,
 tab: "activity",
@@ -140982,6 +141024,15 @@ onClick: () => onApprove(repair.repair_id, candidate.commit, candidate.candidate
 children: pending === "approve" ? "Merging ".concat(mergeName, "\u2026") : "Approve and merge ".concat(mergeName)
 }
 ),
+/* @__PURE__ */ (0, import_jsx_runtime90.jsxs)("span", { className: "repair-merge-destination", children: [
+"into ",
+/* @__PURE__ */ (0, import_jsx_runtime90.jsx)("code", { children: repair.target_branch }),
+" \xB7 ",
+candidate.changed_files.length,
+" changed",
+" ",
+candidate.changed_files.length === 1 ? "file" : "files"
+] }),
 showDiscard ? /* @__PURE__ */ (0, import_jsx_runtime90.jsx)(
 WorkspaceWriteButton,
 {
@@ -143141,6 +143192,27 @@ if (runningInstances.length > 0)
 return runningInstances.length === 1 && runningInstances[0].state === "starting" ? "Starting\u2026" : "".concat(runningInstances.length, " running");
 let stopped = instances.find((item) => item.state === "ended");
 return describeRoleChip(stopped, role, [], roleAttention).statusLabel;
+}
+function RestartRoleDialog({ pending, label, availability, onConfirm, onCancel }) {
+let requiresReload = (0, import_react74.useContext)(WorkspaceReloadContext) !== void 0, writes = workspaceWriteAvailability(availability, requiresReload), pendingAvailability = pending?.role.availability, body = pendingAvailability === "unknown" ? "Highbay can\u2019t tell whether ".concat(label, " is still running. If it is, its live terminal session and scrollback will be cleared. Files and commits stay intact.") : pendingAvailability === "stopped" ? "If ".concat(label, " has a live terminal session, it and its scrollback will be cleared. Files and commits stay intact.") : "Files and commits stay intact; the live terminal session and scrollback will be cleared.", cancelLabel = pendingAvailability === "running" || pendingAvailability === void 0 ? "Keep it running" : "Cancel";
+return /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
+ModalDialog,
+{
+id: "restart-role",
+open: pending !== void 0,
+title: "Restart ".concat(label, "?"),
+availability,
+onClose: onCancel,
+footer: /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("div", { className: "build-confirm-actions", children: [
+/* @__PURE__ */ (0, import_jsx_runtime100.jsx)(Button, { variant: "primary", onClick: onCancel, children: cancelLabel }),
+/* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(Button, { variant: "secondary", availability: writes, onClick: onConfirm, children: [
+"Restart ",
+label
+] })
+] }),
+children: /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { children: body })
+}
+);
 }
 function ModelsView({
 team,
@@ -145901,6 +145973,21 @@ selected
 }
 ),
 /* @__PURE__ */ (0, import_jsx_runtime110.jsx)(PauseBuildDialog, { build: buildToPause, availability: buildAvailability, onClose: onClosePauseBuild }),
+/* @__PURE__ */ (0, import_jsx_runtime110.jsx)(
+RestartRoleDialog,
+{
+pending: agents.state.pendingRestart ?? void 0,
+label: agents.state.pendingRestart === null ? "" : formatSenderName(
+agents.state.pendingRestart.role.role,
+agents.state.pendingRestart.role.service_key,
+serviceTitles,
+singleServiceKey
+),
+availability: actionAvailability,
+onConfirm: () => agents.confirmRestart(),
+onCancel: () => agents.cancelRestart()
+}
+),
 evidence?.kind === "output" ? /* @__PURE__ */ (0, import_jsx_runtime110.jsx)(
 BaselineOutputPane,
 {
@@ -152979,10 +153066,10 @@ var import_react105 = __toESM(require_react(), 1);
 var import_react101 = __toESM(require_react(), 1);
 var import_jsx_runtime134 = __toESM(require_jsx_runtime(), 1);
 function useMergeReview(request, offer, offline) {
-let runID = offer?.runID, key = JSON.stringify([runID, offer?.branch, offer?.head]), [attempt, setAttempt] = (0, import_react101.useState)(0), [preparation, setPreparation] = (0, import_react101.useState)(), current = preparation?.key === key ? preparation : void 0, requiresReload = (0, import_react101.useContext)(WorkspaceReloadContext) !== void 0, requiresReloadRef = (0, import_react101.useRef)(requiresReload);
+let runID = offer?.runID, key = JSON.stringify([runID, offer?.branch, offer?.head]), [attempt, setAttempt] = (0, import_react101.useState)(0), [preparation, setPreparation] = (0, import_react101.useState)(), [fileCount, setFileCount] = (0, import_react101.useState)(), current = preparation?.key === key ? preparation : void 0, requiresReload = (0, import_react101.useContext)(WorkspaceReloadContext) !== void 0, requiresReloadRef = (0, import_react101.useRef)(requiresReload);
 requiresReloadRef.current = requiresReload;
 let reloadMessage = "Reload this page to prepare the merge comparison.", needsReload = requiresReload && current?.state === "blocked";
-return (0, import_react101.useEffect)(() => {
+(0, import_react101.useEffect)(() => {
 if (runID === void 0 || offline) return;
 if (requiresReloadRef.current) {
 setPreparation((previous) => previous?.key === key && previous.state === "ready" ? previous : { key, state: "blocked", message: reloadMessage });
@@ -152992,10 +153079,19 @@ let controller = new AbortController();
 return setPreparation({ key, state: "loading" }), request("prepare_merge_review", { run_id: runID }, controller.signal).then((response) => {
 controller.signal.aborted || setPreparation(response.ok ? { key, state: "ready", review: response.result } : response.body?.name === "merge_already_recorded" ? { key, state: "recorded", message: response.message } : { key, state: "blocked", message: response.message, conflict: response.body?.name === "merge_conflict" });
 }), () => controller.abort();
-}, [attempt, key, offline, request, runID]), {
+}, [attempt, key, offline, request, runID]);
+let readyKey = current?.state === "ready" ? current.key : void 0, readyReviewID = current?.state === "ready" ? current.review.id : void 0;
+return (0, import_react101.useEffect)(() => {
+if (readyKey === void 0 || readyReviewID === void 0 || runID === void 0 || offline) return;
+let controller = new AbortController();
+return request("list_merge_review_files", { run_id: runID, review_id: readyReviewID, offset: 0 }, controller.signal).then((response) => {
+controller.signal.aborted || (response.ok && response.result.total_count !== void 0 ? setFileCount({ runID, reviewID: readyReviewID, count: response.result.total_count }) : !response.ok && response.body?.name === "stale_merge_review" && setPreparation((previous) => previous?.key === readyKey && previous.state === "ready" && previous.review.id === readyReviewID ? { key: readyKey, state: "blocked", message: "The merge comparison changed. Reopen Review changes." } : previous));
+}), () => controller.abort();
+}, [offline, readyKey, readyReviewID, request, runID]), {
 review: runID === void 0 || offline || current?.state !== "ready" ? void 0 : current.review,
 loading: runID !== void 0 && !offline && (current === void 0 || current.state === "loading"),
 recorded: current?.state === "recorded",
+fileCount: runID !== void 0 && readyReviewID !== void 0 && fileCount?.runID === runID && fileCount?.reviewID === readyReviewID ? fileCount.count : void 0,
 needsReload,
 conflict: !offline && !needsReload && current?.state === "blocked" && current.conflict === !0,
 message: needsReload ? reloadMessage : current?.state === "blocked" || current?.state === "recorded" ? current.message : void 0,
@@ -154396,6 +154492,11 @@ review === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime138.jsx)("small
 reviewOpener === void 0 ? conflictEvidence : null,
 preparation.recorded ? null : /* @__PURE__ */ (0, import_jsx_runtime138.jsxs)("div", { className: "verdict-decide-actions", children: [
 onMerge === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime138.jsx)(WorkspaceWriteButton, { variant: "primary", ...mergeControl, onClick: () => void applyReview(onMerge), children: pending ? "Merging\u2026" : approvalSaved ? "Merge" : "Approve and merge" }),
+onMerge === void 0 || review === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime138.jsxs)("span", { className: "verdict-merge-destination", children: [
+"into ",
+/* @__PURE__ */ (0, import_jsx_runtime138.jsx)("code", { children: review.destination.branch }),
+preparation.fileCount === void 0 ? null : " \xB7 ".concat(preparation.fileCount, " changed ").concat(preparation.fileCount === 1 ? "file" : "files")
+] }),
 previous === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime138.jsx)(WorkspaceWriteButton, { variant: "secondary", ...mergeControl, onClick: () => setConfirmPrevious(previous), children: "Merge last verified result" })
 ] })
 ]

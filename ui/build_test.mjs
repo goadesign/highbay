@@ -4295,6 +4295,8 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   );
   assert.match(unconfirmedHtml, /<button[^>]*disabled=""[^>]*>Approve and merge fix<\/button>/,
     "Approve must stay disabled until the owner checks deliberate confirmation");
+  assert.match(unconfirmedHtml, /into <code>main<\/code> · \d+ changed files?/,
+    "the destination branch and changed-file count sit beside Approve and merge fix");
 
   const manyChangedTests = Array.from({ length: 2_000 }, (_, index) => ({
     path: `internal/example${index}/status_test.go`, change: "modified", category: "test",
@@ -11322,15 +11324,24 @@ test("a verdict's merge decisions, Check again and Set aside keep focus through 
     let held;
     let refusal;
     let opened;
-    const render = (availability, decisions) => React.act(async () => root.render(React.createElement(VerdictView, {
-      address: { kind: "verdict", id: "chg-1", runID: "run-2" }, result: run,
-      request: async (operation) => {
+    let listingTotal = 2;
+    let listingFails = false;
+    let heldListing;
+    let reviewSuffix = "";
+    const render = (availability, decisions, shownRun = run) => React.act(async () => root.render(React.createElement(VerdictView, {
+      address: { kind: "verdict", id: "chg-1", runID: shownRun.run_id }, result: shownRun,
+      request: async (operation, payload) => {
+        if (operation === "list_merge_review_files") {
+          await heldListing;
+          if (listingFails) return { ok: false, message: "listing refused" };
+          return { ok: true, result: { files: [], total_count: listingTotal } };
+        }
         if (operation !== "prepare_merge_review") throw new Error(`unexpected request ${operation}`);
         await held;
         if (refusal !== undefined) return { ok: false, message: refusal.message, body: refusal };
-        return { ok: true, result: { id: "review-1", destination: { branch: "main", head_commit: "1".repeat(40) } } };
+        return { ok: true, result: { id: `review-${payload?.run_id ?? "run-2"}${reviewSuffix}`, destination: { branch: "main", head_commit: "1".repeat(40) } } };
       },
-      history: { unreadable_runs: [], unreadable_holds_approval: true, current_target_id: "tgt-1", runs: [run] },
+      history: { unreadable_runs: [], unreadable_holds_approval: true, current_target_id: "tgt-1", runs: [shownRun] },
       deferredProposals: new Set(), branch: "main", branchCommit: "1".repeat(40), onNavigate: (address) => { opened = address; },
       onCheckAgain: () => sent.push("check"), onSetAside: () => sent.push("set aside"),
       offline: availability === "reconnecting", availability, pending: false, ...decisions,
@@ -11347,6 +11358,81 @@ test("a verdict's merge decisions, Check again and Set aside keep focus through 
     const setAside = window.document.querySelector('[aria-label="Set aside Add refund limit"]');
     assert.deepEqual([merge.disabled, merge.getAttribute("aria-disabled")], [false, null],
       "Approve and merge is ready once the merge comparison is read");
+    await React.act(async () => {});
+    assert.ok(window.document.querySelector(".verdict-merge-destination")?.textContent.includes("into main · 2 changed files"),
+      "the destination branch and changed-file count sit beside Approve and merge");
+
+    // The count arrives after the branch: the button keeps its place and state.
+    let releaseListing;
+    heldListing = new Promise((resolve) => { releaseListing = resolve; });
+    await render("available", current, { ...run, run_id: "run-3" });
+    await React.act(async () => {});
+    assert.equal(window.document.querySelector(".verdict-merge-destination")?.textContent.trim(), "into main",
+      "the branch shows before the count arrives");
+    const mergeRun3 = button("Approve and merge");
+    assert.deepEqual([mergeRun3.disabled, mergeRun3.getAttribute("aria-disabled")], [false, null]);
+    await React.act(async () => { releaseListing(); });
+    heldListing = undefined;
+    await React.act(async () => {});
+    assert.equal(window.document.querySelector(".verdict-merge-destination")?.textContent.trim(), "into main · 2 changed files");
+    assert.equal(button("Approve and merge"), mergeRun3, "the same button stays put when the count arrives");
+
+    // A count read that fails shows no number, never 0 files, and merging still works.
+    listingFails = true;
+    await render("available", current, { ...run, run_id: "run-4" });
+    await React.act(async () => {});
+    assert.equal(window.document.querySelector(".verdict-merge-destination")?.textContent.trim(), "into main",
+      "a failed count read shows no number");
+    assert.deepEqual([button("Approve and merge").disabled, button("Approve and merge").getAttribute("aria-disabled")], [false, null],
+      "Approve and merge still works when the count cannot be read");
+    listingFails = false;
+
+    // A new review never shows the previous review's count beside it.
+    listingTotal = 5;
+    await render("available", current, { ...run, run_id: "run-5" });
+    await React.act(async () => {});
+    assert.equal(window.document.querySelector(".verdict-merge-destination")?.textContent.trim(), "into main · 5 changed files",
+      "the count changes together with the review");
+    listingTotal = 2;
+
+    // A retry can prepare a different review for the same run and offer:
+    // the replacement never shows its predecessor's count while its own
+    // count read is pending or fails, and the offer itself is unchanged.
+    reviewSuffix = "-a";
+    listingTotal = 7;
+    await render("available", current);
+    await React.act(async () => {});
+    assert.equal(window.document.querySelector(".verdict-merge-destination")?.textContent.trim(), "into main · 7 changed files");
+    reviewSuffix = "-b";
+    listingTotal = 9;
+    let releaseBListing;
+    heldListing = new Promise((resolve) => { releaseBListing = resolve; });
+    await render("reconnecting", current);
+    await render("available", current);
+    await React.act(async () => {});
+    assert.equal(window.document.querySelector(".verdict-merge-destination")?.textContent.trim(), "into main",
+      "the replacement review shows no count while its own count read is pending");
+    assert.deepEqual([button("Approve and merge").disabled, button("Approve and merge").getAttribute("aria-disabled")], [false, null],
+      "Approve and merge is unchanged while the replacement count is pending");
+    await React.act(async () => { releaseBListing(); });
+    heldListing = undefined;
+    await React.act(async () => {});
+    assert.equal(window.document.querySelector(".verdict-merge-destination")?.textContent.trim(), "into main · 9 changed files",
+      "the replacement review shows its own count when it arrives");
+    reviewSuffix = "-c";
+    listingFails = true;
+    await render("reconnecting", current);
+    await render("available", current);
+    await React.act(async () => {});
+    assert.equal(window.document.querySelector(".verdict-merge-destination")?.textContent.trim(), "into main",
+      "the replacement review shows no count when its count read fails, never its predecessor's");
+    listingFails = false;
+    reviewSuffix = "";
+    listingTotal = 2;
+    await render("reconnecting", current);
+    await render("available", current);
+    await React.act(async () => {});
+    await render("available", current);
     await render("reconnecting", current);
     for (const control of [merge, checkAgain, setAside]) {
       control.focus();
@@ -27363,11 +27449,15 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   const restartRequests = [];
   let failRestart = true;
   let failStart = false;
+  let failStartConflict = false;
+  let failRestartStart = true;
   const ctrl = agentsCtrlMod.createAgentsController({
     request: async (op, payload) => {
       restartRequests.push({ op, payload });
       if (op === "restart_team_role" && failRestart) return { ok: false, kind: "server", message: "herdr-core refused restart" };
       if (op === "start_team_role" && failStart) return { ok: false, kind: "server", message: "Could not read launch options" };
+      if (op === "start_team_role" && failStartConflict) return { ok: false, kind: "server", status: 409, message: "this agent is already running" };
+      if (op === "start_team_role" && failRestartStart) return { ok: false, kind: "server", message: "herdr-core refused restart" };
       if (op === "list_team_agent_options" || op === "list_team_installed_agents") return {
         ok: true, result: { agents: [], build_roles: ["builder", "test_writer"], suggested_choices: {} },
       };
@@ -27381,13 +27471,29 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   await ctrl.restartTerminal(crashedManagedBuilder);
   assert.deepEqual(
     JSON.parse(JSON.stringify(restartRequests[0])),
-    { op: "restart_team_role", payload: { role: "builder", service_key: "billing" } },
+    { op: "start_team_role", payload: { role: "builder", service_key: "billing" } },
+    "a stopped, startable role's Restart press starts directly with no question",
   );
   assert.equal(ctrl.state.restartingHandle, null);
   assert.equal(ctrl.state.restartFailure?.handle, "builder-billing");
   assert.equal(ctrl.state.restartFailure?.message, "herdr-core refused restart");
   failRestart = false;
+  failRestartStart = false;
+  const flushRestart = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const requestsBeforeLiveRestart = restartRequests.length;
   await ctrl.restartTerminal(liveOscErrorBuilder);
+  assert.equal(ctrl.state.pendingRestart?.role.handle, "builder-orders",
+    "restarting a live managed terminal asks first");
+  assert.equal(restartRequests.length, requestsBeforeLiveRestart,
+    "asking first sends no restart request yet");
+  ctrl.cancelRestart();
+  assert.equal(ctrl.state.pendingRestart, null, "declining the question drops the pending restart");
+  assert.equal(restartRequests.length, requestsBeforeLiveRestart,
+    "declining the question sends no restart request");
+  await ctrl.restartTerminal(liveOscErrorBuilder);
+  ctrl.confirmRestart();
+  await flushRestart();
+  assert.equal(ctrl.state.pendingRestart, null);
   assert.equal(ctrl.state.restartFailure?.handle, "builder-billing",
     "restarting another role must not clear Billing's visible restart error");
   assert.equal(ctrl.state.restartFailure?.message, "herdr-core refused restart");
@@ -27401,8 +27507,10 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   assert.equal(ctrl.state.restartFailure, null,
     "reconcileRoles clears restart error once role leaves error state");
   failRestart = true;
+  failRestartStart = true;
   await ctrl.restartTerminal(crashedManagedBuilder);
   assert.equal(ctrl.state.restartFailure?.handle, "builder-billing");
+  failRestartStart = false;
   await ctrl.startModelRole("builder", "orders");
   assert.equal(ctrl.state.restartFailure?.handle, "builder-billing",
     "startModelRole for a different service preserves Billing's restart error");
@@ -27482,6 +27590,24 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     "the only live Builder reports its error instead of a running count");
   assert.doesNotMatch(erroredModels, />Restart(?: Architect| Orders)<|>Start(?: Architect| Builder)/,
     "an error on a completed assignment offers no recovery action in Models");
+  const renderRestartDialog = (role) => renderToStaticMarkup(React.createElement(models.RestartRoleDialog, {
+    pending: { role },
+    label: "Builder · Orders", availability: "available", onConfirm: () => {}, onCancel: () => {},
+  }));
+  const unknownDialog = renderRestartDialog({ ...healthyBuilder, availability: "unknown" });
+  assert.match(unknownDialog, /Highbay can’t tell whether Builder · Orders is still running\. If it is, its live terminal session and scrollback will be cleared\. Files and commits stay intact\./,
+    "the question for a restart whose liveness the page cannot tell says so");
+  assert.match(unknownDialog, />Cancel</, "the primary button for an unknown-liveness restart is Cancel");
+  assert.doesNotMatch(unknownDialog, /Keep it running/,
+    "an unknown-liveness restart never claims a session is running");
+  const stoppedDialog = renderRestartDialog({ ...healthyBuilder, availability: "stopped" });
+  assert.match(stoppedDialog, /If Builder · Orders has a live terminal session, it and its scrollback will be cleared\. Files and commits stay intact\./,
+    "the stopped restart question speaks conditionally");
+  assert.match(stoppedDialog, />Cancel</, "the primary button for a stopped-agent restart is Cancel");
+  const runningDialog = renderRestartDialog(healthyBuilder);
+  assert.match(runningDialog, /Files and commits stay intact; the live terminal session and scrollback will be cleared\./,
+    "the running restart question names the live terminal outright");
+  assert.match(runningDialog, />Keep it running</, "only a running terminal is kept by name");
   const anotherRunningBuilder = { ...healthyBuilder, handle: "builder-billing", service_key: "billing" };
   assert.ok(modelStatuses(renderModelSettings([launchingBuilder, anotherRunningBuilder]))
     .includes("1 running · 1 starting"), "a pending launch leaves the running count truthful");
@@ -27496,6 +27622,10 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     "a good attached session retains its identity without obscuring the other Builder's error");
   ctrl.openModels({ focus() {} });
   await ctrl.restartTerminal(healthyBuilder);
+  assert.equal(ctrl.state.pendingRestart?.role.handle, healthyBuilder.handle,
+    "Models restart of a running Builder asks first");
+  ctrl.confirmRestart();
+  await flushRestart();
   ctrl.reconcileRoles([healthyBuilder], []);
   assert.equal(ctrl.state.restartFailure?.handle, healthyBuilder.handle);
   assert.equal(ctrl.state.restartFailure?.source, "models");
@@ -27518,8 +27648,72 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   await ctrl.startModelRole("builder", "orders");
   assert.equal(ctrl.state.modelActionFailure, null);
   await ctrl.restartTerminal(healthyBuilder);
+  ctrl.confirmRestart();
+  await flushRestart();
   ctrl.reconcileRoles([{ ...healthyBuilder, handle: "replacement" }], []);
   assert.equal(ctrl.state.restartFailure, null);
+
+  // Restart routing under one rule — every restart_team_role comes after a
+  // yes. Running asks (above); so do unknown liveness, a stopped role with
+  // no current assignment, and a stopped Builder with no service_key. A
+  // stopped startable role starts directly, and its 409 refusal (it is in
+  // fact live) shows without any restart call. A connected role — one the
+  // person runs themselves — sends nothing.
+  failRestart = false;
+  const unknownBuilder = { ...healthyBuilder, availability: "unknown", terminal_managed: false };
+  const requestsBeforeUnknown = restartRequests.length;
+  await ctrl.restartTerminal(unknownBuilder);
+  assert.equal(ctrl.state.pendingRestart?.role.handle, unknownBuilder.handle,
+    "restarting a role whose liveness the page cannot tell asks first");
+  assert.equal(restartRequests.length, requestsBeforeUnknown,
+    "asking first sends nothing until the person confirms");
+  ctrl.confirmRestart();
+  await flushRestart();
+  assert.deepEqual(JSON.parse(JSON.stringify(restartRequests.at(-1))),
+    { op: "restart_team_role", payload: { role: "builder", service_key: "orders" } },
+    "confirming an unknown-liveness restart calls restart_team_role");
+
+  const unassignedStoppedBuilder = { ...crashedManagedBuilder, assignment: "unknown" };
+  const requestsBeforeUnassigned = restartRequests.length;
+  await ctrl.restartTerminal(unassignedStoppedBuilder);
+  assert.equal(ctrl.state.pendingRestart?.role.handle, unassignedStoppedBuilder.handle,
+    "restarting a stopped role with no current assignment asks first");
+  assert.equal(restartRequests.length, requestsBeforeUnassigned,
+    "asking first sends nothing until the person confirms");
+  ctrl.confirmRestart();
+  await flushRestart();
+  assert.deepEqual(JSON.parse(JSON.stringify(restartRequests.at(-1))),
+    { op: "restart_team_role", payload: { role: "builder", service_key: "billing" } },
+    "confirming a stopped, unassigned restart calls restart_team_role, not start");
+
+  const keylessStoppedBuilder = { ...crashedManagedBuilder, service_key: undefined };
+  await ctrl.restartTerminal(keylessStoppedBuilder);
+  assert.equal(ctrl.state.pendingRestart?.role.handle, keylessStoppedBuilder.handle,
+    "a stopped Builder with no service_key asks before restart");
+  ctrl.confirmRestart();
+  await flushRestart();
+  assert.deepEqual(JSON.parse(JSON.stringify(restartRequests.at(-1))),
+    { op: "restart_team_role", payload: { role: "builder" } },
+    "confirming a keyless stopped Builder restart calls restart_team_role, not start");
+
+  failStartConflict = true;
+  const requestsBeforeConflict = restartRequests.length;
+  await ctrl.restartTerminal(crashedManagedBuilder);
+  assert.equal(ctrl.state.pendingRestart, null, "a stopped, startable role starts without asking");
+  assert.deepEqual(JSON.parse(JSON.stringify(restartRequests.slice(requestsBeforeConflict))), [
+    { op: "start_team_role", payload: { role: "builder", service_key: "billing" } },
+  ], "a stopped, startable restart press calls start_team_role only");
+  assert.equal(ctrl.state.restartFailure?.message, "this agent is already running",
+    "the start refusal (the role is live after all) surfaces where restart failures show");
+  failStartConflict = false;
+
+  const requestsBeforeConnected = restartRequests.length;
+  await ctrl.restartTerminal(attachedErrorGuide);
+  assert.equal(ctrl.state.pendingRestart, null, "a connected role is never asked about restart");
+  assert.equal(restartRequests.length, requestsBeforeConnected,
+    "a connected restart press sends nothing");
+  assert.match(ctrl.state.restartFailure?.message ?? "", /This agent runs in a session Highbay didn’t start\. Restart it there\./,
+    "a connected restart press explains locally whose session it is");
 
   // 3b. start_team_role 409 reconciliation across all four owners:
   // - Sibling service running never clears this service's Start refusal.
