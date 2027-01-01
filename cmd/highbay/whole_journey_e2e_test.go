@@ -338,6 +338,8 @@ func (j *wholeJourney) serveProjectWithRuntime(t *testing.T, runtime projectRunt
 		GetStudioSnapshotEndpoint:       transport.GetStudioSnapshot(),
 		AnswerDecisionsEndpoint:         transport.AnswerDecisions(),
 		ReviewVerificationEndpoint:      transport.ReviewVerification(),
+		GetLiveTargetEndpoint:           transport.GetLiveTarget(),
+		StopLiveTargetEndpoint:          transport.StopLiveTarget(),
 		ListTargetVerificationsEndpoint: transport.ListTargetVerifications(),
 		PrepareMergeReviewEndpoint:      transport.PrepareMergeReview(),
 		ApproveAndMergeEndpoint:         transport.ApproveAndMerge(),

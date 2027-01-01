@@ -5430,10 +5430,12 @@ from a commit, so the Builder can try prompt wording with
 
 Checks the owner's confirmed change and builds the candidate as verification
 does. Without stored verification settings, the current revision must have a
-build whose tests Highbay accepted and a model from
+build whose tests Highbay accepted. The candidate's programs come from
+`candidate_commit`. The test program comes from the accepted tests commit
+and starts them with `--live`. When that generated command declares it needs
+no model gateway, Highbay starts the services without a model connection.
+Other written test programs require a model from
 [`configure_model`](#configure_model) or the Architect's provider settings.
-The candidate's programs come from `candidate_commit`; the generated test
-program comes from the accepted tests commit and starts them with `--live`.
 Builder edits to its own test module never become that live test program.
 With stored verification settings, the named evaluator starts the target and
 needs no build or accepted tests; the change must still be owned and confirmed.
@@ -5470,7 +5472,7 @@ building continues if the caller disconnects.
 | `no_build` (`409`), `tests_not_accepted` (`409`) | Without stored settings, the current revision has no build or its tests are not accepted. The message names who acts. For `tests_not_accepted`, the Builder continues its assigned work or waits for Highbay; `start_live_target` requires accepted tests, and Highbay starts verification automatically when the build is ready. |
 | `no_test_layout` (`409`) | The required Highbay test module is missing. Follow the same layout step as verification. |
 | `live_target_failed` (`422`) | Building or starting failed. For written tests, fix the candidate's startup or tell the user so the Tester can correct and report its acceptance package. If the earlier target's processes could not be confirmed stopped, stop and start Highbay before another start. |
-| `live_target_unavailable` (`501`) | The server is stopping, or a written-tests project has no model set. Start Highbay again if it is stopping. For a missing model, run `highbay` from a shell with the provider's API key or set a running gateway with [`configure_model`](#configure_model), then retry. |
+| `live_target_unavailable` (`501`) | Verification is unavailable, the server is stopping, the command's declared requirements cannot be verified, or the accepted tests need a model that has not been configured. Follow the action in the error before retrying. For a missing model, run `highbay` from a shell with the provider's API key or set a running gateway with [`configure_model`](#configure_model). |
 
 #### `stop_live_target`
 
