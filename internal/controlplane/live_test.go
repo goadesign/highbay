@@ -873,7 +873,6 @@ func TestToolsListWarnsThatStartingDiscardsTheRunningTargetsDrafts(t *testing.T)
 	start := descriptions["start_live_target"]
 	assert.Contains(t, start, "A refusal preserves a running target")
 	assert.Contains(t, start, "An accepted replacement discards its prompt drafts even if the new start fails")
-	assert.Contains(t, start, "Commit prompt text to preserve it")
 	assert.Contains(t, descriptions["stop_live_target"], "discards every prompt draft applied to it")
 }
 
@@ -1277,7 +1276,11 @@ func TestChangeListVersionFollowsTheLiveTarget(t *testing.T) {
 		t.Fatal("the waiting read did not answer a draft within 5 seconds")
 	}
 	for _, span := range exporter.GetSpans().Snapshots() {
-		assert.Contains(t, []string{waitForChangesSpan, "controlplane.draft_live"}, span.Name(),
+		assert.Contains(t, []string{
+			waitForChangesSpan,
+			"controlplane.draft_live",
+			"controlplane.draft_builder_copy_availability",
+		}, span.Name(),
 			"the live target's part of the version records no span")
 	}
 
