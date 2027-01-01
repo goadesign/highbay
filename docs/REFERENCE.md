@@ -3381,8 +3381,8 @@ that when confirming.
 #### `revise_change`
 
 `POST /changes/revise`. **Input:** `change_id`, `request_revision`, `prompt`,
-`revision_note`, `story_refresh_op_id?`, `analysis` (as for `propose_change`, with
-`examples[].prior_id` and `removed_example_ids`). **Output:**
+`revision_note`, `story_refresh_op_id?`, `design_update_id?`, `analysis` (as for
+`propose_change`, with `examples[].prior_id` and `removed_example_ids`). **Output:**
 `ChangeCard`.
 
 `prompt` is the change's complete feature request as it now stands, restated
@@ -3427,14 +3427,22 @@ The answers the user chose on the revised revision bind the new one:
 | In `pending_answers` | The revision must keep the question's ID and include the answer in `options` and as its `draft_option`. A refusal names the question and answer. On success the answer appears in the new revision's `draft_answers`. |
 | In `draft_answers` | When the revision keeps the question, it must still accept the selected answer. The answer carries over unless the person needs to see a new option. |
 | A confirmed answer of the agreed revision | Carries over to `draft_answers` when the revision keeps the question's ID, accepts the answer, and adds no other option. |
-With `story_refresh_op_id`, the revision saves what that succeeded
-[`refresh_story`](#refresh_story) operation evaluated from the draft—its
-design, Stories, architecture, `go.mod` and made-from record—without rereading
-the working draft. Without `story_refresh_op_id`, it keeps every saved
-snapshot field of the revision it revises (design, Stories, architecture,
-`go.mod` and made-from record), even with zero Stories. When the project
-folder has a `go.mod` and the revision being revised has no design, Highbay
-requires `story_refresh_op_id`.
+
+When applying a Design update, pass the `update_id` from `take_design_update`
+as `design_update_id`. If the assignment requires evaluation, pass the
+succeeded `op_id` from `refresh_design_update` as `story_refresh_op_id`.
+For an unassigned revision or a first design, use
+[`refresh_story`](#refresh_story) for the ordinary draft or
+[`refresh_drawing_review`](#refresh_drawing_review) for a separate drawing
+review. A card-only assignment can add the first design and must keep any
+design already saved on the revision.
+
+Highbay saves the evaluated design, Stories, architecture, `go.mod` and
+made-from record without rereading the working folder. Omitting
+`story_refresh_op_id` keeps every saved snapshot field of the revision it
+revises, even with zero Stories. When the project folder has a `go.mod` and
+the revision being revised has no design, Highbay requires
+`story_refresh_op_id`.
 
 On a system's card, the new revision also carries over the review and the
 Decision answers:
@@ -3480,8 +3488,8 @@ Decision answers:
 | --- | --- |
 | `not_found` (`404`) | No card has this `change_id`. |
 | `conflict` (`409`) | `request_revision` is not the latest revision, including the agreed revision while a proposed revision waits. |
-| `drafted_before_drop` (`409`) | The user dropped a build after `story_refresh_op_id` was evaluated; call `refresh_story` to remake and evaluate the draft from the project folder, then revise again. |
-| `unprocessable` (`422`) | Blank text, including a blank `prompt` or `revision_note`, an example not accounted for exactly once, an answer in `pending_answers` the revision drops or does not implement, a kept question that no longer accepts its answer in `draft_answers`, `story_refresh_op_id` does not name the owner's current succeeded `refresh_story` operation, or the project folder holds a `go.mod` and `story_refresh_op_id` is omitted when the revision being revised has no design. |
+| `drafted_before_drop` (`409`) | The evaluation used a design from before the user dropped a build. For an ordinary draft, call `refresh_story` to remake and evaluate it from the project folder. For an assigned evaluation, report `cannot_apply` with `report_design_update_attention` so the person can cancel or withdraw the update. Evaluate and save a fresh proposal before asking them to resubmit. |
+| `unprocessable` (`422`) | Blank text, including a blank `prompt` or `revision_note`, an example not accounted for exactly once, an answer in `pending_answers` the revision drops or does not implement, a kept question that no longer accepts its answer in `draft_answers`, a missing current succeeded evaluation of the required source, a card-only assignment trying to replace a saved design, or an omitted `story_refresh_op_id` when the project has a `go.mod` and the revision being revised has no design. |
 
 #### `confirm_intent`
 
@@ -4167,13 +4175,14 @@ The Architect calls `take_design_update` and receives the prepared source,
 accepted input and the exact assignment: the update's `update_id`, the
 revision to prepare against, and `apply_with`, the publishing follow-up
 Highbay derives from the update and its proposal. `revise_change` publishes
-directly. `refresh_story_then_revise_change` evaluates the ordinary draft
-with `refresh_story`. `refresh_design_update_then_revise_change` evaluates
-the assignment's own folder with `refresh_design_update`. For either
-evaluation, pass the succeeded `op_id` to `revise_change`. When the person
-keeps an earlier Change Card answer that a Story proposal dropped, the
-Architect evaluates the design and names the implemented option using a
-`carry` question edit.
+directly. `refresh_design_update_then_revise_change` evaluates the
+assignment's own folder with `refresh_design_update`. Pass that succeeded
+`op_id` to `revise_change` for the same change, update and revision. A direct
+Change Card update keeps any saved design. When the Architect applies an earlier
+answer alongside the first Story design, include the succeeded draft evaluation.
+When the person keeps an earlier Change Card answer that a Story proposal
+dropped, the Architect evaluates the design and names the implemented option
+using a `carry` question edit.
 Design shows the earlier answer beside the Story commitment. Agreement
 authorizes that commitment. The Architect calls `revise_change` with the
 assignment's `update_id` as `design_update_id`. When an existing Decision or a constraint
@@ -4213,8 +4222,12 @@ update ID as `design_update_id` to `revise_change`. A withdrawn or replaced
 assignment can no longer save a proposal. If the evaluated source is
 unchanged, the request still holds Agreement. The Architect edits the
 assigned folder and evaluates it again, or reports `cannot_apply` so the
-owner can decide whether to withdraw the request. The next ordinary draft
-update brings in the exact edits saved by the completed request.
+owner can decide whether to withdraw the request. After an evaluated update
+to the ordinary draft's design, `update_draft` and `refresh_story` bring in
+the saved edits and preserve other work. If a draft file has conflicting
+edits, `refresh_story` asks the Architect to correct them through
+`update_draft`. Proposal refreshes on a selected project commit and separate
+drawing reviews keep their own source.
 
 `restore_design_revision` queues an earlier evaluated design using the
 `base_revision` the owner reviewed. If a newer proposal exists when the
@@ -4450,6 +4463,14 @@ user drops a build with [`drop_build`](#drop_build), Highbay remakes
 `.highbay-draft` from the project folder and notes in `message` that edits made
 before the drop are gone until a revision is saved.
 
+Before evaluating, Highbay brings in eligible saved Design updates as
+described under [`update_draft`](#update_draft). If the edits conflict with
+draft work, call `update_draft` to see what to correct, then refresh again.
+When Highbay saves a Design update for this draft, earlier ordinary
+evaluations can no longer publish a proposal or revision. Evaluate again
+after bringing in the saved edits, including when `update_draft` already
+copied them into the draft.
+
 Once all service locations resolve, Highbay checks the draft's service designs
 against the [import check](#the-import-check) rules and the
 [reviewed exceptions](#existing-service-import-exceptions) at the evaluated
@@ -4600,11 +4621,14 @@ plans from the committed files. When the person starts a request on a new
 commit, `refresh_story` returns `conflict` for a draft made from the earlier
 commit; `update_draft` brings the draft to the new one.
 
-If a completed Design change request is waiting to enter the draft,
-Highbay first applies the difference between the two saved proposals for
-that request. It keeps independent draft edits and reports any files that
-need correction. Restarting Highbay resumes an unfinished copy. An ordinary
-edit made after the copy completes can remove or revise those words.
+When a saved Design update is waiting to enter the ordinary draft, Highbay
+first applies the difference between the designs before and after that
+update. The resulting version must still be current or recorded in the
+change's active revision history. Updates to proposals reviewed on a
+selected project commit and updates to separate drawing reviews keep their
+own source. Highbay preserves independent draft edits and reports files to
+correct. Restarting Highbay resumes an unfinished copy. After the copy, the
+Architect can revise those words in the ordinary draft.
 
 For each authored design file (the files [`refresh_story`](#refresh_story)
 reads, apart from `go.mod` and `go.sum`: Go files under `design/`,

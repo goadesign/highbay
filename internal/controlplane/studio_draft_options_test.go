@@ -149,6 +149,9 @@ func TestConfirmIntentRecordsAppliedFinalizedCommitment(t *testing.T) {
 		op := seed(digit, note, &genhighbay.StudioDecisionOption{
 			Label: chosen, Commitment: new(promise), NoStructuralChange: true, Deltas: []*genhighbay.StudioProposedDelta{},
 		})
+		if updateID != nil {
+			bindSeededRefreshToAssignment(t, cp, guide, parent.ChangeID, *updateID, parent.RequestRevision, op)
+		}
 		result, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 			ChangeID: parent.ChangeID, RequestRevision: parent.RequestRevision, Prompt: parent.Prompt,
 			RevisionNote: note, StoryRefreshOpID: &op, DesignUpdateID: updateID,
@@ -338,6 +341,9 @@ func TestViewsPageStudioDraftOptionTracksAppliedAnswer(t *testing.T) {
 	) *genhighbay.ChangeCard {
 		t.Helper()
 		op := seed(digit, note, option)
+		if updateID != nil {
+			bindSeededRefreshToAssignment(t, cp, guide, parent.ChangeID, *updateID, parent.RequestRevision, op)
+		}
 		result, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 			ChangeID: parent.ChangeID, RequestRevision: parent.RequestRevision, Prompt: parent.Prompt,
 			RevisionNote: note, StoryRefreshOpID: &op, DesignUpdateID: updateID,

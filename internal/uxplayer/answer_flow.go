@@ -13,6 +13,19 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
+const (
+	// reservationStoryPath names the Story file edited for the saved answers.
+	reservationStoryPath = "design/stories/story.go"
+	// reservationHoldsPath names the document edited for the same assignment.
+	reservationHoldsPath = "docs/design/reservation-holds.md"
+	// reservationHoldsText states both choices in the saved design document.
+	reservationHoldsText = "# Reservation holds\n\nHold an unclaimed reservation for one full day. Notify the library member when it expires.\n"
+	// holdCommitment records the person's choice of how long to hold a reservation.
+	holdCommitment = `Commitment("An unclaimed reservation is held for one full day.")`
+	// noticeCommitment records the person's choice of who receives the expiry notice.
+	noticeCommitment = `Commitment("The library member is notified when a reservation expires.")`
+)
+
 // saveAnswerBrief gives the reader a saved request while the Architect is working.
 func saveAnswerBrief(ctx context.Context, ws *workspace) error {
 	if err := startArchitect(ctx, ws); err != nil {
@@ -251,20 +264,30 @@ func publishAnswerFlow(ctx context.Context, ws *workspace) error {
 	if !ok {
 		return errors.New("the Architect has no applying answer update")
 	}
-	folder, err := ws.draftFolder(ctx)
+	if err := finalizeReservationChoices(work.InputDirectory); err != nil {
+		return err
+	}
+	if err := writeReservationDocument(work.InputDirectory, reservationHoldsPath, reservationHoldsText); err != nil {
+		return err
+	}
+	refresh := &genhighbay.RefreshDesignUpdatePayload{
+		ChangeID: card.ChangeID, UpdateID: work.UpdateID, RequestRevision: work.RequestRevision,
+	}
+	evaluated, err := invoke[genhighbay.StoryRefresh](ctx, ws.guide.RefreshDesignUpdate(), refresh)
 	if err != nil {
 		return err
 	}
-	if err := finalizeReservationChoices(folder); err != nil {
-		return err
+	for evaluated.State == "running" {
+		evaluated, err = invoke[genhighbay.StoryRefresh](ctx, ws.guide.RefreshDesignUpdate(), refresh)
+		if err != nil {
+			return err
+		}
 	}
-	draft, err := prepareReservationDraft(ctx, ws, "docs/design/reservation-holds.md",
-		"# Reservation holds\n\nHold an unclaimed reservation for one full day. Notify the library member when it expires.\n")
-	if err != nil {
-		return err
+	if evaluated.State != "succeeded" {
+		return fmt.Errorf("answer update evaluation %s: %s", evaluated.State, textOrEmpty(evaluated.Diagnostic))
 	}
 	err = reviseReservationProposal(ctx, ws, card, work.RequestRevision, &work.UpdateID,
-		draft.OpID, "Document the reservation window and who gets a notice.")
+		evaluated.OpID, "Document the reservation window and who gets a notice.")
 	if err == nil {
 		ws.run.summary = "The Architect updated the design from both saved answers."
 	}
@@ -274,15 +297,15 @@ func publishAnswerFlow(ctx context.Context, ws *workspace) error {
 // finalizeReservationChoices gives both selected options concrete commitments
 // under the same labels before the Architect publishes their assignment.
 func finalizeReservationChoices(folder string) error {
-	story := filepath.Join(folder, "design", "stories", "story.go")
+	story := filepath.Join(folder, reservationStoryPath)
 	words, err := os.ReadFile(story)
 	if err != nil {
 		return err
 	}
 	finalized := string(words)
 	for _, replacement := range [][2]string{
-		{`DraftOption("One full day")`, "Option(\"One full day\", func() {\n\t\t\tCommitment(\"An unclaimed reservation is held for one full day.\")\n\t\t\tNoStructuralChange()\n\t\t})"},
-		{`DraftOption("The library member")`, "Option(\"The library member\", func() {\n\t\t\tCommitment(\"The library member is notified when a reservation expires.\")\n\t\t\tNoStructuralChange()\n\t\t})"},
+		{`DraftOption("One full day")`, "Option(\"One full day\", func() {\n\t\t\t" + holdCommitment + "\n\t\t\tNoStructuralChange()\n\t\t})"},
+		{`DraftOption("The library member")`, "Option(\"The library member\", func() {\n\t\t\t" + noticeCommitment + "\n\t\t\tNoStructuralChange()\n\t\t})"},
 	} {
 		if !strings.Contains(finalized, replacement[0]) {
 			return errors.New("the draft does not offer " + replacement[0] + " to finalize")
@@ -295,14 +318,24 @@ func finalizeReservationChoices(folder string) error {
 // proposeReservationHistory adds a separate open Decision in the next
 // revision, leaving the receipt for the two applied choices readable.
 func proposeReservationHistory(ctx context.Context, ws *workspace) error {
-	folder, err := ws.draftFolder(ctx)
+	folder, err := ws.draftFolder(ctx, reservationStoryPath, reservationHoldsPath)
 	if err != nil {
 		return err
 	}
-	story := filepath.Join(folder, "design", "stories", "story.go")
+	document, err := os.ReadFile(filepath.Join(folder, reservationHoldsPath))
+	if err != nil {
+		return err
+	}
+	if string(document) != reservationHoldsText {
+		return errors.New("the draft did not receive the saved reservation document")
+	}
+	story := filepath.Join(folder, reservationStoryPath)
 	words, err := os.ReadFile(story)
 	if err != nil {
 		return err
+	}
+	if !strings.Contains(string(words), holdCommitment) || !strings.Contains(string(words), noticeCommitment) {
+		return errors.New("the draft Story did not receive both saved reservation commitments")
 	}
 	service := libraryServices(ws.run.name)[0]
 	trigger := fmt.Sprintf("\tTrigger(\"%s_flow_2_request\"", service)
@@ -343,14 +376,19 @@ func prepareReservationDraft(
 	if err != nil {
 		return nil, err
 	}
-	path = filepath.Join(folder, path)
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return nil, err
-	}
-	if err := os.WriteFile(path, []byte(words), 0o600); err != nil {
+	if err := writeReservationDocument(folder, path, words); err != nil {
 		return nil, err
 	}
 	return ws.refresh(ctx)
+}
+
+// writeReservationDocument creates or replaces a document in the selected source.
+func writeReservationDocument(folder, path, words string) error {
+	path = filepath.Join(folder, path)
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(path, []byte(words), 0o600)
 }
 
 // reviseReservationProposal publishes the evaluated draft as a revision of

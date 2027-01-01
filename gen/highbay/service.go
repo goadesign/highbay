@@ -64,30 +64,31 @@ type Service interface {
 	// keeping or editing it through prior_id or dropping it through
 	// removed_example_ids. Highbay keeps the IDs of kept examples, gives new
 	// examples the lowest check_NN ID neither card uses, adopts the evaluated
-	// draft's design, Stories, architecture, go.mod and made-from list when
+	// source's design, Stories, architecture, go.mod and made-from list when
 	// story_refresh_op_id is given, without reading any file, or keeps every
 	// snapshot field of the revision it revises when it is omitted, even with zero
 	// Stories, and saves the new revision in needs_confirmation status for the
-	// user's review. The analysis sends additions, edits, removals, and carries in
-	// question_edits. A carry names the Story Decision and the option that
-	// implements the earlier answer. The Story commitment is authorized only
-	// through Agreement. An edited question keeps its ID and position, and Highbay
-	// assigns IDs to new questions. The answers the user chose on the revised
-	// revision bind the new one, or the request is refused: it must keep each
-	// question listed in pending_answers and name the answer as its draft_option,
-	// and on every question it keeps it must still accept the answer listed in
-	// draft_answers. The user's recorded answers, and the confirmed answers of an
-	// agreed revision, then carry over, as draft_answers, to every question that
-	// keeps its ID and whose options and draft_option still accept them; a
-	// question that gains an option other than an answer the user was waiting for
-	// stays open, so the user answers it again. The new revision has no confirmed
-	// answers, confirmed_by or approval: earlier decisions otherwise carry over
-	// only where the analysis restates them in its summary, examples or preserved
-	// behaviors. The result is the change as get_change returns it. Highbay runs
-	// no model for this step and cannot judge whether the analysis is complete or
-	// correct. A project with a go.mod refuses an omitted op_id when the revision
-	// being revised has no design. A refresh from before the user dropped a build
-	// is refused with drafted_before_drop.
+	// user's review. When the assigned update requires evaluation, the operation
+	// must come from refresh_design_update for that assignment. The analysis sends
+	// additions, edits, removals, and carries in question_edits. A carry names the
+	// Story Decision and the option that implements the earlier answer. The Story
+	// commitment is authorized only through Agreement. An edited question keeps
+	// its ID and position, and Highbay assigns IDs to new questions. The answers
+	// the user chose on the revised revision bind the new one, or the request is
+	// refused: it must keep each question listed in pending_answers and name the
+	// answer as its draft_option, and on every question it keeps it must still
+	// accept the answer listed in draft_answers. The user's recorded answers, and
+	// the confirmed answers of an agreed revision, then carry over, as
+	// draft_answers, to every question that keeps its ID and whose options and
+	// draft_option still accept them; a question that gains an option other than
+	// an answer the user was waiting for stays open, so the user answers it again.
+	// The new revision has no confirmed answers, confirmed_by or approval: earlier
+	// decisions otherwise carry over only where the analysis restates them in its
+	// summary, examples or preserved behaviors. The result is the change as
+	// get_change returns it. Highbay runs no model for this step and cannot judge
+	// whether the analysis is complete or correct. A project with a go.mod refuses
+	// an omitted op_id when the revision being revised has no design. A refresh
+	// from before the user dropped a build is refused with drafted_before_drop.
 	ReviseChange(context.Context, *ReviseChangePayload) (res *ChangeCard, err error)
 	// Confirm or refine a Checkpoint 1 Change Card with the complete ambiguity
 	// answers and example table, or adopt the revision the guide proposed beside a
@@ -328,8 +329,8 @@ type Service interface {
 	// Read the guide's draft, .highbay-draft in the project folder: its go.mod,
 	// go.sum, Go design files under design/, services/*/design/, and diagram/ in
 	// gofmt form, diagram/layout.json, and Markdown specifications under
-	// docs/design/, never the rest of the project. If a saved Design change
-	// request is waiting to enter the draft, apply its exact edits before
+	// docs/design/, never the rest of the project. If a saved Design update is
+	// waiting to enter the ordinary draft, apply its exact edits before
 	// evaluating. If those edits overlap existing draft work, call update_draft to
 	// see what to correct. When the draft is missing, Highbay makes it first, from
 	// the newest design a Change Card holds whose versions are all on the draft's
@@ -370,39 +371,41 @@ type Service interface {
 	// go.mod or draft folder exists.
 	GetStoryRefresh(context.Context) (res *StoryRefresh, err error)
 	// The Architect updates its draft before drafting a new change or after the
-	// project folder changes. Highbay first brings in the exact before-and-after
-	// edits of a saved Design change request whose proposal is still current. It
-	// preserves independent draft edits and reports conflicts. It then brings in
-	// changes from the project. Until a change lands on the project, the project
-	// inputs come from the commit the person started. In an established workspace
-	// they come from the project folder. Highbay compares each draft file with its
-	// project version over a recorded base. The history base is the latest
-	// recorded version present in the project's committed history since the
-	// draft's start, or the starting folder version when that history supplies
-	// none. The comparison base is whichever of that history base and the outside
-	// version the draft last took was recorded later; with no previous take, it is
-	// the history base. A project version equal to the comparison base brings
-	// nothing. If the project's committed history gained a recorded version since
-	// the last take, Highbay takes and reports the project version without merging
-	// it. Otherwise an outside change is taken when the draft did not change that
-	// file, merged with git merge-file when both changed it, and listed to correct
-	// when both changed the same lines or one side removed what the other changed.
-	// Highbay lists draft files Go cannot parse and committed module settings the
-	// draft needs to carry forward. Highbay leaves go.mod edits to the file's
-	// owner. Each listed file names its folder. The Architect corrects draft
-	// files, and the project owner corrects project files. When a committed
-	// toolchain setting prevents the design check from loading, the project owner
-	// chooses and commits the correction before the Architect retries. When the
-	// relevant proposal, draft or project changes during preparation, call
-	// update_draft again. Highbay resumes any file write it recorded before the
-	// interruption. Highbay records an interrupted update so a later call can
-	// finish it without merging its result again; if the guide changed the file in
-	// between, the file is listed to correct. An uncommitted revert to an older
-	// version may bring nothing; when a build reports design_changed_outside for
-	// an uncommitted design change, the user commits the change in the project
-	// folder, then asks the guide to call update_draft, refresh_story and
-	// revise_change. Otherwise call refresh_story after this update. Takes no
-	// input.
+	// project folder changes. Highbay first brings in the exact edits of a saved
+	// Design update to the ordinary draft while the version it produced is current
+	// or still recorded in the change's active revision history. Updates to
+	// proposals reviewed on a selected project commit and updates to separate
+	// drawing reviews keep their own source. Highbay preserves independent draft
+	// edits and reports conflicts. It then brings in changes from the project.
+	// Until a change lands on the project, the project inputs come from the commit
+	// the person started. In an established workspace they come from the project
+	// folder. Highbay compares each draft file with its project version over a
+	// recorded base. The history base is the latest recorded version present in
+	// the project's committed history since the draft's start, or the starting
+	// folder version when that history supplies none. The comparison base is
+	// whichever of that history base and the outside version the draft last took
+	// was recorded later; with no previous take, it is the history base. A project
+	// version equal to the comparison base brings nothing. If the project's
+	// committed history gained a recorded version since the last take, Highbay
+	// takes and reports the project version without merging it. Otherwise an
+	// outside change is taken when the draft did not change that file, merged with
+	// git merge-file when both changed it, and listed to correct when both changed
+	// the same lines or one side removed what the other changed. Highbay lists
+	// draft files Go cannot parse and committed module settings the draft needs to
+	// carry forward. Highbay leaves go.mod edits to the file's owner. Each listed
+	// file names its folder. The Architect corrects draft files, and the project
+	// owner corrects project files. When a committed toolchain setting prevents
+	// the design check from loading, the project owner chooses and commits the
+	// correction before the Architect retries. When the relevant proposal, draft
+	// or project changes during preparation, call update_draft again. Highbay
+	// resumes any file write it recorded before the interruption. Highbay records
+	// an interrupted update so a later call can finish it without merging its
+	// result again; if the guide changed the file in between, the file is listed
+	// to correct. An uncommitted revert to an older version may bring nothing;
+	// when a build reports design_changed_outside for an uncommitted design
+	// change, the user commits the change in the project folder, then asks the
+	// guide to call update_draft, refresh_story and revise_change. Otherwise call
+	// refresh_story after this update. Takes no input.
 	UpdateDraft(context.Context) (res *DraftUpdateResult, err error)
 	// Read the project's registered agent roles and current herdr-core terminal,
 	// Chorus liveness, and unread-assignment facts. Reading creates nothing and
@@ -4025,17 +4028,15 @@ type DesignUpdateWorkBranchApplying struct {
 	UpdateID string
 	// Current revision on which to prepare the result.
 	RequestRevision string
-	// How the Architect publishes this update. Design change requests, proposal
-	// refreshes and evaluated updates to a separate drawing review use
-	// refresh_design_update on the assigned source. Other updates use
-	// refresh_story first when they affect the evaluated design. With either
-	// refresh, pass its succeeded op_id to revise_change.
+	// How the Architect publishes this update. An update that needs evaluation
+	// uses refresh_design_update on the assigned source and passes its succeeded
+	// op_id to revise_change. An update that changes only the Change Card uses
+	// revise_change directly and keeps its saved design. If it adds the first
+	// Story design, it can include that draft evaluation.
 	ApplyWith string
 	// Local, private source folder. When apply_with is
 	// refresh_design_update_then_revise_change, make the requested edits in this
-	// folder and evaluate it with refresh_design_update. When apply_with is
-	// refresh_story_then_revise_change, apply the prepared input to the ordinary
-	// draft and evaluate that draft with refresh_story.
+	// folder and evaluate it with refresh_design_update.
 	InputDirectory string
 	// Local JSON file with the person's exact accepted input and the
 	// resolved_conflicts list of reviewed files and their source version selectors.
@@ -7325,16 +7326,19 @@ type ReviseChangePayload struct {
 	// What this revision changes and why, in the user's terms, for example "Legal
 	// requires pre-approval before a listing goes live".
 	RevisionNote string
-	// op_id of a succeeded evaluation of the draft this revision adopts. Use the
-	// evaluation for this change or its assigned Design update. When omitted, the
+	// op_id of the succeeded evaluation this revision adopts. If
+	// take_design_update requires evaluation, use refresh_design_update with that
+	// assignment. A Change Card-only update uses an evaluation only when adding
+	// the first design. For an unassigned revision or a first design, use the
+	// ordinary draft or separate drawing review evaluation. When omitted, the
 	// revision keeps every snapshot field of the revision it revises: design,
 	// Stories, architecture, go.mod and made-from list, even with zero Stories. A
 	// project with a go.mod refuses an omitted op_id when that revision has no
 	// design. Highbay reads no file.
 	StoryRefreshOpID *string
-	// Assigned update_id from take_design_update when this evaluated revision
-	// applies an accepted Design update. Supply the succeeded story_refresh_op_id
-	// with it.
+	// Assigned update_id from take_design_update when this revision applies an
+	// accepted Design update. When the assignment requires evaluation, include its
+	// succeeded story_refresh_op_id.
 	DesignUpdateID *string
 	// Your analysis of the revised prompt against the current card and the
 	// target's current design.
@@ -20745,17 +20749,15 @@ type jsonDesignUpdateWorkBranchApplyingTransport struct {
 	UpdateID *string `json:"update_id"`
 	// Current revision on which to prepare the result.
 	RequestRevision *string `json:"request_revision"`
-	// How the Architect publishes this update. Design change requests, proposal
-	// refreshes and evaluated updates to a separate drawing review use
-	// refresh_design_update on the assigned source. Other updates use
-	// refresh_story first when they affect the evaluated design. With either
-	// refresh, pass its succeeded op_id to revise_change.
+	// How the Architect publishes this update. An update that needs evaluation
+	// uses refresh_design_update on the assigned source and passes its succeeded
+	// op_id to revise_change. An update that changes only the Change Card uses
+	// revise_change directly and keeps its saved design. If it adds the first
+	// Story design, it can include that draft evaluation.
 	ApplyWith *string `json:"apply_with"`
 	// Local, private source folder. When apply_with is
 	// refresh_design_update_then_revise_change, make the requested edits in this
-	// folder and evaluate it with refresh_design_update. When apply_with is
-	// refresh_story_then_revise_change, apply the prepared input to the ordinary
-	// draft and evaluate that draft with refresh_story.
+	// folder and evaluate it with refresh_design_update.
 	InputDirectory *string `json:"input_directory"`
 	// Local JSON file with the person's exact accepted input and the
 	// resolved_conflicts list of reviewed files and their source version selectors.
@@ -20786,8 +20788,8 @@ func validatejsonDesignUpdateWorkBranchApplyingTransport(value *jsonDesignUpdate
 		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_input_path", "body"))
 	}
 	if value.ApplyWith != nil {
-		if !(*value.ApplyWith == "revise_change" || *value.ApplyWith == "refresh_story_then_revise_change" || *value.ApplyWith == "refresh_design_update_then_revise_change") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.apply_with", *value.ApplyWith, []any{"revise_change", "refresh_story_then_revise_change", "refresh_design_update_then_revise_change"}))
+		if !(*value.ApplyWith == "revise_change" || *value.ApplyWith == "refresh_design_update_then_revise_change") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.apply_with", *value.ApplyWith, []any{"revise_change", "refresh_design_update_then_revise_change"}))
 		}
 	}
 	if value.TargetCommit != nil {
@@ -28489,16 +28491,19 @@ type jsonReviseChangePayloadTransport struct {
 	// What this revision changes and why, in the user's terms, for example "Legal
 	// requires pre-approval before a listing goes live".
 	RevisionNote *string `json:"revision_note"`
-	// op_id of a succeeded evaluation of the draft this revision adopts. Use the
-	// evaluation for this change or its assigned Design update. When omitted, the
+	// op_id of the succeeded evaluation this revision adopts. If
+	// take_design_update requires evaluation, use refresh_design_update with that
+	// assignment. A Change Card-only update uses an evaluation only when adding
+	// the first design. For an unassigned revision or a first design, use the
+	// ordinary draft or separate drawing review evaluation. When omitted, the
 	// revision keeps every snapshot field of the revision it revises: design,
 	// Stories, architecture, go.mod and made-from list, even with zero Stories. A
 	// project with a go.mod refuses an omitted op_id when that revision has no
 	// design. Highbay reads no file.
 	StoryRefreshOpID *string `json:"story_refresh_op_id,omitempty"`
-	// Assigned update_id from take_design_update when this evaluated revision
-	// applies an accepted Design update. Supply the succeeded story_refresh_op_id
-	// with it.
+	// Assigned update_id from take_design_update when this revision applies an
+	// accepted Design update. When the assignment requires evaluation, include its
+	// succeeded story_refresh_op_id.
 	DesignUpdateID *string `json:"design_update_id,omitempty"`
 	// Your analysis of the revised prompt against the current card and the
 	// target's current design.
@@ -48172,8 +48177,8 @@ func validateDesignUpdateAssignmentOriginal(value *DesignUpdateAssignment) (err 
 
 // validateDesignUpdateWorkBranchApplyingOriginal checks the original typed value before JSON conversion.
 func validateDesignUpdateWorkBranchApplyingOriginal(value *DesignUpdateWorkBranchApplying) (err error) {
-	if !(value.ApplyWith == "revise_change" || value.ApplyWith == "refresh_story_then_revise_change" || value.ApplyWith == "refresh_design_update_then_revise_change") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.apply_with", value.ApplyWith, []any{"revise_change", "refresh_story_then_revise_change", "refresh_design_update_then_revise_change"}))
+	if !(value.ApplyWith == "revise_change" || value.ApplyWith == "refresh_design_update_then_revise_change") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.apply_with", value.ApplyWith, []any{"revise_change", "refresh_design_update_then_revise_change"}))
 	}
 	if value.TargetCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("value.target_commit", string(*value.TargetCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
@@ -194778,14 +194783,14 @@ func validateDesignUpdateAssignmentJSONValue5(path string, value any, descriptio
 		case "apply_with":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "How the Architect publishes this update. Design change requests, proposal refreshes and evaluated updates to a separate drawing review use refresh_design_update on the assigned source. Other updates use refresh_story first when they affect the evaluated design. With either refresh, pass its succeeded op_id to revise_change.",
+				typed[key], "How the Architect publishes this update. An update that needs evaluation uses refresh_design_update on the assigned source and passes its succeeded op_id to revise_change. An update that changes only the Change Card uses revise_change directly and keeps its saved design. If it adds the first Story design, it can include that draft evaluation.",
 			); err != nil {
 				return err
 			}
 		case "input_directory":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Local, private source folder. When apply_with is refresh_design_update_then_revise_change, make the requested edits in this folder and evaluate it with refresh_design_update. When apply_with is refresh_story_then_revise_change, apply the prepared input to the ordinary draft and evaluate that draft with refresh_story.",
+				typed[key], "Local, private source folder. When apply_with is refresh_design_update_then_revise_change, make the requested edits in this folder and evaluate it with refresh_design_update.",
 			); err != nil {
 				return err
 			}
@@ -203198,7 +203203,7 @@ func validateReviseChangePayloadJSONValue(path string, value any, description st
 		case "design_update_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Assigned update_id from take_design_update when this evaluated revision applies an accepted Design update. Supply the succeeded story_refresh_op_id with it.",
+				typed[key], "Assigned update_id from take_design_update when this revision applies an accepted Design update. When the assignment requires evaluation, include its succeeded story_refresh_op_id.",
 			); err != nil {
 				return err
 			}
@@ -203226,7 +203231,7 @@ func validateReviseChangePayloadJSONValue(path string, value any, description st
 		case "story_refresh_op_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "op_id of a succeeded evaluation of the draft this revision adopts. Use the evaluation for this change or its assigned Design update. When omitted, the revision keeps every snapshot field of the revision it revises: design, Stories, architecture, go.mod and made-from list, even with zero Stories. A project with a go.mod refuses an omitted op_id when that revision has no design. Highbay reads no file.",
+				typed[key], "op_id of the succeeded evaluation this revision adopts. If take_design_update requires evaluation, use refresh_design_update with that assignment. A Change Card-only update uses an evaluation only when adding the first design. For an unassigned revision or a first design, use the ordinary draft or separate drawing review evaluation. When omitted, the revision keeps every snapshot field of the revision it revises: design, Stories, architecture, go.mod and made-from list, even with zero Stories. A project with a go.mod refuses an omitted op_id when that revision has no design. Highbay reads no file.",
 			); err != nil {
 				return err
 			}

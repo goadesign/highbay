@@ -2049,16 +2049,19 @@ type (
 		// What this revision changes and why, in the user's terms, for example "Legal
 		// requires pre-approval before a listing goes live".
 		RevisionNote *string `json:"revision_note"`
-		// op_id of a succeeded evaluation of the draft this revision adopts. Use the
-		// evaluation for this change or its assigned Design update. When omitted, the
+		// op_id of the succeeded evaluation this revision adopts. If
+		// take_design_update requires evaluation, use refresh_design_update with that
+		// assignment. A Change Card-only update uses an evaluation only when adding
+		// the first design. For an unassigned revision or a first design, use the
+		// ordinary draft or separate drawing review evaluation. When omitted, the
 		// revision keeps every snapshot field of the revision it revises: design,
 		// Stories, architecture, go.mod and made-from list, even with zero Stories. A
 		// project with a go.mod refuses an omitted op_id when that revision has no
 		// design. Highbay reads no file.
 		StoryRefreshOpID *string `json:"story_refresh_op_id,omitempty"`
-		// Assigned update_id from take_design_update when this evaluated revision
-		// applies an accepted Design update. Supply the succeeded story_refresh_op_id
-		// with it.
+		// Assigned update_id from take_design_update when this revision applies an
+		// accepted Design update. When the assignment requires evaluation, include its
+		// succeeded story_refresh_op_id.
 		DesignUpdateID *string `json:"design_update_id,omitempty"`
 		// Your analysis of the revised prompt against the current card and the
 		// target's current design.
@@ -3949,17 +3952,15 @@ type (
 		UpdateID *string `json:"update_id"`
 		// Current revision on which to prepare the result.
 		RequestRevision *string `json:"request_revision"`
-		// How the Architect publishes this update. Design change requests, proposal
-		// refreshes and evaluated updates to a separate drawing review use
-		// refresh_design_update on the assigned source. Other updates use
-		// refresh_story first when they affect the evaluated design. With either
-		// refresh, pass its succeeded op_id to revise_change.
+		// How the Architect publishes this update. An update that needs evaluation
+		// uses refresh_design_update on the assigned source and passes its succeeded
+		// op_id to revise_change. An update that changes only the Change Card uses
+		// revise_change directly and keeps its saved design. If it adds the first
+		// Story design, it can include that draft evaluation.
 		ApplyWith *string `json:"apply_with"`
 		// Local, private source folder. When apply_with is
 		// refresh_design_update_then_revise_change, make the requested edits in this
-		// folder and evaluate it with refresh_design_update. When apply_with is
-		// refresh_story_then_revise_change, apply the prepared input to the ordinary
-		// draft and evaluate that draft with refresh_story.
+		// folder and evaluate it with refresh_design_update.
 		InputDirectory *string `json:"input_directory"`
 		// Local JSON file with the person's exact accepted input and the
 		// resolved_conflicts list of reviewed files and their source version selectors.

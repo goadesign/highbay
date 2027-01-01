@@ -44,22 +44,22 @@ func TestDesignUpdateApplyWithPerKind(t *testing.T) {
 	}{
 		{"document edit refreshes first", designed,
 			genhighbay.NewDesignUpdateEditDocumentEdit(&genhighbay.DesignUpdateEditBranchDocumentEdit{Path: "docs/design/notes.md", Markdown: "# Notes\n"}),
-			"refresh_story_then_revise_change"},
+			designUpdateAssignedRefresh},
 		{"answer refreshes first", designed,
 			genhighbay.NewDesignUpdateEditAnswer(&genhighbay.DesignUpdateEditBranchAnswer{}),
-			"refresh_story_then_revise_change"},
+			designUpdateAssignedRefresh},
 		{"removal response refreshes first", designed,
 			genhighbay.NewDesignUpdateEditResolveRemoval(&genhighbay.DesignUpdateEditBranchResolveRemoval{}),
-			"refresh_story_then_revise_change"},
+			designUpdateAssignedRefresh},
 		{"restore refreshes first", designed,
 			genhighbay.NewDesignUpdateEditRestore(&genhighbay.DesignUpdateEditBranchRestore{TargetRevision: "earlier"}),
-			"refresh_story_then_revise_change"},
+			designUpdateAssignedRefresh},
 		{"undo refreshes first", designed,
 			genhighbay.NewDesignUpdateEditUndo(&genhighbay.DesignUpdateEditBranchUndo{TargetUpdateID: "applied"}),
-			"refresh_story_then_revise_change"},
+			designUpdateAssignedRefresh},
 		{"keeping an earlier answer on a designed proposal refreshes first", designed,
 			questionResponse(genhighbay.NewQuestionAnswerResponseKeep(&genhighbay.RetainQuestionAnswer{})),
-			"refresh_story_then_revise_change"},
+			designUpdateAssignedRefresh},
 		{"keeping an earlier answer without a design revises directly", undesigned,
 			questionResponse(genhighbay.NewQuestionAnswerResponseKeep(&genhighbay.RetainQuestionAnswer{})),
 			"revise_change"},
@@ -83,23 +83,16 @@ func TestDesignUpdateApplyWithPerKind(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			update := savedDesignUpdate{Item: genhighbay.DesignUpdate{Input: tc.input}}
-			got := designUpdateApplyWith(tc.record, update, false)
+			got := designUpdateApplyWith(tc.record, update)
 			assert.Equal(t, tc.want, got)
-			drawingReview := designUpdateApplyWith(tc.record, update, true)
-			if tc.want == "refresh_story_then_revise_change" {
-				assert.Equal(t, "refresh_design_update_then_revise_change", drawingReview)
-			} else {
-				assert.Equal(t, tc.want, drawingReview)
-			}
 		})
 	}
 }
 
 // TestDesignUpdateForRevisionRequiresRefreshedStory pins the refusal side
 // of the same predicate: publishing without the succeeded refresh op is
-// refused exactly where apply_with names refresh_story_then_revise_change,
-// including a choose response on a designed proposal, which revises only
-// once the Story has been refreshed.
+// refused exactly when apply_with names refresh_design_update_then_revise_change.
+// Applying a card-only answer can accompany the first Story design.
 func TestDesignUpdateForRevisionRequiresRefreshedStory(t *testing.T) {
 	designed := &designeval.SystemEvaluation{}
 	questionResponse := func(response genhighbay.QuestionAnswerResponse) genhighbay.DesignUpdateEdit {
@@ -110,10 +103,15 @@ func TestDesignUpdateForRevisionRequiresRefreshedStory(t *testing.T) {
 			})
 	}
 	applyingRecord := func(eval *designeval.SystemEvaluation, input genhighbay.DesignUpdateEdit) storedChangeCard {
+		var designCommit string
+		if eval != nil {
+			designCommit = "saved design"
+		}
 		return storedChangeCard{
 			proposed: &storedRevision{
-				card:       &genhighbay.ChangeCard{ChangeID: "chg", RequestRevision: "rev"},
-				systemEval: eval,
+				card:         &genhighbay.ChangeCard{ChangeID: "chg", RequestRevision: "rev"},
+				designCommit: designCommit,
+				systemEval:   eval,
 			},
 			designUpdates: []savedDesignUpdate{{
 				Item: genhighbay.DesignUpdate{
@@ -130,6 +128,11 @@ func TestDesignUpdateForRevisionRequiresRefreshedStory(t *testing.T) {
 			ChangeID: "chg", RequestRevision: "rev", DesignUpdateID: &updateID, StoryRefreshOpID: op,
 		}
 	}
+	acceptExample := genhighbay.NewDesignUpdateEditResolveExampleReview(
+		&genhighbay.DesignUpdateEditBranchResolveExampleReview{
+			Previous: &genhighbay.RecordedExample{ExampleID: "ex-1"},
+			Response: genhighbay.NewExampleReviewResponseAccept(&genhighbay.AcceptExampleChange{}),
+		})
 	op := "op-1"
 	for _, tc := range []struct {
 		name   string
@@ -138,25 +141,22 @@ func TestDesignUpdateForRevisionRequiresRefreshedStory(t *testing.T) {
 		want   string
 	}{
 		{"document edit without the refresh op is refused", applyingRecord(designed,
-			genhighbay.NewDesignUpdateEditDocumentEdit(&genhighbay.DesignUpdateEditBranchDocumentEdit{Path: "docs/design/notes.md", Markdown: "# Notes\n"})), nil, "run refresh_story"},
+			genhighbay.NewDesignUpdateEditDocumentEdit(&genhighbay.DesignUpdateEditBranchDocumentEdit{Path: "docs/design/notes.md", Markdown: "# Notes\n"})), nil, "call refresh_design_update"},
 		{"document edit with the refresh op proceeds", applyingRecord(designed,
 			genhighbay.NewDesignUpdateEditDocumentEdit(&genhighbay.DesignUpdateEditBranchDocumentEdit{Path: "docs/design/notes.md", Markdown: "# Notes\n"})), &op, ""},
 		{"choosing a new answer proceeds without the refresh op", applyingRecord(designed,
 			questionResponse(genhighbay.NewQuestionAnswerResponseChoose(&genhighbay.QuestionAnswerResponseBranchChoose{Answer: "Nobody"}))), nil, ""},
-		{"choosing a new answer proceeds with the refresh op", applyingRecord(designed,
+		{"choosing a new answer while adding the first design proceeds with the refresh op", applyingRecord(nil,
 			questionResponse(genhighbay.NewQuestionAnswerResponseChoose(&genhighbay.QuestionAnswerResponseBranchChoose{Answer: "Nobody"}))), &op, ""},
 		{"choosing a new answer without a design proceeds without the refresh op", applyingRecord(nil,
 			questionResponse(genhighbay.NewQuestionAnswerResponseChoose(&genhighbay.QuestionAnswerResponseBranchChoose{Answer: "Nobody"}))), nil, ""},
 		{"keeping an earlier answer on a designed proposal without the refresh op is refused", applyingRecord(designed,
-			questionResponse(genhighbay.NewQuestionAnswerResponseKeep(&genhighbay.RetainQuestionAnswer{}))), nil, "run refresh_story"},
+			questionResponse(genhighbay.NewQuestionAnswerResponseKeep(&genhighbay.RetainQuestionAnswer{}))), nil, "call refresh_design_update"},
 		{"removing an earlier answer on a designed proposal proceeds without the refresh op", applyingRecord(designed,
 			questionResponse(genhighbay.NewQuestionAnswerResponseRemove(&genhighbay.DropAnsweredQuestion{}))), nil, ""},
-		{"accepting an edited example proceeds without the refresh op", applyingRecord(designed,
-			genhighbay.NewDesignUpdateEditResolveExampleReview(
-				&genhighbay.DesignUpdateEditBranchResolveExampleReview{
-					Previous: &genhighbay.RecordedExample{ExampleID: "ex-1"},
-					Response: genhighbay.NewExampleReviewResponseAccept(&genhighbay.AcceptExampleChange{}),
-				})), nil, ""},
+		{"accepting an edited example proceeds without the refresh op", applyingRecord(designed, acceptExample), nil, ""},
+		{"accepting an edited example cannot replace the saved design", applyingRecord(designed, acceptExample), &op,
+			"call revise_change without story_refresh_op_id to keep its saved design"},
 		{"accepting a dropped preserved behavior proceeds without the refresh op", applyingRecord(designed,
 			genhighbay.NewDesignUpdateEditResolvePreservedReview(
 				&genhighbay.DesignUpdateEditBranchResolvePreservedReview{
