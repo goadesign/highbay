@@ -63,6 +63,14 @@ func EncodeListPromptsRequest(encoder func(*http.Request) goahttp.Encoder) func(
 //   - "unauthorized" (type prompts.Unauthorized): http.StatusUnauthorized
 //   - error: internal error
 func DecodeListPromptsResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return decodeListPromptsResponse(decoder, restoreBody, nil)
+}
+
+// decodeListPromptsResponse decodes a response like DecodeListPromptsResponse
+// and calls responseErrorDecoder for a response no generated case recognizes.
+// A nil responseErrorDecoder, or one that returns a nil error, keeps the
+// invalid response fallback.
+func decodeListPromptsResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool, responseErrorDecoder func(*http.Response) error) func(*http.Response) (any, error) {
 	return func(resp *http.Response) (result any, decodeErr error) {
 		responseBody := resp.Body
 		if restoreBody {
@@ -112,6 +120,13 @@ func DecodeListPromptsResponse(decoder func(*http.Response) goahttp.Decoder, res
 			body, err := io.ReadAll(resp.Body)
 			if err != nil {
 				return nil, goahttp.ErrDecodingError("prompts", "list_prompts", err)
+			}
+			if responseErrorDecoder != nil {
+				errResp := *resp
+				errResp.Body = io.NopCloser(bytes.NewReader(body))
+				if err := responseErrorDecoder(&errResp); err != nil {
+					return nil, err
+				}
 			}
 			return nil, goahttp.ErrInvalidResponse("prompts", "list_prompts", resp.StatusCode, string(body))
 		}
@@ -178,6 +193,14 @@ func EncodeOverridePromptRequest(encoder func(*http.Request) goahttp.Encoder) fu
 //   - "unauthorized" (type prompts.Unauthorized): http.StatusUnauthorized
 //   - error: internal error
 func DecodeOverridePromptResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return decodeOverridePromptResponse(decoder, restoreBody, nil)
+}
+
+// decodeOverridePromptResponse decodes a response like
+// DecodeOverridePromptResponse and calls responseErrorDecoder for a response
+// no generated case recognizes. A nil responseErrorDecoder, or one that
+// returns a nil error, keeps the invalid response fallback.
+func decodeOverridePromptResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool, responseErrorDecoder func(*http.Response) error) func(*http.Response) (any, error) {
 	return func(resp *http.Response) (result any, decodeErr error) {
 		responseBody := resp.Body
 		if restoreBody {
@@ -255,6 +278,13 @@ func DecodeOverridePromptResponse(decoder func(*http.Response) goahttp.Decoder, 
 			body, err := io.ReadAll(resp.Body)
 			if err != nil {
 				return nil, goahttp.ErrDecodingError("prompts", "override_prompt", err)
+			}
+			if responseErrorDecoder != nil {
+				errResp := *resp
+				errResp.Body = io.NopCloser(bytes.NewReader(body))
+				if err := responseErrorDecoder(&errResp); err != nil {
+					return nil, err
+				}
 			}
 			return nil, goahttp.ErrInvalidResponse("prompts", "override_prompt", resp.StatusCode, string(body))
 		}

@@ -802,12 +802,10 @@ func unmarshalRequiredClientCapabilitiesResponseBodyToMcpintakeRequiredClientCap
 func unmarshalElicitationCapabilitiesResponseBodyToMcpintakeElicitationCapabilities(v *ElicitationCapabilitiesResponseBody) *mcpintake.ElicitationCapabilities {
 	res := &mcpintake.ElicitationCapabilities{}
 	if v.Form != nil {
-		res.Form = &struct {
-		}{}
+		res.Form = &struct{}{}
 	}
 	if v.URL != nil {
-		res.URL = &struct {
-		}{}
+		res.URL = &struct{}{}
 	}
 
 	return res

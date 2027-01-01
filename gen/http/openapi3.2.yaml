@@ -23588,7 +23588,7 @@ paths:
             tags:
                 - highbay
             summary: draft_override highbay
-            description: Replace a prompt template on the live target started by start_live_target and return the version that target accepted. A rejected update leaves the target's text unchanged. An update_not_confirmed error means the target may or may not have applied the draft.
+            description: Replace a prompt template on the running app and return the version it accepted and the Builder's next step. The draft only changes that app. A rejected update leaves the app's text unchanged. An update_not_confirmed error means the app may or may not have applied the draft.
             operationId: highbay#draft_override
             requestBody:
                 description: Request body for draft_override.
@@ -23610,6 +23610,8 @@ paths:
                                 $ref: '#/components/schemas/DraftOverrideResult'
                             example:
                                 message: Repellat saepe fugit voluptatem harum.
+                                next_actions:
+                                    - get_builder_assignment
                                 prompt_version: Quasi libero et optio aut iure.
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -54951,19 +54953,29 @@ components:
             properties:
                 message:
                     type: string
-                    description: Operator-facing status explanation.
+                    description: Names the accepted draft, the commit the app runs, and the Builder's next step.
                     example: Repellat saepe fugit voluptatem harum.
+                next_actions:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/BuilderNextAction'
+                    description: Contains get_builder_assignment so the Builder can read its current work. Empty when its working copy is held for review and the Builder must wait for an assignment notice.
+                    example:
+                        - get_builder_assignment
                 prompt_version:
                     type: string
                     description: Version of the accepted prompt text, as the live target returned it.
                     example: Quasi libero et optio aut iure.
-            description: The live target's confirmation that it saved the prompt draft.
+            description: The prompt version the running app accepted and what the Builder can do next. The draft applies only to that app.
             example:
                 message: Repellat saepe fugit voluptatem harum.
+                next_actions:
+                    - get_builder_assignment
                 prompt_version: Quasi libero et optio aut iure.
             required:
                 - prompt_version
                 - message
+                - next_actions
         DraftUpdateResult:
             type: object
             properties:
