@@ -18,14 +18,14 @@ var StartLiveTargetPayload = Type("StartLiveTargetPayload", func() {
 	Required("change_id", "candidate_commit")
 })
 
-// PromptVersion identifies the wording one prompt of a live target runs with.
+// PromptVersion identifies one wording of one prompt of a live target.
 var PromptVersion = Type("PromptVersion", func() {
 	Description("One prompt of a live target and the version of its wording, never the text.")
 	Attribute("service_key", String, "Service key owning this prompt in a multi-service live target.", func() {
 		MinLength(1)
 	})
 	Attribute("prompt_id", String, "Registered prompt identifier.")
-	Attribute("version", String, "Version of the text in force, as the live target returned it.")
+	Attribute("version", String, "Version of the wording, as get_live_target reports it.")
 	Required("prompt_id", "version")
 })
 
@@ -83,12 +83,14 @@ var LiveTargetStarting = Type("LiveTargetStarting", func() {
 	Required("candidate_commit", "since")
 })
 
-// LivePrompt is one prompt whose draft a running live target accepted.
+// LivePrompt is one prompt whose wording a draft changed on a running live
+// target.
 var LivePrompt = Type("LivePrompt", func() {
-	Description("A prompt whose text the live target replaced with an accepted draft, and the version now in force. There is one entry per (service_key, prompt_id): a later draft of the same prompt replaces it. The text itself is never returned.")
+	Description("A prompt with a draft, and the newest version sent to the live target. There is one entry per (service_key, prompt_id): a later draft of the same prompt replaces it, and a draft the target refuses changes nothing. The text itself is never returned.")
 	Extend(PromptVersion)
-	Attribute("accepted_at", String, "When the live target first accepted the version in force. A later draft that the target answers with the same version, such as the same text sent again, keeps this time.", func() { Format(FormatDateTime) })
-	Required("accepted_at")
+	Attribute("sent_at", String, "When this version was sent. Sending the same text again keeps this time.", func() { Format(FormatDateTime) })
+	Attribute("confirmed", Boolean, "Whether the live target accepted this version. It is false while the update is under way and after its answer was lost: the target may use this version, or still the wording before it.")
+	Required("sent_at", "confirmed")
 })
 
 // LiveServiceTarget describes one running service process inside a multi-binary live target.
@@ -106,7 +108,7 @@ var RunningLiveTarget = Type("RunningLiveTarget", func() {
 	Attribute("candidate_commit", String, "The commit it was built from.")
 	Attribute("url", String, "The primary edge origin it listens on, as its evaluator suite reported it.")
 	Attribute("started_at", String, "When it became ready.", func() { Format(FormatDateTime) })
-	Attribute("prompts", ArrayOf(LivePrompt), "One entry per prompt whose draft it accepted, sorted by service_key and prompt_id; empty when none.")
+	Attribute("prompts", ArrayOf(LivePrompt), "One entry per prompt with a draft, sorted by service_key and prompt_id; empty when none.")
 	Attribute("services", ArrayOf(LiveServiceTarget), "Per-service loopback origins and discovered prompt registries for multi-service live targets.")
 	Attribute("target_id", BuildTargetID, "Exact target selected at start. Absent only when a stored evaluator starts a confirmed change with no open build.")
 	Attribute("environment", String, "Dependency profile used for this start, when one was recorded.")

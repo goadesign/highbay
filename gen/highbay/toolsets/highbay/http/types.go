@@ -4215,15 +4215,17 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	LivePromptTransport struct {
-		// When the live target first accepted the version in force. A later draft that
-		// the target answers with the same version, such as the same text sent again,
-		// keeps this time.
-		AcceptedAt *string `json:"accepted_at"`
+		// When this version was sent. Sending the same text again keeps this time.
+		SentAt *string `json:"sent_at"`
+		// Whether the live target accepted this version. It is false while the update
+		// is under way and after its answer was lost: the target may use this version,
+		// or still the wording before it.
+		Confirmed *bool `json:"confirmed"`
 		// Service key owning this prompt in a multi-service live target.
 		ServiceKey *string `json:"service_key,omitempty"`
 		// Registered prompt identifier.
 		PromptID *string `json:"prompt_id"`
-		// Version of the text in force, as the live target returned it.
+		// Version of the wording, as get_live_target reports it.
 		Version *string `json:"version"`
 	}
 	// LiveServiceTargetTransport is the internal JSON transport type for LiveServiceTargetTransport.
@@ -5292,8 +5294,8 @@ type (
 		URL *string `json:"url"`
 		// When it became ready.
 		StartedAt *string `json:"started_at"`
-		// One entry per prompt whose draft it accepted, sorted by service_key and
-		// prompt_id; empty when none.
+		// One entry per prompt with a draft, sorted by service_key and prompt_id;
+		// empty when none.
 		Prompts []*LivePromptTransport `json:"prompts"`
 		// Per-service loopback origins and discovered prompt registries for
 		// multi-service live targets.

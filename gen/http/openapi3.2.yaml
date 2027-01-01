@@ -21666,7 +21666,7 @@ paths:
             tags:
                 - highbay
             summary: get_live_target highbay
-            description: 'Report this server''s live target: none; starting, with the commit being built; running, with its commit, its address, when it became ready and, for each prompt whose draft it accepted, the prompt identifier, the version in force and when it was accepted; ended after an unexpected ending with confirmed cleanup; start_failed after an accepted start that did not produce a running target, with what failed; or not confirmed stopped, with what to do next. Prompt text is never returned. It changes nothing and saves nothing: an ended observation lasts until explicit stop, an accepted replacement, or server restart, and a failed start until the next accepted start or server restart.'
+            description: 'Report this server''s live target: none; starting, with the commit being built; running, with its commit, its address, when it became ready and, for each prompt with a draft, the prompt identifier, the newest version sent, when it was sent and whether the target confirmed it; ended after an unexpected ending with confirmed cleanup; start_failed after an accepted start that did not produce a running target, with what failed; or not confirmed stopped, with what to do next. Prompt text is never returned. It changes nothing and saves nothing: an ended observation lasts until explicit stop, an accepted replacement, or server restart, and a failed start until the next accepted start or server restart.'
             operationId: highbay#get_live_target
             responses:
                 "200":
@@ -21833,7 +21833,7 @@ paths:
             tags:
                 - highbay
             summary: start_result highbay
-            description: Run a result on the user's computer from Try it live on the views page. It starts the same one live target as start_live_target, from the same accepted tests and model. Starting it stops the app that runs now and discards that app's changed prompt wording. When the running app has wording that discard_prompts does not list at its current version, such as a draft a Builder added since the page read it, the start is refused, and the app and all its wording stay.
+            description: Run the open build's current result on the user's computer from Try it live on the views page. It starts the same one live target as start_live_target, from the same accepted tests and model. Starting it stops the app that runs now and discards that app's changed prompt wording. A candidate_commit that is not the assembled commit of the open build is refused as a conflict. When the running app has wording that discard_prompts does not list at its newest version, such as a draft a Builder sent since the page read it, the start is refused too. Every refusal leaves the app and all its wording in place.
             operationId: highbay#start_result
             requestBody:
                 description: Request body for start_result.
@@ -21989,7 +21989,7 @@ paths:
             tags:
                 - highbay
             summary: stop_result highbay
-            description: Stop the running result from Try it live on the views page and discard its changed prompt wording. When the app has wording that discard_prompts does not list at its current version, the stop is refused, and the app and all its wording stay. If nothing runs, report that and clear an ended notice for this commit.
+            description: Stop the running result from Try it live on the views page and discard its changed prompt wording. When the app has wording that discard_prompts does not list at its newest version, the stop is refused, and the app and all its wording stay. If nothing runs, report that and clear an ended notice for this commit.
             operationId: highbay#stop_result
             requestBody:
                 description: Request body for stop_result.
@@ -53736,15 +53736,19 @@ components:
         LivePrompt:
             type: object
             properties:
-                accepted_at:
-                    type: string
-                    description: When the live target first accepted the version in force. A later draft that the target answers with the same version, such as the same text sent again, keeps this time.
-                    example: "1979-11-05T23:32:08Z"
-                    format: date-time
+                confirmed:
+                    type: boolean
+                    description: 'Whether the live target accepted this version. It is false while the update is under way and after its answer was lost: the target may use this version, or still the wording before it.'
+                    example: false
                 prompt_id:
                     type: string
                     description: Registered prompt identifier.
                     example: Rerum sint ut aperiam est.
+                sent_at:
+                    type: string
+                    description: When this version was sent. Sending the same text again keeps this time.
+                    example: "1974-02-11T19:56:32Z"
+                    format: date-time
                 service_key:
                     type: string
                     description: Service key owning this prompt in a multi-service live target.
@@ -53752,16 +53756,18 @@ components:
                     minLength: 1
                 version:
                     type: string
-                    description: Version of the text in force, as the live target returned it.
+                    description: Version of the wording, as get_live_target reports it.
                     example: Nisi consequuntur nulla error nisi quibusdam.
-            description: 'A prompt whose text the live target replaced with an accepted draft, and the version now in force. There is one entry per (service_key, prompt_id): a later draft of the same prompt replaces it. The text itself is never returned.'
+            description: 'A prompt with a draft, and the newest version sent to the live target. There is one entry per (service_key, prompt_id): a later draft of the same prompt replaces it, and a draft the target refuses changes nothing. The text itself is never returned.'
             example:
-                accepted_at: "1979-11-05T23:32:08Z"
+                confirmed: false
                 prompt_id: Rerum sint ut aperiam est.
+                sent_at: "1974-02-11T19:56:32Z"
                 service_key: 90e
                 version: Nisi consequuntur nulla error nisi quibusdam.
             required:
-                - accepted_at
+                - sent_at
+                - confirmed
                 - prompt_id
                 - version
         LiveServiceTarget:
@@ -53880,18 +53886,21 @@ components:
                                 type: array
                                 items:
                                     $ref: '#/components/schemas/LivePrompt'
-                                description: One entry per prompt whose draft it accepted, sorted by service_key and prompt_id; empty when none.
+                                description: One entry per prompt with a draft, sorted by service_key and prompt_id; empty when none.
                                 example:
-                                    - accepted_at: "1979-11-05T23:32:08Z"
+                                    - confirmed: false
                                       prompt_id: Rerum sint ut aperiam est.
+                                      sent_at: "1974-02-11T19:56:32Z"
                                       service_key: 90e
                                       version: Nisi consequuntur nulla error nisi quibusdam.
-                                    - accepted_at: "1979-11-05T23:32:08Z"
+                                    - confirmed: false
                                       prompt_id: Rerum sint ut aperiam est.
+                                      sent_at: "1974-02-11T19:56:32Z"
                                       service_key: 90e
                                       version: Nisi consequuntur nulla error nisi quibusdam.
-                                    - accepted_at: "1979-11-05T23:32:08Z"
+                                    - confirmed: false
                                       prompt_id: Rerum sint ut aperiam est.
+                                      sent_at: "1974-02-11T19:56:32Z"
                                       service_key: 90e
                                       version: Nisi consequuntur nulla error nisi quibusdam.
                             services:
@@ -53935,16 +53944,19 @@ components:
                             candidate_commit: Pariatur consequuntur voluptate dolorum ut ipsam quis.
                             environment: Corporis quod qui dolores odio illum officiis.
                             prompts:
-                                - accepted_at: "1979-11-05T23:32:08Z"
+                                - confirmed: false
                                   prompt_id: Rerum sint ut aperiam est.
+                                  sent_at: "1974-02-11T19:56:32Z"
                                   service_key: 90e
                                   version: Nisi consequuntur nulla error nisi quibusdam.
-                                - accepted_at: "1979-11-05T23:32:08Z"
+                                - confirmed: false
                                   prompt_id: Rerum sint ut aperiam est.
+                                  sent_at: "1974-02-11T19:56:32Z"
                                   service_key: 90e
                                   version: Nisi consequuntur nulla error nisi quibusdam.
-                                - accepted_at: "1979-11-05T23:32:08Z"
+                                - confirmed: false
                                   prompt_id: Rerum sint ut aperiam est.
+                                  sent_at: "1974-02-11T19:56:32Z"
                                   service_key: 90e
                                   version: Nisi consequuntur nulla error nisi quibusdam.
                             services:
@@ -56666,7 +56678,7 @@ components:
                     minLength: 1
                 version:
                     type: string
-                    description: Version of the text in force, as the live target returned it.
+                    description: Version of the wording, as get_live_target reports it.
                     example: Autem earum impedit.
             description: One prompt of a live target and the version of its wording, never the text.
             example:

@@ -19295,8 +19295,8 @@ type RunningLiveTargetResponseBody struct {
 	URL *string `form:"url,omitempty" json:"url,omitempty" xml:"url,omitempty"`
 	// When it became ready.
 	StartedAt *string `form:"started_at,omitempty" json:"started_at,omitempty" xml:"started_at,omitempty"`
-	// One entry per prompt whose draft it accepted, sorted by service_key and
-	// prompt_id; empty when none.
+	// One entry per prompt with a draft, sorted by service_key and prompt_id;
+	// empty when none.
 	Prompts []*LivePromptResponseBody `form:"prompts,omitempty" json:"prompts,omitempty" xml:"prompts,omitempty"`
 	// Per-service loopback origins and discovered prompt registries for
 	// multi-service live targets.
@@ -19312,15 +19312,17 @@ type RunningLiveTargetResponseBody struct {
 
 // LivePromptResponseBody is used to define fields on response body types.
 type LivePromptResponseBody struct {
-	// When the live target first accepted the version in force. A later draft that
-	// the target answers with the same version, such as the same text sent again,
-	// keeps this time.
-	AcceptedAt *string `form:"accepted_at,omitempty" json:"accepted_at,omitempty" xml:"accepted_at,omitempty"`
+	// When this version was sent. Sending the same text again keeps this time.
+	SentAt *string `form:"sent_at,omitempty" json:"sent_at,omitempty" xml:"sent_at,omitempty"`
+	// Whether the live target accepted this version. It is false while the update
+	// is under way and after its answer was lost: the target may use this version,
+	// or still the wording before it.
+	Confirmed *bool `form:"confirmed,omitempty" json:"confirmed,omitempty" xml:"confirmed,omitempty"`
 	// Service key owning this prompt in a multi-service live target.
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
 	// Registered prompt identifier.
 	PromptID *string `form:"prompt_id,omitempty" json:"prompt_id,omitempty" xml:"prompt_id,omitempty"`
-	// Version of the text in force, as the live target returned it.
+	// Version of the wording, as get_live_target reports it.
 	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 }
 
@@ -24662,7 +24664,7 @@ type PromptVersionRequestBody struct {
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
 	// Registered prompt identifier.
 	PromptID string `form:"prompt_id" json:"prompt_id" xml:"prompt_id"`
-	// Version of the text in force, as the live target returned it.
+	// Version of the wording, as get_live_target reports it.
 	Version string `form:"version" json:"version" xml:"version"`
 }
 
@@ -97927,8 +97929,11 @@ func validateRunningLiveTargetResponseBody(body *RunningLiveTargetResponseBody, 
 
 // ValidateLivePromptResponseBody runs the validations defined on LivePrompt
 func ValidateLivePromptResponseBody(body *LivePromptResponseBody) (err error) {
-	if body.AcceptedAt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
+	if body.SentAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at", "body"))
+	}
+	if body.Confirmed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("confirmed", "body"))
 	}
 	if body.PromptID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("prompt_id", "body"))
@@ -97936,8 +97941,8 @@ func ValidateLivePromptResponseBody(body *LivePromptResponseBody) (err error) {
 	if body.Version == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
 	}
-	if body.AcceptedAt != nil {
-		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *body.AcceptedAt, goa.FormatDateTime))
+	if body.SentAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.sent_at", *body.SentAt, goa.FormatDateTime))
 	}
 	if body.ServiceKey != nil {
 		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
@@ -97950,8 +97955,11 @@ func ValidateLivePromptResponseBody(body *LivePromptResponseBody) (err error) {
 // validateLivePromptResponseBody checks LivePrompt and reports errors using
 // the path supplied by its caller
 func validateLivePromptResponseBody(body *LivePromptResponseBody, path string) (err error) {
-	if body.AcceptedAt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", path))
+	if body.SentAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at", path))
+	}
+	if body.Confirmed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("confirmed", path))
 	}
 	if body.PromptID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("prompt_id", path))
@@ -97959,8 +97967,8 @@ func validateLivePromptResponseBody(body *LivePromptResponseBody, path string) (
 	if body.Version == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("version", path))
 	}
-	if body.AcceptedAt != nil {
-		err = goa.MergeErrors(err, goa.ValidateFormat(path+".accepted_at", *body.AcceptedAt, goa.FormatDateTime))
+	if body.SentAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".sent_at", *body.SentAt, goa.FormatDateTime))
 	}
 	if body.ServiceKey != nil {
 		if utf8.RuneCountInString(*body.ServiceKey) < 1 {

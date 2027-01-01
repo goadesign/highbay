@@ -28326,7 +28326,8 @@ func unmarshalRunningLiveTargetResponseBodyToHighbayRunningLiveTarget(v *Running
 // *highbay.LivePrompt from a value of type *LivePromptResponseBody.
 func unmarshalLivePromptResponseBodyToHighbayLivePrompt(v *LivePromptResponseBody) *highbay.LivePrompt {
 	res := &highbay.LivePrompt{
-		AcceptedAt: *v.AcceptedAt,
+		SentAt:     *v.SentAt,
+		Confirmed:  *v.Confirmed,
 		ServiceKey: v.ServiceKey,
 		PromptID:   *v.PromptID,
 		Version:    *v.Version,

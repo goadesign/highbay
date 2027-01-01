@@ -7367,8 +7367,11 @@ func ValidateLegacyCleanupStateTransport(body LegacyCleanupStateTransport) (err 
 
 // ValidateLivePromptTransport runs the validations defined on LivePromptTransport.
 func ValidateLivePromptTransport(body *LivePromptTransport) (err error) {
-	if body.AcceptedAt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
+	if body.SentAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at", "body"))
+	}
+	if body.Confirmed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("confirmed", "body"))
 	}
 	if body.PromptID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("prompt_id", "body"))
@@ -7376,8 +7379,8 @@ func ValidateLivePromptTransport(body *LivePromptTransport) (err error) {
 	if body.Version == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
 	}
-	if body.AcceptedAt != nil {
-		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *body.AcceptedAt, goa.FormatDateTime))
+	if body.SentAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.sent_at", *body.SentAt, goa.FormatDateTime))
 	}
 	if body.ServiceKey != nil {
 		if utf8.RuneCountInString(*body.ServiceKey) < 1 {

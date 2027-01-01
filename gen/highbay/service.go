@@ -168,13 +168,14 @@ type Service interface {
 	// reported by get_live_target after confirmed cleanup. A server restart leaves
 	// no live target.
 	StartLiveTarget(context.Context, *StartLiveTargetPayload) (res *LiveTargetRecord, err error)
-	// Run a result on the user's computer from Try it live on the views page. It
-	// starts the same one live target as start_live_target, from the same accepted
-	// tests and model. Starting it stops the app that runs now and discards that
-	// app's changed prompt wording. When the running app has wording that
-	// discard_prompts does not list at its current version, such as a draft a
-	// Builder added since the page read it, the start is refused, and the app and
-	// all its wording stay.
+	// Run the open build's current result on the user's computer from Try it live
+	// on the views page. It starts the same one live target as start_live_target,
+	// from the same accepted tests and model. Starting it stops the app that runs
+	// now and discards that app's changed prompt wording. A candidate_commit that
+	// is not the assembled commit of the open build is refused as a conflict. When
+	// the running app has wording that discard_prompts does not list at its newest
+	// version, such as a draft a Builder sent since the page read it, the start is
+	// refused too. Every refusal leaves the app and all its wording in place.
 	StartResult(context.Context, *StartResultPayload) (res *LiveTargetRecord, err error)
 	// Stop the running candidate named in the request and unbind its prompt
 	// drafts. Refuse if the running candidate has changed. If none runs, report
@@ -182,20 +183,20 @@ type Service interface {
 	StopLiveTarget(context.Context, *StopLiveTargetPayload) (res *StopLiveTargetResult, err error)
 	// Stop the running result from Try it live on the views page and discard its
 	// changed prompt wording. When the app has wording that discard_prompts does
-	// not list at its current version, the stop is refused, and the app and all
-	// its wording stay. If nothing runs, report that and clear an ended notice for
+	// not list at its newest version, the stop is refused, and the app and all its
+	// wording stay. If nothing runs, report that and clear an ended notice for
 	// this commit.
 	StopResult(context.Context, *StopResultPayload) (res *StopLiveTargetResult, err error)
 	// Report this server's live target: none; starting, with the commit being
 	// built; running, with its commit, its address, when it became ready and, for
-	// each prompt whose draft it accepted, the prompt identifier, the version in
-	// force and when it was accepted; ended after an unexpected ending with
-	// confirmed cleanup; start_failed after an accepted start that did not produce
-	// a running target, with what failed; or not confirmed stopped, with what to
-	// do next. Prompt text is never returned. It changes nothing and saves
-	// nothing: an ended observation lasts until explicit stop, an accepted
-	// replacement, or server restart, and a failed start until the next accepted
-	// start or server restart.
+	// each prompt with a draft, the prompt identifier, the newest version sent,
+	// when it was sent and whether the target confirmed it; ended after an
+	// unexpected ending with confirmed cleanup; start_failed after an accepted
+	// start that did not produce a running target, with what failed; or not
+	// confirmed stopped, with what to do next. Prompt text is never returned. It
+	// changes nothing and saves nothing: an ended observation lasts until explicit
+	// stop, an accepted replacement, or server restart, and a failed start until
+	// the next accepted start or server restart.
 	GetLiveTarget(context.Context) (res *LiveTargetStatus, err error)
 	// Start Checkpoint 4 verification of a candidate commit for the owner's
 	// confirmed Change Card revision and return its run_id at once. The change's
@@ -5321,20 +5322,22 @@ type ListVerificationsPayload struct {
 	ChangeID string
 }
 
-// A prompt whose text the live target replaced with an accepted draft, and the
-// version now in force. There is one entry per (service_key, prompt_id): a
-// later draft of the same prompt replaces it. The text itself is never
-// returned.
+// A prompt with a draft, and the newest version sent to the live target. There
+// is one entry per (service_key, prompt_id): a later draft of the same prompt
+// replaces it, and a draft the target refuses changes nothing. The text itself
+// is never returned.
 type LivePrompt struct {
-	// When the live target first accepted the version in force. A later draft that
-	// the target answers with the same version, such as the same text sent again,
-	// keeps this time.
-	AcceptedAt string
+	// When this version was sent. Sending the same text again keeps this time.
+	SentAt string
+	// Whether the live target accepted this version. It is false while the update
+	// is under way and after its answer was lost: the target may use this version,
+	// or still the wording before it.
+	Confirmed bool
 	// Service key owning this prompt in a multi-service live target.
 	ServiceKey *string
 	// Registered prompt identifier.
 	PromptID string
-	// Version of the text in force, as the live target returned it.
+	// Version of the wording, as get_live_target reports it.
 	Version string
 }
 
@@ -6077,7 +6080,7 @@ type PromptVersion struct {
 	ServiceKey *string
 	// Registered prompt identifier.
 	PromptID string
-	// Version of the text in force, as the live target returned it.
+	// Version of the wording, as get_live_target reports it.
 	Version string
 }
 
@@ -7547,8 +7550,8 @@ type RunningLiveTarget struct {
 	URL string
 	// When it became ready.
 	StartedAt string
-	// One entry per prompt whose draft it accepted, sorted by service_key and
-	// prompt_id; empty when none.
+	// One entry per prompt with a draft, sorted by service_key and prompt_id;
+	// empty when none.
 	Prompts []*LivePrompt
 	// Per-service loopback origins and discovered prompt registries for
 	// multi-service live targets.
@@ -23176,15 +23179,17 @@ func validatejsonListVerificationsPayloadTransport(value *jsonListVerificationsP
 
 // jsonLivePromptTransport stores JSON fields until they have been validated.
 type jsonLivePromptTransport struct {
-	// When the live target first accepted the version in force. A later draft that
-	// the target answers with the same version, such as the same text sent again,
-	// keeps this time.
-	AcceptedAt *string `json:"accepted_at"`
+	// When this version was sent. Sending the same text again keeps this time.
+	SentAt *string `json:"sent_at"`
+	// Whether the live target accepted this version. It is false while the update
+	// is under way and after its answer was lost: the target may use this version,
+	// or still the wording before it.
+	Confirmed *bool `json:"confirmed"`
 	// Service key owning this prompt in a multi-service live target.
 	ServiceKey *string `json:"service_key,omitempty"`
 	// Registered prompt identifier.
 	PromptID *string `json:"prompt_id"`
-	// Version of the text in force, as the live target returned it.
+	// Version of the wording, as get_live_target reports it.
 	Version *string `json:"version"`
 }
 
@@ -23193,8 +23198,11 @@ func validatejsonLivePromptTransport(value *jsonLivePromptTransport) (err error)
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-	if value.AcceptedAt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
+	if value.SentAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at", "body"))
+	}
+	if value.Confirmed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("confirmed", "body"))
 	}
 	if value.PromptID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("prompt_id", "body"))
@@ -23202,8 +23210,8 @@ func validatejsonLivePromptTransport(value *jsonLivePromptTransport) (err error)
 	if value.Version == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
 	}
-	if value.AcceptedAt != nil {
-		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
+	if value.SentAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.sent_at", *value.SentAt, goa.FormatDateTime))
 	}
 	if value.ServiceKey != nil {
 		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
@@ -25432,7 +25440,7 @@ type jsonPromptVersionTransport struct {
 	ServiceKey *string `json:"service_key,omitempty"`
 	// Registered prompt identifier.
 	PromptID *string `json:"prompt_id"`
-	// Version of the text in force, as the live target returned it.
+	// Version of the wording, as get_live_target reports it.
 	Version *string `json:"version"`
 }
 
@@ -29066,8 +29074,8 @@ type jsonRunningLiveTargetTransport struct {
 	URL *string `json:"url"`
 	// When it became ready.
 	StartedAt *string `json:"started_at"`
-	// One entry per prompt whose draft it accepted, sorted by service_key and
-	// prompt_id; empty when none.
+	// One entry per prompt with a draft, sorted by service_key and prompt_id;
+	// empty when none.
 	Prompts []*jsonLivePromptTransport `json:"prompts"`
 	// Per-service loopback origins and discovered prompt registries for
 	// multi-service live targets.
@@ -49143,7 +49151,7 @@ func validateListVerificationsPayloadOriginal(value *ListVerificationsPayload) (
 
 // validateLivePromptOriginal checks the original typed value before JSON conversion.
 func validateLivePromptOriginal(value *LivePrompt) (err error) {
-	err = goa.MergeErrors(err, goa.ValidateFormat("value.accepted_at", value.AcceptedAt, goa.FormatDateTime))
+	err = goa.MergeErrors(err, goa.ValidateFormat("value.sent_at", value.SentAt, goa.FormatDateTime))
 	if value.ServiceKey != nil {
 		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("value.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
@@ -101317,7 +101325,8 @@ func EncodeLivePrompt(in *LivePrompt) ([]byte, error) {
 	var body *jsonLivePromptTransport
 	{
 		body = &jsonLivePromptTransport{
-			AcceptedAt: &in.AcceptedAt,
+			SentAt:     &in.SentAt,
+			Confirmed:  &in.Confirmed,
 			ServiceKey: in.ServiceKey,
 			PromptID:   &in.PromptID,
 			Version:    &in.Version,
@@ -101351,7 +101360,8 @@ func ValidateLivePromptValue(in *LivePrompt) error {
 	var body *jsonLivePromptTransport
 	{
 		body = &jsonLivePromptTransport{
-			AcceptedAt: &in.AcceptedAt,
+			SentAt:     &in.SentAt,
+			Confirmed:  &in.Confirmed,
 			ServiceKey: in.ServiceKey,
 			PromptID:   &in.PromptID,
 			Version:    &in.Version,
@@ -101389,7 +101399,8 @@ func DecodeLivePrompt(data []byte) (out *LivePrompt, err error) {
 	}
 	{
 		out = &LivePrompt{
-			AcceptedAt: *body.AcceptedAt,
+			SentAt:     *body.SentAt,
+			Confirmed:  *body.Confirmed,
 			ServiceKey: body.ServiceKey,
 			PromptID:   *body.PromptID,
 			Version:    *body.Version,
@@ -152712,7 +152723,8 @@ func decodeLegacyCleanupTransportToLegacyCleanup(v *jsonLegacyCleanupTransport) 
 
 func decodeLivePromptTransportToLivePrompt(v *jsonLivePromptTransport) *LivePrompt {
 	res := &LivePrompt{
-		AcceptedAt: *v.AcceptedAt,
+		SentAt:     *v.SentAt,
+		Confirmed:  *v.Confirmed,
 		ServiceKey: v.ServiceKey,
 		PromptID:   *v.PromptID,
 		Version:    *v.Version,
@@ -163625,7 +163637,8 @@ func encodeLegacyCleanupToLegacyCleanupTransport(v *LegacyCleanup) *jsonLegacyCl
 
 func encodeLivePromptToLivePromptTransport(v *LivePrompt) *jsonLivePromptTransport {
 	res := &jsonLivePromptTransport{
-		AcceptedAt: &v.AcceptedAt,
+		SentAt:     &v.SentAt,
+		Confirmed:  &v.Confirmed,
 		ServiceKey: v.ServiceKey,
 		PromptID:   &v.PromptID,
 		Version:    &v.Version,
@@ -198889,10 +198902,10 @@ func validateLivePromptJSONValue(path string, value any, description string) err
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "accepted_at":
-			if err := validateAcceptanceExampleJSONValue2(
+		case "confirmed":
+			if err := validateAgentPolicyJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "When the live target first accepted the version in force. A later draft that the target answers with the same version, such as the same text sent again, keeps this time.",
+				typed[key], "Whether the live target accepted this version. It is false while the update is under way and after its answer was lost: the target may use this version, or still the wording before it.",
 			); err != nil {
 				return err
 			}
@@ -198900,6 +198913,13 @@ func validateLivePromptJSONValue(path string, value any, description string) err
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Registered prompt identifier.",
+			); err != nil {
+				return err
+			}
+		case "sent_at":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When this version was sent. Sending the same text again keeps this time.",
 			); err != nil {
 				return err
 			}
@@ -198913,14 +198933,15 @@ func validateLivePromptJSONValue(path string, value any, description string) err
 		case "version":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Version of the text in force, as the live target returned it.",
+				typed[key], "Version of the wording, as get_live_target reports it.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
-				"accepted_at",
+				"confirmed",
 				"prompt_id",
+				"sent_at",
 				"service_key",
 				"version",
 			})
@@ -199413,7 +199434,7 @@ func validateLiveTargetStatusJSONValue3(path string, value any, description stri
 		case "prompts":
 			if err := validateLiveTargetStatusJSONValue9(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "One entry per prompt whose draft it accepted, sorted by service_key and prompt_id; empty when none.",
+				typed[key], "One entry per prompt with a draft, sorted by service_key and prompt_id; empty when none.",
 			); err != nil {
 				return err
 			}
@@ -201267,7 +201288,7 @@ func validatePromptVersionJSONValue(path string, value any, description string) 
 		case "version":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Version of the text in force, as the live target returned it.",
+				typed[key], "Version of the wording, as get_live_target reports it.",
 			); err != nil {
 				return err
 			}
@@ -234287,8 +234308,8 @@ func checkLivePromptLivePromptValue(in *LivePrompt, active map[any]bool) (string
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
-		if !utf8.ValidString(string(in.AcceptedAt)) {
-			return generatedJSONChildPath("", "accepted_at", false), fmt.Errorf("invalid UTF-8")
+		if !utf8.ValidString(string(in.SentAt)) {
+			return generatedJSONChildPath("", "sent_at", false), fmt.Errorf("invalid UTF-8")
 		}
 		if in.ServiceKey != nil {
 			if !utf8.ValidString(string(*in.ServiceKey)) {

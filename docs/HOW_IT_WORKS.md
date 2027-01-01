@@ -1000,7 +1000,8 @@ ends it. If it couldn't start, the tab says why until the next start.
 Highbay runs one result at a time, so starting another one stops the first. If
 the running app has changed prompt wording, Highbay lists it and asks before you
 stop that app or start another result, because wording that isn't committed is
-lost. Only the current version of an open build can be started.
+lost. Wording marked **may not be in use yet** was sent to the app, but the app
+hasn't confirmed it. Only the current version of an open build can be started.
 
 If the app has agents, choose their model when the tab asks for one. A later
 change to the model applies on the next start. An app whose tests run without a

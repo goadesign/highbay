@@ -489,7 +489,7 @@ func TestViewsPageOnlyTriesTheObservedCandidate(t *testing.T) {
 	fixture.live = genhighbay.NewLiveTargetLifecycleRunning(&genhighbay.RunningLiveTarget{
 		CandidateCommit: strings.Repeat("f", 40), URL: "http://127.0.0.1:8100", StartedAt: fixture.current.AcceptedAt,
 		ActiveModel: fixture.model,
-		Prompts:     []*genhighbay.LivePrompt{{PromptID: "chat-assist", Version: "rev-one", AcceptedAt: fixture.current.AcceptedAt}},
+		Prompts:     []*genhighbay.LivePrompt{{PromptID: "chat-assist", Version: "rev-one", SentAt: fixture.current.AcceptedAt, Confirmed: true}},
 	})
 	fixture.model = &genhighbay.ModelConnection{Connection: genhighbay.NewModelEndpointNone(&genhighbay.ModelNone{})}
 	fixture.startFailure = "The service or accepted test module did not build."
@@ -701,11 +701,13 @@ await until(() => page.$(panel) && (page.text(panel).includes("http://127.0.0.1:
   page.text(panel).includes("Another result is running locally.")), "the browser never observed the running candidate");
 expect(page.text(panel).includes("http://127.0.0.1:8103") && button("Stop", panel),
   "the earlier running candidate did not show its services and Stop without a target ID");
+button("Stop", panel).focus();
 button("Stop", panel).click();
 const current = await until(() => page.$$(panel + " a").find(link => link.textContent.trim() === "Open current result"),
   "the stopped earlier result did not link the result that can be started");
 expect(page.text(panel).includes("This result is from an earlier version of the build, so it can’t be started.") &&
   !button("Start locally", panel), "the earlier result offered a start the server refuses");
+expect(page.doc.activeElement !== page.doc.body && page.doc.activeElement.contains(current), "pressing Stop left the reader outside the tab");
 current.click();
 await until(() => button("Start locally", panel) &&
   new page.win.URLSearchParams(page.win.location.search).get("verdict") === input.current,
@@ -1122,7 +1124,7 @@ func (fixture *verificationPageFixture) StartResult(
 			{ServiceKey: service, URL: "http://127.0.0.1:8101", AvailablePrompts: []string{"chat-assist"}},
 			{ServiceKey: "receipts", URL: "http://127.0.0.1:8102", AvailablePrompts: []string{}},
 		},
-		Prompts: []*genhighbay.LivePrompt{{ServiceKey: new(service), PromptID: "chat-assist", Version: "rev-two", AcceptedAt: run.AcceptedAt}},
+		Prompts: []*genhighbay.LivePrompt{{ServiceKey: new(service), PromptID: "chat-assist", Version: "rev-two", SentAt: run.AcceptedAt, Confirmed: true}},
 	})
 	return &genhighbay.LiveTargetRecord{
 		CandidateCommit: run.CandidateCommit, URL: "http://127.0.0.1:8101", Message: "The selected result is running.",

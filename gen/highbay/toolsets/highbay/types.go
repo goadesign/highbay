@@ -3435,15 +3435,17 @@ type (
 	LegacyCleanupState = string
 	// LivePrompt is a nested type used by the generated JSON contract.
 	LivePrompt = struct {
-		// When the live target first accepted the version in force. A later draft that
-		// the target answers with the same version, such as the same text sent again,
-		// keeps this time.
-		AcceptedAt string
+		// When this version was sent. Sending the same text again keeps this time.
+		SentAt string
+		// Whether the live target accepted this version. It is false while the update
+		// is under way and after its answer was lost: the target may use this version,
+		// or still the wording before it.
+		Confirmed bool
 		// Service key owning this prompt in a multi-service live target.
 		ServiceKey *string
 		// Registered prompt identifier.
 		PromptID string
-		// Version of the text in force, as the live target returned it.
+		// Version of the wording, as get_live_target reports it.
 		Version string
 	}
 	// LiveServiceTarget is a nested type used by the generated JSON contract.
@@ -4233,8 +4235,8 @@ type (
 		URL string
 		// When it became ready.
 		StartedAt string
-		// One entry per prompt whose draft it accepted, sorted by service_key and
-		// prompt_id; empty when none.
+		// One entry per prompt with a draft, sorted by service_key and prompt_id;
+		// empty when none.
 		Prompts []*LivePrompt
 		// Per-service loopback origins and discovered prompt registries for
 		// multi-service live targets.

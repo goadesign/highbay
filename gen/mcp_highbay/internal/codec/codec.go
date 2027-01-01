@@ -25892,15 +25892,17 @@ func ValidateGetLiveTargetResultBuildTargetIDTransport(value GetLiveTargetResult
 
 // GetLiveTargetResultLivePromptTransport stores JSON fields until they have been validated.
 type GetLiveTargetResultLivePromptTransport struct {
-	// When the live target first accepted the version in force. A later draft that
-	// the target answers with the same version, such as the same text sent again,
-	// keeps this time.
-	AcceptedAt *string `json:"accepted_at"`
+	// When this version was sent. Sending the same text again keeps this time.
+	SentAt *string `json:"sent_at"`
+	// Whether the live target accepted this version. It is false while the update
+	// is under way and after its answer was lost: the target may use this version,
+	// or still the wording before it.
+	Confirmed *bool `json:"confirmed"`
 	// Service key owning this prompt in a multi-service live target.
 	ServiceKey *string `json:"service_key,omitempty"`
 	// Registered prompt identifier.
 	PromptID *string `json:"prompt_id"`
-	// Version of the text in force, as the live target returned it.
+	// Version of the wording, as get_live_target reports it.
 	Version *string `json:"version"`
 }
 
@@ -25909,8 +25911,11 @@ func ValidateGetLiveTargetResultLivePromptTransport(value *GetLiveTargetResultLi
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-	if value.AcceptedAt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
+	if value.SentAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at", "body"))
+	}
+	if value.Confirmed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("confirmed", "body"))
 	}
 	if value.PromptID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("prompt_id", "body"))
@@ -25918,8 +25923,8 @@ func ValidateGetLiveTargetResultLivePromptTransport(value *GetLiveTargetResultLi
 	if value.Version == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
 	}
-	if value.AcceptedAt != nil {
-		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
+	if value.SentAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.sent_at", *value.SentAt, goa.FormatDateTime))
 	}
 	if value.ServiceKey != nil {
 		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
@@ -26219,8 +26224,8 @@ type GetLiveTargetResultRunningLiveTargetTransport struct {
 	URL *string `json:"url"`
 	// When it became ready.
 	StartedAt *string `json:"started_at"`
-	// One entry per prompt whose draft it accepted, sorted by service_key and
-	// prompt_id; empty when none.
+	// One entry per prompt with a draft, sorted by service_key and prompt_id;
+	// empty when none.
 	Prompts []*GetLiveTargetResultLivePromptTransport `json:"prompts"`
 	// Per-service loopback origins and discovered prompt registries for
 	// multi-service live targets.
@@ -91658,7 +91663,8 @@ func encodeLegacyCleanupCandidateToGetLegacyCleanupAssignmentResultLegacyCleanup
 
 func encodeLivePromptToGetLiveTargetResultLivePromptTransport(v *highbay.LivePrompt) *GetLiveTargetResultLivePromptTransport {
 	res := &GetLiveTargetResultLivePromptTransport{
-		AcceptedAt: &v.AcceptedAt,
+		SentAt:     &v.SentAt,
+		Confirmed:  &v.Confirmed,
 		ServiceKey: v.ServiceKey,
 		PromptID:   &v.PromptID,
 		Version:    &v.Version,

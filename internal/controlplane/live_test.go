@@ -441,7 +441,7 @@ func TestLiveTargetThatEndsIsUnboundAndCleanedUp(t *testing.T) {
 	stopped, err := cp.StopLiveTarget(alice, &genhighbay.StopLiveTargetPayload{CandidateCommit: strings.Repeat("a", 40)})
 	require.NoError(t, err)
 	assert.False(t, stopped.Stopped, "nothing runs after the target ended and was cleaned up")
-	assert.Equal(t, "live_target_ended", goaErrorName(liveDraftError(errors.New("connection reset"), lt)),
+	assert.Equal(t, "live_target_ended", goaErrorName(liveDraftUnconfirmed(lt)),
 		"a draft in flight when the target ended is reported as ended")
 
 	_, err = cp.StartLiveTarget(alice, &genhighbay.StartLiveTargetPayload{ChangeID: liveTestChangeID, CandidateCommit: strings.Repeat("b", 40)})
@@ -791,8 +791,8 @@ func TestDraftWithNoLiveTargetNamesTheStepThatEnablesIt(t *testing.T) {
 
 // TestLiveTargetVersionsMustNotBeBlank verifies that the generated client
 // refuses a version the target answers that is blank or longer than 256
-// characters, counted in characters, as an unconfirmed draft that leaves no
-// entry, and passes any other opaque version through unchanged.
+// characters, counted in characters, as an unconfirmed draft listed at the
+// version of its text, and passes any other opaque version through unchanged.
 func TestLiveTargetVersionsMustNotBeBlank(t *testing.T) {
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	cases := []struct {
@@ -821,12 +821,19 @@ func TestLiveTargetVersionsMustNotBeBlank(t *testing.T) {
 			out, err := draft(alice, cp, fakePromptID, "x")
 			if !tc.valid {
 				assert.Equal(t, "update_not_confirmed", goaErrorName(err), "the generated client rejects the version")
-				assert.Empty(t, readRunning(t, cp).Prompts, "a refused version leaves no entry")
+				prompts := readRunning(t, cp).Prompts
+				require.Len(t, prompts, 1, "the target may use the text")
+				assert.Equal(t, textVersion("x"), prompts[0].Version)
+				assert.False(t, prompts[0].Confirmed)
 				return
 			}
 			require.NoError(t, err)
 			assert.Equal(t, tc.version, out.PromptVersion, "an opaque version is passed through unchanged")
-			assert.Equal(t, tc.version, readRunning(t, cp).Prompts[0].Version)
+			prompts := readRunning(t, cp).Prompts
+			assert.Equal(t, tc.version, prompts[0].Version)
+			_, err = draft(alice, cp, fakePromptID, "x")
+			require.NoError(t, err)
+			assert.Equal(t, prompts, readRunning(t, cp).Prompts, "the same text sent again changes nothing")
 		})
 	}
 }
@@ -1003,14 +1010,15 @@ func TestGetLiveTargetFollowsEachTransition(t *testing.T) {
 	require.Len(t, running.Prompts, 1)
 	assert.Equal(t, fakePromptID, running.Prompts[0].PromptID)
 	assert.Equal(t, textVersion(first), running.Prompts[0].Version)
-	firstAccepted := parseLiveTime(t, running.Prompts[0].AcceptedAt)
+	assert.True(t, running.Prompts[0].Confirmed)
+	firstSent := parseLiveTime(t, running.Prompts[0].SentAt)
 	_, err = draft(alice, cp, fakePromptID, first)
 	require.NoError(t, err)
 	running = readRunning(t, cp)
 	require.Len(t, running.Prompts, 1)
 	assert.Equal(t, textVersion(first), running.Prompts[0].Version)
-	assert.Equal(t, firstAccepted, parseLiveTime(t, running.Prompts[0].AcceptedAt),
-		"the same text sent again keeps its first acceptance time")
+	assert.Equal(t, firstSent, parseLiveTime(t, running.Prompts[0].SentAt),
+		"the same text sent again keeps the time it was first sent")
 	_, err = draft(alice, cp, fakePromptID, second)
 	require.NoError(t, err)
 	_, err = draft(alice, cp, "homes.helper.unknown", "Hello.")
@@ -1020,7 +1028,8 @@ func TestGetLiveTargetFollowsEachTransition(t *testing.T) {
 	running = readRunning(t, cp)
 	require.Len(t, running.Prompts, 1, "a second draft of a prompt replaces its entry, and refused drafts add none")
 	assert.Equal(t, textVersion(second), running.Prompts[0].Version)
-	assert.False(t, parseLiveTime(t, running.Prompts[0].AcceptedAt).Before(firstAccepted))
+	assert.True(t, running.Prompts[0].Confirmed, "a refused draft leaves the wording in use confirmed")
+	assert.False(t, parseLiveTime(t, running.Prompts[0].SentAt).Before(firstSent))
 
 	srv := httptest.NewServer(NewHTTPHandler(cp, workflowAuthenticator(map[string]Principal{"tok": {ID: "alice@example.com"}})))
 	defer srv.Close()

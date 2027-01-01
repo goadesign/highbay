@@ -19295,8 +19295,8 @@ type RunningLiveTargetResponseBody struct {
 	URL string `form:"url" json:"url" xml:"url"`
 	// When it became ready.
 	StartedAt string `form:"started_at" json:"started_at" xml:"started_at"`
-	// One entry per prompt whose draft it accepted, sorted by service_key and
-	// prompt_id; empty when none.
+	// One entry per prompt with a draft, sorted by service_key and prompt_id;
+	// empty when none.
 	Prompts []*LivePromptResponseBody `form:"prompts" json:"prompts" xml:"prompts"`
 	// Per-service loopback origins and discovered prompt registries for
 	// multi-service live targets.
@@ -19312,15 +19312,17 @@ type RunningLiveTargetResponseBody struct {
 
 // LivePromptResponseBody is used to define fields on response body types.
 type LivePromptResponseBody struct {
-	// When the live target first accepted the version in force. A later draft that
-	// the target answers with the same version, such as the same text sent again,
-	// keeps this time.
-	AcceptedAt string `form:"accepted_at" json:"accepted_at" xml:"accepted_at"`
+	// When this version was sent. Sending the same text again keeps this time.
+	SentAt string `form:"sent_at" json:"sent_at" xml:"sent_at"`
+	// Whether the live target accepted this version. It is false while the update
+	// is under way and after its answer was lost: the target may use this version,
+	// or still the wording before it.
+	Confirmed bool `form:"confirmed" json:"confirmed" xml:"confirmed"`
 	// Service key owning this prompt in a multi-service live target.
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
 	// Registered prompt identifier.
 	PromptID string `form:"prompt_id" json:"prompt_id" xml:"prompt_id"`
-	// Version of the text in force, as the live target returned it.
+	// Version of the wording, as get_live_target reports it.
 	Version string `form:"version" json:"version" xml:"version"`
 }
 
@@ -24662,7 +24664,7 @@ type PromptVersionRequestBody struct {
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
 	// Registered prompt identifier.
 	PromptID *string `form:"prompt_id,omitempty" json:"prompt_id,omitempty" xml:"prompt_id,omitempty"`
-	// Version of the text in force, as the live target returned it.
+	// Version of the wording, as get_live_target reports it.
 	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 }
 

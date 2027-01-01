@@ -163,7 +163,8 @@ export function LiveTrialPanel({
   // settled is how this result's app last ended, when it is this result's.
   const settled = (observed?.state === "ended" || observed?.state === "start_failed") &&
     observed.candidate_commit === selection.candidate_commit ? observed : undefined;
-  const refused = !starting && running === undefined && start?.state === "refused" ? start : undefined;
+  // cannotStart already says why an old tab's press was refused.
+  const refused = !starting && running === undefined && cannotStart === undefined && start?.state === "refused" ? start : undefined;
   const unconfirmed = !starting && running === undefined && start?.state === "unconfirmed";
   const modelRequired = refused?.modelRequired === true;
   const failure = refused !== undefined && !modelRequired ? refused.message
@@ -183,6 +184,18 @@ export function LiveTrialPanel({
     modelWasRequired.current = modelRequired;
     if (was && !modelRequired && document.activeElement === document.body) action.current?.focus();
   }, [modelRequired]);
+  const offered = wordingUnread ? "check" : running !== undefined ? "stop" : starting ? "starting"
+    : unconfirmed ? "check" : canStart && !modelRequired ? "start" : undefined;
+  // Once this result can't be started, stopping it or a start refused in an
+  // older tab leaves no button. A reader whose focus was there continues at
+  // the reason.
+  const reason = React.useRef<HTMLDivElement>(null);
+  const couldAct = React.useRef(offered !== undefined);
+  React.useEffect(() => {
+    const could = couldAct.current;
+    couldAct.current = offered !== undefined;
+    if (could && offered === undefined && document.activeElement === document.body) reason.current?.focus({ preventScroll: true });
+  }, [offered]);
   // An app that runs without a model has no agents to choose one for, unless
   // the operator's evaluator started it. An unsaved choice always stays in view.
   const offersModel = nextModel !== undefined && (modelRequired || operatorTests || modelDraft !== null ||
@@ -218,7 +231,9 @@ export function LiveTrialPanel({
         ) : null}
         {canStart && other !== undefined ? <p>Another result is running locally. Starting this one stops it.</p> : null}
         {otherStarting ? <p role="status">Another result is starting. You can start this one when it finishes.</p> : null}
-        {cannotStart === undefined || observed === undefined || running !== undefined || starting ? null : cannotStart}
+        {cannotStart === undefined || observed === undefined || running !== undefined || starting ? null : (
+          <div ref={reason} tabIndex={-1}>{cannotStart}</div>
+        )}
         {running === undefined ? null : (
           <>
             {checking
@@ -230,8 +245,7 @@ export function LiveTrialPanel({
         )}
         <TrialAction
           ref={action}
-          action={wordingUnread ? "check" : running !== undefined ? "stop" : starting ? "starting"
-            : unconfirmed ? "check" : canStart && !modelRequired ? "start" : undefined}
+          action={offered}
           again={failure === undefined ? undefined
             : refused !== undefined || (settled?.state === "start_failed" && settled.failed_step === "build") ? "after_fix" : "now"}
           pending={pending}
@@ -391,12 +405,12 @@ function TrialAddress({ url }: { url: string }) {
   return <a className="trial-address" href={url} target="_blank" rel="noopener noreferrer"><code>{url}</code></a>;
 }
 
-// TrialPrompt names one prompt whose wording the running app is trying.
+// TrialPrompt names one prompt whose wording was changed in the running app.
 function TrialPrompt({ prompt }: { prompt: RunningApp["prompts"][number] }) {
   return (
     <li>
       {prompt.service_key === undefined ? null : <>{prompt.service_key} · </>}
-      <code>{prompt.prompt_id}</code> · {prompt.version}
+      <code>{prompt.prompt_id}</code> · {prompt.version}{prompt.confirmed ? null : " · may not be in use yet"}
     </li>
   );
 }

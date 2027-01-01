@@ -21402,7 +21402,8 @@ func marshalHighbayRunningLiveTargetToRunningLiveTargetResponseBody(v *highbay.R
 // *LivePromptResponseBody from a value of type *highbay.LivePrompt.
 func marshalHighbayLivePromptToLivePromptResponseBody(v *highbay.LivePrompt) *LivePromptResponseBody {
 	res := &LivePromptResponseBody{
-		AcceptedAt: v.AcceptedAt,
+		SentAt:     v.SentAt,
+		Confirmed:  v.Confirmed,
 		ServiceKey: v.ServiceKey,
 		PromptID:   v.PromptID,
 		Version:    v.Version,

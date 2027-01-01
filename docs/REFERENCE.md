@@ -5502,19 +5502,24 @@ When no candidate runs, `stopped` is `false`. A matching ended notice is cleared
 
 **Try it live** starts a result with this operation. It starts the same one live
 target as [`start_live_target`](#start_live_target), with the same checks and
-refusals, and protects prompt wording you haven't seen. `discard_prompts` lists
-each changed prompt of the running app that the page showed you, with its
-`service_key?`, `prompt_id` and `version`; it is empty when the page showed none.
+refusals. It also refuses a result that the open build has moved on from, and
+protects prompt wording you haven't seen. `discard_prompts` lists each changed
+prompt of the running app that the page showed you, with its `service_key?`,
+`prompt_id` and `version`; it is empty when the page showed none.
 
-Right before stopping that app, Highbay compares the list with the wording the
-app has then. For example, the page shows `chat-assist` at version `a1`, and a
-Builder sends new wording before you press **Start this result**. The request
-still lists `a1`, so Highbay refuses it. The app keeps running with the new
-wording, and the page asks you again with the current list.
+Right before stopping that app, Highbay compares the list with the newest
+wording sent to each of its prompts. For example, the page shows `chat-assist`
+at version `a1`, and a Builder sends new wording before you press **Start this
+result**. The request still lists `a1`, so Highbay refuses it. The app keeps
+running with the new wording, and the page asks you again with the current list.
+Wording counts from the moment it is sent, even if the app never answers,
+because the app may already use it. Once the page has shown you that version,
+you can stop the app.
 
 | Refusal | When |
 | --- | --- |
-| `prompt_wording_changed` (`409`) | The running app has changed prompt wording that `discard_prompts` doesn't list at its current version. Nothing was stopped. Read [`get_live_target`](#get_live_target) and ask again. |
+| `conflict` (`409`) | `candidate_commit` isn't the commit the open build assembled last, or the build has ended. A tab opened before the build moved on can send it. Nothing was stopped. Open the build's current result. |
+| `prompt_wording_changed` (`409`) | The running app has changed prompt wording that `discard_prompts` doesn't list at its newest version. Nothing was stopped. Read [`get_live_target`](#get_live_target) and ask again. |
 
 #### `stop_result`
 
@@ -5533,8 +5538,8 @@ refusals of [`stop_live_target`](#stop_live_target), and refuses with
 which cannot be stopped until the start finishes; `running`
 (`candidate_commit`, `target_id` when the launch belongs to a build,
 `environment` when reported, `active_model` selected when launching,
-`url`, `started_at`, and `prompts` with each accepted
-draft's `service_key?`, `prompt_id`, `version` and `accepted_at`, never its
+`url`, `started_at`, and `prompts` with each draft's `service_key?`,
+`prompt_id`, `version`, `sent_at` and `confirmed`, never its
 text, and, for a multi-service target, `services`: each service's
 `service_key`, loopback `url` and `available_prompts`);
 `ended` (`candidate_commit`, `started_at`, `ended_at`, `message`);
@@ -5555,6 +5560,11 @@ or the server's restart. Neither is durable history. A start refused before it
 was accepted is returned to its caller and never appears here. A read changes
 and saves nothing.
 
+`prompts` names the newest version sent to each prompt. `confirmed` is `false`
+while that update is under way and after its answer was lost: the app may use
+that version, or still the wording before it. The Builder sends the text again
+to settle it. A draft the app refuses leaves the entry as it was.
+
 #### `draft_override`
 
 `POST /sandbox/draft`. **Input:** `prompt_id`, `new_content`, `service_key?`.
@@ -5574,7 +5584,7 @@ when several services register the same prompt.
 | `prompt_not_found` (`404`), `invalid_prompt` (`422`) | The target refused the text; its prompt is unchanged. On a multi-service target, also: no service registers the prompt, `service_key` names no running service or one without that prompt, or a single-service target received a `service_key` (`prompt_not_found`); or several services register the prompt and `service_key` is omitted (`invalid_prompt`: `prompt "<id>" is registered by multiple services (<services>); pass service_key to choose which service to update; nothing changed`). Nothing changed. |
 | `target_rejected_credential` (`502`) | The target refused the server's key; start it again. |
 | `live_target_ended` (`409`) | The target ended unexpectedly before this call, or it was stopped or replaced while the text waited its turn or was being applied. The text isn't in force. After an unexpected end, the message names the Builder's recovery step. |
-| `update_not_confirmed` (`502`) | The target did not answer, so it may or may not have applied the text; send it again. |
+| `update_not_confirmed` (`502`) | The target did not answer, so it may or may not have applied the text; send it again. Until then [`get_live_target`](#get_live_target) lists this version with `confirmed` `false`. |
 
 #### `configure_model`
 

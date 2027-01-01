@@ -420,17 +420,18 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const trialChecking = target?.id === run.target_id &&
       assembledCommit === run.candidate_commit &&
       latestRun?.state === "running";
-    // A start names the open build's request and runs its current version, so a
-    // result of an earlier version, or of an ended build, has nothing to start.
-    const startChange = run.target_id === history.current_target_id ? openBuild?.change_id : undefined;
+    // A start names the open build's request and runs the commit it assembled
+    // last, so an earlier result, or one of an ended build, has nothing to start.
+    const startChange = run.candidate_commit === assembledCommit ? openBuild?.change_id : undefined;
+    const trialQuestion = companionState.trialQuestion?.commit === run.candidate_commit ? companionState.trialQuestion : undefined;
     const liveTrial: VerdictLiveTrial | undefined = !completed?.report.passed || markedMerged !== undefined ? undefined : {
       live: trialMatchesRun ? companionState.trialLive : undefined,
       nextModel: trialMatchesRun ? companionState.trialModel : undefined,
       start: companionState.trialStart?.commit === run.candidate_commit ? companionState.trialStart : undefined,
-      question: companionState.trialQuestion?.commit === run.candidate_commit ? companionState.trialQuestion : undefined,
+      question: trialQuestion,
       wordingUnread: companionState.trialWordingUnread === run.candidate_commit,
       cannotStart: startChange !== undefined ? undefined
-        : cannotStartResult(openBuild !== undefined && history.current_target_id !== undefined, currentResult),
+        : cannotStartResult(run.run_id, openBuild !== undefined && history.current_target_id !== undefined, currentResult),
       builderServices,
       checking: trialChecking,
       verified: passed,
@@ -462,8 +463,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       onStart: () => { if (startChange !== undefined) void companion.startLiveTrial(run.candidate_commit, startChange); },
       onCheckAgain: () => void companion.checkLiveTrial(),
       onStop: () => void companion.stopLiveTrial(run.candidate_commit),
-      onAnswer: () => void companion.answerTrialQuestion(),
-      onCloseQuestion: () => companion.closeTrialQuestion(),
+      onAnswer: () => { if (trialQuestion !== undefined) void companion.answerTrialQuestion(trialQuestion); },
+      onCloseQuestion: () => { if (trialQuestion !== undefined) companion.closeTrialQuestion(trialQuestion); },
       onConfigure: (model) => companion.updateLiveTrial(run.candidate_commit, "configure_model", model, "Model saved for the next start."),
     };
     return (

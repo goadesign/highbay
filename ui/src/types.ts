@@ -894,8 +894,9 @@ export interface ListTeamInstalledAgentsResponseBody {
 }
 
 export interface LivePrompt {
-  accepted_at: string;
+  confirmed: boolean;
   prompt_id: string;
+  sent_at: string;
   service_key?: string;
   version: string;
 }
@@ -10785,17 +10786,21 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "LivePrompt": {
     "type": "object",
     "required": [
-      "accepted_at",
+      "sent_at",
+      "confirmed",
       "prompt_id",
       "version"
     ],
     "properties": {
-      "accepted_at": {
-        "type": "string",
-        "format": "date-time"
+      "confirmed": {
+        "type": "boolean"
       },
       "prompt_id": {
         "type": "string"
+      },
+      "sent_at": {
+        "type": "string",
+        "format": "date-time"
       },
       "service_key": {
         "type": "string"

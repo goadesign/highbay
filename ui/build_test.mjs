@@ -16166,7 +16166,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const stageMod = bundleModule("src/workspace-stage-body.tsx");
   const sentTrialCalls = [];
   const trialCommit = "a".repeat(40);
-  const verdictEl = stageMod.WorkspaceStageBody({
+  const stageProps = {
     projectName: "Demo",
     address: { kind: "verdict", id: "chg-1", runID: "run-1", tab: "try" },
     stage: "Validate",
@@ -16297,7 +16297,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     onRefresh: () => {},
     onRender: () => {},
     onUpdateBuild: () => {},
-  });
+  };
+  const verdictEl = stageMod.WorkspaceStageBody(stageProps);
   assert.ok(verdictEl.props.liveTrial && typeof verdictEl.props.liveTrial.onAsk === "function",
     "Validate Try it live passes inline liveTrial controller");
   await verdictEl.props.liveTrial.onAsk("Please inspect beta timeout", "beta");
@@ -16308,6 +16309,43 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     "B2: inline LiveTrialPanel must not duplicate top-level service_key alongside live_target context");
   assert.equal(sentTrialCalls[0].payload.context.value.service_key, "beta",
     "B2: live_target context carries the selected second Builder service");
+
+  // The tab answers and closes the question its dialog shows, even after a newer
+  // one opened. It starts only the commit that the open build assembled last.
+  const trialTab = (trialQuestion, assembled_commit) => {
+    const calls = [];
+    const call = (name) => (...args) => void calls.push([name, ...args]);
+    const companion = {
+      ...stageProps.companion, state: { ...stageProps.companion.state, trialQuestion },
+      answerTrialQuestion: call("answer"), closeTrialQuestion: call("close"), startLiveTrial: call("start"),
+    };
+    const workspace = { ...stageProps.workspace, open_build: {
+      change_id: "chg-1", request_revision: "rev-1", started_at: "2026-12-09T18:00:00Z", total_slices: 1, checked_slices: 1,
+      target_progress: {
+        target: { id: "tgt-1", agreements: stageProps.verdict.result.agreements }, paused: false, phase: "implementing",
+        setup: { progress: { state: "ready" } }, worker_blockers: [], assembled_commit, verification: {},
+      },
+    } };
+    const verdict = { ...stageProps.verdict, history: { ...stageProps.verdict.history, current_target_id: "tgt-1" } };
+    const { liveTrial } = stageMod.WorkspaceStageBody({ ...stageProps, companion, workspace, verdict }).props;
+    return { calls, companion, liveTrial };
+  };
+  const shownQuestion = { action: "stop", commit: trialCommit, changed: false, prompts: [] };
+  const current = trialTab(shownQuestion, trialCommit);
+  current.companion.state.trialQuestion = { ...shownQuestion, changed: true };
+  current.liveTrial.onAnswer();
+  current.liveTrial.onCloseQuestion();
+  current.liveTrial.onStart();
+  assert.deepEqual(current.calls.map(([name]) => name), ["answer", "close", "start"]);
+  assert.ok(current.calls[0][1] === shownQuestion && current.calls[1][1] === shownQuestion,
+    "a button of the dialog on screen acts on the question that replaced it");
+  assert.equal(current.liveTrial.cannotStart, undefined);
+  for (const [name, assembled] of [["newer code", "d".repeat(40)], ["code not assembled yet", undefined]]) {
+    const outdated = trialTab(undefined, assembled);
+    outdated.liveTrial.onStart();
+    assert.deepEqual([name, outdated.calls], [name, []]);
+    assert.ok(outdated.liveTrial.cannotStart?.reason.includes("earlier version of the build"), name);
+  }
 
   await t.test("Activity reads the channel transcript and keeps the exact parent and words of an unsent reply", async () => {
     const storage = new Map();
@@ -25805,6 +25843,9 @@ test("LiveTrialPanel stays truthful about verification state and formats environ
     ["not confirmed stopped", at({ state: "not_confirmed_stopped", candidate_commit: "abc1234", message: "Restart Highbay to clear it." }),
       "Restart Highbay to clear it.", []],
     ["cannot start", at({ state: "none" }, { cannotStart: "This build has ended." }), "This build has ended.", []],
+    ["cannot start, after the server refused an old tab's press",
+      at({ state: "none" }, { cannotStart: "This build has ended.", start: { state: "refused", message: "Ended.", modelRequired: false } }),
+      "This build has ended.", []],
     ["wording changed and unread, starting", at(other, { wordingUnread: true }),
       "Prompt wording changed, so nothing was stopped, and Highbay couldn’t load the current list.", ["Check again"]],
     ["wording changed and unread, stopping", at({ ...baseLive.live_target, active_model: none }, { wordingUnread: true }),
@@ -25812,10 +25853,11 @@ test("LiveTrialPanel stays truthful about verification state and formats environ
   ]) {
     assert.ok(view.text.includes(text), `${name}: ${view.text}`);
     assert.deepEqual([name, actions(view)], [name, action]);
+    assert.ok(!name.startsWith("cannot start") || !view.text.includes("Couldn’t start locally"), `${name}: one sentence says why`);
     assert.equal(view.text.includes("Model for agents in your app"), name === "model required",
       `${name}: an app shows its model only when one is chosen or needed`);
   }
-  const prompts = [{ service_key: "refunds", prompt_id: "chat", version: "rev-two", accepted_at: "" }];
+  const prompts = [{ service_key: "refunds", prompt_id: "chat", version: "rev-two", sent_at: "", confirmed: true }];
   for (const [action, changed, live, title, effect] of [
     ["start", false, other, "Start this result?", "Another result is running with changed prompt wording."],
     ["start", true, other, "Start this result?", "Prompt wording changed before the other app was stopped, so it is still running."],
@@ -25828,6 +25870,12 @@ test("LiveTrialPanel stays truthful about verification state and formats environ
     assert.ok(dialog !== "" && !/^<dialog[^>]* inert/.test(dialog), `${action} ${changed}: the question is open`);
     for (const words of [title, effect, "isn’t committed", "rev-two"]) assert.ok(dialog.includes(words), `${action} ${changed}: ${words}`);
     assert.ok(!dialog.includes("rev-three"), `${action} ${changed}: a later read changed the list under the question`);
+    // Both lists say when the app may not use the wording they name.
+    const unsure = "rev-two · may not be in use yet";
+    const sent = [{ ...prompts[0], confirmed: false }];
+    assert.ok(at({ ...live, prompts: sent }, { question: { action, changed, prompts } }).text.includes(unsure) === (action === "stop") &&
+      at({ ...live, prompts }, { question: { action, changed, prompts: sent } }).text.includes(unsure) &&
+      !dialog.includes("may not be"), `${action} ${changed}: unconfirmed wording`);
   }
   assert.ok(!at(other).text.includes("isn’t running"), "one sentence says what runs when it is another result");
   for (const failed_step of ["build", "prepare"]) {
@@ -33993,12 +34041,13 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   assert.doesNotMatch(tryTabHtml, /<details/);
   const { cannotStartResult } = bundleModule("src/workspace-live-trial.ts");
   const currentResult = { kind: "verdict", id: "chg-1", runID: "run-3" };
-  for (const [name, buildOpen, current, label, address] of [
-    ["the current version has a result", true, currentResult, "Open current result", { ...currentResult, tab: "try" }],
-    ["the current version has none yet", true, undefined, "Open build", { kind: "build" }],
-    ["no build is open", false, undefined, "Open Work", { kind: "project" }],
+  for (const [name, runID, buildOpen, current, label, address] of [
+    ["the current version has a result", "run-1", true, currentResult, "Open current result", { ...currentResult, tab: "try" }],
+    ["the current version has none yet", "run-1", true, undefined, "Open build", { kind: "build" }],
+    ["the build's newer code has no result yet", "run-3", true, currentResult, "Open build", { kind: "build" }],
+    ["no build is open", "run-1", false, undefined, "Open Work", { kind: "project" }],
   ]) {
-    const { next } = cannotStartResult(buildOpen, current);
+    const { next } = cannotStartResult(runID, buildOpen, current);
     assert.deepEqual([name, next.label, { ...next.address }], [name, label, address]);
   }
   const { createCompanionController } = bundleModule("src/workspace-companion-controller.ts");
@@ -34126,7 +34175,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     ["a refusal declared with 501 is not a lost reply", ["refused", false, "refused"], declared("live_target_unavailable", 501), { state: "none" }],
     ["a refusal ends once an app runs", ["refused", false, undefined], declared("conflict", 409), { state: "none" }, { later: runs }],
     ["changed prompt wording keeps a refusal", ["refused", false, "refused"], declared("conflict", 409), drafted,
-      { later: { ...drafted, prompts: [{ prompt_id: "chat", version: "2", accepted_at: "1" }] } }],
+      { later: { ...drafted, prompts: [{ prompt_id: "chat", version: "2", sent_at: "1", confirmed: true }] } }],
     ["saving a model answers a start that needed one", ["refused", true, undefined], declared("live_model_required", 409), { state: "none" },
       { then: (trial) => trial.updateLiveTrial(commit, "configure_model", { provider: "openai", model_name: "gpt-5" }) }],
     ["a lost reply the server shows is not in doubt", [undefined, undefined, undefined], lostReply, runs],
@@ -34138,7 +34187,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   // 3h. Start and Stop never discard wording the person did not agree to lose.
   // The stub compares a request's list with the app's wording as the server does.
   for (const action of ["start", "stop"]) {
-    const draftOf = (version, prompt_id = "chat") => ({ prompt_id, version, accepted_at: "1" });
+    const draftOf = (version, prompt_id = "chat") => ({ prompt_id, version, sent_at: "1", confirmed: true });
     const listed = (prompts) => prompts.map(({ prompt_id, version }) => ({ prompt_id, version }));
     const app = { ...runs, candidate_commit: action === "start" ? "d".repeat(40) : commit };
     const trialOf = async (prompts) => {
@@ -34177,10 +34226,16 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     server.live = { ...app, prompts: [second] };
     await trial.refreshLiveTrial(commit, ac.signal);
     equal(asks(trial), [true, listed([first])], "a later read changed the list under the question");
-    await trial.answerTrialQuestion();
+    const shown = trial.state.trialQuestion;
+    await trial.answerTrialQuestion(shown);
     equal(server.sent.at(-1)[1], listed([first]), "the answer listed wording the question did not show");
     equal(asks(trial), [true, listed([second])], "newer wording did not ask again");
-    await trial.answerTrialQuestion();
+    // The dialog's buttons stay those of the first question until the page is
+    // drawn again. Pressing them answers and closes nothing.
+    await trial.answerTrialQuestion(shown);
+    trial.closeTrialQuestion(shown);
+    equal([server.sent.length, asks(trial)], [2, [true, listed([second])]], "a press in the earlier dialog answered the newer question");
+    await trial.answerTrialQuestion(trial.state.trialQuestion);
     equal([trial.state.trialQuestion, trial.state.trialStart, trial.state.trialLive.live_target.state],
       [undefined, undefined, action === "start" ? "running" : "none"], "agreeing to the current list did not finish");
 
@@ -34188,7 +34243,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     const asked = await trialOf([first]);
     await asked.press();
     equal([asked.server.sent, asks(asked.trial)], [[], [false, listed([first])]], "wording on screen was not asked about first");
-    asked.trial.closeTrialQuestion();
+    asked.trial.closeTrialQuestion(asked.trial.state.trialQuestion);
     equal([asked.server.sent, asks(asked.trial)], [[], undefined], "Cancel sent something or kept the question");
     await asked.press();
     asked.server.live = { state: "none" };
@@ -34213,6 +34268,36 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     await gone.press();
     equal([asks(gone.trial), gone.trial.state.trialStart?.state], [undefined, action === "start" ? "refused" : undefined],
       "a refused request with no app left");
+  }
+
+  // A start of one result is under way while the person opens the running
+  // result and presses Stop. Its refusal keeps their open question, and its own
+  // tab says that nothing started.
+  {
+    const app = "d".repeat(40);
+    let refuse;
+    const live = { ...runs, candidate_commit: app, prompts: [{ prompt_id: "chat", version: "1", sent_at: "1", confirmed: true }] };
+    let observed = { ...live, prompts: [] };
+    const trial = createCompanionController({
+      request: async (op) => {
+        if (op === "get_live_target") return { ok: true, result: { live_target: observed } };
+        if (op === "get_model_connection") return { ok: true, result: { connection: { kind: "none" } } };
+        return new Promise((resolve) => { refuse = () => resolve(declared("prompt_wording_changed", 409)); });
+      },
+      refresh: async () => true,
+      render: () => {}, canAct: () => true, readError: () => null, announceStatus: () => {}, openChannel: () => {},
+    });
+    await trial.refreshLiveTrial(commit, ac.signal);
+    const start = trial.startLiveTrial(commit, "chg-1");
+    observed = live;
+    await trial.refreshLiveTrial(app, ac.signal);
+    await trial.stopLiveTrial(app);
+    const open = trial.state.trialQuestion;
+    refuse();
+    await start;
+    assert.equal(open?.action, "stop");
+    assert.equal(trial.state.trialQuestion, open, "a refused start replaced the question the person had open");
+    assert.deepEqual([trial.state.trialStart?.commit, trial.state.trialStart?.state], [commit, "refused"]);
   }
 
   // 4. ProjectChannel renders a person question's service post in place, with

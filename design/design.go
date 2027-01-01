@@ -827,7 +827,7 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("start_result", func() {
-		Description("Run a result on the user's computer from Try it live on the views page. It starts the same one live target as start_live_target, from the same accepted tests and model. Starting it stops the app that runs now and discards that app's changed prompt wording. When the running app has wording that discard_prompts does not list at its current version, such as a draft a Builder added since the page read it, the start is refused, and the app and all its wording stay.")
+		Description("Run the open build's current result on the user's computer from Try it live on the views page. It starts the same one live target as start_live_target, from the same accepted tests and model. Starting it stops the app that runs now and discards that app's changed prompt wording. A candidate_commit that is not the assembled commit of the open build is refused as a conflict. When the running app has wording that discard_prompts does not list at its newest version, such as a draft a Builder sent since the page read it, the start is refused too. Every refusal leaves the app and all its wording in place.")
 		Payload(StartResultPayload)
 		Result(LiveTargetRecord)
 		liveStartErrors()
@@ -862,7 +862,7 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("stop_result", func() {
-		Description("Stop the running result from Try it live on the views page and discard its changed prompt wording. When the app has wording that discard_prompts does not list at its current version, the stop is refused, and the app and all its wording stay. If nothing runs, report that and clear an ended notice for this commit.")
+		Description("Stop the running result from Try it live on the views page and discard its changed prompt wording. When the app has wording that discard_prompts does not list at its newest version, the stop is refused, and the app and all its wording stay. If nothing runs, report that and clear an ended notice for this commit.")
 		Payload(StopResultPayload)
 		Result(StopLiveTargetResult)
 		Error("conflict", ErrorResult, "A different candidate is running. Read the live target before stopping it.")
@@ -878,9 +878,9 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("get_live_target", func() {
-		Description("Report this server's live target: none; starting, with the commit being built; running, with its commit, its address, when it became ready and, for each prompt whose draft it accepted, the prompt identifier, the version in force and when it was accepted; ended after an unexpected ending with confirmed cleanup; start_failed after an accepted start that did not produce a running target, with what failed; or not confirmed stopped, with what to do next. Prompt text is never returned. It changes nothing and saves nothing: an ended observation lasts until explicit stop, an accepted replacement, or server restart, and a failed start until the next accepted start or server restart.")
+		Description("Report this server's live target: none; starting, with the commit being built; running, with its commit, its address, when it became ready and, for each prompt with a draft, the prompt identifier, the newest version sent, when it was sent and whether the target confirmed it; ended after an unexpected ending with confirmed cleanup; start_failed after an accepted start that did not produce a running target, with what failed; or not confirmed stopped, with what to do next. Prompt text is never returned. It changes nothing and saves nothing: an ended observation lasts until explicit stop, an accepted replacement, or server restart, and a failed start until the next accepted start or server restart.")
 		Result(LiveTargetStatus)
-		Tool("get_live_target", "Report this server's live target. It changes nothing. It answers none; starting, with the commit being built; running, with its commit, its address, when it became ready and, for each prompt whose draft it accepted, the prompt identifier, the version in force and when it was accepted (never the text); ended with commit, start and observed end times and a safe next step; start_failed with the commit, when it failed and what failed; or not_confirmed_stopped, with what to do next.")
+		Tool("get_live_target", "Report this server's live target. It changes nothing. It answers none; starting, with the commit being built; running, with its commit, its address, when it became ready and, for each prompt with a draft, the prompt identifier, the newest version sent, when it was sent and whether the target confirmed it (never the text); ended with commit, start and observed end times and a safe next step; start_failed with the commit, when it failed and what failed; or not_confirmed_stopped, with what to do next.")
 		HTTP(func() {
 			GET("/live-target")
 			Response(StatusOK)

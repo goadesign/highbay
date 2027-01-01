@@ -79,9 +79,10 @@ interface LiveTrialHost {
   canAct: () => boolean;
 }
 
-// cannotStartResult explains a result that isn't of the open build's current
-// version, and links the one that is: its result, or the build until it has one.
-export function cannotStartResult(buildOpen: boolean, current: VerdictAddress | undefined): CannotStartResult {
+// cannotStartResult explains why runID's result, which isn't the commit the
+// open build assembled last, can't be started. It links the build's newest
+// result, or the build until there is one newer than this.
+export function cannotStartResult(runID: string, buildOpen: boolean, current: VerdictAddress | undefined): CannotStartResult {
   if (!buildOpen) {
     return {
       reason: "This build has ended, so this result can’t be started.",
@@ -90,7 +91,7 @@ export function cannotStartResult(buildOpen: boolean, current: VerdictAddress | 
   }
   return {
     reason: "This result is from an earlier version of the build, so it can’t be started.",
-    next: current === undefined ? { label: "Open build", address: { kind: "build" } }
+    next: current === undefined || current.runID === runID ? { label: "Open build", address: { kind: "build" } }
       : { label: "Open current result", address: { ...current, tab: "try" } },
   };
 }
@@ -191,7 +192,8 @@ export function createLiveTrialActions(state: LiveTrialState, host: LiveTrialHos
   // askAgain follows a refusal because the wording changed. It reads the app
   // again and asks about what runs now. Without that read it asks nothing,
   // because only the outdated list could be shown. It reports false when the
-  // app no longer runs, so there is nothing left to ask.
+  // app no longer runs, so there is nothing left to ask, and when the person has
+  // a question about another result open: that one stays.
   async function askAgain(intent: TrialIntent, before: RunningApp | undefined): Promise<boolean> {
     const live = await host.request("get_live_target", {});
     if (!live.ok) {
@@ -200,20 +202,24 @@ export function createLiveTrialActions(state: LiveTrialState, host: LiveTrialHos
     }
     state.trialLive = live.result;
     observeLiveTarget(live.result);
+    const open = state.trialQuestion;
+    if (open !== undefined && open.commit !== intent.commit && open.commit === state.trialCommit) return false;
     return askFirst(intent, before);
   }
 
-  // closeTrialQuestion leaves the app and its wording as they are.
-  function closeTrialQuestion() {
+  // closeTrialQuestion leaves the app and its wording as they are. Like an
+  // answer, it does nothing once question, the one the pressed dialog showed,
+  // is no longer the open one.
+  function closeTrialQuestion(question: TrialQuestion) {
+    if (state.trialQuestion !== question) return;
     state.trialQuestion = undefined;
     host.render();
   }
 
-  // answerTrialQuestion does what the person agreed to, for exactly the
-  // wording the question listed.
-  async function answerTrialQuestion(): Promise<void> {
-    const question = state.trialQuestion;
-    if (question === undefined || state.trialPending !== undefined || !host.canAct()) return;
+  // answerTrialQuestion does what the person agreed to in question, for exactly
+  // the wording it listed.
+  async function answerTrialQuestion(question: TrialQuestion): Promise<void> {
+    if (state.trialQuestion !== question || state.trialPending !== undefined || !host.canAct()) return;
     state.trialQuestion = undefined;
     if (question.action === "start") await sendStart(question.commit, question.changeID, question.prompts);
     else await sendStop(question.commit, question.prompts);

@@ -108,6 +108,17 @@ func (build buildFile) newestAcceptedTarget() *buildTarget {
 	return nil
 }
 
+// currentCandidate returns the commit assembled for the build's newest accepted
+// target, or "" until that target is prepared and assembled. It is the one
+// commit the user can start from the views page.
+func (build buildFile) currentCandidate() string {
+	accepted, count := build.newestAcceptedTarget(), len(build.Targets)
+	if count == 0 || build.Targets[count-1].ID != accepted.ID || build.TargetSetup.State != "ready" {
+		return ""
+	}
+	return build.AssembledCommit
+}
+
 // savedOpenBuild selects the current build unless the owner dropped that
 // exact start. A caller can still observe a landing in the project checkout.
 func (state projectBuilds) savedOpenBuild(provenance madeFromRecord) *buildFile {
@@ -247,8 +258,8 @@ func (build buildFile) targetProgress(
 		// Retain previous_target until setup reaches ready so successor target
 		// progress keeps its carry_work step steady through start_workers.
 		progress.PreviousTarget = buildTargetResult(&build.Targets[count-2].buildTarget)
-	} else if build.AssembledCommit != "" && build.TargetSetup.State == "ready" {
-		progress.AssembledCommit = &build.AssembledCommit
+	} else if commit := build.currentCandidate(); commit != "" {
+		progress.AssembledCommit = &commit
 		if build.AutoVerifyFailure != nil && build.AutoVerifyFailure.AssembledCommit == build.AssembledCommit {
 			progress.AutoVerifyFailure = &genhighbay.AutoVerifyFailure{
 				Reason:   build.AutoVerifyFailure.Reason,
