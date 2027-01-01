@@ -92,9 +92,11 @@ export function SetAsideDialog({ selection, outcome, rows, availability, home, o
   // one way out, so the footer adds no second one.
   const keep = pending || closeOnly ? undefined
     : selection?.kind === "waiting" ? "Keep waiting" : selection?.endsBuild ? "Cancel" : "Keep in build";
+  // A request leaving the build is listed under Set aside only when no newer
+  // version of it was agreed, so the build itself is where to check.
   const notice = problem === undefined ? undefined : problem.kind === "refused" ? problem.message
     : `The change may still go through. Before trying again, check in ${home} whether this request is ` +
-      `${selection?.kind === "waiting" ? "under Waiting requests" : "in the build"} or under Set aside.`;
+      `${selection?.kind === "waiting" ? "under Waiting requests or under Set aside" : "still in the build"}.`;
   const title = !closeOnly ? "Set this request aside?" : unconfirmed ? "No confirmation received"
     : problem?.kind === "refused" ? "Request not set aside" : "This option is no longer available";
   // When an outcome removes the focused Set aside, the dialog's Close takes

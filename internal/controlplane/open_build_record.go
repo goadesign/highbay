@@ -22,7 +22,8 @@ import (
 
 type (
 	// projectBuilds saves build membership and set-aside agreements together.
-	// The project can have set-aside agreements before it opens a build.
+	// The project can have set-aside agreements before it opens a build. Each
+	// request has at most one, which stops counting once a newer one replaces it.
 	projectBuilds struct {
 		Current  *buildFile       `json:"current,omitempty"`
 		SetAside []buildAgreement `json:"set_aside,omitempty"`

@@ -81,6 +81,10 @@ func (c *ControlPlane) projectAgreements(
 	setAside := make(map[buildAgreement]struct{}, len(state.SetAside))
 	for _, agreement := range state.SetAside {
 		setAside[agreement] = struct{}{}
+		// A newer agreement replaced this one and has its own place.
+		if cards[agreement.ChangeID].agreedRevision() != agreement.RequestRevision {
+			continue
+		}
 		brief, _, err := c.cards.loadBrief(agreement.ChangeID)
 		if err != nil {
 			return agreementPlacements{}, err

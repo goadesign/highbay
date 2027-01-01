@@ -2478,7 +2478,7 @@ func (c *Client) SetAsideChange(ctx context.Context, p *SetAsideChangePayload) (
 // "highbay" service.
 // RestoreSetAsideChange may return the following errors:
 //   - "not_found" (type *goa.ServiceError): The agreement could not be found.
-//   - "conflict" (type *goa.ServiceError): The named agreement is no longer set aside.
+//   - "conflict" (type *goa.ServiceError): The named agreement is no longer set aside, or a newer agreement replaced it.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) RestoreSetAsideChange(ctx context.Context, p *BuildAgreement) (err error) {
