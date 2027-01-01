@@ -1502,7 +1502,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
         overlay var(--dialog-motion-duration) allow-discrete;
     }
     .highbay-modal[data-closing] {
-      --dialog-motion-duration: var(--dur-short);
       pointer-events: none;
     }
     .highbay-modal[data-variant=sheet] {
@@ -1526,6 +1525,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
     .highbay-modal[open]::backdrop {
       opacity: 1;
+    }
+    .highbay-modal[data-variant=center][data-closing],
+    .highbay-modal[data-variant=center][data-closing]::backdrop {
+      visibility: hidden;
+      transition: none;
     }
     .highbay-modal[data-variant=sheet] .highbay-modal-surface {
       transform: translate(100%);
@@ -40180,6 +40184,9 @@ function roleOwesRestart(role, roleAttention) {
 let kind = roleAttention.get(role.handle);
 return kind === "error" || kind === "first_turn_without_tools";
 }
+function hasCompetingManagedTerminals(role) {
+return isConfigurableAgentRole(role.role) && role.availability !== "connected" && role.managed_terminal_ids.length > 1;
+}
 function roleNeedsUserInput(role, roleAttention) {
 return roleAttention.get(role.handle) !== void 0 && !roleOwesRestart(role, roleAttention);
 }
@@ -40534,12 +40541,13 @@ return "you";
 }
 }
 function agentActivityRestartLabel(role, state, name) {
+if (hasCompetingManagedTerminals(role)) return "Restart";
 if (state.type === "current" && state.value.status === "first_turn_without_tools")
 return "Restart ".concat(name);
 if (canRestartErroredRole(role)) return "Restart";
 }
 function agentActivityRestartAction(role, state, name) {
-if (state.type === "stopped" || state.type === "current" && (state.value.status === "error" || state.value.status === "first_turn_without_tools"))
+if (hasCompetingManagedTerminals(role) || state.type === "stopped" || state.type === "current" && (state.value.status === "error" || state.value.status === "first_turn_without_tools"))
 return agentActivityRestartLabel(role, state, name);
 }
 function agentReportStep({ steps, headline }) {
@@ -98047,7 +98055,7 @@ defer_proposal: { method: "POST", success: 204, encode: encodeDeferProposal, dec
 get_team_conversation: { method: "GET", success: 200, encode: encodeGetTeamConversation, decode: isTeamConversation, decodeFailure: decodeGetTeamConversationFailure },
 send_team_message: { method: "POST", success: 201, encode: encodeSendTeamMessage, decode: isTeamMessage, decodeFailure: decodeSendTeamMessageFailure },
 dismiss_person_question: { method: "POST", success: 204, encode: encodeDismissPersonQuestion, decode: isNoContent, decodeFailure: decodeDismissPersonQuestionFailure },
-restart_team_role: { method: "POST", success: 204, encode: encodeRestartTeamRole, decode: isNoContent, decodeFailure: decodeRestartTeamRoleFailure },
+restart_team_role: { method: "POST", success: 200, encode: encodeRestartTeamRole, decode: isRestartTeamRoleResponseBody, decodeFailure: decodeRestartTeamRoleFailure },
 start_team_role: { method: "POST", success: 204, encode: encodeStartTeamRole, decode: isNoContent, decodeFailure: decodeStartTeamRoleFailure },
 set_parallel_builder_limit: { method: "PUT", success: 204, encode: encodeSetParallelBuilderLimit, decode: isNoContent, decodeFailure: decodeSetParallelBuilderLimitFailure },
 set_team_agent_choice: { method: "PUT", success: 204, encode: encodeSetTeamAgentChoice, decode: isNoContent, decodeFailure: decodeSetTeamAgentChoiceFailure },
@@ -107097,12 +107105,34 @@ additionalProperties: !1
 },
 RestartTeamRoleRequestBody: {
 type: "object",
+required: [
+"managed_terminal_ids"
+],
 properties: {
 choice: {
-$ref: "#/$defs/RoleAgentChoice"
+$ref: "#/$defs/RoleAgentModel"
 },
-managed_terminal_id: {
+managed_terminal_ids: {
+type: "array",
+items: {
 type: "string"
+}
+}
+},
+additionalProperties: !1
+},
+RestartTeamRoleResponseBody: {
+type: "object",
+required: [
+"outcome"
+],
+properties: {
+outcome: {
+type: "string",
+enum: [
+"launched",
+"kept_running"
+]
 }
 },
 additionalProperties: !1
@@ -111992,6 +112022,7 @@ additionalProperties: !1
 TeamRoleState: {
 type: "object",
 required: [
+"managed_terminal_ids",
 "availability",
 "first_turn_without_tools",
 "role",
@@ -112071,8 +112102,11 @@ type: "boolean"
 launched: {
 $ref: "#/$defs/ManagedAgentLaunch"
 },
-managed_terminal_id: {
+managed_terminal_ids: {
+type: "array",
+items: {
 type: "string"
+}
 },
 milestones: {
 type: "array",
@@ -116542,6 +116576,9 @@ return matchesSchema(value, { $ref: "#/$defs/RepositoryFindingFilePage" });
 }
 function isRepositoryMigration(value) {
 return matchesSchema(value, { $ref: "#/$defs/RepositoryMigration" });
+}
+function isRestartTeamRoleResponseBody(value) {
+return matchesSchema(value, { $ref: "#/$defs/RestartTeamRoleResponseBody" });
 }
 function isRestoreMissingWorkingCopyResponseBody(value) {
 return matchesSchema(value, { $ref: "#/$defs/RestoreMissingWorkingCopyResponseBody" });
@@ -133915,43 +133952,48 @@ state.optionsChecked = !0, state.refreshingOptions = !0, state.optionsError = nu
 let result = await host.request("list_team_agent_options", {});
 state.refreshingOptions = !1, result.ok ? state.options = result.result : state.optionsError = result.message, host.render();
 }
-let onReconcileRoles = null;
+let startObservers = /* @__PURE__ */ new Set();
+async function rereadStart(role, serviceKey) {
+let live = !1, observe = (roles) => {
+live = matchesResolvedRole(roles, role, serviceKey);
+};
+startObservers.add(observe);
+try {
+return await host.refresh(), live;
+} finally {
+startObservers.delete(observe);
+}
+}
 function unconfirmedLaunch(role, serviceKey) {
 return state.unconfirmedLaunches.find((launch) => launch.role === role && launch.serviceKey === serviceKey);
 }
 function rememberUnconfirmedLaunch(launch) {
-let previous = unconfirmedLaunch(launch.role, launch.serviceKey);
-state.unconfirmedLaunches = [...state.unconfirmedLaunches.filter((item) => item !== previous), launch];
+clearUnconfirmedLaunch(launch.role, launch.serviceKey), state.unconfirmedLaunches = [...state.unconfirmedLaunches, launch];
+}
+function clearUnconfirmedLaunch(role, serviceKey) {
+let launch = unconfirmedLaunch(role, serviceKey);
+launch !== void 0 && (state.unconfirmedLaunches = state.unconfirmedLaunches.filter((item) => item !== launch));
 }
 async function applyAgentChange(operation, payload, target) {
 if (state.pendingModelAction !== null || !host.canAct()) return !1;
 state.pendingModelAction = target, state.modelActionFailure = null, target.kind === "start" && state.restartFailure?.role === target.role && state.restartFailure.serviceKey === target.serviceKey && (state.restartFailure = null), host.render();
 let result = await host.request(operation, payload), unconfirmedStart = target.kind === "start" && !result.ok && replyUnconfirmed(result);
-unconfirmedStart && rememberUnconfirmedLaunch({ kind: "start", role: target.role, serviceKey: target.serviceKey });
+unconfirmedStart ? rememberUnconfirmedLaunch({ kind: "start", role: target.role, serviceKey: target.serviceKey }) : target.kind === "start" && clearUnconfirmedLaunch(target.role, target.serviceKey);
 let reconciledLive = !1;
-if (result.ok || result.status === 409 || unconfirmedStart) {
-onReconcileRoles = target.kind === "start" && !result.ok ? (roles) => {
-reconciledLive = matchesResolvedRole(roles, target.role, target.serviceKey);
-} : null;
-try {
-await host.refresh();
-} finally {
-onReconcileRoles = null;
-}
-}
-return state.pendingModelAction = null, !result.ok && !reconciledLive && !unconfirmedStart && (state.modelActionFailure = { target, message: result.message }), host.render(), result.ok;
+return target.kind === "start" && !result.ok && (result.status === 409 || unconfirmedStart) ? reconciledLive = await rereadStart(target.role, target.serviceKey) : (result.ok || result.status === 409) && await host.refresh(), state.pendingModelAction = null, !result.ok && !reconciledLive && !unconfirmedStart && (state.modelActionFailure = { target, message: result.message }), host.render(), result.ok;
 }
 function reconcileStartFailure(roles) {
-onReconcileRoles?.(roles), state.unconfirmedLaunches = state.unconfirmedLaunches.filter((launch) => {
+for (let observe of startObservers) observe(roles);
+state.unconfirmedLaunches = state.unconfirmedLaunches.filter((launch) => {
 if (launch.kind === "start") return !matchesResolvedRole(roles, launch.role, launch.serviceKey);
 let role = roles.find((item) => item.role === launch.role && item.service_key === launch.serviceKey);
-return role !== void 0 && role.availability !== "connected" && (role.managed_terminal_id === void 0 || role.managed_terminal_id === launch.previousTerminalID);
+return role !== void 0 && role.availability !== "connected" && !role.managed_terminal_ids.some((terminalID) => !launch.previousTerminalIDs.includes(terminalID));
 });
 let failure2 = state.modelActionFailure;
 failure2 !== null && failure2.target.kind === "start" && matchesResolvedRole(roles, failure2.target.role, failure2.target.serviceKey) && (state.modelActionFailure = null);
 }
 function setModelDraftChoice(role, choice) {
-state.modelDraft = { ...state.modelDraft, [role]: choice }, state.restartFailure?.source === "models" && state.restartFailure.role === role && (state.restartFailure = null), host.render();
+state.modelDraft = { ...state.modelDraft, [role]: choice }, state.restartModelKept = null, state.restartFailure?.source === "models" && state.restartFailure.role === role && (state.restartFailure = null), host.render();
 }
 async function saveModelChoice(role, choice, source) {
 let saved = await applyAgentChange("set_team_agent_choice", { role, choice }, { kind: "model", role, source });
@@ -133970,7 +134012,7 @@ await applyAgentChange(
 ) && choice !== void 0 && state.modelDraft[role] === choice && (delete state.modelDraft[role], host.render());
 }
 async function restartTerminal(role, choice) {
-if (!(!isConfigurableAgentRole(role.role) || state.restartRole || state.pendingRestart !== null || !host.canAct())) {
+if (!isConfigurableAgentRole(role.role) || state.restartRole || state.pendingRestart !== null || !host.canAct()) return;
 if (role.availability === "connected") {
 state.restartFailure = {
 handle: role.handle,
@@ -133981,32 +134023,37 @@ message: "This agent runs in a session Highbay didn\u2019t start. Restart it the
 }, host.render();
 return;
 }
-if (!terminalRestartCanStart(role)) {
-state.pendingRestart = { role, choice }, host.render();
+let prior = unconfirmedLaunch(role.role, role.service_key), terminalIDs = prior?.kind === "restart" ? prior.previousTerminalIDs : role.managed_terminal_ids;
+if (terminalIDs.length > 0 || prior?.kind === "restart" || choice !== void 0 || !terminalRestartCanStart(role)) {
+state.pendingRestart = { role, terminalIDs, choice }, host.render();
 return;
 }
-await performRestart(role, choice);
-}
+await performRestart(role, "start");
 }
 function confirmRestart() {
 let pending = state.pendingRestart;
-pending !== null && (state.pendingRestart = null, performRestart(pending.role, pending.choice));
+pending !== null && (state.pendingRestart = null, performRestart(pending.role, pending));
 }
 function cancelRestart() {
 state.pendingRestart !== null && (state.pendingRestart = null, host.render());
 }
-async function performRestart(role, choice) {
+async function performRestart(role, intent) {
 if (!isConfigurableAgentRole(role.role)) return;
-let roleKind = role.role, source = state.modelsOpen ? "models" : "workspace", priorLaunch = unconfirmedLaunch(roleKind, role.service_key), terminalID = priorLaunch?.kind === "restart" ? priorLaunch.previousTerminalID : role.managed_terminal_id;
-if (choice !== void 0 && !await saveModelChoice(roleKind, choice, "explicit")) return;
-state.restartRole = !0, state.restartingHandle = role.handle, state.restartFailure?.handle === role.handle && (state.restartFailure = null), state.modelActionFailure !== null && matchesStart(state.modelActionFailure.target, roleKind, role.service_key) && (state.modelActionFailure = null), host.render();
-let operation = terminalRestartCanStart(role) ? "start_team_role" : "restart_team_role", payload = { role: roleKind, service_key: role.service_key }, out = operation === "restart_team_role" ? await host.request(operation, { ...payload, managed_terminal_id: terminalID }) : await host.request(operation, payload);
-state.restartRole = !1, state.restartingHandle = null, out.ok ? (state.terminalRevisions.set(role.handle, (state.terminalRevisions.get(role.handle) ?? 0) + 1), state.modelDraft[roleKind] === choice && delete state.modelDraft[roleKind]) : replyUnconfirmed(out) ? rememberUnconfirmedLaunch({
-kind: operation === "restart_team_role" ? "restart" : "start",
+let roleKind = role.role, source = state.modelsOpen ? "models" : "workspace";
+state.restartRole = !0, state.restartingHandle = role.handle, state.restartModelKept === role.handle && (state.restartModelKept = null), state.restartFailure?.handle === role.handle && (state.restartFailure = null), state.modelActionFailure !== null && matchesStart(state.modelActionFailure.target, roleKind, role.service_key) && (state.modelActionFailure = null), host.render();
+let payload = { role: roleKind, service_key: role.service_key }, restarted = intent === "start" ? void 0 : await host.request("restart_team_role", {
+...payload,
+managed_terminal_ids: [...intent.terminalIDs],
+choice: intent.choice
+}), out = restarted ?? await host.request("start_team_role", payload), unconfirmed = !out.ok && replyUnconfirmed(out);
+unconfirmed ? rememberUnconfirmedLaunch(intent === "start" ? { kind: "start", role: roleKind, serviceKey: role.service_key } : {
+kind: "restart",
 role: roleKind,
 serviceKey: role.service_key,
-previousTerminalID: terminalID
-}) : state.restartFailure = { handle: role.handle, role: roleKind, serviceKey: role.service_key, source, message: out.message }, host.render(), host.refresh();
+previousTerminalIDs: intent.terminalIDs
+}) : clearUnconfirmedLaunch(roleKind, role.service_key);
+let readStart = intent === "start" && !out.ok && (out.status === 409 || unconfirmed), observedLive = readStart && await rereadStart(roleKind, role.service_key);
+state.restartRole = !1, state.restartingHandle = null, restarted?.ok && restarted.result.outcome === "kept_running" ? intent !== "start" && intent.choice !== void 0 && (state.restartModelKept = role.handle) : out.ok ? (state.terminalRevisions.set(role.handle, (state.terminalRevisions.get(role.handle) ?? 0) + 1), intent !== "start" && state.modelDraft[roleKind] === intent.choice && delete state.modelDraft[roleKind]) : !unconfirmed && !observedLive && (state.restartFailure = { handle: role.handle, role: roleKind, serviceKey: role.service_key, source, message: out.message }), host.render(), readStart || host.refresh();
 }
 function setParallelBuilderLimit(limit) {
 applyAgentChange("set_parallel_builder_limit", { limit }, { kind: "builder-limit" });
@@ -134024,8 +134071,7 @@ confirmRestart,
 cancelRestart,
 setParallelBuilderLimit,
 reconcileStartFailure,
-unconfirmedLaunch,
-checkAgentLaunch: host.refresh
+unconfirmedLaunch
 };
 }
 function matchesResolvedRole(roles, role, serviceKey) {
@@ -134504,6 +134550,7 @@ return this.open && this.tab === "activity" ? this.terminal?.handle : void 0;
 },
 focusTerminalHandle: null,
 restartRole: !1,
+restartModelKept: null,
 restartingHandle: null,
 terminalRevisions: /* @__PURE__ */ new Map(),
 unconfirmedLaunches: []
@@ -134520,7 +134567,7 @@ modelActions.reconcileStartFailure(roles);
 let failure2 = state.restartFailure;
 if (failure2 !== null) {
 let matching = roles.find((item) => item.handle === failure2.handle);
-(matching === void 0 || matching.availability === "connected" || matching.state === "starting" || failure2.source === "workspace" && !roleOwesRestart(matching, serverRoleAttentionByHandle(waiting))) && (state.restartFailure = null);
+(matching === void 0 || matching.availability === "connected" || matching.state === "starting" || failure2.source === "workspace" && !hasCompetingManagedTerminals(matching) && !roleOwesRestart(matching, serverRoleAttentionByHandle(waiting))) && (state.restartFailure = null);
 }
 let activeMessages = /* @__PURE__ */ new Map(), settledDismissals = new Set(state.questionDismissals.keys());
 for (let { request } of waiting)
@@ -134543,7 +134590,7 @@ function channelVisible(waiting) {
 return state.open && state.tab === "channel" && !waiting;
 }
 function resetSession() {
-reading.reset(), state.conversation = null, state.acceptedMessages = [], state.channelReading = { firstVisibleID: null, following: !0, scrollTop: 0, hasOffscreenLatest: !1 }, state.readConversationVersion = void 0, state.channelReadError = null, state.restartingHandle = null, state.needsYouOpen = !1, state.modelsOpen = !1, state.activityFocusHandle = null, state.selectedAgentActivity = void 0, state.terminal = null, state.terminalExpanded = !1, state.focusTerminalHandle = null, state.terminalRevisions.clear(), state.arrivalToastKey = null, state.questionDismissals.clear(), state.personQuestionMessageKeys = /* @__PURE__ */ new Set(), hasInitializedWaiting = !1, knownMessageKeys.clear(), state.restartFailure = null, state.modelActionFailure = null, state.unconfirmedLaunches = [];
+reading.reset(), state.conversation = null, state.acceptedMessages = [], state.channelReading = { firstVisibleID: null, following: !0, scrollTop: 0, hasOffscreenLatest: !1 }, state.readConversationVersion = void 0, state.channelReadError = null, state.restartingHandle = null, state.needsYouOpen = !1, state.modelsOpen = !1, state.activityFocusHandle = null, state.selectedAgentActivity = void 0, state.terminal = null, state.terminalExpanded = !1, state.focusTerminalHandle = null, state.terminalRevisions.clear(), state.arrivalToastKey = null, state.questionDismissals.clear(), state.personQuestionMessageKeys = /* @__PURE__ */ new Set(), hasInitializedWaiting = !1, knownMessageKeys.clear(), state.restartFailure = null, state.restartModelKept = null, state.modelActionFailure = null, state.unconfirmedLaunches = [];
 }
 function rememberChannelReading(position) {
 state.channelReading = position;
@@ -135208,6 +135255,7 @@ submittingProgress = null,
 uncertainSend,
 disabled,
 message,
+messageTone = "error",
 architect,
 strategySelector,
 serviceSelector,
@@ -135314,7 +135362,7 @@ children: "Remove"
 strategySelector,
 serviceSelector,
 fileError !== null ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { className: "workspace-error", role: "alert", children: fileError }) : null,
-message === null ? null : uncertainSend ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(Alert, { variant: "warning", id: messageID, role: "status", children: message }) : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { className: "brief-submit-note", id: messageID, role: "status", children: message }),
+message === null ? null : messageTone === "warning" ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(Alert, { variant: "warning", id: messageID, role: "status", children: message }) : messageTone === "error" ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { className: "workspace-error", id: messageID, role: "alert", children: message }) : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { className: "brief-submit-note", id: messageID, role: "status", children: message }),
 /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("div", { className: "brief-submit", children: [
 /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(FileInput, { ref: input2, hidden: !0, multiple: !0, onChange: (event) => {
 addFiles(Array.from(event.currentTarget.files ?? [])), event.currentTarget.value = "";
@@ -137265,7 +137313,7 @@ async function recoverDraft() {
 let draft = state.draft;
 if (action?.kind === "submit" || !draft.attempted) return;
 let read = ++recovery, result = await host.request("recover_brief_submission", { submission_key: draft.key });
-read !== recovery || state.draft !== draft || (result.ok ? result.result.submission.type === "saved" ? acceptBrief(result.result.submission.value, "Request was already saved.") : (state.draftMessage = "No saved request found. Your draft is still here.", markAttempted(!1)) : state.draftMessage = "Still couldn\u2019t check whether this request was saved.");
+read !== recovery || state.draft !== draft || (result.ok ? result.result.submission.type === "saved" ? acceptBrief(result.result.submission.value, "Request was already saved.") : (state.draftMessage = { text: "No saved request found. Your draft is still here.", tone: "status" }, markAttempted(!1)) : state.draftMessage = { text: "Still couldn\u2019t check whether this request was saved.", tone: "warning" });
 }
 async function submitDraft(shown2, choices, progress, decision) {
 if (action !== null || !host.canAct() || !state.draft.attempted && host.needsReload()) return;
@@ -137279,7 +137327,7 @@ return;
 }
 if (state.draft.words.trim() === "") return;
 if (state.files.length < state.draft.fileNames.length) {
-state.draftMessage = "Attach the selected files again or remove them before starting.";
+state.draftMessage = { text: "Attach the selected files again or remove them before starting.", tone: "error" };
 return;
 }
 let draft = state.draft, submission = await briefSubmission(draft, state.files);
@@ -137301,9 +137349,9 @@ strategy,
 import_check_op_id: decision?.importCheckOpID
 }) : await host.request("submit_brief", payload);
 if (state.draft !== attempt) return;
-result.ok ? acceptBrief(result.result, savedBriefAnnouncement(result.result, useAdoptionStart ? progress : void 0)) : !replyUnconfirmed(result) && result.kind !== "session" && result.kind !== "reload" && (state.draftMessage = "Highbay couldn\u2019t accept this request: ".concat(result.message), markAttempted(!1), result.status === 409 && host.refresh());
+result.ok ? acceptBrief(result.result, savedBriefAnnouncement(result.result, useAdoptionStart ? progress : void 0)) : !replyUnconfirmed(result) && result.kind !== "session" && result.kind !== "reload" && (state.draftMessage = { text: "Highbay couldn\u2019t accept this request: ".concat(result.message), tone: "error" }, markAttempted(!1), result.status === 409 && host.refresh());
 } catch {
-state.draftMessage = "A selected file could not be read. Remove it and attach it again.";
+state.draftMessage = { text: "A selected file could not be read. Remove it and attach it again.", tone: "error" };
 } finally {
 action = null, host.render();
 }
@@ -137313,12 +137361,12 @@ function sendUncertain() {
 return state.draft.attempted && action?.kind !== "submit";
 }
 function draftMessage() {
-return state.draftMessage ?? (sendUncertain() ? "Highbay didn\u2019t get a reply. Your request may already be saved." : null);
+return state.draftMessage ?? (sendUncertain() ? { text: "Highbay didn\u2019t get a reply. Your request may already be saved.", tone: "warning" } : null);
 }
 function requestSendStatus() {
 return {
 unsettled: action?.kind === "submit" || sendUncertain(),
-message: state.draftMessage,
+message: state.draftMessage?.text ?? null,
 clearMessage: () => {
 state.draftMessage = null, host.render();
 }
@@ -137400,7 +137448,7 @@ onSubmit: () => void submitDraft(adoption, choices, "plan")
 submission,
 variant: submitVariant,
 review: review === void 0 ? void 0 : { key: boundaryReviewKey(review), kept: keepReviewedImports }
-};
+}, message = draftMessage();
 return /* @__PURE__ */ (0, import_jsx_runtime80.jsx)(
 BriefComposer,
 {
@@ -137484,7 +137532,8 @@ error: agentsState.installedChoicesError,
 onRefresh: () => void host.agents.refreshInstalledChoices()
 }
 ) : null,
-message: draftMessage(),
+message: message?.text ?? null,
+messageTone: message?.tone,
 onWords: (words) => editDraft({ ...state.draft, words }),
 onFiles: (next, missingNames) => {
 state.files = next, editDraft({ ...state.draft, fileNames: [...next.map((file2) => file2.name), ...missingNames] });
@@ -140449,10 +140498,7 @@ return "".concat(name, " couldn\u2019t start. Ask the Tester to check the setup 
 function BuildWorkerControls({ role, activity, actions, wait, availability, serviceTitles, onReviewFiles, children }) {
 let { state } = activity, launch = role === void 0 ? void 0 : actions?.unconfirmedLaunch?.(role.role, role.service_key), name = role === void 0 ? void 0 : formatSenderName(role.role, role.service_key, serviceTitles), restart = role === void 0 || name === void 0 ? void 0 : launch?.kind === "restart" && role.availability !== "connected" ? "Restart" : agentActivityRestartLabel(role, state, name), needsTerminal = restart === void 0 && agentActivityTone(state) === "you", messageable = role !== void 0 && actions !== void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)(import_jsx_runtime85.Fragment, { children: [
-launch === void 0 || name === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)(Alert, { variant: "warning", role: "status", children: [
-unconfirmedLaunchMessage(launch, name),
-launch.kind === "start" ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(Button, { variant: "secondary", availability, onClick: actions?.checkLaunch, children: "Check again" }) : null
-] }),
+launch === void 0 || name === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(Alert, { variant: "warning", role: "status", children: unconfirmedLaunchMessage(launch, name) }),
 !messageable && onReviewFiles === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("div", { className: "workspace-actions", children: [
 role === void 0 || actions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)(import_jsx_runtime85.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(Button, { variant: "secondary", availability, onClick: () => actions.message(role), children: "Message" }),
@@ -144031,7 +144077,7 @@ let stopped = instances.find((item) => item.state === "ended");
 return describeRoleChip(stopped, role, [], roleAttention).statusLabel;
 }
 function RestartRoleDialog({ pending, label, availability, onConfirm, onCancel }) {
-let requiresReload = (0, import_react75.useContext)(WorkspaceReloadContext) !== void 0, writes = workspaceWriteAvailability(availability, requiresReload), pendingAvailability = pending?.role.availability, terminal = pending?.role.managed_terminal_id, body = terminal === void 0 ? "Highbay will start ".concat(label, " if its terminal has stopped. An active session stays open.") : "Highbay replaces only the terminal you saw. Its session and scrollback are cleared if it\u2019s still running. Files and commits stay intact.", cancelLabel = pendingAvailability === "running" && terminal !== void 0 ? "Keep it running" : "Cancel";
+let requiresReload = (0, import_react75.useContext)(WorkspaceReloadContext) !== void 0, writes = workspaceWriteAvailability(availability, requiresReload), pendingAvailability = pending?.role.availability, terminalCount = pending?.terminalIDs.length ?? 0, body = terminalCount === 0 ? "Highbay will start ".concat(label, " if its terminal has stopped. An active session stays open.") : terminalCount === 1 ? "Highbay replaces only the terminal you saw. Its session and scrollback are cleared if it\u2019s still running. Files and commits stay intact." : pending?.role.managed_terminal_ids.length === terminalCount ? "".concat(terminalCount, " terminals are running for ").concat(label, ". Highbay will end ").concat(terminalCount === 2 ? "both" : "all of them", ", clear their sessions and scrollback, and start one new session. Files and commits stay intact.") : "Highbay can still end the ".concat(terminalCount, " terminals you confirmed. Any of those sessions still running will lose their scrollback. Files and commits stay intact."), cancelLabel = pendingAvailability === "running" && terminalCount === 1 ? "Keep it running" : "Cancel";
 return /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(
 ModalDialog,
 {
@@ -144061,6 +144107,7 @@ actionFailure,
 pendingAction,
 restartingHandle,
 restartFailure,
+restartModelKept,
 unconfirmedLaunch,
 refreshing,
 working,
@@ -144072,7 +144119,6 @@ onChoice,
 onSave,
 onPermissions,
 onStart,
-onCheckLaunch,
 onRestart,
 onLimit
 }) {
@@ -144105,7 +144151,7 @@ let firstRole = group.roles[0], secondRole = group.roles[1], firstChoice = first
 return /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("section", { className: "models-pair", "aria-label": group.title, children: [
 /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("h2", { className: "models-pair-title", children: group.title }),
 group.roles.map((role) => {
-let selected = resolveChoice(role), agent = installedClient(agents, selected), available = agent !== void 0, unattended = selected !== void 0 && skipsPermissionPrompts(team.saved_choices[role], options?.suggested_choices[role], selected), nextSkipsPrompts = unattended && !keepsPromptsAnyway(agent), instances = team.roles.filter((item) => item.role === role), startableInstances = instances.filter((item) => canStartRoleInModels(item) && unconfirmedLaunch?.(role, item.service_key)?.kind !== "restart"), startTargets = role === "guide" && instances.length === 0 ? [{ handle: void 0, service_key: void 0 }] : startableInstances, mismatchedRunning = instances.filter((item) => item.availability === "running" && item.launched !== void 0 && (!choicesEqual(item.launched, selected) || selected !== void 0 && item.launched.skip_permissions !== nextSkipsPrompts)), restartTargets = instances.filter((item) => mismatchedRunning.includes(item) || item.availability !== "connected" && unconfirmedLaunch?.(role, item.service_key)?.kind === "restart"), startFailureTarget = actionFailure !== null && actionFailure.target.kind === "start" && actionFailure.target.role === role && actionFailure.target.deliveryMessageKey === void 0 ? actionFailure.target : null, unmatchedStartFailure = startFailureTarget !== null && actionFailure !== null && !startTargets.some(({ service_key }) => matchesStart(startFailureTarget, role, service_key)) && !instances.some((item) => item.service_key === startFailureTarget.serviceKey && agentStartResolved(item)) ? {
+let selected = resolveChoice(role), agent = installedClient(agents, selected), available = agent !== void 0, unattended = selected !== void 0 && skipsPermissionPrompts(team.saved_choices[role], options?.suggested_choices[role], selected), nextSkipsPrompts = unattended && !keepsPromptsAnyway(agent), instances = team.roles.filter((item) => item.role === role), startableInstances = instances.filter((item) => canStartRoleInModels(item) && unconfirmedLaunch?.(role, item.service_key)?.kind !== "restart"), startTargets = role === "guide" && instances.length === 0 ? [{ handle: void 0, service_key: void 0 }] : startableInstances, mismatchedRunning = instances.filter((item) => item.availability === "running" && item.launched !== void 0 && (!choicesEqual(item.launched, selected) || selected !== void 0 && item.launched.skip_permissions !== nextSkipsPrompts)), restartTargets = instances.filter((item) => mismatchedRunning.includes(item) || hasCompetingManagedTerminals(item) || item.availability === "running" && (restartModelKept === item.handle || restartFailure?.handle === item.handle) || item.availability !== "connected" && unconfirmedLaunch?.(role, item.service_key)?.kind === "restart"), startFailureTarget = actionFailure !== null && actionFailure.target.kind === "start" && actionFailure.target.role === role && actionFailure.target.deliveryMessageKey === void 0 ? actionFailure.target : null, unmatchedStartFailure = startFailureTarget !== null && actionFailure !== null && !startTargets.some(({ service_key }) => matchesStart(startFailureTarget, role, service_key)) && !instances.some((item) => item.service_key === startFailureTarget.serviceKey && agentStartResolved(item)) ? {
 label: formatSenderName(role, startFailureTarget.serviceKey, serviceTitles, singleServiceKey),
 message: actionFailure.message
 } : void 0, roleDraft = draft[role], savedOrSuggested = shownAgentModel(team.saved_choices[role], options?.suggested_choices[role]), hasUnsavedDraft = roleDraft !== void 0 && available && !choicesEqual(roleDraft, savedOrSuggested), savingDraft = pendingAction?.kind === "model" && pendingAction.role === role, autoSavingModel = savingDraft && pendingAction.source === "auto", explicitSavingModel = savingDraft && pendingAction.source === "explicit", showExplicitSave = hasUnsavedDraft && !autoSavingModel || explicitSavingModel, showPermission = selected !== void 0 && !explicitSavingModel && (!hasUnsavedDraft || autoSavingModel && savedOrSuggested !== void 0 && sameExecutable(selected, savedOrSuggested)), hasPending = showExplicitSave || startTargets.length > 0 || restartTargets.length > 0 || unmatchedStartFailure !== void 0;
@@ -144170,11 +144216,7 @@ children: startingRole ? "Starting ".concat(label, "\u2026") : "Start ".concat(l
 }
 ),
 error62 !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { role: "alert", className: "model-error", children: error62 }) : null,
-launch?.kind === "start" ? /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)(Alert, { variant: "warning", role: "status", children: [
-unconfirmedLaunchMessage(launch, label),
-" ",
-/* @__PURE__ */ (0, import_jsx_runtime101.jsx)(Button, { variant: "secondary", availability, onClick: onCheckLaunch, children: "Check again" })
-] }) : null
+launch?.kind === "start" ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(Alert, { variant: "warning", role: "status", children: unconfirmedLaunchMessage(launch, label) }) : null
 ] }, handle ?? role);
 }),
 unmatchedStartFailure === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("p", { role: "alert", className: "model-error", children: [
@@ -144204,6 +144246,7 @@ label,
 ". ",
 restartFailure.message
 ] }) : null,
+restartModelKept === item.handle ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(Alert, { variant: "warning", role: "status", children: "Highbay kept the running session. Your new model choice wasn\u2019t saved." }) : null,
 launch?.kind === "restart" ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(Alert, { variant: "warning", role: "status", children: unconfirmedLaunchMessage(launch, label) }) : null
 ] }, item.handle);
 }),
@@ -147014,6 +147057,7 @@ actionFailure: agentsState.modelActionFailure,
 pendingAction: agentsState.pendingModelAction,
 restartingHandle: agentsState.restartingHandle,
 restartFailure: agentsState.restartFailure?.source === "models" ? agentsState.restartFailure : null,
+restartModelKept: agentsState.restartModelKept,
 unconfirmedLaunch: agents.unconfirmedLaunch,
 refreshing: agentsState.refreshingOptions,
 working: agentsState.pendingModelAction !== null || agentsState.restartRole,
@@ -147025,7 +147069,6 @@ onChoice: agents.setModelDraftChoice,
 onSave: agents.saveModelChoice,
 onPermissions: agents.saveModelPermissions,
 onStart: agents.startModelRole,
-onCheckLaunch: () => void agents.checkAgentLaunch(),
 onRestart: (role, choice) => void agents.restartTerminal(role, choice),
 onLimit: agents.setParallelBuilderLimit
 }
@@ -150757,8 +150800,7 @@ role.role === "builder" && agents.openQuickMessage({ to: "builder", serviceKey: 
 },
 terminal: agents.toggleTerminal,
 restart: (role) => void agents.restartTerminal(role),
-unconfirmedLaunch: agents.state.modelsOpen ? void 0 : agents.unconfirmedLaunch,
-checkLaunch: () => void agents.checkAgentLaunch()
+unconfirmedLaunch: agents.state.modelsOpen ? void 0 : agents.unconfirmedLaunch
 },
 serviceTitles,
 flowLabels,

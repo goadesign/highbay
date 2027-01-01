@@ -474,11 +474,11 @@ type Service interface {
 	// its selected executable. A currently running role keeps its terminal and
 	// settings.
 	SetTeamAgentChoice(context.Context, *SetTeamAgentChoicePayload) (err error)
-	// Replace the managed terminal the owner saw for this role, or launch the role
-	// if its terminal is gone. If a different managed terminal is already live,
-	// leave it running and return success. A session the owner attached is never
-	// replaced.
-	RestartTeamRole(context.Context, *RestartTeamRolePayload) (err error)
+	// End the listed managed terminals still running for this role. Start one new
+	// session if no other managed terminal is live, or report that the one
+	// unlisted session was kept. Refuse when several unlisted terminals are live
+	// or the role uses a session the owner attached.
+	RestartTeamRole(context.Context, *RestartTeamRolePayload) (res *RestartTeamRoleResult, err error)
 	// Mint a single-use 30-second WebSocket upgrade ticket for the live terminal
 	// of the registered agent the project owner selected.
 	CreateTerminalTicket(context.Context, *CreateTerminalTicketPayload) (res *TerminalTicketResult, err error)
@@ -7316,13 +7316,20 @@ type RestartTeamRolePayload struct {
 	// Optional service slice key when restarting a specific multi-service builder
 	// worker.
 	ServiceKey *string
-	// The terminal the owner authorized Highbay to stop. Omit when the page showed
-	// no identifiable managed terminal. Omission authorizes a launch only when
-	// none is live.
-	ManagedTerminalID *string
-	// Optional coding-agent CLI selection for the restarted terminal; when
-	// omitted, uses the role's saved choice or installed default.
-	Choice *RoleAgentChoice
+	// Exact managed terminals the owner saw and authorized Highbay to end. Use an
+	// empty list when none were shown.
+	ManagedTerminalIDs []string
+	// Optional model preference to use and save when a new terminal starts. The
+	// role's saved permission choice still applies.
+	Choice *RoleAgentModel
+}
+
+// RestartTeamRoleResult is the result type of the highbay service
+// restart_team_role method.
+type RestartTeamRoleResult struct {
+	// Whether Highbay launched a new session using the selected choice or kept an
+	// unlisted session without saving the choice.
+	Outcome string
 }
 
 // RestoreDesignRevisionPayload is the payload type of the highbay service
@@ -9853,6 +9860,9 @@ type TeamRoleProgress struct {
 // Current availability, terminal, activity, and assignment of one registered
 // project role.
 type TeamRoleState struct {
+	// Observed live terminals Highbay started for this role. The page sends this
+	// list back to authorize ending those terminals. Empty when none were observed.
+	ManagedTerminalIDs []string
 	// Current session available to act for this role, used to offer start,
 	// restart, or reconnect guidance.
 	Availability RoleAvailability
@@ -9877,9 +9887,6 @@ type TeamRoleState struct {
 	// interactively; false when has_terminal is a session the user started outside
 	// Highbay (observed passively) or when has_terminal is false.
 	TerminalManaged bool
-	// Identity of the role's one observed live terminal when Highbay started it.
-	// The page sends it back to authorize replacing only that terminal.
-	ManagedTerminalID *string
 	// Current role state; unknown means herdr-core and Chorus cannot establish it.
 	State string
 	// UTC time for the current role state when known. Uses the terminal's recorded
@@ -35886,6 +35893,9 @@ func validatejsonTeamRoleProgressTransport(value *jsonTeamRoleProgressTransport)
 
 // jsonTeamRoleStateTransport stores JSON fields until they have been validated.
 type jsonTeamRoleStateTransport struct {
+	// Observed live terminals Highbay started for this role. The page sends this
+	// list back to authorize ending those terminals. Empty when none were observed.
+	ManagedTerminalIDs []string `json:"managed_terminal_ids"`
 	// Current session available to act for this role, used to offer start,
 	// restart, or reconnect guidance.
 	Availability *jsonRoleAvailabilityTransport `json:"availability"`
@@ -35910,9 +35920,6 @@ type jsonTeamRoleStateTransport struct {
 	// interactively; false when has_terminal is a session the user started outside
 	// Highbay (observed passively) or when has_terminal is false.
 	TerminalManaged *bool `json:"terminal_managed"`
-	// Identity of the role's one observed live terminal when Highbay started it.
-	// The page sends it back to authorize replacing only that terminal.
-	ManagedTerminalID *string `json:"managed_terminal_id,omitempty"`
 	// Current role state; unknown means herdr-core and Chorus cannot establish it.
 	State *string `json:"state"`
 	// UTC time for the current role state when known. Uses the terminal's recorded
@@ -35965,6 +35972,9 @@ func validatejsonTeamRoleStateTransport(value *jsonTeamRoleStateTransport) (err 
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
+	if value.ManagedTerminalIDs == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("managed_terminal_ids", "body"))
+	}
 	if value.Availability == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("availability", "body"))
 	}
@@ -35992,6 +36002,11 @@ func validatejsonTeamRoleStateTransport(value *jsonTeamRoleStateTransport) (err 
 	if value.Assignment == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
 	}
+	for _, e := range value.ManagedTerminalIDs {
+		if utf8.RuneCountInString(e) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.managed_terminal_ids[*]", e, utf8.RuneCountInString(e), 1, true))
+		}
+	}
 	if value.Availability != nil {
 		if !(string(*value.Availability) == "running" || string(*value.Availability) == "connected" || string(*value.Availability) == "stopped" || string(*value.Availability) == "unknown") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.availability", string(*value.Availability), []any{"running", "connected", "stopped", "unknown"}))
@@ -36010,11 +36025,6 @@ func validatejsonTeamRoleStateTransport(value *jsonTeamRoleStateTransport) (err 
 	if value.ServiceKey != nil {
 		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
-		}
-	}
-	if value.ManagedTerminalID != nil {
-		if utf8.RuneCountInString(*value.ManagedTerminalID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.managed_terminal_id", *value.ManagedTerminalID, utf8.RuneCountInString(*value.ManagedTerminalID), 1, true))
 		}
 	}
 	if value.State != nil {
@@ -53426,6 +53436,14 @@ func validateTeamRoleProgressOriginal(value *TeamRoleProgress) (err error) {
 
 // validateTeamRoleStateOriginal checks the original typed value before JSON conversion.
 func validateTeamRoleStateOriginal(value *TeamRoleState) (err error) {
+	if value.ManagedTerminalIDs == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("managed_terminal_ids", "value"))
+	}
+	for _, e := range value.ManagedTerminalIDs {
+		if utf8.RuneCountInString(e) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.managed_terminal_ids[*]", e, utf8.RuneCountInString(e), 1, true))
+		}
+	}
 	if !(string(value.Availability) == "running" || string(value.Availability) == "connected" || string(value.Availability) == "stopped" || string(value.Availability) == "unknown") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.availability", string(value.Availability), []any{"running", "connected", "stopped", "unknown"}))
 	}
@@ -53440,11 +53458,6 @@ func validateTeamRoleStateOriginal(value *TeamRoleState) (err error) {
 	if value.ServiceKey != nil {
 		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("value.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
-		}
-	}
-	if value.ManagedTerminalID != nil {
-		if utf8.RuneCountInString(*value.ManagedTerminalID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("value.managed_terminal_id", *value.ManagedTerminalID, utf8.RuneCountInString(*value.ManagedTerminalID), 1, true))
 		}
 	}
 	if !(value.State == "not_started" || value.State == "ended" || value.State == "starting" || value.State == "needs_you" || value.State == "working" || value.State == "waiting" || value.State == "error" || value.State == "unknown") {
@@ -134715,7 +134728,6 @@ func EncodeTeamRoleState(in *TeamRoleState) ([]byte, error) {
 			Handle:                &in.Handle,
 			HasTerminal:           &in.HasTerminal,
 			TerminalManaged:       &in.TerminalManaged,
-			ManagedTerminalID:     in.ManagedTerminalID,
 			State:                 &in.State,
 			StateSince:            in.StateSince,
 			Attention:             &in.Attention,
@@ -134735,6 +134747,10 @@ func EncodeTeamRoleState(in *TeamRoleState) ([]byte, error) {
 		if in.ChannelReadSeq != nil {
 			channelReadSeq := teamRoleStateIntTransport(*in.ChannelReadSeq)
 			body.ChannelReadSeq = &channelReadSeq
+		}
+		body.ManagedTerminalIDs = make([]string, len(in.ManagedTerminalIDs))
+		for i, val := range in.ManagedTerminalIDs {
+			body.ManagedTerminalIDs[i] = val
 		}
 		if in.Choice != nil {
 			body.Choice = encodeSavedAgentChoiceToSavedAgentChoiceTransport(in.Choice)
@@ -134790,7 +134806,6 @@ func ValidateTeamRoleStateValue(in *TeamRoleState) error {
 			Handle:                &in.Handle,
 			HasTerminal:           &in.HasTerminal,
 			TerminalManaged:       &in.TerminalManaged,
-			ManagedTerminalID:     in.ManagedTerminalID,
 			State:                 &in.State,
 			StateSince:            in.StateSince,
 			Attention:             &in.Attention,
@@ -134810,6 +134825,10 @@ func ValidateTeamRoleStateValue(in *TeamRoleState) error {
 		if in.ChannelReadSeq != nil {
 			channelReadSeq := teamRoleStateIntTransport(*in.ChannelReadSeq)
 			body.ChannelReadSeq = &channelReadSeq
+		}
+		body.ManagedTerminalIDs = make([]string, len(in.ManagedTerminalIDs))
+		for i, val := range in.ManagedTerminalIDs {
+			body.ManagedTerminalIDs[i] = val
 		}
 		if in.Choice != nil {
 			body.Choice = encodeSavedAgentChoiceToSavedAgentChoiceTransport(in.Choice)
@@ -134870,7 +134889,6 @@ func DecodeTeamRoleState(data []byte) (out *TeamRoleState, err error) {
 			Handle:                *body.Handle,
 			HasTerminal:           *body.HasTerminal,
 			TerminalManaged:       *body.TerminalManaged,
-			ManagedTerminalID:     body.ManagedTerminalID,
 			State:                 *body.State,
 			StateSince:            body.StateSince,
 			Attention:             *body.Attention,
@@ -134888,6 +134906,10 @@ func DecodeTeamRoleState(data []byte) (out *TeamRoleState, err error) {
 		if body.ChannelReadSeq != nil {
 			channelReadSeq := int(*body.ChannelReadSeq)
 			out.ChannelReadSeq = &channelReadSeq
+		}
+		out.ManagedTerminalIDs = make([]string, len(body.ManagedTerminalIDs))
+		for i, val := range body.ManagedTerminalIDs {
+			out.ManagedTerminalIDs[i] = val
 		}
 		if body.Choice != nil {
 			out.Choice = decodeSavedAgentChoiceTransportToSavedAgentChoice(body.Choice)
@@ -157837,7 +157859,6 @@ func decodeTeamRoleStateTransportToTeamRoleState(v *jsonTeamRoleStateTransport) 
 		Handle:                *v.Handle,
 		HasTerminal:           *v.HasTerminal,
 		TerminalManaged:       *v.TerminalManaged,
-		ManagedTerminalID:     v.ManagedTerminalID,
 		State:                 *v.State,
 		StateSince:            v.StateSince,
 		Attention:             *v.Attention,
@@ -157855,6 +157876,10 @@ func decodeTeamRoleStateTransportToTeamRoleState(v *jsonTeamRoleStateTransport) 
 	if v.ChannelReadSeq != nil {
 		channelReadSeq := int(*v.ChannelReadSeq)
 		res.ChannelReadSeq = &channelReadSeq
+	}
+	res.ManagedTerminalIDs = make([]string, len(v.ManagedTerminalIDs))
+	for i, val := range v.ManagedTerminalIDs {
+		res.ManagedTerminalIDs[i] = val
 	}
 	if v.Choice != nil {
 		res.Choice = decodeSavedAgentChoiceTransportToSavedAgentChoice(v.Choice)
@@ -170679,7 +170704,6 @@ func encodeTeamRoleStateToTeamRoleStateTransport(v *TeamRoleState) *jsonTeamRole
 		Handle:                &v.Handle,
 		HasTerminal:           &v.HasTerminal,
 		TerminalManaged:       &v.TerminalManaged,
-		ManagedTerminalID:     v.ManagedTerminalID,
 		State:                 &v.State,
 		StateSince:            v.StateSince,
 		Attention:             &v.Attention,
@@ -170699,6 +170723,10 @@ func encodeTeamRoleStateToTeamRoleStateTransport(v *TeamRoleState) *jsonTeamRole
 	if v.ChannelReadSeq != nil {
 		channelReadSeq := teamRoleStateIntTransport(*v.ChannelReadSeq)
 		res.ChannelReadSeq = &channelReadSeq
+	}
+	res.ManagedTerminalIDs = make([]string, len(v.ManagedTerminalIDs))
+	for i, val := range v.ManagedTerminalIDs {
+		res.ManagedTerminalIDs[i] = val
 	}
 	if v.Choice != nil {
 		res.Choice = encodeSavedAgentChoiceToSavedAgentChoiceTransport(v.Choice)
@@ -215301,15 +215329,15 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 			); err != nil {
 				return err
 			}
-		case "managed_terminal_id":
-			if err := validateAcceptanceExampleJSONValue2(
+		case "managed_terminal_ids":
+			if err := validateTeamRoleStateJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Identity of the role's one observed live terminal when Highbay started it. The page sends it back to authorize replacing only that terminal.",
+				typed[key], "Observed live terminals Highbay started for this role. The page sends this list back to authorize ending those terminals. Empty when none were observed.",
 			); err != nil {
 				return err
 			}
 		case "milestones":
-			if err := validateTeamRoleStateJSONValue2(
+			if err := validateTeamRoleStateJSONValue3(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Server-owned milestone rows Highbay derived from saved state for this role's exact current assignment, shown whether or not the role has reported progress. Empty when no milestone binds to the assignment.",
 			); err != nil {
@@ -215386,7 +215414,7 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 				"handle",
 				"has_terminal",
 				"launched",
-				"managed_terminal_id",
+				"managed_terminal_ids",
 				"milestones",
 				"observed_activity",
 				"progress",
@@ -215404,6 +215432,30 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 
 // validateTeamRoleStateJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateTeamRoleStateJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateTeamRoleStateJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTeamRoleStateJSONValue3(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -245462,6 +245514,13 @@ func checkTeamRoleStateTeamRoleStateValue(in *TeamRoleState, active map[any]bool
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
+		for index1, item1 := range in.ManagedTerminalIDs {
+			_ = index1
+			_ = item1
+			if !utf8.ValidString(string(item1)) {
+				return generatedJSONChildPath(generatedJSONChildPath("", "managed_terminal_ids", false), strconv.Itoa(index1), true), fmt.Errorf("invalid UTF-8")
+			}
+		}
 		if suffix, err := checkRoleAvailabilityRoleAvailabilityValue(in.Availability, active); err != nil {
 			return generatedJSONChildPath("", "availability", false) + suffix, err
 		}
@@ -245480,11 +245539,6 @@ func checkTeamRoleStateTeamRoleStateValue(in *TeamRoleState, active map[any]bool
 		}
 		if !utf8.ValidString(string(in.Handle)) {
 			return generatedJSONChildPath("", "handle", false), fmt.Errorf("invalid UTF-8")
-		}
-		if in.ManagedTerminalID != nil {
-			if !utf8.ValidString(string(*in.ManagedTerminalID)) {
-				return generatedJSONChildPath("", "managed_terminal_id", false), fmt.Errorf("invalid UTF-8")
-			}
 		}
 		if !utf8.ValidString(string(in.State)) {
 			return generatedJSONChildPath("", "state", false), fmt.Errorf("invalid UTF-8")

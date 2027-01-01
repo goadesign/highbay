@@ -1445,8 +1445,12 @@ export interface ResolvedWorkingCopyIndex {
 }
 
 export interface RestartTeamRoleRequestBody {
-  choice?: RoleAgentChoice;
-  managed_terminal_id?: string;
+  choice?: RoleAgentModel;
+  managed_terminal_ids: string[];
+}
+
+export interface RestartTeamRoleResponseBody {
+  outcome: "launched" | "kept_running";
 }
 
 export interface RestoreDesignRevisionRequestBody {
@@ -2392,7 +2396,7 @@ export interface TeamRoleState {
   handle: string;
   has_terminal: boolean;
   launched?: ManagedAgentLaunch;
-  managed_terminal_id?: string;
+  managed_terminal_ids: string[];
   milestones?: ProgressMilestone[];
   observed_activity?: string;
   progress?: TeamRoleProgress;
@@ -3558,7 +3562,7 @@ export interface Operations {
   get_team_conversation: { request: GetTeamConversationRequest; result: TeamConversation; failure: ServerError };
   send_team_message: { request: SendTeamMessageRequest; result: TeamMessage; failure: ServerError | UnrecordedPersonAnswer };
   dismiss_person_question: { request: DismissPersonQuestionRequest; result: undefined; failure: ServerError };
-  restart_team_role: { request: RestartTeamRoleRequest; result: undefined; failure: ServerError };
+  restart_team_role: { request: RestartTeamRoleRequest; result: RestartTeamRoleResponseBody; failure: ServerError };
   start_team_role: { request: StartTeamRoleRequest; result: undefined; failure: ServerError };
   set_parallel_builder_limit: { request: SetParallelBuilderLimitRequest; result: undefined; failure: ServerError };
   set_team_agent_choice: { request: SetTeamAgentChoiceRequest; result: undefined; failure: ServerError };
@@ -4996,7 +5000,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   get_team_conversation: { method: "GET", success: 200, encode: encodeGetTeamConversation, decode: isTeamConversation, decodeFailure: decodeGetTeamConversationFailure },
   send_team_message: { method: "POST", success: 201, encode: encodeSendTeamMessage, decode: isTeamMessage, decodeFailure: decodeSendTeamMessageFailure },
   dismiss_person_question: { method: "POST", success: 204, encode: encodeDismissPersonQuestion, decode: isNoContent, decodeFailure: decodeDismissPersonQuestionFailure },
-  restart_team_role: { method: "POST", success: 204, encode: encodeRestartTeamRole, decode: isNoContent, decodeFailure: decodeRestartTeamRoleFailure },
+  restart_team_role: { method: "POST", success: 200, encode: encodeRestartTeamRole, decode: isRestartTeamRoleResponseBody, decodeFailure: decodeRestartTeamRoleFailure },
   start_team_role: { method: "POST", success: 204, encode: encodeStartTeamRole, decode: isNoContent, decodeFailure: decodeStartTeamRoleFailure },
   set_parallel_builder_limit: { method: "PUT", success: 204, encode: encodeSetParallelBuilderLimit, decode: isNoContent, decodeFailure: decodeSetParallelBuilderLimitFailure },
   set_team_agent_choice: { method: "PUT", success: 204, encode: encodeSetTeamAgentChoice, decode: isNoContent, decodeFailure: decodeSetTeamAgentChoiceFailure },
@@ -14065,12 +14069,34 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   },
   "RestartTeamRoleRequestBody": {
     "type": "object",
+    "required": [
+      "managed_terminal_ids"
+    ],
     "properties": {
       "choice": {
-        "$ref": "#/$defs/RoleAgentChoice"
+        "$ref": "#/$defs/RoleAgentModel"
       },
-      "managed_terminal_id": {
-        "type": "string"
+      "managed_terminal_ids": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "additionalProperties": false
+  },
+  "RestartTeamRoleResponseBody": {
+    "type": "object",
+    "required": [
+      "outcome"
+    ],
+    "properties": {
+      "outcome": {
+        "type": "string",
+        "enum": [
+          "launched",
+          "kept_running"
+        ]
       }
     },
     "additionalProperties": false
@@ -18960,6 +18986,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "TeamRoleState": {
     "type": "object",
     "required": [
+      "managed_terminal_ids",
       "availability",
       "first_turn_without_tools",
       "role",
@@ -19039,8 +19066,11 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "launched": {
         "$ref": "#/$defs/ManagedAgentLaunch"
       },
-      "managed_terminal_id": {
-        "type": "string"
+      "managed_terminal_ids": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
       },
       "milestones": {
         "type": "array",
@@ -23648,6 +23678,11 @@ export function isRepositoryFindingFilePage(value: unknown): value is Repository
 // isRepositoryMigration validates a parsed answer against the generated RepositoryMigration schema.
 export function isRepositoryMigration(value: unknown): value is RepositoryMigration {
   return matchesSchema(value, { $ref: "#/$defs/RepositoryMigration" });
+}
+
+// isRestartTeamRoleResponseBody validates a parsed answer against the generated RestartTeamRoleResponseBody schema.
+export function isRestartTeamRoleResponseBody(value: unknown): value is RestartTeamRoleResponseBody {
+  return matchesSchema(value, { $ref: "#/$defs/RestartTeamRoleResponseBody" });
 }
 
 // isRestoreMissingWorkingCopyResponseBody validates a parsed answer against the generated RestoreMissingWorkingCopyResponseBody schema.

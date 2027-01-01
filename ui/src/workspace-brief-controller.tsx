@@ -221,7 +221,7 @@ export function createBriefController(host: BriefControllerHost) {
   const state = {
     draft: restoreBriefDraft(storageKey),
     files: [] as File[],
-    draftMessage: null as string | null,
+    draftMessage: null as { text: string; tone: "warning" | "status" | "error" } | null,
     requestActions: new Map<string, RequestAction>(),
     savedServiceChoices: {} as Record<string, AdoptionService>,
     savedStrategyChoices: {} as Record<string, AdoptionStrategy>,
@@ -399,14 +399,14 @@ export function createBriefController(host: BriefControllerHost) {
     const read = ++recovery;
     const result = await host.request("recover_brief_submission", { submission_key: draft.key });
     if (read !== recovery || state.draft !== draft) return;
-    if (!result.ok) state.draftMessage = "Still couldn’t check whether this request was saved.";
+    if (!result.ok) state.draftMessage = { text: "Still couldn’t check whether this request was saved.", tone: "warning" };
     else if (result.result.submission.type === "saved") {
       acceptBrief(result.result.submission.value, "Request was already saved.");
     }
     else {
       // An empty lookup proves only that nothing is saved yet, not that the
       // send never left: the message says what Highbay knows.
-      state.draftMessage = "No saved request found. Your draft is still here.";
+      state.draftMessage = { text: "No saved request found. Your draft is still here.", tone: "status" };
       markAttempted(false);
     }
   }
@@ -441,7 +441,7 @@ export function createBriefController(host: BriefControllerHost) {
       }
       if (state.draft.words.trim() === "") return;
       if (state.files.length < state.draft.fileNames.length) {
-        state.draftMessage = "Attach the selected files again or remove them before starting.";
+        state.draftMessage = { text: "Attach the selected files again or remove them before starting.", tone: "error" };
         return;
       }
       const draft = state.draft;
@@ -475,12 +475,12 @@ export function createBriefController(host: BriefControllerHost) {
       if (result.ok) {
         acceptBrief(result.result, savedBriefAnnouncement(result.result, useAdoptionStart ? progress : undefined));
       } else if (!replyUnconfirmed(result) && result.kind !== "session" && result.kind !== "reload") {
-        state.draftMessage = `Highbay couldn’t accept this request: ${result.message}`;
+        state.draftMessage = { text: `Highbay couldn’t accept this request: ${result.message}`, tone: "error" };
         markAttempted(false);
         if (result.status === 409) void host.refresh();
       }
     } catch {
-      state.draftMessage = "A selected file could not be read. Remove it and attach it again.";
+      state.draftMessage = { text: "A selected file could not be read. Remove it and attach it again.", tone: "error" };
     } finally {
       action = null;
       host.render();
@@ -496,9 +496,9 @@ export function createBriefController(host: BriefControllerHost) {
 
   // draftMessage names the unresolved submission even after a page reload,
   // when the saved attempt survives without the original transport response.
-  function draftMessage(): string | null {
+  function draftMessage() {
     return state.draftMessage ?? (sendUncertain()
-      ? "Highbay didn’t get a reply. Your request may already be saved." : null);
+      ? { text: "Highbay didn’t get a reply. Your request may already be saved.", tone: "warning" as const } : null);
   }
 
   // requestSendStatus tells the page holding the form whether its request is
@@ -508,7 +508,7 @@ export function createBriefController(host: BriefControllerHost) {
   function requestSendStatus(): RequestSendStatus {
     return {
       unsettled: action?.kind === "submit" || sendUncertain(),
-      message: state.draftMessage,
+      message: state.draftMessage?.text ?? null,
       clearMessage: () => {
         state.draftMessage = null;
         host.render();
@@ -732,6 +732,7 @@ export function createBriefController(host: BriefControllerHost) {
       submission, variant: submitVariant,
       review: review === undefined ? undefined : { key: boundaryReviewKey(review), kept: keepReviewedImports },
     };
+    const message = draftMessage();
     return (
       <BriefComposer
         draft={state.draft}
@@ -800,7 +801,8 @@ export function createBriefController(host: BriefControllerHost) {
             onRefresh={() => void host.agents.refreshInstalledChoices()}
           />
         ) : null}
-        message={draftMessage()}
+        message={message?.text ?? null}
+        messageTone={message?.tone}
         onWords={(words) => editDraft({ ...state.draft, words })}
         onFiles={(next, missingNames) => {
           state.files = next;

@@ -64,7 +64,6 @@ export interface BuildWorkerActions {
   terminal: (role: TeamRoleState, trigger: HTMLButtonElement) => void;
   restart: (role: TeamRoleState) => void;
   unconfirmedLaunch?: (role: TeamRoleState["role"], serviceKey?: string) => UnconfirmedAgentLaunch | undefined;
-  checkLaunch?: () => void;
 }
 
 // BuildFlowLabel keeps the authored title separate from the service or area
@@ -918,10 +917,7 @@ function BuildWorkerControls({ role, activity, actions, wait, availability, serv
   const messageable = role !== undefined && actions !== undefined;
   return <>
     {launch === undefined || name === undefined ? null : (
-      <Alert variant="warning" role="status">
-        {unconfirmedLaunchMessage(launch, name)}
-        {launch.kind === "start" ? <Button variant="secondary" availability={availability} onClick={actions?.checkLaunch}>Check again</Button> : null}
-      </Alert>
+      <Alert variant="warning" role="status">{unconfirmedLaunchMessage(launch, name)}</Alert>
     )}
     {!messageable && onReviewFiles === undefined ? null : (
       <div className="workspace-actions">

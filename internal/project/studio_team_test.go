@@ -111,10 +111,10 @@ func TestStudioMultiBuilderTerminalIsolationAndShrink(t *testing.T) {
 	// Restart replaces only the selected service's terminal, keeping h1 and h3 untouched.
 	runsBeforeRestart := len(fakes.core.runs)
 	model, effort := "sonnet", "high"
-	require.NoError(t, server.RestartRole(user, &genhighbay.RestartTeamRolePayload{
-		Role: "builder", ServiceKey: &service, ManagedTerminalID: &running.Address,
-		Choice: &genhighbay.RoleAgentChoice{
-			Client: "claude", Program: "/bin/claude", Model: &model, Thinking: &effort, Yolo: true,
+	require.NoError(t, restartRoleError(server, user, &genhighbay.RestartTeamRolePayload{
+		Role: "builder", ServiceKey: &service, ManagedTerminalIDs: []string{running.Address},
+		Choice: &genhighbay.RoleAgentModel{
+			Client: "claude", Program: "/bin/claude", Model: &model, Thinking: &effort,
 		},
 	}))
 	assert.Len(t, fakes.core.runs, runsBeforeRestart+1)
@@ -139,7 +139,7 @@ func TestStudioMultiBuilderTerminalIsolationAndShrink(t *testing.T) {
 	}
 	assert.Equal(t, map[string]*genhighbay.ManagedAgentLaunch{
 		h1: {Client: "codex"},
-		h2: {Client: "claude", Model: &model, Thinking: &effort, SkipPermissions: true},
+		h2: {Client: "claude", Model: &model, Thinking: &effort},
 		h3: {Client: "codex"},
 	}, launched)
 

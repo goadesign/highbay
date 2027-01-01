@@ -110,8 +110,8 @@ func TestStudioSnapshotAndStubRefusals(t *testing.T) {
 	require.ErrorAs(t, err, &svcErr)
 	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
 
-	err = cp.RestartTeamRole(user, &genhighbay.RestartTeamRolePayload{
-		Role:       "builder",
+	_, err = cp.RestartTeamRole(user, &genhighbay.RestartTeamRolePayload{
+		Role: "builder", ManagedTerminalIDs: []string{},
 		ServiceKey: &svcKey,
 	})
 	require.ErrorAs(t, err, &svcErr)

@@ -259,6 +259,7 @@ func TestRoleState(t *testing.T) {
 		availability     genhighbay.RoleAvailability
 		terminal         bool
 		managed          bool
+		managedIDs       []string
 	}
 	for _, test := range []struct {
 		name      string
@@ -273,7 +274,7 @@ func TestRoleState(t *testing.T) {
 		{
 			name:      "managed working terminal",
 			terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Labels[labelManaged] = "true" })},
-			want:      want{availability: "running", state: "working", attention: "none", terminal: true, managed: true},
+			want:      want{availability: "running", state: "working", attention: "none", terminal: true, managed: true, managedIDs: []string{"t1"}},
 		},
 		{name: "idle", terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Status.State = "idle" })}, want: want{availability: "connected", state: "waiting", attention: "none", terminal: true}},
 		{name: "done", terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Status.State = "done" })}, want: want{availability: "connected", state: "waiting", attention: "none", terminal: true}},
@@ -350,7 +351,7 @@ func TestRoleState(t *testing.T) {
 		{
 			name:      "two live terminals claim the role",
 			terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Labels[labelManaged] = "true" }), live(func(t *hc.Terminal) { t.Address = "t2"; t.Labels[labelManaged] = "true" })},
-			want:      want{availability: "running", state: "unknown", attention: "none", terminal: true, managed: false},
+			want:      want{availability: "running", state: "unknown", attention: "none", terminal: true, managedIDs: []string{"t1", "t2"}},
 		},
 		{
 			name:      "a terminal of another role",
@@ -366,7 +367,8 @@ func TestRoleState(t *testing.T) {
 			got := observed.roleState(now, teamRole{Role: "builder", Handle: "builder-1"}, "/bin/zsh")
 			assert.Equal(t, &genhighbay.TeamRoleState{
 				Role: "builder", Handle: "builder-1", HasTerminal: test.want.terminal, TerminalManaged: test.want.managed,
-				Availability: test.want.availability, State: test.want.state, Attention: test.want.attention, Assignment: "unknown",
+				ManagedTerminalIDs: append([]string{}, test.want.managedIDs...),
+				Availability:       test.want.availability, State: test.want.state, Attention: test.want.attention, Assignment: "unknown",
 			}, got)
 		})
 	}

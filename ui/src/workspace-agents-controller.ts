@@ -16,7 +16,7 @@ import { createChannelReading } from "./features/agents/channel-reading";
 import { createActivityDraftActions, personReplyKey, postedFromSend, type AgentMessageDraft } from "./features/agents/message-draft";
 import { createModelActions, type PendingRestart } from "./features/agents/model-actions";
 import {
-  formatMessageSender, roleOwesRestart, serverRoleAttentionByHandle,
+  formatMessageSender, hasCompetingManagedTerminals, roleOwesRestart, serverRoleAttentionByHandle,
   type ConfigurableAgentRole, type RoleAttentionMap,
 } from "./domain/roles";
 import type {
@@ -144,6 +144,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     },
     focusTerminalHandle: null as string | null,
     restartRole: false,
+    restartModelKept: null as string | null,
     restartingHandle: null as string | null,
     terminalRevisions: new Map<string, number>(),
     unconfirmedLaunches: [] as UnconfirmedAgentLaunch[],
@@ -179,7 +180,8 @@ export function createAgentsController(host: AgentsControllerHost) {
       // Models can restart a healthy terminal to apply a preference. Recovery
       // from a stopped terminal follows the server's attention state instead.
       if (matching === undefined || matching.availability === "connected" || matching.state === "starting" ||
-        (failure.source === "workspace" && !roleOwesRestart(matching, serverRoleAttentionByHandle(waiting)))) {
+        (failure.source === "workspace" && !hasCompetingManagedTerminals(matching) &&
+          !roleOwesRestart(matching, serverRoleAttentionByHandle(waiting)))) {
         state.restartFailure = null;
       }
     }
@@ -249,6 +251,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     hasInitializedWaiting = false;
     knownMessageKeys.clear();
     state.restartFailure = null;
+    state.restartModelKept = null;
     state.modelActionFailure = null;
     state.unconfirmedLaunches = [];
   }

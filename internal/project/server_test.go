@@ -734,7 +734,7 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"dismiss_person_question", http.MethodPost, "/team/questions/q1/dismiss", ""},
 		{"ask_person", http.MethodPost, "/team/questions", `{"question":"Which amount is allowed?","context":""}`},
 		{"withdraw_question", http.MethodPost, "/team/questions/q1/withdraw", `{"reason":"Answered in channel."}`},
-		{"restart_team_role", http.MethodPost, "/team/roles/guide/restart", "{}"},
+		{"restart_team_role", http.MethodPost, "/team/roles/guide/restart", `{"managed_terminal_ids":[]}`},
 		{"start_team_role", http.MethodPost, "/team/roles/guide/start", "{}"},
 		{"set_parallel_builder_limit", http.MethodPut, "/team/parallel-builders", `{"limit":2}`},
 		{"set_team_agent_choice", http.MethodPut, "/team/roles/guide/choice", `{"choice":{"client":"codex","program":"/bin/codex"},"unattended":false}`},

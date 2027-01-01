@@ -7610,19 +7610,22 @@ A role with no saved choice uses `project_default`. In **Models**, turning off
 
 `POST /team/roles/{role}/restart` (`restart_team_role`) restarts a role (`guide`,
 `skeptic`, `builder`, or `test_writer`, with `service_key` to select a Builder).
-Send the `managed_terminal_id` from the role shown on the page to authorize
-replacing that terminal. If there is no live terminal, Highbay starts one
-using `choice`, the saved choice, or an installed default. If a different
-managed terminal is already running, Highbay leaves it running and returns
-`204`. This lets a caller retry the same request after losing the reply.
-Omit `managed_terminal_id` when the role has no identifiable managed terminal.
-Highbay then starts the role only when it has stopped. It returns `204` on
-success, `409`
-(`role_not_running`) when the role runs in a session Highbay did not start or
-is a worker no build has registered, `422` (`unprocessable`) when the selected
-coding-agent client is not installed or does not support the requested options,
-or `503` (`team_unavailable`) when Highbay cannot check the client's launch
-options or restart its terminal.
+Send the role's `managed_terminal_ids` from the page, including `[]` if it
+showed none. Highbay ends the listed managed terminals that are still live.
+If one unlisted terminal is live, Highbay keeps it and returns `kept_running`.
+If none is live, Highbay starts one and returns `launched`. Only a launch
+saves the optional `choice` of model. The role's existing permission setting
+still applies. A retry with the same list leaves the replacement running.
+
+If several unlisted terminals are live, Highbay returns `409` (`conflict`)
+without ending any of them. Read the current role and confirm its list before
+sending another restart. Highbay also refuses a session the person attached
+or a worker no build has registered (`role_not_running`), unavailable coding
+clients or unsupported options (`unprocessable`), and uncertain terminal
+service outcomes (`team_unavailable`). A failed launch-options check returns
+`unavailable` before Highbay ends or starts a terminal. A confirmed refusal
+from herdr-core to start the replacement also returns `unavailable`. Any
+terminal that was already ended stays stopped, so the page can offer **Start**.
 
 ### `start_team_agents`
 
