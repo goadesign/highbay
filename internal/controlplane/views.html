@@ -155731,7 +155731,7 @@ pending,
 error: error62,
 replyRecovery
 }) {
-let [confirmPrevious, setConfirmPrevious] = (0, import_react108.useState)(), [reviewPane, setReviewPane] = (0, import_react108.useState)(), destination = (0, import_react108.useRef)(null), reviewAction = (0, import_react108.useRef)(null), reviewRunID = onMerge !== void 0 ? result.run_id : previous?.runID, offer = merged !== void 0 || reviewRunID === void 0 || branch === void 0 || branchCommit === void 0 ? void 0 : { runID: reviewRunID, branch, head: branchCommit }, preparation = useMergeReview(request, offer, offline), reviewOpener = !preparation.recorded && reviewPane?.runID === offer?.runID ? reviewPane?.opener : void 0, review = preparation.review, mergeControl = {
+let [confirmPrevious, setConfirmPrevious] = (0, import_react108.useState)(), [reviewPane, setReviewPane] = (0, import_react108.useState)(), destination = (0, import_react108.useRef)(null), reviewAction = (0, import_react108.useRef)(null), reviewRunID = onMerge !== void 0 ? result.run_id : previous?.runID, offer = merged !== void 0 || reviewRunID === void 0 || branch === void 0 || branchCommit === void 0 ? void 0 : { runID: reviewRunID, branch, head: branchCommit }, preparation = useMergeReview(request, offer, offline), reviewOpener = !preparation.recorded && reviewPane?.runID === offer?.runID ? reviewPane?.opener : void 0, review = preparation.review, showDecision = merged === void 0 && (onMerge !== void 0 || previous !== void 0), mergeRecovery = replyRecovery?.kind === "merge" ? replyRecovery : void 0, mergeControl = {
 availability,
 busy: pending,
 disabled: preparation.message !== void 0,
@@ -155912,7 +155912,7 @@ children: [
 /* @__PURE__ */ (0, import_jsx_runtime141.jsx)("div", { className: "verdict-split-header", children: tabBar }),
 /* @__PURE__ */ (0, import_jsx_runtime141.jsxs)(StageLead, { children: [
 error62 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime141.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }),
-replyRecovery === void 0 || replyRecovery.kind === "merge" && reviewOpener !== void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime141.jsx)(VerdictReplyNotice, { ...replyRecovery }),
+replyRecovery === void 0 || mergeRecovery !== void 0 && (showDecision || reviewOpener !== void 0) ? null : /* @__PURE__ */ (0, import_jsx_runtime141.jsx)(VerdictReplyNotice, { ...replyRecovery }),
 merged !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime141.jsxs)(import_jsx_runtime141.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime141.jsxs)("div", { className: "surface-card", children: [
 /* @__PURE__ */ (0, import_jsx_runtime141.jsxs)("p", { children: [
@@ -156070,7 +156070,7 @@ onMerge === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime141.jsx)("p", 
 ] })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime141.jsxs)(StageRail, { children: [
-merged !== void 0 || onMerge === void 0 && previous === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime141.jsxs)(
+showDecision ? /* @__PURE__ */ (0, import_jsx_runtime141.jsxs)(
 "section",
 {
 className: "verdict-decide surface-card",
@@ -156108,6 +156108,7 @@ children: reviewOpener === void 0 && preparation.message !== void 0 ? "Retry com
 review === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime141.jsx)("small", { children: "Merging deploys nothing." })
 ] }),
 reviewOpener === void 0 ? conflictEvidence : null,
+mergeRecovery === void 0 || reviewOpener !== void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime141.jsx)(VerdictReplyNotice, { ...mergeRecovery }),
 preparation.recorded ? null : /* @__PURE__ */ (0, import_jsx_runtime141.jsxs)("div", { className: "verdict-decide-actions", children: [
 onMerge === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime141.jsx)(WorkspaceWriteButton, { variant: "primary", ...mergeControl, onClick: () => void applyReview(onMerge), children: pending && replyRecovery === void 0 ? "Merging\u2026" : approvalSaved ? "Merge" : "Approve and merge" }),
 onMerge === void 0 || review === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime141.jsxs)("span", { className: "verdict-merge-destination", children: [
@@ -156119,7 +156120,7 @@ previous === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime141.jsx)(Work
 ] })
 ]
 }
-),
+) : null,
 /* @__PURE__ */ (0, import_jsx_runtime141.jsxs)("div", { className: "section-heading", children: [
 /* @__PURE__ */ (0, import_jsx_runtime141.jsx)("h2", { className: "stage-eyebrow", children: repairing ? "What happens next" : agreements.length === 1 ? "What you agreed to" : "Included in this result" }),
 merged !== void 0 || buildAddress === void 0 || onMerge !== void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime141.jsxs)(WorkspaceLink, { variant: "accent", address: buildAddress, onNavigate, children: [
@@ -156183,7 +156184,7 @@ loading: preparation.loading,
 message: preparation.message,
 evidence: conflictEvidence,
 opener: reviewOpener,
-replyRecovery: replyRecovery?.kind === "merge" ? replyRecovery : void 0,
+replyRecovery: mergeRecovery,
 onClose: closeReview,
 onRefresh: preparation.refresh,
 onStale: preparation.invalidate

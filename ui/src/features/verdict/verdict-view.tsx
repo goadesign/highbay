@@ -172,6 +172,8 @@ export function VerdictView({
   const preparation = useMergeReview(request, offer, offline);
   const reviewOpener = !preparation.recorded && reviewPane?.runID === offer?.runID ? reviewPane?.opener : undefined;
   const review = preparation.review;
+  const showDecision = merged === undefined && (onMerge !== undefined || previous !== undefined);
+  const mergeRecovery = replyRecovery?.kind === "merge" ? replyRecovery : undefined;
   // A merge waits, keeping focus, until the destination comparison is ready,
   // and is unavailable only while that comparison is blocked.
   const mergeControl = {
@@ -454,7 +456,7 @@ export function VerdictView({
       </div>
       <StageLead>
         {error === undefined ? null : <p className="workspace-error" role="alert">{error}</p>}
-        {replyRecovery === undefined || replyRecovery.kind === "merge" && reviewOpener !== undefined ? null
+        {replyRecovery === undefined || mergeRecovery !== undefined && (showDecision || reviewOpener !== undefined) ? null
           : <VerdictReplyNotice {...replyRecovery} />}
         {merged !== undefined ? (
           <>
@@ -661,7 +663,7 @@ export function VerdictView({
         )}
       </StageLead>
       <StageRail>
-        {merged !== undefined || (onMerge === undefined && previous === undefined) ? null : (
+        {!showDecision ? null : (
           <section
             className="verdict-decide surface-card"
             data-primary-decision={onMerge !== undefined || previous !== undefined || undefined}
@@ -700,6 +702,7 @@ export function VerdictView({
               {review === undefined ? null : <small>Merging deploys nothing.</small>}
             </p>
             {reviewOpener === undefined ? conflictEvidence : null}
+            {mergeRecovery === undefined || reviewOpener !== undefined ? null : <VerdictReplyNotice {...mergeRecovery} />}
             {preparation.recorded ? null : <div className="verdict-decide-actions">
               {onMerge === undefined ? null : (
                 <WorkspaceWriteButton variant="primary" {...mergeControl} onClick={() => void applyReview(onMerge)}>
@@ -783,7 +786,7 @@ export function VerdictView({
       {offer === undefined || reviewOpener === undefined ? null : (
         <MergeReviewPane runID={offer.runID} earlier={onMerge === undefined} review={review} request={request}
           loading={preparation.loading} message={preparation.message} evidence={conflictEvidence} opener={reviewOpener}
-          replyRecovery={replyRecovery?.kind === "merge" ? replyRecovery : undefined}
+          replyRecovery={mergeRecovery}
           onClose={closeReview} onRefresh={preparation.refresh} onStale={preparation.invalidate} />
       )}
       <ModalDialog
