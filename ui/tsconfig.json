@@ -4,7 +4,8 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "paths": {
-      "@goadesign/model-viewer": ["./src/model-viewer/model-viewer"]
+      "@goadesign/model-viewer": ["./src/model-viewer/model-viewer"],
+      "@goadesign/model-viewer-font": ["./src/model-viewer/model-viewer-font"]
     },
     "jsx": "react-jsx",
     "strict": true,

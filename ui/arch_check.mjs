@@ -186,6 +186,12 @@ function checkTypeScript(file, source, classes, docs, errors) {
       report(node, "import shared controls through src/ui");
     }
     const importsViewer = target === "model-viewer" || target.startsWith("model-viewer/");
+    if (specifier === "@goadesign/model-viewer-font" || target.startsWith("model-viewer/model-viewer-font")) {
+      if (file !== "workspace-bootstrap.tsx") {
+        report(node, "turn on the diagram font once, in workspace-bootstrap.tsx");
+      }
+      return;
+    }
     if (!importerIsUI && (importsViewer || /^(?:radix-ui(?:\/|$)|@radix-ui\/|@xterm\/|@goadesign\/model(?:[/-]|$))/.test(specifier))) {
       report(node, "access headless controls, terminals, and diagrams through src/ui");
     }

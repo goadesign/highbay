@@ -867,25 +867,27 @@ const pageShell = `  <div id="highbay-workspace-root" data-session="starting">
     <div id="highbay-workspace-view" data-stage="starting" tabindex="-1"></div>
   </div>`;
 
-// Read the Model viewer shipped with the browser and check it against the Go module pin.
-function verifyVendoredModelViewer() {
-  const directory = path.join(__dirname, "src", "model-viewer");
+// verifyVendoredModelViewer reads the Model viewer shipped with the browser. It
+// refuses a version other than the Go module pin, and a viewer or font file
+// that "mdl viewer-bundle" did not write.
+export function verifyVendoredModelViewer(directory = path.join(__dirname, "src", "model-viewer")) {
   const manifest = JSON.parse(fs.readFileSync(path.join(directory, "manifest.json"), "utf8"));
   const goMod = fs.readFileSync(path.join(repoRoot, "go.mod"), "utf8");
   const version = goMod.match(/^\s*goa\.design\/model\s+(\S+)/m)?.[1];
   if (version === undefined || manifest.modelVersion !== version) {
     throw new Error(`ui/src/model-viewer targets ${manifest.modelVersion}; go.mod selects ${version ?? "no Model version"}.`);
   }
-  const module = fs.readFileSync(path.join(directory, "model-viewer.js"));
-  const digest = crypto.createHash("sha256").update(module).digest("hex");
-  if (digest !== manifest.sha256) {
-    throw new Error("ui/src/model-viewer/model-viewer.js does not match its manifest checksum.");
+  for (const [name, digest] of [["model-viewer.js", manifest.sha256], ["model-viewer-font.js", manifest.fontSha256]]) {
+    const module = fs.readFileSync(path.join(directory, name));
+    if (crypto.createHash("sha256").update(module).digest("hex") !== digest) {
+      throw new Error(`ui/src/model-viewer/${name} does not match its manifest checksum.`);
+    }
   }
   const license = fs.readFileSync(path.join(directory, "LICENSE.elk.txt"), "utf8");
   if (!license.includes("Eclipse Public License - v 2.0") || license.includes("-->")) {
     throw new Error("ui/src/model-viewer/LICENSE.elk.txt must contain the Eclipse Public License 2.0 as embeddable text.");
   }
-  return { version, digest, license };
+  return { version, digest: manifest.sha256, license };
 }
 
 // stripLineIndentation removes leading whitespace from every line. It is

@@ -1,6 +1,7 @@
 // The views document starts one browser session before it opens the workspace.
 import React from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { enableBundledFont } from "@goadesign/model-viewer-font";
 import { SignedOutView } from "./features/project/session-view";
 import { startBrowserSession } from "./workspace-page-events";
 import { createSessionController, type SessionController, type SessionControllerHost } from "./workspace-session-controller";
@@ -24,6 +25,9 @@ export function bootstrapViewsPage(
   const noticesElement = document.getElementById("highbay-workspace-notices");
   if (rootElement === null || viewElement === null || statusElement === null || noticesElement === null) return;
   const root = rootElement, view = viewElement, status = statusElement, notices = noticesElement;
+  // Diagrams use the font of downloaded SVG files, so their text wraps the same
+  // way in both. The font must be on before the first diagram opens.
+  enableBundledFont();
   const viewRoot = createRoot(viewElement);
   const build = document.querySelector<HTMLMetaElement>('meta[name="highbay-ui-build"]');
   if (!build?.content || build.dataset.readPosts === undefined) {

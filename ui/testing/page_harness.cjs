@@ -160,10 +160,12 @@ async function fetchPage(origin) {
 }
 
 // parsePage returns the document an HTML parser builds from the page exactly
-// as served, without running its script, and the headers it came with.
+// as served, without running its script or loading its styles, and the headers
+// it came with.
 async function parsePage(origin) {
   const { headers, html } = await fetchPage(origin);
-  return { headers, doc: new JSDOM(html).window.document };
+  const { DOMParser } = new JSDOM("").window;
+  return { headers, doc: new DOMParser().parseFromString(html, "text/html") };
 }
 
 // openPage loads origin/views (with #link=<link> when link is given) and runs
@@ -177,6 +179,11 @@ async function parsePage(origin) {
 // served text, which runs at the same point of the page load.
 // TestViewsPagePolicyAllowsOnlyTheServedScript checks that the parser finds
 // this same script in the served page.
+//
+// openPage also empties the page's style element. jsdom applies no rule inside
+// a CSS layer, and every rule of the page is in one. When jsdom's CSS parser
+// meets syntax it does not know, such as a nested rule, it prints the whole
+// stylesheet. The real browser tests check the page's styles.
 async function openPage(origin, { link, hidden, storage, historyState, historyEntries, search = "", narrow = false } = {}) {
   const { html } = await fetchPage(origin);
   // The build escapes every closing tag inside the script, so the first
@@ -185,10 +192,14 @@ async function openPage(origin, { link, hidden, storage, historyState, historyEn
   const end = html.indexOf("</script>");
   expect(open >= 0 && end > open, "GET /views holds no inline script");
   const start = open + "<script>".length;
+  const styleOpen = html.indexOf("<style>");
+  const styleEnd = html.indexOf("</style>");
+  expect(styleOpen >= 0 && styleEnd > styleOpen && styleEnd < open, "GET /views holds no inline style before its script");
+  const head = html.slice(0, styleOpen + "<style>".length) + html.slice(styleEnd, start);
   const requests = [];
   const tab = { closed: false, inFlight: new Set() };
   let isHidden = Boolean(hidden);
-  const dom = new JSDOM(html.slice(0, start) + "runServedScript()" + html.slice(end), {
+  const dom = new JSDOM(head + "runServedScript()" + html.slice(end), {
     url: origin + "/views" + search + (link ? "#link=" + link : ""),
     runScripts: "dangerously",
     pretendToBeVisual: true,

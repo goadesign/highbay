@@ -354,12 +354,6 @@ main[data-section="architecture"] .ui-design-diagram:not([data-maximized="true"]
   filter: drop-shadow(0 0 1px var(--accent));
 }
 
-/* Un-bold element names when compact mode hides technology and description details. */
-.ui-design-diagram-stage:is([data-model-compact="true"], [data-embedded="true"]:not([data-diagram-presentation="sequence"])) text[data-field="name"],
-.ui-design-diagram-stage:is([data-model-compact="true"], [data-embedded="true"]:not([data-diagram-presentation="sequence"])) text[data-field="name"] tspan {
-  font-weight: 500;
-}
-
 .ui-diagram-head [data-diagram-read] {
   margin-inline-end: auto;
   font-size: 12px;
