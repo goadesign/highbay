@@ -78,9 +78,9 @@ func roleQuestionTranscript(example roleQuestionCase) ([]*model.Message, error) 
 	}
 	messages, err := appendRoleQuestionTool(
 		messages, string(genhighbaytools.GetBrief),
-		&genhighbaytools.GetBriefPayload{ChangeID: roleQuestionChangeID},
+		&genhighbaytools.GetBriefPayload2{ChangeID: roleQuestionChangeID},
 		&genhighbaytools.GetBriefResult{ChangeID: roleQuestionChangeID, Brief: example.input},
-		genhighbaytools.MarshalGetBriefPayload, genhighbaytools.MarshalGetBriefResult,
+		genhighbaytools.MarshalGetBriefPayload2, genhighbaytools.MarshalGetBriefResult,
 	)
 	if err != nil {
 		return nil, err
@@ -112,13 +112,16 @@ func appendRoleQuestionFollowup(messages []*model.Message, example roleQuestionC
 	})))
 	reviewed := "reviewed"
 	messages, err := appendRoleQuestionTool(
-		messages, string(genhighbaytools.GetChange), &genhighbaytools.GetChangePayload{ChangeID: roleQuestionChangeID},
+		messages, string(genhighbaytools.GetChange), &genhighbaytools.GetChangePayload2{ChangeID: roleQuestionChangeID},
 		&genhighbaytools.GetChangeResult{
-			ChangeID: roleQuestionChangeID, RequestRevision: roleQuestionRevision, Status: "needs_confirmation",
-			Prompt: example.input, Summary: "Change report search", SkepticStatus: &reviewed,
-			SkepticFindings: []*genhighbaytools.SkepticFinding{&example.review.finding},
+			Card: &genhighbaytools.ChangeCard{
+				ChangeID: roleQuestionChangeID, RequestRevision: roleQuestionRevision, Status: "needs_confirmation",
+				Prompt: example.input, Summary: "Change report search", SkepticStatus: &reviewed,
+				SkepticFindings: []*genhighbaytools.SkepticFinding{&example.review.finding},
+			},
+			Verification: &genhighbaytools.ChangeVerification{},
 		},
-		genhighbaytools.MarshalGetChangePayload, genhighbaytools.MarshalGetChangeResult,
+		genhighbaytools.MarshalGetChangePayload2, genhighbaytools.MarshalGetChangeResult,
 	)
 	if err != nil {
 		return nil, err
@@ -154,12 +157,15 @@ func appendRoleQuestionReviewReads(
 	pending := "pending"
 	return appendRoleQuestionTool(
 		messages, string(genhighbaytools.GetChange),
-		&genhighbaytools.GetChangePayload{ChangeID: roleQuestionChangeID},
+		&genhighbaytools.GetChangePayload2{ChangeID: roleQuestionChangeID},
 		&genhighbaytools.GetChangeResult{
-			ChangeID: roleQuestionChangeID, Status: "needs_confirmation", Summary: summary,
-			RequestRevision: revision, Prompt: brief, SkepticStatus: &pending,
+			Card: &genhighbaytools.ChangeCard{
+				ChangeID: roleQuestionChangeID, Status: "needs_confirmation", Summary: summary,
+				RequestRevision: revision, Prompt: brief, SkepticStatus: &pending,
+			},
+			Verification: &genhighbaytools.ChangeVerification{},
 		},
-		genhighbaytools.MarshalGetChangePayload, genhighbaytools.MarshalGetChangeResult,
+		genhighbaytools.MarshalGetChangePayload2, genhighbaytools.MarshalGetChangeResult,
 	)
 }
 

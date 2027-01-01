@@ -422,8 +422,7 @@ func TestWorkspaceNamesTheSameLiveProposalAsGetChange(t *testing.T) {
 		{name: "declined proposal", changeID: agreed.ChangeID},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			card, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: tc.changeID})
-			require.NoError(t, err)
+			card := mustGetChange(t, cp, user, tc.changeID)
 			// The browser compares its workspace row with this exact revision.
 			var revision string
 			switch {

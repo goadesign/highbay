@@ -19,6 +19,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/goadesign/highbay/internal/traceview"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -111,7 +112,7 @@ func TestStandaloneTelemetryKeepsFullOTLPAndSafeDiagnostics(t *testing.T) {
 	unowned.SetStatus(codes.Error, "unowned-private-content")
 	unowned.End()
 	guide := controlplane.WithPrincipal(t.Context(), controlplane.Principal{ID: "alice@example.com", CallerID: "guide", Kind: controlplane.CallerGuide})
-	brief, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "private-feature-request"})
+	brief, err := testchange.OpenedRequest(cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "private-feature-request"}))
 	require.NoError(t, err)
 	_, err = cp.ProposeChange(auth, &genhighbay.ProposeChangePayload{ChangeID: brief.ChangeID, Analysis: confirmedAnalysis()})
 	require.NoError(t, err)

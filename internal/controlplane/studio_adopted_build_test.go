@@ -29,6 +29,7 @@ import (
 	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/procgroup"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/goadesign/highbay/verify/suite"
@@ -515,7 +516,7 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 		}, 90*time.Second, 100*time.Millisecond)
 	}
 	require.Equal(t, "succeeded", refresh.State, "%s %+v", derefStr(refresh.Diagnostic), refresh.Diagnostics)
-	proposed, err := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
+	proposed, err := testchange.OpenedDesignCard(cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
 		ChangeID: brief.ChangeID, StoryRefreshOpID: refresh.OpID,
 		Analysis: &genhighbay.CP1Analysis{
 			Summary:            "Describe how the dashboard reports accepted pings.",
@@ -523,7 +524,7 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 			Examples:           []*genhighbay.CP1AnalysisExample{},
 			PreservedBehaviors: []string{},
 		},
-	})
+	}))
 	require.NoError(t, err)
 	studio, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
 		ChangeID: &proposed.ChangeID, RequestRevision: &proposed.RequestRevision,
@@ -576,8 +577,7 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	assert.Contains(t, withoutChoice.Body.String(), "include the architecture with this request")
 	withChoice := agree(`,"keep_architecture":{}`)
 	require.Equal(t, http.StatusOK, withChoice.Code, withChoice.Body.String())
-	agreed, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: proposed.ChangeID})
-	require.NoError(t, err)
+	agreed := mustGetChange(t, cp, user, proposed.ChangeID)
 	assert.Equal(t, StatusConfirmed, agreed.Status)
 	assert.NoDirExists(t, filepath.Join(repo, "eval"))
 	// The first Build uses the saved seed even after the draft is edited again.

@@ -14,6 +14,7 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 )
 
 // TestDesignChangeRequestHoldsAgreementUntilWithdrawal submits a change to a
@@ -124,8 +125,7 @@ func TestDesignChangeRequestHoldsAgreementUntilWithdrawal(t *testing.T) {
 	agreed, err := confirmStudioFixture(t, cp, owner, confirmation)
 	require.NoError(t, err)
 	assert.Equal(t, StatusConfirmed, agreed.Status)
-	stored, err := cp.GetChange(owner, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
-	require.NoError(t, err)
+	stored := mustGetChange(t, cp, owner, card.ChangeID)
 	require.NotNil(t, stored.DesignUpdates)
 	assert.Equal(t, 0, stored.DesignUpdates.PendingCount)
 	assert.Equal(t, []*genhighbay.DesignUpdate{cancelled}, stored.DesignUpdates.Items)
@@ -218,8 +218,7 @@ func TestDesignChangeRequestRefreshUsesItsAssignment(t *testing.T) {
 	provenanceAfter, _, err := cp.cards.loadMadeFrom()
 	require.NoError(t, err)
 	assert.Equal(t, provenanceBefore, provenanceAfter)
-	held, err := cp.GetChange(owner, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
-	require.NoError(t, err)
+	held := mustGetChange(t, cp, owner, card.ChangeID)
 	assert.Equal(t, card.RequestRevision, held.RequestRevision)
 	require.Len(t, held.DesignUpdates.Items, 1)
 	assert.Equal(t, genhighbay.DesignUpdateStateKindApplying, held.DesignUpdates.Items[0].Status.Kind())
@@ -390,7 +389,7 @@ func TestDesignChangeRequestRefreshUsesItsAssignment(t *testing.T) {
 	assert.Empty(t, cleared.Merged)
 	assert.Empty(t, cleared.ToCorrect)
 
-	revised, err := cp.ReviseChange(guide, edit)
+	revised, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, edit))
 	require.NoError(t, err)
 	assert.NotEqual(t, card.RequestRevision, revised.RequestRevision)
 	proposalHold.releaseOnce()
@@ -580,11 +579,11 @@ func TestDecliningProposalKeepsChangeRequest(t *testing.T) {
 				})
 			}
 			op = seedStudioRefreshOp(t, cp, studioOwner, "91000000000000000000000000000002", "second", second)
-			revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+			revised, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 				ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: agreed.Prompt,
 				RevisionNote: "Clarify incident triage.", StoryRefreshOpID: &op,
 				Analysis: studioCP1RevisionAnalysis(agreed.Examples),
-			})
+			}))
 			require.NoError(t, err)
 			require.NotNil(t, revised.ProposedRevision)
 			proposal := revised.ProposedRevision.RequestRevision
@@ -616,8 +615,7 @@ func TestDecliningProposalKeepsChangeRequest(t *testing.T) {
 			})
 			require.NoError(t, err)
 			assert.NoDirExists(t, oldWork.InputDirectory)
-			stillAgreed, err := cp.GetChange(owner, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
-			require.NoError(t, err)
+			stillAgreed := mustGetChange(t, cp, owner, agreed.ChangeID)
 			assert.Equal(t, agreed.RequestRevision, stillAgreed.RequestRevision)
 			assert.Nil(t, stillAgreed.ProposedRevision)
 			require.NotNil(t, stillAgreed.DesignUpdates)

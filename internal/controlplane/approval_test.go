@@ -203,8 +203,7 @@ func TestApproveMergeRecordsApprovalForTheCheckedTarget(t *testing.T) {
 		assert.Equal(t, card.RequestRevision, approved.RequestRevision, "approval is not part of the revision")
 		assert.Nil(t, card.Approval, "the card returned before approval is not changed")
 
-		read, err := cp.GetChange(aliceCtx, &genhighbay.GetChangePayload{ChangeID: "chg"})
-		require.NoError(t, err)
+		read := mustGetChange(t, cp, aliceCtx, "chg")
 		assert.Equal(t, approved.Approval, read.Approval)
 		assert.Nil(t, read.UnverifiedApproval)
 
@@ -242,8 +241,7 @@ func TestApproveMergeRecordsApprovalForTheCheckedTarget(t *testing.T) {
 		}, approved.Approval)
 		assert.Nil(t, approved.UnverifiedApproval)
 
-		read, err := cp.GetChange(aliceCtx, &genhighbay.GetChangePayload{ChangeID: "chg"})
-		require.NoError(t, err)
+		read := mustGetChange(t, cp, aliceCtx, "chg")
 		assert.Equal(t, approved.Approval, read.Approval)
 		assert.Nil(t, read.UnverifiedApproval)
 	})
@@ -295,8 +293,7 @@ func TestApproveMergeRecordsApprovalForTheCheckedTarget(t *testing.T) {
 
 				tc.change(cp, target)
 
-				read, err := cp.GetChange(aliceCtx, &genhighbay.GetChangePayload{ChangeID: "chg"})
-				require.NoError(t, err)
+				read := mustGetChange(t, cp, aliceCtx, "chg")
 				assert.Nil(t, read.Approval, "get_change does not present a stale approval")
 				assert.Nil(t, read.UnverifiedApproval, "changed inputs are stale, not unverified")
 				assert.Equal(t, card.RequestRevision, read.RequestRevision)
@@ -309,8 +306,7 @@ func TestApproveMergeRecordsApprovalForTheCheckedTarget(t *testing.T) {
 
 				// Restoring the approved inputs presents the saved approval again.
 				tc.restore(cp, target)
-				read, err = cp.GetChange(aliceCtx, &genhighbay.GetChangePayload{ChangeID: "chg"})
-				require.NoError(t, err)
+				read = mustGetChange(t, cp, aliceCtx, "chg")
 				assert.Equal(t, &saved, read.Approval)
 				assert.Nil(t, read.UnverifiedApproval)
 			})
@@ -322,8 +318,7 @@ func TestApproveMergeRecordsApprovalForTheCheckedTarget(t *testing.T) {
 		approved, err := approve(aliceCtx, cp, card, target.report.Digest)
 		require.NoError(t, err)
 		target.artifactsErr = errors.New("target runs prompt overrides no report covers")
-		read, err := cp.GetChange(aliceCtx, &genhighbay.GetChangePayload{ChangeID: "chg"})
-		require.NoError(t, err)
+		read := mustGetChange(t, cp, aliceCtx, "chg")
 		assert.Nil(t, read.Approval)
 		require.NotNil(t, read.UnverifiedApproval)
 		assert.Equal(t, approved.Approval, read.UnverifiedApproval.Approval)
@@ -346,8 +341,7 @@ func TestApproveMergeRecordsApprovalForTheCheckedTarget(t *testing.T) {
 	t.Run("a card without an approval never reads the target", func(t *testing.T) {
 		cp, target, _ := setup(t)
 		target.artifactsErr = errors.New("must not be called")
-		read, err := cp.GetChange(aliceCtx, &genhighbay.GetChangePayload{ChangeID: "chg"})
-		require.NoError(t, err)
+		read := mustGetChange(t, cp, aliceCtx, "chg")
 		assert.Nil(t, read.Approval)
 		assert.Nil(t, read.UnverifiedApproval)
 	})
@@ -360,9 +354,12 @@ func TestApproveMergeRecordsApprovalForTheCheckedTarget(t *testing.T) {
 		target.artifactsReading, target.artifactsRelease = reading, release
 		got := make(chan *genhighbay.ChangeCard, 1)
 		go func() {
-			read, err := cp.GetChange(aliceCtx, &genhighbay.GetChangePayload{ChangeID: "chg"})
-			assert.NoError(t, err)
-			got <- read
+			detail, err := cp.GetChange(aliceCtx, &genhighbay.GetChangePayload{ChangeID: "chg"})
+			if !assert.NoError(t, err) {
+				got <- nil
+				return
+			}
+			got <- detail.Card
 		}()
 		<-reading
 		// While get_change waits on the target, a confirmation that takes
@@ -411,8 +408,7 @@ func TestApproveMergeRecordsApprovalForTheCheckedTarget(t *testing.T) {
 		close(release)
 		require.NoError(t, <-errc, "the approval matched what was measured")
 
-		read, err := cp.GetChange(aliceCtx, &genhighbay.GetChangePayload{ChangeID: "chg"})
-		require.NoError(t, err)
+		read := mustGetChange(t, cp, aliceCtx, "chg")
 		assert.Nil(t, read.Approval, "a fresh read checks the changed target")
 	})
 
@@ -467,8 +463,7 @@ func TestApproveMergeRecordsApprovalForTheCheckedTarget(t *testing.T) {
 		require.NotNil(t, approved.Approval)
 		assert.Equal(t, card.RequestRevision, approved.RequestRevision)
 		assert.Equal(t, seeded[cp].TargetID, approved.Approval.TargetID)
-		read, err := cp.GetChange(aliceCtx, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
-		require.NoError(t, err)
+		read := mustGetChange(t, cp, aliceCtx, card.ChangeID)
 		assert.Equal(t, current.RequestRevision, read.RequestRevision)
 		assert.Nil(t, read.Approval)
 	})
@@ -566,8 +561,7 @@ func TestApproveMergeRecordsApprovalForTheCheckedTarget(t *testing.T) {
 			assert.Equal(t, c.wantHTTPStatus, rec.Code)
 			assert.NotContains(t, rec.Body.String(), "/var/lib/highbay/secret")
 
-			read, err := cp.GetChange(aliceCtx, &genhighbay.GetChangePayload{ChangeID: "chg"})
-			require.NoError(t, err)
+			read := mustGetChange(t, cp, aliceCtx, "chg")
 			assert.Nil(t, read.Approval)
 		})
 	}
@@ -608,8 +602,7 @@ func TestApproveMergeWithoutVerification(t *testing.T) {
 	assert.Equal(t, http.StatusNotImplemented, response.Code)
 	assert.Contains(t, response.Body.String(), "verification is not configured")
 
-	read, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
-	require.NoError(t, err)
+	read := mustGetChange(t, cp, alice, card.ChangeID)
 	assert.Nil(t, read.Approval)
 }
 
@@ -919,8 +912,7 @@ func TestSavedApprovalStaysValidOnlyWhileChosenTestsMatch(t *testing.T) {
 	// 1. Report again -> hidden.
 	recorder.reset()
 	saveTestWriter(t, cp, "chg", testWriterAssignment{State: testsReported, Read: true, Findings: []string{}})
-	read, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
+	read := mustGetChange(t, cp, user, "chg")
 	assert.Nil(t, read.Approval, "reporting again hides the approval until judged")
 	assert.Nil(t, read.UnverifiedApproval)
 	spans := recorder.matching("controlplane.check_approval")
@@ -932,22 +924,19 @@ func TestSavedApprovalStaysValidOnlyWhileChosenTestsMatch(t *testing.T) {
 
 	// 2. Accept U -> hidden.
 	acceptTests(t, cp, "chg", commitU)
-	read, err = cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
+	read = mustGetChange(t, cp, user, "chg")
 	assert.Nil(t, read.Approval, "accepting another commit hides the approval")
 	assert.Nil(t, read.UnverifiedApproval)
 
 	// Accepting the original tests for the same assembled candidate reveals
 	// its approval again. A replacement Build needs its own run and approval.
 	acceptTests(t, cp, "chg", commitT)
-	read, err = cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
+	read = mustGetChange(t, cp, user, "chg")
 	assert.Equal(t, approved.Approval, read.Approval)
 
 	saveAssignedBuildFixture(t, cp, card)
 	acceptTests(t, cp, "chg", commitT)
-	read, err = cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
+	read = mustGetChange(t, cp, user, "chg")
 	assert.Nil(t, read.Approval)
 }
 
@@ -1048,10 +1037,21 @@ func TestCurrentCardAllFiveApprovalStatesAndSpanRecording(t *testing.T) {
 	t.Cleanup(srv.Close)
 	adapter := genmcpadapter.NewMCPAdapter(genhighbay.NewEndpoints(cp), nil)
 
-	decodeWireCard := func(t *testing.T, raw []byte) *genhighbay.ChangeCard {
+	decodeWireCard := func(t *testing.T, name string, raw []byte) *genhighbay.ChangeCard {
 		t.Helper()
-		card, err := genhighbay.DecodeChangeCard(raw)
-		require.NoError(t, err)
+		var card *genhighbay.ChangeCard
+		switch name {
+		case "get_change":
+			detail, err := genhighbay.DecodeChangeDetail(raw)
+			require.NoError(t, err)
+			card = detail.Card
+		case "confirm_intent":
+			confirmed, err := genhighbay.DecodeChangeCard(raw)
+			require.NoError(t, err)
+			card = confirmed
+		default:
+			t.Fatalf("unexpected card operation %q", name)
+		}
 		return &genhighbay.ChangeCard{
 			ChangeID:           card.ChangeID,
 			RequestRevision:    card.RequestRevision,
@@ -1084,7 +1084,7 @@ func TestCurrentCardAllFiveApprovalStatesAndSpanRecording(t *testing.T) {
 		var buf bytes.Buffer
 		_, err = buf.ReadFrom(resp.Body)
 		require.NoError(t, err)
-		return decodeWireCard(t, buf.Bytes())
+		return decodeWireCard(t, "get_change", buf.Bytes())
 	}
 	httpConfirmNoop := func(t *testing.T, url string, card *genhighbay.ChangeCard) *genhighbay.ChangeCard {
 		t.Helper()
@@ -1107,7 +1107,7 @@ func TestCurrentCardAllFiveApprovalStatesAndSpanRecording(t *testing.T) {
 		var buf bytes.Buffer
 		_, err = buf.ReadFrom(resp.Body)
 		require.NoError(t, err)
-		return decodeWireCard(t, buf.Bytes())
+		return decodeWireCard(t, "confirm_intent", buf.Bytes())
 	}
 	mcpCallCard := func(t *testing.T, a *genmcpadapter.MCPAdapter, name string, args map[string]any) *genhighbay.ChangeCard {
 		t.Helper()
@@ -1119,7 +1119,7 @@ func TestCurrentCardAllFiveApprovalStatesAndSpanRecording(t *testing.T) {
 		require.True(t, ok)
 		require.False(t, complete.IsError != nil && *complete.IsError)
 		require.NotEmpty(t, complete.StructuredContent)
-		return decodeWireCard(t, complete.StructuredContent)
+		return decodeWireCard(t, name, complete.StructuredContent)
 	}
 
 	// State 1: no approval record.
@@ -1378,7 +1378,7 @@ func mustGetChange(t *testing.T, cp *ControlPlane, ctx context.Context, changeID
 	t.Helper()
 	got, err := cp.GetChange(ctx, &genhighbay.GetChangePayload{ChangeID: changeID})
 	require.NoError(t, err)
-	return got
+	return got.Card
 }
 
 func mustConfirmNoop(t *testing.T, cp *ControlPlane, ctx context.Context, card *genhighbay.ChangeCard) *genhighbay.ChangeCard {

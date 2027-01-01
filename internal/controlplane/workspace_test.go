@@ -30,6 +30,7 @@ import (
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/scaffold"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/goadesign/highbay/internal/testmodule"
 )
 
@@ -1385,7 +1386,7 @@ func TestCP1WorkspaceDesignSourceProvenanceAcrossProposeReviseAndReopen(t *testi
 	writeWorkspaceFiles(t, project, map[string]string{"go.mod": "broken module", "design/design.go": designV2})
 	writeWorkspaceFiles(t, filepath.Join(project, draftFolderName), map[string]string{"design/design.go": "not Go"})
 	second := newControlPlane(t, opts)
-	kept, err := second.ReviseChange(guide, revisionPayload(card.ChangeID, card.RequestRevision, "Route refunds with review", card.Examples[0].ID))
+	kept, err := testchange.OpenedDesignCard(second.ReviseChange(guide, revisionPayload(card.ChangeID, card.RequestRevision, "Route refunds with review", card.Examples[0].ID)))
 	require.NoError(t, err)
 	require.NotNil(t, kept.ProposedRevision)
 	saved := loadMetadataRecord(t, second, card.ChangeID).latest()
@@ -1410,7 +1411,7 @@ func TestCP1WorkspaceDesignSourceProvenanceAcrossProposeReviseAndReopen(t *testi
 	next := revisionPayload(card.ChangeID, kept.ProposedRevision.RequestRevision, "Route shipping refunds with review", kept.ProposedRevision.Examples[0].ID)
 	next.Analysis.PreservedBehaviors = card.PreservedBehaviors
 	next.StoryRefreshOpID = refreshed.OpID
-	revised, err := second.ReviseChange(guide, next)
+	revised, err := testchange.OpenedDesignCard(second.ReviseChange(guide, next))
 	require.NoError(t, err)
 	require.NotNil(t, revised.ProposedRevision)
 	replaced := loadMetadataRecord(t, second, card.ChangeID).latest()

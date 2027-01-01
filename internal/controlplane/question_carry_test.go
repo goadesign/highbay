@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -52,7 +53,7 @@ func TestViewsPageAuthorizesCarriedAnswersAtAgreement(t *testing.T) {
 	revise := func(revision string, update *string, edits ...*genhighbay.AmbiguityEdit) (*genhighbay.ChangeCard, error) {
 		payload := answerRevision(revision, edits...)
 		payload.StoryRefreshOpID, payload.DesignUpdateID = &op, update
-		return cp.ReviseChange(agreedGuide, payload)
+		return testchange.OpenedDesignCard(cp.ReviseChange(agreedGuide, payload))
 	}
 
 	_, err = revise(agreed.RequestRevision, nil,
@@ -228,7 +229,7 @@ func TestChooseWithRefreshedDesignCarriesTheChosenAnswerIntoStory(t *testing.T) 
 	revise := func(edits ...*genhighbay.AmbiguityEdit) (*genhighbay.ChangeCard, error) {
 		p := answerRevision(proposal.RequestRevision, edits...)
 		p.StoryRefreshOpID, p.DesignUpdateID = &op, &queued.UpdateID
-		return cp.ReviseChange(agreedGuide, p)
+		return testchange.OpenedDesignCard(cp.ReviseChange(agreedGuide, p))
 	}
 	_, err = revise(removeQuestionEdit(payout), removeQuestionEdit(notice))
 	assertServiceError(t, err, "unprocessable")
@@ -336,12 +337,12 @@ func TestChooseCarryAttributesTheArchivedDraftAnswer(t *testing.T) {
 		},
 	}
 	op := seedStudioRefreshOp(t, cp, agreedOwner, "44444444444444444444444444444444", "choose-two-choices", evaluation)
-	updated, err := cp.ReviseChange(agreedGuide, func() *genhighbay.ReviseChangePayload {
+	updated, err := testchange.OpenedDesignCard(cp.ReviseChange(agreedGuide, func() *genhighbay.ReviseChangePayload {
 		p := answerRevision(proposal.RequestRevision,
 			carryQuestionEdit(payout, "payment_method", bankTransferOption), removeQuestionEdit(notice))
 		p.StoryRefreshOpID, p.DesignUpdateID = &op, &queued.UpdateID
 		return p
-	}())
+	}()))
 	require.NoError(t, err)
 	next := updated.ProposedRevision
 	require.NotNil(t, next)

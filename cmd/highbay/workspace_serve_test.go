@@ -12,6 +12,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/testchange"
 )
 
 // TestDefaultOperatorRootDeterministicAndPermissionValidation rejects unavailable or unsafe storage roots.
@@ -146,7 +147,7 @@ func TestConfigureServeWorkspaceKeepsHistoryAcrossSpellingsOfTheWorkspace(t *tes
 				if i == 0 {
 					first = ws
 					guide := controlplane.WithPrincipal(t.Context(), controlplane.Principal{ID: "alice@example.com", CallerID: "guide", Kind: controlplane.CallerGuide})
-					brief, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Refunds up to $50 are instant."})
+					brief, err := testchange.OpenedRequest(cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Refunds up to $50 are instant."}))
 					require.NoError(t, err)
 					changeID = brief.ChangeID
 					_, err = cp.ProposeChange(alice, &genhighbay.ProposeChangePayload{ChangeID: changeID, Analysis: confirmedAnalysis()})
@@ -155,8 +156,9 @@ func TestConfigureServeWorkspaceKeepsHistoryAcrossSpellingsOfTheWorkspace(t *tes
 					assert.Equal(t, first.workspaceDir, ws.workspaceDir, st)
 					assert.Equal(t, first.cardsDir, ws.cardsDir, st)
 					assert.Equal(t, first.runsDir, ws.runsDir, st)
-					card, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: changeID})
+					cardDetail, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: changeID})
 					require.NoError(t, err, st)
+					card := cardDetail.Card
 					assert.Equal(t, changeID, card.ChangeID)
 				}
 				require.NoError(t, cp.Close())

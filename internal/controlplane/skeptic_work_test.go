@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 )
 
 // skepticTestCard builds one saved revision card for derivation fixtures.
@@ -288,11 +289,11 @@ func TestGetSkepticAssignmentServesTheCurrentRevision(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("Skeptic read did not reach the pending-answer lookup")
 	}
-	latest, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	latest, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
 		RevisionNote: "Reject expired approvals", StoryRefreshOpID: &second,
 		Analysis: studioCP1RevisionAnalysis(card.Examples),
-	})
+	}))
 	require.NoError(t, err)
 	require.NotEqual(t, card.RequestRevision, latest.RequestRevision)
 	close(team.release)
@@ -363,14 +364,14 @@ func TestGetSkepticAssignmentOutcomes(t *testing.T) {
 	op2 := seedStudioAuthoredRefreshOp(t, cp, studioOwner, strings.Repeat("2", 32), "2", design, map[string]string{
 		"docs/design/commander.md": "# Approval\nThe receiver rejects expired approvals.\n",
 	})
-	revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	revised, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID:         card.ChangeID,
 		RequestRevision:  card.RequestRevision,
 		Prompt:           card.Prompt,
 		RevisionNote:     "Reject expired approvals at the receiver",
 		StoryRefreshOpID: &op2,
 		Analysis:         studioCP1RevisionAnalysis(card.Examples),
-	})
+	}))
 	require.NoError(t, err)
 
 	outcome, err = cp.GetSkepticAssignment(skeptic)

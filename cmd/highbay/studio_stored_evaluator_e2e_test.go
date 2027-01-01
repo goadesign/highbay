@@ -25,6 +25,7 @@ import (
 	genmcpclient "github.com/goadesign/highbay/gen/jsonrpc/mcp_highbay/client"
 	genmcphighbay "github.com/goadesign/highbay/gen/mcp_highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
@@ -106,7 +107,7 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 		},
 	})
 	require.NoError(t, err)
-	proposed, err := genhighbay.DecodeChangeCard(trustedSuiteCall(t, setupCtx, client, "propose_change", args))
+	proposed, err := testchange.OpenedDesignCard(genhighbay.DecodeSavedDesign(trustedSuiteCall(t, setupCtx, client, "propose_change", args)))
 	require.NoError(t, err)
 	require.Equal(t, controlplane.StatusNeedsConfirmation, proposed.Status)
 	require.Empty(t, proposed.Ambiguities)
@@ -344,8 +345,9 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 	require.NoError(t, err)
 	readCard := func() *genhighbay.ChangeCard {
 		t.Helper()
-		read, err := genhighbay.DecodeChangeCard(trustedSuiteCall(t, approvalCtx, client, "get_change", changeArgs))
+		readDetail, err := genhighbay.DecodeChangeDetail(trustedSuiteCall(t, approvalCtx, client, "get_change", changeArgs))
 		require.NoError(t, err)
+		read := readDetail.Card
 		assert.Equal(t, card.RequestRevision, read.RequestRevision)
 		return read
 	}

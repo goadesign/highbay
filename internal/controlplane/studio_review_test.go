@@ -13,6 +13,7 @@ import (
 	goa "goa.design/goa/v3/pkg"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 )
 
 // savedSkepticFindings reads the Skeptic findings saved on one revision of
@@ -155,10 +156,10 @@ func TestSkepticDefectRecheckBindsCurrentProposal(t *testing.T) {
 		t.Helper()
 		analysis := studioCP1RevisionAnalysis(prior.Examples)
 		analysis.Summary = summary
-		saved, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		saved, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 			ChangeID: prior.ChangeID, RequestRevision: prior.RequestRevision, Prompt: prior.Prompt,
 			RevisionNote: summary, StoryRefreshOpID: op, Analysis: analysis,
-		})
+		}))
 		require.NoError(t, err)
 		return saved
 	}
@@ -281,10 +282,10 @@ func TestSkepticReopensReviewWhenProposalContentReturns(t *testing.T) {
 		t.Helper()
 		analysis := studioCP1RevisionAnalysis(prior.Examples)
 		analysis.Summary = original.Summary
-		saved, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		saved, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 			ChangeID: prior.ChangeID, RequestRevision: prior.RequestRevision, Prompt: prior.Prompt,
 			RevisionNote: note, StoryRefreshOpID: &op, Analysis: analysis,
-		})
+		}))
 		require.NoError(t, err)
 		return saved
 	}
@@ -391,10 +392,10 @@ func TestSkepticLateReviewRetryRetainsOriginalEvidence(t *testing.T) {
 	require.NoError(t, err)
 	revised := studioCP1RevisionAnalysis(first.Examples)
 	revised.Summary = "Require approval before sending the rollback request."
-	newer, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	newer, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: first.ChangeID, RequestRevision: first.RequestRevision, Prompt: first.Prompt,
 		RevisionNote: revised.Summary, Analysis: revised,
-	})
+	}))
 	require.NoError(t, err)
 	require.NotEqual(t, first.RequestRevision, newer.RequestRevision)
 
@@ -459,10 +460,10 @@ func TestSkepticReplaysTheSameReportAfterSummaryEdit(t *testing.T) {
 
 	revised := studioCP1RevisionAnalysis(first.Examples)
 	revised.Summary = "Check for approval before sending a rollback request."
-	newer, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	newer, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: first.ChangeID, RequestRevision: first.RequestRevision, Prompt: first.Prompt,
 		RevisionNote: revised.Summary, Analysis: revised,
-	})
+	}))
 	require.NoError(t, err)
 	require.NotEqual(t, first.RequestRevision, newer.RequestRevision)
 	before, err := cp.GetWorkspace(user)

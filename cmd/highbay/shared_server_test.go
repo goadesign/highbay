@@ -22,6 +22,7 @@ import (
 	genmcp "github.com/goadesign/highbay/gen/mcp_highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/project"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
 	"github.com/stretchr/testify/assert"
@@ -224,9 +225,9 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 	assert.Equal(t, "text/markdown", gpContents["mimeType"])
 	assert.Contains(t, gpContents["text"], "# Golden Path\n")
 
-	vipBrief, err := genhighbay.DecodeBegunChange(s1.callTool("6-begin", "begin_change", map[string]any{
+	vipBrief, err := testchange.OpenedRequest(genhighbay.DecodeBegunChange(s1.callTool("6-begin", "begin_change", map[string]any{
 		"brief": "VIP customers get instant store credit up to $150.",
-	}))
+	})))
 	require.NoError(t, err)
 	proposedRaw := s1.callTool("6", "propose_change", map[string]any{
 		"change_id": vipBrief.ChangeID, "outcomes_revision": 0,
@@ -245,7 +246,7 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 			"preserved_behaviors": []string{"Non-VIP orders over $50 still require manager approval."},
 		},
 	})
-	proposed, err := genhighbay.DecodeChangeCard(proposedRaw)
+	proposed, err := testchange.OpenedDesignCard(genhighbay.DecodeSavedDesign(proposedRaw))
 	require.NoError(t, err)
 	assert.Equal(t, controlplane.StatusNeedsConfirmation, proposed.Status)
 	require.Len(t, proposed.Ambiguities, 1)
@@ -273,8 +274,9 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 	assert.NotNil(t, discovery["capabilities"])
 
 	reopenedRaw := s2.callTool("12", "get_change", map[string]any{"change_id": vipBrief.ChangeID})
-	reopened, err := genhighbay.DecodeChangeCard(reopenedRaw)
+	reopenedDetail, err := genhighbay.DecodeChangeDetail(reopenedRaw)
 	require.NoError(t, err)
+	reopened := reopenedDetail.Card
 	assert.Equal(t, confirmed.RequestRevision, reopened.RequestRevision)
 	require.NotNil(t, reopened.ConfirmedBy)
 	assert.Equal(t, defaultPrincipal, *reopened.ConfirmedBy)
@@ -304,7 +306,7 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 			"preserved_behaviors": []string{"Non-VIP orders over $50 still require manager approval."},
 		},
 	})
-	revised, err := genhighbay.DecodeChangeCard(revisedRaw)
+	revised, err := testchange.OpenedDesignCard(genhighbay.DecodeSavedDesign(revisedRaw))
 	require.NoError(t, err)
 	assert.Equal(t, controlplane.StatusConfirmed, revised.Status, "the agreed revision stays in force")
 	assert.Equal(t, reopened.RequestRevision, revised.RequestRevision)
@@ -345,9 +347,9 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 		assert.NotEqual(t, "highbay.controlplane.revise_change", sp.Name, "alice must not see the operator's revise_change trace")
 	}
 
-	aliceBrief, err := genhighbay.DecodeBegunChange(s3.callTool("22-begin", "begin_change", map[string]any{
+	aliceBrief, err := testchange.OpenedRequest(genhighbay.DecodeBegunChange(s3.callTool("22-begin", "begin_change", map[string]any{
 		"brief": "Add receipt export.",
-	}))
+	})))
 	require.NoError(t, err)
 	aliceCardRaw := s3.callTool("22", "propose_change", map[string]any{
 		"change_id": aliceBrief.ChangeID, "outcomes_revision": 0,
@@ -363,7 +365,7 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 			"preserved_behaviors": []string{},
 		},
 	})
-	aliceCard, err := genhighbay.DecodeChangeCard(aliceCardRaw)
+	aliceCard, err := testchange.OpenedDesignCard(genhighbay.DecodeSavedDesign(aliceCardRaw))
 	require.NoError(t, err)
 	assert.Nil(t, aliceCard.ConfirmedBy)
 	var wire map[string]json.RawMessage
@@ -380,8 +382,9 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 	assert.Contains(t, errText, fmt.Sprintf(`is not the owner of change_id %q`, aliceBrief.ChangeID))
 
 	stillOwnedRaw := s4.callTool("31", "get_change", map[string]any{"change_id": vipBrief.ChangeID})
-	stillOwned, err := genhighbay.DecodeChangeCard(stillOwnedRaw)
+	stillOwnedDetail, err := genhighbay.DecodeChangeDetail(stillOwnedRaw)
 	require.NoError(t, err)
+	stillOwned := stillOwnedDetail.Card
 	assert.Equal(t, reconfirmed.RequestRevision, stillOwned.RequestRevision)
 	s4.closeAndWait()
 }

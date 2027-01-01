@@ -11,6 +11,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhighbayhttp "github.com/goadesign/highbay/gen/http/highbay/server"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/codes"
@@ -555,7 +556,7 @@ func TestRetireSettledDesignWorkThroughWorkspaceAndTeam(t *testing.T) {
 			ExpectedOutcome: ex.ExpectedOutcome, VerificationKind: ex.VerificationKind,
 		})
 	}
-	revised, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+	revised, err := testchange.OpenedDesignCard(cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:        agreedCard.ChangeID,
 		RequestRevision: agreedCard.RequestRevision,
 		Prompt:          agreedCard.Prompt,
@@ -567,7 +568,7 @@ func TestRetireSettledDesignWorkThroughWorkspaceAndTeam(t *testing.T) {
 			RemovedExampleIds:  []string{},
 			PreservedBehaviors: agreedCard.PreservedBehaviors,
 		},
-	})
+	}))
 	require.NoError(t, err)
 	require.NotNil(t, revised.ProposedRevision)
 	_, err = cp.ReportProgress(guideCtx, &genhighbay.ReportProgressPayload{

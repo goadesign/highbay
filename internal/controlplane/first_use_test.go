@@ -18,6 +18,7 @@ import (
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/repoclass"
+	"github.com/goadesign/highbay/internal/testchange"
 )
 
 // TestEachRequestDesignsUnderItsOwnStartUntilAChangeLands covers first use in
@@ -221,7 +222,7 @@ func TestEachRequestDesignsUnderItsOwnStartUntilAChangeLands(t *testing.T) {
 		},
 	})
 	assertRefusalSays(t, err, "conflict", ownStartRefusal)
-	begun, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Add a supplier report."})
+	begun, err := testchange.OpenedRequest(cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Add a supplier report."}))
 	require.NoError(t, err)
 	_, err = cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
 		ChangeID: begun.ChangeID, StoryRefreshOpID: new(newOperationID()),

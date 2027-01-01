@@ -11,6 +11,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -116,13 +117,13 @@ func followSelectedProgram(t *testing.T, step string, changed bool) {
 		return result
 	}
 	propose := func(changeID string, story *genhighbay.StoryRefresh) (*genhighbay.ChangeCard, error) {
-		return cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
+		return testchange.OpenedDesignCard(cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
 			ChangeID: changeID, StoryRefreshOpID: story.OpID,
 			Analysis: &genhighbay.CP1Analysis{
 				Summary: "Return the supplied text.", Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
 				Examples: []*genhighbay.CP1AnalysisExample{}, PreservedBehaviors: []string{},
 			},
-		})
+		}))
 	}
 	if step == "propose" {
 		land()
@@ -248,7 +249,7 @@ func followSelectedProgram(t *testing.T, step string, changed bool) {
 		assert.NotContains(t, page.Agreement.Blockers[0].Message, goBack)
 		assert.Empty(t, waiting(), "Needs you lists no step the owner cannot take")
 		productionBuildGit(t, repo, "switch", branch)
-		begun, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Describe the ping text."})
+		begun, err := testchange.OpenedRequest(cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Describe the ping text."}))
 		require.NoError(t, err)
 		_, err = cp.UpdateDraft(guide)
 		require.NoError(t, err)
@@ -303,11 +304,11 @@ func followSelectedProgram(t *testing.T, step string, changed bool) {
 		require.Equal(t, storyRefreshStateSucceeded, result.State, "%+v", result)
 		analysis := studioCP1RevisionAnalysis(card.Examples)
 		analysis.Summary = "Return the supplied text on the current commit."
-		card, err = cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		card, err = testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
 			DesignUpdateID: &update.UpdateID, RevisionNote: "Use the current project commit.",
 			StoryRefreshOpID: result.OpID, Analysis: analysis,
-		})
+		}))
 		require.NoError(t, err)
 		view(card, other, mainSource)
 		earlierAgreement, err := agree()
@@ -350,11 +351,11 @@ func followSelectedProgram(t *testing.T, step string, changed bool) {
 		result, err = cp.RefreshDesignUpdate(guide, payload)
 		require.NoError(t, err)
 		require.Equal(t, storyRefreshStateSucceeded, result.State, "%+v", result)
-		updated, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		updated, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 			ChangeID: dependent.ChangeID, RequestRevision: dependentProposal.RequestRevision, Prompt: dependentProposal.Prompt,
 			DesignUpdateID: &update.UpdateID, RevisionNote: "Use the updated earlier design.",
 			StoryRefreshOpID: result.OpID, Analysis: studioCP1RevisionAnalysis(dependentProposal.Examples),
-		})
+		}))
 		require.NoError(t, err)
 		assert.Equal(t, recovery.Source.EarlierRevisions, updated.BasedOn)
 		page, err = cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{ChangeID: &dependent.ChangeID})
@@ -400,7 +401,7 @@ func followSelectedProgram(t *testing.T, step string, changed bool) {
 
 	if step == "restart" {
 		// After the first merge, another request inherits the restarted choice.
-		begun, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Describe the ping text."})
+		begun, err := testchange.OpenedRequest(cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Describe the ping text."}))
 		require.NoError(t, err)
 		_, err = cp.UpdateDraft(guide)
 		require.NoError(t, err)
@@ -556,10 +557,10 @@ func reviseSelectedProgram(
 ) (*genhighbay.ChangeCard, error) {
 	analysis := studioCP1RevisionAnalysis(card.Examples)
 	analysis.Summary = "Return the supplied text on the current commit."
-	return cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	return testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
 		RevisionNote: "Use the current project commit.", StoryRefreshOpID: refresh.OpID, Analysis: analysis,
-	})
+	}))
 }
 
 // readProposalCommand opens one program file as the owner does from the proposal.

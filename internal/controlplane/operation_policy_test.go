@@ -34,7 +34,12 @@ func TestOperationActivity(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, new("Preparing the proposal"), snapshot.Roles[0].Activity)
 		assert.Nil(t, snapshot.Roles[0].ActiveChangeID, "the proposal has not saved yet")
-		return &genhighbay.ChangeCard{ChangeID: req.(*genhighbay.ProposeChangePayload).ChangeID}, nil
+		return &genhighbay.SavedDesign{
+			Design: genhighbay.NewDesignOpeningSavedOnly(&genhighbay.UnopenedCard{
+				GetChange:       &genhighbay.GetChangePayload{ChangeID: req.(*genhighbay.ProposeChangePayload).ChangeID},
+				RequestRevision: strings.Repeat("1", 64),
+			}),
+		}, nil
 	}, recorder, cp.beginOperationActivity, ignoreOperation)
 	p := &genhighbay.ProposeChangePayload{ChangeID: "proposal-1"}
 	_, err := propose(asCaller(owner, CallerUser), p)
@@ -82,9 +87,7 @@ func TestOperationActivity(t *testing.T) {
 	// publishes none for the program the session attached with.
 	f.replacedProgram = strings.Repeat("a", 32)
 	stale := WithPrincipal(t.Context(), Principal{ID: owner, Kind: CallerGuide, Program: f.replacedProgram})
-	staleProposal := authorizeOperation("propose_change", func(_ context.Context, req any) (any, error) {
-		return &genhighbay.ChangeCard{ChangeID: req.(*genhighbay.ProposeChangePayload).ChangeID}, nil
-	}, recorder, cp.beginOperationActivity, ignoreOperation)
+	staleProposal := authorizeOperation("propose_change", accepted, recorder, cp.beginOperationActivity, ignoreOperation)
 	_, err = staleProposal(stale, &genhighbay.ProposeChangePayload{ChangeID: "proposal-2"})
 	assert.NoError(t, err)
 	team, err = f.ReadTeam(t.Context())

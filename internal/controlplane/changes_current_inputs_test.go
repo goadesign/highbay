@@ -119,7 +119,7 @@ func TestListChangesKeepsEarlierRevisionRuns(t *testing.T) {
 	runID := strings.Repeat("1", 32)
 	firstAccepted := firstBuild.StartedAt.Add(time.Second)
 	writeListedRunAt(t, runsDir, "alice@example.com", first, runID,
-		firstAccepted, true, firstBuild.AssembledCommit, firstStory)
+		firstAccepted, false, firstBuild.AssembledCommit, firstStory)
 	initial, err := cp.ListChanges(user)
 	require.NoError(t, err)
 	require.Len(t, initial.Changes, 1)
@@ -139,10 +139,19 @@ func TestListChangesKeepsEarlierRevisionRuns(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, second.RequestRevision, list.Changes[0].RequestRevision)
 	assert.Equal(t, runID, list.Changes[0].LatestVerification.RunID)
-	assert.Equal(t, "passed", list.Changes[0].LatestVerification.State)
+	assert.Equal(t, "failed", list.Changes[0].LatestVerification.State)
 	assert.True(t, list.Changes[0].LatestVerification.InputsCurrent, "the accepted build still owns its verification")
 
 	saveStoredBuildFixture(t, cp, second)
+	// Before the next run, the old failure is still inspectable. Its inputs
+	// no longer say whether this build passes.
+	detail, err := cp.GetChange(agreedGuide, &genhighbay.GetChangePayload{ChangeID: second.ChangeID})
+	require.NoError(t, err)
+	require.NotNil(t, detail.Verification)
+	previous := detail.Verification.LatestVerification
+	require.NotNil(t, previous)
+	assert.False(t, previous.InputsCurrent)
+	assert.Equal(t, &genhighbay.GetVerificationPayload{RunID: runID}, previous.GetVerification)
 	secondBuild, secondStory := checkedBaseStoryFixture(t, cp)
 	nextRunID := strings.Repeat("2", 32)
 	secondAccepted := secondBuild.StartedAt

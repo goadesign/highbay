@@ -37,8 +37,7 @@ func TestPreviousBuildStoryCardKeepsItsRevision(t *testing.T) {
 	require.True(t, found)
 	require.NoError(t, cp.cards.save(record))
 
-	card, err := cp.GetChange(owner, &genhighbay.GetChangePayload{ChangeID: "refund"})
-	require.NoError(t, err)
+	card := mustGetChange(t, cp, owner, "refund")
 	assert.Equal(t, revision, card.RequestRevision)
 	require.Len(t, card.Stories, 1)
 	assert.Equal(t, "refund", card.Stories[0].Flows[0].Key)
@@ -74,15 +73,13 @@ func TestCardsSurviveANewControlPlane(t *testing.T) {
 	require.Equal(t, StatusConfirmed, confirmed.Status)
 	saveStoredBuildFixture(t, first, confirmed)
 	candidate := commitBuilderCandidateFixture(t, first, confirmed)
-	beforeCard, err := first.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: confirmed.ChangeID})
-	require.NoError(t, err)
+	beforeCard := mustGetChange(t, first, alice, confirmed.ChangeID)
 	beforeClose, err := first.GetBuild(alice, &genhighbay.GetBuildPayload{ChangeID: confirmed.ChangeID})
 	require.NoError(t, err)
 	require.NoError(t, first.Close())
 
 	restarted := newControlPlane(t, opts)
-	got, err := restarted.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
+	got := mustGetChange(t, restarted, alice, "chg")
 	assert.Equal(t, beforeCard, got, "the saved card comes back unchanged")
 	afterRestart, err := restarted.GetBuild(alice, &genhighbay.GetBuildPayload{ChangeID: confirmed.ChangeID})
 	require.NoError(t, err)
@@ -113,8 +110,7 @@ func TestCardsSurviveANewControlPlane(t *testing.T) {
 		ChangeID: "chg", Analysis: analysis, StoryRefreshOpID: &opID,
 	})
 	assert.ErrorContains(t, err, "already exists")
-	unchanged, err := restarted.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: confirmed.ChangeID})
-	require.NoError(t, err)
+	unchanged := mustGetChange(t, restarted, alice, confirmed.ChangeID)
 	assert.Equal(t, beforeCard, unchanged, "the duplicate proposal does not overwrite the recovered card")
 }
 
@@ -370,8 +366,7 @@ func TestChangeCardIgnoresRemovedFields(t *testing.T) {
 	cp := newControlPlane(t, Options{})
 	require.NoError(t, os.WriteFile(cp.cards.path("chg"), raw, 0o600))
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
-	card, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
+	card := mustGetChange(t, cp, alice, "chg")
 	assert.Equal(t, "chg", card.ChangeID)
 }
 
@@ -556,8 +551,7 @@ func TestProposalsAndRevisionsFinishingAfterCloseDoNotWrite(t *testing.T) {
 		after, err := os.ReadFile(next.cards.path("chg"))
 		require.NoError(t, err)
 		assert.Equal(t, string(before), string(after), "and leaves the card in the directory the next control plane holds unchanged")
-		got, err := next.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
-		require.NoError(t, err)
+		got := mustGetChange(t, next, alice, "chg")
 		assert.Equal(t, card.RequestRevision, got.RequestRevision)
 	})
 }
@@ -571,20 +565,18 @@ func TestAFailedSaveKeepsThePreviousCard(t *testing.T) {
 	cp := newControlPlane(t, Options{CardsDir: dir})
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	saveCard(t, cp, nil)
-	card, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
+	card := mustGetChange(t, cp, alice, "chg")
 	require.NoError(t, os.Chmod(dir, 0o500))
 	t.Cleanup(func() { assert.NoError(t, os.Chmod(dir, 0o700)) })
 
-	_, err = cp.ConfirmIntent(alice, &genhighbay.ConfirmIntentPayload{
+	_, err := cp.ConfirmIntent(alice, &genhighbay.ConfirmIntentPayload{
 		ChangeID: "chg", RequestRevision: card.RequestRevision, Examples: []*genhighbay.AcceptanceExample{{
 			ID: "chg-check-02", Scenario: "Another refund", InputSummary: "Order total $10.00",
 			ExpectedOutcome: "Instant store credit", VerificationKind: "deterministic",
 		}},
 	})
 	require.ErrorContains(t, err, "save change card")
-	got, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
+	got := mustGetChange(t, cp, alice, "chg")
 	assert.Equal(t, card, got)
 }
 
@@ -603,8 +595,7 @@ func TestASavedApprovalNeedsAPromotionTarget(t *testing.T) {
 	// Without promotion settings, the recorded run proves the saved approval.
 	cpNoTarget := newControlPlane(t, buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(), Verification: verificationConfig(t)}))
 	withoutPromotion := saveStoredCardBuildFixture(t, cpNoTarget, recorded)
-	gotNoTarget, err := cpNoTarget.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
+	gotNoTarget := mustGetChange(t, cpNoTarget, alice, "chg")
 	assert.Equal(t, withoutPromotion.Approval, gotNoTarget.Approval)
 	assert.Nil(t, gotNoTarget.UnverifiedApproval)
 
@@ -614,8 +605,7 @@ func TestASavedApprovalNeedsAPromotionTarget(t *testing.T) {
 	target := &promotionTargetStub{artifactsErr: errors.New("missing release directory")}
 	cp := newControlPlane(t, buildFixtureOptions(t, Options{BuildCacheDir: t.TempDir(), Verification: verificationConfig(t), PromotionTarget: target}))
 	approved := saveStoredCardBuildFixture(t, cp, recorded)
-	got, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
+	got := mustGetChange(t, cp, alice, "chg")
 	assert.Nil(t, got.Approval)
 	require.NotNil(t, got.UnverifiedApproval)
 	assert.Equal(t, approved.Approval, got.UnverifiedApproval.Approval)
@@ -650,12 +640,10 @@ func TestSavedApprovalReadsItsRunWithoutAnOpenBuild(t *testing.T) {
 		SuiteID: "orders", SuiteCommit: cfg.Plan.SuiteCommit, Environment: "sim", Artifacts: target.artifacts,
 	})
 	require.NoError(t, os.Remove(filepath.Join(cp.cards.dir, openBuildRecordFile)))
-	got, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
+	got := mustGetChange(t, cp, alice, "chg")
 	assert.Equal(t, approved.Approval, got.Approval)
 	require.NoError(t, os.Remove(filepath.Join(cp.runsDir, approved.Approval.RunID, "request.json")))
-	unproved, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
+	unproved := mustGetChange(t, cp, alice, "chg")
 	assert.Nil(t, unproved.Approval)
 	require.NotNil(t, unproved.UnverifiedApproval)
 	assert.Equal(t, approved.Approval, unproved.UnverifiedApproval.Approval)
@@ -793,14 +781,12 @@ func TestAnUnfinishedSaveIsHarmless(t *testing.T) {
 	first := newControlPlane(t, Options{CardsDir: dir, WorkspaceDir: workspace})
 	saveCard(t, first, nil)
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
-	card, err := first.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
+	card := mustGetChange(t, first, alice, "chg")
 	require.NoError(t, first.Close())
 	require.NoError(t, os.WriteFile(filepath.Join(dir, stagingFile), []byte(`{"card":`), 0o600))
 
 	next := newControlPlane(t, Options{CardsDir: dir, WorkspaceDir: workspace})
-	got, err := next.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
+	got := mustGetChange(t, next, alice, "chg")
 	assert.Equal(t, card, got, "the saved card is untouched")
 
 	updated, err := next.ConfirmIntent(alice, &genhighbay.ConfirmIntentPayload{
@@ -810,8 +796,7 @@ func TestAnUnfinishedSaveIsHarmless(t *testing.T) {
 		}},
 	})
 	require.NoError(t, err)
-	got, err = next.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
+	got = mustGetChange(t, next, alice, "chg")
 	updated.DesignUpdates = &genhighbay.DesignUpdates{Items: []*genhighbay.DesignUpdate{}}
 	assert.Equal(t, updated, got, "the next save overwrites the staging file and publishes")
 	assert.NoFileExists(t, filepath.Join(dir, stagingFile), "the rename consumed it")

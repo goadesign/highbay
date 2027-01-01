@@ -28,6 +28,7 @@ import (
 	genmcpclient "github.com/goadesign/highbay/gen/jsonrpc/mcp_highbay/client"
 	genmcphighbay "github.com/goadesign/highbay/gen/mcp_highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
@@ -210,7 +211,7 @@ func journeyBuild(
 		},
 	})
 	require.NoError(t, err)
-	proposed, err := genhighbay.DecodeChangeCard(journeyCall(t, client, "propose_change", args, journeyCallTimeout))
+	proposed, err := testchange.OpenedDesignCard(genhighbay.DecodeSavedDesign(journeyCall(t, client, "propose_change", args, journeyCallTimeout)))
 	require.NoError(t, err)
 	confirmCtx, cancelConfirm := context.WithTimeout(t.Context(), journeyCallTimeout)
 	defer cancelConfirm()

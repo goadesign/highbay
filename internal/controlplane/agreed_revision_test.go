@@ -21,6 +21,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genmcpadapter "github.com/goadesign/highbay/gen/mcp_highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/testchange"
 )
 
 // agreedOwner owns every change these tests save.
@@ -82,8 +83,7 @@ func TestARevisionOfAnAgreedChangeWaitsAndTheAgreedRevisionStaysInForce(t *testi
 		assert.JSONEq(t, string(before[section]), string(after[section]), "the agreed revision's %s changed on disk", section)
 	}
 
-	read, err := cp.GetChange(agreedBuilder, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
+	read := mustGetChange(t, cp, agreedBuilder, "chg")
 	assert.Equal(t, agreed.RequestRevision, read.RequestRevision, "the agreed revision is read")
 	require.NotNil(t, read.ProposedRevision)
 	assert.Equal(t, proposal.RequestRevision, read.ProposedRevision.RequestRevision, "reading returns the proposal beside it")
@@ -119,9 +119,16 @@ func TestAProposalIsReplacedByTheNextRevisionAndAStaleOneIsRefused(t *testing.T)
 	cp := newControlPlane(t, Options{})
 	agreed := agreeChange(t, cp, "chg")
 	first := proposeRevision(t, cp, "chg", agreed.RequestRevision, "Refunds up to $60 are instant.").ProposedRevision
-	second := proposeRevision(t, cp, "chg", first.RequestRevision, "Refunds up to $70 are instant.")
+	payload := revisionPayload("chg", first.RequestRevision, "Refunds up to $70 are instant.", first.Examples[0].ID)
+	payload.Analysis.PreservedBehaviors = agreed.PreservedBehaviors
+	result, err := cp.ReviseChange(agreedGuide, payload)
+	require.NoError(t, err)
+	opened, ok := result.Design.AsOpened()
+	require.True(t, ok)
+	second := opened.Card
 	assert.Equal(t, agreed.RequestRevision, second.RequestRevision)
 	require.NotNil(t, second.ProposedRevision)
+	assert.Equal(t, &second.ProposedRevision.RequestRevision, opened.Overview.RequestRevision)
 	assert.NotEqual(t, first.RequestRevision, second.ProposedRevision.RequestRevision, "the second revision replaced the first proposal")
 	assert.Equal(t, "Refunds up to $70 are instant.", second.ProposedRevision.Summary)
 
@@ -131,8 +138,44 @@ func TestAProposalIsReplacedByTheNextRevisionAndAStaleOneIsRefused(t *testing.T)
 		assertServiceError(t, err, "conflict")
 		assert.Equal(t, saved, savedFile(t, cp, "chg"), "a stale revision changed the file")
 	}
-	_, err := cp.ReviseChange(agreedGuide, revisionPayload("chg", agreed.RequestRevision, "Refunds up to $80 are instant.", "check_01"))
+	_, err = cp.ReviseChange(agreedGuide, revisionPayload("chg", agreed.RequestRevision, "Refunds up to $80 are instant.", "check_01"))
 	assert.ErrorContains(t, err, "revise it by naming its request_revision", "naming the agreed revision explains that the proposal waits")
+}
+
+// TestOpenSavedDesignReportsWhichReadToRetry interrupts each read after
+// saving. The Architect can recover the exact proposal without another save.
+func TestOpenSavedDesignReportsWhichReadToRetry(t *testing.T) {
+	t.Parallel()
+	cp := newControlPlane(t, Options{})
+	agreed := agreeChange(t, cp, "chg")
+	proposal := proposeRevision(t, cp, "chg", agreed.RequestRevision, "Refunds up to $60 are instant.")
+	revision := proposal.ProposedRevision.RequestRevision
+	record := loadChange(t, cp, "chg")
+
+	// The saved card is already in hand, but opening its overview rereads it.
+	file := cp.cards.path("chg")
+	require.NoError(t, os.Rename(file, file+".offline"))
+	result := cp.openSavedDesign(agreedGuide, record)
+	partial, ok := result.Design.AsCardOnly()
+	require.True(t, ok)
+	assert.Equal(t, revision, partial.Card.ProposedRevision.RequestRevision)
+	require.NoError(t, os.Rename(file+".offline", file))
+	input := partial.GetStudioSnapshot
+	overview, err := cp.GetDesignOverview(agreedGuide, &genhighbay.GetDesignOverviewPayload{
+		ChangeID: &input.ChangeID, RequestRevision: &input.RequestRevision,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, &revision, overview.RequestRevision)
+
+	// An unreadable comparison also prevents returning the card itself.
+	record.designCommit = "invalid"
+	result = cp.openSavedDesign(agreedGuide, record)
+	recovery, ok := result.Design.AsSavedOnly()
+	require.True(t, ok)
+	assert.Equal(t, revision, recovery.RequestRevision)
+	detail, err := cp.GetChange(agreedGuide, recovery.GetChange)
+	require.NoError(t, err)
+	assert.Equal(t, revision, detail.Card.ProposedRevision.RequestRevision)
 }
 
 // TestAdoptingMakesTheProposalTheRevisionInForce adopts a proposal of an
@@ -147,12 +190,11 @@ func TestAdoptingMakesTheProposalTheRevisionInForce(t *testing.T) {
 		SuiteID: "orders", SuiteCommit: strings.Repeat("b", 40), Environment: "sim",
 		Artifacts: map[string]string{"orders": strings.Repeat("e", 64)},
 	})
-	agreed, err := cp.GetChange(agreedUser, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
+	agreed := mustGetChange(t, cp, agreedUser, "chg")
 	proposal := proposeRevision(t, cp, "chg", agreed.RequestRevision, "Refunds up to $60 are instant.").ProposedRevision
 
 	saved := savedFile(t, cp, "chg")
-	_, err = cp.ConfirmIntent(agreedUser, &genhighbay.ConfirmIntentPayload{
+	_, err := cp.ConfirmIntent(agreedUser, &genhighbay.ConfirmIntentPayload{
 		ChangeID: "chg", RequestRevision: proposal.RequestRevision, Answers: map[string]string{}, Examples: proposal.Examples,
 	})
 	assertServiceError(t, err, "unprocessable")
@@ -188,8 +230,7 @@ func TestDecliningRestoresTheAgreedChangeExactly(t *testing.T) {
 		Artifacts: map[string]string{"orders": strings.Repeat("e", 64)},
 	})
 	before := savedSections(t, cp, "chg")
-	agreed, err := cp.GetChange(agreedUser, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
+	agreed := mustGetChange(t, cp, agreedUser, "chg")
 	proposal := proposeRevision(t, cp, "chg", agreed.RequestRevision, "Refunds up to $60 are instant.").ProposedRevision
 
 	declined, err := cp.DeclineRevision(agreedUser, &genhighbay.DeclineRevisionPayload{ChangeID: "chg", RequestRevision: proposal.RequestRevision})
@@ -400,8 +441,7 @@ func TestAProposalKeepsItsOwnStoryAndDesignSource(t *testing.T) {
 	cp := newControlPlane(t, Options{WorkspaceDir: ws})
 	agreedOp := seedStoryRefreshForTest(t, cp, agreedOwner, storyRefreshStateSucceeded, sampleAdoptedStories(), "")
 	proposeWithStory(t, cp, agreedGuide, "chg", agreedOp)
-	proposed, err := cp.GetChange(agreedUser, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
+	proposed := mustGetChange(t, cp, agreedUser, "chg")
 	agreed, err := cp.ConfirmIntent(agreedUser, &genhighbay.ConfirmIntentPayload{
 		ChangeID: "chg", RequestRevision: proposed.RequestRevision, Answers: map[string]string{}, Examples: proposed.Examples,
 	})
@@ -411,7 +451,7 @@ func TestAProposalKeepsItsOwnStoryAndDesignSource(t *testing.T) {
 	draftOp := seedStoryRefreshForTest(t, cp, agreedOwner, storyRefreshStateSucceeded, pageStories(), "")
 	first := revisionPayload("chg", agreed.RequestRevision, "Refunds up to $60 are instant.", agreed.Examples[0].ID)
 	first.StoryRefreshOpID = &draftOp
-	revised, err := cp.ReviseChange(agreedGuide, first)
+	revised, err := testchange.OpenedDesignCard(cp.ReviseChange(agreedGuide, first))
 	require.NoError(t, err)
 	require.NotNil(t, revised.ProposedRevision)
 	assert.Equal(t, flowKeys(storySummaryItems(sampleAdoptedStories())), flowKeys(revised.Stories), "the agreed revision keeps its Story")
@@ -421,7 +461,7 @@ func TestAProposalKeepsItsOwnStoryAndDesignSource(t *testing.T) {
 	assert.NotContains(t, authoredDesignFixture(t, cp, stored.designCommit)["design/design.go"], "exchanges", "the agreed revision keeps its design source")
 	assert.Contains(t, authoredDesignFixture(t, cp, stored.proposed.designCommit)["design/design.go"], "exchanges", "the proposal records its own design source")
 
-	second, err := cp.ReviseChange(agreedGuide, revisionPayload("chg", revised.ProposedRevision.RequestRevision, "Refunds up to $70 are instant.", agreed.Examples[0].ID))
+	second, err := testchange.OpenedDesignCard(cp.ReviseChange(agreedGuide, revisionPayload("chg", revised.ProposedRevision.RequestRevision, "Refunds up to $70 are instant.", agreed.Examples[0].ID)))
 	require.NoError(t, err)
 	require.NotNil(t, second.ProposedRevision)
 	assert.Equal(t, flowKeys(storySummaryItems(pageStories())), flowKeys(second.ProposedRevision.Stories), "revising the proposal keeps its Story")
@@ -624,7 +664,7 @@ func TestBuildsFollowTheAgreedRevision(t *testing.T) {
 		t.Helper()
 		payload := revisionPayload("chg", rev, "Add the follow-up ping flow.", agreed.Examples[0].ID)
 		payload.StoryRefreshOpID = refresh.OpID
-		revised, err := cp.ReviseChange(agreedGuide, payload)
+		revised, err := testchange.OpenedDesignCard(cp.ReviseChange(agreedGuide, payload))
 		require.NoError(t, err)
 		require.NotNil(t, revised.ProposedRevision)
 		return revised.ProposedRevision
@@ -729,8 +769,7 @@ func agreeChange(t *testing.T, cp *ControlPlane, changeID string) *genhighbay.Ch
 // the agreed preserved behaviors; it returns the change.
 func proposeRevision(t *testing.T, cp *ControlPlane, changeID, rev, summary string) *genhighbay.ChangeCard {
 	t.Helper()
-	change, err := cp.GetChange(agreedGuide, &genhighbay.GetChangePayload{ChangeID: changeID})
-	require.NoError(t, err)
+	change := mustGetChange(t, cp, agreedGuide, changeID)
 	examples := change.Examples
 	questions := change.Ambiguities
 	if change.ProposedRevision != nil && change.ProposedRevision.RequestRevision == rev {
@@ -742,7 +781,7 @@ func proposeRevision(t *testing.T, cp *ControlPlane, changeID, rev, summary stri
 	if len(questions) == 0 {
 		payload.Analysis.QuestionEdits = append(payload.Analysis.QuestionEdits, addQuestionEdit(refundTaxQuestion()))
 	}
-	revised, err := cp.ReviseChange(agreedGuide, payload)
+	revised, err := testchange.OpenedDesignCard(cp.ReviseChange(agreedGuide, payload))
 	require.NoError(t, err)
 	return revised
 }

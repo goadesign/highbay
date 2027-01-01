@@ -469,8 +469,7 @@ func TestConfirmingAnAgreementAgainKeepsIt(t *testing.T) {
 	f.revise("declined after", declinedNewKey)
 	f.decline()
 	f.restart()
-	_, err = f.cp.GetChange(f.user, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
-	require.NoError(t, err)
+	_ = mustGetChange(t, f.cp, f.user, agreed.ChangeID)
 	assert.Equal(t, []savedDraftAgreement{{DraftSeq: record.draftSeq, RequestRevision: agreed.RequestRevision}},
 		loadMetadataRecord(t, f.cp, agreed.ChangeID).draftAgreements)
 }

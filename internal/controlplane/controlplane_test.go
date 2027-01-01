@@ -434,8 +434,7 @@ func TestGoCallersGetTheDesignRules(t *testing.T) {
 		assertServiceError(t, err, "unprocessable")
 		assert.ErrorContains(t, err, "summary")
 	}
-	current, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
+	current := mustGetChange(t, cp, alice, "chg")
 	assert.Equal(t, saved.RequestRevision, current.RequestRevision, "a refused revision leaves the card unchanged")
 }
 
@@ -876,15 +875,12 @@ func TestGetChangeLetsAStaleEditorRecover(t *testing.T) {
 		t.Fatalf("editor A stale submit err = %v, want request_revision mismatch", err)
 	}
 
-	current, err := cp.GetChange(aliceCtx, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	if err != nil {
-		t.Fatalf("GetChange: %v", err)
-	}
+	current := mustGetChange(t, cp, aliceCtx, "chg")
 	if current.RequestRevision != saved.RequestRevision || current.Examples[0].ExpectedOutcome != "Waits for a manager" {
 		t.Fatalf("GetChange = revision %q outcome %q, want editor B's saved card", current.RequestRevision, current.Examples[0].ExpectedOutcome)
 	}
 	again, err := cp.GetChange(aliceCtx, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	if err != nil || again.RequestRevision != current.RequestRevision {
+	if err != nil || again.Card.RequestRevision != current.RequestRevision {
 		t.Fatalf("second GetChange = %v, %v; reading must not change the card", again, err)
 	}
 
@@ -915,15 +911,12 @@ func TestGetChangeLetsAStaleEditorRecover(t *testing.T) {
 		t.Fatalf("GET /changes/chg: %v", err)
 	}
 	defer resp.Body.Close()
-	var body struct {
-		RequestRevision string `json:"request_revision"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
-		t.Fatalf("decode GET /changes/chg: %v", err)
-	}
-	if resp.StatusCode != http.StatusOK || body.RequestRevision != resubmitted.RequestRevision {
-		t.Fatalf("GET /changes/chg = %d revision %q, want 200 and %q", resp.StatusCode, body.RequestRevision, resubmitted.RequestRevision)
-	}
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	detail, err := genhighbay.DecodeChangeDetail(body)
+	require.NoError(t, err)
+	assert.Equal(t, resubmitted.RequestRevision, detail.Card.RequestRevision)
 }
 
 // newControlPlane supplies an idle team and separate temporary directories

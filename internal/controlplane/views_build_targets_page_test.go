@@ -13,6 +13,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -981,10 +982,9 @@ func TestViewsPageLandsOnTheBuildUpdate(t *testing.T) {
 	user := asCaller(pageOwner, CallerUser)
 	guide := asCaller(pageOwner, CallerGuide)
 	agreed := fixture.progress.Target.Agreements[0]
-	card, err := fixture.GetChange(user, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
-	require.NoError(t, err)
+	card := mustGetChange(t, fixture.ControlPlane, user, agreed.ChangeID)
 	payload := revisionPayload(card.ChangeID, card.RequestRevision, "Change the shipment receipt", card.Examples[0].ID)
-	proposed, err := fixture.ReviseChange(guide, payload)
+	proposed, err := testchange.OpenedDesignCard(fixture.ReviseChange(guide, payload))
 	require.NoError(t, err)
 	require.NotNil(t, proposed.ProposedRevision)
 	ps := startPageServer(t, fixture)
@@ -1531,10 +1531,11 @@ func (fixture *buildProposalPageFixture) AddToBuild(
 		progress.Target.Agreements = append(append([]*genhighbay.BuildAgreement{}, fixture.progress.Target.Agreements...), payload.Agreements...)
 	}
 	for _, agreement := range payload.Agreements {
-		card, err := fixture.ControlPlane.GetChange(ctx, &genhighbay.GetChangePayload{ChangeID: agreement.ChangeID})
+		detail, err := fixture.ControlPlane.GetChange(ctx, &genhighbay.GetChangePayload{ChangeID: agreement.ChangeID})
 		if err != nil {
 			return nil, err
 		}
+		card := detail.Card
 		fixture.summaries = append(fixture.summaries, &genhighbay.AgreedChangeSummary{
 			ChangeID: agreement.ChangeID, RequestRevision: agreement.RequestRevision, Summary: card.Summary,
 		})

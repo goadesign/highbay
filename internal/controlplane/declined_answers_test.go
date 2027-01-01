@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -463,11 +464,11 @@ func (f *declinedAnswersFixture) proposeChange(changeID, tag string, keys ...str
 // revise saves the next version.
 func (f *declinedAnswersFixture) revise(tag string, keys ...string) {
 	f.t.Helper()
-	card, err := f.cp.ReviseChange(f.guide, &genhighbay.ReviseChangePayload{
+	card, err := testchange.OpenedDesignCard(f.cp.ReviseChange(f.guide, &genhighbay.ReviseChangePayload{
 		ChangeID: f.card.ChangeID, RequestRevision: f.latest(), Prompt: f.card.Prompt,
 		RevisionNote: "Update the summary.", StoryRefreshOpID: f.evaluate(tag, keys...),
 		Analysis: studioCP1RevisionAnalysis(f.card.Examples),
-	})
+	}))
 	require.NoError(f.t, err)
 	f.card = card
 }
@@ -481,11 +482,11 @@ func (f *declinedAnswersFixture) apply(tag string, keys ...string) {
 	require.True(f.t, ok, "the update is %s", taken.Work.Kind())
 	op := f.evaluate(tag, keys...)
 	bindSeededRefreshToAssignment(f.t, f.cp, f.guide, f.card.ChangeID, work.UpdateID, work.RequestRevision, *op)
-	card, err := f.cp.ReviseChange(f.guide, &genhighbay.ReviseChangePayload{
+	card, err := testchange.OpenedDesignCard(f.cp.ReviseChange(f.guide, &genhighbay.ReviseChangePayload{
 		ChangeID: f.card.ChangeID, RequestRevision: work.RequestRevision, Prompt: f.card.Prompt,
 		RevisionNote: "Update the summary.", StoryRefreshOpID: op, DesignUpdateID: &work.UpdateID,
 		Analysis: studioCP1RevisionAnalysis(f.card.Examples),
-	})
+	}))
 	require.NoError(f.t, err)
 	f.card = card
 }

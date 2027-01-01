@@ -20,6 +20,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
 
@@ -501,8 +502,8 @@ func (j *wholeJourney) agreeChange(t *testing.T, changeID string, p journeyPropo
 	// The evaluation has ended: the proposal and the confirmation save and
 	// read stored state, with their own wait.
 	ctx := stepContext(t, journeyQuickWait)
-	proposed, err := genhighbay.DecodeChangeCard(
-		trustedSuiteCall(t, ctx, j.guide, "propose_change", args))
+	proposed, err := testchange.OpenedDesignCard(genhighbay.DecodeSavedDesign(
+		trustedSuiteCall(t, ctx, j.guide, "propose_change", args)))
 	require.NoError(t, err)
 	assert.Equal(t, controlplane.StatusNeedsConfirmation, proposed.Status)
 	assert.Equal(t, refresh.Stories, proposed.Stories, "the card adopts the evaluated Story")

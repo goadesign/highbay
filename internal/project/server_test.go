@@ -25,6 +25,7 @@ import (
 	genmcp "github.com/goadesign/highbay/gen/mcp_highbay"
 	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	goacodegen "goa.design/goa/v3/codegen"
@@ -140,7 +141,7 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 	require.Equal(t, http.StatusCreated, begun.StatusCode)
 	briefBody, err := io.ReadAll(begun.Body)
 	require.NoError(t, err)
-	brief, err := genhighbay.DecodeBegunChange(briefBody)
+	brief, err := testchange.OpenedRequest(genhighbay.DecodeBegunChange(briefBody))
 	require.NoError(t, err)
 	require.NoError(t, begun.Body.Close())
 	payload := &genhighbay.ProposeChangePayload{ChangeID: brief.ChangeID, Analysis: &genhighbay.CP1Analysis{Summary: "Bound refunds", Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{}, Examples: []*genhighbay.CP1AnalysisExample{{Scenario: "refund", InputSummary: "refund 10", ExpectedOutcome: "refund 10", VerificationKind: "deterministic"}}, PreservedBehaviors: []string{}}}
@@ -151,7 +152,7 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 	cardRaw, err := io.ReadAll(response.Body)
 	require.NoError(t, err)
 	require.NoError(t, response.Body.Close())
-	card, err := genhighbay.DecodeChangeCard(cardRaw)
+	card, err := testchange.OpenedDesignCard(genhighbay.DecodeSavedDesign(cardRaw))
 	require.NoError(t, err)
 	assert.Equal(t, controlplane.StatusNeedsConfirmation, card.Status)
 	assert.Nil(t, card.ConfirmedBy)
@@ -255,8 +256,9 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 	require.NoError(t, err)
 	assert.JSONEq(t, string(beforeStaleWrites), string(stillProposedRaw), "stale writes preserve the saved proposal")
 	require.NoError(t, unchanged.Body.Close())
-	stillProposed, err := genhighbay.DecodeChangeCard(stillProposedRaw)
+	stillProposedDetail, err := genhighbay.DecodeChangeDetail(stillProposedRaw)
 	require.NoError(t, err)
+	stillProposed := stillProposedDetail.Card
 	assert.Equal(t, card.RequestRevision, stillProposed.RequestRevision)
 	assert.Nil(t, stillProposed.ConfirmedBy, "the previous page did not agree the proposal")
 	accepted := testRequest(t, api.Client(), http.MethodPost, state.Origin()+"/changes/confirm", string(confirmRaw), session.Session, true)
@@ -531,8 +533,9 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 				require.Nil(t, envelope.Error)
 				require.NotNil(t, envelope.Result)
 				assert.False(t, envelope.Result.IsError != nil && *envelope.Result.IsError)
-				saved, err := genhighbay.DecodeChangeCard(envelope.Result.StructuredContent)
+				savedDetail, err := genhighbay.DecodeChangeDetail(envelope.Result.StructuredContent)
 				require.NoError(t, err)
+				saved := savedDetail.Card
 				assert.Equal(t, confirmed.ChangeID, saved.ChangeID)
 				assert.Equal(t, confirmed.RequestRevision, saved.RequestRevision)
 			}

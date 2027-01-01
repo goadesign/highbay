@@ -12,6 +12,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -373,10 +374,10 @@ func TestViewsPageReadsExactContracts(t *testing.T) {
 	newOp := seedStudioAuthoredRefreshOp(t, cp, pageOwner, strings.Repeat("b", 32), "pending", updated, authored)
 	revision := studioCP1RevisionAnalysis(agreed.Examples)
 	revision.Summary = "Record severe incidents"
-	newer, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	newer, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: agreed.Prompt,
 		RevisionNote: revision.Summary, Analysis: revision, StoryRefreshOpID: &newOp,
-	})
+	}))
 	require.NoError(t, err)
 	require.NotNil(t, newer.ProposedRevision)
 	const refreshFailure = "The committed gen/highbay_imports.json is invalid. Restore it from generated output or regenerate the project's code, commit the result, and check the design again."
