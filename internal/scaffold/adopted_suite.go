@@ -5,11 +5,13 @@ package scaffold
 // its module path and selected Goa entry. Story refresh resolves dependencies
 // against that design.
 func AdoptedSuite(modulePath, entryDir, highbayVersion, projectSums string) (map[string]string, error) {
-	d, err := moduleData(modulePath, entryDir, highbayVersion)
+	d, err := moduleData(modulePath, entryDir)
 	if err != nil {
 		return nil, err
 	}
-	d.Adopted = true
+	if err := pinSuiteVersion(&d, highbayVersion); err != nil {
+		return nil, err
+	}
 	files := map[string]string{SuiteDir + "/go.sum": projectSums}
 	err = visitTemplates(blankTemplates+"/eval", d, func(name string, content []byte) error {
 		files[SuiteDir+"/"+name] = string(content)

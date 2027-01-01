@@ -16,11 +16,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/goadesign/highbay/internal/abspath"
-	"github.com/goadesign/highbay/internal/testmodule"
 )
-
-// starterVersionForWorkTest is parsed by the CLI but never downloaded.
-const starterVersionForWorkTest = testmodule.PublishedHighbayVersion
 
 // TestLocalWorkStaysOutsideStartupAndTargets includes a builder-writable
 // TMPDIR and an arbitrary CLI target unrelated to the startup directory.
@@ -213,7 +209,7 @@ func TestRunInitKeepsFailedLogsOutsideTheWorkspace(t *testing.T) {
 	bin := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(bin, "go"), []byte("#!/bin/sh\necho protected > \"$TMPDIR/visited\"\necho controlled-init-failure >&2\nexit 1\n"), 0o700))
 	t.Setenv("PATH", bin+":/usr/bin:/bin")
-	err := runInit([]string{"-dir", "shop", "-module", "example.com/shop", "-highbay-version", starterVersionForWorkTest}, io.Discard)
+	err := runInit([]string{"-dir", "shop", "-module", "example.com/shop"}, io.Discard)
 	require.ErrorContains(t, err, "controlled-init-failure")
 	assert.NoDirExists(t, filepath.Join(workspace, "shop"))
 	left, err := os.ReadDir(tmp)

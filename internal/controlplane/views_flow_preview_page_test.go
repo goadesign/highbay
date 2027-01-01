@@ -220,13 +220,22 @@ expect(noticeLink?.textContent.startsWith("Respond to an incident · ") && notic
 expect(new URL(noticeLink.href).searchParams.get('revision') === input.revision, "agreement linked a different proposal version");
 noticeLink.click();
 await until(() => page.text('.walk-case').includes("gets the page"), "the linked example did not open");
-expect(page.text('.proposal-agreement-coverage').includes("this unfinished flow") &&
+expect(page.text('.walk-story').includes("Highbay won’t generate a test for this unfinished flow.") &&
   !page.text('.walk-story').includes("This path has no evaluated steps yet."), "the Walk agreement did not explain why the flow is skipped");
+expect(page.$$('.walk-bar-end a').some(link => link.textContent === "Review choices" &&
+  new URL(link.href).searchParams.get("walk") === "scope") &&
+  !page.$$('.walk-bar-end button').some(button => button.textContent.startsWith("Agree")),
+  "an earlier flow offered to agree before the reader opened the choices on Scope");
+expect(page.$('.proposal-feedback textarea')?.value === unfinishedWords, "the Walk example lost its open change request draft");
+page.$('.walk-flow-nav button[aria-label^="Next flow"]').click();
+await until(() => page.text('.proposal-agreement-coverage').includes("this unfinished flow") &&
+  page.text('.walk-story').includes("Escalate an unacknowledged page"), "the last flow did not show the agreement coverage");
 showExcluded().click();
 await until(() => showExcluded().getAttribute('aria-expanded') === "true", "Walk did not show the other unfinished flow");
-expect(page.$('.proposal-agreement-coverage a[href*="flow=escalate_page"]') !== null &&
-  page.$('.proposal-agreement-coverage a[href*="flow=notify_on_call"]') === null, "Walk linked back to the example already on screen");
-expect(page.$('.proposal-feedback textarea')?.value === unfinishedWords, "the Walk example lost its open change request draft");
+expect(page.$('.proposal-agreement-coverage a[href*="flow=notify_on_call"]') !== null &&
+  page.$('.proposal-agreement-coverage a[href*="flow=escalate_page"]') === null, "Walk linked back to the flow already on screen");
+page.win.history.back();
+await until(() => page.text('.walk-case').includes("gets the page"), "Back did not return to the unfinished example");
 page.win.history.back();
 await until(() => page.$('section[aria-label="Excluded from generated tests"]'), "Back did not return to the proposal");
 const returned = page.$('section[aria-label="Excluded from generated tests"]');
@@ -283,8 +292,12 @@ expect(submitted.length === 1 && submitted[0].body.text === requestWords &&
   submitted[0].body.subject.target.example_key === "after_hours",
   "the change request did not carry the exact revision, example and words");
 expect(page.sent("POST", "/team/messages").length === 0, "the change request also posted a chat message");
-await until(() => page.text('.proposal-agreement').includes("You can also withdraw this request in History."),
-  "Agreement did not show the accepted request's hold");
+const reviewAfterRequest = await until(() => page.$$('.walk-bar-end a').find(link => link.textContent === "Review choices"),
+  "the middle flow did not link to Scope after the change request");
+const scopeAfterRequest = await openPage(origin, { search: new URL(reviewAfterRequest.href).search, storage: page.win.localStorage });
+await until(() => scopeAfterRequest.text('.proposal-agreement').includes("You can also withdraw this request in History."),
+  "Agreement on Scope did not show the accepted request's hold");
+scopeAfterRequest.close();
 await until(() => liveOverview.text('.proposal-agreement').includes("You can also withdraw this request in History."),
   "the other reader did not receive the same Agreement hold");
 expect(liveOverview.$('section[aria-label="Cases to check"] .walk-case-card') === visibleCase,

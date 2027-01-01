@@ -269,7 +269,7 @@ func (c *ControlPlane) withdrawnAgreementProgram(
 		if !found || record.owner != owner {
 			continue
 		}
-		state, err := record.earlierRequestState(ref)
+		state, err := record.earlierRequestState(ref, revision.card.Status)
 		if err != nil {
 			return agreementPrograms{}, err
 		}
@@ -563,7 +563,7 @@ func (c *ControlPlane) earlierProposalPrograms(
 		if !found || record.owner != owner {
 			continue
 		}
-		state, err := record.earlierRequestState(ref)
+		state, err := record.earlierRequestState(ref, StatusNeedsConfirmation)
 		if err != nil {
 			return earlierPrograms{}, err
 		}

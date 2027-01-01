@@ -188,7 +188,7 @@ func TestDefectRepairUsesAcceptedReviewOccurrence(t *testing.T) {
 
 	repaired := choose("On-call responder")
 	require.NoError(t, submit(repaired, "passed"))
-	agreed, err := cp.ConfirmIntent(user, confirm)
+	agreed, err := confirmStudioFixture(t, cp, user, confirm)
 	require.NoError(t, err)
 	read, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
 	require.NoError(t, err)

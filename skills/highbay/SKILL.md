@@ -76,14 +76,10 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
   Ask the person's questions on the Highbay page. In a system design, put the
   choices in `Decision` and send `analysis.ambiguities: []`. In a project
   without a system design, put the choices in `analysis.ambiguities`.
-- A new project's starting files (a service with no methods and one test
-  that the program starts) are plumbing the user never asked about. Never
-  mention or ask about them in chat or on the Change Card (`summary`,
-  `ambiguities`, `examples` or `preserved_behaviors`, which must be `[]` on a
-  brand-new product). The same holds for Highbay's worked example (`ask`,
-  `price`, `override_prompt`, `helper` agent, `prices_cookie`) when the
-  project was created with it and the user then asks for their own product:
-  replace it silently in `.highbay-draft`.
+- Use the person's first task to design the services and workflows of a
+  new project. Send `preserved_behaviors: []` for a brand-new product. When
+  the person starts their own product from the worked example, replace its
+  design silently in `.highbay-draft` and keep it off the Change Card.
 - Use `summary` for the short proposal headline. Follow the headline
   guidance in `highbay://golden-path` and ground the headline in what the
   person stated or confirmed and what the draft already implements.

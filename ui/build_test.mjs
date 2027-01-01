@@ -26,6 +26,7 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 const requirePageTestDependency = createRequire(import.meta.url);
 const openApiPath = path.resolve(dirname, "../gen/http/openapi3.json");
 const openDecisionAssessment = { standing: { kind: "open" } };
+const emptyAgreementReview = { predecessors: [], answers: [], examples: [], choices: [], removals: [] };
 const noFindingFiles = { type: "none", value: {} };
 const refusal = {
   name: "replay_conflict",
@@ -1691,6 +1692,8 @@ test("a build opens only when the workspace can show all exact agreements", asyn
   const refused = admissionNotice(request, { body: { name: "working_copy_busy" }, message: "Build is busy" });
   assert.equal(refused.externalBranchRecovery, undefined);
   assert.equal(designBuildRecovery({ ready_agreements: [earlier, latest] }, latest, refused).retry, request);
+  assert.equal(designBuildRecovery({ ready_agreements: [] }, latest, refused).retry, request,
+    "a refused Build can retry the saved agreements before Work lists them");
   assert.equal(designBuildRecovery({ ready_agreements: [earlier, latest] }, earlier, refused).retry, undefined);
   assert.equal(designBuildRecovery({ ready_agreements: [base, earlier, latest] }, latest, refused).retry, undefined);
   assert.equal(designBuildRecovery({ ready_agreements: [], open_build: open(accepted) }, latest, refused), undefined);
@@ -1714,7 +1717,15 @@ test("a build opens only when the workspace can show all exact agreements", asyn
     message: "Reload this page before sending changes.",
     body: { name: "ui_build_changed", message: "Reload this page before sending changes." },
   };
-  const currentConfirm = { change_id: "latest", request_revision: "latest-saved", summary: "Latest", base_commit: "a".repeat(40) };
+  const currentConfirm = {
+    change_id: "latest", request_revision: "latest-saved", reviewed_predecessors: [],
+    reviewed_choices: [], reviewed_removals: [], answers: {}, examples: [],
+  };
+  const earlierConfirm = {
+    ...currentConfirm, ...earlier,
+    reviewed_choices: [{ decision_key: "channel", question: "Where should the summary go?", answer: "Email" }],
+  };
+  const pending = [{ confirmation: earlierConfirm, title: "Earlier work" }];
   const singleReload = await confirmBuildAgreements(
     async (op) => {
       assert.equal(op, "confirm_intent");
@@ -1726,41 +1737,51 @@ test("a build opens only when the workspace can show all exact agreements", asyn
     "zero-save confirm_intent reload signals reload without duplicate alert text");
 
   let confirmCalls = 0;
+  const agreedEarlier = { ...earlier, request_revision: "earlier-agreed" };
   const partialReload = await confirmBuildAgreements(
     async (op, payload) => {
-      if (op === "get_change") {
-        return {
-          ok: true,
-          result: {
-            change_id: payload.change_id, summary: "Earlier", prompt: "Earlier", status: "needs_confirmation",
-            request_revision: earlier.request_revision,
-          },
-        };
-      }
-      if (op === "get_studio_snapshot") {
-        return { ok: true, result: { base_commit: "a".repeat(40), repository_document_commit: "a".repeat(40) } };
-      }
-      assert.equal(op, "confirm_intent");
+      assert.equal(op, "confirm_intent", "the group makes no extra read after the click");
       confirmCalls += 1;
-      if (confirmCalls === 1) return { ok: true, result: earlier };
+      if (confirmCalls === 1) {
+        assert.deepEqual(structuredClone(payload), earlierConfirm, "send the earlier proposal as reviewed");
+        return { ok: true, result: agreedEarlier };
+      }
+      assert.deepEqual(structuredClone(payload.reviewed_predecessors), [agreedEarlier],
+        "the dependent confirmation uses the exact earlier Agreement that just saved");
       return reloadFailure;
     },
-    currentConfirm, [], [earlier], () => true,
+    { ...currentConfirm, reviewed_predecessors: [earlier] }, [], pending, () => true,
   );
-  assert.deepEqual(structuredClone(partialReload), { message: "Highbay saved your agreement on earlier requests." },
+  const earlierReceipt = { ...agreedEarlier, proposal: earlier, title: "Earlier work" };
+  assert.deepEqual(structuredClone(partialReload), {
+    message: "This tab could not agree to the remaining requests.", savedEarlier: [earlierReceipt],
+  },
     "partial-save reload keeps the truthful earlier-save note without repeating Reload");
+
+  const olderRef = { ...earlier, request_revision: "another-version" };
+  const lostReply = await confirmBuildAgreements(
+    async (op, payload) => {
+      assert.equal(op, "confirm_intent");
+      if (payload.change_id === earlier.change_id) return { ok: true, result: agreedEarlier };
+      assert.deepEqual(structuredClone(payload.reviewed_predecessors), [olderRef],
+        "a different proposal for the same request cannot be replaced by the one that just saved");
+      return { ok: false, kind: "network", status: 0, message: "No reply" };
+    },
+    { ...currentConfirm, reviewed_predecessors: [olderRef] }, [], pending, () => true,
+  );
+  assert.deepEqual(structuredClone(lostReply), {
+    message: "Highbay couldn’t confirm whether it saved this agreement. Check the latest design before continuing.",
+    savedEarlier: [earlierReceipt],
+  }, "a known earlier save and a lost later reply have different outcomes");
 
   const comparisonMessage = "Highbay couldn’t read the dependency comparison. Try again to review this proposal.";
   const comparisonFailure = await confirmBuildAgreements(
     async (op, payload) => {
-      if (op === "get_change") {
-        return { ok: true, result: { ...earlier, summary: "Earlier work", status: "needs_confirmation" } };
-      }
       assert.equal(op, "confirm_intent");
       assert.equal(payload.change_id, earlier.change_id, "the later Agreement is never sent after the failed read");
       return { ok: false, kind: "server", status: 503, message: comparisonMessage, body: { name: "unavailable" } };
     },
-    currentConfirm, [], [earlier], () => true,
+    currentConfirm, [], pending, () => true,
   );
   assert.deepEqual(structuredClone(comparisonFailure), {
     message: comparisonMessage, earlier: { ...earlier, title: "Earlier work" },
@@ -1771,6 +1792,76 @@ test("a build opens only when the workspace can show all exact agreements", asyn
   assert.doesNotMatch(reloadAdmission.message, /Reload this page/,
     "outdated-tab admission notice does not repeat the workspace bar Reload alert");
   assert.equal(designBuildRecovery({ ready_agreements: [earlier, latest] }, latest, reloadAdmission).retry, undefined);
+});
+
+test("Agreement needs the proposal revision and answers shown when the button was drawn", async () => {
+  const bundle = buildSync({
+    entryPoints: [path.join(dirname, "src/workspace-agreement-review.ts")],
+    bundle: true, platform: "node", format: "cjs", write: false,
+  });
+  const module = { exports: {} };
+  vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports, URL, URLSearchParams });
+  const { createProposalAgreement } = module.exports;
+  const subject = { change_id: "notice", request_revision: "same-revision" };
+  const proposal = (answer, includeLink, revision = subject.request_revision) => ({
+    brief: { change_id: subject.change_id },
+    design: {
+      revision: { ...subject, request_revision: revision, summary: "Send a notice" },
+      snapshot: {
+        subject_kind: "proposal", based_on: [],
+        agreement: { review: { ...emptyAgreementReview, answers: [{
+          question_id: "include-link", question: "Include a link?", answer: includeLink,
+        }], choices: [{
+          decision_key: "channel", question: "How should we send the notice?", answer,
+        }] } },
+      },
+    },
+  });
+  const page = { visit: 1, address: { kind: "change", id: subject.change_id }, selected: proposal("Email", "Yes") };
+  const submissions = [];
+  const controller = createProposalAgreement({
+    request: async (operation, payload) => {
+      assert.equal(operation, "confirm_intent");
+      submissions.push(structuredClone(payload));
+      return { ok: true, result: { ...subject, request_revision: "agreed" } };
+    },
+    current: () => page, canStart: () => true, start: () => ({ active: () => true }),
+    finish() {}, navigate() {}, showError() {}, render() {}, refresh: async () => true,
+  });
+  controller.observe(page.selected, page.address);
+  const pressOldAgreement = () => controller.agree({}, undefined, [], subject);
+
+  page.selected = proposal("Email", "No");
+  await pressOldAgreement();
+  assert.deepEqual(submissions, [], "a changed brief answer also requires another review");
+  assert.equal(controller.action().changes[0].before.answers[0].answer, "Yes");
+  assert.equal(controller.action().changes[0].after.answers[0].answer, "No");
+
+  page.selected = proposal("Text", "No");
+  await pressOldAgreement();
+  assert.deepEqual(submissions, [], "an updated background snapshot cannot supply consent");
+  const changes = controller.action();
+  assert.equal(changes.phase, "review");
+  assert.equal(changes.changes[0].before.choices[0].answer, "Email");
+  assert.equal(changes.changes[0].after.choices[0].answer, "Text");
+
+  changes.act();
+  assert.equal(controller.action().phase, "shown");
+  assert.deepEqual(submissions, [], "Show updated choices does not send Agreement");
+  await pressOldAgreement();
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].reviewed_choices[0].answer, "Text");
+  assert.deepEqual(submissions[0].answers, { "include-link": "No" });
+
+  const nextSubject = { ...subject, request_revision: "new-revision" };
+  page.selected = proposal("Letter", "Yes", nextSubject.request_revision);
+  controller.observe(page.selected, page.address);
+  await pressOldAgreement();
+  assert.equal(submissions.length, 1, "the old button cannot agree to a new revision before it renders");
+  await controller.agree({}, undefined, [], nextSubject);
+  assert.equal(submissions.length, 2);
+  assert.equal(submissions[1].request_revision, nextSubject.request_revision);
+  assert.equal(submissions[1].reviewed_choices[0].answer, "Letter");
 });
 
 test("Activity keeps the Tester's recovery after acceptance tests are submitted", () => {
@@ -1926,7 +2017,7 @@ test("workspace reads explain known recovery failures and preserve other errors"
     const listed = { designing: [], agreement_summaries: [{ ...agreement, summary: "Email a pickup code" }],
       ready_proposals: [], merged: [], unreadable: [] };
     const basedOn = [
-      { change_id: "lookup", request_revision: "lookup@1", state: { kind: "proposal" } },
+      { change_id: "lookup", request_revision: "lookup@1", state: { kind: "proposal", summary: "Lookup", review: emptyAgreementReview } },
       { change_id: "pickup", request_revision: "pickup@1", state: { kind: "agreed", agreed_revision: "pickup@2" } },
     ];
     const agreed = { change_id: "pickup", request_revision: "pickup@2", status: "confirmed", based_on: [] };
@@ -9523,7 +9614,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
           },
         },
       }));
-    const readyProposalHtml = renderMovedStage({ revision: "rev-1" }, { skeptic_status: "reviewed", agreement: { state: "ready", blockers: [] } });
+    const readyProposalHtml = renderMovedStage({ revision: "rev-1" }, { skeptic_status: "reviewed", agreement: { review: emptyAgreementReview, state: "ready", blockers: [] } });
     const visibleReadyHtml = readyProposalHtml.replace(/<dialog[\s\S]*?<\/dialog>/g, "");
     assert.match(visibleReadyHtml, new RegExp(`This proposal is based on commit <code title="${startCommit}">${startShort}<\\/code>`));
     assert.match(visibleReadyHtml, /data-variant="secondary"[^>]*>(?:<[^>]+>)*Allow current commit/);
@@ -9534,7 +9625,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     // (never Agree and build) and explains why building waits.
     const gatedFirstUseHtml = renderMovedStage(
       { revision: "rev-1" },
-      { skeptic_status: "reviewed", agreement: { state: "ready", blockers: [] } },
+      { skeptic_status: "reviewed", agreement: { review: emptyAgreementReview, state: "ready", blockers: [] } },
       { adoption: { ...firstUseOnMigration, next_action: "fix_tests" } },
     ).replace(/<dialog[\s\S]*?<\/dialog>/g, "");
     assert.match(gatedFirstUseHtml, /Agree to design/);
@@ -9542,7 +9633,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     assert.match(gatedFirstUseHtml, new RegExp(`Saves your agreement\\. Starting a build waits until the project checks pass on commit ${migrationShort}\\.`));
     const startedStageHtml = renderMovedStage(
       { revision: "rev-1" },
-      { skeptic_status: "reviewed", agreement: { state: "ready", blockers: [] } },
+      { skeptic_status: "reviewed", agreement: { review: emptyAgreementReview, state: "ready", blockers: [] } },
       {},
       { brief: startedOnCurrentBrief },
     );
@@ -9559,7 +9650,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     assert.doesNotMatch(supersededStageHtml, /This proposal is based on commit/,
       "newerProposal hides commit-basis card so ProposalVersionNotice is not duplicated");
     const blockedProposalHtml = renderMovedStage({ revision: "rev-1" }, {
-      agreement: { state: "blocked", blockers: [{ kind: "pending_design_updates", message: "Update pending" }] },
+      agreement: { review: emptyAgreementReview, state: "blocked", blockers: [{ kind: "pending_design_updates", message: "Update pending" }] },
     });
     assert.match(blockedProposalHtml, new RegExp(`This proposal is based on commit <code title="${startCommit}">${startShort}<\\/code>`));
     assert.match(blockedProposalHtml, /data-variant="primary"[^>]*>(?:<[^>]+>)*Allow current commit/);
@@ -14421,7 +14512,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     defects_to_recheck: [],
     skeptic_status: "pending",
     skeptic_findings: [],
-    agreement: { state: "blocked", blockers: [{ kind: "decision", target_key: "q1", message: "Answer q1" }] },
+    agreement: { review: emptyAgreementReview, state: "blocked", blockers: [{ kind: "decision", target_key: "q1", message: "Answer q1" }] },
     areas: [],
     decisions: [
       { key: "q1", prompt: "First question?", assessment: openDecisionAssessment, architect_view: "Why 1", options: [{ label: "Yes", no_structural_change: true, in_draft: true }] },
@@ -14482,7 +14573,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     snapshot: {
       ...proposalSnapshot,
       refresh_state: "running",
-      agreement: { state: "blocked", blockers: [{ kind: "evaluation_running", message: "system design evaluation is currently running; wait for it to finish before confirming Agreement" }] },
+      agreement: { review: emptyAgreementReview, state: "blocked", blockers: [{ kind: "evaluation_running", message: "system design evaluation is currently running; wait for it to finish before confirming Agreement" }] },
     },
     questionsToAnswer: new Set(),
   }));
@@ -14498,7 +14589,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     snapshot: {
       ...proposalSnapshot,
       refresh_state: "failed",
-      agreement: { state: "blocked", blockers: [{ kind: "evaluation_failed", message: "system design evaluation failed: compile error in design/refunds.go" }] },
+      agreement: { review: emptyAgreementReview, state: "blocked", blockers: [{ kind: "evaluation_failed", message: "system design evaluation failed: compile error in design/refunds.go" }] },
     },
     questionsToAnswer: new Set(),
   }));
@@ -14513,7 +14604,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     ...proposalBaseProps,
     snapshot: {
       ...proposalSnapshot,
-      agreement: { state: "blocked", blockers: [{ kind: "existing_program", message: programMessage }] },
+      agreement: { review: emptyAgreementReview, state: "blocked", blockers: [{ kind: "existing_program", message: programMessage }] },
     },
     agreement: { ...proposalBaseProps.agreement, blocker: { message: programMessage } },
     questionsToAnswer: new Set(),
@@ -14557,7 +14648,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
       refresh_state: row.refresh_state, stale: false,
       service_contracts: [], pulse_streams: [], pulse_pools: [],
       design_docs: { files: [], source_files: {}, markdown_files: {}, service_docs: {} },
-      agreement: { state: "blocked", blockers: [row.blocker] },
+      agreement: { review: emptyAgreementReview, state: "blocked", blockers: [row.blocker] },
     };
     const rowProposalHtml = renderToStaticMarkup(React.createElement(ProposalView, {
       ...proposalBaseProps, snapshot: rowSnapshot, questionsToAnswer: new Set(),
@@ -14700,7 +14791,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     ...proposalBaseProps,
     snapshot: {
       ...proposalSnapshot,
-      agreement: { state: "blocked", blockers: [
+      agreement: { review: emptyAgreementReview, state: "blocked", blockers: [
         { kind: "decision", target_key: "q1", message: "First answer required" },
         { kind: "decision", target_key: "q2", message: "Second answer required" },
       ] },
@@ -16176,7 +16267,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
           skeptic_view: "The expiry check releases the hold before the next request.", rechecks: [],
         },
       ],
-      agreement: { state: "blocked", blockers: [{ kind: "review_note", target_key: "f-card" }] },
+      agreement: { review: emptyAgreementReview, state: "blocked", blockers: [{ kind: "review_note", target_key: "f-card" }] },
       defects_to_recheck: [],
     },
     onOpenLinkedQuestion: () => {},
@@ -19441,7 +19532,7 @@ test("cross-view recovery uses keyed mounted editors, retained source addresses,
     decision_removals: [], skeptic_findings: [{ id: "f1", kind: "reviewed", title: "Audit check", skeptic_view: "Checked audit log", rechecks: [] }], defects_to_recheck: [],
     changes: [], services_views: [], system_context_views: [], landscape_views: [], service_contracts: [],
     design_docs: { files: [], markdown_files: {}, source_files: {}, decision_docs: {}, service_docs: {} },
-    agreement: { state: "ready", blockers: [] },
+    agreement: { review: emptyAgreementReview, state: "ready", blockers: [] },
   });
   let snapshot = makeSnapshot();
   const team = { team: "t1", channel: "c1", roles: [], recent_messages: [] };
@@ -20844,7 +20935,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
       skeptic_view: "Retries could double-charge without a key.",
       rechecks: [],
     }],
-    agreement: {
+    agreement: { review: emptyAgreementReview,
       state: "blocked",
       blockers: [
         { kind: "decision", target_key: "dec-queue", message: "Answer retry strategy" },
@@ -22131,30 +22222,78 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     "every link from a saved proposal keeps its saved revision");
   assert.ok(savedLinks.length >= liveLinks.length, savedLinks.join("\n"));
 
-  const renderAgreementWalk = (agreement, saved, position = flow, affectedFlows = snapshot.proposal_flow_keys) => renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
+  const renderAgreementWalk = (agreement, saved, position = flow, {
+    affectedFlows = snapshot.proposal_flow_keys, flows = snapshot.flows, agreementReview,
+  } = {}) => renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
     ...proposalStageProps,
+    agreementReview,
     address: { kind: "change", id: "chg-orders", proposal: { revision: "rev-1", saved, walk: position } },
     selected: {
       ...proposalStageProps.selected,
       card: { change_id: "chg-orders", request_revision: "rev-1", status: "needs_confirmation" },
-      design: { ...proposalStageProps.selected.design, snapshot: { ...snapshot, agreement, proposal_flow_keys: affectedFlows } },
+      design: { ...proposalStageProps.selected.design, snapshot: {
+        ...snapshot, flows, agreement: { review: emptyAgreementReview, ...agreement }, proposal_flow_keys: affectedFlows,
+      } },
     },
   }));
-  const eligible = renderAgreementWalk({ state: "ready", blockers: [] }, undefined);
+  const readyWithChoice = { state: "ready", blockers: [], review: {
+    ...emptyAgreementReview,
+    answers: [
+      { question_id: "include-link", question: "Include a link?", answer: "Yes" },
+      { question_id: "include-summary", question: "Include a summary?", answer: "Yes" },
+    ],
+    choices: [{ decision_key: "receipt", question: "How do we send the receipt?", answer: "Email the receipt" }],
+  } };
+  const eligible = renderAgreementWalk(readyWithChoice, undefined);
   assert.match(eligible, /data-primary-action="true"[^>]*>Agree and build<\/button>/,
     "the existing Agreement action is primary on the current proposal's last flow");
+  assert.match(eligible, /Choices to save.*How do we send the receipt\?.*Email the receipt.*Agree and build/,
+    "the Walk shows the reviewed answer before the Agree control");
+  const scopeWithChoice = renderAgreementWalk(readyWithChoice, undefined, scope);
+  assert.match(scopeWithChoice, /<div class="walk-agreement-review">.*Choices to save.*Email the receipt.*Agree and build/,
+    "the scope shows reviewed choices before the button in the full-width content");
+  assert.match(scopeWithChoice, /Include a link\?<\/div><strong>Yes<\/strong>.*Include a summary\?<\/div><strong>Yes<\/strong>/,
+    "the Walk pairs identical brief answers with their own questions");
+  assert.doesNotMatch(scopeWithChoice.match(/<nav class="walk-bar"[^>]*>.*?<\/nav>/)?.[0] ?? "", /Choices to save|Email the receipt/,
+    "the Walk bar leaves room for navigation");
+  const unfinished = [
+    { ...snapshot.flows[0], complete: false },
+    { ...snapshot.flows[0], key: "notify_owner", title: "Notify the owner", complete: false },
+  ];
+  const unfinishedOptions = { flows: unfinished, affectedFlows: unfinished.map(({ key }) => key) };
+  const intermediateWithChoices = renderAgreementWalk(readyWithChoice, undefined, flow, unfinishedOptions);
+  const intermediateWithoutChoices = renderAgreementWalk({ state: "ready", blockers: [] }, undefined, flow, unfinishedOptions);
+  const intermediateWithUpdatedChoices = renderAgreementWalk(readyWithChoice, undefined, flow, {
+    ...unfinishedOptions,
+    agreementReview: {
+      subject: { change_id: "chg-orders", request_revision: "rev-1" }, phase: "review", changes: [], disabled: false, act: noop,
+    },
+  });
+  const lastWithChoices = renderAgreementWalk(readyWithChoice, undefined, { kind: "flow", flowKey: "notify_owner" }, unfinishedOptions);
+  for (const [state, html] of Object.entries({ intermediateWithChoices, intermediateWithoutChoices, intermediateWithUpdatedChoices, lastWithChoices })) {
+    assert.equal([...html.matchAll(/Highbay won’t generate (?:a test|tests) for this unfinished flow/g)].length, 1, state);
+  }
+  const choicesBar = intermediateWithChoices.match(/<nav class="walk-bar"[^>]*>.*?<\/nav>/)?.[0] ?? "";
+  assert.doesNotMatch(choicesBar, /Highbay won’t generate|Choices to save/, "the Walk bar omits the agreement context when the flow shows it");
+  assert.match(choicesBar, /Review choices<\/a>/);
+  assert.doesNotMatch(intermediateWithChoices, /proposal-agreement-coverage|role="list" aria-label="Unfinished flows"/);
+  assert.doesNotMatch(intermediateWithChoices, /Agree and build<\/button>/);
+  assert.match(intermediateWithUpdatedChoices, /Review updated choices<\/a>/);
+  assert.doesNotMatch(intermediateWithUpdatedChoices, /proposal-agreement-coverage|role="list" aria-label="Unfinished flows"/);
+  assert.doesNotMatch(intermediateWithUpdatedChoices, /Agree and build<\/button>/);
+  assert.match(lastWithChoices, /proposal-agreement-coverage.*1 other flow/);
   const pendingChange = renderAgreementWalk({ state: "blocked", blockers: [{ kind: "pending_design_updates" }] }, undefined);
   assert.match(pendingChange, /Available when the Architect finishes your design update\./);
   assert.match(pendingChange, /<button[^>]*disabled[^>]*>Agree and build<\/button>/,
     "the last flow preserves the existing pending-update decision");
   assert.doesNotMatch(renderAgreementWalk({ state: "ready", blockers: [] }, true), /Agree and build/,
     "bookmarking a revision keeps its Walk read-only");
-  const scopeWithoutFlows = renderAgreementWalk({ state: "ready", blockers: [] }, undefined, scope, []);
+  const scopeWithoutFlows = renderAgreementWalk({ state: "ready", blockers: [] }, undefined, scope, { affectedFlows: [] });
   assert.equal([...scopeWithoutFlows.matchAll(/data-primary-action="true"[^>]*>Agree and build<\/button>/g)].length, 1,
     "a current Scope bookmark offers the Agreement once even when the proposal affects no flows");
-  assert.doesNotMatch(renderAgreementWalk({ state: "ready", blockers: [] }, true, scope, []), /Agree and build/,
+  assert.doesNotMatch(renderAgreementWalk({ state: "ready", blockers: [] }, true, scope, { affectedFlows: [] }), /Agree and build/,
     "opening the same Scope as a saved revision is read-only");
-  const scopeWithPendingEdit = renderAgreementWalk({ state: "blocked", blockers: [{ kind: "pending_design_updates" }] }, undefined, scope, []);
+  const scopeWithPendingEdit = renderAgreementWalk({ state: "blocked", blockers: [{ kind: "pending_design_updates" }] }, undefined, scope, { affectedFlows: [] });
   assert.match(scopeWithPendingEdit, /<button[^>]*disabled[^>]*>Agree and build<\/button>/,
     "the Scope bookmark reports the same pending Design update as the final flow");
 
@@ -25450,9 +25589,9 @@ test("earlier requests say what Agree needs and what a failed design read builds
   // beside that agreement.
   const [later, after] = ["8e9f", "9a0b"].map(change);
   const laterPending = [
-    { change_id: lookup, request_revision: lookup + "@1", state: { kind: "proposal" } },
+    { change_id: lookup, request_revision: lookup + "@1", state: { kind: "proposal", summary: "Lookup", review: emptyAgreementReview } },
     { change_id: later, request_revision: later + "@1", state: { kind: "agreed", agreed_revision: later + "@2" } },
-    { change_id: after, request_revision: after + "@1", state: { kind: "proposal" } },
+    { change_id: after, request_revision: after + "@1", state: { kind: "proposal", summary: "Later request", review: emptyAgreementReview } },
   ];
   const laterWorkspace = {
     ...workspace,
@@ -25571,7 +25710,7 @@ test("earlier requests say what Agree needs and what a failed design read builds
       address: savedAgreement, restore: () => resumed.push(agreement.request_revision) });
     const program = (setAside, target = later, others = [], earlier = agreedLater) => existingProgramBlocker({
       based_on: laterPending,
-      agreement: { state: "blocked", blockers: [{ kind: "existing_program", target_key: target, message: "The program is held." }, ...others] },
+      agreement: { review: emptyAgreementReview, state: "blocked", blockers: [{ kind: "existing_program", target_key: target, message: "The program is held." }, ...others] },
     }, earlier, setAside.map((revision) => row({ change_id: later, request_revision: later + revision })), row, "available");
     render(none, program(["@3", "@2"]));
     React.act(() => host.querySelector("[aria-label='Resume Email a pickup code']").click());
@@ -26207,7 +26346,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
         stale_target: false,
         rechecks: [],
       }],
-      agreement: {
+      agreement: { review: emptyAgreementReview,
         state: "blocked",
         blockers: [{ kind: "review_note", target_key: "f-decline", message: "Needs linked decision" }],
       },
@@ -26806,7 +26945,7 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
     revision: { change_id: "chg-orders", request_revision: "rev-1", summary: "Checkout order", status: "proposed", earlier_answer_reviews: [], question_carries: [] },
     snapshot: {
       ...baseSnapshot,
-      agreement: { state: "ready", blockers: [] },
+      agreement: { review: emptyAgreementReview, state: "ready", blockers: [] },
     },
     decisionKey: undefined,
     designUpdates: [],
@@ -32306,7 +32445,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
             status: "needs_confirmation", refresh_state: "succeeded",
             decisions: [], decision_answers: [], decision_removals: [], skeptic_findings: [],
             services: [], flows: [], changes: [], design_docs: [], design_checks: [], story_sources: [],
-            agreement: { state: "ready", blockers: [] },
+            agreement: { review: emptyAgreementReview, state: "ready", blockers: [] },
           };
           const declineUpdate = (id, status) => ({
             update_id: id,
@@ -42370,7 +42509,7 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
       architecture: agreementArchitectureForProposal({
         currentDesign: true,
         snapshot: {
-          agreement: { blockers },
+          agreement: { review: emptyAgreementReview, blockers },
           proposal_architecture: includeEvidence ? evidence : undefined,
           repository_document_commit: expectedCommit,
           system_context_views: [],

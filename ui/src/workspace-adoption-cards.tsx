@@ -4,6 +4,7 @@ import React, { useLayoutEffect, useRef } from "react";
 import { BriefView } from "./features/brief/brief-view";
 import { AdoptionPanel, ServiceBoundaryReview, ServiceChoiceSection, StrategyChoiceSection } from "./features/project/adoption-panel";
 import { ExistingRepositoryOpening, type RequestSendStatus, UnsentFeatureDraft } from "./features/project/discover-opening";
+import { DiscardedRepairs } from "./features/project/discarded-repairs";
 import { RepositoryFindingFiles } from "./features/project/repository-finding-files";
 import { RepositoryMigrationPanel } from "./features/project/migration-panel";
 import { UnconfirmedCheckNotice } from "./features/project/unconfirmed-check";
@@ -63,6 +64,21 @@ export interface AdoptionCardsOptions {
   openRequest?: OpenRequestCheck;
   migrationDetailsShown?: boolean;
   placement?: "above" | "below";
+}
+
+// WorkspaceDiscardedRepairs connects the Work list to the controller that
+// reopens the retained attempt and returns focus to the restored card.
+export function WorkspaceDiscardedRepairs({ workspace, adoption, disabled }: {
+  workspace: WorkspaceOverview;
+  adoption: AdoptionController;
+  disabled: boolean;
+}) {
+  if (workspace.discarded_repairs.length === 0) return null;
+  return <DiscardedRepairs copies={workspace.discarded_repairs} disabled={disabled}
+    pending={adoption.state.discarded.pending} error={adoption.state.discarded.error}
+    onHeading={(node) => adoption.focusRepairTarget(node, "list")}
+    onCheckAgain={(copy) => void adoption.checkReopenedRepair(copy)}
+    onReopen={(copy) => void adoption.reopenDiscardedRepair(copy)} />;
 }
 
 // projectDiscoverEntry chooses the opening for the current repository and
