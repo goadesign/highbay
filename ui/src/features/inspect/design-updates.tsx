@@ -357,10 +357,11 @@ function statusPill({ input, status }: DesignUpdate): { tone: string; label: str
     case "applied": {
       const declined = status.proposal_outcome === "declined";
       const tone = declined ? "" : "ok";
-      const label = declined ? "Applied to declined proposal" : "Applied";
+      const label = declined ? "Proposal declined" : "Applied";
       if (input.kind === "change_request" || input.kind === "project_refresh") return { tone, label };
+      const rewordedLabel = declined ? "Reworded" : "Reworded by the Architect";
       const sub = [status.changes.length === 0 ? "Wording only" : "Updated design",
-        status.reworded ? "Reworded by the Architect" : null].filter((part) => part !== null).join(" · ");
+        status.reworded ? rewordedLabel : null].filter((part) => part !== null).join(" · ");
       return { tone, label, sub };
     }
     case "applying":
@@ -613,7 +614,7 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: UpdateRow
               </WorkspaceLink>
               {!showUndoAction ? null : (
                 <WorkspaceWriteButton variant="ghost" availability={controls.availability} disabled={actionBusy} onClick={() => controls.onUndo(id)}>
-                  {status.proposal_outcome === "declined" ? "Request undo in current design" : "Undo"}
+                  {status.proposal_outcome === "declined" ? "Undo in current design" : "Undo"}
                 </WorkspaceWriteButton>
               )}
               {status.request_revision === controls.revision ? null : (

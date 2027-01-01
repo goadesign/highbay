@@ -14663,7 +14663,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
       ...failedReceipt, choices: failedChoices, compact, update: declinedReceiptUpdate,
     }));
     assert.match(html, /data-declined="true"/, `declined receipt (compact=${compact}) marks section declined`);
-    assert.match(html, /data-outcome="declined"><strong role="status">Applied to declined proposal<\/strong>/);
+    assert.match(html, /data-outcome="declined"><strong role="status">Proposal declined<\/strong>/);
     assert.doesNotMatch(html, /data-outcome="applied"/);
     assert.match(html, /View 1 change/, "declined receipt keeps links to inspect changes");
   }
@@ -29398,8 +29398,8 @@ test("Project channel and live workspace rows preserve reading and focus", async
       const rowCases = [
         {
           id: "upd-agreed-doc", source: "document", from: "rev-0", input: sampleInputs.document_edit,
-          status: appliedStatus("agreed", { request_revision: "rev-current" }),
-          tone: "ok", pill: "Applied · Wording only", versionLink: "View this version",
+          status: appliedStatus("agreed", { request_revision: "rev-current", reworded: true }),
+          tone: "ok", pill: "Applied · Wording only · Reworded by the Architect", versionLink: "View this version",
           readText: true, restore: false, undoLabel: "Undo",
         },
         {
@@ -29409,26 +29409,26 @@ test("Project channel and live workspace rows preserve reading and focus", async
             changes: [{ kind: "flow", parent_key: "", key: "ship", title: "Ship an order" }],
             reworded: true,
           }),
-          tone: null, pill: "Applied to declined proposal · Updated design · Reworded by the Architect",
+          tone: null, pill: "Proposal declined · Updated design · Reworded",
           versionLink: "View this version", chip: "Ship an order",
-          readText: true, restore: true, undoLabel: "Request undo in current design",
+          readText: true, restore: true, undoLabel: "Undo in current design",
         },
         {
           id: "upd-declined-removal", source: "answer", from: "rev-current", input: sampleInputs.resolve_removal,
           status: appliedStatus("declined", { request_revision: "rev-declined" }),
-          tone: null, pill: "Applied to declined proposal · Wording only", versionLink: "View this version",
-          readText: false, restore: true, undoLabel: "Request undo in current design",
+          tone: null, pill: "Proposal declined · Wording only", versionLink: "View this version",
+          readText: false, restore: true, undoLabel: "Undo in current design",
         },
         {
           id: "upd-declined-request", source: "request", from: "rev-current", input: sampleInputs.change_request,
           status: appliedStatus("declined", { request_revision: "rev-declined" }),
-          tone: null, pill: "Applied to declined proposal", versionLink: "View resulting version",
-          readText: false, restore: true, undoLabel: "Request undo in current design",
+          tone: null, pill: "Proposal declined", versionLink: "View resulting version",
+          readText: false, restore: true, undoLabel: "Undo in current design",
         },
         {
           id: "upd-declined-refresh", source: "request", from: "rev-current", input: sampleInputs.project_refresh,
           status: appliedStatus("declined", { request_revision: "rev-declined" }),
-          tone: null, pill: "Applied to declined proposal", versionLink: "View resulting version",
+          tone: null, pill: "Proposal declined", versionLink: "View resulting version",
           readText: false, restore: true, undoLabel: null,
         },
         {
@@ -29440,7 +29440,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
         {
           id: "upd-preserved-declined", source: "answer", from: "rev-current", input: sampleInputs.resolve_preserved_review,
           status: appliedStatus("declined", { request_revision: "rev-declined" }),
-          tone: null, pill: "Applied to declined proposal · Wording only", versionLink: "View this version",
+          tone: null, pill: "Proposal declined · Wording only", versionLink: "View this version",
           readText: false, restore: true, undoLabel: null,
         },
       ];
@@ -29473,7 +29473,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
         }
       }
       const declinedUndoBtn = [...host.querySelector("#design-update-upd-declined-doc").closest("article").querySelectorAll("button")]
-        .find((b) => b.textContent.trim() === "Request undo in current design");
+        .find((b) => b.textContent.trim() === "Undo in current design");
       React.act(() => declinedUndoBtn.click());
       assert.deepEqual(undone, ["upd-declined-doc"]);
 

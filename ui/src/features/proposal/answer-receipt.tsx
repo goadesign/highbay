@@ -471,7 +471,7 @@ export function AnswerReceipt({
       {applied !== undefined || (waiting && !compact) ? (
         <div className="answer-receipt-result"
           data-outcome={applied === undefined ? "waiting" : appliedDeclined ? "declined" : "applied"}>
-          <strong role="status">{appliedDeclined ? "Applied to declined proposal"
+          <strong role="status">{appliedDeclined ? "Proposal declined"
             : applied !== undefined ? "Applied"
             : status?.state === "applying" ? "The Architect has taken your answers"
             : "Saved · waiting for the Architect to pick it up"}</strong>
