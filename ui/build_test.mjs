@@ -22098,14 +22098,17 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     "every link from a saved proposal keeps its saved revision");
   assert.ok(savedLinks.length >= liveLinks.length, savedLinks.join("\n"));
 
-  const renderAgreementWalk = (agreement, saved, position = flow, affectedFlows = snapshot.proposal_flow_keys) => renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
+  const renderAgreementWalk = (agreement, saved, position = flow, {
+    affectedFlows = snapshot.proposal_flow_keys, flows = snapshot.flows, agreementReview,
+  } = {}) => renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
     ...proposalStageProps,
+    agreementReview,
     address: { kind: "change", id: "chg-orders", proposal: { revision: "rev-1", saved, walk: position } },
     selected: {
       ...proposalStageProps.selected,
       card: { change_id: "chg-orders", request_revision: "rev-1", status: "needs_confirmation" },
       design: { ...proposalStageProps.selected.design, snapshot: {
-        ...snapshot, agreement: { review: emptyAgreementReview, ...agreement }, proposal_flow_keys: affectedFlows,
+        ...snapshot, flows, agreement: { review: emptyAgreementReview, ...agreement }, proposal_flow_keys: affectedFlows,
       } },
     },
   }));
@@ -22129,18 +22132,44 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     "the Walk pairs identical brief answers with their own questions");
   assert.doesNotMatch(scopeWithChoice.match(/<nav class="walk-bar"[^>]*>.*?<\/nav>/)?.[0] ?? "", /Choices to save|Email the receipt/,
     "the Walk bar leaves room for navigation");
+  const unfinished = [
+    { ...snapshot.flows[0], complete: false },
+    { ...snapshot.flows[0], key: "notify_owner", title: "Notify the owner", complete: false },
+  ];
+  const unfinishedOptions = { flows: unfinished, affectedFlows: unfinished.map(({ key }) => key) };
+  const intermediateWithChoices = renderAgreementWalk(readyWithChoice, undefined, flow, unfinishedOptions);
+  const intermediateWithoutChoices = renderAgreementWalk({ state: "ready", blockers: [] }, undefined, flow, unfinishedOptions);
+  const intermediateWithUpdatedChoices = renderAgreementWalk(readyWithChoice, undefined, flow, {
+    ...unfinishedOptions,
+    agreementReview: {
+      subject: { change_id: "chg-orders", request_revision: "rev-1" }, phase: "review", changes: [], disabled: false, act: noop,
+    },
+  });
+  const lastWithChoices = renderAgreementWalk(readyWithChoice, undefined, { kind: "flow", flowKey: "notify_owner" }, unfinishedOptions);
+  for (const [state, html] of Object.entries({ intermediateWithChoices, intermediateWithoutChoices, intermediateWithUpdatedChoices, lastWithChoices })) {
+    assert.equal([...html.matchAll(/Highbay won’t generate (?:a test|tests) for this unfinished flow/g)].length, 1, state);
+  }
+  const choicesBar = intermediateWithChoices.match(/<nav class="walk-bar"[^>]*>.*?<\/nav>/)?.[0] ?? "";
+  assert.doesNotMatch(choicesBar, /Highbay won’t generate|Choices to save/, "the Walk bar omits the agreement context when the flow shows it");
+  assert.match(choicesBar, /Review choices<\/a>/);
+  assert.doesNotMatch(intermediateWithChoices, /proposal-agreement-coverage|role="list" aria-label="Unfinished flows"/);
+  assert.doesNotMatch(intermediateWithChoices, /Agree and build<\/button>/);
+  assert.match(intermediateWithUpdatedChoices, /Review updated choices<\/a>/);
+  assert.doesNotMatch(intermediateWithUpdatedChoices, /proposal-agreement-coverage|role="list" aria-label="Unfinished flows"/);
+  assert.doesNotMatch(intermediateWithUpdatedChoices, /Agree and build<\/button>/);
+  assert.match(lastWithChoices, /proposal-agreement-coverage.*1 other flow/);
   const pendingChange = renderAgreementWalk({ state: "blocked", blockers: [{ kind: "pending_design_updates" }] }, undefined);
   assert.match(pendingChange, /Available when the Architect finishes your design update\./);
   assert.match(pendingChange, /<button[^>]*disabled[^>]*>Agree and build<\/button>/,
     "the last flow preserves the existing pending-update decision");
   assert.doesNotMatch(renderAgreementWalk({ state: "ready", blockers: [] }, true), /Agree and build/,
     "bookmarking a revision keeps its Walk read-only");
-  const scopeWithoutFlows = renderAgreementWalk({ state: "ready", blockers: [] }, undefined, scope, []);
+  const scopeWithoutFlows = renderAgreementWalk({ state: "ready", blockers: [] }, undefined, scope, { affectedFlows: [] });
   assert.equal([...scopeWithoutFlows.matchAll(/data-primary-action="true"[^>]*>Agree and build<\/button>/g)].length, 1,
     "a current Scope bookmark offers the Agreement once even when the proposal affects no flows");
-  assert.doesNotMatch(renderAgreementWalk({ state: "ready", blockers: [] }, true, scope, []), /Agree and build/,
+  assert.doesNotMatch(renderAgreementWalk({ state: "ready", blockers: [] }, true, scope, { affectedFlows: [] }), /Agree and build/,
     "opening the same Scope as a saved revision is read-only");
-  const scopeWithPendingEdit = renderAgreementWalk({ state: "blocked", blockers: [{ kind: "pending_design_updates" }] }, undefined, scope, []);
+  const scopeWithPendingEdit = renderAgreementWalk({ state: "blocked", blockers: [{ kind: "pending_design_updates" }] }, undefined, scope, { affectedFlows: [] });
   assert.match(scopeWithPendingEdit, /<button[^>]*disabled[^>]*>Agree and build<\/button>/,
     "the Scope bookmark reports the same pending Design update as the final flow");
 

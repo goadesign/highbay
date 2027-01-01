@@ -157372,7 +157372,7 @@ function WalkView({ changeID, revision, saved, earlier, overviewAddress, positio
 let designAddress = (design) => ({ kind: "change", id: changeID, proposal: { revision, saved, design } }), scope = { kind: "scope" }, walkAddress = (walk) => ({ kind: "change", id: changeID, proposal: { revision, saved, walk } }), [flowListOpen, setFlowListOpen] = (0, import_react112.useState)(!1), flowList = (0, import_react112.useRef)(null), qualifiers = flowTitleQualifiers(snapshot.flows, (item) => item.key), flowName = (item) => {
 let qualifier = qualifiers.get(item);
 return qualifier === void 0 ? item.title : "".concat(item.title, " \xB7 ").concat(qualifier);
-}, flowIndex = position.kind === "flow" ? flows.findIndex((flow2) => flow2.key === position.flowKey) : -1, flow = flows[flowIndex], previousIndex = position.kind === "scope" ? flows.length - 1 : flowIndex - 1, boundary = snapshot.design_docs.markdown_files["docs/design/boundary/report.md"], index2 = snapshot.design_docs.markdown_files["docs/design/index.md"], nextFlow = flow === void 0 ? void 0 : flows[flowIndex + 1], prevFlow = previousIndex >= 0 ? flows[previousIndex] : void 0, directFlows = flows.length <= 4, { resolvingTarget, reportRevealUnavailable } = useDesignNoteReveal(), resolvingWalkKey = resolvingTarget !== null && resolvingTarget.changeID === changeID && resolvingTarget.context.kind === "proposal_feedback" && resolvingTarget.context.revision === revision ? resolvingTarget.key : void 0, walkCannotHost = resolvingWalkKey !== void 0 && (saved === !0 || position.kind === "scope" || flow === void 0);
+}, flowIndex = position.kind === "flow" ? flows.findIndex((flow2) => flow2.key === position.flowKey) : -1, flow = flows[flowIndex], previousIndex = position.kind === "scope" ? flows.length - 1 : flowIndex - 1, boundary = snapshot.design_docs.markdown_files["docs/design/boundary/report.md"], index2 = snapshot.design_docs.markdown_files["docs/design/index.md"], nextFlow = flow === void 0 ? void 0 : flows[flowIndex + 1], prevFlow = previousIndex >= 0 ? flows[previousIndex] : void 0, intermediateFlow = flow !== void 0 && nextFlow !== void 0, showsReviewLink = intermediateFlow && (agreementReview !== void 0 || agreementHasChoices && agreement !== void 0), showsAgreementInBar = intermediateFlow && !showsReviewLink && agreement !== void 0, showsAgreementAtEnd = flow !== void 0 && nextFlow === void 0 && (agreementReview !== void 0 || agreement !== void 0), directFlows = flows.length <= 4, { resolvingTarget, reportRevealUnavailable } = useDesignNoteReveal(), resolvingWalkKey = resolvingTarget !== null && resolvingTarget.changeID === changeID && resolvingTarget.context.kind === "proposal_feedback" && resolvingTarget.context.revision === revision ? resolvingTarget.key : void 0, walkCannotHost = resolvingWalkKey !== void 0 && (saved === !0 || position.kind === "scope" || flow === void 0);
 (0, import_react112.useEffect)(() => {
 walkCannotHost && resolvingWalkKey !== void 0 && reportRevealUnavailable(resolvingWalkKey, "That item isn\u2019t editable in this view.");
 }, [walkCannotHost, resolvingWalkKey, reportRevealUnavailable]);
@@ -157428,7 +157428,7 @@ children: ordinal + 1
 item.key
 )) : null
 ] }) : null,
-position.kind !== "flow" || nextFlow === void 0 || agreement === void 0 && agreementReview === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime146.jsx)("div", { className: "walk-bar-end", children: agreementReview !== void 0 || agreementHasChoices ? /* @__PURE__ */ (0, import_jsx_runtime146.jsx)(WorkspaceLink, { variant: "accent", address: walkAddress(scope), onNavigate, children: agreementReview === void 0 ? "Review choices" : "Review updated choices" }) : agreement?.(!1) })
+showsAgreementInBar || showsReviewLink ? /* @__PURE__ */ (0, import_jsx_runtime146.jsx)("div", { className: "walk-bar-end", children: showsReviewLink ? /* @__PURE__ */ (0, import_jsx_runtime146.jsx)(WorkspaceLink, { variant: "accent", address: walkAddress(scope), onNavigate, children: agreementReview === void 0 ? "Review choices" : "Review updated choices" }) : agreement?.(!1) }) : null
 ] }),
 reviewRecovery === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime146.jsx)("p", { className: "walk-status", children: reviewRecovery }),
 snapshot.stale ? /* @__PURE__ */ (0, import_jsx_runtime146.jsx)("p", { className: "walk-status", role: "status", children: "Showing the last evaluated design." }) : null,
@@ -157463,7 +157463,7 @@ snapshot,
 disabled,
 note,
 resolvingKey: walkCannotHost ? void 0 : resolvingWalkKey,
-agreementDescribesFlow,
+agreementDescribesFlow: agreementDescribesFlow && (showsAgreementInBar || showsAgreementAtEnd),
 designAddress,
 onNavigate,
 onPosition: (walk) => onNavigate(walkAddress(walk)),
@@ -157496,7 +157496,7 @@ children: "Next flow \u2192"
 /* @__PURE__ */ (0, import_jsx_runtime146.jsx)("small", { children: flowName(nextFlow) })
 ] })
 ] }),
-nextFlow === void 0 ? agreementReview ?? agreement?.(!0) : null,
+showsAgreementAtEnd ? agreementReview ?? agreement?.(!0) : null,
 boundary === void 0 && index2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime146.jsxs)("div", { className: "workspace-actions", children: [
 boundary === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime146.jsx)(WorkspaceLink, { variant: "accent", address: walkAddress(scope), proposalLink: !0, onNavigate, children: "System boundary" }),
 index2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime146.jsx)(WorkspaceLink, { variant: "accent", address: designAddress({ kind: "document" }), proposalLink: !0, onNavigate, children: "Design doc" })

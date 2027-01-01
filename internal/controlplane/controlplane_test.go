@@ -1059,9 +1059,13 @@ func TestUnchangedConfirmationFromAnotherSessionKeepsRevision(t *testing.T) {
 	defer srv.Close()
 	card := saveProposedCardFixture(t, cp, "owner", "session-change", "Keep the same rules", refundAnalysis("Keep the same rules"))
 	card = attachBuildSnapshot(t, cp, card.ChangeID)
+	first := WithPrincipal(t.Context(), Principal{ID: "owner", CallerID: "session-one", Kind: CallerUser})
+	reviewed := readAgreementReviewFixture(t, cp, first, card)
 	payload := &genhighbay.ConfirmIntentPayload{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
-		ReviewedPredecessors: card.BasedOn, Answers: map[string]string{}, Examples: card.Examples,
+		ReviewedPredecessors: reviewed.Predecessors,
+		ReviewedChoices:      reviewed.Choices, ReviewedRemovals: reviewed.Removals,
+		Answers: map[string]string{}, Examples: card.Examples,
 	}
 	raw, err := genhighbay.EncodeConfirmIntentPayload(payload)
 	require.NoError(t, err)
@@ -1084,7 +1088,6 @@ func TestUnchangedConfirmationFromAnotherSessionKeepsRevision(t *testing.T) {
 	confirmed := send("first", raw)
 	saveStoredBuildFixture(t, cp, confirmed)
 	candidate := commitBuilderCandidateFixture(t, cp, confirmed)
-	first := WithPrincipal(t.Context(), Principal{ID: "owner", CallerID: "session-one", Kind: CallerUser})
 	target.report = passingReport(t, confirmed.RequestRevision, candidate, spec)
 	approved, err := cp.ApproveMerge(first, approveTargetFixture(t, cp, target.report))
 	require.NoError(t, err)

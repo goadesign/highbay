@@ -49,6 +49,17 @@ func submitDesignReviewFixture(
 	return cp.SubmitDesignReview(ctx, payload)
 }
 
+// readAgreementReviewFixture opens the exact waiting proposal as its reader.
+func readAgreementReviewFixture(
+	t *testing.T, cp *ControlPlane, ctx context.Context, card *genhighbay.ChangeCard,
+) *genhighbay.AgreementReview {
+	t.Helper()
+	snapshot := readDecisionSnapshot(t, cp, ctx, card.ChangeID, card.RequestRevision)
+	require.NotNil(t, snapshot.Agreement)
+	require.NotNil(t, snapshot.Agreement.Review)
+	return snapshot.Agreement.Review
+}
+
 // confirmStudioFixture submits the exact waiver, and the choices the waiting
 // proposal lists now, when an unrelated fixture leaves them out.
 func confirmStudioFixture(
