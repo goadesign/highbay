@@ -11,7 +11,8 @@ import type { DesignConflictView } from "../../workspace-design-updates";
 import type { WorkspaceRequest } from "../../workspace-route";
 import { shortCommit } from "../../domain/adoption";
 import {
-  designUpdateConflictAttention, type DesignUpdateFocusTarget, type SettledDesignConflict,
+  designUpdateConflictAttention, settledConflictRefreshMessage,
+  type DesignUpdateFocusTarget, type SettledDesignConflict,
 } from "../../domain/design-note";
 import { designChangePosition } from "../../domain/design-path";
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
@@ -532,9 +533,7 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: UpdateRow
       {status.state === "needs_attention" ? <UpdateAttention attention={status.attention} item={item} controls={controls} /> : null}
       {settledMatch === undefined ? null : (
         <p className="he-meta" role="status">
-          {settledMatch.outcome === "saved"
-            ? "Your choice was saved, but History couldn’t refresh yet."
-            : "This overlap review is no longer open, and History couldn’t refresh yet."}
+          {settledConflictRefreshMessage(settledMatch.outcome)}
         </p>
       )}
       {showAppliedActions && status.changes.length > 0 ? (

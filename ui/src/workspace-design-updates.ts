@@ -164,15 +164,15 @@ export function createDesignUpdatesActions(state: DesignUpdatesControllerState, 
         if (startedInPane && updateID !== undefined) {
           state.designUpdateFocus = { changeID: payload.change_id, updateID, seq: ++focusSeq };
         }
+      } else if (conflictRevision !== undefined && updateID !== undefined) {
+        state.settledDesignConflict = {
+          changeID: payload.change_id,
+          updateID,
+          revision: conflictRevision,
+          outcome: "saved",
+        };
+        state.designUpdateError = null;
       } else {
-        if (conflictRevision !== undefined && updateID !== undefined) {
-          state.settledDesignConflict = {
-            changeID: payload.change_id,
-            updateID,
-            revision: conflictRevision,
-            outcome: "saved",
-          };
-        }
         state.designUpdateError =
           "Your choice was saved, but Highbay couldn’t refresh History. Refresh to see the updated status.";
       }
@@ -185,16 +185,16 @@ export function createDesignUpdatesActions(state: DesignUpdatesControllerState, 
         if (startedInPane && updateID !== undefined) {
           state.designUpdateFocus = { changeID: payload.change_id, updateID, seq: ++focusSeq };
         }
+      } else if (conflictRevision !== undefined && updateID !== undefined) {
+        state.settledDesignConflict = {
+          changeID: payload.change_id,
+          updateID,
+          revision: conflictRevision,
+          outcome: "stale",
+          serverMessage: outcome.message,
+        };
+        state.designUpdateError = outcome.message;
       } else {
-        if (conflictRevision !== undefined && updateID !== undefined) {
-          state.settledDesignConflict = {
-            changeID: payload.change_id,
-            updateID,
-            revision: conflictRevision,
-            outcome: "stale",
-            serverMessage: outcome.message,
-          };
-        }
         state.designUpdateError = `${outcome.message} Highbay couldn’t refresh History yet.`;
       }
     } else {

@@ -62,6 +62,15 @@ export function designUpdateConflictAttention(
   return attention.kind === "conflict" || attention.kind === "conflict_unavailable" ? attention : undefined;
 }
 
+// settledConflictRefreshMessage is the single status line shared by History
+// rows and the side overlap footer when a choice settled on the server (saved
+// or refused with 409) but the follow-up workspace refresh failed.
+export function settledConflictRefreshMessage(outcome: SettledDesignConflict["outcome"]): string {
+  return outcome === "saved"
+    ? "Your choice was saved, but History couldn’t refresh yet."
+    : "Your choice wasn’t applied, and History couldn’t refresh yet.";
+}
+
 // designNoteRequiresWords reports whether operation requires non-empty words.
 // A proposal refresh request may be submitted without added instructions.
 export function designNoteRequiresWords(operation?: DesignNoteOperation): boolean {

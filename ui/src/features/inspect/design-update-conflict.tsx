@@ -5,7 +5,8 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { shortCommit } from "../../domain/adoption";
 import {
-  designUpdateConflictAttention, type DesignUpdateConflictAttention, type SettledDesignConflict,
+  designUpdateConflictAttention, settledConflictRefreshMessage,
+  type DesignUpdateConflictAttention, type SettledDesignConflict,
 } from "../../domain/design-note";
 import type {
   DesignOverlapDetail, DesignOverlapFile, DesignUpdate, FileText, Operations,
@@ -637,9 +638,7 @@ function SettledRefreshFooter({
   return (
     <>
       <p className="overlap-foot-help" role="status">
-        {settled.outcome === "saved"
-          ? "Your choice was saved, but History couldn’t refresh yet."
-          : "This overlap review is no longer open, and History couldn’t refresh yet."}
+        {settledConflictRefreshMessage(settled.outcome)}
       </p>
       {onRefresh === undefined ? null : (
         <div className="request-actions">

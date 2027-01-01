@@ -117737,6 +117737,9 @@ if (update?.status.state !== "needs_attention") return;
 let { attention } = update.status;
 return attention.kind === "conflict" || attention.kind === "conflict_unavailable" ? attention : void 0;
 }
+function settledConflictRefreshMessage(outcome) {
+return outcome === "saved" ? "Your choice was saved, but History couldn\u2019t refresh yet." : "Your choice wasn\u2019t applied, and History couldn\u2019t refresh yet.";
+}
 function designNoteRequiresWords(operation) {
 return operation !== "proposal_refresh";
 }
@@ -137260,18 +137263,18 @@ if (state.designUpdatePending || !host.canAct()) return;
 let updateID = "update_id" in payload ? payload.update_id : void 0, conflictRevision = operation === "resolve_design_update" && "request_revision" in payload ? payload.request_revision : void 0, startedInPane = activeFocusInPane();
 state.designUpdatePending = !0, state.designUpdateError = null, host.render();
 let outcome = await host.request(operation, payload);
-state.designUpdatePending = !1, outcome.ok ? (retryKey !== void 0 && saveStoredValue(retryKey, null), await host.refresh() ? (state.settledDesignConflict = null, clearConflictView(payload.change_id), startedInPane && updateID !== void 0 && (state.designUpdateFocus = { changeID: payload.change_id, updateID, seq: ++focusSeq })) : (conflictRevision !== void 0 && updateID !== void 0 && (state.settledDesignConflict = {
+state.designUpdatePending = !1, outcome.ok ? (retryKey !== void 0 && saveStoredValue(retryKey, null), await host.refresh() ? (state.settledDesignConflict = null, clearConflictView(payload.change_id), startedInPane && updateID !== void 0 && (state.designUpdateFocus = { changeID: payload.change_id, updateID, seq: ++focusSeq })) : conflictRevision !== void 0 && updateID !== void 0 ? (state.settledDesignConflict = {
 changeID: payload.change_id,
 updateID,
 revision: conflictRevision,
 outcome: "saved"
-}), state.designUpdateError = "Your choice was saved, but Highbay couldn\u2019t refresh History. Refresh to see the updated status.")) : (operation === "cancel_design_update" || operation === "resolve_design_update") && outcome.status === 409 ? await host.refresh() ? (state.settledDesignConflict = null, clearConflictView(payload.change_id), state.designUpdateError = outcome.message, startedInPane && updateID !== void 0 && (state.designUpdateFocus = { changeID: payload.change_id, updateID, seq: ++focusSeq })) : (conflictRevision !== void 0 && updateID !== void 0 && (state.settledDesignConflict = {
+}, state.designUpdateError = null) : state.designUpdateError = "Your choice was saved, but Highbay couldn\u2019t refresh History. Refresh to see the updated status.") : (operation === "cancel_design_update" || operation === "resolve_design_update") && outcome.status === 409 ? await host.refresh() ? (state.settledDesignConflict = null, clearConflictView(payload.change_id), state.designUpdateError = outcome.message, startedInPane && updateID !== void 0 && (state.designUpdateFocus = { changeID: payload.change_id, updateID, seq: ++focusSeq })) : conflictRevision !== void 0 && updateID !== void 0 ? (state.settledDesignConflict = {
 changeID: payload.change_id,
 updateID,
 revision: conflictRevision,
 outcome: "stale",
 serverMessage: outcome.message
-}), state.designUpdateError = "".concat(outcome.message, " Highbay couldn\u2019t refresh History yet.")) : state.designUpdateError = outcome.message, host.render();
+}, state.designUpdateError = outcome.message) : state.designUpdateError = "".concat(outcome.message, " Highbay couldn\u2019t refresh History yet.") : state.designUpdateError = outcome.message, host.render();
 }
 return {
 showDesignUpdates,
@@ -143594,7 +143597,7 @@ refreshing,
 onRefresh
 }) {
 return /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)(import_jsx_runtime101.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { className: "overlap-foot-help", role: "status", children: settled.outcome === "saved" ? "Your choice was saved, but History couldn\u2019t refresh yet." : "This overlap review is no longer open, and History couldn\u2019t refresh yet." }),
+/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { className: "overlap-foot-help", role: "status", children: settledConflictRefreshMessage(settled.outcome) }),
 onRefresh === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("div", { className: "request-actions", children: /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(Button, { variant: "secondary", availability, busy: refreshing, onClick: () => void onRefresh(), children: "Refresh History" }) })
 ] });
 }
@@ -143916,7 +143919,7 @@ input2.previous.text
 item.reply === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("div", { className: "words", children: renderMessageMarkdown(item.reply.answer, { softBreak: "space" }) }),
 input2.kind !== "document_edit" || !readText ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("div", { className: "words", children: /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("pre", { tabIndex: 0, children: /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("code", { children: input2.markdown }) }) }),
 status.state === "needs_attention" ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(UpdateAttention, { attention: status.attention, item, controls }) : null,
-settledMatch === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { className: "he-meta", role: "status", children: settledMatch.outcome === "saved" ? "Your choice was saved, but History couldn\u2019t refresh yet." : "This overlap review is no longer open, and History couldn\u2019t refresh yet." }),
+settledMatch === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { className: "he-meta", role: "status", children: settledConflictRefreshMessage(settledMatch.outcome) }),
 showAppliedActions && status.changes.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("div", { className: "what", children: /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("div", { className: "chips", children: [
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("em", { children: "Also updated" }),
 status.changes.map((change) => /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("span", { className: "chip", children: /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(

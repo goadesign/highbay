@@ -45443,7 +45443,7 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       await renderLive();
       assert.ok(h.document.activeElement === outsideInput, "successful refresh must not steal focus from another active view");
 
-      // 3. Failed refresh after saved 200 replaces submit buttons with safe Refresh History so user cannot resubmit.
+      // 3. Failed refresh after saved 200 replaces submit buttons with safe Refresh History once without repeating the status.
       currentStatus = { state: "needs_attention", attention: { kind: "conflict", request_revision: rev1, files: [{ path: "go.mod", starting_result: "file" }] } };
       refreshResult = false;
       companion.showDesignUpdates("chg-deps", "upd-live-1", { reviewConflict: true });
@@ -45456,7 +45456,8 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       assert.equal(h.btn("Use this starting file"), undefined, "failed refresh hides Proceed after saved choice");
       assert.equal(h.btn("Stop refresh"), undefined, "failed refresh hides Stop after saved choice");
       assert.ok(h.btn("Refresh History"), "failed refresh offers safe read-only Refresh History");
-      assert.match(h.document.body.textContent, /Your choice was saved/);
+      const savedMatches = h.document.body.textContent.match(/Your choice was saved/g) ?? [];
+      assert.equal(savedMatches.length, 1, "saved failed-refresh status appears once, not duplicated in alert and footer");
 
       // Once Refresh History succeeds, pane transitions cleanly to History focused on the exact row.
       refreshResult = true;
@@ -45465,6 +45466,92 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       await renderLive();
       assert.equal(h.document.querySelector(".dp")?.dataset.place, "rail");
       assert.equal(h.document.activeElement?.id, "design-update-upd-live-1");
+
+      // 4. Changed-but-still-open conflict (409) + failed refresh must never claim the review is closed,
+      // keeps the specific server reason visible once, shares the unapplied status in footer & History,
+      // and allows Refresh History + re-entry into the newer open conflict.
+      const revChanged = "8".repeat(64);
+      const changedMsg = "The proposal changed since this overlap review was prepared. Check the current proposal.";
+      currentStatus = { state: "needs_attention", attention: { kind: "conflict", request_revision: rev1, files: [{ path: "go.mod", starting_result: "file" }] } };
+      serverReply = { ok: false, kind: "server", status: 409, message: changedMsg };
+      refreshResult = false;
+      companion.showDesignUpdates("chg-deps", "upd-live-1", { reviewConflict: true });
+      await renderLive();
+      h.btn("Stop refresh").focus();
+      await companion.changeDesignUpdate("resolve_design_update", {
+        change_id: "chg-deps", update_id: "upd-live-1", request_revision: rev1, resolution: "proceed",
+      });
+      await renderLive();
+      assert.equal(h.btn("Use this starting file"), undefined, "failed 409 refresh hides Proceed");
+      assert.equal(h.btn("Stop refresh"), undefined, "failed 409 refresh hides Stop");
+      assert.ok(h.btn("Refresh History"), "failed 409 refresh offers read-only Refresh History");
+      assert.doesNotMatch(h.document.body.textContent, /no longer open/i,
+        "failed 409 refresh on a changed proposal must not claim the review is closed");
+      assert.equal((h.document.body.textContent.match(/The proposal changed since this overlap review was prepared\./g) ?? []).length, 1,
+        "specific server 409 reason appears exactly once");
+      assert.match(h.document.querySelector(".dp-foot")?.textContent ?? "",
+        /Your choice wasn’t applied, and History couldn’t refresh yet\./);
+
+      // Switching to History while still unrefreshed shares the exact same unapplied status without claiming closed.
+      await h.React.act(async () => { companion.exitDesignConflict("chg-deps"); });
+      await renderLive();
+      assert.equal(h.document.querySelector(".dp")?.dataset.place, "rail");
+      assert.doesNotMatch(h.document.body.textContent, /no longer open/i,
+        "History row must not claim the changed conflict review is closed");
+      assert.match(h.document.querySelector("#design-update-upd-live-1")?.closest("article")?.textContent ?? "",
+        /Your choice wasn’t applied, and History couldn’t refresh yet\./);
+      assert.equal((h.document.body.textContent.match(/The proposal changed since this overlap review was prepared\./g) ?? []).length, 1);
+
+      // Refresh History loads the still-open conflict on revChanged and allows re-entry into side overlap review.
+      currentStatus = { state: "needs_attention", attention: { kind: "conflict", request_revision: revChanged, files: [{ path: "go.mod", starting_result: "file" }] } };
+      const stillOpenCompanion = h.createCompanionController({
+        draftScope: "e".repeat(64),
+        request: async () => serverReply,
+        refresh: async () => true,
+        refreshDesign: async () => true,
+        render() {}, canAct: () => true, readError: () => null,
+        announceStatus() {}, address: () => ({ kind: "change", id: "chg-deps" }),
+        navigateDesignNote() {},
+        agents: { openChannel() {}, rememberAcceptedMessage() {} },
+      });
+      stillOpenCompanion.state.openDesignUpdates = companion.state.openDesignUpdates;
+      stillOpenCompanion.state.settledDesignConflict = companion.state.settledDesignConflict;
+      h.btn("Refresh History").focus();
+      await stillOpenCompanion.refreshDesignUpdates();
+      await h.render(
+        overlapRefreshUpdate([{ path: "go.mod", starting_result: "file" }], { update_id: "upd-live-1", revision: revChanged, status: currentStatus }),
+        revChanged,
+        {
+          conflictView: stillOpenCompanion.state.openDesignUpdates?.conflict,
+          onOpenConflict: (id) => stillOpenCompanion.openDesignConflict("chg-deps", id),
+          onExitConflict: () => stillOpenCompanion.exitDesignConflict("chg-deps"),
+          selected: stillOpenCompanion.state.openDesignUpdates?.updateID,
+          error: stillOpenCompanion.state.designUpdateError,
+          focusRequest: stillOpenCompanion.state.designUpdateFocus,
+          settledConflict: stillOpenCompanion.state.settledDesignConflict,
+          refreshing: stillOpenCompanion.state.designUpdateRefreshing,
+        },
+      );
+      assert.equal(h.document.querySelector(".dp")?.dataset.place, "rail");
+      assert.equal(h.document.activeElement?.id, "design-update-upd-live-1");
+      assert.ok(h.btn("Review conflicting files"), "refreshed History restores Review conflicting files for the still-open conflict");
+      await h.React.act(async () => { h.btn("Review conflicting files").click(); });
+      await h.render(
+        overlapRefreshUpdate([{ path: "go.mod", starting_result: "file" }], { update_id: "upd-live-1", revision: revChanged, status: currentStatus }),
+        revChanged,
+        {
+          conflictView: stillOpenCompanion.state.openDesignUpdates?.conflict,
+          onOpenConflict: (id) => stillOpenCompanion.openDesignConflict("chg-deps", id),
+          onExitConflict: () => stillOpenCompanion.exitDesignConflict("chg-deps"),
+          selected: stillOpenCompanion.state.openDesignUpdates?.updateID,
+          error: stillOpenCompanion.state.designUpdateError,
+          focusRequest: stillOpenCompanion.state.designUpdateFocus,
+          settledConflict: stillOpenCompanion.state.settledDesignConflict,
+          refreshing: stillOpenCompanion.state.designUpdateRefreshing,
+        },
+      );
+      assert.equal(h.document.querySelector(".dp")?.dataset.place, "side", "re-entering the refreshed still-open conflict opens side review");
+      assert.equal(h.document.querySelector(".dp h2")?.textContent, "1 conflicting file");
     } finally {
       await h.cleanup();
     }
