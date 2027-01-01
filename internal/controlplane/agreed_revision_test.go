@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -22,6 +23,7 @@ import (
 	genmcpadapter "github.com/goadesign/highbay/gen/mcp_highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/testchange"
+	"github.com/goadesign/highbay/internal/verifyrun"
 )
 
 // agreedOwner owns every change these tests save.
@@ -43,8 +45,10 @@ var (
 // revision is still read, previewed (its revision check passes and preview
 // checks the saved architecture), verified and approved at its revision
 // while the proposal waits, with its answers, confirmation, approval, Story
-// and source untouched on disk; after the user adopts the proposal, each of
-// those operations refuses the earlier revision.
+// and source untouched on disk. After the user adopts the proposal, the open
+// build keeps its own revision: its Builder still previews, verifies and
+// starts it, and the page shows the run at that revision. Once the build holds
+// the newer revision, the earlier candidate and approval are refused.
 func TestARevisionOfAnAgreedChangeWaitsAndTheAgreedRevisionStaysInForce(t *testing.T) {
 	t.Parallel()
 	spec := agreedReportSpec()
@@ -97,18 +101,80 @@ func TestARevisionOfAnAgreedChangeWaitsAndTheAgreedRevisionStaysInForce(t *testi
 	require.NotNil(t, reapproved.Approval)
 	require.NotNil(t, reapproved.ProposedRevision, "approving keeps the proposal waiting")
 
-	run, err := cp.VerifyChange(agreedBuilder, &genhighbay.VerifyChangePayload{ChangeID: "chg", RequestRevision: agreed.RequestRevision, CandidateCommit: commit})
+	run, err := cp.VerifyChange(agreedBuilder, &genhighbay.VerifyChangePayload{ChangeID: "chg", CandidateCommit: commit})
 	require.NoError(t, err, "verification of the agreed revision is accepted")
 	assert.Equal(t, agreed.RequestRevision, run.RequestRevision)
 
 	current := adoptProposal(t, cp, "chg", proposal)
-	_, err = cp.PreviewArchitecture(agreedGuide, &genhighbay.PreviewArchitecturePayload{ChangeID: "chg", RequestRevision: agreed.RequestRevision})
-	assertServiceError(t, err, "conflict")
+	require.NotEqual(t, agreed.RequestRevision, current.RequestRevision)
+	_, err = cp.PreviewArchitecture(agreedBuilder, &genhighbay.PreviewArchitecturePayload{ChangeID: "chg", RequestRevision: agreed.RequestRevision})
+	assertServiceError(t, err, "unprocessable")
+	assert.ErrorContains(t, err, "design must declare at least one Goa API or Service container", "preview still opens the build's revision")
+	builder, ok := PrincipalFromContext(agreedBuilder)
+	require.True(t, ok)
+	plan, _, err := cp.livePlan(agreedBuilder, builder, "chg", commit, livePlanKey{})
+	require.NoError(t, err)
+	assert.Equal(t, agreed.RequestRevision, plan.RequestRevision, "a live start runs the build's revision")
+	started, err := cp.VerifyChange(agreedBuilder, &genhighbay.VerifyChangePayload{ChangeID: "chg", CandidateCommit: commit})
+	require.NoError(t, err, "the Builder verifies its build after a newer agreement")
+	assert.Equal(t, agreed.RequestRevision, started.RequestRevision)
+	assertRunKeepsRevision(t, cp, started.RunID, agreed, spec)
+
+	// The build now holds the newer revision. Its Builder still has the earlier
+	// candidate from the assignment it read before.
+	runs, _, err := verifyrun.List(cp.runsDir, agreedOwner, "chg")
+	require.NoError(t, err)
 	saveStoredBuildFixture(t, cp, current)
-	_, err = cp.VerifyChange(agreedBuilder, &genhighbay.VerifyChangePayload{ChangeID: "chg", RequestRevision: agreed.RequestRevision, CandidateCommit: commit})
+	_, err = cp.VerifyChange(agreedBuilder, &genhighbay.VerifyChangePayload{ChangeID: "chg", CandidateCommit: commit})
 	assertServiceError(t, err, "conflict")
+	assignment, _ := readBuilderFixture(t, cp, current)
+	require.NotNil(t, assignment.ImplementationDir)
+	writeWorkspaceFiles(t, assignment.WorkingFolder, map[string]string{
+		filepath.Join(*assignment.ImplementationDir, "builder_work.txt"): "Implement the newer agreement.\n",
+	})
+	updated := commitAllForLayoutTest(t, assignment.WorkingFolder)
+	saveAssembledCandidateFixture(t, cp, updated)
+	_, err = cp.VerifyChange(agreedBuilder, &genhighbay.VerifyChangePayload{ChangeID: "chg", CandidateCommit: commit})
+	assertRefusalSays(t, err, "conflict", "does not match this Studio build's assembled candidate commit "+updated)
+	kept, _, err := verifyrun.List(cp.runsDir, agreedOwner, "chg")
+	require.NoError(t, err)
+	assert.Len(t, kept, len(runs), "a refused verification starts nothing")
 	_, err = cp.ApproveMerge(agreedUser, payload)
 	assertServiceError(t, err, "conflict")
+}
+
+// assertRunKeepsRevision completes the saved run with a passing report of its
+// own plan and checks that the Builder's read and the result on the user's page
+// both name the agreed revision the run's build was started from.
+func assertRunKeepsRevision(
+	t *testing.T, cp *ControlPlane, runID string, agreed *genhighbay.ChangeCard, spec reportSpec,
+) {
+	t.Helper()
+	// The fixture's supervisor exits at once. Its run reads as running until then.
+	require.Eventually(t, func() bool {
+		inUse, err := verifyrun.RunsInUse(cp.runsDir)
+		return err == nil && !inUse
+	}, time.Minute, 10*time.Millisecond)
+	req, _, err := verifyrun.Read(cp.runsDir, runID)
+	require.NoError(t, err)
+	spec.SuiteCommit = req.Plan.SuiteCommit
+	report := passingReport(t, req.Plan.RequestRevision, req.Plan.CandidateCommit, spec)
+	assert.Equal(t, agreed.RequestRevision, report.Binding.RequestRevision)
+	writeStudioRunOnDisk(t, cp.runsDir, req.Plan.ReportDir, verifyrun.Run{
+		Request: req, State: verifyrun.State{Kind: verifyrun.StateCompleted, Report: report},
+	})
+	read, err := cp.GetVerification(agreedBuilder, &genhighbay.GetVerificationPayload{RunID: runID})
+	require.NoError(t, err)
+	assert.Equal(t, agreed.RequestRevision, read.RequestRevision)
+	assert.True(t, read.InputsCurrent, "the run is for the open build")
+	page, err := cp.ReviewVerification(agreedUser, &genhighbay.ReviewVerificationPayload{RunID: runID})
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.VerificationRunStateKindCompleted, page.State.Kind())
+	assert.Equal(t, agreed.RequestRevision, page.RequestRevision)
+	require.NotEmpty(t, page.Agreements)
+	last := page.Agreements[len(page.Agreements)-1]
+	assert.Equal(t, agreed.RequestRevision, last.RequestRevision)
+	assert.Equal(t, agreed.Summary, last.Summary)
 }
 
 // TestAProposalIsReplacedByTheNextRevisionAndAStaleOneIsRefused revises a

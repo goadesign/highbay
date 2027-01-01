@@ -218,7 +218,7 @@ func (c *ControlPlane) approvalEntry(principal Principal, p *genhighbay.ApproveM
 		return err
 	}
 	if !found {
-		_, err := c.verificationBuild(principal, p.ChangeID, p.RequestRevision)
+		_, err := c.verificationBuild(principal, p.ChangeID)
 		return err
 	}
 	if _, written := c.verifier.(writtenTestVerification); written && build.newestAcceptedTarget() != nil &&
@@ -437,7 +437,7 @@ func (c *ControlPlane) currentCard(
 	if approval := record.card.Approval; approval != nil {
 		owner := Principal{ID: record.owner, CallerID: record.owner, Kind: CallerUser}
 		c.mu.RLock()
-		selected, err := c.testsChoice(owner, record.card.ChangeID, record.card.RequestRevision)
+		selected, err := c.testsChoice(owner, record.card.ChangeID)
 		c.mu.RUnlock()
 		if err != nil || selected.commit != approval.SuiteCommit {
 			_, span := c.tracer("github.com/goadesign/highbay/internal/controlplane").Start(ctx, "controlplane.check_approval")

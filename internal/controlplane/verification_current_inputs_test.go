@@ -279,7 +279,7 @@ func TestVerifyChangeReadsCurrentInputsBeforeAcceptance(t *testing.T) {
 				require.NoError(t, os.WriteFile(buildPath, []byte("{"), 0o600))
 			}
 			_, err := cp.VerifyChange(asCaller("alice@example.com", CallerUser), &genhighbay.VerifyChangePayload{
-				ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, CandidateCommit: strings.Repeat("a", 40),
+				ChangeID: card.ChangeID, CandidateCommit: strings.Repeat("a", 40),
 			})
 			require.Error(t, err)
 			assert.Equal(t, `start verification for "`+card.ChangeID+`": saved verification inputs could not be read`, err.Error())
