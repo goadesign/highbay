@@ -4,7 +4,7 @@ import React, { useLayoutEffect, useRef } from "react";
 import type { WorkspaceActionAvailability } from "../../workspace-route";
 import { Alert, Button, ModalDialog, WorkspaceWriteButton } from "../../ui";
 import {
-  currentSetAsideOrigin, focusLeftPage, setAsideOrigin, setAsideRowFocus, setAsideRowLeft, type SetAsideOrigin,
+  currentSetAsideOrigin, focusLeftPage, setAsideOrigin, setAsideRowFocus, type SetAsideOrigin,
 } from "./build-row-focus";
 
 // The confirmation retains the exact action and consequence shown when the
@@ -103,34 +103,25 @@ export function SetAsideDialog({ selection, outcome, rows, availability, home, o
     if (closeOnly && focusLeftPage()) document.getElementById("build-set-aside-close")?.focus();
   }, [closeOnly]);
   // origin is the request row whose action opened this confirmation, if any,
-  // with its list's requests in their current order while it still shows.
-  // Closing returns focus to that action; when a Set aside removed the
-  // request from its list, focus goes to the next request that still shows
-  // (setAsideRowFocus). held keeps the origin once the confirmation closed
-  // while the request still shows: when a press that settles later, or a
-  // later read, then removes the request and the focus with it, focus moves
-  // on the same way. A person who moved focus elsewhere or to another page
-  // keeps it there.
+  // with its list's requests in their current order while the dialog is open.
+  // Closing returns focus to that action when it is enabled; while that action
+  // is disabled (pending write) or replaced, setAsideRowFocus keeps focus on
+  // the request's own link. When the request left its list before close, focus
+  // follows it to another visible list or to the nearest surviving request.
+  // Later removals after close are handled by useRequestRowFocus for whichever
+  // request row actually holds focus then.
   const origin = useRef<SetAsideOrigin | undefined>(undefined);
-  const held = useRef<SetAsideOrigin | undefined>(undefined);
+  const fromPane = useRef(false);
   useLayoutEffect(() => {
     if (selection !== undefined) {
       origin.current = setAsideOrigin();
-      held.current = undefined;
-    } else {
-      held.current = origin.current !== undefined && !setAsideRowLeft(origin.current) ? origin.current : undefined;
+      fromPane.current = (document.activeElement?.closest("[data-detail-pane]") ?? null) !== null;
     }
   }, [selection]);
   useLayoutEffect(() => {
-    if (origin.current !== undefined) origin.current = currentSetAsideOrigin(origin.current);
-    const row = held.current;
-    if (row === undefined) return;
-    if (!setAsideRowLeft(row)) {
-      held.current = origin.current;
-      return;
+    if (selection !== undefined && origin.current !== undefined) {
+      origin.current = currentSetAsideOrigin(origin.current);
     }
-    held.current = undefined;
-    if (focusLeftPage() && window.location.href === row.address) setAsideRowFocus(row)?.focus({ preventScroll: true });
   });
   const confirm = () => {
     if (selection !== undefined) void selection.confirm({ title: selection.title });
@@ -140,7 +131,7 @@ export function SetAsideDialog({ selection, outcome, rows, availability, home, o
   // when focus lands on Close.
   return <ModalDialog id="build-set-aside" open={selection !== undefined}
     title={title} description={selection?.title} availability={closeOnly ? undefined : availability}
-    onClose={onClose} returnFocusTo={() => setAsideRowFocus(origin.current)}
+    onClose={onClose} returnFocusTo={() => setAsideRowFocus(origin.current, fromPane.current)}
     footer={closeOnly ? undefined : <div className="build-confirm-actions">
       {keep === undefined ? null : <Button variant="primary" onClick={onClose}>{keep}</Button>}
       <WorkspaceWriteButton variant="secondary" availability={availability} busy={pending} busyLabel="Setting aside…"

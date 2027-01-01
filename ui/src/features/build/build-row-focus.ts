@@ -1,11 +1,13 @@
-// Build row focus owns keyboard focus on Build's row tabs. The arrow, Home
-// and End keys move focus and the selection between rows. A later target of
-// the same Build mounts the rows again: a dependency update, or a change
-// added or set aside. The owner's focused row then gets focus back, and
-// closing the files pane after the update replaced its opener returns focus
-// to that service's row. The stage mounts one BuildView per numbered Build,
-// so nothing recorded here outlives its Build. A Set aside that removes the
-// request row it was opened from hands focus to the next request still shown.
+// Build row focus owns keyboard focus on Build's row tabs and request rows.
+// The arrow, Home and End keys move focus and the selection between stage
+// rows. A later target of the same Build mounts the rows again: a dependency
+// update, or a change added or set aside. The owner's focused stage tab or
+// request row then gets focus back, and closing the files pane after the
+// update replaced its opener returns focus to that service's row. The stage
+// mounts one BuildView per numbered Build, so stage-tab focus never outlives
+// its Build. Request-row focus follows a focused row if it moves to another
+// visible list on the same page, or hands focus to the next request still
+// shown when it leaves during the same visit.
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from "react";
 
 // BuildRowFocus is what each row tab reports, and the owner's row choice.
@@ -110,17 +112,77 @@ export function useBuildRowFocus({ loadingSlices, rowKeys, selectedKey, filesSer
   };
 }
 
+// useRequestRowFocus preserves a keyboard user's place when a workspace read
+// or target remount moves or removes the request row that currently holds
+// focus during the same visit. Moving focus outside request rows, blurring
+// deliberately to the page, or navigating away clears the claim so background
+// updates never steal focus. While the focused control stays mounted, row
+// order is checked directly on its own connected list element with zero
+// document-wide queries or allocations during unrelated renders.
+export function useRequestRowFocus() {
+  const focused = useRef<{ control: HTMLElement; list: HTMLElement; origin: SetAsideOrigin } | null>(null);
+  const capture = (control: HTMLElement | null) => {
+    const record = control === null ? undefined : requestRowRecord(control);
+    focused.current = control !== null && record !== undefined ? { control, ...record } : null;
+  };
+  useEffect(() => {
+    const onFocusIn = (event: FocusEvent) => {
+      capture(event.target instanceof HTMLElement ? event.target : null);
+    };
+    const onFocusOut = (event: FocusEvent) => {
+      const target = event.target;
+      // A control the page just unmounted stays recorded for its return; a
+      // connected control that no longer holds document.activeElement was
+      // blurred deliberately (leaving the browser window keeps activeElement).
+      queueMicrotask(() => {
+        if (target instanceof HTMLElement && target.isConnected &&
+          document.activeElement !== target && focused.current?.control === target) {
+          focused.current = null;
+        }
+      });
+    };
+    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("focusout", onFocusOut);
+    return () => {
+      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("focusout", onFocusOut);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    const entry = focused.current;
+    if (entry === null) return;
+    if (window.location.href !== entry.origin.address) {
+      focused.current = null;
+      return;
+    }
+    if (entry.control.isConnected) {
+      if (document.activeElement !== entry.control) {
+        capture(document.activeElement instanceof HTMLElement ? document.activeElement : null);
+      } else {
+        syncOriginOrder(entry);
+      }
+      return;
+    }
+    focused.current = null;
+    if (!focusLeftPage()) return;
+    const target = setAsideRowFocus(entry.origin);
+    if (target === null) return;
+    target.focus();
+    capture(target);
+  });
+}
+
 // focusLeftPage reports that no control holds keyboard focus, as after the
 // page removed the focused control.
 export function focusLeftPage(): boolean {
   return document.activeElement === null || document.activeElement === document.body;
 }
 
-// SetAsideOrigin is the request row whose action opened a Set aside
-// confirmation, by name, since a later target of the same Build mounts its
-// lists again: the list (its data-request-list), the request (its row's
-// data-request-row), the requests that list showed in order the last time it
-// showed this one, and the page address then.
+// SetAsideOrigin is the request row whose action or link holds focus, by name,
+// since a later target of the same Build mounts its lists again: the list (its
+// data-request-list), the request (its row's data-request-row), the requests
+// that list showed in order the last time it showed this one, and the page
+// address then.
 export interface SetAsideOrigin {
   list: string;
   request: string;
@@ -128,15 +190,12 @@ export interface SetAsideOrigin {
   address: string;
 }
 
-// setAsideOrigin records the request row of the focused action. It returns
-// undefined when focus is on no request row, as for a verdict's Set aside.
-export function setAsideOrigin(): SetAsideOrigin | undefined {
-  const row = document.activeElement?.closest<HTMLElement>("[data-request-row]") ?? null;
-  const list = row?.parentElement ?? null;
-  const name = list?.dataset.requestList;
-  const request = row?.dataset.requestRow;
-  if (row === null || list === null || name === undefined || request === undefined) return undefined;
-  return { list: name, request, requests: requestIDs(list), address: window.location.href };
+// setAsideOrigin records the request row of active (defaulting to the
+// document's active element), including a single-request card whose action
+// sits in the card header. It returns undefined when focus is on no request
+// row, as for a working copy review's Set aside.
+export function setAsideOrigin(active: Element | null = document.activeElement): SetAsideOrigin | undefined {
+  return requestRowRecord(active)?.origin;
 }
 
 // currentSetAsideOrigin updates origin's requests to its list's current
@@ -148,39 +207,44 @@ export function currentSetAsideOrigin(origin: SetAsideOrigin): SetAsideOrigin {
   return requests.includes(origin.request) ? { ...origin, requests } : origin;
 }
 
-// setAsideRowLeft reports whether the request a Set aside was opened from no
-// longer shows in its list, or the list itself is gone.
-export function setAsideRowLeft(origin: SetAsideOrigin): boolean {
+// setAsideRowFocus finds where focus goes when a request row's opener cannot
+// take focus back or a focused request row is unmounted. While the request
+// still shows in its list (for example, its Set aside action is disabled while
+// pending or its list remounted for a newer target), focus stays on that row's
+// own enabled request link. If the request moved to another visible list on
+// the same page (such as from In this build to Waiting requests), focus stays
+// on that request there. Once the request has left the page, focus moves to
+// the link of the first request after it in origin's order that still shows,
+// else of the nearest one before it (skipping requests that left with it),
+// else to a visible heading (setAsideFocusTarget).
+export function setAsideRowFocus(origin: SetAsideOrigin | undefined, preferPane = false): HTMLElement | null {
+  if (origin === undefined) return setAsideFocusTarget(preferPane);
   const list = requestList(origin.list);
-  return list === undefined || !requestIDs(list).includes(origin.request);
-}
-
-// setAsideRowFocus finds where focus goes once a Set aside removed the
-// request row it was opened from: the link of the first request after it in
-// origin's order that the list still shows, else of the nearest one before
-// it. Requests that left with it are skipped. When none of them shows, a
-// visible section or Build heading takes it (setAsideFocusTarget). While the
-// request stays, as after a refusal, only the visible heading is offered.
-export function setAsideRowFocus(origin: SetAsideOrigin | undefined): HTMLElement | null {
-  const list = origin === undefined ? undefined : requestList(origin.list);
   const rows = new Map((list === undefined ? [] : requestRows(list)).map((row) => [row.dataset.requestRow, row]));
-  if (origin === undefined || rows.has(origin.request)) return setAsideFocusTarget();
+  const sameRow = rows.get(origin.request);
+  if (sameRow !== undefined) return sameRow.querySelector<HTMLElement>("a[href]") ?? setAsideFocusTarget(preferPane);
+  const movedRow = findVisibleRequestRow(origin.request);
+  if (movedRow !== undefined) return movedRow.querySelector<HTMLElement>("a[href]") ?? setAsideFocusTarget(preferPane);
   const at = origin.requests.indexOf(origin.request);
   const next = origin.requests.slice(at + 1).find((id) => rows.has(id)) ??
     origin.requests.slice(0, Math.max(at, 0)).reverse().find((id) => rows.has(id));
   const row = next === undefined ? undefined : rows.get(next);
-  return row?.querySelector<HTMLElement>("a[href]") ?? setAsideFocusTarget();
+  return row?.querySelector<HTMLElement>("a[href]") ?? setAsideFocusTarget(preferPane);
 }
 
 // setAsideFocusTarget finds a visible heading when confirming Set aside, or
 // dismissing its last notice, removes the control that held focus. A full
-// file sheet can cover the Build heading.
-export function setAsideFocusTarget(): HTMLElement | null {
+// file sheet can cover the Build heading; when preferPane is true (the action
+// opened from inside a detail pane such as working copy review), the pane's
+// own heading is checked before the main stage headings.
+export function setAsideFocusTarget(preferPane = false): HTMLElement | null {
   const view = document.getElementById("highbay-workspace-view");
   if (view === null) return null;
+  const mainHeadings = Array.from(view.querySelectorAll<HTMLElement>("main h1[tabindex], main h2[tabindex]"));
+  const paneHeadings = Array.from(view.querySelectorAll<HTMLElement>("[data-detail-pane] .dp-head h2"));
   const targets = [
-    ...view.querySelectorAll<HTMLElement>("main h1[tabindex], main h2[tabindex]"),
-    ...view.querySelectorAll<HTMLElement>("[data-detail-pane] .dp-head h2"),
+    ...(preferPane ? paneHeadings : mainHeadings),
+    ...(preferPane ? mainHeadings : paneHeadings),
     view.querySelector<HTMLElement>(".workspace-where a[href]"),
   ];
   return targets.find((target) => {
@@ -193,11 +257,65 @@ export function setAsideFocusTarget(): HTMLElement | null {
   }) ?? null;
 }
 
+// requestRowRecord returns the connected request list element and SetAsideOrigin
+// for active, avoiding document-wide list lookups while the row stays mounted.
+function requestRowRecord(active: Element | null): { list: HTMLElement; origin: SetAsideOrigin } | undefined {
+  const row = originRow(active);
+  const list = row?.parentElement ?? null;
+  const name = list?.dataset.requestList;
+  const request = row?.dataset.requestRow;
+  if (row === null || list === null || name === undefined || request === undefined) return undefined;
+  return { list, origin: { list: name, request, requests: requestIDs(list), address: window.location.href } };
+}
+
+// syncOriginOrder keeps entry.origin.requests in sync with entry.list directly
+// on the already-held list element, allocating nothing during unrelated renders.
+function syncOriginOrder(entry: { list: HTMLElement; origin: SetAsideOrigin }) {
+  if (!entry.list.isConnected) return;
+  const children = entry.list.children;
+  const current = entry.origin.requests;
+  let same = true;
+  let count = 0;
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i];
+    if (!(child instanceof HTMLElement) || !child.hasAttribute("data-request-row")) continue;
+    if (same && (count >= current.length || current[count] !== child.dataset.requestRow)) same = false;
+    count++;
+  }
+  if (!same || count !== current.length) {
+    entry.origin = { ...entry.origin, requests: requestIDs(entry.list) };
+  }
+}
+
+// originRow finds the request row directly containing active, or the matching
+// single-request row owned by a card header marked with data-request-row-header.
+function originRow(active: Element | null): HTMLElement | null {
+  const direct = active?.closest<HTMLElement>("[data-request-row]") ?? null;
+  if (direct !== null) return direct;
+  const header = active?.closest<HTMLElement>("[data-request-row-header]");
+  const id = header?.dataset.requestRowHeader;
+  if (header === null || header === undefined || id === undefined || id === "") return null;
+  const rows = Array.from(header.parentElement?.querySelectorAll<HTMLElement>("[data-request-list] > [data-request-row]") ?? []);
+  return rows.find((row) => row.dataset.requestRow === id) ?? null;
+}
+
 // requestList finds the request list of that name on the page. Each view
 // names its request lists apart.
 function requestList(name: string): HTMLElement | undefined {
   return Array.from(document.querySelectorAll<HTMLElement>("[data-request-list]"))
     .find((list) => list.dataset.requestList === name);
+}
+
+// findVisibleRequestRow locates requestID in any visible request list on the
+// current page, so a request moved from In this build to Waiting requests
+// keeps the person's keyboard place.
+function findVisibleRequestRow(requestID: string): HTMLElement | undefined {
+  for (const list of document.querySelectorAll<HTMLElement>("[data-request-list]")) {
+    if (list.closest("[hidden], [inert]") !== null) continue;
+    const row = requestRows(list).find((item) => item.dataset.requestRow === requestID);
+    if (row !== undefined && row.closest("[hidden], [inert]") === null) return row;
+  }
+  return undefined;
 }
 
 // requestRows lists the request rows directly in one list, in order.

@@ -655,8 +655,9 @@ await until(() => page.text(waiting).includes('Waiting behind “' + input.older
 // Closing a pending Set aside stops waiting and cancels nothing. Its outcome
 // then shows once in the page's notice, naming the request as confirmed,
 // with a link to Work and with the view where the person left it, and
-// nothing is sent again. Focus stays on the request's Set aside while the
-// request stays; when the request leaves, the request in its place takes it.
+// nothing is sent again. While Set aside is disabled during the pending write,
+// focus stays on that request's own link while the request stays; when the
+// request leaves, the request in its place takes it.
 const notice = ".set-aside-notice";
 const requestLink = (title) => page.$$(waiting + " li a").find((link) => link.textContent.trim() === title);
 const closedWhilePending = async (reply, role, text, problem, focusAfter = (focused) => focused) => {
@@ -668,6 +669,9 @@ const closedWhilePending = async (reply, role, text, problem, focusAfter = (focu
   button(page, "Close", dialog).click();
   await until(() => !page.$(dialog), "Close did not dismiss the pending confirmation");
   const focused = page.win.document.activeElement;
+  expect(focused === requestLink(input.olderTitle),
+    "closing a pending Set aside did not focus the request's link while its action was disabled: focus on " +
+    focused?.tagName + " " + (focused?.getAttribute("aria-label") ?? focused?.textContent?.trim().slice(0, 60)));
   const view = page.win.location.search;
   if (reply !== undefined) await control(origin, "reply", {key: "POST " + route, ...reply});
   await control(origin, "release", {key: "POST " + route});

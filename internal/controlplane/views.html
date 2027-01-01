@@ -726,7 +726,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     --dock-width: var(--dock-side-width);
     --channel-column-w: 840px;
     --workspace-activity-h: 0px;
-    --set-aside-notice-cover: 0px;
+    --set-aside-notice-h: 0px;
+    --set-aside-notice-inset: var(--s6);
+    --set-aside-notice-stage-clear: calc(var(--set-aside-notice-h) + var(--s2));
     --answer-editor-clearance: 0px;
     --activity-panel-w: 384px;
     --select-opening-height: 380px;
@@ -4217,8 +4219,32 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     margin: 0;
     overflow-wrap: anywhere;
   }
+  @media (width < 1360px) {
+    :root {
+      --set-aside-notice-stage-clear: calc(var(--set-aside-notice-inset) + var(--set-aside-notice-h) + var(--s2));
+    }
+  }
+  @media (max-width: 680px) {
+    :root {
+      --set-aside-notice-inset: 12px;
+    }
+  }
   body:has(#highbay-workspace-view .workspace-toasts > .set-aside-notice) {
-    scroll-padding-block-end: max(calc(var(--workspace-activity-h) + var(--s6)), calc(var(--set-aside-notice-cover) + var(--s2)));
+    scroll-padding-block-end: max(calc(var(--workspace-activity-h) + var(--s6)), calc(var(--workspace-activity-h) + var(--set-aside-notice-inset) + var(--set-aside-notice-h) + var(--s2)));
+  }
+  #highbay-workspace-view:not(:has(> .ui-dock[data-state=open]:not([hidden]))):has(.workspace-toasts > .set-aside-notice) > main {
+    margin-block-end: max(calc(var(--workspace-activity-h) + var(--s6)), calc(var(--workspace-activity-h) + var(--set-aside-notice-inset) + var(--set-aside-notice-h) + var(--s2)));
+  }
+  @media (width < 1360px) {
+    #highbay-workspace-view:not(:has(> .ui-dock[data-state=open]:not([hidden]))):has(.workspace-toasts > .set-aside-notice) > main {
+      margin-block-end: var(--set-aside-notice-stage-clear);
+    }
+  }
+  #highbay-workspace-view:has(> .ui-dock[data-state=open]:not([hidden], [data-expanded=true])):has(.workspace-toasts > .set-aside-notice) > main {
+    scroll-padding-block-end: var(--set-aside-notice-stage-clear);
+  }
+  #highbay-workspace-view:has(> .ui-dock[data-state=open]:not([hidden], [data-expanded=true])):has(.workspace-toasts > .set-aside-notice) > main.workspace-main {
+    padding-block-end: max(var(--stage-end-space), var(--set-aside-notice-stage-clear));
   }
   .set-aside-notice-summary,
   .set-aside-notice-list,
@@ -8057,6 +8083,18 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .dp[data-reading-header] .dp-body > :first-child {
     padding-block-start: var(--s2);
   }
+  @media (width > 600px) {
+    #highbay-workspace-view:has(.workspace-toasts > .set-aside-notice) .dp[data-place=sheet] > .dp-body {
+      scroll-padding-block-end: max(var(--s2), var(--set-aside-notice-stage-clear));
+      padding-block-end: max(24px, var(--set-aside-notice-stage-clear));
+    }
+  }
+  @media (max-width: 600px) {
+    #highbay-workspace-view:has(.workspace-toasts > .set-aside-notice) .dp > .dp-body {
+      scroll-padding-block-end: max(var(--s2), calc(var(--workspace-activity-h) + var(--workspace-dock-h) + var(--set-aside-notice-stage-clear)));
+      padding-block-end: max(24px, calc(var(--workspace-activity-h) + var(--workspace-dock-h) + var(--set-aside-notice-stage-clear)));
+    }
+  }
 }
 
 @layer layouts {
@@ -10192,6 +10230,30 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     padding: 12px 16px;
     border-radius: 0;
   }
+  .workspace-rows :is(.workspace-link, .ui-link-button:where([data-variant=navigation])):focus-visible {
+    outline-offset: -3px;
+    border-radius: var(--r-sm);
+  }
+  .workspace-rows > li:first-child > :is(a.workspace-link, .ui-link-button:where([data-variant=navigation])):focus-visible {
+    border-start-start-radius: calc(var(--r-lg) - 1px);
+    border-start-end-radius: calc(var(--r-lg) - 1px);
+  }
+  .project-build-progress + .workspace-rows > li:first-child > :is(a.workspace-link, .ui-link-button:where([data-variant=navigation])):focus-visible {
+    border-start-start-radius: var(--r-sm);
+    border-start-end-radius: var(--r-sm);
+  }
+  .workspace-rows > li:last-child > :is(a.workspace-link, .ui-link-button:where([data-variant=navigation])):focus-visible {
+    border-end-start-radius: calc(var(--r-lg) - 1px);
+    border-end-end-radius: calc(var(--r-lg) - 1px);
+  }
+  .workspace-rows > li:has(> button:not([data-variant=navigation])) > :is(a.workspace-link, .ui-link-button:where([data-variant=navigation])):focus-visible {
+    border-start-end-radius: var(--r-sm);
+    border-end-end-radius: var(--r-sm);
+  }
+  .workspace-rows > li:has(> .project-build-agreement-note) > :is(a.workspace-link, .ui-link-button:where([data-variant=navigation])):focus-visible {
+    border-end-start-radius: var(--r-sm);
+    border-end-end-radius: var(--r-sm);
+  }
   .workspace-rows :is(.workspace-link, .ui-link-button:where([data-variant=navigation])):has(> [data-icon=chevron]) {
     flex-wrap: nowrap;
     gap: 4px;
@@ -10252,12 +10314,18 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    padding-inline-end: 6px;
+  }
+  .project-build-agreement:has(> button:not([data-variant=navigation])) {
+    column-gap: var(--s2);
+    padding-inline-end: var(--s2);
+  }
+  .project-build-agreement > .ui-link-button[data-variant=text] {
+    padding-inline: var(--s2);
   }
   .project-build-agreement-note {
     grid-column: 1 / -1;
     margin: 0;
-    padding: 0 10px 12px 16px;
+    padding: 0 16px 12px;
     color: var(--muted);
     font-size: 13px;
     overflow-wrap: anywhere;
@@ -129014,8 +129082,9 @@ milestone.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime58.js
 
 var import_jsx_runtime59 = __toESM(require_jsx_runtime(), 1);
 function BuildScopeCard({ requests, onNavigate, headerAction, children }) {
+let soloRowID = requests.length === 1 && headerAction !== null && headerAction !== void 0 ? requests[0].id : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("section", { className: "build-agreement-card", "aria-label": "In this build", children: [
-/* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("div", { className: "build-agreement-head", children: [
+/* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("div", { className: "build-agreement-head", "data-request-row-header": soloRowID, children: [
 /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("h2", { children: "In this build" }),
 headerAction
 ] }),
@@ -139665,33 +139734,65 @@ event.key === "ArrowDown" ? next = (index2 + 1) % rowKeys.length : event.key ===
 select
 };
 }
+function useRequestRowFocus() {
+let focused = (0, import_react60.useRef)(null), capture = (control) => {
+let record2 = control === null ? void 0 : requestRowRecord(control);
+focused.current = control !== null && record2 !== void 0 ? { control, ...record2 } : null;
+};
+(0, import_react60.useEffect)(() => {
+let onFocusIn = (event) => {
+capture(event.target instanceof HTMLElement ? event.target : null);
+}, onFocusOut = (event) => {
+let target = event.target;
+queueMicrotask(() => {
+target instanceof HTMLElement && target.isConnected && document.activeElement !== target && focused.current?.control === target && (focused.current = null);
+});
+};
+return document.addEventListener("focusin", onFocusIn), document.addEventListener("focusout", onFocusOut), () => {
+document.removeEventListener("focusin", onFocusIn), document.removeEventListener("focusout", onFocusOut);
+};
+}, []), (0, import_react60.useLayoutEffect)(() => {
+let entry = focused.current;
+if (entry === null) return;
+if (window.location.href !== entry.origin.address) {
+focused.current = null;
+return;
+}
+if (entry.control.isConnected) {
+document.activeElement !== entry.control ? capture(document.activeElement instanceof HTMLElement ? document.activeElement : null) : syncOriginOrder(entry);
+return;
+}
+if (focused.current = null, !focusLeftPage()) return;
+let target = setAsideRowFocus(entry.origin);
+target !== null && (target.focus(), capture(target));
+});
+}
 function focusLeftPage() {
 return document.activeElement === null || document.activeElement === document.body;
 }
-function setAsideOrigin() {
-let row = document.activeElement?.closest("[data-request-row]") ?? null, list2 = row?.parentElement ?? null, name = list2?.dataset.requestList, request = row?.dataset.requestRow;
-if (!(row === null || list2 === null || name === void 0 || request === void 0))
-return { list: name, request, requests: requestIDs(list2), address: window.location.href };
+function setAsideOrigin(active = document.activeElement) {
+return requestRowRecord(active)?.origin;
 }
 function currentSetAsideOrigin(origin) {
 let list2 = requestList(origin.list), requests = list2 === void 0 ? [] : requestIDs(list2);
 return requests.includes(origin.request) ? { ...origin, requests } : origin;
 }
-function setAsideRowLeft(origin) {
-let list2 = requestList(origin.list);
-return list2 === void 0 || !requestIDs(list2).includes(origin.request);
-}
-function setAsideRowFocus(origin) {
-let list2 = origin === void 0 ? void 0 : requestList(origin.list), rows = new Map((list2 === void 0 ? [] : requestRows(list2)).map((row2) => [row2.dataset.requestRow, row2]));
-if (origin === void 0 || rows.has(origin.request)) return setAsideFocusTarget();
+function setAsideRowFocus(origin, preferPane = !1) {
+if (origin === void 0) return setAsideFocusTarget(preferPane);
+let list2 = requestList(origin.list), rows = new Map((list2 === void 0 ? [] : requestRows(list2)).map((row2) => [row2.dataset.requestRow, row2])), sameRow = rows.get(origin.request);
+if (sameRow !== void 0) return sameRow.querySelector("a[href]") ?? setAsideFocusTarget(preferPane);
+let movedRow = findVisibleRequestRow(origin.request);
+if (movedRow !== void 0) return movedRow.querySelector("a[href]") ?? setAsideFocusTarget(preferPane);
 let at4 = origin.requests.indexOf(origin.request), next = origin.requests.slice(at4 + 1).find((id) => rows.has(id)) ?? origin.requests.slice(0, Math.max(at4, 0)).reverse().find((id) => rows.has(id));
-return (next === void 0 ? void 0 : rows.get(next))?.querySelector("a[href]") ?? setAsideFocusTarget();
+return (next === void 0 ? void 0 : rows.get(next))?.querySelector("a[href]") ?? setAsideFocusTarget(preferPane);
 }
-function setAsideFocusTarget() {
+function setAsideFocusTarget(preferPane = !1) {
 let view = document.getElementById("highbay-workspace-view");
-return view === null ? null : [
-...view.querySelectorAll("main h1[tabindex], main h2[tabindex]"),
-...view.querySelectorAll("[data-detail-pane] .dp-head h2"),
+if (view === null) return null;
+let mainHeadings = Array.from(view.querySelectorAll("main h1[tabindex], main h2[tabindex]")), paneHeadings = Array.from(view.querySelectorAll("[data-detail-pane] .dp-head h2"));
+return [
+...preferPane ? paneHeadings : mainHeadings,
+...preferPane ? mainHeadings : paneHeadings,
 view.querySelector(".workspace-where a[href]")
 ].find((target) => {
 if (target === null || target.closest("[hidden], [inert]") !== null) return !1;
@@ -139702,8 +139803,35 @@ bounds.top + bounds.height / 2
 ) ?? null);
 }) ?? null;
 }
+function requestRowRecord(active) {
+let row = originRow(active), list2 = row?.parentElement ?? null, name = list2?.dataset.requestList, request = row?.dataset.requestRow;
+if (!(row === null || list2 === null || name === void 0 || request === void 0))
+return { list: list2, origin: { list: name, request, requests: requestIDs(list2), address: window.location.href } };
+}
+function syncOriginOrder(entry) {
+if (!entry.list.isConnected) return;
+let children = entry.list.children, current = entry.origin.requests, same = !0, count3 = 0;
+for (let i2 = 0; i2 < children.length; i2++) {
+let child = children[i2];
+!(child instanceof HTMLElement) || !child.hasAttribute("data-request-row") || (same && (count3 >= current.length || current[count3] !== child.dataset.requestRow) && (same = !1), count3++);
+}
+(!same || count3 !== current.length) && (entry.origin = { ...entry.origin, requests: requestIDs(entry.list) });
+}
+function originRow(active) {
+let direct = active?.closest("[data-request-row]") ?? null;
+if (direct !== null) return direct;
+let header = active?.closest("[data-request-row-header]"), id = header?.dataset.requestRowHeader;
+return header == null || id === void 0 || id === "" ? null : Array.from(header.parentElement?.querySelectorAll("[data-request-list] > [data-request-row]") ?? []).find((row) => row.dataset.requestRow === id) ?? null;
+}
 function requestList(name) {
 return Array.from(document.querySelectorAll("[data-request-list]")).find((list2) => list2.dataset.requestList === name);
+}
+function findVisibleRequestRow(requestID) {
+for (let list2 of document.querySelectorAll("[data-request-list]")) {
+if (list2.closest("[hidden], [inert]") !== null) continue;
+let row = requestRows(list2).find((item) => item.dataset.requestRow === requestID);
+if (row !== void 0 && row.closest("[hidden], [inert]") === null) return row;
+}
 }
 function requestRows(list2) {
 return Array.from(list2.children).filter((child) => child instanceof HTMLElement && child.hasAttribute("data-request-row"));
@@ -140402,19 +140530,11 @@ let pending = outcome?.kind === "pending", problem = outcome?.kind === "refused"
 (0, import_react62.useLayoutEffect)(() => {
 closeOnly && focusLeftPage() && document.getElementById("build-set-aside-close")?.focus();
 }, [closeOnly]);
-let origin = (0, import_react62.useRef)(void 0), held = (0, import_react62.useRef)(void 0);
+let origin = (0, import_react62.useRef)(void 0), fromPane = (0, import_react62.useRef)(!1);
 (0, import_react62.useLayoutEffect)(() => {
-selection !== void 0 ? (origin.current = setAsideOrigin(), held.current = void 0) : held.current = origin.current !== void 0 && !setAsideRowLeft(origin.current) ? origin.current : void 0;
+selection !== void 0 && (origin.current = setAsideOrigin(), fromPane.current = (document.activeElement?.closest("[data-detail-pane]") ?? null) !== null);
 }, [selection]), (0, import_react62.useLayoutEffect)(() => {
-origin.current !== void 0 && (origin.current = currentSetAsideOrigin(origin.current));
-let row = held.current;
-if (row !== void 0) {
-if (!setAsideRowLeft(row)) {
-held.current = origin.current;
-return;
-}
-held.current = void 0, focusLeftPage() && window.location.href === row.address && setAsideRowFocus(row)?.focus({ preventScroll: !0 });
-}
+selection !== void 0 && origin.current !== void 0 && (origin.current = currentSetAsideOrigin(origin.current));
 });
 let confirm2 = () => {
 selection !== void 0 && selection.confirm({ title: selection.title });
@@ -140428,7 +140548,7 @@ title,
 description: selection?.title,
 availability: closeOnly ? void 0 : availability,
 onClose,
-returnFocusTo: () => setAsideRowFocus(origin.current),
+returnFocusTo: () => setAsideRowFocus(origin.current, fromPane.current),
 footer: closeOnly ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime86.jsxs)("div", { className: "build-confirm-actions", children: [
 keep === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime86.jsx)(Button, { variant: "primary", onClick: onClose, children: keep }),
 /* @__PURE__ */ (0, import_jsx_runtime86.jsx)(
@@ -140477,18 +140597,25 @@ let shown2 = notices.length > 0;
 if ((0, import_react63.useLayoutEffect)(() => {
 let toasts = card.current?.parentElement;
 if (!shown2 || toasts === null || toasts === void 0) return;
-let root = document.documentElement, keepFocusClear = () => {
-let cover = toasts.getBoundingClientRect();
-root.style.setProperty("--set-aside-notice-cover", "".concat(Math.ceil(window.innerHeight - cover.top), "px"));
-let active = document.activeElement;
+let root = document.documentElement, uncover = (active, cover) => {
 if (!(active instanceof HTMLElement) || active === document.body || toasts.contains(active)) return;
-let rect = active.getBoundingClientRect();
-rect.bottom > cover.top && rect.top < cover.bottom && rect.right > cover.left && rect.left < cover.right && active.scrollIntoView({ block: "nearest" });
+let row = active.closest("[data-request-row]"), target = row !== null && rowFitsAboveNotice(row, cover) ? row : active, rect = target.getBoundingClientRect();
+rect.bottom > cover.top && rect.top < cover.bottom && rect.right > cover.left && rect.left < cover.right && target.scrollIntoView({ block: "nearest" });
+}, keepFocusClear = () => {
+let cover = toasts.getBoundingClientRect();
+root.style.setProperty("--set-aside-notice-h", "".concat(Math.max(0, Math.ceil(cover.height)), "px")), uncover(document.activeElement, cover);
+}, onFocusIn = (event) => {
+let target = event.target;
+target instanceof HTMLElement && target.matches(":focus-visible") && uncover(target, toasts.getBoundingClientRect());
+}, disposed = !1, resizeQueued = !1, onResize = () => {
+resizeQueued || (resizeQueued = !0, queueMicrotask(() => {
+resizeQueued = !1, disposed || keepFocusClear();
+}));
 };
 keepFocusClear();
 let observer = new ResizeObserver(keepFocusClear);
-return observer.observe(toasts), window.addEventListener("resize", keepFocusClear), () => {
-observer.disconnect(), window.removeEventListener("resize", keepFocusClear), root.style.removeProperty("--set-aside-notice-cover");
+return observer.observe(toasts), document.addEventListener("focusin", onFocusIn), window.addEventListener("resize", onResize), () => {
+disposed = !0, observer.disconnect(), document.removeEventListener("focusin", onFocusIn), window.removeEventListener("resize", onResize), root.style.removeProperty("--set-aside-notice-h");
 };
 }, [shown2]), (0, import_react63.useLayoutEffect)(() => {
 let target = focusAfter.current;
@@ -140581,6 +140708,19 @@ return "".concat(request, " was set aside").concat(back ? "" : " from ".concat(s
 if (notice.kind === "refused") return "Couldn\u2019t set ".concat(request, " aside from ").concat(sourceNames[notice.from], ". ").concat(notice.message);
 let check2 = " Before trying again, check".concat(onHome ? "" : " in ".concat(home), " whether it is ").concat(placeNames[notice.from]) + " or under Set aside.";
 return "Highbay couldn\u2019t confirm whether ".concat(request, " was set aside.").concat(notice.place === "unread" ? place + check2 : place || check2);
+}
+function rowFitsAboveNotice(row, cover) {
+let scroller = verticalScroller(row), style = window.getComputedStyle(scroller), isBody = scroller === document.body || scroller === document.documentElement, top = (isBody ? 0 : scroller.getBoundingClientRect().top) + (parseFloat(style.scrollPaddingTop) || 0), bottomPadding = parseFloat(style.scrollPaddingBottom) || 0, bottom = Math.min(cover.top, (isBody ? window.innerHeight : scroller.getBoundingClientRect().bottom) - bottomPadding);
+return row.getBoundingClientRect().height <= bottom - top;
+}
+function verticalScroller(element) {
+let node2 = element.parentElement;
+for (; node2 !== null && node2 !== document.body && node2 !== document.documentElement; ) {
+let overflowY = window.getComputedStyle(node2).overflowY;
+if (overflowY === "auto" || overflowY === "scroll") return node2;
+node2 = node2.parentElement;
+}
+return document.body;
 }
 
 var import_react66 = __toESM(require_react(), 1);
@@ -145810,7 +145950,9 @@ companion,
 onNavigate,
 onRender
 }) {
-let disabled = actionAvailability !== "available", { team } = workspace, diff = adoption.state.diff, diffProblem = diff.subjectID === null ? void 0 : adoption.candidateDiffProblem(diff.kind, diff.subjectID);
+let disabled = actionAvailability !== "available";
+useRequestRowFocus();
+let { team } = workspace, diff = adoption.state.diff, diffProblem = diff.subjectID === null ? void 0 : adoption.candidateDiffProblem(diff.kind, diff.subjectID);
 function openVerificationLine(destination) {
 let check2 = destination.checkLink, visible = (element) => element.isConnected && element.closest("[hidden], [inert]") === null && element.getClientRects().length > 0, line = check2?.kind === "check" && check2.project === team.team && destination.id === workspace.open_build?.change_id ? Array.from(document.querySelectorAll("[data-verification-check]")).find((element) => element.dataset.verificationRun === destination.runID && element.dataset.verificationScenario === check2.location.scenario_id && element.dataset.verificationCheck === String(check2.location.check_index) && visible(element)) : void 0, priorFocus = document.activeElement;
 if (agents.state.open && window.matchMedia(phoneQuery).matches && agents.collapse(), line === void 0) {
@@ -154430,9 +154572,9 @@ missingTests.label,
 /* @__PURE__ */ (0, import_jsx_runtime138.jsx)("li", { children: "This failed result stays on record for comparison." })
 ] }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime138.jsxs)("div", { className: "verification-agreements", "data-separated": repairing || void 0, children: [
-/* @__PURE__ */ (0, import_jsx_runtime138.jsx)("ul", { children: agreements.map((agreement) => {
+/* @__PURE__ */ (0, import_jsx_runtime138.jsx)("ul", { "data-request-list": "Verification requests", children: agreements.map((agreement) => {
 let key = changeRevisionKey(agreement), label = agreementLabels.get(key) ?? agreement.summary;
-return /* @__PURE__ */ (0, import_jsx_runtime138.jsxs)("li", { children: [
+return /* @__PURE__ */ (0, import_jsx_runtime138.jsxs)("li", { "data-request-row": key, children: [
 /* @__PURE__ */ (0, import_jsx_runtime138.jsx)(WorkspaceLink, { variant: "accent", proposalLink: !0, address: agreementAddress(agreement), onNavigate, children: label }),
 onSetAside === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime138.jsx)(
 Button,

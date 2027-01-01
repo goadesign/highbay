@@ -10829,8 +10829,8 @@ test("Set aside notices share one card that lists them on request and keeps focu
     await render([settled("Refunds")]);
     assert.deepEqual(shown(), ["status", false, null, ["“Refunds” was set aside from the build. The build stayed open without it."],
       ["Open Work", "Dismiss"]], "one notice keeps its single card");
-    const cover = () => doc.documentElement.style.getPropertyValue("--set-aside-notice-cover");
-    assert.match(cover(), /^\d+px$/, "the card measures the band it covers");
+    const noticeHeight = () => doc.documentElement.style.getPropertyValue("--set-aside-notice-h");
+    assert.match(noticeHeight(), /^\d+px$/, "the card publishes its own height for CSS scrollports");
 
     // A second notice arriving while focus is in the card leaves the focused
     // notice in place, so its Dismiss still removes that notice.
@@ -10874,9 +10874,47 @@ test("Set aside notices share one card that lists them on request and keeps focu
     const last = [focusedNotice(), card().getAttribute("role"), controls()];
     await React.act(() => button("Cap", "Dismiss").click());
     await render([]);
-    assert.deepEqual([dismissed, next, last, card(), cover()], [["Audit", "Ledger", "Cap"], "Ledger",
+    assert.deepEqual([dismissed, next, last, card(), noticeHeight()], [["Audit", "Ledger", "Cap"], "Ledger",
       ["Cap", "alert", ["Open Work", "Dismiss"]], null, ""],
     "each Dismiss acted on its own notice and focus followed, and the last one released the band");
+
+    // When a focused request row fits above the floating notices, uncover the
+    // whole row (including its explanation); keep zero scroll when the whole
+    // row already fits; on a very long row, uncover only the focused control.
+    const toasts = doc.getElementById("root");
+    const rect = (top, bottom, left = 16, right = 374) => ({
+      top, bottom, left, right, width: right - left, height: bottom - top,
+    });
+    toasts.getBoundingClientRect = () => rect(646, 772, 12, 378);
+    doc.body.style.scrollPaddingTop = "78px";
+    doc.body.style.scrollPaddingBottom = "206px";
+    const rowList = doc.createElement("ul");
+    rowList.setAttribute("data-request-list", "Waiting requests");
+    rowList.innerHTML = `<li data-request-row="c"><a href="#c">Gamma request C</a><p class="project-build-agreement-note">Explanation</p></li>`;
+    doc.body.append(rowList);
+    const row = rowList.querySelector("[data-request-row]");
+    const link = row.querySelector("a");
+    const scrolled = [];
+    row.scrollIntoView = () => scrolled.push("row");
+    link.scrollIntoView = () => scrolled.push("link");
+    await render([settled("Refunds")]);
+    const refocus = async (rowBounds, linkBounds) => {
+      row.getBoundingClientRect = () => rowBounds;
+      link.getBoundingClientRect = () => linkBounds;
+      scrolled.length = 0;
+      await React.act(() => doc.getElementById("outside").focus());
+      await React.act(() => link.focus());
+      return [...scrolled];
+    };
+    assert.deepEqual([
+      await refocus(rect(579, 697), rect(579, 627)),
+      await refocus(rect(400, 518), rect(400, 448)),
+      await refocus(rect(100, 720), rect(100, 148)),
+      await refocus(rect(660, 1280), rect(660, 708)),
+    ], [["row"], [], [], ["link"]],
+    "notices uncover a fitting request row's explanation, avoid jumping rows that fit, and prioritize the focused control on very long rows");
+    await render([]);
+    rowList.remove();
   } finally {
     await React.act(() => root.unmount());
     Object.assign(globalThis, previous);
@@ -10884,59 +10922,187 @@ test("Set aside notices share one card that lists them on request and keeps focu
   }
 });
 
-test("a Set aside that removes its request's row hands focus to the next request still shown, found by request", () => {
-  const { JSDOM } = createRequire(path.join(dirname, "package.json"))("jsdom");
-  const { window } = new JSDOM("<!doctype html><body></body>", { url: "http://localhost/views?view=build" });
-  const runtime = { window, document: window.document, HTMLElement: window.HTMLElement };
-  const { currentSetAsideOrigin, setAsideFocusTarget, setAsideOrigin, setAsideRowFocus, setAsideRowLeft } =
-    bundleChannelModule("src/features/build/build-row-focus.ts", new Map(), runtime);
-  // list shows one request list with these requests, in order.
-  const list = (ids) => {
-    window.document.body.innerHTML = `<ul data-request-list="build">${ids.map((id) =>
-      `<li data-request-row="${id}"><a href="#${id}">${id}</a><button>Set aside</button></li>`).join("")}</ul>`;
-  };
-  // target is the link focus goes to; jsdom lays out no heading to fall back on.
-  const target = (origin) => setAsideRowFocus(origin)?.getAttribute("href") ?? null;
-  list(["a", "b", "c", "d"]);
-  window.document.querySelector('[data-request-row="b"] button').focus();
-  const origin = setAsideOrigin();
-  const cases = [];
-  for (const [name, shown] of [
-    ["the request stays", ["a", "b", "c", "d"]],
-    ["the next request", ["a", "c", "d"]],
-    ["requests that left with it are skipped", ["a", "d"]],
-    ["the nearest earlier request when none after it remains", ["a"]],
-    ["no request remains", []],
-  ]) {
-    list(shown);
-    cases.push([name, setAsideRowLeft(origin), target(origin)]);
+test("a Set aside that removes its request's row hands focus to the next request still shown, found by request", async () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const { JSDOM } = uiRequire("jsdom");
+  const React = uiRequire("react");
+  const { createRoot } = uiRequire("react-dom/client");
+  const { window } = new JSDOM("<!doctype html><body><div id=\"root\"></div></body>", { url: "http://localhost/views?view=build" });
+  const runtime = { window, document: window.document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true, queueMicrotask };
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  try {
+    const { currentSetAsideOrigin, setAsideFocusTarget, setAsideOrigin, setAsideRowFocus, useRequestRowFocus, SetAsideDialog } =
+      bundleChannelModule({
+        contents: `
+          export { currentSetAsideOrigin, setAsideFocusTarget, setAsideOrigin, setAsideRowFocus, useRequestRowFocus } from "./src/features/build/build-row-focus.ts";
+          export { SetAsideDialog } from "./src/features/build/set-aside-dialog.tsx";
+        `,
+        loader: "ts",
+      }, new Map(), runtime);
+    // list shows one request list with these requests, in order.
+    const list = (ids, extra = "") => {
+      window.document.body.innerHTML = `${extra}<ul data-request-list="build">${ids.map((id) =>
+        `<li data-request-row="${id}"><a href="#${id}">${id}</a><button>Set aside</button></li>`).join("")}</ul>`;
+    };
+    // target is the link focus goes to; jsdom lays out no heading to fall back on.
+    const target = (origin) => setAsideRowFocus(origin)?.getAttribute("href") ?? null;
+    list(["a", "b", "c", "d"]);
+    window.document.querySelector('[data-request-row="b"] button').focus();
+    const origin = setAsideOrigin();
+    const cases = [];
+    for (const [name, shown, extra] of [
+      ["the request stays", ["a", "b", "c", "d"], ""],
+      ["the request moved to another visible list", ["a"],
+        `<ul data-request-list="waiting"><li data-request-row="b"><a href="#moved-b">b</a></li></ul>`],
+      ["the next request", ["a", "c", "d"], ""],
+      ["requests that left with it are skipped", ["a", "d"], ""],
+      ["the nearest earlier request when none after it remains", ["a"], ""],
+      ["no request remains", [], ""],
+    ]) {
+      list(shown, extra);
+      cases.push([name, target(origin)]);
+    }
+    // A later read that orders the list anew while the request still shows
+    // decides what comes after it.
+    list(["d", "b", "a"]);
+    const reordered = currentSetAsideOrigin(origin);
+    list(["d", "a"]);
+    const kept = currentSetAsideOrigin(reordered);
+    cases.push(["a new order read while the request still shows", structuredClone(kept.requests), target(kept)]);
+    assert.deepEqual(cases, [
+      ["the request stays", "#b"],
+      ["the request moved to another visible list", "#moved-b"],
+      ["the next request", "#c"],
+      ["requests that left with it are skipped", "#d"],
+      ["the nearest earlier request when none after it remains", "#a"],
+      ["no request remains", null],
+      ["a new order read while the request still shows", ["d", "b", "a"], "#a"],
+    ]);
+    // A single-request card whose Set aside sits in the card header still maps
+    // to its request row so closing while pending focuses that row's link.
+    window.document.body.innerHTML = `<section class="build-agreement-card">` +
+      `<div class="build-agreement-head" data-request-row-header="solo"><h2>In this build</h2><button>Actions</button></div>` +
+      `<ul data-request-list="In this build"><li data-request-row="solo"><a href="#solo">Solo</a></li></ul></section>`;
+    window.document.querySelector(".build-agreement-head button").focus();
+    const soloOrigin = setAsideOrigin();
+    assert.deepEqual(structuredClone(soloOrigin), {
+      list: "In this build", request: "solo", requests: ["solo"], address: "http://localhost/views?view=build",
+    }, "single-request header action records its request row");
+    assert.equal(target(soloOrigin), "#solo", "single-request header action returns focus to its row link while disabled");
+    // When main has no focusable heading (e.g. ending a build and landing on
+    // Work), fallback focus lands on the workspace home link inside .workspace-top.
+    window.document.body.innerHTML = `<div id="highbay-workspace-view">` +
+      `<div class="workspace-top"><header class="workspace-bar"><nav class="workspace-where"><a href="/views">Refunds</a></nav></header></div>` +
+      `<main><h1 tabindex="-1">Build</h1></main>` +
+      `<aside data-detail-pane=""><header class="dp-head"><h2 tabindex="-1">Review working copy</h2></header></aside></div>`;
+    const mainH1 = window.document.querySelector("#highbay-workspace-view main h1");
+    const paneH2 = window.document.querySelector("#highbay-workspace-view [data-detail-pane] .dp-head h2");
+    const homeLink = window.document.querySelector("#highbay-workspace-view .workspace-where a");
+    for (const el of [mainH1, paneH2, homeLink]) {
+      el.getBoundingClientRect = () => ({ left: 12, top: 8, width: 80, height: 32, right: 92, bottom: 40 });
+    }
+    window.document.elementFromPoint = () => mainH1;
+    assert.equal(setAsideFocusTarget(false), mainH1, "stage-opened fallback prefers main heading first");
+    window.document.elementFromPoint = () => paneH2;
+    assert.equal(setAsideFocusTarget(true), paneH2, "detail-pane-opened fallback prefers the pane heading first");
+    window.document.body.innerHTML = `<div id="highbay-workspace-view">` +
+      `<div class="workspace-top"><header class="workspace-bar"><nav class="workspace-where"><a href="/views">Refunds</a></nav></header></div>` +
+      `<main><h1>Work</h1></main></div>`;
+    const onlyHomeLink = window.document.querySelector("#highbay-workspace-view .workspace-where a");
+    onlyHomeLink.getBoundingClientRect = () => ({ left: 12, top: 8, width: 80, height: 32, right: 92, bottom: 40 });
+    window.document.elementFromPoint = () => onlyHomeLink;
+    assert.equal(setAsideFocusTarget(), onlyHomeLink,
+      "setAsideFocusTarget locates the workspace home link inside #highbay-workspace-view");
+
+    // useRequestRowFocus preserves focus for whichever request row actually
+    // holds focus during the same visit, without stealing focus after a cancel
+    // + deliberate blur, focus move outside request rows, or navigation.
+    window.document.body.innerHTML = `<div id="root"></div>`;
+    const root = createRoot(window.document.getElementById("root"));
+    const selB = {
+      kind: "included", id: "b", title: "Beta B", targetID: "t1", endsBuild: false, hasDependentChanges: true,
+      confirm: async () => {},
+    };
+    function Harness({ targetKey, included, waiting = [], selection }) {
+      useRequestRowFocus();
+      return React.createElement("div", null,
+        React.createElement("button", { type: "button", id: "outside-btn" }, "Pause"),
+        React.createElement("div", { key: targetKey },
+          waiting.length === 0 ? null : React.createElement("ul", { "data-request-list": "Waiting requests" },
+            waiting.map((id) => React.createElement("li", { key: id, "data-request-row": id },
+              React.createElement("a", { href: `#waiting-${id}` }, `Waiting ${id}`))),
+          ),
+          React.createElement("ul", { "data-request-list": "In this build" },
+            included.map((id) => React.createElement("li", { key: id, "data-request-row": id },
+              React.createElement("a", { href: `#build-${id}` }, `Build ${id}`),
+              React.createElement("button", { type: "button", id: `btn-${id}` }, `Set aside ${id}`))),
+          ),
+        ),
+        React.createElement(SetAsideDialog, { selection, outcome: undefined, rows: [{ setAside: selB }], availability: "available", home: "Work", onClose() {} }),
+      );
+    }
+    const render = (props) => React.act(() => root.render(React.createElement(Harness, props)));
+    try {
+      // 1. Build A/B/C: user moves focus to C; B succeeds leaving [A] and moving C to Waiting requests -> focus stays on C!
+      await render({ targetKey: "t1", included: ["a", "b", "c"] });
+      await React.act(() => window.document.querySelector('[data-request-row="c"] a').focus());
+      await render({ targetKey: "t2", included: ["a"], waiting: ["c"] });
+      assert.equal(window.document.activeElement?.getAttribute("href"), "#waiting-c",
+        "moving C from In this build to Waiting requests keeps focus on C");
+
+      // 2. Build A/X/B: user moves focus to A; unrelated re-render performs
+      // zero document-wide queries; target remount keeps focus on A (not X)!
+      await render({ targetKey: "t3", included: ["a", "x", "b"] });
+      await React.act(() => window.document.querySelector('[data-request-row="a"] a').focus());
+      const origQsa = window.document.querySelectorAll.bind(window.document);
+      let qsaCalls = 0;
+      window.document.querySelectorAll = (...args) => { qsaCalls++; return origQsa(...args); };
+      try {
+        await render({ targetKey: "t3", included: ["a", "x", "b"] });
+      } finally {
+        window.document.querySelectorAll = origQsa;
+      }
+      assert.equal(qsaCalls, 0, "unrelated renders with a focused request row must not query the whole document");
+      await render({ targetKey: "t4", included: ["a", "x"] });
+      assert.equal(window.document.activeElement?.getAttribute("href"), "#build-a",
+        "remounting In this build keeps focus on surviving row A instead of B's neighbor X");
+
+      // 3. Build A/B/C where C leaves the page completely -> falls back from C to nearest surviving A.
+      await render({ targetKey: "t5", included: ["a", "b", "c"] });
+      await React.act(() => window.document.querySelector('[data-request-row="c"] a').focus());
+      await render({ targetKey: "t6", included: ["a"] });
+      assert.equal(window.document.activeElement?.getAttribute("href"), "#build-a",
+        "when focused C leaves the page completely, focus falls back to nearest surviving A");
+
+      // 4. Cancel dialog without pressing + deliberate blur to body -> another tab removing B never steals focus.
+      await render({ targetKey: "t7", included: ["a", "b"] });
+      await React.act(() => window.document.getElementById("btn-b").focus());
+      await render({ targetKey: "t7", included: ["a", "b"], selection: selB });
+      await render({ targetKey: "t7", included: ["a", "b"], selection: undefined });
+      await React.act(async () => {
+        window.document.activeElement?.blur();
+        await Promise.resolve();
+      });
+      assert.equal(window.document.activeElement, window.document.body);
+      await render({ targetKey: "t8", included: ["a"] });
+      assert.equal(window.document.activeElement, window.document.body,
+        "cancel without pressing plus deliberate blur must never steal focus when B is removed externally");
+
+      // 5. Navigating away from the visit drops the claim even if B unmounts.
+      await render({ targetKey: "t9", included: ["a", "b"] });
+      await React.act(() => window.document.querySelector('[data-request-row="b"] a').focus());
+      window.history.pushState({}, "", "/views");
+      await render({ targetKey: "t10", included: ["a"] });
+      assert.equal(window.document.activeElement, window.document.body,
+        "navigating away drops request-row focus recovery");
+    } finally {
+      await React.act(() => root.unmount());
+    }
+  } finally {
+    Object.assign(globalThis, previous);
+    window.close();
   }
-  // A later read that orders the list anew while the request still shows
-  // decides what comes after it.
-  list(["d", "b", "a"]);
-  const reordered = currentSetAsideOrigin(origin);
-  list(["d", "a"]);
-  const kept = currentSetAsideOrigin(reordered);
-  cases.push(["a new order read while the request still shows", structuredClone(kept.requests), target(kept)]);
-  assert.deepEqual(cases, [
-    ["the request stays", false, null],
-    ["the next request", true, "#c"],
-    ["requests that left with it are skipped", true, "#d"],
-    ["the nearest earlier request when none after it remains", true, "#a"],
-    ["no request remains", true, null],
-    ["a new order read while the request still shows", ["d", "b", "a"], "#a"],
-  ]);
-  // When main has no focusable heading (e.g. ending a build and landing on
-  // Work), fallback focus lands on the workspace home link inside .workspace-top.
-  window.document.body.innerHTML = `<div id="highbay-workspace-view">` +
-    `<div class="workspace-top"><header class="workspace-bar"><nav class="workspace-where"><a href="/views">Refunds</a></nav></header></div>` +
-    `<main><h1>Work</h1></main></div>`;
-  const homeLink = window.document.querySelector("#highbay-workspace-view .workspace-where a");
-  homeLink.getBoundingClientRect = () => ({ left: 12, top: 8, width: 80, height: 32, right: 92, bottom: 40 });
-  window.document.elementFromPoint = () => homeLink;
-  assert.equal(setAsideFocusTarget(), homeLink,
-    "setAsideFocusTarget locates the workspace home link inside #highbay-workspace-view");
-  window.close();
 });
 
 test("Check again and Validate's next steps follow the current build's latest attempt, whichever run is open", () => {

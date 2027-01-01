@@ -709,12 +709,12 @@ export function VerdictView({
           </ul>
         ) : null}
         <div className="verification-agreements" data-separated={repairing || undefined}>
-          <ul>
+          <ul data-request-list="Verification requests">
             {agreements.map((agreement) => {
               const key = changeRevisionKey(agreement);
               const label = agreementLabels.get(key) ?? agreement.summary;
               return (
-                <li key={key}>
+                <li key={key} data-request-row={key}>
                   <WorkspaceLink variant="accent" proposalLink address={agreementAddress(agreement)} onNavigate={onNavigate}>{label}</WorkspaceLink>
                   {onSetAside === undefined ? null : (
                     <Button
