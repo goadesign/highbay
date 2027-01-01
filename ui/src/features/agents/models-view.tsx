@@ -22,9 +22,10 @@ import {
   ROLE_TITLES, canStartRoleInModels, describeRoleChip, formatRoleModelBadge, formatSenderName,
   type ConfigurableAgentRole, type RoleAttentionMap,
 } from "../../domain/roles";
-import { AgentChoiceFields, Button, CheckInstalledAgentsButton, LaunchOptionsNotice, WorkspaceReloadContext,
-  workspaceWriteAvailability, type ActionAvailability } from "../../ui";
+import { AgentChoiceFields, Button, CheckInstalledAgentsButton, LaunchOptionsNotice, ModalDialog,
+  WorkspaceReloadContext, workspaceWriteAvailability, type ActionAvailability } from "../../ui";
 import type { ListTeamAgentOptionsResponseBody, RoleAgentModel, TeamRoleState, TeamSnapshot } from "../../types";
+import type { PendingRestart } from "./model-actions";
 
 interface ModelsViewProps {
   team: TeamSnapshot;
@@ -100,6 +101,39 @@ function roleStatusLabel(
   }
   const stopped = instances.find((item) => item.state === "ended");
   return describeRoleChip(stopped, role, [], roleAttention).statusLabel;
+}
+
+// RestartRoleDialog asks before a restart may end a live managed terminal:
+// the person's files and commits stay, the live session and scrollback do
+// not. The wording follows what the page actually knows: a running terminal
+// is named outright and kept by the primary button; when liveness is
+// unknown, or the role is stopped outside the startable set, the dialog
+// says it cannot tell (or speaks conditionally) and the primary button is
+// simply "Cancel". Confirming runs the pending restart with the model
+// choice its press carried.
+export function RestartRoleDialog({ pending, label, availability, onConfirm, onCancel }: {
+  pending: PendingRestart | undefined;
+  label: string;
+  availability: ActionAvailability;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
+  const writes = workspaceWriteAvailability(availability, requiresReload);
+  const pendingAvailability = pending?.role.availability;
+  const body = pendingAvailability === "unknown"
+    ? `Highbay can’t tell whether ${label} is still running. If it is, its live terminal session and scrollback will be cleared. Files and commits stay intact.`
+    : pendingAvailability === "stopped"
+      ? `If ${label} has a live terminal session, it and its scrollback will be cleared. Files and commits stay intact.`
+      : "Files and commits stay intact; the live terminal session and scrollback will be cleared.";
+  const cancelLabel = pendingAvailability === "running" || pendingAvailability === undefined ? "Keep it running" : "Cancel";
+  return <ModalDialog id="restart-role" open={pending !== undefined} title={`Restart ${label}?`} availability={availability} onClose={onCancel}
+    footer={<div className="build-confirm-actions">
+      <Button variant="primary" onClick={onCancel}>{cancelLabel}</Button>
+      <Button variant="secondary" availability={writes} onClick={onConfirm}>Restart {label}</Button>
+    </div>}>
+    <p>{body}</p>
+  </ModalDialog>;
 }
 
 // ModelsView edits role preferences immediately and offers explicit restart

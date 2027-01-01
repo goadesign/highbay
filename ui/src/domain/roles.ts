@@ -50,6 +50,20 @@ export function canRestartErroredRole(
     (role.availability === "running" || role.availability === "stopped");
 }
 
+// terminalRestartCanStart reports whether a role's Restart press can go
+// straight to start_team_role: the role is stopped and startable, and a
+// Builder names the service_key the start call requires. The start call
+// refuses when a session is already live, so this route can never end one
+// unwarned. Every restart_team_role call sits behind a confirmation instead
+// (see restartTerminal in model-actions): running, unknown, and stopped
+// roles outside this set ask first; connected roles are not offered Restart
+// at all.
+export function terminalRestartCanStart(
+  role: Pick<TeamRoleState, "role" | "availability" | "assignment" | "service_key">,
+): boolean {
+  return canStartRoleSession(role) && (role.role !== "builder" || role.service_key !== undefined);
+}
+
 // canInspectTerminal keeps a live terminal and existing first-start or error
 // recovery views reachable in the terminal switcher.
 export function canInspectTerminal(role: TeamRoleState): boolean {
