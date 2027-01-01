@@ -1235,17 +1235,14 @@ type AttachRoleTerminalClientStream interface {
 
 // The path has no file in this version, for example after a deletion. A
 // comparison with another version can still show the change.
-type AbsentFile struct {
-}
+type AbsentFile struct{}
 
 // Let the proposal keep its edited example, or keep the agreed example out of
 // the proposal when it drops it.
-type AcceptExampleChange struct {
-}
+type AcceptExampleChange struct{}
 
 // Let the proposal leave the earlier preserved behavior out.
-type AcceptPreservedChange struct {
-}
+type AcceptPreservedChange struct{}
 
 // Concrete input and expected outcome confirmed at Checkpoint 1.
 type AcceptanceExample struct {
@@ -1726,8 +1723,7 @@ type ArchitectureRepairLanding struct {
 // The starting design has a proven drawing gap but no finished Flow to verify
 // in a drawing-only Build. The owner can review the architecture with a
 // feature that supplies a finished Flow.
-type ArchitectureRepairNeedsFinishedFlow struct {
-}
+type ArchitectureRepairNeedsFinishedFlow struct{}
 
 // ArchitectureRepairReference is the payload type of the highbay service
 // abandon_architecture_repair method.
@@ -1807,8 +1803,7 @@ type AutoVerifyFailure struct {
 
 // HEAD is on the assigned branch but does not contain the assignment's base
 // commit, so the commits are not compared with it.
-type BaseNotContained struct {
-}
+type BaseNotContained struct{}
 
 // BaselineCheck is the result type of the highbay service run_baseline_check
 // method.
@@ -2121,8 +2116,7 @@ type BriefOutcomeNumber struct {
 
 // The Architect answers the correction by removing the selected outcome. The
 // system scope and the only remaining outcome cannot be removed.
-type BriefOutcomeRemoval struct {
-}
+type BriefOutcomeRemoval struct{}
 
 // The saved design direction shown on the brief before its first proposal.
 type BriefOutcomes struct {
@@ -2147,8 +2141,7 @@ type BriefOutcomes struct {
 type BriefProgress string
 
 // The system scope in the Architect's reported direction for the brief.
-type BriefScope struct {
-}
+type BriefScope struct{}
 
 // A source the Architect consulted before proposing the design. It stays in
 // the project's private brief record.
@@ -2196,8 +2189,7 @@ type BuildAgreement struct {
 
 // No verification of this build has passed yet, so there is nothing to merge:
 // the builder finishes it, or the user drops it.
-type BuildBuilding struct {
-}
+type BuildBuilding struct{}
 
 // The user dropped this build with drop_build: Highbay builds nothing on it,
 // no role has work for it, and it no longer blocks starting another build. An
@@ -2227,8 +2219,7 @@ type BuildMerged struct {
 // No usable open build serves this change and no landed build contains its
 // current agreed revision. An earlier revision may already have landed. The
 // owner can start a build for the current agreement on the views page.
-type BuildNotStarted struct {
-}
+type BuildNotStarted struct{}
 
 // A verification of this build passed and the user has not merged it: the
 // commits of its newest passed run, which the user merges into the branch
@@ -2271,8 +2262,7 @@ type BuildSetupPreparing struct {
 }
 
 // The generated base and the roles' working copies are ready.
-type BuildSetupReady struct {
-}
+type BuildSetupReady struct{}
 
 // Setup stopped after the target was saved. Finish setup resumes work on the
 // same target.
@@ -2394,12 +2384,10 @@ type BuildVerificationProgress struct {
 // target. The open build remains available so the owner can verify the same
 // target again. Decisions that require a passing result wait for readable
 // evidence.
-type BuildVerificationUnreadable struct {
-}
+type BuildVerificationUnreadable struct{}
 
 // An agreement the owner sees waiting to enter a build.
-type BuildWaitingAgreement struct {
-}
+type BuildWaitingAgreement struct{}
 
 // An assigned worker identified by its project role, handle and service when
 // it is a Builder.
@@ -2563,8 +2551,7 @@ type BuilderDropped struct {
 type BuilderNextAction string
 
 // The project has no current assignment for this Builder.
-type BuilderNoWork struct {
-}
+type BuilderNoWork struct{}
 
 // The builder's assignment for one build. It exists from the moment the user
 // starts the build; verification of the build's revision, not the assignment,
@@ -3211,8 +3198,7 @@ type ClientPackageNaming struct {
 
 // The person chose to stop waiting for this correction or supplied different
 // words for it.
-type ClosedBriefCorrection struct {
-}
+type ClosedBriefCorrection struct{}
 
 // Whether the Builder's commits are compared with the assignment's base. When
 // they are not, the reason applies to the whole listing, which then lists only
@@ -3231,8 +3217,7 @@ type CommittedFileChange struct {
 
 // HEAD is on the assigned branch and contains the assignment's base, so each
 // file's committed_status compares that base with HEAD.
-type ComparedCommits struct {
-}
+type ComparedCommits struct{}
 
 // The manifest comparison for this exact proposal revision. Open any listed
 // file to see the project version and the proposed change.
@@ -3450,8 +3435,7 @@ type CurrentDesignSource struct {
 
 // The server read the current file in the selected folder, which has no
 // committed HEAD.
-type CurrentLocalFile struct {
-}
+type CurrentLocalFile struct{}
 
 // The exact Design update that accepted the answer, including a resumed edit.
 type DecisionAnswerDestinationBranchQueued struct {
@@ -3634,8 +3618,7 @@ type DesignAnswer struct {
 }
 
 // Change the overall scope of the proposal.
-type DesignChangeScope struct {
-}
+type DesignChangeScope struct{}
 
 // The proposal or one of its evaluated Flow items that the person wants the
 // Architect to change.
@@ -3964,8 +3947,7 @@ type DesignUpdateAcknowledged struct {
 }
 
 // The Architect is applying the edit in an isolated draft.
-type DesignUpdateApplying struct {
-}
+type DesignUpdateApplying struct{}
 
 // DesignUpdateAssignment is the result type of the highbay service
 // take_design_update method.
@@ -3980,8 +3962,7 @@ type DesignUpdateAssignment struct {
 }
 
 // There is no Design update waiting for the Architect.
-type DesignUpdateAssignmentIdle struct {
-}
+type DesignUpdateAssignmentIdle struct{}
 
 // An edit the Architect could not apply without the person's input.
 type DesignUpdateAttention struct {
@@ -3992,8 +3973,7 @@ type DesignUpdateAttention struct {
 // The update ended before producing a revision because the person cancelled
 // it, withdrew their request, or declined a proposal while the update was
 // based on one newer than the agreed design.
-type DesignUpdateCancelled struct {
-}
+type DesignUpdateCancelled struct{}
 
 // The ordered choices the person asked the Architect to implement together.
 type DesignUpdateEditBranchAnswer struct {
@@ -4088,8 +4068,7 @@ type DesignUpdateEditBranchUndo struct {
 // The input had no effect on the kept design. The person kept the Architect's
 // version of an overlapping edit, or declined a proposal whose decisions are
 // absent from the kept design.
-type DesignUpdateNotApplied struct {
-}
+type DesignUpdateNotApplied struct{}
 
 // A constraint prevents applying the edit as supplied, such as a newer
 // proposal published before a restore could start.
@@ -4108,8 +4087,7 @@ type DesignUpdateObstacleBranchOpenedQuestion struct {
 }
 
 // The edit is saved and waiting for its turn.
-type DesignUpdatePending struct {
-}
+type DesignUpdatePending struct{}
 
 // The update produced an evaluated revision the person can reopen.
 type DesignUpdateStateBranchApplied struct {
@@ -4179,8 +4157,7 @@ type DesigningChange struct {
 }
 
 // The worker's copy is checked out directly at the observed commit.
-type DetachedWorkingCopy struct {
-}
+type DetachedWorkingCopy struct{}
 
 // DiffPayload is the payload type of the highbay service diff method.
 type DiffPayload struct {
@@ -4400,8 +4377,7 @@ type DrawingReviewStartingCommit struct {
 }
 
 // Keep the question out of the proposal.
-type DropAnsweredQuestion struct {
-}
+type DropAnsweredQuestion struct{}
 
 // DropBuildPayload is the payload type of the highbay service drop_build
 // method.
@@ -4554,13 +4530,11 @@ type EmbeddedDesignChanges struct {
 }
 
 // Highbay has accepted no progress report for the stopped role.
-type EmptyAgentReport struct {
-}
+type EmptyAgentReport struct{}
 
 // The session Highbay started for this worker ended. The owner can start the
 // worker again.
-type EndedManagedWorker struct {
-}
+type EndedManagedWorker struct{}
 
 // The Architect identifies wording that already covers the requested change
 // and explains why.
@@ -4628,8 +4602,7 @@ type FileChangeDetail struct {
 
 // The two versions have the same text and differ only in Git metadata, such as
 // the executable bit, so there are no hunks to display.
-type FileMetadataChange struct {
-}
+type FileMetadataChange struct{}
 
 // The unified hunks between two versions of one file, or the explicit outcome
 // when there are no hunks to show.
@@ -4667,8 +4640,7 @@ type FinishBuildSetupPayload struct {
 
 // GenerateCodePayload is the payload type of the highbay service generate_code
 // method.
-type GenerateCodePayload struct {
-}
+type GenerateCodePayload struct{}
 
 // GenerateCodeResult is the result type of the highbay service generate_code
 // method.
@@ -5091,8 +5063,7 @@ type HandOverModelSettingsPayload struct {
 
 // A registered agent with no work in progress. The entry remains only for the
 // role's derived milestone rows, so it carries no status.
-type IdleAgentActivity struct {
-}
+type IdleAgentActivity struct{}
 
 // IgnoredCollisionPage is the result type of the highbay service
 // list_build_ignored_collision_paths method.
@@ -5107,8 +5078,7 @@ type IgnoredCollisionPage struct {
 
 // Highbay could not compare the original and proposed rules on the committed
 // files.
-type ImportComparisonUnavailable struct {
-}
+type ImportComparisonUnavailable struct{}
 
 // The complete result of comparing service import rules against the same
 // committed files.
@@ -5154,8 +5124,7 @@ type InitProjectResult struct {
 
 // The bound folder is a clean new workspace. The Architect initializes the
 // project in place; the owner has no setup step to finish first.
-type InitializeProject struct {
-}
+type InitializeProject struct{}
 
 // A coding-agent executable available on the project server's PATH. Presence
 // alone does not establish model access, sign-in, or supported launch switches.
@@ -5222,8 +5191,7 @@ type InstalledAgentOption struct {
 // Explicit consent to the architecture and exact inherited findings offered on
 // the reviewed proposal revision. Highbay accepts this choice only when that
 // revision offers it.
-type KeepProposalArchitecture struct {
-}
+type KeepProposalArchitecture struct{}
 
 // LegacyCleanup is the result type of the highbay service start_legacy_cleanup
 // method.
@@ -5508,8 +5476,7 @@ type LiveTargetEnded struct {
 }
 
 // No live target is running.
-type LiveTargetNone struct {
-}
+type LiveTargetNone struct{}
 
 // A live target whose processes could not be confirmed stopped. No other live
 // target can start until they are.
@@ -5725,13 +5692,11 @@ type MigrationAssignment struct {
 
 // Every finding is in a file that a service in the system design owns, so a
 // migration can assign each repair to that service.
-type MigrationAvailable struct {
-}
+type MigrationAvailable struct{}
 
 // The repository no longer has the assignment's base commit, so the commits
 // cannot be compared with it.
-type MissingBaseCommit struct {
-}
+type MissingBaseCommit struct{}
 
 // The working copy was missing when the owner’s build was being prepared. The
 // setup stop is reviewable before the owner accepts a hold.
@@ -5788,8 +5753,7 @@ type ModelGateway struct {
 
 // No model is chosen. A written-tests live target requires a model choice; a
 // target using stored verification settings may start without one.
-type ModelNone struct {
-}
+type ModelNone struct{}
 
 // ModelSettings is the result type of the highbay service
 // hand_over_model_settings method.
@@ -5815,21 +5779,17 @@ type ModuleFloorBlock struct {
 
 // Add a service alongside the existing code, without selecting an existing
 // main package.
-type NewService struct {
-}
+type NewService struct{}
 
 // The message mentions no one and replies to no one other than its sender, the
 // person or Highbay.
-type NoRecipient struct {
-}
+type NoRecipient struct{}
 
 // Nothing in the project needs fixing before the tests are prepared again.
-type NoRepairNeeded struct {
-}
+type NoRepairNeeded struct{}
 
 // The finding names no path to show to the project owner.
-type NoRepositoryFindingFiles struct {
-}
+type NoRepositoryFindingFiles struct{}
 
 // No brief was saved for this change: the original request is the one recorded
 // on the Change Card itself, read with get_change.
@@ -5839,13 +5799,11 @@ type NoSavedBrief struct {
 }
 
 // This proposal does not offer separate work on its existing architecture.
-type NoSeparateArchitectureRepair struct {
-}
+type NoSeparateArchitectureRepair struct{}
 
 // The listing this file was selected from does not compare the Builder's
 // commits with the assignment's base. Its committed state says why.
-type NotComparedCommits struct {
-}
+type NotComparedCommits struct{}
 
 // A baseline or design dependency check holding the slot, with Highbay's
 // latest observation of it.
@@ -5882,8 +5840,7 @@ type OpenBuildSummary struct {
 }
 
 // The person can answer this Decision on this proposal.
-type OpenDecision struct {
-}
+type OpenDecision struct{}
 
 // OpenDesignDocumentPayload is the payload type of the highbay service
 // open_design_document method.
@@ -5944,8 +5901,7 @@ type OpenedDesign struct {
 
 // The run used the operator's evaluator: the one stored with highbay
 // verification set, or the one named on highbay verify's command line.
-type OperatorEvaluatorTests struct {
-}
+type OperatorEvaluatorTests struct{}
 
 // How to reach the original request for a change under review: a brief the
 // person saved, or the request recorded on the Change Card when none was saved.
@@ -5982,8 +5938,7 @@ type OwedProposalReview struct {
 
 // The design dependency check passed. Its saved result keeps the slot until
 // the next step, such as the baseline tests, takes it or the slot is released.
-type PassedDependencyCheck struct {
-}
+type PassedDependencyCheck struct{}
 
 // PauseBuildPayload is the payload type of the highbay service pause_build
 // method.
@@ -5994,8 +5949,7 @@ type PauseBuildPayload struct {
 
 // The build is paused. After Resume build, the owner can prepare the tests
 // again, or confirm that an earlier preparation's commands ended.
-type PausedBuildResume struct {
-}
+type PausedBuildResume struct{}
 
 // The Architect can address the correction on the current saved direction.
 type PendingBriefCorrection struct {
@@ -6013,8 +5967,7 @@ type PendingDrawingRefresh struct {
 
 // The person kept permission prompts on: Highbay starts this role's agents
 // with the client's own permission settings, whatever executable the role uses.
-type PermissionPrompts struct {
-}
+type PermissionPrompts struct{}
 
 // The person's answer to one agent question, carried in the asking agent's
 // next work-read, ask_person, or withdraw_question result.
@@ -6117,8 +6070,7 @@ type ProgressStep struct {
 }
 
 // Project-wide work that has no change, build target, or verification run.
-type ProjectActivitySubject struct {
-}
+type ProjectActivitySubject struct{}
 
 // Finished verdict once every checked Go module compiled and ran its tests.
 type ProjectCheckCompleted struct {
@@ -6145,13 +6097,11 @@ type ProjectCheckRunning struct {
 // The person has not set this role's permission. Highbay starts its agents
 // unattended when the executable supports it, except after a session of this
 // role that kept permission prompts or that the person attached.
-type ProjectDefaultPermission struct {
-}
+type ProjectDefaultPermission struct{}
 
 // The whole project, used as the subject of a person question that is not
 // about one saved change.
-type ProjectSubject struct {
-}
+type ProjectSubject struct{}
 
 // ProjectTeam is the result type of the highbay service start_team_agents
 // method.
@@ -6542,13 +6492,11 @@ type ReadSubmittedBriefPayload struct {
 
 // Highbay reads and reconciles its saved repository check before it starts a
 // check or repair.
-type ReadingSavedRepositoryCheck struct {
-}
+type ReadingSavedRepositoryCheck struct{}
 
 // The project is already ready for design work. The Architect can draft the
 // first proposal for this brief.
-type ReadyToDraft struct {
-}
+type ReadyToDraft struct{}
 
 // RecordBriefOutcomesPayload is the payload type of the highbay service
 // record_brief_outcomes method.
@@ -6606,8 +6554,7 @@ type RecordedCommitment struct {
 
 // The person answered on this change. The saved answer states whether the
 // Architect still owes work.
-type RecordedDecision struct {
-}
+type RecordedDecision struct{}
 
 // The exact acceptance example from the revision in force and the revision
 // where it was agreed.
@@ -6729,8 +6676,7 @@ type RefreshDrawingReviewPayload struct {
 
 // The rule refuses the file's location or layout, so no single line is at
 // fault.
-type RefusedFile struct {
-}
+type RefusedFile struct{}
 
 // The rule refuses one import of the file.
 type RefusedImport struct {
@@ -6739,8 +6685,7 @@ type RefusedImport struct {
 }
 
 // The Architect removed the outcome the person asked to change.
-type RemovedBriefOutcome struct {
-}
+type RemovedBriefOutcome struct{}
 
 // ReopenDiscardedRepairPayload is the payload type of the highbay service
 // reopen_discarded_repair method.
@@ -6753,8 +6698,7 @@ type ReopenDiscardedRepairPayload struct {
 
 // Highbay can apply this candidate to the original local branch if the owner
 // approves it now.
-type RepairApprovalAvailable struct {
-}
+type RepairApprovalAvailable struct{}
 
 // The current checkout or repair evidence prevents approval.
 type RepairApprovalUnavailable struct {
@@ -7463,16 +7407,13 @@ type ResumeRepositoryMigrationPayload struct {
 }
 
 // Restore the earlier acceptance example exactly as agreed.
-type RetainExample struct {
-}
+type RetainExample struct{}
 
 // Restore the earlier preserved behavior exactly as agreed.
-type RetainPreservedBehavior struct {
-}
+type RetainPreservedBehavior struct{}
 
 // Restore the earlier answer on its saved question ID.
-type RetainQuestionAnswer struct {
-}
+type RetainQuestionAnswer struct{}
 
 // RetryCheckCleanupPayload is the payload type of the highbay service
 // retry_check_cleanup method.
@@ -7531,8 +7472,7 @@ type ReviewVerificationPayload struct {
 // Highbay observed that the current Skeptic session is not connected to
 // Project channel. Check the Skeptic's terminal in Agents or the current
 // Skeptic session, and connect it to Project channel.
-type ReviewerConnection struct {
-}
+type ReviewerConnection struct{}
 
 // ReviseChangePayload is the payload type of the highbay service revise_change
 // method.
@@ -7580,8 +7520,7 @@ type RevisedBriefWording struct {
 
 // The earlier request's latest design is a different revision, so this design
 // needs an update before the person can agree.
-type RevisedEarlierRequest struct {
-}
+type RevisedEarlierRequest struct{}
 
 // Decision and choices shown for the selected design revision.
 type RevisionDecision struct {
@@ -7671,8 +7610,7 @@ type RoleAvailability string
 // The owner checked this run against current approval requirements.
 // approve_merge rechecks them and may refuse a later change; this read saves
 // nothing.
-type RunApprovalAvailable struct {
-}
+type RunApprovalAvailable struct{}
 
 // Approval cannot currently be offered for this run.
 type RunApprovalBlocked struct {
@@ -7696,8 +7634,7 @@ type RunChecksAgainPayload struct {
 
 // The operator evaluator has no recorded relation between its declared tests
 // and the Story flows. This does not prove the flows were untested.
-type RunEvaluatorMappingUnknown struct {
-}
+type RunEvaluatorMappingUnknown struct{}
 
 // Exact mapping produced by the same owner that generates Story tests;
 // unfinished flows require no test.
@@ -7708,13 +7645,11 @@ type RunStoryMapping struct {
 
 // No Story context was recorded for this run. Never substitute the current
 // agreement's Story.
-type RunStoryNotRecorded struct {
-}
+type RunStoryNotRecorded struct{}
 
 // Highbay is running a first-use check of the request's commit. It notifies
 // the Architect when drafting can start.
-type RunningChecks struct {
-}
+type RunningChecks struct{}
 
 // A running live target.
 type RunningLiveTarget struct {
@@ -7836,8 +7771,7 @@ type SavedScopeRecheck struct {
 
 // The service saved with the request still applies on this commit; the start
 // sends it unchanged.
-type SavedServiceApplies struct {
-}
+type SavedServiceApplies struct{}
 
 // SendBriefToArchitectPayload is the payload type of the highbay service
 // send_brief_to_architect method.
@@ -7941,8 +7875,7 @@ type ServiceImportCategory string
 
 // Highbay checks the committed design's service boundaries. The check reuses
 // the passed baseline's operation and reports no progress.
-type ServiceImportCheck struct {
-}
+type ServiceImportCheck struct{}
 
 // Highbay could not check the services in the committed design. The passing
 // test result remains valid.
@@ -8118,8 +8051,7 @@ type ServiceStartupFirstReview struct {
 }
 
 // This target needs a service startup proposal from the Tester.
-type ServiceStartupPreparing struct {
-}
+type ServiceStartupPreparing struct{}
 
 // ServiceStartupReview is the result type of the highbay service
 // approve_service_startup method.
@@ -8186,8 +8118,7 @@ type ServiceStartupVersion string
 
 // The repository now has a serving entry point, so the start sends no service.
 // A service saved with the request no longer applies.
-type ServingEntrypointFound struct {
-}
+type ServingEntrypointFound struct{}
 
 // SetAsideChangePayload is the payload type of the highbay service
 // set_aside_change method.
@@ -8233,8 +8164,7 @@ type SetTeamAgentChoicePayload struct {
 
 // The message addresses more than one participant, or everyone through @all,
 // so no single reader's position tells whether it was read.
-type SeveralRecipients struct {
-}
+type SeveralRecipients struct{}
 
 // SkepticAssignmentOutcome is the result type of the highbay service
 // get_skeptic_assignment method.
@@ -8330,8 +8260,7 @@ type SkepticNextAction string
 // waiting outcome, not an error: the bounded read already waited for work to
 // appear, and Highbay's assignment notice wakes this session when a review
 // becomes owed.
-type SkepticNoWork struct {
-}
+type SkepticNoWork struct{}
 
 // A saved result of a Skeptic recheck of this finding on one exact proposal.
 type SkepticRecheck struct {
@@ -8496,8 +8425,7 @@ type StartRepositoryMigrationPayload struct {
 // Start designing in Highbay, and Highbay then tells the Architect on the same
 // change_id. A Plan change only asks for the request's scope and outcomes
 // (plan_request); it does not end this wait.
-type StartRequest struct {
-}
+type StartRequest struct{}
 
 // StartResultPayload is the payload type of the highbay service start_result
 // method.
@@ -8667,8 +8595,7 @@ type StartupServiceAddress struct {
 }
 
 // The declared endpoint accepts a TCP connection.
-type StartupTCPReadiness struct {
-}
+type StartupTCPReadiness struct{}
 
 // The ordered fragments Highbay joins into one argument token or one
 // environment value.
@@ -10120,8 +10047,7 @@ type TerminalTicketResult struct {
 
 // No test-writer coverage snapshot was recorded. Never infer it from today's
 // agreement or accepted report.
-type TestCoverageNotRecorded struct {
-}
+type TestCoverageNotRecorded struct{}
 
 type TestCoverageReference string
 
@@ -10514,8 +10440,7 @@ type TesterCheckRecovery struct {
 }
 
 // The held Tester working copy serves the build's acceptance tests.
-type TesterCopyAssignment struct {
-}
+type TesterCopyAssignment struct{}
 
 // Highbay checked the reported tests and recorded them as a commit.
 type TestsAccepted struct {
@@ -10530,8 +10455,7 @@ type TestsAccepted struct {
 
 // Highbay assigned the tests for this build; the test writer has not reported
 // them finished.
-type TestsAssigned struct {
-}
+type TestsAssigned struct{}
 
 // Highbay could not prepare the required tests before the test writer's first
 // report, or could not check a reported set of tests, for a cause the test
@@ -10574,17 +10498,14 @@ type TestsNeedChanges struct {
 // No test writer is used: the project verifies with the evaluator stored with
 // highbay verification set. Every read of a build in such a project shows
 // this, whatever the build recorded.
-type TestsNotUsed struct {
-}
+type TestsNotUsed struct{}
 
 // The build records no accepted tests.
-type TestsNotYetAccepted struct {
-}
+type TestsNotYetAccepted struct{}
 
 // The test writer reported its tests finished at this build's revision.
 // Highbay checks them right after each report; its verdict replaces this state.
-type TestsReported struct {
-}
+type TestsReported struct{}
 
 // Evaluated Goa-AI tool contract summary surfaced at Checkpoint 2.
 type ToolContract struct {
@@ -10713,8 +10634,7 @@ type TraceTick struct {
 }
 
 // An assigned worker has no session available to open or restart.
-type UnavailableBuildWorker struct {
-}
+type UnavailableBuildWorker struct{}
 
 // The project owner cannot agree to the dependency change because Highbay
 // could not establish the comparison for this proposal.
@@ -10728,13 +10648,11 @@ type UnavailableDependencyComparison struct {
 
 // The caller cannot read the earlier request, and nothing more is said about
 // it.
-type UnavailableEarlierRequest struct {
-}
+type UnavailableEarlierRequest struct{}
 
 // The two versions have the same text and Git metadata, so there are no
 // changes to display.
-type UnchangedFile struct {
-}
+type UnchangedFile struct{}
 
 // A design dependency check, baseline check, or service boundary check whose
 // commands and child programs may still be running. Other repository checks in
@@ -10773,8 +10691,7 @@ type UndoDesignUpdatePayload struct {
 // The check started before this server started, so this server can neither
 // follow nor stop it. Discover updates once the earlier check's files are
 // released.
-type UnobservedRepositoryCheck struct {
-}
+type UnobservedRepositoryCheck struct{}
 
 // Highbay saved the request but could not open it. Use get_brief to open it
 // without saving again.
@@ -10843,8 +10760,7 @@ type UnrecordedPersonAnswer struct {
 // The index holds unresolved merge stages for the path, so there is no single
 // index version to compare with HEAD or with the working file. The current
 // working file can still have text.
-type UnresolvedWorkingCopyIndex struct {
-}
+type UnresolvedWorkingCopyIndex struct{}
 
 // Highbay could not save the result of the repository check that holds the
 // slot, and keeps trying until a save succeeds; the check does not run again.
@@ -10873,8 +10789,7 @@ type UnsavedRepositoryCheck struct {
 }
 
 // No brief has been accepted for this submission key.
-type UnsubmittedBrief struct {
-}
+type UnsubmittedBrief struct{}
 
 // Saved Checkpoint 5 promotion approval recorded on the Change Card whose
 // evidence could not be verified on this read, because the current release
@@ -12859,8 +12774,7 @@ func ValidateinheritedImportCountIntTransport(value inheritedImportCountIntTrans
 }
 
 // jsonAbsentFileTransport stores JSON fields until they have been validated.
-type jsonAbsentFileTransport struct {
-}
+type jsonAbsentFileTransport struct{}
 
 // validatejsonAbsentFileTransport checks decoded JSON before it becomes a service value.
 func validatejsonAbsentFileTransport(value *jsonAbsentFileTransport) (err error) {
@@ -12872,8 +12786,7 @@ func validatejsonAbsentFileTransport(value *jsonAbsentFileTransport) (err error)
 }
 
 // jsonAcceptExampleChangeTransport stores JSON fields until they have been validated.
-type jsonAcceptExampleChangeTransport struct {
-}
+type jsonAcceptExampleChangeTransport struct{}
 
 // validatejsonAcceptExampleChangeTransport checks decoded JSON before it becomes a service value.
 func validatejsonAcceptExampleChangeTransport(value *jsonAcceptExampleChangeTransport) (err error) {
@@ -12885,8 +12798,7 @@ func validatejsonAcceptExampleChangeTransport(value *jsonAcceptExampleChangeTran
 }
 
 // jsonAcceptPreservedChangeTransport stores JSON fields until they have been validated.
-type jsonAcceptPreservedChangeTransport struct {
-}
+type jsonAcceptPreservedChangeTransport struct{}
 
 // validatejsonAcceptPreservedChangeTransport checks decoded JSON before it becomes a service value.
 func validatejsonAcceptPreservedChangeTransport(value *jsonAcceptPreservedChangeTransport) (err error) {
@@ -14173,8 +14085,7 @@ func validatejsonArchitectureRepairLandingTransport(value *jsonArchitectureRepai
 }
 
 // jsonArchitectureRepairNeedsFinishedFlowTransport stores JSON fields until they have been validated.
-type jsonArchitectureRepairNeedsFinishedFlowTransport struct {
-}
+type jsonArchitectureRepairNeedsFinishedFlowTransport struct{}
 
 // validatejsonArchitectureRepairNeedsFinishedFlowTransport checks decoded JSON before it becomes a service value.
 func validatejsonArchitectureRepairNeedsFinishedFlowTransport(value *jsonArchitectureRepairNeedsFinishedFlowTransport) (err error) {
@@ -14374,8 +14285,7 @@ func validatejsonAutoVerifyFailureTransport(value *jsonAutoVerifyFailureTranspor
 }
 
 // jsonBaseNotContainedTransport stores JSON fields until they have been validated.
-type jsonBaseNotContainedTransport struct {
-}
+type jsonBaseNotContainedTransport struct{}
 
 // validatejsonBaseNotContainedTransport checks decoded JSON before it becomes a service value.
 func validatejsonBaseNotContainedTransport(value *jsonBaseNotContainedTransport) (err error) {
@@ -15387,8 +15297,7 @@ func validatejsonBriefOutcomeNumberTransport(value *jsonBriefOutcomeNumberTransp
 }
 
 // jsonBriefOutcomeRemovalTransport stores JSON fields until they have been validated.
-type jsonBriefOutcomeRemovalTransport struct {
-}
+type jsonBriefOutcomeRemovalTransport struct{}
 
 // validatejsonBriefOutcomeRemovalTransport checks decoded JSON before it becomes a service value.
 func validatejsonBriefOutcomeRemovalTransport(value *jsonBriefOutcomeRemovalTransport) (err error) {
@@ -15450,8 +15359,7 @@ func validatejsonBriefProgressTransport(value jsonBriefProgressTransport) (err e
 }
 
 // jsonBriefScopeTransport stores JSON fields until they have been validated.
-type jsonBriefScopeTransport struct {
-}
+type jsonBriefScopeTransport struct{}
 
 // validatejsonBriefScopeTransport checks decoded JSON before it becomes a service value.
 func validatejsonBriefScopeTransport(value *jsonBriefScopeTransport) (err error) {
@@ -15625,8 +15533,7 @@ func validatejsonBuildAgreementTransport(value *jsonBuildAgreementTransport) (er
 }
 
 // jsonBuildBuildingTransport stores JSON fields until they have been validated.
-type jsonBuildBuildingTransport struct {
-}
+type jsonBuildBuildingTransport struct{}
 
 // validatejsonBuildBuildingTransport checks decoded JSON before it becomes a service value.
 func validatejsonBuildBuildingTransport(value *jsonBuildBuildingTransport) (err error) {
@@ -15687,8 +15594,7 @@ func validatejsonBuildMergedTransport(value *jsonBuildMergedTransport) (err erro
 }
 
 // jsonBuildNotStartedTransport stores JSON fields until they have been validated.
-type jsonBuildNotStartedTransport struct {
-}
+type jsonBuildNotStartedTransport struct{}
 
 // validatejsonBuildNotStartedTransport checks decoded JSON before it becomes a service value.
 func validatejsonBuildNotStartedTransport(value *jsonBuildNotStartedTransport) (err error) {
@@ -15811,8 +15717,7 @@ func validatejsonBuildSetupPreparingTransport(value *jsonBuildSetupPreparingTran
 }
 
 // jsonBuildSetupReadyTransport stores JSON fields until they have been validated.
-type jsonBuildSetupReadyTransport struct {
-}
+type jsonBuildSetupReadyTransport struct{}
 
 // validatejsonBuildSetupReadyTransport checks decoded JSON before it becomes a service value.
 func validatejsonBuildSetupReadyTransport(value *jsonBuildSetupReadyTransport) (err error) {
@@ -16200,8 +16105,7 @@ func validatejsonBuildVerificationProgressTransport(value *jsonBuildVerification
 }
 
 // jsonBuildVerificationUnreadableTransport stores JSON fields until they have been validated.
-type jsonBuildVerificationUnreadableTransport struct {
-}
+type jsonBuildVerificationUnreadableTransport struct{}
 
 // validatejsonBuildVerificationUnreadableTransport checks decoded JSON before it becomes a service value.
 func validatejsonBuildVerificationUnreadableTransport(value *jsonBuildVerificationUnreadableTransport) (err error) {
@@ -16213,8 +16117,7 @@ func validatejsonBuildVerificationUnreadableTransport(value *jsonBuildVerificati
 }
 
 // jsonBuildWaitingAgreementTransport stores JSON fields until they have been validated.
-type jsonBuildWaitingAgreementTransport struct {
-}
+type jsonBuildWaitingAgreementTransport struct{}
 
 // validatejsonBuildWaitingAgreementTransport checks decoded JSON before it becomes a service value.
 func validatejsonBuildWaitingAgreementTransport(value *jsonBuildWaitingAgreementTransport) (err error) {
@@ -16808,8 +16711,7 @@ func validatejsonBuilderNextActionTransport(value jsonBuilderNextActionTransport
 }
 
 // jsonBuilderNoWorkTransport stores JSON fields until they have been validated.
-type jsonBuilderNoWorkTransport struct {
-}
+type jsonBuilderNoWorkTransport struct{}
 
 // validatejsonBuilderNoWorkTransport checks decoded JSON before it becomes a service value.
 func validatejsonBuilderNoWorkTransport(value *jsonBuilderNoWorkTransport) (err error) {
@@ -18375,8 +18277,7 @@ func validatejsonClientPackageNamingTransport(value *jsonClientPackageNamingTran
 }
 
 // jsonClosedBriefCorrectionTransport stores JSON fields until they have been validated.
-type jsonClosedBriefCorrectionTransport struct {
-}
+type jsonClosedBriefCorrectionTransport struct{}
 
 // validatejsonClosedBriefCorrectionTransport checks decoded JSON before it becomes a service value.
 func validatejsonClosedBriefCorrectionTransport(value *jsonClosedBriefCorrectionTransport) (err error) {
@@ -18456,8 +18357,7 @@ func validatejsonCommittedFileChangeTransport(value *jsonCommittedFileChangeTran
 }
 
 // jsonComparedCommitsTransport stores JSON fields until they have been validated.
-type jsonComparedCommitsTransport struct {
-}
+type jsonComparedCommitsTransport struct{}
 
 // validatejsonComparedCommitsTransport checks decoded JSON before it becomes a service value.
 func validatejsonComparedCommitsTransport(value *jsonComparedCommitsTransport) (err error) {
@@ -18893,8 +18793,7 @@ func validatejsonCurrentDesignSourceTransport(value *jsonCurrentDesignSourceTran
 }
 
 // jsonCurrentLocalFileTransport stores JSON fields until they have been validated.
-type jsonCurrentLocalFileTransport struct {
-}
+type jsonCurrentLocalFileTransport struct{}
 
 // validatejsonCurrentLocalFileTransport checks decoded JSON before it becomes a service value.
 func validatejsonCurrentLocalFileTransport(value *jsonCurrentLocalFileTransport) (err error) {
@@ -19530,8 +19429,7 @@ func validatejsonDesignAnswerTransport(value *jsonDesignAnswerTransport) (err er
 }
 
 // jsonDesignChangeScopeTransport stores JSON fields until they have been validated.
-type jsonDesignChangeScopeTransport struct {
-}
+type jsonDesignChangeScopeTransport struct{}
 
 // validatejsonDesignChangeScopeTransport checks decoded JSON before it becomes a service value.
 func validatejsonDesignChangeScopeTransport(value *jsonDesignChangeScopeTransport) (err error) {
@@ -20580,8 +20478,7 @@ func validatejsonDesignUpdateAcknowledgedTransport(value *jsonDesignUpdateAcknow
 }
 
 // jsonDesignUpdateApplyingTransport stores JSON fields until they have been validated.
-type jsonDesignUpdateApplyingTransport struct {
-}
+type jsonDesignUpdateApplyingTransport struct{}
 
 // validatejsonDesignUpdateApplyingTransport checks decoded JSON before it becomes a service value.
 func validatejsonDesignUpdateApplyingTransport(value *jsonDesignUpdateApplyingTransport) (err error) {
@@ -20593,8 +20490,7 @@ func validatejsonDesignUpdateApplyingTransport(value *jsonDesignUpdateApplyingTr
 }
 
 // jsonDesignUpdateAssignmentIdleTransport stores JSON fields until they have been validated.
-type jsonDesignUpdateAssignmentIdleTransport struct {
-}
+type jsonDesignUpdateAssignmentIdleTransport struct{}
 
 // validatejsonDesignUpdateAssignmentIdleTransport checks decoded JSON before it becomes a service value.
 func validatejsonDesignUpdateAssignmentIdleTransport(value *jsonDesignUpdateAssignmentIdleTransport) (err error) {
@@ -20720,8 +20616,7 @@ func validatejsonDesignUpdateAttentionTransport(value *jsonDesignUpdateAttention
 }
 
 // jsonDesignUpdateCancelledTransport stores JSON fields until they have been validated.
-type jsonDesignUpdateCancelledTransport struct {
-}
+type jsonDesignUpdateCancelledTransport struct{}
 
 // validatejsonDesignUpdateCancelledTransport checks decoded JSON before it becomes a service value.
 func validatejsonDesignUpdateCancelledTransport(value *jsonDesignUpdateCancelledTransport) (err error) {
@@ -21064,8 +20959,7 @@ func validatejsonDesignUpdateEditBranchUndoTransport(value *jsonDesignUpdateEdit
 }
 
 // jsonDesignUpdateNotAppliedTransport stores JSON fields until they have been validated.
-type jsonDesignUpdateNotAppliedTransport struct {
-}
+type jsonDesignUpdateNotAppliedTransport struct{}
 
 // validatejsonDesignUpdateNotAppliedTransport checks decoded JSON before it becomes a service value.
 func validatejsonDesignUpdateNotAppliedTransport(value *jsonDesignUpdateNotAppliedTransport) (err error) {
@@ -21126,8 +21020,7 @@ func validatejsonDesignUpdateObstacleBranchOpenedQuestionTransport(value *jsonDe
 }
 
 // jsonDesignUpdatePendingTransport stores JSON fields until they have been validated.
-type jsonDesignUpdatePendingTransport struct {
-}
+type jsonDesignUpdatePendingTransport struct{}
 
 // validatejsonDesignUpdatePendingTransport checks decoded JSON before it becomes a service value.
 func validatejsonDesignUpdatePendingTransport(value *jsonDesignUpdatePendingTransport) (err error) {
@@ -21497,8 +21390,7 @@ func validatejsonDesigningChangeTransport(value *jsonDesigningChangeTransport) (
 }
 
 // jsonDetachedWorkingCopyTransport stores JSON fields until they have been validated.
-type jsonDetachedWorkingCopyTransport struct {
-}
+type jsonDetachedWorkingCopyTransport struct{}
 
 // validatejsonDetachedWorkingCopyTransport checks decoded JSON before it becomes a service value.
 func validatejsonDetachedWorkingCopyTransport(value *jsonDetachedWorkingCopyTransport) (err error) {
@@ -22031,8 +21923,7 @@ func validatejsonDrawingReviewStartingCommitTransport(value *jsonDrawingReviewSt
 }
 
 // jsonDropAnsweredQuestionTransport stores JSON fields until they have been validated.
-type jsonDropAnsweredQuestionTransport struct {
-}
+type jsonDropAnsweredQuestionTransport struct{}
 
 // validatejsonDropAnsweredQuestionTransport checks decoded JSON before it becomes a service value.
 func validatejsonDropAnsweredQuestionTransport(value *jsonDropAnsweredQuestionTransport) (err error) {
@@ -22481,8 +22372,7 @@ func validatejsonEmbeddedDesignChangesTransport(value *jsonEmbeddedDesignChanges
 }
 
 // jsonEmptyAgentReportTransport stores JSON fields until they have been validated.
-type jsonEmptyAgentReportTransport struct {
-}
+type jsonEmptyAgentReportTransport struct{}
 
 // validatejsonEmptyAgentReportTransport checks decoded JSON before it becomes a service value.
 func validatejsonEmptyAgentReportTransport(value *jsonEmptyAgentReportTransport) (err error) {
@@ -22494,8 +22384,7 @@ func validatejsonEmptyAgentReportTransport(value *jsonEmptyAgentReportTransport)
 }
 
 // jsonEndedManagedWorkerTransport stores JSON fields until they have been validated.
-type jsonEndedManagedWorkerTransport struct {
-}
+type jsonEndedManagedWorkerTransport struct{}
 
 // validatejsonEndedManagedWorkerTransport checks decoded JSON before it becomes a service value.
 func validatejsonEndedManagedWorkerTransport(value *jsonEndedManagedWorkerTransport) (err error) {
@@ -22666,8 +22555,7 @@ func validatejsonFileChangeDetailTransport(value *jsonFileChangeDetailTransport)
 }
 
 // jsonFileMetadataChangeTransport stores JSON fields until they have been validated.
-type jsonFileMetadataChangeTransport struct {
-}
+type jsonFileMetadataChangeTransport struct{}
 
 // validatejsonFileMetadataChangeTransport checks decoded JSON before it becomes a service value.
 func validatejsonFileMetadataChangeTransport(value *jsonFileMetadataChangeTransport) (err error) {
@@ -22773,8 +22661,7 @@ func validatejsonFileTextTransport(value *jsonFileTextTransport) (err error) {
 }
 
 // jsonGenerateCodePayloadTransport stores JSON fields until they have been validated.
-type jsonGenerateCodePayloadTransport struct {
-}
+type jsonGenerateCodePayloadTransport struct{}
 
 // validatejsonGenerateCodePayloadTransport checks decoded JSON before it becomes a service value.
 func validatejsonGenerateCodePayloadTransport(value *jsonGenerateCodePayloadTransport) (err error) {
@@ -23218,8 +23105,7 @@ func validatejsonHandOverModelSettingsPayloadTransport(value *jsonHandOverModelS
 }
 
 // jsonIdleAgentActivityTransport stores JSON fields until they have been validated.
-type jsonIdleAgentActivityTransport struct {
-}
+type jsonIdleAgentActivityTransport struct{}
 
 // validatejsonIdleAgentActivityTransport checks decoded JSON before it becomes a service value.
 func validatejsonIdleAgentActivityTransport(value *jsonIdleAgentActivityTransport) (err error) {
@@ -23268,8 +23154,7 @@ func validatejsonIgnoredCollisionPageTransport(value *jsonIgnoredCollisionPageTr
 }
 
 // jsonImportComparisonUnavailableTransport stores JSON fields until they have been validated.
-type jsonImportComparisonUnavailableTransport struct {
-}
+type jsonImportComparisonUnavailableTransport struct{}
 
 // validatejsonImportComparisonUnavailableTransport checks decoded JSON before it becomes a service value.
 func validatejsonImportComparisonUnavailableTransport(value *jsonImportComparisonUnavailableTransport) (err error) {
@@ -23369,8 +23254,7 @@ func validatejsonInitProjectResultTransport(value *jsonInitProjectResultTranspor
 }
 
 // jsonInitializeProjectTransport stores JSON fields until they have been validated.
-type jsonInitializeProjectTransport struct {
-}
+type jsonInitializeProjectTransport struct{}
 
 // validatejsonInitializeProjectTransport checks decoded JSON before it becomes a service value.
 func validatejsonInitializeProjectTransport(value *jsonInitializeProjectTransport) (err error) {
@@ -23573,8 +23457,7 @@ func validatejsonInstalledAgentOptionTransport(value *jsonInstalledAgentOptionTr
 }
 
 // jsonKeepProposalArchitectureTransport stores JSON fields until they have been validated.
-type jsonKeepProposalArchitectureTransport struct {
-}
+type jsonKeepProposalArchitectureTransport struct{}
 
 // validatejsonKeepProposalArchitectureTransport checks decoded JSON before it becomes a service value.
 func validatejsonKeepProposalArchitectureTransport(value *jsonKeepProposalArchitectureTransport) (err error) {
@@ -23993,8 +23876,7 @@ func validatejsonLiveTargetEndedTransport(value *jsonLiveTargetEndedTransport) (
 }
 
 // jsonLiveTargetNoneTransport stores JSON fields until they have been validated.
-type jsonLiveTargetNoneTransport struct {
-}
+type jsonLiveTargetNoneTransport struct{}
 
 // validatejsonLiveTargetNoneTransport checks decoded JSON before it becomes a service value.
 func validatejsonLiveTargetNoneTransport(value *jsonLiveTargetNoneTransport) (err error) {
@@ -24729,8 +24611,7 @@ func validatejsonMigrationAssignmentTransport(value *jsonMigrationAssignmentTran
 }
 
 // jsonMigrationAvailableTransport stores JSON fields until they have been validated.
-type jsonMigrationAvailableTransport struct {
-}
+type jsonMigrationAvailableTransport struct{}
 
 // validatejsonMigrationAvailableTransport checks decoded JSON before it becomes a service value.
 func validatejsonMigrationAvailableTransport(value *jsonMigrationAvailableTransport) (err error) {
@@ -24742,8 +24623,7 @@ func validatejsonMigrationAvailableTransport(value *jsonMigrationAvailableTransp
 }
 
 // jsonMissingBaseCommitTransport stores JSON fields until they have been validated.
-type jsonMissingBaseCommitTransport struct {
-}
+type jsonMissingBaseCommitTransport struct{}
 
 // validatejsonMissingBaseCommitTransport checks decoded JSON before it becomes a service value.
 func validatejsonMissingBaseCommitTransport(value *jsonMissingBaseCommitTransport) (err error) {
@@ -24938,8 +24818,7 @@ func validatejsonModelGatewayTransport(value *jsonModelGatewayTransport) (err er
 }
 
 // jsonModelNoneTransport stores JSON fields until they have been validated.
-type jsonModelNoneTransport struct {
-}
+type jsonModelNoneTransport struct{}
 
 // validatejsonModelNoneTransport checks decoded JSON before it becomes a service value.
 func validatejsonModelNoneTransport(value *jsonModelNoneTransport) (err error) {
@@ -25046,8 +24925,7 @@ func validatejsonModuleFloorBlockTransport(value *jsonModuleFloorBlockTransport)
 }
 
 // jsonNewServiceTransport stores JSON fields until they have been validated.
-type jsonNewServiceTransport struct {
-}
+type jsonNewServiceTransport struct{}
 
 // validatejsonNewServiceTransport checks decoded JSON before it becomes a service value.
 func validatejsonNewServiceTransport(value *jsonNewServiceTransport) (err error) {
@@ -25059,8 +24937,7 @@ func validatejsonNewServiceTransport(value *jsonNewServiceTransport) (err error)
 }
 
 // jsonNoRecipientTransport stores JSON fields until they have been validated.
-type jsonNoRecipientTransport struct {
-}
+type jsonNoRecipientTransport struct{}
 
 // validatejsonNoRecipientTransport checks decoded JSON before it becomes a service value.
 func validatejsonNoRecipientTransport(value *jsonNoRecipientTransport) (err error) {
@@ -25072,8 +24949,7 @@ func validatejsonNoRecipientTransport(value *jsonNoRecipientTransport) (err erro
 }
 
 // jsonNoRepairNeededTransport stores JSON fields until they have been validated.
-type jsonNoRepairNeededTransport struct {
-}
+type jsonNoRepairNeededTransport struct{}
 
 // validatejsonNoRepairNeededTransport checks decoded JSON before it becomes a service value.
 func validatejsonNoRepairNeededTransport(value *jsonNoRepairNeededTransport) (err error) {
@@ -25085,8 +24961,7 @@ func validatejsonNoRepairNeededTransport(value *jsonNoRepairNeededTransport) (er
 }
 
 // jsonNoRepositoryFindingFilesTransport stores JSON fields until they have been validated.
-type jsonNoRepositoryFindingFilesTransport struct {
-}
+type jsonNoRepositoryFindingFilesTransport struct{}
 
 // validatejsonNoRepositoryFindingFilesTransport checks decoded JSON before it becomes a service value.
 func validatejsonNoRepositoryFindingFilesTransport(value *jsonNoRepositoryFindingFilesTransport) (err error) {
@@ -25115,8 +24990,7 @@ func validatejsonNoSavedBriefTransport(value *jsonNoSavedBriefTransport) (err er
 }
 
 // jsonNoSeparateArchitectureRepairTransport stores JSON fields until they have been validated.
-type jsonNoSeparateArchitectureRepairTransport struct {
-}
+type jsonNoSeparateArchitectureRepairTransport struct{}
 
 // validatejsonNoSeparateArchitectureRepairTransport checks decoded JSON before it becomes a service value.
 func validatejsonNoSeparateArchitectureRepairTransport(value *jsonNoSeparateArchitectureRepairTransport) (err error) {
@@ -25128,8 +25002,7 @@ func validatejsonNoSeparateArchitectureRepairTransport(value *jsonNoSeparateArch
 }
 
 // jsonNotComparedCommitsTransport stores JSON fields until they have been validated.
-type jsonNotComparedCommitsTransport struct {
-}
+type jsonNotComparedCommitsTransport struct{}
 
 // validatejsonNotComparedCommitsTransport checks decoded JSON before it becomes a service value.
 func validatejsonNotComparedCommitsTransport(value *jsonNotComparedCommitsTransport) (err error) {
@@ -25242,8 +25115,7 @@ func validatejsonOpenBuildSummaryTransport(value *jsonOpenBuildSummaryTransport)
 }
 
 // jsonOpenDecisionTransport stores JSON fields until they have been validated.
-type jsonOpenDecisionTransport struct {
-}
+type jsonOpenDecisionTransport struct{}
 
 // validatejsonOpenDecisionTransport checks decoded JSON before it becomes a service value.
 func validatejsonOpenDecisionTransport(value *jsonOpenDecisionTransport) (err error) {
@@ -25397,8 +25269,7 @@ func validatejsonOpenedDesignTransport(value *jsonOpenedDesignTransport) (err er
 }
 
 // jsonOperatorEvaluatorTestsTransport stores JSON fields until they have been validated.
-type jsonOperatorEvaluatorTestsTransport struct {
-}
+type jsonOperatorEvaluatorTestsTransport struct{}
 
 // validatejsonOperatorEvaluatorTestsTransport checks decoded JSON before it becomes a service value.
 func validatejsonOperatorEvaluatorTestsTransport(value *jsonOperatorEvaluatorTestsTransport) (err error) {
@@ -25521,8 +25392,7 @@ func validatejsonOwedProposalReviewTransport(value *jsonOwedProposalReviewTransp
 }
 
 // jsonPassedDependencyCheckTransport stores JSON fields until they have been validated.
-type jsonPassedDependencyCheckTransport struct {
-}
+type jsonPassedDependencyCheckTransport struct{}
 
 // validatejsonPassedDependencyCheckTransport checks decoded JSON before it becomes a service value.
 func validatejsonPassedDependencyCheckTransport(value *jsonPassedDependencyCheckTransport) (err error) {
@@ -25534,8 +25404,7 @@ func validatejsonPassedDependencyCheckTransport(value *jsonPassedDependencyCheck
 }
 
 // jsonPausedBuildResumeTransport stores JSON fields until they have been validated.
-type jsonPausedBuildResumeTransport struct {
-}
+type jsonPausedBuildResumeTransport struct{}
 
 // validatejsonPausedBuildResumeTransport checks decoded JSON before it becomes a service value.
 func validatejsonPausedBuildResumeTransport(value *jsonPausedBuildResumeTransport) (err error) {
@@ -25589,8 +25458,7 @@ func validatejsonPendingDrawingRefreshTransport(value *jsonPendingDrawingRefresh
 }
 
 // jsonPermissionPromptsTransport stores JSON fields until they have been validated.
-type jsonPermissionPromptsTransport struct {
-}
+type jsonPermissionPromptsTransport struct{}
 
 // validatejsonPermissionPromptsTransport checks decoded JSON before it becomes a service value.
 func validatejsonPermissionPromptsTransport(value *jsonPermissionPromptsTransport) (err error) {
@@ -25878,8 +25746,7 @@ func validatejsonProgressStepTransport(value *jsonProgressStepTransport) (err er
 }
 
 // jsonProjectActivitySubjectTransport stores JSON fields until they have been validated.
-type jsonProjectActivitySubjectTransport struct {
-}
+type jsonProjectActivitySubjectTransport struct{}
 
 // validatejsonProjectActivitySubjectTransport checks decoded JSON before it becomes a service value.
 func validatejsonProjectActivitySubjectTransport(value *jsonProjectActivitySubjectTransport) (err error) {
@@ -25963,8 +25830,7 @@ func validatejsonProjectCheckRunningTransport(value *jsonProjectCheckRunningTran
 }
 
 // jsonProjectDefaultPermissionTransport stores JSON fields until they have been validated.
-type jsonProjectDefaultPermissionTransport struct {
-}
+type jsonProjectDefaultPermissionTransport struct{}
 
 // validatejsonProjectDefaultPermissionTransport checks decoded JSON before it becomes a service value.
 func validatejsonProjectDefaultPermissionTransport(value *jsonProjectDefaultPermissionTransport) (err error) {
@@ -25976,8 +25842,7 @@ func validatejsonProjectDefaultPermissionTransport(value *jsonProjectDefaultPerm
 }
 
 // jsonProjectSubjectTransport stores JSON fields until they have been validated.
-type jsonProjectSubjectTransport struct {
-}
+type jsonProjectSubjectTransport struct{}
 
 // validatejsonProjectSubjectTransport checks decoded JSON before it becomes a service value.
 func validatejsonProjectSubjectTransport(value *jsonProjectSubjectTransport) (err error) {
@@ -27085,8 +26950,7 @@ func validatejsonReadCheckOutputPayloadTransport(value *jsonReadCheckOutputPaylo
 }
 
 // jsonReadingSavedRepositoryCheckTransport stores JSON fields until they have been validated.
-type jsonReadingSavedRepositoryCheckTransport struct {
-}
+type jsonReadingSavedRepositoryCheckTransport struct{}
 
 // validatejsonReadingSavedRepositoryCheckTransport checks decoded JSON before it becomes a service value.
 func validatejsonReadingSavedRepositoryCheckTransport(value *jsonReadingSavedRepositoryCheckTransport) (err error) {
@@ -27098,8 +26962,7 @@ func validatejsonReadingSavedRepositoryCheckTransport(value *jsonReadingSavedRep
 }
 
 // jsonReadyToDraftTransport stores JSON fields until they have been validated.
-type jsonReadyToDraftTransport struct {
-}
+type jsonReadyToDraftTransport struct{}
 
 // validatejsonReadyToDraftTransport checks decoded JSON before it becomes a service value.
 func validatejsonReadyToDraftTransport(value *jsonReadyToDraftTransport) (err error) {
@@ -27206,8 +27069,7 @@ func validatejsonRecordedCommitmentTransport(value *jsonRecordedCommitmentTransp
 }
 
 // jsonRecordedDecisionTransport stores JSON fields until they have been validated.
-type jsonRecordedDecisionTransport struct {
-}
+type jsonRecordedDecisionTransport struct{}
 
 // validatejsonRecordedDecisionTransport checks decoded JSON before it becomes a service value.
 func validatejsonRecordedDecisionTransport(value *jsonRecordedDecisionTransport) (err error) {
@@ -27535,8 +27397,7 @@ func validatejsonRecordedTestCoverageTransport(value *jsonRecordedTestCoverageTr
 }
 
 // jsonRefusedFileTransport stores JSON fields until they have been validated.
-type jsonRefusedFileTransport struct {
-}
+type jsonRefusedFileTransport struct{}
 
 // validatejsonRefusedFileTransport checks decoded JSON before it becomes a service value.
 func validatejsonRefusedFileTransport(value *jsonRefusedFileTransport) (err error) {
@@ -27565,8 +27426,7 @@ func validatejsonRefusedImportTransport(value *jsonRefusedImportTransport) (err 
 }
 
 // jsonRemovedBriefOutcomeTransport stores JSON fields until they have been validated.
-type jsonRemovedBriefOutcomeTransport struct {
-}
+type jsonRemovedBriefOutcomeTransport struct{}
 
 // validatejsonRemovedBriefOutcomeTransport checks decoded JSON before it becomes a service value.
 func validatejsonRemovedBriefOutcomeTransport(value *jsonRemovedBriefOutcomeTransport) (err error) {
@@ -27578,8 +27438,7 @@ func validatejsonRemovedBriefOutcomeTransport(value *jsonRemovedBriefOutcomeTran
 }
 
 // jsonRepairApprovalAvailableTransport stores JSON fields until they have been validated.
-type jsonRepairApprovalAvailableTransport struct {
-}
+type jsonRepairApprovalAvailableTransport struct{}
 
 // validatejsonRepairApprovalAvailableTransport checks decoded JSON before it becomes a service value.
 func validatejsonRepairApprovalAvailableTransport(value *jsonRepairApprovalAvailableTransport) (err error) {
@@ -29289,8 +29148,7 @@ func validatejsonRestartForCurrentCommitTransport(value *jsonRestartForCurrentCo
 }
 
 // jsonRetainExampleTransport stores JSON fields until they have been validated.
-type jsonRetainExampleTransport struct {
-}
+type jsonRetainExampleTransport struct{}
 
 // validatejsonRetainExampleTransport checks decoded JSON before it becomes a service value.
 func validatejsonRetainExampleTransport(value *jsonRetainExampleTransport) (err error) {
@@ -29302,8 +29160,7 @@ func validatejsonRetainExampleTransport(value *jsonRetainExampleTransport) (err 
 }
 
 // jsonRetainPreservedBehaviorTransport stores JSON fields until they have been validated.
-type jsonRetainPreservedBehaviorTransport struct {
-}
+type jsonRetainPreservedBehaviorTransport struct{}
 
 // validatejsonRetainPreservedBehaviorTransport checks decoded JSON before it becomes a service value.
 func validatejsonRetainPreservedBehaviorTransport(value *jsonRetainPreservedBehaviorTransport) (err error) {
@@ -29315,8 +29172,7 @@ func validatejsonRetainPreservedBehaviorTransport(value *jsonRetainPreservedBeha
 }
 
 // jsonRetainQuestionAnswerTransport stores JSON fields until they have been validated.
-type jsonRetainQuestionAnswerTransport struct {
-}
+type jsonRetainQuestionAnswerTransport struct{}
 
 // validatejsonRetainQuestionAnswerTransport checks decoded JSON before it becomes a service value.
 func validatejsonRetainQuestionAnswerTransport(value *jsonRetainQuestionAnswerTransport) (err error) {
@@ -29382,8 +29238,7 @@ func validatejsonReviewRecoveryTransport(value *jsonReviewRecoveryTransport) (er
 }
 
 // jsonReviewerConnectionTransport stores JSON fields until they have been validated.
-type jsonReviewerConnectionTransport struct {
-}
+type jsonReviewerConnectionTransport struct{}
 
 // validatejsonReviewerConnectionTransport checks decoded JSON before it becomes a service value.
 func validatejsonReviewerConnectionTransport(value *jsonReviewerConnectionTransport) (err error) {
@@ -29482,8 +29337,7 @@ func validatejsonRevisedBriefWordingTransport(value *jsonRevisedBriefWordingTran
 }
 
 // jsonRevisedEarlierRequestTransport stores JSON fields until they have been validated.
-type jsonRevisedEarlierRequestTransport struct {
-}
+type jsonRevisedEarlierRequestTransport struct{}
 
 // validatejsonRevisedEarlierRequestTransport checks decoded JSON before it becomes a service value.
 func validatejsonRevisedEarlierRequestTransport(value *jsonRevisedEarlierRequestTransport) (err error) {
@@ -29719,8 +29573,7 @@ func validatejsonRoleAvailabilityTransport(value jsonRoleAvailabilityTransport) 
 }
 
 // jsonRunApprovalAvailableTransport stores JSON fields until they have been validated.
-type jsonRunApprovalAvailableTransport struct {
-}
+type jsonRunApprovalAvailableTransport struct{}
 
 // validatejsonRunApprovalAvailableTransport checks decoded JSON before it becomes a service value.
 func validatejsonRunApprovalAvailableTransport(value *jsonRunApprovalAvailableTransport) (err error) {
@@ -29754,8 +29607,7 @@ func validatejsonRunApprovalBlockedTransport(value *jsonRunApprovalBlockedTransp
 }
 
 // jsonRunEvaluatorMappingUnknownTransport stores JSON fields until they have been validated.
-type jsonRunEvaluatorMappingUnknownTransport struct {
-}
+type jsonRunEvaluatorMappingUnknownTransport struct{}
 
 // validatejsonRunEvaluatorMappingUnknownTransport checks decoded JSON before it becomes a service value.
 func validatejsonRunEvaluatorMappingUnknownTransport(value *jsonRunEvaluatorMappingUnknownTransport) (err error) {
@@ -29791,8 +29643,7 @@ func validatejsonRunStoryMappingTransport(value *jsonRunStoryMappingTransport) (
 }
 
 // jsonRunStoryNotRecordedTransport stores JSON fields until they have been validated.
-type jsonRunStoryNotRecordedTransport struct {
-}
+type jsonRunStoryNotRecordedTransport struct{}
 
 // validatejsonRunStoryNotRecordedTransport checks decoded JSON before it becomes a service value.
 func validatejsonRunStoryNotRecordedTransport(value *jsonRunStoryNotRecordedTransport) (err error) {
@@ -29804,8 +29655,7 @@ func validatejsonRunStoryNotRecordedTransport(value *jsonRunStoryNotRecordedTran
 }
 
 // jsonRunningChecksTransport stores JSON fields until they have been validated.
-type jsonRunningChecksTransport struct {
-}
+type jsonRunningChecksTransport struct{}
 
 // validatejsonRunningChecksTransport checks decoded JSON before it becomes a service value.
 func validatejsonRunningChecksTransport(value *jsonRunningChecksTransport) (err error) {
@@ -30248,8 +30098,7 @@ func validatejsonSavedScopeRecheckTransport(value *jsonSavedScopeRecheckTranspor
 }
 
 // jsonSavedServiceAppliesTransport stores JSON fields until they have been validated.
-type jsonSavedServiceAppliesTransport struct {
-}
+type jsonSavedServiceAppliesTransport struct{}
 
 // validatejsonSavedServiceAppliesTransport checks decoded JSON before it becomes a service value.
 func validatejsonSavedServiceAppliesTransport(value *jsonSavedServiceAppliesTransport) (err error) {
@@ -30601,8 +30450,7 @@ func validatejsonServiceImportCheckFailureTransport(value *jsonServiceImportChec
 }
 
 // jsonServiceImportCheckTransport stores JSON fields until they have been validated.
-type jsonServiceImportCheckTransport struct {
-}
+type jsonServiceImportCheckTransport struct{}
 
 // validatejsonServiceImportCheckTransport checks decoded JSON before it becomes a service value.
 func validatejsonServiceImportCheckTransport(value *jsonServiceImportCheckTransport) (err error) {
@@ -31231,8 +31079,7 @@ func validatejsonServiceStartupFirstReviewTransport(value *jsonServiceStartupFir
 }
 
 // jsonServiceStartupPreparingTransport stores JSON fields until they have been validated.
-type jsonServiceStartupPreparingTransport struct {
-}
+type jsonServiceStartupPreparingTransport struct{}
 
 // validatejsonServiceStartupPreparingTransport checks decoded JSON before it becomes a service value.
 func validatejsonServiceStartupPreparingTransport(value *jsonServiceStartupPreparingTransport) (err error) {
@@ -31479,8 +31326,7 @@ func validatejsonServiceStartupVersionTransport(value jsonServiceStartupVersionT
 }
 
 // jsonServingEntrypointFoundTransport stores JSON fields until they have been validated.
-type jsonServingEntrypointFoundTransport struct {
-}
+type jsonServingEntrypointFoundTransport struct{}
 
 // validatejsonServingEntrypointFoundTransport checks decoded JSON before it becomes a service value.
 func validatejsonServingEntrypointFoundTransport(value *jsonServingEntrypointFoundTransport) (err error) {
@@ -31518,8 +31364,7 @@ func validatejsonSetAsideChangeResultTransport(value *jsonSetAsideChangeResultTr
 }
 
 // jsonSeveralRecipientsTransport stores JSON fields until they have been validated.
-type jsonSeveralRecipientsTransport struct {
-}
+type jsonSeveralRecipientsTransport struct{}
 
 // validatejsonSeveralRecipientsTransport checks decoded JSON before it becomes a service value.
 func validatejsonSeveralRecipientsTransport(value *jsonSeveralRecipientsTransport) (err error) {
@@ -31833,8 +31678,7 @@ func validatejsonSkepticNextActionTransport(value jsonSkepticNextActionTransport
 }
 
 // jsonSkepticNoWorkTransport stores JSON fields until they have been validated.
-type jsonSkepticNoWorkTransport struct {
-}
+type jsonSkepticNoWorkTransport struct{}
 
 // validatejsonSkepticNoWorkTransport checks decoded JSON before it becomes a service value.
 func validatejsonSkepticNoWorkTransport(value *jsonSkepticNoWorkTransport) (err error) {
@@ -32080,8 +31924,7 @@ func validatejsonStartLiveTargetPayloadTransport(value *jsonStartLiveTargetPaylo
 }
 
 // jsonStartRequestTransport stores JSON fields until they have been validated.
-type jsonStartRequestTransport struct {
-}
+type jsonStartRequestTransport struct{}
 
 // validatejsonStartRequestTransport checks decoded JSON before it becomes a service value.
 func validatejsonStartRequestTransport(value *jsonStartRequestTransport) (err error) {
@@ -32504,8 +32347,7 @@ func validatejsonStartupServiceAddressTransport(value *jsonStartupServiceAddress
 }
 
 // jsonStartupTCPReadinessTransport stores JSON fields until they have been validated.
-type jsonStartupTCPReadinessTransport struct {
-}
+type jsonStartupTCPReadinessTransport struct{}
 
 // validatejsonStartupTCPReadinessTransport checks decoded JSON before it becomes a service value.
 func validatejsonStartupTCPReadinessTransport(value *jsonStartupTCPReadinessTransport) (err error) {
@@ -36923,8 +36765,7 @@ func validatejsonTerminalTicketResultTransport(value *jsonTerminalTicketResultTr
 }
 
 // jsonTestCoverageNotRecordedTransport stores JSON fields until they have been validated.
-type jsonTestCoverageNotRecordedTransport struct {
-}
+type jsonTestCoverageNotRecordedTransport struct{}
 
 // validatejsonTestCoverageNotRecordedTransport checks decoded JSON before it becomes a service value.
 func validatejsonTestCoverageNotRecordedTransport(value *jsonTestCoverageNotRecordedTransport) (err error) {
@@ -38205,8 +38046,7 @@ func validatejsonTesterCheckRecoveryTransport(value *jsonTesterCheckRecoveryTran
 }
 
 // jsonTesterCopyAssignmentTransport stores JSON fields until they have been validated.
-type jsonTesterCopyAssignmentTransport struct {
-}
+type jsonTesterCopyAssignmentTransport struct{}
 
 // validatejsonTesterCopyAssignmentTransport checks decoded JSON before it becomes a service value.
 func validatejsonTesterCopyAssignmentTransport(value *jsonTesterCopyAssignmentTransport) (err error) {
@@ -38257,8 +38097,7 @@ func validatejsonTestsAcceptedTransport(value *jsonTestsAcceptedTransport) (err 
 }
 
 // jsonTestsAssignedTransport stores JSON fields until they have been validated.
-type jsonTestsAssignedTransport struct {
-}
+type jsonTestsAssignedTransport struct{}
 
 // validatejsonTestsAssignedTransport checks decoded JSON before it becomes a service value.
 func validatejsonTestsAssignedTransport(value *jsonTestsAssignedTransport) (err error) {
@@ -38372,8 +38211,7 @@ func validatejsonTestsNeedChangesTransport(value *jsonTestsNeedChangesTransport)
 }
 
 // jsonTestsNotUsedTransport stores JSON fields until they have been validated.
-type jsonTestsNotUsedTransport struct {
-}
+type jsonTestsNotUsedTransport struct{}
 
 // validatejsonTestsNotUsedTransport checks decoded JSON before it becomes a service value.
 func validatejsonTestsNotUsedTransport(value *jsonTestsNotUsedTransport) (err error) {
@@ -38385,8 +38223,7 @@ func validatejsonTestsNotUsedTransport(value *jsonTestsNotUsedTransport) (err er
 }
 
 // jsonTestsNotYetAcceptedTransport stores JSON fields until they have been validated.
-type jsonTestsNotYetAcceptedTransport struct {
-}
+type jsonTestsNotYetAcceptedTransport struct{}
 
 // validatejsonTestsNotYetAcceptedTransport checks decoded JSON before it becomes a service value.
 func validatejsonTestsNotYetAcceptedTransport(value *jsonTestsNotYetAcceptedTransport) (err error) {
@@ -38398,8 +38235,7 @@ func validatejsonTestsNotYetAcceptedTransport(value *jsonTestsNotYetAcceptedTran
 }
 
 // jsonTestsReportedTransport stores JSON fields until they have been validated.
-type jsonTestsReportedTransport struct {
-}
+type jsonTestsReportedTransport struct{}
 
 // validatejsonTestsReportedTransport checks decoded JSON before it becomes a service value.
 func validatejsonTestsReportedTransport(value *jsonTestsReportedTransport) (err error) {
@@ -38720,8 +38556,7 @@ func validatejsonTraceTickTransport(value *jsonTraceTickTransport) (err error) {
 }
 
 // jsonUnavailableBuildWorkerTransport stores JSON fields until they have been validated.
-type jsonUnavailableBuildWorkerTransport struct {
-}
+type jsonUnavailableBuildWorkerTransport struct{}
 
 // validatejsonUnavailableBuildWorkerTransport checks decoded JSON before it becomes a service value.
 func validatejsonUnavailableBuildWorkerTransport(value *jsonUnavailableBuildWorkerTransport) (err error) {
@@ -38761,8 +38596,7 @@ func validatejsonUnavailableDependencyComparisonTransport(value *jsonUnavailable
 }
 
 // jsonUnavailableEarlierRequestTransport stores JSON fields until they have been validated.
-type jsonUnavailableEarlierRequestTransport struct {
-}
+type jsonUnavailableEarlierRequestTransport struct{}
 
 // validatejsonUnavailableEarlierRequestTransport checks decoded JSON before it becomes a service value.
 func validatejsonUnavailableEarlierRequestTransport(value *jsonUnavailableEarlierRequestTransport) (err error) {
@@ -38774,8 +38608,7 @@ func validatejsonUnavailableEarlierRequestTransport(value *jsonUnavailableEarlie
 }
 
 // jsonUnchangedFileTransport stores JSON fields until they have been validated.
-type jsonUnchangedFileTransport struct {
-}
+type jsonUnchangedFileTransport struct{}
 
 // validatejsonUnchangedFileTransport checks decoded JSON before it becomes a service value.
 func validatejsonUnchangedFileTransport(value *jsonUnchangedFileTransport) (err error) {
@@ -38848,8 +38681,7 @@ func validatejsonUnconfirmedCheckTransport(value *jsonUnconfirmedCheckTransport)
 }
 
 // jsonUnobservedRepositoryCheckTransport stores JSON fields until they have been validated.
-type jsonUnobservedRepositoryCheckTransport struct {
-}
+type jsonUnobservedRepositoryCheckTransport struct{}
 
 // validatejsonUnobservedRepositoryCheckTransport checks decoded JSON before it becomes a service value.
 func validatejsonUnobservedRepositoryCheckTransport(value *jsonUnobservedRepositoryCheckTransport) (err error) {
@@ -39027,8 +38859,7 @@ func validatejsonUnrecordedPersonAnswerTransport(value *jsonUnrecordedPersonAnsw
 }
 
 // jsonUnresolvedWorkingCopyIndexTransport stores JSON fields until they have been validated.
-type jsonUnresolvedWorkingCopyIndexTransport struct {
-}
+type jsonUnresolvedWorkingCopyIndexTransport struct{}
 
 // validatejsonUnresolvedWorkingCopyIndexTransport checks decoded JSON before it becomes a service value.
 func validatejsonUnresolvedWorkingCopyIndexTransport(value *jsonUnresolvedWorkingCopyIndexTransport) (err error) {
@@ -39108,8 +38939,7 @@ func validatejsonUnsavedRepositoryCheckTransport(value *jsonUnsavedRepositoryChe
 }
 
 // jsonUnsubmittedBriefTransport stores JSON fields until they have been validated.
-type jsonUnsubmittedBriefTransport struct {
-}
+type jsonUnsubmittedBriefTransport struct{}
 
 // validatejsonUnsubmittedBriefTransport checks decoded JSON before it becomes a service value.
 func validatejsonUnsubmittedBriefTransport(value *jsonUnsubmittedBriefTransport) (err error) {
