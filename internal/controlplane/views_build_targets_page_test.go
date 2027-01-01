@@ -206,8 +206,10 @@ expect(!findFileAction("Refresh"), "a vanished file was mistaken for a missing c
 page.$('.dp-head button[aria-label="Back to files"]').click();
 const emptyFile = await until(() => refreshedFile("sample13.txt"), "Back from the absent file did not reopen the list");
 emptyFile.click();
-await until(() => page.$('.dp [role="tabpanel"]:not([hidden]) pre code')?.textContent === "",
+await until(() => page.$('.dp [role="tabpanel"]:not([hidden])')?.textContent.trim() === "This file is empty.",
   "the empty file lost its Current view");
+expect(!page.$('.dp [role="tabpanel"]:not([hidden]) pre code'),
+  "the empty file rendered a placeholder code block");
 expect(page.$$('.dp [role="tab"]').map(tab => tab.textContent.trim()).join("|") === "Current",
   "the empty file showed comparisons with no changes");
 closeFiles();
