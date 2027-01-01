@@ -31,7 +31,7 @@ func (record storedChangeCard) checkAppliedOptionBaselines(
 ) ([]designeval.OptionDiagnostic, error) {
 	choices := make(map[string]appliedDesignChoice)
 	for _, update := range record.designUpdates {
-		applied, ok := update.Item.Status.AsApplied()
+		applied, ok := update.standingResult()
 		if !ok || applied.RequestRevision != next.card.RequestRevision &&
 			!slices.Contains(record.revisionOrder, applied.RequestRevision) {
 			continue

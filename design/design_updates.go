@@ -319,7 +319,10 @@ var DesignUpdate = Type("DesignUpdate", func() {
 			Attribute("request_revision", String, "New proposal produced by this update.")
 			Attribute("changes", ArrayOf(StudioChange), "Changed design targets beyond the person's edited words. Empty for wording-only changes.")
 			Attribute("reworded", Boolean, "Whether the resulting authored document differs from the prepared merge of the person's edit.")
-			Required("request_revision", "changes", "reworded")
+			Attribute("proposal_outcome", String, "What the person decided about the proposal this update changed. waiting means neither agreed nor declined. agreed means the result counts toward the agreed design. declined means its answers and removals no longer count, though the version stays readable.", func() {
+				Enum("waiting", "agreed", "declined")
+			})
+			Required("request_revision", "changes", "reworded", "proposal_outcome")
 		})
 		Attribute("not_applied", DesignUpdateNotApplied)
 		Attribute("cancelled", DesignUpdateCancelled)

@@ -89,7 +89,7 @@ func (c *ControlPlane) drawingReviewDraftFor(
 		// A saved assigned edit becomes the repair's working source. Keep the
 		// earlier source so edits made there while it was being reviewed survive.
 		for _, update := range slices.Backward(record.designUpdates) {
-			applied, ok := update.Item.Status.AsApplied()
+			applied, ok := update.standingResult()
 			if ok && designUpdateNeedsStoryRefresh(record, update) &&
 				(applied.RequestRevision == record.latest().card.RequestRevision ||
 					slices.Contains(record.revisionOrder, applied.RequestRevision)) {

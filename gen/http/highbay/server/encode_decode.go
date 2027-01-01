@@ -20703,6 +20703,7 @@ func marshalHighbayDesignUpdateStateAppliedToDesignUpdateStateAppliedResponseBod
 	res := &DesignUpdateStateAppliedResponseBody{
 		RequestRevision: v.RequestRevision,
 		Reworded:        v.Reworded,
+		ProposalOutcome: v.ProposalOutcome,
 	}
 	if v.Changes != nil {
 		res.Changes = make([]*StudioChangeResponseBody, len(v.Changes))

@@ -499,7 +499,7 @@ func TestAddToBuildChecksTheGroupManifest(t *testing.T) {
 	record.dependencyReview, err = compareProposalDependencies(t.Context(), repo, record.madeFrom, agreed)
 	require.NoError(t, err)
 	record.card.RequestRevision, err = computeCanonicalRevisionWithEvidence(
-		record.card, record.owner, record.designCommit, record.designDeps, record.stories, nil, record.dependencyReview,
+		record.card, record.owner, record.designCommit, record.designDeps, record.stories, nil, nil, record.dependencyReview,
 		nil, record.madeFrom,
 	)
 	require.NoError(t, err)
@@ -529,7 +529,7 @@ func TestBuildOrdersLaterAgreementOnRefreshedSource(t *testing.T) {
 	next.madeFrom = cloneMadeFromSnapshot(original.madeFrom)
 	next.madeFrom.Start.ProjectCommit = strings.Repeat("f", 40)
 	next.madeFrom.Start.Origin = projectRefreshOrigin
-	refreshed, err := record.confirmedRevisionIdentity(record.card, &next, record.decisionAnswers, false)
+	refreshed, err := record.confirmedRevisionIdentity(record.card, &next, record.decisionAnswers, nil, false)
 	require.NoError(t, err)
 	card := *record.card
 	card.RequestRevision = refreshed

@@ -63,12 +63,12 @@ func (record storedChangeCard) adoptedRepairStillApplies(
 	revision storedRevision, finding *genhighbay.SkepticFinding, check *genhighbay.SkepticRecheck,
 ) bool {
 	selected := revision.card.RequestRevision
-	position := slices.Index(record.revisionOrder, selected)
+	versions := record.versionsThrough(selected)
 	current := record.revisionTargets[selected][finding.TargetKey]
-	if position < 0 || current == "" {
+	if len(versions) == 0 || current == "" {
 		return false
 	}
-	earlier := record.revisionOrder[:position]
+	earlier := versions[:len(versions)-1]
 	agreed := record.revisionInForce()
 	if agreed.card.Status == StatusConfirmed && slices.Contains(earlier, agreed.card.RequestRevision) &&
 		current == record.revisionTargets[agreed.card.RequestRevision][finding.TargetKey] &&
@@ -160,8 +160,8 @@ func (record storedChangeCard) earlierReviewDefects(
 	revision storedRevision, recorded []*genhighbay.SkepticFinding, sources ...[]*genhighbay.SkepticFinding,
 ) []*genhighbay.SkepticFinding {
 	selected := revision.card.RequestRevision
-	position := slices.Index(record.revisionOrder, selected)
-	if position < 0 {
+	versions := record.versionsThrough(selected)
+	if len(versions) == 0 {
 		return nil
 	}
 	targets := record.revisionTargets[selected]
@@ -173,7 +173,7 @@ func (record storedChangeCard) earlierReviewDefects(
 	for _, findings := range sources {
 		for _, finding := range findings {
 			if finding.Kind != "defect" || seen[finding.ID] ||
-				!slices.Contains(record.revisionOrder[:position], finding.ReviewedRevision) {
+				!slices.Contains(versions[:len(versions)-1], finding.ReviewedRevision) {
 				continue
 			}
 			seen[finding.ID] = true

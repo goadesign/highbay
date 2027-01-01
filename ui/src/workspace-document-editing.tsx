@@ -2,6 +2,7 @@
 // Undo, and applied-update feedback for one current proposal revision.
 import React from "react";
 import { saveStoredValue, storedValue } from "./browser-storage";
+import { canUndoDesignUpdate } from "./domain/design-note";
 import { designChangePosition } from "./domain/design-path";
 import { matchingGeneratedMarkers } from "./domain/document-text";
 import type { WorkspaceAddress } from "./domain/journey";
@@ -56,7 +57,7 @@ export function proposalDocumentEditing({
       const draft = documentDrafts.status(changeID, file);
       const pending = pendingDocumentEdit(updates, file);
       const applied = lastDocumentEdit(updates, file, (status) =>
-        status.state === "applied" && status.request_revision === requestRevision);
+        status.state === "applied" && status.proposal_outcome !== "declined" && status.request_revision === requestRevision);
       const dismissKey = applied === undefined ? undefined : "highbay.design-result:" + JSON.stringify([changeID, applied.update_id]);
       return (
         <div className="document-update-feedback">
@@ -92,13 +93,15 @@ export function proposalDocumentEditing({
                   {change.title}
                 </WorkspaceLink>
               ))}
-              <WorkspaceWriteButton
-                variant="ghost"
-                disabled={disabled || companionState.designUpdatePending}
-                onClick={() => companion.requestDesignAction(changeID, requestRevision, "undo", applied.update_id)}
-              >
-                Undo
-              </WorkspaceWriteButton>
+              {!canUndoDesignUpdate(applied) ? null : (
+                <WorkspaceWriteButton
+                  variant="ghost"
+                  disabled={disabled || companionState.designUpdatePending}
+                  onClick={() => companion.requestDesignAction(changeID, requestRevision, "undo", applied.update_id)}
+                >
+                  Undo
+                </WorkspaceWriteButton>
+              )}
               {dismissKey === undefined ? null : (
                 <Button variant="ghost" onClick={() => { saveStoredValue(dismissKey, "true"); onRender(); }}>
                   Dismiss

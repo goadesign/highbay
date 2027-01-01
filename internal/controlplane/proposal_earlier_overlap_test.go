@@ -234,7 +234,7 @@ func reviseOverlapDocuments(
 	next.BasedOn = basis
 	revision, err := computeCanonicalRevisionWithEvidence(
 		&next, record.owner, record.designCommit, previous.designDeps, previous.stories,
-		previous.decisionAnswers, previous.dependencyReview,
+		previous.decisionAnswers, previous.decisionChanges, previous.dependencyReview,
 		previous.architectureReview.revisionIdentity(previous.baselineCommit), previous.madeFrom,
 	)
 	require.NoError(t, err)

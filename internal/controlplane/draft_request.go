@@ -105,7 +105,7 @@ func (c *ControlPlane) requestDraftCommits(request pendingDraftRequest) (base, n
 	if update == nil {
 		return "", "", nil
 	}
-	applied, ok := update.Item.Status.AsApplied()
+	applied, ok := update.standingResult()
 	if !ok || applied.RequestRevision != request.Revision ||
 		(record.latest().card.RequestRevision != request.Revision && !slices.Contains(record.revisionOrder, request.Revision)) {
 		return "", "", nil

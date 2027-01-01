@@ -2468,6 +2468,11 @@ type ApproveMergeResultDesignUpdateStateAppliedTransport struct {
 	// Whether the resulting authored document differs from the prepared merge of
 	// the person's edit.
 	Reworded *bool `json:"reworded"`
+	// What the person decided about the proposal this update changed. waiting
+	// means neither agreed nor declined. agreed means the result counts toward the
+	// agreed design. declined means its answers and removals no longer count,
+	// though the version stays readable.
+	ProposalOutcome *string `json:"proposal_outcome"`
 }
 
 // ValidateApproveMergeResultDesignUpdateStateAppliedTransport checks decoded JSON before it becomes a service value.
@@ -2484,11 +2489,19 @@ func ValidateApproveMergeResultDesignUpdateStateAppliedTransport(value *ApproveM
 	if value.Reworded == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reworded", "body"))
 	}
+	if value.ProposalOutcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_outcome", "body"))
+	}
 	for _, e := range value.Changes {
 		if e != nil {
 			if err2 := ValidateApproveMergeResultStudioChangeTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.ProposalOutcome != nil {
+		if !(*value.ProposalOutcome == "waiting" || *value.ProposalOutcome == "agreed" || *value.ProposalOutcome == "declined") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.proposal_outcome", *value.ProposalOutcome, []any{"waiting", "agreed", "declined"}))
 		}
 	}
 	return err
@@ -10346,6 +10359,11 @@ type ConfirmIntentResultDesignUpdateStateAppliedTransport struct {
 	// Whether the resulting authored document differs from the prepared merge of
 	// the person's edit.
 	Reworded *bool `json:"reworded"`
+	// What the person decided about the proposal this update changed. waiting
+	// means neither agreed nor declined. agreed means the result counts toward the
+	// agreed design. declined means its answers and removals no longer count,
+	// though the version stays readable.
+	ProposalOutcome *string `json:"proposal_outcome"`
 }
 
 // ValidateConfirmIntentResultDesignUpdateStateAppliedTransport checks decoded JSON before it becomes a service value.
@@ -10362,11 +10380,19 @@ func ValidateConfirmIntentResultDesignUpdateStateAppliedTransport(value *Confirm
 	if value.Reworded == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reworded", "body"))
 	}
+	if value.ProposalOutcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_outcome", "body"))
+	}
 	for _, e := range value.Changes {
 		if e != nil {
 			if err2 := ValidateConfirmIntentResultStudioChangeTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.ProposalOutcome != nil {
+		if !(*value.ProposalOutcome == "waiting" || *value.ProposalOutcome == "agreed" || *value.ProposalOutcome == "declined") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.proposal_outcome", *value.ProposalOutcome, []any{"waiting", "agreed", "declined"}))
 		}
 	}
 	return err
@@ -13403,6 +13429,11 @@ type DeclineRevisionResultDesignUpdateStateAppliedTransport struct {
 	// Whether the resulting authored document differs from the prepared merge of
 	// the person's edit.
 	Reworded *bool `json:"reworded"`
+	// What the person decided about the proposal this update changed. waiting
+	// means neither agreed nor declined. agreed means the result counts toward the
+	// agreed design. declined means its answers and removals no longer count,
+	// though the version stays readable.
+	ProposalOutcome *string `json:"proposal_outcome"`
 }
 
 // ValidateDeclineRevisionResultDesignUpdateStateAppliedTransport checks decoded JSON before it becomes a service value.
@@ -13419,11 +13450,19 @@ func ValidateDeclineRevisionResultDesignUpdateStateAppliedTransport(value *Decli
 	if value.Reworded == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reworded", "body"))
 	}
+	if value.ProposalOutcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_outcome", "body"))
+	}
 	for _, e := range value.Changes {
 		if e != nil {
 			if err2 := ValidateDeclineRevisionResultStudioChangeTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.ProposalOutcome != nil {
+		if !(*value.ProposalOutcome == "waiting" || *value.ProposalOutcome == "agreed" || *value.ProposalOutcome == "declined") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.proposal_outcome", *value.ProposalOutcome, []any{"waiting", "agreed", "declined"}))
 		}
 	}
 	return err
@@ -23497,6 +23536,11 @@ type GetChangeResultDesignUpdateStateAppliedTransport struct {
 	// Whether the resulting authored document differs from the prepared merge of
 	// the person's edit.
 	Reworded *bool `json:"reworded"`
+	// What the person decided about the proposal this update changed. waiting
+	// means neither agreed nor declined. agreed means the result counts toward the
+	// agreed design. declined means its answers and removals no longer count,
+	// though the version stays readable.
+	ProposalOutcome *string `json:"proposal_outcome"`
 }
 
 // ValidateGetChangeResultDesignUpdateStateAppliedTransport checks decoded JSON before it becomes a service value.
@@ -23513,11 +23557,19 @@ func ValidateGetChangeResultDesignUpdateStateAppliedTransport(value *GetChangeRe
 	if value.Reworded == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reworded", "body"))
 	}
+	if value.ProposalOutcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_outcome", "body"))
+	}
 	for _, e := range value.Changes {
 		if e != nil {
 			if err2 := ValidateGetChangeResultStudioChangeTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.ProposalOutcome != nil {
+		if !(*value.ProposalOutcome == "waiting" || *value.ProposalOutcome == "agreed" || *value.ProposalOutcome == "declined") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.proposal_outcome", *value.ProposalOutcome, []any{"waiting", "agreed", "declined"}))
 		}
 	}
 	return err
@@ -33069,6 +33121,11 @@ type ProposeChangeResultDesignUpdateStateAppliedTransport struct {
 	// Whether the resulting authored document differs from the prepared merge of
 	// the person's edit.
 	Reworded *bool `json:"reworded"`
+	// What the person decided about the proposal this update changed. waiting
+	// means neither agreed nor declined. agreed means the result counts toward the
+	// agreed design. declined means its answers and removals no longer count,
+	// though the version stays readable.
+	ProposalOutcome *string `json:"proposal_outcome"`
 }
 
 // ValidateProposeChangeResultDesignUpdateStateAppliedTransport checks decoded JSON before it becomes a service value.
@@ -33085,11 +33142,19 @@ func ValidateProposeChangeResultDesignUpdateStateAppliedTransport(value *Propose
 	if value.Reworded == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reworded", "body"))
 	}
+	if value.ProposalOutcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_outcome", "body"))
+	}
 	for _, e := range value.Changes {
 		if e != nil {
 			if err2 := ValidateProposeChangeResultStudioChangeTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.ProposalOutcome != nil {
+		if !(*value.ProposalOutcome == "waiting" || *value.ProposalOutcome == "agreed" || *value.ProposalOutcome == "declined") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.proposal_outcome", *value.ProposalOutcome, []any{"waiting", "agreed", "declined"}))
 		}
 	}
 	return err
@@ -45282,6 +45347,11 @@ type ReviseChangeResultDesignUpdateStateAppliedTransport struct {
 	// Whether the resulting authored document differs from the prepared merge of
 	// the person's edit.
 	Reworded *bool `json:"reworded"`
+	// What the person decided about the proposal this update changed. waiting
+	// means neither agreed nor declined. agreed means the result counts toward the
+	// agreed design. declined means its answers and removals no longer count,
+	// though the version stays readable.
+	ProposalOutcome *string `json:"proposal_outcome"`
 }
 
 // ValidateReviseChangeResultDesignUpdateStateAppliedTransport checks decoded JSON before it becomes a service value.
@@ -45298,11 +45368,19 @@ func ValidateReviseChangeResultDesignUpdateStateAppliedTransport(value *ReviseCh
 	if value.Reworded == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reworded", "body"))
 	}
+	if value.ProposalOutcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_outcome", "body"))
+	}
 	for _, e := range value.Changes {
 		if e != nil {
 			if err2 := ValidateReviseChangeResultStudioChangeTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.ProposalOutcome != nil {
+		if !(*value.ProposalOutcome == "waiting" || *value.ProposalOutcome == "agreed" || *value.ProposalOutcome == "declined") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.proposal_outcome", *value.ProposalOutcome, []any{"waiting", "agreed", "declined"}))
 		}
 	}
 	return err
@@ -89293,6 +89371,7 @@ func encodeDesignUpdateStateAppliedToApproveMergeResultDesignUpdateStateAppliedT
 	res := &ApproveMergeResultDesignUpdateStateAppliedTransport{
 		RequestRevision: &v.RequestRevision,
 		Reworded:        &v.Reworded,
+		ProposalOutcome: &v.ProposalOutcome,
 	}
 	res.Changes = make([]*ApproveMergeResultStudioChangeTransport, len(v.Changes))
 	for i, val := range v.Changes {
@@ -89310,6 +89389,7 @@ func encodeDesignUpdateStateAppliedToConfirmIntentResultDesignUpdateStateApplied
 	res := &ConfirmIntentResultDesignUpdateStateAppliedTransport{
 		RequestRevision: &v.RequestRevision,
 		Reworded:        &v.Reworded,
+		ProposalOutcome: &v.ProposalOutcome,
 	}
 	res.Changes = make([]*ConfirmIntentResultStudioChangeTransport, len(v.Changes))
 	for i, val := range v.Changes {
@@ -89327,6 +89407,7 @@ func encodeDesignUpdateStateAppliedToDeclineRevisionResultDesignUpdateStateAppli
 	res := &DeclineRevisionResultDesignUpdateStateAppliedTransport{
 		RequestRevision: &v.RequestRevision,
 		Reworded:        &v.Reworded,
+		ProposalOutcome: &v.ProposalOutcome,
 	}
 	res.Changes = make([]*DeclineRevisionResultStudioChangeTransport, len(v.Changes))
 	for i, val := range v.Changes {
@@ -89344,6 +89425,7 @@ func encodeDesignUpdateStateAppliedToGetChangeResultDesignUpdateStateAppliedTran
 	res := &GetChangeResultDesignUpdateStateAppliedTransport{
 		RequestRevision: &v.RequestRevision,
 		Reworded:        &v.Reworded,
+		ProposalOutcome: &v.ProposalOutcome,
 	}
 	res.Changes = make([]*GetChangeResultStudioChangeTransport, len(v.Changes))
 	for i, val := range v.Changes {
@@ -89361,6 +89443,7 @@ func encodeDesignUpdateStateAppliedToProposeChangeResultDesignUpdateStateApplied
 	res := &ProposeChangeResultDesignUpdateStateAppliedTransport{
 		RequestRevision: &v.RequestRevision,
 		Reworded:        &v.Reworded,
+		ProposalOutcome: &v.ProposalOutcome,
 	}
 	res.Changes = make([]*ProposeChangeResultStudioChangeTransport, len(v.Changes))
 	for i, val := range v.Changes {
@@ -89378,6 +89461,7 @@ func encodeDesignUpdateStateAppliedToReviseChangeResultDesignUpdateStateAppliedT
 	res := &ReviseChangeResultDesignUpdateStateAppliedTransport{
 		RequestRevision: &v.RequestRevision,
 		Reworded:        &v.Reworded,
+		ProposalOutcome: &v.ProposalOutcome,
 	}
 	res.Changes = make([]*ReviseChangeResultStudioChangeTransport, len(v.Changes))
 	for i, val := range v.Changes {

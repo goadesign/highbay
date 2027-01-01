@@ -290,6 +290,9 @@ type (
 		deferredSkepticFindings []*genhighbay.SkepticFinding
 		// decisionAnswers holds the revision-bound Studio Decision answers on the revision in force.
 		decisionAnswers []*genhighbay.DecisionAnswerState
+		// decisionChanges states how the choices behind an agreement differ from
+		// those of the requests it builds on. Only an agreement has it.
+		decisionChanges []savedDecisionChange
 		// pendingOptionChecks maps decision_key to the answered Option's delta
 		// expectation and pre-answer StructuralSnapshot for multi-revision verification.
 		pendingOptionChecks map[string]pendingDecisionOptionCheck
@@ -299,7 +302,9 @@ type (
 		// its target_key -> SHA-256 fingerprint map for Skeptic carry-forward.
 		revisionTargets map[string]map[string]string
 		// revisionOrder records saved request_revisions in chronological order so
-		// delayed Skeptic replays never overwrite newer revision findings.
+		// delayed Skeptic replays never overwrite newer revision findings. The
+		// versions after the agreed revision belong to the waiting proposal, which
+		// can repeat an earlier one. Declining the proposal removes them.
 		revisionOrder []string
 		// draftSeq is the monotonic Architect draft sequence assigned on ProposeChange or ReviseChange.
 		draftSeq uint64
@@ -310,6 +315,12 @@ type (
 		agreedLayoutJSON string
 		// designUpdates records accepted edits and their outcomes in acceptance order.
 		designUpdates []savedDesignUpdate
+		// settledDecisions records the earlier choices behind each version whose
+		// proposal the person agreed to or declined, in draft order.
+		settledDecisions []savedSettledDecision
+		// draftAgreements names the agreements that settled drafts were made on,
+		// in draft order.
+		draftAgreements []savedDraftAgreement
 		// deferredProposalRevision is the exact proposal the owner chose to review later.
 		deferredProposalRevision string
 		// architectureRepairs records separate repairs the owner chose for this feature.
@@ -372,6 +383,9 @@ type (
 		skepticFindings []*genhighbay.SkepticFinding
 		// decisionAnswers holds the revision-bound Studio Decision answers on this proposed revision.
 		decisionAnswers []*genhighbay.DecisionAnswerState
+		// decisionChanges states how the choices behind an agreement differ from
+		// those of the requests it builds on. Only an agreement has it.
+		decisionChanges []savedDecisionChange
 		// pendingOptionChecks maps decision_key to the answered Option's delta
 		// expectation and pre-answer StructuralSnapshot for multi-revision verification.
 		pendingOptionChecks map[string]pendingDecisionOptionCheck

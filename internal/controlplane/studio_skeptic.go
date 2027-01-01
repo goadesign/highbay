@@ -84,19 +84,39 @@ func openDefect(finding *genhighbay.SkepticFinding) bool {
 	return finding.Kind == "defect" && (last < 0 || finding.Rechecks[last].Outcome != "passed")
 }
 
-// recordRevisionOrder appends rev at the end of order after removing any prior
-// occurrence so rollbacks (A -> B -> A) accurately order A after B.
-func recordRevisionOrder(order []string, rev string) []string {
-	if rev == "" {
-		return slices.Clone(order)
+// agreedVersions lists the saved versions through the revision in force. Each
+// appears there once. Versions after it belong to the waiting proposal. It is
+// empty when neither the agreed revision nor one before it has a system design.
+func (record storedChangeCard) agreedVersions() []string {
+	position := slices.Index(record.revisionOrder, record.card.RequestRevision)
+	return slices.Clip(record.revisionOrder[:position+1])
+}
+
+// versionsThrough lists the saved versions ending with the named revision, or
+// none when the change no longer keeps it. The latest design uses its newest
+// position because a proposal can repeat a version saved before the agreement.
+func (record storedChangeCard) versionsThrough(revision string) []string {
+	order := record.revisionOrder
+	if len(order) != 0 && order[len(order)-1] == revision {
+		return order
 	}
+	return order[:slices.Index(order, revision)+1]
+}
+
+// recordRevisionOrder appends rev and keeps only the newest place of each
+// version, so rollbacks (A -> B -> A) accurately order A after B. Agreement uses
+// it to join a proposal that repeated earlier versions to the agreed order.
+func recordRevisionOrder(order []string, rev string) []string {
 	out := make([]string, 0, len(order)+1)
-	for _, r := range order {
-		if r != "" && r != rev {
-			out = append(out, r)
+	seen := make(map[string]bool, len(order)+1)
+	for _, version := range slices.Backward(append(slices.Clip(order), rev)) {
+		if version != "" && !seen[version] {
+			seen[version] = true
+			out = append(out, version)
 		}
 	}
-	return append(out, rev)
+	slices.Reverse(out)
+	return out
 }
 
 // skepticFindingNeedsFollowup reports whether finding still requires the

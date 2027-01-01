@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -296,7 +297,8 @@ func designCommitments(revision storedRevision, owner string) (string, error) {
 func studioCommitmentsMatch(planned, current storedRevision) bool {
 	before := finalizedStudioChoices(planned.decisionAnswers)
 	after := finalizedStudioChoices(current.decisionAnswers)
-	if planned.card.Status == StatusConfirmed && len(before) != len(after) {
+	if planned.card.Status == StatusConfirmed &&
+		(len(before) != len(after) || !reflect.DeepEqual(planned.decisionChanges, current.decisionChanges)) {
 		return false
 	}
 	promises := make(map[string]string, len(after))
@@ -359,7 +361,7 @@ func (record storedChangeCard) revisionMetadataAt(revision string) (storedRevisi
 	}
 	card, stories, err := decodeRevision(
 		record.card.ChangeID, record.owner, file.Card, file.DesignCommit, file.DependencyReview, file.DesignDeps,
-		file.Stories, file.SkepticStatus, file.SkepticFindings, file.DecisionAnswers,
+		file.Stories, file.SkepticStatus, file.SkepticFindings, file.DecisionAnswers, file.DecisionChanges,
 		file.ArchitectureReview.revisionIdentity(file.BaselineCommit), file.MadeFrom,
 	)
 	if err != nil {
@@ -376,6 +378,6 @@ func (record storedChangeCard) revisionMetadataAt(revision string) (storedRevisi
 		architectureReview: file.ArchitectureReview,
 		agreedLayoutJSON:   string(archived.AgreedLayout),
 		skepticStatus:      file.SkepticStatus, skepticPass: file.SkepticPass, skepticFindings: cloneSkepticFindings(file.SkepticFindings),
-		decisionAnswers: file.DecisionAnswers,
+		decisionAnswers: file.DecisionAnswers, decisionChanges: file.DecisionChanges,
 	}, true, nil
 }
