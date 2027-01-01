@@ -28,7 +28,7 @@ const maxHandwrittenGoLines = 1000
 // so they can only shrink as responsibilities are extracted, never grow.
 var legacyLineCeilings = map[string]int{
 	"cmd/highbay/setup.go":                  1025,
-	"design/design.go":                      1255,
+	"design/design.go":                      1150,
 	"internal/controlplane/controlplane.go": 1510,
 	"internal/controlplane/init_project.go": 1200,
 	"internal/controlplane/merge.go":        1080,

@@ -38553,7 +38553,7 @@ var getLiveTargetResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("live_target")},
 		JSONType:    "object",
-		Description: "none when no live target runs; starting while one is built and started; running with its commit, address, start time and the prompts whose drafts are in force; not_confirmed_stopped when its processes could not be confirmed stopped; ended when a ready target ended unexpectedly and cleanup is confirmed.",
+		Description: "none when no live target runs; starting while one is built and started; running with its commit, address, start time and the prompts whose drafts are in force; not_confirmed_stopped when its processes could not be confirmed stopped; ended when a ready target ended unexpectedly and cleanup is confirmed; start_failed when the last accepted start did not produce a running target and cleanup is confirmed.",
 	},
 	{
 		Path:     []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
@@ -38564,6 +38564,7 @@ var getLiveTargetResultFields = []tools.FieldMetadata{
 			"running",
 			"not_confirmed_stopped",
 			"ended",
+			"start_failed",
 		},
 	},
 	{
@@ -38657,7 +38658,7 @@ var getLiveTargetResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("prompts")},
 		JSONType:    "array",
-		Description: "One entry per prompt whose draft it accepted, sorted by service_key and prompt_id; empty when none.",
+		Description: "One entry per prompt with a draft, sorted by service_key and prompt_id; empty when none.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
@@ -38668,7 +38669,29 @@ var getLiveTargetResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("prompts"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "One entry per prompt whose draft it accepted, sorted by service_key and prompt_id; empty when none.",
+		Description: "One entry per prompt with a draft, sorted by service_key and prompt_id; empty when none.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("prompts"), tools.DynamicField{}, tools.FixedField("sent_at")},
+		JSONType:    "string",
+		Description: "When this version was sent. Sending the same text again keeps this time.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("prompts"), tools.DynamicField{}, tools.FixedField("confirmed")},
+		JSONType:    "boolean",
+		Description: "Whether the live target accepted this version. It is false while the update is under way and after its answer was lost: the target may use this version, or still the wording before it.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
@@ -38701,18 +38724,7 @@ var getLiveTargetResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("prompts"), tools.DynamicField{}, tools.FixedField("version")},
 		JSONType:    "string",
-		Description: "Version of the text in force, as the live target returned it.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
-				Value:         "running",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("prompts"), tools.DynamicField{}, tools.FixedField("accepted_at")},
-		JSONType:    "string",
-		Description: "When the live target first accepted the version in force. A later draft that the target answers with the same version, such as the same text sent again, keeps this time.",
+		Description: "Version of the wording, as get_live_target reports it.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
@@ -39020,6 +39032,61 @@ var getLiveTargetResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
 				Value:         "ended",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target")},
+		JSONType:    "object",
+		Description: "The last accepted start failed and its processes are confirmed stopped. This in-memory observation lasts until the next accepted start or a server restart. A start refused before it was accepted is never recorded here. It contains no address, credential, provider detail or program output.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "start_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("candidate_commit")},
+		JSONType:    "string",
+		Description: "The commit that did not start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "start_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("failed_at")},
+		JSONType:    "string",
+		Description: "When the server observed the failure.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "start_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("failed_step")},
+		JSONType:    "string",
+		Description: "Which step failed: prepare obtains the candidate, the accepted tests and their dependencies; build compiles them; start covers launching the program and waiting until it is ready.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "start_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("message")},
+		JSONType:    "string",
+		Description: "What failed and what to do next. After a failed prepare or build it names the builder's own tool, so a page words those two steps itself.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "start_failed",
 			},
 		},
 	},
@@ -76124,6 +76191,15 @@ func MarshalGetLiveTargetResult(v *GetLiveTargetResult) ([]byte, error) {
 		u := liveTargetValue
 		u.SetEnded((*toolhttp.LiveTargetEndedTransport)(obj))
 		liveTargetValue = u
+	case "start_failed":
+		actual, _ := in.LiveTarget.AsStartFailed()
+		var obj *toolhttp.LiveTargetStartFailureTransport
+		if actual != nil {
+			obj = encodeLiveTargetStartFailureToLiveTargetStartFailureTransport(actual)
+		}
+		u := liveTargetValue
+		u.SetStartFailed((*toolhttp.LiveTargetStartFailureTransport)(obj))
+		liveTargetValue = u
 	}
 	out.LiveTarget = &liveTargetValue
 	return json.Marshal(out)
@@ -76195,6 +76271,15 @@ func UnmarshalGetLiveTargetResult(data []byte) (*GetLiveTargetResult, error) {
 		}
 		u := out.LiveTarget
 		u.SetEnded((*LiveTargetEnded)(obj))
+		out.LiveTarget = u
+	case "start_failed":
+		actual, _ := in.LiveTarget.AsStartFailed()
+		var obj *LiveTargetStartFailure
+		if actual != nil {
+			obj = decodeLiveTargetStartFailureTransportToLiveTargetStartFailure(actual)
+		}
+		u := out.LiveTarget
+		u.SetStartFailed((*LiveTargetStartFailure)(obj))
 		out.LiveTarget = u
 	}
 	return out, nil
@@ -88491,7 +88576,7 @@ func validateGetLiveTargetResultJSONValue(path string, value any, description st
 		case "live_target":
 			if err := validateGetLiveTargetResultRootLiveTargetJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "none when no live target runs; starting while one is built and started; running with its commit, address, start time and the prompts whose drafts are in force; not_confirmed_stopped when its processes could not be confirmed stopped; ended when a ready target ended unexpectedly and cleanup is confirmed.",
+				typed[key], "none when no live target runs; starting while one is built and started; running with its commit, address, start time and the prompts whose drafts are in force; not_confirmed_stopped when its processes could not be confirmed stopped; ended when a ready target ended unexpectedly and cleanup is confirmed; start_failed when the last accepted start did not produce a running target and cleanup is confirmed.",
 			); err != nil {
 				return err
 			}
@@ -88520,7 +88605,7 @@ func validateGetLiveTargetResultRootLiveTargetJSONValue(path string, value any, 
 	rawDiscriminator, discriminatorPresent := typed["state"]
 	discriminator, ok := rawDiscriminator.(string)
 	if !ok {
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), rawDiscriminator, discriminatorPresent, []string{"none", "starting", "running", "not_confirmed_stopped", "ended"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), rawDiscriminator, discriminatorPresent, []string{"none", "starting", "running", "not_confirmed_stopped", "ended", "start_failed"})
 	}
 	branch := make(map[string]any, len(typed)-1)
 	for key, item := range typed {
@@ -88539,8 +88624,10 @@ func validateGetLiveTargetResultRootLiveTargetJSONValue(path string, value any, 
 		return validateGetLiveTargetResultLiveTargetNotConfirmedStoppedTransportJSONValue(path, branch, "")
 	case "ended":
 		return validateGetLiveTargetResultLiveTargetEndedTransportJSONValue(path, branch, "")
+	case "start_failed":
+		return validateGetLiveTargetResultLiveTargetStartFailureTransportJSONValue(path, branch, "")
 	default:
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), discriminator, true, []string{"none", "starting", "running", "not_confirmed_stopped", "ended"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), discriminator, true, []string{"none", "starting", "running", "not_confirmed_stopped", "ended", "start_failed"})
 	}
 }
 
@@ -88632,7 +88719,7 @@ func validateGetLiveTargetResultRunningLiveTargetTransportJSONValue(path string,
 		case "prompts":
 			if err := validateGetLiveTargetResultRunningLiveTargetTransportPromptsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "One entry per prompt whose draft it accepted, sorted by service_key and prompt_id; empty when none.",
+				typed[key], "One entry per prompt with a draft, sorted by service_key and prompt_id; empty when none.",
 			); err != nil {
 				return err
 			}
@@ -88876,10 +88963,10 @@ func validateGetLiveTargetResultLivePromptTransportJSONValue(path string, value 
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "accepted_at":
-			if err := validateStringJSONValue(
+		case "confirmed":
+			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "When the live target first accepted the version in force. A later draft that the target answers with the same version, such as the same text sent again, keeps this time.",
+				typed[key], "Whether the live target accepted this version. It is false while the update is under way and after its answer was lost: the target may use this version, or still the wording before it.",
 			); err != nil {
 				return err
 			}
@@ -88887,6 +88974,13 @@ func validateGetLiveTargetResultLivePromptTransportJSONValue(path string, value 
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Registered prompt identifier.",
+			); err != nil {
+				return err
+			}
+		case "sent_at":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When this version was sent. Sending the same text again keeps this time.",
 			); err != nil {
 				return err
 			}
@@ -88900,14 +88994,15 @@ func validateGetLiveTargetResultLivePromptTransportJSONValue(path string, value 
 		case "version":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Version of the text in force, as the live target returned it.",
+				typed[key], "Version of the wording, as get_live_target reports it.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
-				"accepted_at",
+				"confirmed",
 				"prompt_id",
+				"sent_at",
 				"service_key",
 				"version",
 			})
@@ -89090,6 +89185,66 @@ func validateGetLiveTargetResultLiveTargetEndedTransportJSONValue(path string, v
 				"ended_at",
 				"message",
 				"started_at",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetLiveTargetResultLiveTargetStartFailureTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetLiveTargetResultLiveTargetStartFailureTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "candidate_commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The commit that did not start.",
+			); err != nil {
+				return err
+			}
+		case "failed_at":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When the server observed the failure.",
+			); err != nil {
+				return err
+			}
+		case "failed_step":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Which step failed: prepare obtains the candidate, the accepted tests and their dependencies; build compiles them; start covers launching the program and waiting until it is ready.",
+			); err != nil {
+				return err
+			}
+		case "message":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What failed and what to do next. After a failed prepare or build it names the builder's own tool, so a page words those two steps itself.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"candidate_commit",
+				"failed_at",
+				"failed_step",
+				"message",
 			})
 		}
 	}
@@ -113329,10 +113484,11 @@ func decodeRunningLiveTargetTransportToRunningLiveTarget(v *toolhttp.RunningLive
 }
 func decodeLivePromptTransportToLivePrompt(v *toolhttp.LivePromptTransport) *LivePrompt {
 	res := &LivePrompt{
+		SentAt:     *v.SentAt,
+		Confirmed:  *v.Confirmed,
 		ServiceKey: v.ServiceKey,
 		PromptID:   *v.PromptID,
 		Version:    *v.Version,
-		AcceptedAt: *v.AcceptedAt,
 	}
 
 	return res
@@ -113421,6 +113577,16 @@ func decodeLiveTargetEndedTransportToLiveTargetEnded(v *toolhttp.LiveTargetEnded
 
 	return res
 }
+func decodeLiveTargetStartFailureTransportToLiveTargetStartFailure(v *toolhttp.LiveTargetStartFailureTransport) *LiveTargetStartFailure {
+	res := &LiveTargetStartFailure{
+		CandidateCommit: *v.CandidateCommit,
+		FailedAt:        *v.FailedAt,
+		FailedStep:      *v.FailedStep,
+		Message:         *v.Message,
+	}
+
+	return res
+}
 func encodeLiveTargetNoneToLiveTargetNoneTransport(v *LiveTargetNone) *toolhttp.LiveTargetNoneTransport {
 	res := &toolhttp.LiveTargetNoneTransport{}
 
@@ -113469,10 +113635,11 @@ func encodeRunningLiveTargetToRunningLiveTargetTransport(v *RunningLiveTarget) *
 }
 func encodeLivePromptToLivePromptTransport(v *LivePrompt) *toolhttp.LivePromptTransport {
 	res := &toolhttp.LivePromptTransport{
+		SentAt:     &v.SentAt,
+		Confirmed:  &v.Confirmed,
 		ServiceKey: v.ServiceKey,
 		PromptID:   &v.PromptID,
 		Version:    &v.Version,
-		AcceptedAt: &v.AcceptedAt,
 	}
 
 	return res
@@ -113558,6 +113725,16 @@ func encodeLiveTargetEndedToLiveTargetEndedTransport(v *LiveTargetEnded) *toolht
 		CandidateCommit: &v.CandidateCommit,
 		StartedAt:       &v.StartedAt,
 		EndedAt:         &v.EndedAt,
+		Message:         &v.Message,
+	}
+
+	return res
+}
+func encodeLiveTargetStartFailureToLiveTargetStartFailureTransport(v *LiveTargetStartFailure) *toolhttp.LiveTargetStartFailureTransport {
+	res := &toolhttp.LiveTargetStartFailureTransport{
+		CandidateCommit: &v.CandidateCommit,
+		FailedAt:        &v.FailedAt,
+		FailedStep:      &v.FailedStep,
 		Message:         &v.Message,
 	}
 

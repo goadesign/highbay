@@ -63,6 +63,7 @@ import { reviewedProposals, type AgreementOptions, type AgreementReviewAction } 
 import type { BuildErrorNotice, designBuildRecovery, ProposalActionNotice } from "./workspace-build-admission";
 import { pressNoticeText, type BuildPressNotice } from "./workspace-build-unconfirmed";
 import type { CompanionController } from "./workspace-companion-controller";
+import { cannotStartResult, trialRequest } from "./workspace-live-trial";
 import { latestFromEarlierProposal, type WorkspaceNavigationOptions } from "./workspace-navigation";
 import {
   proposalReviewArrival, reviseAnswersMessage, selectedDesignRevisionFor,
@@ -422,38 +423,39 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const trialChecking = target?.id === run.target_id &&
       assembledCommit === run.candidate_commit &&
       latestRun?.state === "running";
+    // A start names the open build's request and runs the commit it assembled
+    // last, so an earlier result, or one of an ended build, has nothing to start.
+    const startChange = run.candidate_commit === assembledCommit ? openBuild?.change_id : undefined;
+    const trialQuestion = companionState.trialQuestion?.commit === run.candidate_commit ? companionState.trialQuestion : undefined;
     const liveTrial: VerdictLiveTrial | undefined = !completed?.report.passed || markedMerged !== undefined ? undefined : {
       live: trialMatchesRun ? companionState.trialLive : undefined,
       nextModel: trialMatchesRun ? companionState.trialModel : undefined,
+      start: companionState.trialStart?.commit === run.candidate_commit ? companionState.trialStart : undefined,
+      question: trialQuestion,
+      wordingUnread: companionState.trialWordingUnread === run.candidate_commit,
+      cannotStart: startChange !== undefined ? undefined
+        : cannotStartResult(run.run_id, openBuild !== undefined && history.current_target_id !== undefined, currentResult),
       builderServices,
       checking: trialChecking,
       verified: passed,
-      pending: companionState.trialPending || disabled,
+      pending: companionState.trialPending !== undefined || disabled,
+      operation: companionState.trialPending,
       error: trialMatchesRun ? (companionState.trialActionError ?? companionState.trialReadError) : undefined,
       notice: trialMatchesRun ? companionState.trialNotice : undefined,
       draft: companion.trialDraftFor(run.candidate_commit),
       onChangeDraft: (patch) => companion.setTrialDraft(run.candidate_commit, patch),
       onOpenChannel: () => agents.openChannel(),
       onAsk: (text, service) => {
-        if (builderServices.length > 1 && (service === undefined || !builderServices.includes(service))) {
-          return Promise.resolve(false);
-        }
-        return companion.updateLiveTrial(
-          run.candidate_commit,
-          "send_team_message",
-          {
-            to: "builder",
-            text,
-            context: {
-              type: "live_target",
-              value: { candidate_commit: run.candidate_commit, target_id: run.target_id, service_key: service },
-            },
-          },
-          "Request sent to the Builder.",
-        );
+        const message = trialRequest(run, builderServices, text, service);
+        return message === undefined ? Promise.resolve(false)
+          : companion.updateLiveTrial(run.candidate_commit, "send_team_message", message, "Request sent to the Builder.");
       },
-      onStop: (candidate_commit) => void companion.updateLiveTrial(run.candidate_commit, "stop_live_target", { candidate_commit }),
-      onConfigure: (model) => void companion.updateLiveTrial(run.candidate_commit, "configure_model", model, "Model saved for the next start."),
+      onStart: () => { if (startChange !== undefined) void companion.startLiveTrial(run.candidate_commit, startChange); },
+      onCheckAgain: () => void companion.checkLiveTrial(),
+      onStop: () => void companion.stopLiveTrial(run.candidate_commit),
+      onAnswer: () => { if (trialQuestion !== undefined) void companion.answerTrialQuestion(trialQuestion); },
+      onCloseQuestion: () => { if (trialQuestion !== undefined) companion.closeTrialQuestion(trialQuestion); },
+      onConfigure: (model) => companion.updateLiveTrial(run.candidate_commit, "configure_model", model, "Model saved for the next start."),
     };
     return (
       <VerdictView

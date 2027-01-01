@@ -858,7 +858,8 @@ type (
 		// running with its commit, address, start time and the prompts whose drafts
 		// are in force; not_confirmed_stopped when its processes could not be
 		// confirmed stopped; ended when a ready target ended unexpectedly and cleanup
-		// is confirmed.
+		// is confirmed; start_failed when the last accepted start did not produce a
+		// running target and cleanup is confirmed.
 		LiveTarget LiveTargetLifecycle
 	}
 	// GetSkepticAssignmentPayload defines the JSON payload for the highbay.get_skeptic_assignment tool.
@@ -3481,16 +3482,18 @@ type (
 	LegacyCleanupState = string
 	// LivePrompt is a nested type used by the generated JSON contract.
 	LivePrompt = struct {
+		// When this version was sent. Sending the same text again keeps this time.
+		SentAt string
+		// Whether the live target accepted this version. It is false while the update
+		// is under way and after its answer was lost: the target may use this version,
+		// or still the wording before it.
+		Confirmed bool
 		// Service key owning this prompt in a multi-service live target.
 		ServiceKey *string
 		// Registered prompt identifier.
 		PromptID string
-		// Version of the text in force, as the live target returned it.
+		// Version of the wording, as get_live_target reports it.
 		Version string
-		// When the live target first accepted the version in force. A later draft that
-		// the target answers with the same version, such as the same text sent again,
-		// keeps this time.
-		AcceptedAt string
 	}
 	// LiveServiceTarget is a nested type used by the generated JSON contract.
 	LiveServiceTarget = struct {
@@ -3520,6 +3523,20 @@ type (
 		// The commit it was built from.
 		CandidateCommit string
 		// What happened and what to do next.
+		Message string
+	}
+	// LiveTargetStartFailure is a nested type used by the generated JSON contract.
+	LiveTargetStartFailure = struct {
+		// The commit that did not start.
+		CandidateCommit string
+		// When the server observed the failure.
+		FailedAt string
+		// Which step failed: prepare obtains the candidate, the accepted tests and
+		// their dependencies; build compiles them; start covers launching the program
+		// and waiting until it is ready.
+		FailedStep string
+		// What failed and what to do next. After a failed prepare or build it names
+		// the builder's own tool, so a page words those two steps itself.
 		Message string
 	}
 	// LiveTargetStarting is a nested type used by the generated JSON contract.
@@ -4265,8 +4282,8 @@ type (
 		URL string
 		// When it became ready.
 		StartedAt string
-		// One entry per prompt whose draft it accepted, sorted by service_key and
-		// prompt_id; empty when none.
+		// One entry per prompt with a draft, sorted by service_key and prompt_id;
+		// empty when none.
 		Prompts []*LivePrompt
 		// Per-service loopback origins and discovered prompt registries for
 		// multi-service live targets.

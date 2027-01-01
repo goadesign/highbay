@@ -139,9 +139,9 @@ func TestVerificationAndLiveTargetsUseTheAcceptedTests(t *testing.T) {
 	build := saveAssignedBuildFixture(t, first, card)
 	readBuilderCandidateFixture(t, first, card, repo.candidate)
 	_, err = first.VerifyChange(builder, verifyPayload)
-	assertRefusalSays(t, err, "tests_not_accepted", "the tests of this build are not accepted; their state is assigned")
+	assertRefusalSays(t, err, "tests_not_accepted", "The tests of this build are not accepted (assigned).")
 	_, err = first.StartLiveTarget(builder, livePayload)
-	assertRefusalSays(t, err, "tests_not_accepted", "the tests of this build are not accepted; their state is assigned")
+	assertRefusalSays(t, err, "tests_not_accepted", "The tests of this build are not accepted (assigned).")
 	// The Tester's entry point differs from the untouched copy in the
 	// assembled candidate. Both execution paths must pin the accepted tip.
 	acceptedTests := commitStudioMutation(t, repoRoot, build.testsBaseCommit(),
@@ -244,7 +244,7 @@ func TestVerifyChangeRefusesWhatItCannotRunWithItsStep(t *testing.T) {
 	repo := newLayoutStoryRepo(t, filepath.Join(root, "repo"), refundStory("Refund over the limit waits"))
 	unknown := strings.Repeat("e", 40)
 	// assignedStep ends the refusal of a build whose tests are assigned.
-	const assignedStep = "the test writer writes the required tests and reports them finished; your step: continue your assigned work. If none remains, wait for Highbay. start_live_target requires accepted tests. Highbay starts verification automatically when the build is ready"
+	const assignedStep = "The Tester writes the required tests and reports them finished. The Builder continues its assigned work, or waits for Highbay if none remains. Trying a result live needs accepted tests. Highbay starts verification automatically when the build is ready."
 	const (
 		// noBuild starts no build.
 		noBuild = iota
@@ -280,16 +280,17 @@ func TestVerifyChangeRefusesWhatItCannotRunWithItsStep(t *testing.T) {
 		},
 		{
 			name: "build of another revision", build: accepted, tests: repo.tests, otherRev: true, candidate: repo.candidate,
-			refusal: "no_build", reason: `change "chg" is built at revision`, step: "on the views page",
+			refusal: "no_build", reason: "This build is from an earlier version of this request, and a newer version has since been agreed.",
+			step: "the user starts a build for it from Work.",
 		},
 		{
 			name: "tests not accepted", build: assigned, candidate: repo.candidate,
-			refusal: "tests_not_accepted", reason: "the tests of this build are not accepted; their state is assigned",
+			refusal: "tests_not_accepted", reason: "The tests of this build are not accepted (assigned).",
 			step: assignedStep,
 		},
 		{
 			name: "tests not accepted for a candidate with a Go workspace file", build: assigned, candidate: repo.goWork,
-			refusal: "tests_not_accepted", reason: "the tests of this build are not accepted; their state is assigned",
+			refusal: "tests_not_accepted", reason: "The tests of this build are not accepted (assigned).",
 			step: assignedStep,
 		},
 		{
@@ -491,18 +492,18 @@ func TestVerifyChangeSaysWhoActsUntilTheTestsAreAccepted(t *testing.T) {
 	}{
 		{
 			name: "reported", tw: testWriterAssignment{State: testsReported, Findings: []string{}},
-			want: "reported: Highbay is checking the test writer's report; your step: continue your assigned work. If none remains, wait for Highbay. start_live_target requires accepted tests. Highbay starts verification automatically when the build is ready",
+			want: "(reported). Highbay is checking the Tester's report. The Builder continues its assigned work, or waits for Highbay if none remains. Trying a result live needs accepted tests. Highbay starts verification automatically when the build is ready.",
 		},
 		{
 			name: "needs changes", tw: testWriterAssignment{State: testsNeedChanges, Findings: []string{"refund_over_limit is missing"}, CheckedAt: time.Now()},
-			want: "needs changes: the test writer fixes Highbay's findings and reports again; your step: continue your assigned work. If none remains, wait for Highbay. start_live_target requires accepted tests. Highbay starts verification automatically when the build is ready",
+			want: "(needs changes). The Tester fixes Highbay's findings and reports again. The Builder continues its assigned work, or waits for Highbay if none remains. Trying a result live needs accepted tests. Highbay starts verification automatically when the build is ready.",
 		},
 		{
 			name: "could not run", tw: testWriterAssignment{
 				State: testsCouldNotRun, Findings: []string{}, Reason: "git could not write the tests branch",
 				Step: "Free disk space, then report again.", CheckedAt: time.Now(),
 			},
-			want: "could not run: Highbay's check could not run (git could not write the tests branch); Build shows who acts next; your step: continue your assigned work. If none remains, wait for Highbay. start_live_target requires accepted tests. Highbay starts verification automatically when the build is ready",
+			want: "(could not run). Highbay's check could not run (git could not write the tests branch). Build shows who acts next. The Builder continues its assigned work, or waits for Highbay if none remains. Trying a result live needs accepted tests. Highbay starts verification automatically when the build is ready.",
 		},
 	}
 	for _, tc := range cases {
@@ -525,7 +526,7 @@ func TestVerifyChangeSaysWhoActsUntilTheTestsAreAccepted(t *testing.T) {
 			_, err := cp.VerifyChange(asCaller("alice@example.com", CallerBuilder), &genhighbay.VerifyChangePayload{
 				ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: repo.candidate,
 			})
-			assertRefusalSays(t, err, "tests_not_accepted", "the tests of this build are not accepted; their state is "+tc.want)
+			assertRefusalSays(t, err, "tests_not_accepted", "The tests of this build are not accepted "+tc.want)
 			_, err = os.Stat(runsDir)
 			assert.ErrorIs(t, err, os.ErrNotExist, "no run is accepted")
 		})
@@ -565,7 +566,7 @@ func TestTestsNotAcceptedIsWordedForEachReader(t *testing.T) {
 		err    error
 		want   string
 	}{
-		{"builder", verifyErr, "the tests of this build are not accepted; their state is reported: Highbay is checking the test writer's report; your step: continue your assigned work. If none remains, wait for Highbay. start_live_target requires accepted tests. Highbay starts verification automatically when the build is ready"},
+		{"builder", verifyErr, "The tests of this build are not accepted (reported). Highbay is checking the Tester's report. The Builder continues its assigned work, or waits for Highbay if none remains. Trying a result live needs accepted tests. Highbay starts verification automatically when the build is ready."},
 		{"user", approveErr, "the tests of this build are not accepted; their state is reported: Highbay is checking the test writer's report; Highbay starts verification automatically when the build is ready"},
 	} {
 		t.Run(tc.reader, func(t *testing.T) {
