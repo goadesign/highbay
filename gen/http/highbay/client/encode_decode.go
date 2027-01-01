@@ -27255,6 +27255,27 @@ func unmarshalDesignOverlapFileResponseBodyToHighbayDesignOverlapFile(v *DesignO
 		Path:           *v.Path,
 		StartingResult: *v.StartingResult,
 	}
+	res.Sources = make([]*highbay.DesignOverlapSource, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = unmarshalDesignOverlapSourceResponseBodyToHighbayDesignOverlapSource(val)
+	}
+
+	return res
+}
+
+// unmarshalDesignOverlapSourceResponseBodyToHighbayDesignOverlapSource builds
+// a value of type *highbay.DesignOverlapSource from a value of type
+// *DesignOverlapSourceResponseBody.
+func unmarshalDesignOverlapSourceResponseBodyToHighbayDesignOverlapSource(v *DesignOverlapSourceResponseBody) *highbay.DesignOverlapSource {
+	res := &highbay.DesignOverlapSource{
+		Name:   *v.Name,
+		Before: *v.Before,
+		After:  *v.After,
+	}
 
 	return res
 }
@@ -38702,10 +38723,6 @@ func unmarshalDesignUpdateWorkApplyingResponseBodyToHighbayDesignUpdateWorkApply
 	if v.TargetCommit != nil {
 		targetCommit := highbay.RepositoryCommit(*v.TargetCommit)
 		res.TargetCommit = &targetCommit
-	}
-	res.ResolvedConflicts = make([]string, len(v.ResolvedConflicts))
-	for i, val := range v.ResolvedConflicts {
-		res.ResolvedConflicts[i] = val
 	}
 
 	return res

@@ -5,9 +5,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -21,21 +23,27 @@ type designFile struct {
 	present bool
 }
 
-// designOverlap holds the exact inputs and starting result of an overlap.
-// It lives only while preparing an update or reading one reviewed file.
+// designOverlap holds a proposal file and the result after all source edits.
+// Any overlap during preparation makes the whole final file reviewable.
 type designOverlap struct {
-	path     string
-	base     designFile
-	current  designFile
-	incoming designFile
-	starting designFile
+	current    designFile
+	starting   designFile
+	sources    []designOverlapSource
+	conflicted bool
+	replaced   bool
+}
+
+// designOverlapSource holds the two immutable sides of one source change.
+type designOverlapSource struct {
+	name          string
+	before, after designFile
 }
 
 // designOverlaps collects a complete review or recomputes a single file for
 // its detail view. The same reconciliation writes the prepared assignment.
 type designOverlaps struct {
 	path  string
-	files []designOverlap
+	files map[string]*designOverlap
 }
 
 // overlapProposalChangedMessage tells callers why the saved revision can no
@@ -146,7 +154,7 @@ func reconcileDesignMarkdown(
 // apply computes a candidate file and records its overlap. Callers publish the
 // candidate tree only after the whole review matches the person's approval.
 func (o *designOverlaps) apply(
-	ctx context.Context, files map[string]string, path string, base, incoming designFile,
+	ctx context.Context, files map[string]string, path, source string, base, incoming designFile,
 	generatedSources [2]string,
 ) error {
 	if o.path != "" && path != o.path {
@@ -164,10 +172,19 @@ func (o *designOverlaps) apply(
 	if err != nil {
 		return fmt.Errorf("reconcile %q: %w", path, err)
 	}
-	if conflict {
-		o.files = append(o.files, designOverlap{
-			path: path, base: base, current: current, incoming: incoming, starting: starting,
-		})
+	if base != incoming || starting != current {
+		file := o.files[path]
+		if file == nil {
+			file = &designOverlap{current: current}
+			if o.files == nil {
+				o.files = make(map[string]*designOverlap)
+			}
+			o.files[path] = file
+		}
+		file.sources = append(file.sources, designOverlapSource{name: source, before: base, after: incoming})
+		file.starting = starting
+		file.conflicted = file.conflicted || conflict
+		file.replaced = file.replaced || conflict && !base.present && current.present
 	}
 	if starting.present {
 		files[path] = starting.text
@@ -181,14 +198,13 @@ func (o *designOverlaps) apply(
 func (o designOverlaps) review(
 	revision string,
 ) (*genhighbay.DesignOverlapReview, *genhighbay.DesignUpdateObstacle) {
-	if len(o.files) == 0 {
-		return nil, nil
-	}
-	files := make([]*genhighbay.DesignOverlapFile, 0, len(o.files))
-	for _, file := range o.files {
-		if !file.base.readable() || !file.current.readable() || !file.incoming.readable() ||
-			!file.starting.readable() {
-			path := file.path
+	var files []*genhighbay.DesignOverlapFile
+	for _, path := range slices.Sorted(maps.Keys(o.files)) {
+		file := o.files[path]
+		if !file.conflicted {
+			continue
+		}
+		if !file.readable() {
 			unavailable := genhighbay.NewDesignUpdateObstacleConflictUnavailable(
 				&genhighbay.DesignOverlapUnavailable{
 					RequestRevision: revision, Path: &path,
@@ -197,25 +213,68 @@ func (o designOverlaps) review(
 			)
 			return nil, &unavailable
 		}
-		kind := "file"
-		switch {
-		case !file.starting.present:
-			kind = "deleted"
-		case !file.current.present && file.starting.text == "":
-			kind = "restored_empty_file"
-		case !file.current.present:
-			kind = "restored_file"
-		case file.starting.text == "":
-			kind = "empty_file"
-		case !file.base.present:
-			kind = "replaced_file"
-		}
-		files = append(files, &genhighbay.DesignOverlapFile{Path: file.path, StartingResult: kind})
+		files = append(files, file.descriptor(path))
 	}
-	slices.SortFunc(files, func(a, b *genhighbay.DesignOverlapFile) int {
-		return strings.Compare(a.Path, b.Path)
-	})
+	if len(files) == 0 {
+		return nil, nil
+	}
 	return &genhighbay.DesignOverlapReview{RequestRevision: revision, Files: files}, nil
+}
+
+// readable requires every source side and both ends of the final diff to be text.
+func (f *designOverlap) readable() bool {
+	return f.current.readable() && f.starting.readable() && !slices.ContainsFunc(f.sources, func(source designOverlapSource) bool {
+		return !source.before.readable() || !source.after.readable()
+	})
+}
+
+// descriptor identifies the final file effect and the selectable source versions.
+func (f *designOverlap) descriptor(path string) *genhighbay.DesignOverlapFile {
+	kind := "file"
+	switch {
+	case !f.starting.present:
+		kind = "deleted"
+	case !f.current.present && f.starting.text == "":
+		kind = "restored_empty_file"
+	case !f.current.present:
+		kind = "restored_file"
+	case f.starting.text == "":
+		kind = "empty_file"
+	case f.replaced:
+		kind = "replaced_file"
+	}
+	sources := make([]*genhighbay.DesignOverlapSource, len(f.sources))
+	for i, source := range f.sources {
+		before, after := overlapSourceVersions(i)
+		sources[i] = &genhighbay.DesignOverlapSource{Name: source.name, Before: before, After: after}
+	}
+	return &genhighbay.DesignOverlapFile{Path: path, StartingResult: kind, Sources: sources}
+}
+
+// version reads a named version from this file alone.
+func (f *designOverlap) version(selector string) (designFile, error) {
+	switch selector {
+	case "current":
+		return f.current, nil
+	case "starting_result":
+		return f.starting, nil
+	}
+	for i, source := range f.sources {
+		before, after := overlapSourceVersions(i)
+		switch selector {
+		case before:
+			return source.before, nil
+		case after:
+			return source.after, nil
+		}
+	}
+	return designFile{}, genhighbay.MakeNotFound(errors.New("the version is not listed for this overlap file"))
+}
+
+// overlapSourceVersions addresses both sides by their immutable application order.
+func overlapSourceVersions(index int) (before, after string) {
+	prefix := "source_" + strconv.Itoa(index)
+	return prefix + "_before", prefix + "_after"
 }
 
 // readable reports whether a version can be reviewed without changing bytes.
@@ -301,7 +360,7 @@ func (c *ControlPlane) designOverlapRecord(
 func (c *ControlPlane) readDesignOverlaps(
 	ctx context.Context, record storedChangeCard, update savedDesignUpdate,
 	review *genhighbay.DesignOverlapReview, path string,
-) ([]designOverlap, error) {
+) (map[string]*designOverlap, error) {
 	overlaps := designOverlaps{path: path}
 	index := -1
 	if path != "" {
@@ -310,7 +369,17 @@ func (c *ControlPlane) readDesignOverlaps(
 			return nil, genhighbay.MakeNotFound(errors.New("the file is not listed in this overlap review"))
 		}
 	}
-	_, _, attention, err := c.prepareDesignUpdateSource(ctx, record, update, &overlaps)
+	var earlier []proposalPredecessorEdit
+	if refresh, ok := update.Item.Input.AsProjectRefresh(); ok {
+		c.mu.RLock()
+		var err error
+		earlier, err = c.savedProposalPredecessorEdits(record, refresh.Source)
+		c.mu.RUnlock()
+		if err != nil {
+			return nil, genhighbay.MakeUnavailable(err)
+		}
+	}
+	_, _, attention, err := c.prepareDesignUpdateSource(ctx, record, update, earlier, &overlaps)
 	if err != nil {
 		return nil, genhighbay.MakeUnavailable(err)
 	}
@@ -328,6 +397,21 @@ func (c *ControlPlane) readDesignOverlaps(
 		return overlaps.files, nil
 	}
 	return nil, genhighbay.MakeConflict(errors.New("The files no longer match this overlap review. Check the update in History."))
+}
+
+// checkOverlapSources refuses review reads when an earlier request moved.
+// Existing assignments deliberately read their pinned inputs instead.
+func (c *ControlPlane) checkOverlapSources(record storedChangeCard, update *savedDesignUpdate) error {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	reason, err := c.overlapSourceChange(record, update)
+	if err != nil {
+		return genhighbay.MakeUnavailable(err)
+	}
+	if reason != "" {
+		return genhighbay.MakeConflict(errors.New(reason))
+	}
+	return nil
 }
 
 // overlapFileIndex checks membership against the stored, complete review.

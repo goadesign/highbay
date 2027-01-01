@@ -17886,9 +17886,7 @@ func DecodeGetDesignUpdateConflictTextRequest(mux goahttp.Muxer, decoder func(*h
 		if version == "" {
 			err = goa.MergeErrors(err, goa.MissingFieldError("version", "query string"))
 		}
-		if !(version == "base" || version == "current" || version == "incoming" || version == "starting_result") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("version", version, []any{"base", "current", "incoming", "starting_result"}))
-		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("version", version, "^(current|starting_result|source_[0-9]+_(before|after))$"))
 		cursorRaw := qp.Get("cursor")
 		if cursorRaw != "" {
 			cursor = &cursorRaw
@@ -20632,6 +20630,31 @@ func marshalHighbayDesignOverlapFileToDesignOverlapFileResponseBody(v *highbay.D
 	res := &DesignOverlapFileResponseBody{
 		Path:           v.Path,
 		StartingResult: v.StartingResult,
+	}
+	if v.Sources != nil {
+		res.Sources = make([]*DesignOverlapSourceResponseBody, len(v.Sources))
+		for i, val := range v.Sources {
+			if val == nil {
+				res.Sources[i] = nil
+				continue
+			}
+			res.Sources[i] = marshalHighbayDesignOverlapSourceToDesignOverlapSourceResponseBody(val)
+		}
+	} else {
+		res.Sources = []*DesignOverlapSourceResponseBody{}
+	}
+
+	return res
+}
+
+// marshalHighbayDesignOverlapSourceToDesignOverlapSourceResponseBody builds a
+// value of type *DesignOverlapSourceResponseBody from a value of type
+// *highbay.DesignOverlapSource.
+func marshalHighbayDesignOverlapSourceToDesignOverlapSourceResponseBody(v *highbay.DesignOverlapSource) *DesignOverlapSourceResponseBody {
+	res := &DesignOverlapSourceResponseBody{
+		Name:   v.Name,
+		Before: v.Before,
+		After:  v.After,
 	}
 
 	return res
@@ -31529,14 +31552,6 @@ func marshalHighbayDesignUpdateWorkApplyingToDesignUpdateWorkApplyingResponseBod
 	if v.TargetCommit != nil {
 		targetCommit := string(*v.TargetCommit)
 		res.TargetCommit = &targetCommit
-	}
-	if v.ResolvedConflicts != nil {
-		res.ResolvedConflicts = make([]string, len(v.ResolvedConflicts))
-		for i, val := range v.ResolvedConflicts {
-			res.ResolvedConflicts[i] = val
-		}
-	} else {
-		res.ResolvedConflicts = []string{}
 	}
 
 	return res

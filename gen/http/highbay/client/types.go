@@ -4480,12 +4480,8 @@ type SaveCurrentDesignLayoutResponseBody struct {
 type GetDesignUpdateConflictFileResponseBody struct {
 	// The reviewed file's exact repository-relative path.
 	Path *string `form:"path,omitempty" json:"path,omitempty" xml:"path,omitempty"`
-	// The common version before the two edits.
-	Base *FileTextResponseBody `form:"base,omitempty" json:"base,omitempty" xml:"base,omitempty"`
 	// The file in the current saved proposal.
 	Current *FileTextResponseBody `form:"current,omitempty" json:"current,omitempty" xml:"current,omitempty"`
-	// The file or deletion the update brings in.
-	Incoming *FileTextResponseBody `form:"incoming,omitempty" json:"incoming,omitempty" xml:"incoming,omitempty"`
 	// The exact starting version Highbay prepares if the person proceeds.
 	StartingResult *FileTextResponseBody `form:"starting_result,omitempty" json:"starting_result,omitempty" xml:"starting_result,omitempty"`
 	// The difference from the current proposal to the starting file.
@@ -18767,6 +18763,20 @@ type DesignOverlapFileResponseBody struct {
 	// empty file, whole-file replacement, restoration with text, restoration
 	// empty, or deletion.
 	StartingResult *string `form:"starting_result,omitempty" json:"starting_result,omitempty" xml:"starting_result,omitempty"`
+	// The changes to this file in the order they were applied to prepare it.
+	Sources []*DesignOverlapSourceResponseBody `form:"sources,omitempty" json:"sources,omitempty" xml:"sources,omitempty"`
+}
+
+// DesignOverlapSourceResponseBody is used to define fields on response body
+// types.
+type DesignOverlapSourceResponseBody struct {
+	// The project commit, earlier request, or saved update that supplied this
+	// change.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// The selector for the file before this source changed it.
+	Before *string `form:"before,omitempty" json:"before,omitempty" xml:"before,omitempty"`
+	// The selector for the file after this source changed it.
+	After *string `form:"after,omitempty" json:"after,omitempty" xml:"after,omitempty"`
 }
 
 // DesignOverlapUnavailableResponseBody is used to define fields on response
@@ -24112,15 +24122,12 @@ type DesignUpdateWorkApplyingResponseBody struct {
 	// refresh_story_then_revise_change, apply the prepared input to the ordinary
 	// draft and evaluate that draft with refresh_story.
 	InputDirectory *string `form:"input_directory,omitempty" json:"input_directory,omitempty" xml:"input_directory,omitempty"`
-	// Local JSON file with the person's exact accepted input.
+	// Local JSON file with the person's exact accepted input and the
+	// resolved_conflicts list of reviewed files and their source version selectors.
 	AcceptedInputPath *string `form:"accepted_input_path,omitempty" json:"accepted_input_path,omitempty" xml:"accepted_input_path,omitempty"`
 	// For a proposal refresh, the exact project commit Highbay prepared for
 	// evaluation in the assigned source.
 	TargetCommit *string `form:"target_commit,omitempty" json:"target_commit,omitempty" xml:"target_commit,omitempty"`
-	// Paths whose overlapping lines start from the reviewed input. Read the
-	// original proposal's version of any listed file with
-	// read_assigned_overlap_input.
-	ResolvedConflicts []string `form:"resolved_conflicts,omitempty" json:"resolved_conflicts,omitempty" xml:"resolved_conflicts,omitempty"`
 }
 
 // CP1AnalysisRequestBody is used to define fields on request body types.
@@ -65067,9 +65074,7 @@ func NewGetDesignUpdateConflictFileDesignOverlapDetailOK(body *GetDesignUpdateCo
 	v := &highbay.DesignOverlapDetail{
 		Path: *body.Path,
 	}
-	v.Base = unmarshalFileTextResponseBodyToHighbayFileText(body.Base)
 	v.Current = unmarshalFileTextResponseBodyToHighbayFileText(body.Current)
-	v.Incoming = unmarshalFileTextResponseBodyToHighbayFileText(body.Incoming)
 	v.StartingResult = unmarshalFileTextResponseBodyToHighbayFileText(body.StartingResult)
 	v.Patch = unmarshalFilePatchResponseBodyToHighbayFilePatch(body.Patch)
 
@@ -74505,14 +74510,8 @@ func ValidateGetDesignUpdateConflictFileResponseBody(body *GetDesignUpdateConfli
 	if body.Path == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
 	}
-	if body.Base == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("base", "body"))
-	}
 	if body.Current == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("current", "body"))
-	}
-	if body.Incoming == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("incoming", "body"))
 	}
 	if body.StartingResult == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("starting_result", "body"))
@@ -74520,18 +74519,8 @@ func ValidateGetDesignUpdateConflictFileResponseBody(body *GetDesignUpdateConfli
 	if body.Patch == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("patch", "body"))
 	}
-	if body.Base != nil {
-		if err2 := validateFileTextResponseBody(body.Base, "body.base"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
 	if body.Current != nil {
 		if err2 := validateFileTextResponseBody(body.Current, "body.current"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.Incoming != nil {
-		if err2 := validateFileTextResponseBody(body.Incoming, "body.incoming"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -96091,6 +96080,9 @@ func ValidateDesignOverlapFileResponseBody(body *DesignOverlapFileResponseBody) 
 	if body.StartingResult == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("starting_result", "body"))
 	}
+	if body.Sources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sources", "body"))
+	}
 	if body.Path != nil {
 		if utf8.RuneCountInString(*body.Path) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *body.Path, utf8.RuneCountInString(*body.Path), 1, true))
@@ -96099,6 +96091,16 @@ func ValidateDesignOverlapFileResponseBody(body *DesignOverlapFileResponseBody) 
 	if body.StartingResult != nil {
 		if !(*body.StartingResult == "file" || *body.StartingResult == "empty_file" || *body.StartingResult == "replaced_file" || *body.StartingResult == "restored_file" || *body.StartingResult == "restored_empty_file" || *body.StartingResult == "deleted") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *body.StartingResult, []any{"file", "empty_file", "replaced_file", "restored_file", "restored_empty_file", "deleted"}))
+		}
+	}
+	if len(body.Sources) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.sources", body.Sources, len(body.Sources), 1, true))
+	}
+	for _, e := range body.Sources {
+		if e != nil {
+			if err2 := validateDesignOverlapSourceResponseBody(e, "body.sources[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return
@@ -96113,6 +96115,9 @@ func validateDesignOverlapFileResponseBody(body *DesignOverlapFileResponseBody, 
 	if body.StartingResult == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("starting_result", path))
 	}
+	if body.Sources == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sources", path))
+	}
 	if body.Path != nil {
 		if utf8.RuneCountInString(*body.Path) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".path", *body.Path, utf8.RuneCountInString(*body.Path), 1, true))
@@ -96122,6 +96127,68 @@ func validateDesignOverlapFileResponseBody(body *DesignOverlapFileResponseBody, 
 		if !(*body.StartingResult == "file" || *body.StartingResult == "empty_file" || *body.StartingResult == "replaced_file" || *body.StartingResult == "restored_file" || *body.StartingResult == "restored_empty_file" || *body.StartingResult == "deleted") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".starting_result", *body.StartingResult, []any{"file", "empty_file", "replaced_file", "restored_file", "restored_empty_file", "deleted"}))
 		}
+	}
+	if len(body.Sources) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".sources", body.Sources, len(body.Sources), 1, true))
+	}
+	for _, e := range body.Sources {
+		if e != nil {
+			if err2 := validateDesignOverlapSourceResponseBody(e, path+".sources[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateDesignOverlapSourceResponseBody runs the validations defined on
+// DesignOverlapSource
+func ValidateDesignOverlapSourceResponseBody(body *DesignOverlapSourceResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Before == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("before", "body"))
+	}
+	if body.After == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("after", "body"))
+	}
+	if body.Name != nil {
+		if utf8.RuneCountInString(*body.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *body.Name, utf8.RuneCountInString(*body.Name), 1, true))
+		}
+	}
+	if body.Before != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.before", *body.Before, "^source_[0-9]+_before$"))
+	}
+	if body.After != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.after", *body.After, "^source_[0-9]+_after$"))
+	}
+	return
+}
+
+// validateDesignOverlapSourceResponseBody checks DesignOverlapSource and
+// reports errors using the path supplied by its caller
+func validateDesignOverlapSourceResponseBody(body *DesignOverlapSourceResponseBody, path string) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", path))
+	}
+	if body.Before == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("before", path))
+	}
+	if body.After == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("after", path))
+	}
+	if body.Name != nil {
+		if utf8.RuneCountInString(*body.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".name", *body.Name, utf8.RuneCountInString(*body.Name), 1, true))
+		}
+	}
+	if body.Before != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".before", *body.Before, "^source_[0-9]+_before$"))
+	}
+	if body.After != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".after", *body.After, "^source_[0-9]+_after$"))
 	}
 	return
 }
@@ -118758,9 +118825,6 @@ func ValidateDesignUpdateWorkApplyingResponseBody(body *DesignUpdateWorkApplying
 	if body.AcceptedInputPath == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_input_path", "body"))
 	}
-	if body.ResolvedConflicts == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("resolved_conflicts", "body"))
-	}
 	if body.ApplyWith != nil {
 		if !(*body.ApplyWith == "revise_change" || *body.ApplyWith == "refresh_story_then_revise_change" || *body.ApplyWith == "refresh_design_update_then_revise_change") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.apply_with", *body.ApplyWith, []any{"revise_change", "refresh_story_then_revise_change", "refresh_design_update_then_revise_change"}))
@@ -118789,9 +118853,6 @@ func validateDesignUpdateWorkApplyingResponseBody(body *DesignUpdateWorkApplying
 	}
 	if body.AcceptedInputPath == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_input_path", path))
-	}
-	if body.ResolvedConflicts == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("resolved_conflicts", path))
 	}
 	if body.ApplyWith != nil {
 		if !(*body.ApplyWith == "revise_change" || *body.ApplyWith == "refresh_story_then_revise_change" || *body.ApplyWith == "refresh_design_update_then_revise_change") {

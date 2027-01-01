@@ -6020,9 +6020,7 @@ func BuildGetDesignUpdateConflictTextPayload(highbayGetDesignUpdateConflictTextC
 			return nil, fmt.Errorf("missing required flag --version")
 		}
 		version = *highbayGetDesignUpdateConflictTextVersion
-		if !(version == "base" || version == "current" || version == "incoming" || version == "starting_result") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("version", version, []any{"base", "current", "incoming", "starting_result"}))
-		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("version", version, "^(current|starting_result|source_[0-9]+_(before|after))$"))
 		if err != nil {
 			return nil, err
 		}

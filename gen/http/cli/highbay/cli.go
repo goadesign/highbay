@@ -5712,7 +5712,7 @@ func highbayGetDesignUpdateConflictTextUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-design-update-conflict-text --change-id \"x\" --update-id \"4\" --request-revision \"10a2ff48da0281933637e5c9547937c73d9b5b7725a79560072ffd952fe052ae\" --path \"b75\" --version \"incoming\" --cursor \"Omnis quibusdam sed qui dignissimos sit hic.\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-design-update-conflict-text --change-id \"x\" --update-id \"4\" --request-revision \"10a2ff48da0281933637e5c9547937c73d9b5b7725a79560072ffd952fe052ae\" --path \"b75\" --version \"current\" --cursor \"Omnis quibusdam sed qui dignissimos sit hic.\"")
 }
 
 func highbaySubmitDesignChangeRequestUsage() {

@@ -3388,9 +3388,7 @@ paths:
                         $ref: '#/definitions/DesignOverlapDetail'
                         required:
                             - path
-                            - base
                             - current
-                            - incoming
                             - starting_result
                             - patch
                 "403":
@@ -3465,14 +3463,10 @@ paths:
                   minLength: 1
                 - name: version
                   in: query
-                  description: The version in the selected overlap file.
+                  description: The current proposal, starting result, or a before or after selector listed for this file.
                   required: true
                   type: string
-                  enum:
-                    - base
-                    - current
-                    - incoming
-                    - starting_result
+                  pattern: ^(current|starting_result|source_[0-9]+_(before|after))$
                 - name: cursor
                   in: query
                   description: Continuation returned for the previous page of this file version.
@@ -24319,11 +24313,7 @@ definitions:
         title: DesignOverlapDetail
         type: object
         properties:
-            base:
-                $ref: '#/definitions/FileText'
             current:
-                $ref: '#/definitions/FileText'
-            incoming:
                 $ref: '#/definitions/FileText'
             patch:
                 $ref: '#/definitions/FilePatch'
@@ -24333,17 +24323,9 @@ definitions:
                 example: Sint et rerum vel.
             starting_result:
                 $ref: '#/definitions/FileText'
-        description: The three input versions of one reviewed overlap, its proposed starting file, and the patch from the current proposal to that file.
+        description: The current proposal file, its exact proposed starting file, and the patch between them.
         example:
-            base:
-                content:
-                    type: omitted
-                    value: non_text
             current:
-                content:
-                    type: omitted
-                    value: non_text
-            incoming:
                 content:
                     type: omitted
                     value: non_text
@@ -24358,9 +24340,7 @@ definitions:
                     value: non_text
         required:
             - path
-            - base
             - current
-            - incoming
             - starting_result
             - patch
     DesignOverlapFile:
@@ -24372,6 +24352,22 @@ definitions:
                 description: Exact repository-relative path of the file.
                 example: r3
                 minLength: 1
+            sources:
+                type: array
+                items:
+                    $ref: '#/definitions/DesignOverlapSource'
+                description: The changes to this file in the order they were applied to prepare it.
+                example:
+                    - after: source_75_after
+                      before: source_26_before
+                      name: kk9
+                    - after: source_75_after
+                      before: source_26_before
+                      name: kk9
+                    - after: source_75_after
+                      before: source_26_before
+                      name: kk9
+                minItems: 1
             starting_result:
                 type: string
                 description: 'The visible effect of starting from the reviewed file: updated text, an empty file, whole-file replacement, restoration with text, restoration empty, or deletion.'
@@ -24386,10 +24382,49 @@ definitions:
         description: One path whose overlapping changes the person needs to review before the update can proceed.
         example:
             path: r3
+            sources:
+                - after: source_75_after
+                  before: source_26_before
+                  name: kk9
+                - after: source_75_after
+                  before: source_26_before
+                  name: kk9
+                - after: source_75_after
+                  before: source_26_before
+                  name: kk9
             starting_result: replaced_file
         required:
             - path
             - starting_result
+            - sources
+    DesignOverlapSource:
+        title: DesignOverlapSource
+        type: object
+        properties:
+            after:
+                type: string
+                description: The selector for the file after this source changed it.
+                example: source_75_after
+                pattern: ^source_[0-9]+_after$
+            before:
+                type: string
+                description: The selector for the file before this source changed it.
+                example: source_26_before
+                pattern: ^source_[0-9]+_before$
+            name:
+                type: string
+                description: The project commit, earlier request, or saved update that supplied this change.
+                example: kk9
+                minLength: 1
+        description: One source that changed a reviewed file. Read either version using its selector and the review or assignment identity.
+        example:
+            after: source_75_after
+            before: source_26_before
+            name: kk9
+        required:
+            - name
+            - before
+            - after
     DesignOverlapTextPage:
         title: DesignOverlapTextPage
         type: object
@@ -24828,8 +24863,28 @@ definitions:
                                         description: All overlapping files, in repository path order.
                                         example:
                                             - path: r3
+                                              sources:
+                                                - after: source_75_after
+                                                  before: source_26_before
+                                                  name: kk9
+                                                - after: source_75_after
+                                                  before: source_26_before
+                                                  name: kk9
+                                                - after: source_75_after
+                                                  before: source_26_before
+                                                  name: kk9
                                               starting_result: replaced_file
                                             - path: r3
+                                              sources:
+                                                - after: source_75_after
+                                                  before: source_26_before
+                                                  name: kk9
+                                                - after: source_75_after
+                                                  before: source_26_before
+                                                  name: kk9
+                                                - after: source_75_after
+                                                  before: source_26_before
+                                                  name: kk9
                                               starting_result: replaced_file
                                         minItems: 1
                                     kind:
@@ -25068,7 +25123,7 @@ definitions:
                       properties:
                         accepted_input_path:
                             type: string
-                            description: Local JSON file with the person's exact accepted input.
+                            description: Local JSON file with the person's exact accepted input and the resolved_conflicts list of reviewed files and their source version selectors.
                             example: Atque deserunt.
                         apply_with:
                             type: string
@@ -25086,17 +25141,6 @@ definitions:
                             type: string
                             description: Current revision on which to prepare the result.
                             example: Est officiis magnam vero aliquam esse.
-                        resolved_conflicts:
-                            type: array
-                            items:
-                                type: string
-                                example: Quisquam rem voluptates.
-                            description: Paths whose overlapping lines start from the reviewed input. Read the original proposal's version of any listed file with read_assigned_overlap_input.
-                            example:
-                                - Quisquam rem voluptates.
-                                - Est facere dicta porro praesentium voluptas porro.
-                                - Accusamus explicabo cupiditate eius.
-                                - Sit ducimus commodi ea explicabo suscipit.
                         state:
                             type: string
                             enum:
@@ -25116,7 +25160,6 @@ definitions:
                         - apply_with
                         - input_directory
                         - accepted_input_path
-                        - resolved_conflicts
                         - state
         description: The oldest available Design update or a reason the change has no work to take.
         example:

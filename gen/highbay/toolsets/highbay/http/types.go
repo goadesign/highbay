@@ -1555,6 +1555,9 @@ type (
 		RequestRevision *string `json:"request_revision"`
 		// Exact path listed by this review or assignment.
 		Path *string `json:"path"`
+		// Use current for the original proposal, or pass a before or after selector
+		// listed for this assigned file.
+		Version *string `json:"version"`
 		// Continuation returned for the previous page of this file version.
 		Cursor *string `json:"cursor,omitempty"`
 	}
@@ -3655,6 +3658,8 @@ type (
 		// empty file, whole-file replacement, restoration with text, restoration
 		// empty, or deletion.
 		StartingResult *string `json:"starting_result"`
+		// The changes to this file in the order they were applied to prepare it.
+		Sources []*DesignOverlapSourceTransport `json:"sources"`
 	}
 	// DesignOverlapReviewTransport is the internal JSON transport type for DesignOverlapReviewTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3665,6 +3670,19 @@ type (
 		RequestRevision *string `json:"request_revision"`
 		// All overlapping files, in repository path order.
 		Files []*DesignOverlapFileTransport `json:"files"`
+	}
+	// DesignOverlapSourceTransport is the internal JSON transport type for DesignOverlapSourceTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DesignOverlapSourceTransport struct {
+		// The project commit, earlier request, or saved update that supplied this
+		// change.
+		Name *string `json:"name"`
+		// The selector for the file before this source changed it.
+		Before *string `json:"before"`
+		// The selector for the file after this source changed it.
+		After *string `json:"after"`
 	}
 	// DesignOverlapUnavailableTransport is the internal JSON transport type for DesignOverlapUnavailableTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3938,15 +3956,12 @@ type (
 		// refresh_story_then_revise_change, apply the prepared input to the ordinary
 		// draft and evaluate that draft with refresh_story.
 		InputDirectory *string `json:"input_directory"`
-		// Local JSON file with the person's exact accepted input.
+		// Local JSON file with the person's exact accepted input and the
+		// resolved_conflicts list of reviewed files and their source version selectors.
 		AcceptedInputPath *string `json:"accepted_input_path"`
 		// For a proposal refresh, the exact project commit Highbay prepared for
 		// evaluation in the assigned source.
 		TargetCommit *RepositoryCommitTransport `json:"target_commit,omitempty"`
-		// Paths whose overlapping lines start from the reviewed input. Read the
-		// original proposal's version of any listed file with
-		// read_assigned_overlap_input.
-		ResolvedConflicts []string `json:"resolved_conflicts"`
 	}
 	// DesignUpdatesTransport is the internal JSON transport type for DesignUpdatesTransport.
 	// It lives in the toolset-local http package and is used only for JSON

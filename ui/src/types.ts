@@ -604,9 +604,7 @@ export interface DesignNoteReference {
 }
 
 export interface DesignOverlapDetail {
-  base: FileText;
   current: FileText;
-  incoming: FileText;
   patch: FilePatch;
   path: string;
   starting_result: FileText;
@@ -614,7 +612,14 @@ export interface DesignOverlapDetail {
 
 export interface DesignOverlapFile {
   path: string;
+  sources: DesignOverlapSource[];
   starting_result: "file" | "empty_file" | "replaced_file" | "restored_file" | "restored_empty_file" | "deleted";
+}
+
+export interface DesignOverlapSource {
+  after: string;
+  before: string;
+  name: string;
 }
 
 export interface DesignOverlapTextPage {
@@ -3315,7 +3320,7 @@ export interface GetDesignUpdateConflictFileRequest {
 export interface GetDesignUpdateConflictTextRequest {
   "request_revision": string;
   "path": string;
-  "version": "base" | "current" | "incoming" | "starting_result";
+  "version": string;
   "cursor"?: string;
   "change_id": string;
   "update_id": string;
@@ -8752,20 +8757,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "required": [
       "path",
-      "base",
       "current",
-      "incoming",
       "starting_result",
       "patch"
     ],
     "properties": {
-      "base": {
-        "$ref": "#/$defs/FileText"
-      },
       "current": {
-        "$ref": "#/$defs/FileText"
-      },
-      "incoming": {
         "$ref": "#/$defs/FileText"
       },
       "patch": {
@@ -8784,11 +8781,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "required": [
       "path",
-      "starting_result"
+      "starting_result",
+      "sources"
     ],
     "properties": {
       "path": {
         "type": "string"
+      },
+      "sources": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/DesignOverlapSource"
+        }
       },
       "starting_result": {
         "type": "string",
@@ -8800,6 +8804,26 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "restored_empty_file",
           "deleted"
         ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "DesignOverlapSource": {
+    "type": "object",
+    "required": [
+      "name",
+      "before",
+      "after"
+    ],
+    "properties": {
+      "after": {
+        "type": "string"
+      },
+      "before": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
       }
     },
     "additionalProperties": false
