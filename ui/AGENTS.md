@@ -231,6 +231,7 @@ To review the real UI interactively without LLMs or Docker, run:
 - The build checks `src/model-viewer/` against the Model version in `go.mod`.
   When changing that pin, use the pinned `mdl viewer-bundle` to refresh these
   files. Use the shared diagram component to draw diagrams.
+  `src/workspace-bootstrap.tsx` turns on the diagram font once for the page.
 - `src/domain/` owns shared product names, addresses, and file transformations.
   `src/ui/` owns controls, page frames, and shared domain primitives.
   `src/features/` composes them for individual journeys. Combine different

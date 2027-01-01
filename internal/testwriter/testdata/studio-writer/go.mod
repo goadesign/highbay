@@ -4,7 +4,7 @@ go 1.27.3
 
 require (
 	goa.design/goa/v3 v3.38.0
-	goa.design/model v1.18.0
+	goa.design/model v1.19.0
 )
 
 require (
