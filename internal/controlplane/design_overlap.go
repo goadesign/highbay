@@ -109,16 +109,58 @@ func reconcileDesignFile(
 	return designFile{text: merged, present: true}, conflict, nil
 }
 
+// reconcileDesignMarkdown detects overlaps in authored text. The starting
+// file carries validated generated sections in source order, so the last
+// source wins for a section present on both sides.
+func reconcileDesignMarkdown(
+	ctx context.Context, path string, base, current, incoming designFile, generatedSources [2]string,
+) (designFile, bool, error) {
+	if !base.readable() || !current.readable() || !incoming.readable() {
+		return reconcileDesignFile(ctx, base, current, incoming)
+	}
+	authored := [3]designFile{base, current, incoming}
+	for i := range authored {
+		if !authored[i].present {
+			continue
+		}
+		text, err := designversion.AuthoredText(path, authored[i].text)
+		if err != nil {
+			return designFile{}, false, err
+		}
+		authored[i].text = text
+	}
+	starting, conflict, err := reconcileDesignFile(ctx, authored[0], authored[1], authored[2])
+	if err != nil || !starting.present {
+		return starting, conflict, err
+	}
+	for _, source := range generatedSources {
+		text, err := designversion.CarryGeneratedMarkdown(starting.text, source)
+		if err != nil {
+			return designFile{}, false, err
+		}
+		starting.text = text
+	}
+	return starting, conflict, nil
+}
+
 // apply computes a candidate file and records its overlap. Callers publish the
 // candidate tree only after the whole review matches the person's approval.
 func (o *designOverlaps) apply(
 	ctx context.Context, files map[string]string, path string, base, incoming designFile,
+	generatedSources [2]string,
 ) error {
 	if o.path != "" && path != o.path {
 		return nil
 	}
 	current := designFileAt(files, path)
-	starting, conflict, err := reconcileDesignFile(ctx, base, current, incoming)
+	var starting designFile
+	var conflict bool
+	var err error
+	if strings.HasSuffix(path, ".md") {
+		starting, conflict, err = reconcileDesignMarkdown(ctx, path, base, current, incoming, generatedSources)
+	} else {
+		starting, conflict, err = reconcileDesignFile(ctx, base, current, incoming)
+	}
 	if err != nil {
 		return fmt.Errorf("reconcile %q: %w", path, err)
 	}

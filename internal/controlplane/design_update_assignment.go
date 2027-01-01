@@ -380,7 +380,11 @@ func (c *ControlPlane) prepareDesignUpdate(
 			return nil, nil, err
 		}
 		for _, path := range designPaths(nil, before, after) {
-			if err := overlaps.apply(ctx, files, path, designFileAt(after, path), designFileAt(before, path)); err != nil {
+			// Undo the authored edit while keeping the latest saved evidence.
+			generatedSources := [2]string{before[path], files[path]}
+			if err := overlaps.apply(ctx, files, path,
+				designFileAt(after, path), designFileAt(before, path), generatedSources,
+			); err != nil {
 				return nil, nil, err
 			}
 		}
@@ -402,8 +406,11 @@ func (c *ControlPlane) prepareDesignDocument(
 	if update.Item.Source == "outside_file" && !generatedBlocksMatch(base, edit.Markdown) {
 		return false, nil
 	}
+	// The proposal supplies the current evidence when it has a section the
+	// saved edit also carried from its base.
+	generatedSources := [2]string{edit.Markdown, files[edit.Path]}
 	err = overlaps.apply(ctx, files, edit.Path,
-		designFile{text: base, present: true}, designFile{text: edit.Markdown, present: true})
+		designFile{text: base, present: true}, designFile{text: edit.Markdown, present: true}, generatedSources)
 	return err == nil, err
 }
 

@@ -108,7 +108,11 @@ func (c *ControlPlane) prepareProposalRefresh(
 		}
 	}
 	for _, name := range designPaths(nil, original, authored) {
-		if err := overlaps.apply(ctx, files, name, designFileAt(original, name), designFileAt(authored, name)); err != nil {
+		// The pinned project commit supplies newer verification evidence.
+		generatedSources := [2]string{files[name], authored[name]}
+		if err := overlaps.apply(ctx, files, name,
+			designFileAt(original, name), designFileAt(authored, name), generatedSources,
+		); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -143,7 +147,9 @@ func reconcileProposalRefreshDependencies(
 	}
 
 	if slices.Contains(required, "go.mod") {
-		if err := overlaps.apply(ctx, files, "go.mod", designFileAt(previous, "go.mod"), projectMod); err != nil {
+		if err := overlaps.apply(ctx, files, "go.mod",
+			designFileAt(previous, "go.mod"), projectMod, [2]string{},
+		); err != nil {
 			return nil, err
 		}
 	} else if projectMod.present {

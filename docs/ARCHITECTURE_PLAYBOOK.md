@@ -1156,7 +1156,11 @@ flowchart LR
 
 The control plane derives overlapping paths and their proposed starting
 versions from the pinned Change Card and Git objects before the owner can
-proceed. The card holds the exact proposal revision, path descriptors and the
+proceed. It merges authored Markdown and carries valid generated sections into
+the same starting files it gives the Architect. When both versions contain a
+section with the same name, a refresh uses the pinned project commit's section.
+A saved edit or undo uses the current proposal's section. The card holds the
+exact proposal revision, path descriptors and the
 owner's decision. File reads return bounded text from the original inputs.
 Before preparing the Architect's assignment, the control plane checks the
 complete overlap set against the accepted review. An active assignment can

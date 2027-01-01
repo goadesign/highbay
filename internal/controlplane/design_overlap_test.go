@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designversion"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -55,6 +56,37 @@ func TestDesignOverlapDistinguishesAbsence(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestDesignMarkdownOverlapKeepsPresence validates generated sections without
+// letting them turn a removal into a file or change the meaning of empty text.
+func TestDesignMarkdownOverlapKeepsPresence(t *testing.T) {
+	t.Parallel()
+	const path = "docs/design/index.md"
+	const prose = "# System\n"
+	withVerification, err := designversion.ReplaceGeneratedMarkdown(prose, "verification", "Checks passed.", "")
+	require.NoError(t, err)
+	empty := designFile{present: true}
+	var overlaps designOverlaps
+
+	files := map[string]string{}
+	require.NoError(t, overlaps.apply(t.Context(), files, path,
+		designFile{text: prose, present: true}, designFile{text: withVerification, present: true},
+		[2]string{"", withVerification},
+	))
+	assert.NotContains(t, files, path, "generated sections cannot restore an intentionally removed file")
+	assert.Empty(t, overlaps.files)
+
+	files[path] = ""
+	require.NoError(t, overlaps.apply(t.Context(), files, path, designFile{}, empty, [2]string{}))
+	assert.Equal(t, empty, designFileAt(files, path))
+	assert.Empty(t, overlaps.files)
+
+	const malformed = prose + "\n<!-- highbay:generated verification -->\nMissing closing marker.\n"
+	files[path] = malformed
+	err = overlaps.apply(t.Context(), files, path, empty, empty, [2]string{malformed, ""})
+	assert.ErrorIs(t, err, designversion.ErrInvalidGeneratedMarkdown)
+	assert.Equal(t, malformed, files[path], "a refusal leaves the exact file intact")
 }
 
 // TestDesignOverlapPagesLargeText proves that inline omission leaves every
@@ -109,14 +141,38 @@ func TestLegacyOverlapWaitPreservesItsStop(t *testing.T) {
 func TestUndoReviewsEveryOverlap(t *testing.T) {
 	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
-	const alpha, beta = "docs/design/alpha.md", "docs/design/beta.md"
+	const (
+		alpha      = "docs/design/alpha.md"
+		beta       = "docs/design/beta.md"
+		recordOnly = "docs/design/verification.md"
+	)
 	before, after, current := strings.Repeat("a", 64), strings.Repeat("b", 64), strings.Repeat("c", 64)
+	withVerification := func(text, receipt string) string {
+		t.Helper()
+		markdown, err := designversion.ReplaceGeneratedMarkdown(text, "verification", receipt, "")
+		require.NoError(t, err)
+		return markdown
+	}
+	initialAlpha, err := designversion.ReplaceGeneratedMarkdown(
+		withVerification("initial alpha\n", "Original check passed."), "decision_log", "Retained decision evidence.", "",
+	)
+	require.NoError(t, err)
+	currentAlpha := withVerification("current alpha\n", "Latest check passed.")
+	currentVerification := withVerification("# Evidence\n", "Latest check passed.")
 	record := storedChangeCard{
-		card:         &genhighbay.ChangeCard{RequestRevision: current},
-		designCommit: saveDesignFixture(t, cp, map[string]string{alpha: "current alpha\n", beta: "current beta\n"}),
+		card: &genhighbay.ChangeCard{RequestRevision: current},
+		designCommit: saveDesignFixture(t, cp, map[string]string{
+			alpha: currentAlpha, beta: "current beta\n", recordOnly: currentVerification,
+		}),
 		designHistory: map[string]savedHistoricalDesign{
-			before: {Revision: &proposedFile{DesignCommit: saveDesignFixture(t, cp, map[string]string{alpha: "initial alpha\n", beta: "initial beta\n"})}},
-			after:  {Revision: &proposedFile{DesignCommit: saveDesignFixture(t, cp, map[string]string{alpha: "updated alpha\n", beta: "updated beta\n"})}},
+			before: {Revision: &proposedFile{DesignCommit: saveDesignFixture(t, cp, map[string]string{
+				alpha: initialAlpha, beta: "initial beta\n",
+				recordOnly: withVerification("# Evidence\n", "Original check passed."),
+			})}},
+			after: {Revision: &proposedFile{DesignCommit: saveDesignFixture(t, cp, map[string]string{
+				alpha: withVerification("updated alpha\n", "Earlier check passed."), beta: "updated beta\n",
+				recordOnly: withVerification("# Evidence\n", "Earlier check passed."),
+			})}},
 		},
 		designUpdates: []savedDesignUpdate{{
 			AppliedFrom: before,
@@ -147,8 +203,11 @@ func TestUndoReviewsEveryOverlap(t *testing.T) {
 		{Path: alpha, StartingResult: "file"}, {Path: beta, StartingResult: "file"},
 	}, review.Files)
 	assert.Nil(t, update.ApprovedOverlap)
-	assert.Equal(t, "initial alpha\n", files[alpha])
+	assert.Equal(t, strings.Replace(initialAlpha, "Original check passed.", "Latest check passed.", 1), files[alpha])
+	assert.Equal(t, initialAlpha, overlaps.files[0].incoming.text)
+	assert.Equal(t, files[alpha], overlaps.files[0].starting.text)
 	assert.Equal(t, "initial beta\n", files[beta])
+	assert.Equal(t, currentVerification, files[recordOnly])
 }
 
 // TestProposalRefreshReviewsEveryOverlap proves that the person sees both
@@ -158,6 +217,7 @@ func TestProposalRefreshReviewsEveryOverlap(t *testing.T) {
 	t.Parallel()
 	const (
 		story = "design/stories/flows.go"
+		index = "docs/design/index.md"
 		base  = "exclude example.com/overlap v1.0.0"
 		first = "exclude example.com/overlap v1.0.1"
 		later = "exclude example.com/overlap v1.0.2"
@@ -200,6 +260,11 @@ func TestProposalRefreshReviewsEveryOverlap(t *testing.T) {
 	landed := studioTwoServiceFiles()
 	landed[story] = strings.Replace(seed, "Alpha recorded item", "Alpha recorded the accepted ping", 1)
 	landed["go.mod"] = strings.Replace(starter, base, first, 1)
+	verificationIndex, err := designversion.ReplaceGeneratedMarkdown(
+		landed[index], "verification", "Approved and merged.\n\nAll verification scenarios passed.", "",
+	)
+	require.NoError(t, err)
+	landed[index] = verificationIndex
 	writeWorkspaceFiles(t, repo, landed)
 	productionBuildGit(t, repo, "add", "--", "design", "diagram", "docs/design", "services", "go.mod")
 	productionBuildGit(t, repo, "commit", "-m", "Record the first project's design")
@@ -282,6 +347,9 @@ func TestProposalRefreshReviewsEveryOverlap(t *testing.T) {
 	preparedMod, err := os.ReadFile(filepath.Join(assignment.InputDirectory, "go.mod"))
 	require.NoError(t, err)
 	require.Equal(t, string(preview), string(preparedMod))
+	preparedIndex, err := os.ReadFile(filepath.Join(assignment.InputDirectory, index))
+	require.NoError(t, err)
+	require.Equal(t, verificationIndex, string(preparedIndex), "the assignment keeps the landed verification record")
 	read := &genhighbay.ReadAssignedOverlapInputPayload{
 		ChangeID: card.ChangeID, UpdateID: update.UpdateID, RequestRevision: card.RequestRevision, Path: "go.mod",
 	}

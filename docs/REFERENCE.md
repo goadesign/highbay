@@ -3958,6 +3958,9 @@ Any Skeptic review or waiver applies to the new proposal's review ID.
 
 When a proposal refresh, saved document edit, or undo overlaps the current
 proposal, History lists all affected files for the exact proposal revision.
+Highbay compares the authored text of design documents. Its generated
+verification sections stay in the starting file when the document is kept.
+Adding a verification section alone does not create an overlap.
 The project owner opens one listed path with
 `GET /changes/{change_id}/design-updates/{update_id}/conflict-file` and supplies
 the review's `request_revision` and `path`. Highbay returns the current
