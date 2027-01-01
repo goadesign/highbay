@@ -642,7 +642,7 @@ function SettledRefreshFooter({
       </p>
       {onRefresh === undefined ? null : (
         <div className="request-actions">
-          <Button variant="secondary" availability={availability} busy={refreshing} onClick={() => void onRefresh()}>
+          <Button variant="secondary" disabled={availability === "unavailable"} busy={refreshing} onClick={() => void onRefresh()}>
             Refresh History
           </Button>
         </div>

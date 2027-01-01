@@ -557,7 +557,7 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: UpdateRow
         <div className="he-acts">
           {!showConflictAction ? null : settledMatch !== undefined ? (
             controls.onRefresh === undefined ? null : (
-              <Button variant="secondary" availability={controls.availability} busy={controls.refreshing}
+              <Button variant="secondary" disabled={controls.availability === "unavailable"} busy={controls.refreshing}
                 onClick={() => void controls.onRefresh?.()}>
                 Refresh History
               </Button>

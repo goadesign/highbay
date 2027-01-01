@@ -44918,6 +44918,7 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
         focusRequest = null,
         settledConflict = null,
         refreshing = false,
+        availability = "available",
         returnFocusTo,
         onClose = () => { closedCount += 1; },
       } = options;
@@ -44943,7 +44944,7 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
         key: changeID,
         changeID, revision: rev, open, selected, conflictView, onOpenConflict, onExitConflict, error,
         updates: { items: [item], pending_count: 0, attention_count: 1 },
-        focusRequest, settledConflict, refreshing, returnFocusTo,
+        focusRequest, settledConflict, refreshing, availability, returnFocusTo,
         request: requestHandler,
         onRefresh: () => { refreshes += 1; },
         onClose, onNavigate() {}, onCancel() {},
@@ -45385,16 +45386,19 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       assert.equal(h.refreshes(), 1);
       assert.equal(h.btn("Use this starting file").disabled, true);
 
-      // 1. Stale 409 + successful refresh focuses #design-update-<id> in History and displays server's 409 message.
-      let refreshResult = true;
+      // 1. Stale 409 + committed matching card refresh focuses #design-update-<id> in History and displays server's 409 message.
+      let refreshMode = "commit"; // "commit" | "fail" | "summary_only"
       let serverReply = { ok: false, kind: "server", status: 409, message: "This overlap review is no longer open. Your choice wasn’t applied. Check the update in History." };
       let currentStatus = { state: "needs_attention", attention: { kind: "conflict", request_revision: rev1, files: [{ path: "go.mod", starting_result: "file" }] } };
-      const companion = h.createCompanionController({
+      let companion;
+      companion = h.createCompanionController({
         draftScope: "e".repeat(64),
         request: async () => serverReply,
         refresh: async () => {
-          if (!refreshResult) return false;
+          if (refreshMode === "fail") return false;
+          if (refreshMode === "summary_only") return true;
           currentStatus = { state: "pending" };
+          companion.reconcileDesignUpdates("chg-deps");
           return true;
         },
         refreshDesign: async () => true,
@@ -45403,7 +45407,7 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
         navigateDesignNote() {},
         agents: { openChannel() {}, rememberAcceptedMessage() {} },
       });
-      const renderLive = async () => h.render(
+      const renderLive = async (extraOpts = {}) => h.render(
         overlapRefreshUpdate([{ path: "go.mod", starting_result: "file" }], { update_id: "upd-live-1", status: currentStatus }),
         rev1,
         {
@@ -45415,6 +45419,7 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
           focusRequest: companion.state.designUpdateFocus,
           settledConflict: companion.state.settledDesignConflict,
           refreshing: companion.state.designUpdateRefreshing,
+          ...extraOpts,
         },
       );
       companion.showDesignUpdates("chg-deps", "upd-live-1", { reviewConflict: true });
@@ -45444,38 +45449,65 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       await renderLive();
       assert.ok(h.document.activeElement === outsideInput, "successful refresh must not steal focus from another active view");
 
-      // 3. Failed refresh after saved 200 replaces submit buttons with safe Refresh History once without repeating the status.
+      // 3. Summary-only refresh (true without matching card commit) keeps choice settled on BOTH initial and manual Refresh History,
+      // and Refresh History stays clickable during reconnecting while lasting unavailability disables it.
       currentStatus = { state: "needs_attention", attention: { kind: "conflict", request_revision: rev1, files: [{ path: "go.mod", starting_result: "file" }] } };
-      refreshResult = false;
+      refreshMode = "summary_only";
       companion.showDesignUpdates("chg-deps", "upd-live-1", { reviewConflict: true });
       await renderLive();
       h.btn("Stop refresh").focus();
       await companion.changeDesignUpdate("resolve_design_update", {
         change_id: "chg-deps", update_id: "upd-live-1", request_revision: rev1, resolution: "stop",
       });
-      await renderLive();
-      assert.equal(h.btn("Use this starting file"), undefined, "failed refresh hides Proceed after saved choice");
-      assert.equal(h.btn("Stop refresh"), undefined, "failed refresh hides Stop after saved choice");
-      assert.ok(h.btn("Refresh History"), "failed refresh offers safe read-only Refresh History");
+      await renderLive({ availability: "reconnecting" });
+      assert.equal(h.btn("Use this starting file"), undefined, "summary-only refresh keeps Proceed hidden");
+      assert.equal(h.btn("Stop refresh"), undefined, "summary-only refresh keeps Stop hidden");
+      const reconnectRefreshBtn = h.btn("Refresh History");
+      assert.ok(reconnectRefreshBtn, "summary-only refresh keeps Refresh History visible");
+      assert.equal(reconnectRefreshBtn.getAttribute("aria-disabled"), null, "read-only Refresh History stays clickable during reconnecting");
+      assert.equal(reconnectRefreshBtn.disabled, false);
+      const refreshesBeforeClick = h.refreshes();
+      await h.React.act(async () => { reconnectRefreshBtn.click(); });
+      assert.equal(h.refreshes(), refreshesBeforeClick + 1, "clicking Refresh History during reconnecting triggers refresh");
       const savedMatches = h.document.body.textContent.match(/Your choice was saved/g) ?? [];
       assert.equal(savedMatches.length, 1, "saved failed-refresh status appears once, not duplicated in alert and footer");
 
-      // Once Refresh History succeeds, pane transitions cleanly to History focused on the exact row.
-      refreshResult = true;
-      h.btn("Refresh History").focus();
+      // Unrelated change commit or manual summary-only refresh must not settle chg-deps.
+      companion.reconcileDesignUpdates("chg-unrelated");
       await companion.refreshDesignUpdates();
+      assert.notEqual(companion.state.settledDesignConflict, null, "unrelated or summary-only refresh cannot clear settled conflict");
+      await renderLive({ availability: "unavailable" });
+      assert.equal(h.btn("Refresh History")?.disabled, true, "lasting unavailability disables Refresh History");
+
+      // Automatic reconnect at the SAME revision now showing conflict_unavailable settles cleanly and restores Stop.
       await renderLive();
+      h.btn("Refresh History").focus();
+      currentStatus = {
+        state: "needs_attention",
+        attention: {
+          kind: "conflict_unavailable", request_revision: rev1,
+          reason: "The overlap no longer matches the review. Stop this update and request it again against the current proposal.",
+        },
+      };
+      companion.reconcileDesignUpdates("chg-deps");
+      await renderLive();
+      assert.equal(companion.state.settledDesignConflict, null, "automatic reconnect with matching card settles same-revision conflict_unavailable");
       assert.equal(h.document.querySelector(".dp")?.dataset.place, "rail");
       assert.equal(h.document.activeElement?.id, "design-update-upd-live-1");
+      assert.doesNotMatch(h.document.body.textContent, /couldn’t refresh yet/);
+      assert.ok(h.btn("Review conflicting files"), "same-revision conflict_unavailable exposes Review conflicting files after auto-reconnect");
+      await h.React.act(async () => { h.btn("Review conflicting files").click(); });
+      await renderLive();
+      assert.ok(h.btn("Stop refresh"), "Stop is available again for same-revision conflict_unavailable after auto-reconnect");
 
       // 4. Changed-but-still-open conflict (409) + failed refresh must never claim the review is closed,
-      // keeps the specific server reason visible once, shares the unapplied status in footer & History,
-      // and allows Refresh History + re-entry into the newer open conflict.
+      // keeps server reason once, shares unapplied status, settles on automatic reconnect without stealing external focus,
+      // and allows re-entry into the newer open conflict.
       const revChanged = "8".repeat(64);
       const changedMsg = "The proposal changed since this overlap review was prepared. Check the current proposal.";
       currentStatus = { state: "needs_attention", attention: { kind: "conflict", request_revision: rev1, files: [{ path: "go.mod", starting_result: "file" }] } };
       serverReply = { ok: false, kind: "server", status: 409, message: changedMsg };
-      refreshResult = false;
+      refreshMode = "fail";
       companion.showDesignUpdates("chg-deps", "upd-live-1", { reviewConflict: true });
       await renderLive();
       h.btn("Stop refresh").focus();
@@ -45503,56 +45535,74 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
         /Your choice wasn’t applied, and History couldn’t refresh yet\./);
       assert.equal((h.document.body.textContent.match(/The proposal changed since this overlap review was prepared\./g) ?? []).length, 1);
 
-      // Refresh History loads the still-open conflict on revChanged and allows re-entry into side overlap review.
+      // Automatic reconnect while focus moved outside keeps server reason, settles status, never steals external focus, and allows re-entry.
+      outsideInput.focus();
       currentStatus = { state: "needs_attention", attention: { kind: "conflict", request_revision: revChanged, files: [{ path: "go.mod", starting_result: "file" }] } };
-      const stillOpenCompanion = h.createCompanionController({
-        draftScope: "e".repeat(64),
-        request: async () => serverReply,
-        refresh: async () => true,
-        refreshDesign: async () => true,
-        render() {}, canAct: () => true, readError: () => null,
-        announceStatus() {}, address: () => ({ kind: "change", id: "chg-deps" }),
-        navigateDesignNote() {},
-        agents: { openChannel() {}, rememberAcceptedMessage() {} },
-      });
-      stillOpenCompanion.state.openDesignUpdates = companion.state.openDesignUpdates;
-      stillOpenCompanion.state.settledDesignConflict = companion.state.settledDesignConflict;
-      h.btn("Refresh History").focus();
-      await stillOpenCompanion.refreshDesignUpdates();
+      companion.reconcileDesignUpdates("chg-deps");
       await h.render(
         overlapRefreshUpdate([{ path: "go.mod", starting_result: "file" }], { update_id: "upd-live-1", revision: revChanged, status: currentStatus }),
         revChanged,
         {
-          conflictView: stillOpenCompanion.state.openDesignUpdates?.conflict,
-          onOpenConflict: (id) => stillOpenCompanion.openDesignConflict("chg-deps", id),
-          onExitConflict: () => stillOpenCompanion.exitDesignConflict("chg-deps"),
-          selected: stillOpenCompanion.state.openDesignUpdates?.updateID,
-          error: stillOpenCompanion.state.designUpdateError,
-          focusRequest: stillOpenCompanion.state.designUpdateFocus,
-          settledConflict: stillOpenCompanion.state.settledDesignConflict,
-          refreshing: stillOpenCompanion.state.designUpdateRefreshing,
+          conflictView: companion.state.openDesignUpdates?.conflict,
+          onOpenConflict: (id) => companion.openDesignConflict("chg-deps", id),
+          onExitConflict: () => companion.exitDesignConflict("chg-deps"),
+          selected: companion.state.openDesignUpdates?.updateID,
+          error: companion.state.designUpdateError,
+          focusRequest: companion.state.designUpdateFocus,
+          settledConflict: companion.state.settledDesignConflict,
+          refreshing: companion.state.designUpdateRefreshing,
         },
       );
-      assert.equal(h.document.querySelector(".dp")?.dataset.place, "rail");
-      assert.equal(h.document.activeElement?.id, "design-update-upd-live-1");
+      assert.ok(h.document.activeElement === outsideInput, "automatic reconnect settles without stealing external focus");
+      assert.equal(companion.state.settledDesignConflict, null);
+      assert.match(h.document.querySelector('.dp [role="alert"]')?.textContent ?? "", /The proposal changed since this overlap review was prepared\./);
+      assert.doesNotMatch(h.document.body.textContent, /couldn’t refresh yet/);
       assert.ok(h.btn("Review conflicting files"), "refreshed History restores Review conflicting files for the still-open conflict");
       await h.React.act(async () => { h.btn("Review conflicting files").click(); });
       await h.render(
         overlapRefreshUpdate([{ path: "go.mod", starting_result: "file" }], { update_id: "upd-live-1", revision: revChanged, status: currentStatus }),
         revChanged,
         {
-          conflictView: stillOpenCompanion.state.openDesignUpdates?.conflict,
-          onOpenConflict: (id) => stillOpenCompanion.openDesignConflict("chg-deps", id),
-          onExitConflict: () => stillOpenCompanion.exitDesignConflict("chg-deps"),
-          selected: stillOpenCompanion.state.openDesignUpdates?.updateID,
-          error: stillOpenCompanion.state.designUpdateError,
-          focusRequest: stillOpenCompanion.state.designUpdateFocus,
-          settledConflict: stillOpenCompanion.state.settledDesignConflict,
-          refreshing: stillOpenCompanion.state.designUpdateRefreshing,
+          conflictView: companion.state.openDesignUpdates?.conflict,
+          onOpenConflict: (id) => companion.openDesignConflict("chg-deps", id),
+          onExitConflict: () => companion.exitDesignConflict("chg-deps"),
+          selected: companion.state.openDesignUpdates?.updateID,
+          error: companion.state.designUpdateError,
+          focusRequest: companion.state.designUpdateFocus,
+          settledConflict: companion.state.settledDesignConflict,
+          refreshing: companion.state.designUpdateRefreshing,
         },
       );
       assert.equal(h.document.querySelector(".dp")?.dataset.place, "side", "re-entering the refreshed still-open conflict opens side review");
       assert.equal(h.document.querySelector(".dp h2")?.textContent, "1 conflicting file");
+
+      // 5. Undo/Restore/Cancel failed refresh clears only the refresh suffix on automatic reconnect while preserving a 409 server reason.
+      refreshMode = "fail";
+      serverReply = { ok: false, kind: "server", status: 409, message: "This update already finished." };
+      await companion.changeDesignUpdate("cancel_design_update", { change_id: "chg-deps", update_id: "upd-cancel-1" });
+      assert.equal(companion.state.designUpdateError, "This update already finished. Highbay couldn’t refresh History yet.");
+      companion.reconcileDesignUpdates("chg-deps");
+      assert.equal(companion.state.designUpdateError, "This update already finished.", "auto-reconnect strips refresh suffix while keeping 409 reason");
+
+      serverReply = { ok: true, result: {} };
+      await companion.changeDesignUpdate("undo_design_update", { change_id: "chg-deps", update_id: "upd-undo-1", idempotency_key: "k-1" });
+      assert.equal(companion.state.designUpdateError, "Your choice was saved, but Highbay couldn’t refresh History yet.");
+      companion.reconcileDesignUpdates("chg-deps");
+      assert.equal(companion.state.designUpdateError, null, "auto-reconnect clears saved Undo failed-refresh notice");
+
+      // 6. Automatic reconnect after closing the pane does not queue stale History focus for a later reopen.
+      const focusBeforeClosedReconnect = companion.state.designUpdateFocus;
+      companion.showDesignUpdates("chg-deps", "upd-live-1", { reviewConflict: true });
+      await renderLive();
+      h.btn("Stop refresh").focus();
+      await companion.changeDesignUpdate("resolve_design_update", {
+        change_id: "chg-deps", update_id: "upd-live-1", request_revision: rev1, resolution: "stop",
+      });
+      companion.toggleDesignUpdates("chg-deps"); // closes pane
+      h.document.body.focus();
+      companion.reconcileDesignUpdates("chg-deps");
+      assert.equal(companion.state.settledDesignConflict, null, "closed-pane auto-reconnect still clears settled state");
+      assert.equal(companion.state.designUpdateFocus, focusBeforeClosedReconnect, "closed-pane auto-reconnect does not queue stale row focus");
     } finally {
       await h.cleanup();
     }

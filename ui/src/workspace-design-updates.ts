@@ -46,10 +46,19 @@ type DesignUpdateMutation =
   | "undo_design_update"
   | "restore_design_revision";
 
+interface PendingDesignRefresh {
+  readonly changeID: string;
+  readonly updateID?: string;
+  readonly outcome: "saved" | "stale";
+  readonly serverMessage?: string;
+  readonly startedInPane: boolean;
+}
+
 // createDesignUpdatesActions creates the History open/toggle, mutation, and
 // safe read-only refresh handlers backed by the shared companion state object.
 export function createDesignUpdatesActions(state: DesignUpdatesControllerState, host: DesignUpdatesHost) {
   let focusSeq = 0;
+  let pendingRefresh: PendingDesignRefresh | null = null;
 
   function activeFocusInPane(): boolean {
     if (typeof document === "undefined") return false;
@@ -64,6 +73,33 @@ export function createDesignUpdatesActions(state: DesignUpdatesControllerState, 
     }
     state.openDesignUpdates = { ...state.openDesignUpdates, conflict: undefined };
     return true;
+  }
+
+  // resetDesignUpdates clears transient settlement and focus state on session reset.
+  function resetDesignUpdates() {
+    pendingRefresh = null;
+    state.settledDesignConflict = null;
+    state.designUpdateFocus = null;
+  }
+
+  // reconcileDesignUpdates settles an unrefreshed update decision once the page
+  // actually commits a fresh Change Card for the same change (from an initial
+  // refresh, a manual Refresh History click, or automatic reconnection).
+  function reconcileDesignUpdates(changeID: string) {
+    const pending = pendingRefresh;
+    if (pending === null || pending.changeID !== changeID) return;
+    pendingRefresh = null;
+    state.settledDesignConflict = null;
+    clearConflictView(changeID);
+    state.designUpdateError = pending.outcome === "stale" ? (pending.serverMessage ?? null) : null;
+    const paneOpen = state.openDesignUpdates?.changeID === changeID;
+    const focusOwned = paneOpen && (
+      activeFocusInPane() ||
+      (pending.startedInPane && typeof document !== "undefined" && document.activeElement === document.body)
+    );
+    if (focusOwned && pending.updateID !== undefined) {
+      state.designUpdateFocus = { changeID, updateID: pending.updateID, seq: ++focusSeq };
+    }
   }
 
   function showDesignUpdates(
@@ -115,26 +151,14 @@ export function createDesignUpdatesActions(state: DesignUpdatesControllerState, 
     host.render();
   }
 
-  // refreshDesignUpdates performs a read-only workspace refresh after a saved
-  // or stale conflict action whose initial refresh failed.
+  // refreshDesignUpdates triggers a read-only workspace refresh; settlement
+  // runs only when reconcileDesignUpdates receives a committed Change Card.
   async function refreshDesignUpdates(): Promise<boolean> {
     if (state.designUpdateRefreshing) return false;
-    const startedInPane = activeFocusInPane();
-    const settled = state.settledDesignConflict;
     state.designUpdateRefreshing = true;
     host.render();
     const refreshed = await host.refresh();
     state.designUpdateRefreshing = false;
-    if (refreshed) {
-      state.settledDesignConflict = null;
-      if (settled !== null) {
-        clearConflictView(settled.changeID);
-        state.designUpdateError = settled.outcome === "stale" ? (settled.serverMessage ?? null) : null;
-        if (startedInPane) {
-          state.designUpdateFocus = { changeID: settled.changeID, updateID: settled.updateID, seq: ++focusSeq };
-        }
-      }
-    }
     host.render();
     return refreshed;
   }
@@ -155,47 +179,32 @@ export function createDesignUpdatesActions(state: DesignUpdatesControllerState, 
     host.render();
     const outcome = await host.request(operation, payload);
     state.designUpdatePending = false;
-    if (outcome.ok) {
-      if (retryKey !== undefined) saveStoredValue(retryKey, null);
-      const refreshed = await host.refresh();
-      if (refreshed) {
-        state.settledDesignConflict = null;
-        clearConflictView(payload.change_id);
-        if (startedInPane && updateID !== undefined) {
-          state.designUpdateFocus = { changeID: payload.change_id, updateID, seq: ++focusSeq };
+    if (outcome.ok || ((operation === "cancel_design_update" || operation === "resolve_design_update") && outcome.status === 409)) {
+      if (outcome.ok && retryKey !== undefined) saveStoredValue(retryKey, null);
+      const pending: PendingDesignRefresh = {
+        changeID: payload.change_id,
+        updateID,
+        outcome: outcome.ok ? "saved" : "stale",
+        serverMessage: outcome.ok ? undefined : outcome.message,
+        startedInPane,
+      };
+      pendingRefresh = pending;
+      await host.refresh();
+      if (pendingRefresh === pending) {
+        if (conflictRevision !== undefined && updateID !== undefined) {
+          state.settledDesignConflict = {
+            changeID: payload.change_id,
+            updateID,
+            revision: conflictRevision,
+            outcome: pending.outcome,
+            ...(pending.serverMessage === undefined ? {} : { serverMessage: pending.serverMessage }),
+          };
+          state.designUpdateError = pending.outcome === "stale" ? (pending.serverMessage ?? null) : null;
+        } else {
+          state.designUpdateError = pending.outcome === "saved"
+            ? "Your choice was saved, but Highbay couldn’t refresh History yet."
+            : `${pending.serverMessage} Highbay couldn’t refresh History yet.`;
         }
-      } else if (conflictRevision !== undefined && updateID !== undefined) {
-        state.settledDesignConflict = {
-          changeID: payload.change_id,
-          updateID,
-          revision: conflictRevision,
-          outcome: "saved",
-        };
-        state.designUpdateError = null;
-      } else {
-        state.designUpdateError =
-          "Your choice was saved, but Highbay couldn’t refresh History. Refresh to see the updated status.";
-      }
-    } else if ((operation === "cancel_design_update" || operation === "resolve_design_update") && outcome.status === 409) {
-      const refreshed = await host.refresh();
-      if (refreshed) {
-        state.settledDesignConflict = null;
-        clearConflictView(payload.change_id);
-        state.designUpdateError = outcome.message;
-        if (startedInPane && updateID !== undefined) {
-          state.designUpdateFocus = { changeID: payload.change_id, updateID, seq: ++focusSeq };
-        }
-      } else if (conflictRevision !== undefined && updateID !== undefined) {
-        state.settledDesignConflict = {
-          changeID: payload.change_id,
-          updateID,
-          revision: conflictRevision,
-          outcome: "stale",
-          serverMessage: outcome.message,
-        };
-        state.designUpdateError = outcome.message;
-      } else {
-        state.designUpdateError = `${outcome.message} Highbay couldn’t refresh History yet.`;
       }
     } else {
       state.designUpdateError = outcome.message;
@@ -205,6 +214,6 @@ export function createDesignUpdatesActions(state: DesignUpdatesControllerState, 
 
   return {
     showDesignUpdates, toggleDesignUpdates, openDesignConflict, exitDesignConflict,
-    changeDesignUpdate, refreshDesignUpdates,
+    changeDesignUpdate, refreshDesignUpdates, reconcileDesignUpdates, resetDesignUpdates,
   };
 }

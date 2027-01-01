@@ -103,6 +103,10 @@ export function createCompanionController(host: CompanionControllerHost) {
   };
 
   const layouts = keepDiagramLayouts(host.draftScope);
+  const {
+    showDesignUpdates, toggleDesignUpdates, openDesignConflict, exitDesignConflict,
+    changeDesignUpdate, refreshDesignUpdates, reconcileDesignUpdates, resetDesignUpdates,
+  } = createDesignUpdatesActions(state, host);
   // refusedSaves counts the layout saves the server refused.
   let refusedSaves = 0;
   const pendingStore = createPendingDesignNoteStore(host.draftScope);
@@ -143,8 +147,7 @@ export function createCompanionController(host: CompanionControllerHost) {
   function resetSession(returnToUpdate?: { changeID: string; updateID: string }) {
     state.editablePath = null;
     state.proposalRefreshNotice = null;
-    state.settledDesignConflict = null;
-    state.designUpdateFocus = null;
+    resetDesignUpdates();
     clearLayoutSession();
     state.trialCommit = undefined;
     state.trialLive = undefined;
@@ -765,11 +768,6 @@ export function createCompanionController(host: CompanionControllerHost) {
     state.designNote = { ...current, pendingAttempts: remaining, error: result.message, errorHint };
   }
 
-  const {
-    showDesignUpdates, toggleDesignUpdates, openDesignConflict, exitDesignConflict,
-    changeDesignUpdate, refreshDesignUpdates,
-  } = createDesignUpdatesActions(state, host);
-
   function requestDesignAction(changeID: string, revision: string, action: "undo" | "restore", target: string) {
     const retryKey = draftKey(host.draftScope, "design-action:") + JSON.stringify([changeID, revision, action, target]);
     const idempotencyKey = storedValue(retryKey) ?? crypto.randomUUID();
@@ -961,7 +959,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     requestProposalRefresh, pendingProposalRefreshAttempts, dismissProposalRefreshAttempt, cancelUnbackedProposalRefresh,
     hasUnsentDesignNote, hasTabOnlyEmptyPendingRequest, designNoteTextAtRisk, designNoteStorageChanged, sendDesignNote,
     showDesignUpdates, toggleDesignUpdates, openDesignConflict, exitDesignConflict,
-    changeDesignUpdate, refreshDesignUpdates,
+    changeDesignUpdate, refreshDesignUpdates, reconcileDesignUpdates,
     requestDesignAction, copyEditablePath,
     diagramLayoutStorageChanged, followCommit, hasTabOnlyDiagramDraft: layouts.hasTabOnly, diagramLayoutEditor,
     openSupport, readSupport,
