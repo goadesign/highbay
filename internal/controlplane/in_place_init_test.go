@@ -616,12 +616,9 @@ func TestInitProjectDerivesDefaultModulePath(t *testing.T) {
 	}
 }
 
-// TestInitProjectWithoutAVersionNamesTheRestart checks the refusal of a server
-// started from a highbay build without a module version. The server keeps that
-// version until it stops, and a new highbay refuses to attach to an older server,
-// so the step must stop the server and restart the coding agent before the
-// retry; the guide cannot pass highbay init's -highbay-version flag.
-func TestInitProjectWithoutAVersionNamesTheRestart(t *testing.T) {
+// TestInitWorkedExampleWithoutAVersionNamesTheRestart checks that the worked
+// example refuses setup and explains how to restart with a versioned binary.
+func TestInitWorkedExampleWithoutAVersionNamesTheRestart(t *testing.T) {
 	t.Parallel()
 	opts := inPlaceInitOptions(t)
 	opts.HighbayVersion = ""
@@ -629,7 +626,7 @@ func TestInitProjectWithoutAVersionNamesTheRestart(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, cp.Close()) })
 	root := "."
-	_, err = cp.InitProject(inPlaceTestGuide(), &genhighbay.InitProjectPayload{Dir: &root})
+	_, err = cp.InitProject(inPlaceTestGuide(), &genhighbay.InitProjectPayload{Dir: &root, WorkedExample: true})
 	var refusal *goa.ServiceError
 	require.ErrorAs(t, err, &refusal)
 	assert.Equal(t, "not_implemented", refusal.Name)

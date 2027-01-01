@@ -63,7 +63,7 @@ type (
 		// example.com/shop. Its last element names the service.
 		Module string
 		// HighbayVersion is the exact github.com/goadesign/highbay version
-		// required by the generated starter modules that import Highbay.
+		// required by the worked example's Go modules.
 		HighbayVersion string
 		// Example selects the worked example instead of the blank project:
 		// a price-answering service with a helper agent, a model gateway and
@@ -416,23 +416,25 @@ func newData(o Options) (data, error) {
 	if err != nil {
 		return data{}, fmt.Errorf("-module %w", err)
 	}
-	d, err := moduleData(o.Module, "design", o.HighbayVersion)
+	d, err := moduleData(o.Module, "design")
 	if err != nil {
 		return data{}, err
+	}
+	if o.Example {
+		if err := pinSuiteVersion(&d, o.HighbayVersion); err != nil {
+			return data{}, err
+		}
 	}
 	d.Name = layout.Service
 	return d, nil
 }
 
-// moduleData validates the system module path and release, then selects the
-// versions that starter and adopted suites use for local and Go dependencies.
-func moduleData(modulePath, entryDir, highbayVersion string) (data, error) {
+// moduleData validates the system module path and reads the versions of the
+// design dependencies from Highbay's go.mod.
+func moduleData(modulePath, entryDir string) (data, error) {
 	major, err := gomod.LocalModuleMajor(modulePath)
 	if err != nil {
 		return data{}, err
-	}
-	if !buildversion.ValidVersion(highbayVersion) {
-		return data{}, fmt.Errorf("Highbay version %q is not an exact module version such as v0.0.0-20261125231720-7e4be2233e61", highbayVersion)
 	}
 	mod, err := modfile.Parse("go.mod", []byte(highbay.GoMod()), nil)
 	if err != nil {
@@ -440,9 +442,8 @@ func moduleData(modulePath, entryDir, highbayVersion string) (data, error) {
 	}
 	d := data{
 		Module: modulePath, DesignImport: path.Join(modulePath, entryDir),
-		SuiteModule:    gomod.TestModulePath(modulePath),
-		ParentVersion:  major + ".0.0",
-		HighbayVersion: highbayVersion, GoVersion: mod.Go.Version,
+		SuiteModule:   gomod.TestModulePath(modulePath),
+		ParentVersion: major + ".0.0", GoVersion: mod.Go.Version,
 	}
 	for _, req := range []struct {
 		path string
@@ -463,6 +464,15 @@ func moduleData(modulePath, entryDir, highbayVersion string) (data, error) {
 		}
 	}
 	return d, nil
+}
+
+// pinSuiteVersion binds the test module to an exact Highbay release.
+func pinSuiteVersion(d *data, version string) error {
+	if !buildversion.ValidVersion(version) {
+		return fmt.Errorf("Highbay version %q is not an exact module version such as v0.0.0-20261125231720-7e4be2233e61", version)
+	}
+	d.HighbayVersion = version
+	return nil
 }
 
 // build renders and checks the new system design. The worked example also

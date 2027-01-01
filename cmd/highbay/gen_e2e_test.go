@@ -83,9 +83,11 @@ func TestHighbayInitBlankProjectCommitsAndRegeneratesUnchanged(t *testing.T) {
 	dir := filepath.Join(workspace, "continuity")
 	var printed strings.Builder
 	require.NoError(t, runInit([]string{
-		"-dir", dir, "-module", "example.com/continuity", "-highbay-version", testmodule.StudioHighbayVersion,
+		"-dir", dir, "-module", "example.com/continuity",
 	}, &printed))
 	assert.Contains(t, printed.String(), "Created continuity with a system design")
+	assert.Contains(t, printed.String(), "opening your first draft requires a stamped Highbay server")
+	assert.Contains(t, printed.String(), "go install github.com/goadesign/highbay/cmd/highbay@<commit>")
 	commands := printedFirstCommit(t, printed.String())
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()

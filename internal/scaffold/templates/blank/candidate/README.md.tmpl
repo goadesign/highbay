@@ -19,25 +19,23 @@ git commit -m "Start [[.Name]] from highbay init"
 highbay
 ```
 
-`highbay` starts this project's server, or attaches to it when it is already
-running, and opens the project's views page in your browser. If the guide
-created this project with `init_project`, the Highbay project server has already
-initialized the Git repository, created the initial commit and bound itself to
-this directory.
+`highbay` starts this project's server (or attaches to it if it is already
+running) and opens the project in your browser. If the Architect created this
+project for you, Highbay has already initialized Git, made the first commit,
+and opened this folder.
 
 For each change:
 
-1. You describe what you want to your coding agent, the guide. It drafts the
-   design and the Story and proposes a Change Card, which you confirm on the
-   views page.
-2. You start the build there. The builder writes the service in its own
-   working copy and, without stored verification settings, a test writer
-   writes the tests the Story requires in `eval/`.
-3. The builder runs `check_project` on its uncommitted files, commits on its
-   own branch, and runs `check_project` again with a clean working copy.
-   Highbay starts verification once the checks pass and the tests are ready.
-4. When a verification passes, you review its result and approve it on the
-   views page.
+1. Describe what you want in Highbay (or to your Architect). The Architect
+   drafts the design and Story and proposes a Change Card for you to agree to
+   in your browser.
+2. Start the build from your browser. Each Builder implements its service in
+   its own working copy, and the Tester writes the acceptance scenarios
+   required by the Story in `eval/`.
+3. Highbay checks each Builder's work and runs verification automatically once
+   the services and tests are ready.
+4. When verification passes, review the result and approve the merge in your
+   browser.
 
 See the
 [MCP tools reference](https://github.com/goadesign/highbay/blob/main/docs/REFERENCE.md#mcp-tools)

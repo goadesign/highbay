@@ -29,8 +29,8 @@ import (
 	"github.com/goadesign/highbay/internal/testmodule"
 )
 
-// TestStdioGenerationVersion proves an unstamped binary refuses before writing
-// a starter and a stamped binary pins the version in its committed test module.
+// TestStdioGenerationVersion verifies that a default project can initialize
+// without a version and that the first draft uses the server's exact version.
 func TestStdioGenerationVersion(t *testing.T) {
 	unstamped, err := os.Executable()
 	require.NoError(t, err)
@@ -45,39 +45,49 @@ func TestStdioGenerationVersion(t *testing.T) {
 
 	t.Run("without a stamp", func(t *testing.T) {
 		workspace := isolateServeWorkspace(t)
-		result := initProjectThroughStdio(t, unstamped)
-		require.NotNil(t, result.IsError)
-		require.True(t, *result.IsError)
-		require.Len(t, result.Content, 1)
-		require.NotNil(t, result.Content[0].Text)
-		assert.Contains(t, *result.Content[0].Text, "-ldflags '-X ")
-		assert.Contains(t, *result.Content[0].Text, "go install github.com/goadesign/highbay/cmd/highbay@<commit>")
-		entries, err := os.ReadDir(workspace)
-		require.NoError(t, err)
-		assert.Empty(t, entries)
+		initialized, draft := initAndOpenDraftThroughStdio(t, unstamped)
+		require.False(t, initialized.IsError != nil && *initialized.IsError, "%+v", initialized.Content)
+		assert.DirExists(t, filepath.Join(workspace, "design"))
+		require.NotNil(t, draft.IsError)
+		require.True(t, *draft.IsError)
+		require.Len(t, draft.Content, 1)
+		require.NotNil(t, draft.Content[0].Text)
+		assert.Contains(t, *draft.Content[0].Text, "-ldflags '-X ")
+		assert.Contains(t, *draft.Content[0].Text, "go install github.com/goadesign/highbay/cmd/highbay@<commit>")
+		assert.Contains(t, *draft.Content[0].Text, "retry creating the draft")
+		assert.NoDirExists(t, filepath.Join(workspace, ".highbay-draft"))
 	})
 
 	t.Run("with a published version stamp", func(t *testing.T) {
 		workspace := isolateServeWorkspace(t)
-		result := initProjectThroughStdio(t, stamped)
+		result, draft := initAndOpenDraftThroughStdio(t, stamped)
 		require.False(t, result.IsError != nil && *result.IsError, "%+v", result.Content)
 		initialized, err := genhighbay.DecodeInitProjectResult(result.StructuredContent)
 		require.NoError(t, err)
 		assert.Equal(t, "example.com/workspace", initialized.ModulePath)
 		assert.Equal(t, initialized.Commit, strings.TrimSpace(runTestGit(t, workspace, "rev-parse", "HEAD")))
-		manifest := runTestGit(t, workspace, "show", "HEAD:eval/go.mod")
-		mod, err := modfile.Parse("eval/go.mod", []byte(manifest), nil)
+		assert.NoDirExists(t, filepath.Join(workspace, "eval"))
+		assert.NotContains(t, runTestGit(t, workspace, "ls-tree", "-r", "--name-only", "HEAD"), "eval/")
+
+		require.False(t, draft.IsError != nil && *draft.IsError, "%+v", draft.Content)
+		updated, err := genhighbay.DecodeDraftUpdateResult(draft.StructuredContent)
+		require.NoError(t, err)
+		manifest, err := os.ReadFile(filepath.Join(updated.DraftFolder, "eval", "go.mod"))
+		require.NoError(t, err)
+		mod, err := modfile.Parse("eval/go.mod", manifest, nil)
 		require.NoError(t, err)
 		assert.True(t, slices.ContainsFunc(mod.Require, func(req *modfile.Require) bool {
 			return req.Mod.Path == buildversion.Module && req.Mod.Version == version
-		}), "the committed eval/go.mod pins %s", version)
-		assert.Contains(t, runTestGit(t, workspace, "show", "HEAD:eval/go.sum"), buildversion.Module+" "+version+" ")
+		}), "the first draft's eval/go.mod pins %s", version)
+		t.Logf("first draft pinned %s %s", buildversion.Module, version)
 	})
 }
 
-// initProjectThroughStdio sends one MCP call to the chosen executable and
+// initAndOpenDraftThroughStdio sends setup and draft calls to one executable and
 // stops only the server it starts under this test's private configuration.
-func initProjectThroughStdio(t *testing.T, binary string) genmcpclient.ToolsCallCompleteResultResponse {
+func initAndOpenDraftThroughStdio(t *testing.T, binary string) (
+	genmcpclient.ToolsCallCompleteResultResponse, genmcpclient.ToolsCallCompleteResultResponse,
+) {
 	t.Helper()
 	runtime := testProjectRuntime()
 	t.Cleanup(func() {
@@ -100,21 +110,31 @@ func initProjectThroughStdio(t *testing.T, binary string) genmcpclient.ToolsCall
 	stdout, err := cmd.StdoutPipe()
 	require.NoError(t, err)
 	require.NoError(t, cmd.Start())
-	_, writeErr := fmt.Fprintln(stdin, stdioCall(1, "init_project"))
-	var line []byte
-	var readErr error
-	if writeErr == nil {
-		line, readErr = bufio.NewReader(stdout).ReadBytes('\n')
+	reader := bufio.NewReader(stdout)
+	var lines [][]byte
+	var exchangeErr error
+	for i, method := range []string{"init_project", "update_draft"} {
+		if _, exchangeErr = fmt.Fprintln(stdin, stdioCall(i+1, method)); exchangeErr != nil {
+			break
+		}
+		var line []byte
+		line, exchangeErr = reader.ReadBytes('\n')
+		if exchangeErr != nil {
+			break
+		}
+		lines = append(lines, line)
 	}
 	closeErr := stdin.Close()
 	waitErr := cmd.Wait()
-	require.NoError(t, errors.Join(writeErr, readErr, closeErr, waitErr), "%s", stderr.String())
+	require.NoError(t, errors.Join(exchangeErr, closeErr, waitErr), "%s", stderr.String())
 
-	var reply stdioReply
-	require.NoError(t, json.Unmarshal(line, &reply), "%s", line)
-	require.Equal(t, "1", string(reply.ID))
-	require.Nil(t, reply.Error, "%s", line)
-	var result genmcpclient.ToolsCallCompleteResultResponse
-	require.NoError(t, json.Unmarshal(reply.Result, &result), "%s", line)
-	return result
+	var results [2]genmcpclient.ToolsCallCompleteResultResponse
+	for i, line := range lines {
+		var reply stdioReply
+		require.NoError(t, json.Unmarshal(line, &reply), "%s", line)
+		require.Equal(t, fmt.Sprint(i+1), string(reply.ID))
+		require.Nil(t, reply.Error, "%s", line)
+		require.NoError(t, json.Unmarshal(reply.Result, &results[i]), "%s", line)
+	}
+	return results[0], results[1]
 }

@@ -136,9 +136,11 @@ func (c *ControlPlane) InitProject(
 		}
 	}
 	serviceName := layout.Service
-	if err := requireProjectGenerationVersion(c.highbayVersion, "call init_project again"); err != nil {
-		recordInitRefused(span, highbayVersionUnavailable)
-		return nil, err
+	if p.WorkedExample {
+		if err := requireProjectGenerationVersion(c.highbayVersion, "call init_project again"); err != nil {
+			recordInitRefused(span, highbayVersionUnavailable)
+			return nil, err
+		}
 	}
 
 	// One initialization is admitted at a time. The change list answers
@@ -1080,8 +1082,8 @@ func syncDirTreeFD(dirFD int, expectedDev uint64) error {
 	return unix.Fsync(dirFD)
 }
 
-// requireProjectGenerationVersion refuses generation before any project files
-// are written when the server has no published version for the new module.
+// requireProjectGenerationVersion requires a published version before the
+// server creates a test module.
 func requireProjectGenerationVersion(version, retry string) error {
 	if buildversion.ValidVersion(version) {
 		return nil

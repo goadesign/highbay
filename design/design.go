@@ -1124,7 +1124,7 @@ var _ = Service("highbay", func() {
 		Result(InitProjectResult)
 		Error("conflict", ErrorResult, "The workspace already holds a project, a pending starter setup, or durable work based on it; the target directory or an existing path cannot be preserved; or repository attribute rules or concurrent branch or working-tree changes stopped starter setup.")
 		Error("unprocessable", ErrorResult, "The module path or child directory name is invalid.")
-		Error("not_implemented", ErrorResult, "This control plane has no exact Highbay module version configured for starter generation.")
+		Error("not_implemented", ErrorResult, "The worked example needs an exact Highbay module version, and this server has none configured.")
 		Tool("init_project", "Initialize a new Highbay starter project inside the bound workspace directory, create its initial Git commit, and switch the server's active workspace to that project. With no arguments, initializes the bound folder in place and derives its module path from the folder name. When the user gives a module path, pass module_path and set dir to \".\" to initialize in place. Pass worked_example: true only when the user asks to see Highbay's worked example. Returns the initial Git commit in commit. For the default starter, the first change adds services and tests.")
 		HTTP(func() {
 			POST("/workspace/init")

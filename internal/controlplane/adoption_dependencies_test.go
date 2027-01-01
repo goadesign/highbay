@@ -965,11 +965,14 @@ func TestDependencyCheckKeepsObservedVersionsUntilRetry(t *testing.T) {
 }
 
 // newSavedDependencyCheck starts a project server with helper as its check
-// helper on a committed design module, and saves a dependency check for its
-// checkout as checking, without starting it.
+// helper on an existing Goa project still awaiting an adoption choice. It
+// saves a dependency check for the checkout as checking, without starting it.
 func newSavedDependencyCheck(t *testing.T, helper CheckHelper) savedDependencyCheck {
 	t.Helper()
 	repo := newCommittedDesignModule(t)
+	writeWorkspaceFiles(t, repo, map[string]string{"app.go": "package shop\n"})
+	adoptionTestGit(t, repo, "add", "app.go")
+	adoptionTestGit(t, repo, "commit", "-m", "Add application code")
 	team := testTeamBinding()
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 	opts := Options{

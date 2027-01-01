@@ -141,17 +141,18 @@ func TestLayoutForModulePreservesStarterNames(t *testing.T) {
 }
 
 func TestNewDataValidatesTheModuleAndReadsHighbaysVersions(t *testing.T) {
-	d, err := newData(Options{Module: "example.com/shop", HighbayVersion: published})
+	d, err := newData(Options{Module: "example.com/shop"})
 	require.NoError(t, err)
 	assert.Equal(t, "shop", d.Name)
 	assert.True(t, strings.HasPrefix(d.GoaVersion, "v3."), d.GoaVersion)
 	assert.NotEmpty(t, d.GoaAIVersion)
 	assert.NotEmpty(t, d.ModelVersion)
 	assert.NotEmpty(t, d.GoVersion)
+	assert.Empty(t, d.HighbayVersion)
 
 	t.Run("versioned starter", func(t *testing.T) {
 		const parent = "example.com/shop/v2"
-		d, err := newData(Options{Module: parent, HighbayVersion: published})
+		d, err := newData(Options{Module: parent, HighbayVersion: published, Example: true})
 		require.NoError(t, err)
 		assert.Equal(t, "v2", d.Name)
 		for _, templates := range []string{blankTemplates, exampleTemplates} {
@@ -183,7 +184,7 @@ func TestNewDataValidatesTheModuleAndReadsHighbaysVersions(t *testing.T) {
 		{"not a path", published, "-module"},
 		{"example.com/shop", "latest", "not an exact module version"},
 	} {
-		_, err := newData(Options{Module: tc.module, HighbayVersion: tc.version})
+		_, err := newData(Options{Module: tc.module, HighbayVersion: tc.version, Example: true})
 		assert.ErrorContains(t, err, tc.wantErr, tc.module+" "+tc.version)
 	}
 }
@@ -307,7 +308,7 @@ func TestInitWritesABlankProjectByDefault(t *testing.T) {
 	run := func(_ context.Context, dir, _ string, args ...string) error { return fakeGo(dir, args) }
 	gen := &fakeGenerator{pkgs: []string{"bakery"}}
 	name, err := Init(t.Context(), Options{
-		Dir: dir, WorkDir: t.TempDir(), Module: "example.com/bakery", HighbayVersion: published,
+		Dir: dir, WorkDir: t.TempDir(), Module: "example.com/bakery",
 	}, run, gen)
 	require.NoError(t, err)
 	assert.Equal(t, "bakery", name)

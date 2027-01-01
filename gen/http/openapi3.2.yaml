@@ -35396,7 +35396,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "501":
-                    description: 'not_implemented: This control plane has no exact Highbay module version configured for starter generation.'
+                    description: 'not_implemented: The worked example needs an exact Highbay module version, and this server has none configured.'
                     content:
                         application/vnd.goa.error:
                             schema:

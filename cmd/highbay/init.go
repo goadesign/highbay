@@ -34,8 +34,8 @@ Next, make the first commit and start Highbay in the project:
   git commit -m "Start %[2]s from highbay init"
   highbay
 
-highbay starts the project's server and opens its views page in your browser,
-where you confirm changes and approve results.
+highbay starts the project's server and opens the project in your browser,
+where you agree to designs and approve merges.
 
 README.md in the project explains each change's steps. Run
 check_project before committing, then check the clean committed slice again.
@@ -58,15 +58,15 @@ const (
 
 // init creates a starter project with scaffold.Init and prints the commands
 // that commit it and start Highbay in it. The project is blank unless -example
-// asks for the worked example. The starter uses the Highbay version this
-// binary was built from or its build-time stamp unless -highbay-version
-// names an exact version.
+// asks for the worked example. The example pins the binary's Highbay version
+// or the exact version named by -highbay-version. The project server selects
+// the default project's test module version when its first draft opens.
 // SIGINT and SIGTERM cancel it, leaving -dir unchanged.
 func (runtime projectRuntime) init(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("init", flag.ContinueOnError)
 	dir := fs.String("dir", "", "directory to create; it must not exist (required)")
 	modulePath := fs.String("module", "", "Go module path of the new project, such as example.com/shop (required)")
-	version := fs.String("highbay-version", "", "exact github.com/goadesign/highbay version the project requires (default: this binary's module version or its build stamp)")
+	version := fs.String("highbay-version", "", "exact github.com/goadesign/highbay version for the worked example (default: this binary's module version or its build stamp)")
 	yes := fs.Bool("yes", false, "Install missing pinned build tools if the starter requires them")
 	example := fs.Bool("example", false, "create Highbay's worked example, a price-answering service with a helper agent, instead of a blank project")
 	if err := fs.Parse(args); err != nil {
@@ -78,8 +78,19 @@ func (runtime projectRuntime) init(args []string, stdout io.Writer) error {
 	if *dir == "" || *modulePath == "" {
 		return errors.New("init requires -dir and -module")
 	}
-	if *version == "" {
-		*version = buildversion.GenerationVersion()
+	versionSet := false
+	fs.Visit(func(option *flag.Flag) {
+		if option.Name == "highbay-version" {
+			versionSet = true
+		}
+	})
+	if versionSet && !*example {
+		return errors.New("-highbay-version applies only with -example. A new project starts without eval/; " +
+			"the Highbay server chooses the Highbay version when it prepares eval/ for your first draft.")
+	}
+	binaryVersion := buildversion.GenerationVersion()
+	if *example && *version == "" {
+		*version = binaryVersion
 		if *version == "" {
 			return fmt.Errorf("this Highbay binary has no exact published module version for generation. "+
 				"Pass -highbay-version with the version to use. %s", buildversion.GenerationVersionHelp)
@@ -106,12 +117,16 @@ func (runtime projectRuntime) init(args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	created := initCreatedBlank
+	created := fmt.Sprintf(initCreatedBlank, name)
 	if *example {
-		created = initCreatedExample
+		created = fmt.Sprintf(initCreatedExample, name)
+	} else if binaryVersion == "" {
+		created += "\n\nNote: this Highbay binary has no published version stamp. " +
+			"The starter project was created, but opening your first draft requires a stamped Highbay server " +
+			"(or a published release) so Highbay can prepare eval/. " + buildversion.GenerationVersionHelp
 	}
 	staged := strings.Join(scaffold.FirstCommitPaths(*example), " ")
-	_, err = fmt.Fprintf(stdout, initNextSteps, shquote.Quote(*dir), name, fmt.Sprintf(created, name), staged)
+	_, err = fmt.Fprintf(stdout, initNextSteps, shquote.Quote(*dir), name, created, staged)
 	return err
 }
 

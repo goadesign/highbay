@@ -798,11 +798,10 @@ file system and publishes them in one step. A failure or interrupt leaves
   `highbay init` refuses with `must end in a service name of lowercase
   letters and digits starting with a letter, other than a Go keyword or
   main`.
-- `-highbay-version <version>`: the exact semantic version of
-  `github.com/goadesign/highbay` that `eval/go.mod` requires. By default, Highbay
-  uses the binary's exact module version or its
-  [generation version stamp](#starter-generation-version). Supply an exact
-  version when the binary has neither.
+- `-highbay-version <version>` requires `-example`. It sets the exact
+  `github.com/goadesign/highbay` version in the worked example's `eval/go.mod`.
+  When omitted, the example uses the binary's exact module version or its
+  [generation version stamp](#starter-generation-version).
 - `-example`: create Highbay's worked example instead of the blank starter.
 - `-yes` authorizes installation of the pinned protobuf tools if the starter's
   design declares a gRPC transport.
@@ -810,10 +809,13 @@ file system and publishes them in one step. A failure or interrupt leaves
 <a id="starter-generation-version"></a>
 #### Generating a project with a development build
 
-When you run Highbay from a modified checkout, you can choose a published
-Highbay version for the Go modules it creates. From the Highbay checkout,
-run the following command, substituting the exact tag or pseudo-version you
-want the generated project to use for `<published-version>`.
+The default `highbay init` and `init_project` can create a project from a
+development build. When the first draft opens, the server prepares `eval/`
+using its exact published Highbay version. The worked example needs a version
+during setup because it creates `eval/` immediately.
+
+From the Highbay checkout, run the following command, substituting an exact
+tag or pseudo-version for `<published-version>`.
 
 ```sh
 go install -ldflags '-X github.com/goadesign/highbay/internal/buildversion.generationVersion=<published-version>' ./cmd/highbay
@@ -825,7 +827,7 @@ that commit to a module version, which Highbay uses ahead of the stamp.
 
 If a project server is running, run `highbay stop` in the project folder and
 restart your coding agent with the new binary available on its path. Retry
-creating the starter or draft.
+opening the draft or creating the worked example.
 
 <a id="hbay-verification-and-hbay-promotion"></a>
 ### `highbay verification` and `highbay promotion`
