@@ -10656,7 +10656,7 @@ test("Set aside asks one fixed question about the request it names once, and an 
     const { SetAsideDialog } = bundleChannelModule("src/features/build/set-aside-dialog.tsx", new Map(), runtime);
     const title = "Refunds up to $50 are instant.";
     const gone = "This option is no longer available";
-    const unsure = "The change may still go through. Before trying again, check in Work whether this request is in the build or under Set aside.";
+    const unsure = "The change may still go through. Before trying again, check in Work whether this request is still in the build.";
     const confirmed = [];
     const included = (fields = {}) => ({ kind: "included", id: "chg-refunds@2", title, targetID: "target-1",
       endsBuild: true, hasDependentChanges: false, confirm: () => confirmed.push("set aside"), ...fields });
@@ -10729,6 +10729,14 @@ test("Set aside asks one fixed question about the request it names once, and an 
     ["No confirmation received", unsure, true, ["Close"], false, "build-set-aside-close", 0]);
     await show(offered, { kind: "unconfirmed" });
     assert.deepEqual(buttons(), ["Close"], "a read that still offers the request never offers Set aside again here");
+    // A request outside the build may come from Waiting requests or from
+    // Preparing the next build, so only its destination is named.
+    const waiting = { kind: "waiting", id: "chg-refunds@2", title, holdsApproval: false, blocksOrder: true, confirm() {} };
+    await React.act(() => root.render(React.createElement(SetAsideDialog, {
+      selection: waiting, outcome: { kind: "unconfirmed" }, rows: [row(waiting)], availability: "available", home: "Work", onClose() {},
+    })));
+    assert.deepEqual([alert(), buttons()],
+      ["The change may still go through. Before trying again, check in Work whether this request is under Set aside.", ["Close"]]);
 
     // A refusal shows the server's reason here. Set aside is offered again
     // only while a read after the reply still offers it.
@@ -10777,8 +10785,8 @@ test("Set aside notices share one card that lists them on request and keeps focu
     const settled = (id, place = "set_aside") => ({ id, title: id, from: "build", place, kind: "set_aside", build: "stays_open" });
     const refused = (id) => ({ id, title: id, from: "build", place: undefined, kind: "refused", message: "The build changed." });
     const dismissed = [];
-    const render = (notices) => React.act(() => root.render(React.createElement(SetAsideNotices, {
-      notices, home: "Work", onHome: false, onNavigate() {}, onDismiss: (id) => dismissed.push(id),
+    const render = (notices, onHome = false) => React.act(() => root.render(React.createElement(SetAsideNotices, {
+      notices, home: "Work", onHome, onNavigate() {}, onDismiss: (id) => dismissed.push(id),
     })));
     const card = () => doc.querySelector(".set-aside-notice");
     const controls = () => Array.from(card().querySelectorAll("a, button"), (control) => control.textContent.trim());
@@ -10795,7 +10803,6 @@ test("Set aside notices share one card that lists them on request and keeps focu
     // aside, where the latest read since the reply lists the request, or that
     // no read since the reply succeeded.
     const lost = (place, from = "build") => ({ id: "Lost", title: "Lost", from, place, kind: "unconfirmed" });
-    const check = (where) => ` Before trying again, check in Work whether it is ${where} or under Set aside.`;
     const texts = [];
     for (const notice of [
       settled("Refunds", "unread"),
@@ -10805,6 +10812,8 @@ test("Set aside notices share one card that lists them on request and keeps focu
       { ...settled("Refunds", undefined), from: "preparing", build: undefined },
       { ...refused("Cap"), from: "waiting", place: "unread" },
       lost("unread"),
+      lost("unread", "waiting"),
+      lost(undefined),
       lost("waiting", "waiting"),
       lost("preparing", "waiting"),
       lost(undefined, "preparing"),
@@ -10819,11 +10828,17 @@ test("Set aside notices share one card that lists them on request and keeps focu
       "“Refunds” was set aside from Waiting requests. It’s now under Preparing the next build.",
       "“Refunds” was set aside from Preparing the next build.",
       "Couldn’t set “Cap” aside from Waiting requests. The build changed.",
-      "Highbay couldn’t confirm whether “Lost” was set aside. The page hasn’t caught up yet." + check("in the build"),
+      "Highbay couldn’t confirm whether “Lost” was set aside. The page hasn’t caught up yet. Before trying again, check in Work whether it is still in the build.",
+      "Highbay couldn’t confirm whether “Lost” was set aside. The page hasn’t caught up yet. Before trying again, check in Work whether it is under Waiting requests or under Set aside.",
+      "Highbay couldn’t confirm whether “Lost” was set aside. That version is no longer in the build. Check Work for its current state.",
       "Highbay couldn’t confirm whether “Lost” was set aside. It’s now under Waiting requests.",
       "Highbay couldn’t confirm whether “Lost” was set aside. It’s now under Preparing the next build.",
-      "Highbay couldn’t confirm whether “Lost” was set aside." + check("under Preparing the next build"),
+      "Highbay couldn’t confirm whether “Lost” was set aside. That version is no longer under Preparing the next build. Check Work for its current state.",
     ], "each notice states the saved outcome, the list it left and where the request is now");
+    // On Work, the notice does not send the person to the page they are on.
+    await render([lost(undefined)], true);
+    assert.equal(card().querySelector("li > p").textContent,
+      "Highbay couldn’t confirm whether “Lost” was set aside. That version is no longer in the build.");
     await render([]);
 
     // One notice reads in full, and while the card shows the page keeps the

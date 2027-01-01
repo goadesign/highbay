@@ -2629,7 +2629,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    get-build-working-copy-file: Open one file from a listing of the Builder's changes on one service. Return its current text and its committed, staged and unstaged comparisons. Only the project owner can read it.`)
 	fmt.Fprintln(os.Stderr, `    list-service-commit-files: List the paths the commits of one finished service changed in the current target, from the commit the service started from to the commit Highbay checked. Highbay reads the project's commits, never a Builder's working copy, so the listing stays the same after the Builder's slot takes other work. Only the project owner can read it. More files can be read from the same listing and search.`)
 	fmt.Fprintln(os.Stderr, `    get-service-commit-file: Open one file from a listing of a finished service's commits. Return its text at the commit the service started from and at its checked commit, with the comparison between them. Only the project owner can read it.`)
-	fmt.Fprintln(os.Stderr, `    set-aside-change: Keep the agreement and take it out of build work. Highbay checks that it still waits or belongs to the target the person saw. Dependent designs return to the Architect for reconciliation. Setting aside the last agreement ends the build and keeps its working copies and commits.`)
+	fmt.Fprintln(os.Stderr, `    set-aside-change: Take the agreement out of build work. Highbay keeps a request's current agreement set aside so it can be restored. An older agreement only leaves the build, and the newer one stays where the person left it. Highbay checks that it still waits or belongs to the target the person saw. Dependent designs return to the Architect for reconciliation. Setting aside the last agreement ends the build and keeps its working copies and commits.`)
 	fmt.Fprintln(os.Stderr, `    restore-set-aside-change: Return an agreement that was set aside to the waiting designs. Success confirms that the exact agreement was restored. The Architect checks it with earlier changes before it becomes eligible to enter a build.`)
 	fmt.Fprintln(os.Stderr, `    verify-build-target: Start a new verification of the exact current assembled target selected by the owner. Highbay chooses the candidate and accepted tests, records the run, and continues it if the browser disconnects.`)
 	fmt.Fprintln(os.Stderr, `    list-target-verifications: List the selected numbered build's verification runs by exact target, including historical runs after a target changes or a build ends.`)
@@ -5067,7 +5067,7 @@ func highbaySetAsideChangeUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Keep the agreement and take it out of build work. Highbay checks that it still waits or belongs to the target the person saw. Dependent designs return to the Architect for reconciliation. Setting aside the last agreement ends the build and keeps its working copies and commits.`)
+	fmt.Fprintln(os.Stderr, `Take the agreement out of build work. Highbay keeps a request's current agreement set aside so it can be restored. An older agreement only leaves the build, and the newer one stays where the person left it. Highbay checks that it still waits or belongs to the target the person saw. Dependent designs return to the Architect for reconciliation. Setting aside the last agreement ends the build and keeps its working copies and commits.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
