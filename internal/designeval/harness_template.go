@@ -769,7 +769,7 @@ func buildEvaluationProgram(loaded designLoad, studio, ownership bool) map[strin
 		"{{OWNERSHIP_CALL}}", ownershipCall,
 	).Replace(mainSrc)
 	files := map[string]string{
-		"main.go": mainSrc,
+		"main.go":            mainSrc,
 		"agent_tool_work.go": strings.Replace(agentToolWorkSource, "\npackage designeval\n", "\npackage main\n", 1),
 	}
 	if withOwnership {

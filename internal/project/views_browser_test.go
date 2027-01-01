@@ -1022,9 +1022,9 @@ func addDiagramToBrowserSnapshot(t *testing.T, vp *viewsProject) {
 	  "key":"check-order","title":"Check an order","story":"Order tracking","complete":true,"diagram_view_key":"order-check","decisions":[],
 	  "steps":[
 	    {"key":"check","kind":"happens","summary":"Check available stock.","is_outcome":true,"requires_confirmation":false,
-	     "after":[],"assumptions":[],"calls":[],"dispatches":[],"processes":[],"publishes":[]},
+     "after":[],"assumptions":[],"uses_tools":[],"calls":[],"dispatches":[],"processes":[],"publishes":[]},
 	    {"key":"recheck","branch_label":"stock_changed","kind":"happens","summary":"Recheck available stock.","is_outcome":true,"requires_confirmation":false,
-	     "after":[],"assumptions":[],"calls":[],"dispatches":[],"processes":[],"publishes":[]}
+     "after":[],"assumptions":[],"uses_tools":[],"calls":[],"dispatches":[],"processes":[],"publishes":[]}
 	  ],
 	  "branches":[{"label":"stock_changed","step_keys":["recheck"],"diagram_view_key":"stock-recheck"}],
 	  "examples":[{"key":"changed","title":"Inventory changed during the check","input":"A second order reserves the last item.",

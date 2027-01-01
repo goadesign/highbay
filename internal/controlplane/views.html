@@ -48284,7 +48284,14 @@ case "architecture":
 design.viewKey !== void 0 && query.set("diagram", design.viewKey), design.selection !== void 0 && query.set("element", design.selection), design.flowKey !== void 0 && query.set("flow", design.flowKey);
 break;
 case "contracts":
-design.serviceKey !== void 0 && query.set("service", design.serviceKey), design.exposure !== void 0 && query.set("exposure", design.exposure), design.typeKey !== void 0 && query.set("type", design.typeKey), design.fromFlow !== void 0 && (design.fromFlow.flowKey !== void 0 && query.set("flow", design.fromFlow.flowKey), design.fromFlow.kind === "unused" ? query.set("from-unused", "1") : (query.set("step", design.fromFlow.stepKey), design.fromFlow.walk && query.set("from-walk", "1"), design.fromFlow.path !== void 0 && query.set(design.fromFlow.path.kind, design.fromFlow.path.key)));
+if (design.serviceKey !== void 0 && query.set("service", design.serviceKey), design.exposure !== void 0 && query.set("exposure", design.exposure), design.typeKey !== void 0 && query.set("type", design.typeKey), design.fromFlow !== void 0)
+if (design.fromFlow.flowKey !== void 0 && query.set("flow", design.fromFlow.flowKey), design.fromFlow.kind === "unused")
+query.set("from-unused", "1");
+else {
+query.set("step", design.fromFlow.stepKey);
+let walk = design.fromFlow.walk;
+walk !== void 0 && (query.set("from-walk", "1"), walk.path !== void 0 && query.set(walk.path.kind, walk.path.key), walk.diagram !== void 0 && query.set("diagram", walk.diagram));
+}
 break;
 case "source":
 design.declaration !== void 0 ? (query.set("service", design.declaration.service), design.declaration.method !== void 0 && query.set("method", design.declaration.method)) : (design.file !== void 0 && query.set("file", design.file), design.line !== void 0 && query.set("line", String(design.line)), design.column !== void 0 && query.set("column", String(design.column)));
@@ -48314,7 +48321,13 @@ flowKey: query.get("flow") || void 0
 };
 case "contracts": {
 let flowKey = query.get("flow"), stepKey = query.get("step"), fromFlow;
-return query.get("from-unused") === "1" ? fromFlow = { kind: "unused", flowKey: flowKey || void 0 } : flowKey && stepKey && (fromFlow = { kind: "step", flowKey, stepKey, walk: query.get("from-walk") === "1" || void 0, path: walkPathFromURL(query) }), {
+if (query.get("from-unused") === "1")
+fromFlow = { kind: "unused", flowKey: flowKey || void 0 };
+else if (flowKey && stepKey) {
+let walk = query.get("from-walk") === "1" ? { path: walkPathFromURL(query), diagram: walkDiagramFromURL(query) } : void 0;
+fromFlow = { kind: "step", flowKey, stepKey, walk };
+}
+return {
 kind: "contracts",
 serviceKey: query.get("service") || void 0,
 exposure: query.get("exposure") || void 0,
@@ -48351,16 +48364,20 @@ let view = query.get("walk");
 if (view === "scope") return { kind: "scope" };
 let flowKey = query.get("flow");
 if (view !== "flow" || !flowKey) return;
-let path = walkPathFromURL(query), rawTick = query.get("tick"), tick = rawTick ? Number(rawTick) : Number.NaN, stepKey = query.get("step") || void 0, diagram = query.get("diagram"), focusTool = query.get("focus-tool");
+let path = walkPathFromURL(query), rawTick = query.get("tick"), tick = rawTick ? Number(rawTick) : Number.NaN, stepKey = query.get("step") || void 0, focusTool = query.get("focus-tool");
 return {
 kind: "flow",
 flowKey,
 path,
 ...stepKey === void 0 ? {} : { stepKey },
 tick: stepKey === void 0 && Number.isSafeInteger(tick) && tick >= 0 ? tick : void 0,
-diagram: diagram === "sequence" || diagram === "system" ? diagram : void 0,
+diagram: walkDiagramFromURL(query),
 ...focusTool ? { focusTool } : {}
 };
+}
+function walkDiagramFromURL(query) {
+let diagram = query.get("diagram");
+return diagram === "sequence" || diagram === "system" ? diagram : void 0;
 }
 function walkPathFromURL(query) {
 let example = query.get("example"), branch = query.get("branch");
@@ -119756,14 +119773,21 @@ serviceKey: service.service_key,
 key: tool.id,
 name: actionName(tool.name),
 description: tool.description,
-work: toolWorkNote(snapshot, tool, later)
+work: toolWorkNote(snapshot, tool, later),
+declaresConfirmation: tool.requires_confirmation
 });
 }
 }
 for (let call of step.calls) {
 if (call.mcp_tool === void 0) continue;
 let target = snapshot.service_contracts.find((item) => item.service_key === call.service_key || item.container_key === call.service_key), method = target?.methods.find((item) => item.exposure_key === call.mcp_tool);
-target !== void 0 && method !== void 0 && actions.push({ serviceKey: target.service_key, key: method.exposure_key, name: actionName(method.name), description: method.description });
+target !== void 0 && method !== void 0 && actions.push({
+serviceKey: target.service_key,
+key: method.exposure_key,
+name: actionName(method.name),
+description: method.description,
+declaresConfirmation: !1
+});
 }
 return Array.from(new Map(actions.map((action) => [flowActionKey(action.serviceKey, action.key), action])).values());
 }
@@ -119773,7 +119797,9 @@ case "agent":
 return "Handled by ".concat(actionName(tool.work.value.name)).concat(later === void 0 || later.has(tool.work.value.agent_id) ? "" : " \xB7 steps not shown in this flow");
 case "method": {
 let binding = tool.work.value, service = snapshot.service_contracts.find((item) => item.service_key === binding.service_key), agents = serviceAgents(service);
-return agents.length === 0 ? void 0 : "Calls ".concat(service?.title ?? actionName(binding.service_key), " (").concat(binding.method, ") \u2014 this service also runs ").concat(agents);
+if (agents.length === 0 && later !== void 0) return;
+let destination = "Calls ".concat(service?.title ?? actionName(binding.service_key), " (").concat(binding.method, ")");
+return agents.length === 0 ? destination : "".concat(destination, " \u2014 this service also runs ").concat(agents);
 }
 case "mcp": {
 let key = tool.work.value.service_key, service = snapshot.service_contracts.find((item) => item.service_key === key), agents = serviceAgents(service);
@@ -119810,7 +119836,7 @@ let actions = flowStepActions(snapshot, flow, step), diagnostics = snapshot.diag
 (0, import_react28.useEffect)(() => {
 restoreDocumentReadingPlace(region.current) || focus2.current !== null && (focus2.current.focus({ preventScroll: !0 }), focus2.current.scrollIntoView?.({ block: "nearest" }));
 }, [focusedTool]);
-let approval = step.requires_confirmation && actions.length === 1, unnamed = walk !== void 0 && step.by_agent !== void 0 && step.uses_tools.length === 0, label = approval ? "Before running:" : actions.length > 2 ? "Runs ".concat(actions.length, " actions:") : "Runs:";
+let approval = step.requires_confirmation && actions.length === 1 && actions[0].declaresConfirmation, unnamed = walk !== void 0 && step.by_agent !== void 0 && step.uses_tools.length === 0, label = approval ? "Before running:" : actions.length > 2 ? "Runs ".concat(actions.length, " actions:") : "Runs:";
 return /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)(import_jsx_runtime48.Fragment, { children: [
 actions.length === 0 ? unnamed ? /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("span", { className: "flow-action-work", children: "No action named for this step." }) : null : /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)("div", { ref: region, "data-flow-reading": readingKey, className: "flow-actions", "data-stacked": noted.length > 0 || void 0, children: [
 approval ? /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(Badge, { variant: "warning", children: "Asks a person first" }) : null,
@@ -119835,8 +119861,7 @@ fromFlow: {
 kind: "step",
 flowKey: flow.key,
 stepKey: step.key,
-walk: walk !== void 0 || void 0,
-path: walk === !0 ? void 0 : walk
+walk: walk === void 0 ? void 0 : { path: walk.path, diagram: walk.diagram }
 }
 }),
 onNavigate,
@@ -152596,7 +152621,7 @@ id: overview.id,
 proposal: {
 revision: overview.proposal.revision,
 saved: overview.proposal.saved,
-walk: { kind: "flow", flowKey: from.flowKey, stepKey: from.stepKey, path: from.path, focusTool }
+walk: { kind: "flow", flowKey: from.flowKey, stepKey: from.stepKey, ...from.walk, focusTool }
 }
 };
 }
@@ -159926,7 +159951,7 @@ flow,
 step: original.step,
 address: designAddress,
 onNavigate,
-walk: position.path ?? !0,
+walk: position,
 focusedTool: position.focusTool
 }
 ),
@@ -159970,7 +159995,7 @@ flow,
 step,
 address: designAddress,
 onNavigate,
-walk: position.path ?? !0,
+walk: position,
 focusedTool: position.stepKey === step.key ? position.focusTool : void 0
 }
 ),

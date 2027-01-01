@@ -18,8 +18,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestFlowActionsInARealBrowser opens an approval action from a saved flow and
-// returns to the same step. The real page reads the control plane's snapshot.
+// TestFlowActionsInARealBrowser opens approval and unused actions from a saved
+// flow and restores the step, focus and selected Walk diagram on return.
 func TestFlowActionsInARealBrowser(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -48,6 +48,22 @@ func TestFlowActionsInARealBrowser(t *testing.T) {
 	step.UsesTools = []string{"actions.approve_rollback"}
 	step.RequiresConfirmation = true
 	step.Summary = "Ask whether to roll back"
+	evaluation.ModelJSON = `{
+		"name":"Incident Platform",
+		"model":{"softwareSystems":[{"id":"sys-1","key":"incidents","name":"Incident Platform","containers":[
+			{"id":"c-intake","key":"intake","name":"Intake"},
+			{"id":"c-commander","key":"commander","name":"Commander"}
+		]}]},
+		"views":{"containerViews":[{"key":"services","softwareSystemId":"sys-1","elements":[{"id":"c-intake"},{"id":"c-commander"}],"relationships":[]}]}
+	}`
+	evaluation.TraceTicks = []*genhighbay.TraceTick{
+		{FlowKey: flow.Key, TickIndex: 0, Steps: []*genhighbay.TraceStepCue{{
+			StepKey: flow.Steps[0].Key, AreaKey: flow.Steps[0].AreaKey, ContainerKey: new("intake"), C4EdgeKeys: []string{},
+		}}},
+		{FlowKey: flow.Key, TickIndex: 1, Steps: []*genhighbay.TraceStepCue{{
+			StepKey: step.Key, AreaKey: step.AreaKey, ContainerKey: new("commander"), C4EdgeKeys: []string{},
+		}}},
+	}
 	op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("c", 32), "flow-actions", evaluation)
 	card, err := proposeWithBriefFixture(t, cp, asCaller(pageOwner, CallerGuide), "Review the rollback proposal.", &genhighbay.ProposeChangePayload{
 		ChangeID: "review-rollback", StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
@@ -61,7 +77,7 @@ func TestFlowActionsInARealBrowser(t *testing.T) {
 	input, err := json.Marshal(map[string]any{
 		"devtools": devtools, "origin": server.server.URL, "link": pageLink,
 		"flow_actions": true, "change": card.ChangeID, "revision": card.RequestRevision,
-		"flow": flow.Key, "capture_directory": os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
+		"flow": flow.Key, "step": step.Key, "capture_directory": os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
 	})
 	require.NoError(t, err)
 	inputPath := filepath.Join(t.TempDir(), "flow-actions-input.json")

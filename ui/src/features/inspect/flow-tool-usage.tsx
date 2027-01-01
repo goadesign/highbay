@@ -110,6 +110,6 @@ export function contractFlowAddress(position: Extract<DesignPosition, { kind: "c
   if (!from.walk || overview.kind !== "change" || overview.proposal === undefined) return overview;
   return {
     kind: "change", id: overview.id, proposal: { revision: overview.proposal.revision, saved: overview.proposal.saved,
-      walk: { kind: "flow", flowKey: from.flowKey, stepKey: from.stepKey, path: from.path, focusTool } },
+      walk: { kind: "flow", flowKey: from.flowKey, stepKey: from.stepKey, ...from.walk, focusTool } },
   };
 }

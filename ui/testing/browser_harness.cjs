@@ -2495,6 +2495,20 @@ async function runFlowActionsScenario(dt, input) {
     await ready(`Boolean(${back})`, "An unused action's contract did not offer Back to flow");
     await evaluate(tab, `(${back}).click(), true`);
     await ready(`document.activeElement === (${unusedLink})`, "Back to flow did not reopen the unused action");
+
+    await setViewport(tab, 1280, 820);
+    const walk = new URLSearchParams({ change: input.change, revision: input.revision, walk: "flow", flow: input.flow, step: input.step });
+    await navigate(tab, `${input.origin}/views?${walk}`);
+    const system = `Array.from(document.querySelectorAll('.walk-view-toggle button')).find((el) => el.textContent.trim() === 'System diagram')`;
+    const systemSelected = `(${system})?.getAttribute('aria-pressed') === 'true'`;
+    await ready(`Boolean(${link}) && (${system})?.getAttribute('aria-pressed') === 'false'`, "Walk did not offer a System diagram beside Sequence");
+    await evaluate(tab, `(${system}).click(), true`);
+    await ready(systemSelected, "Walk did not open the selected System diagram");
+    await evaluate(tab, `(${link}).click(), true`);
+    await ready(`Boolean(${contract}) && Boolean(${back})`, "Walk did not open the action contract with a return link");
+    await evaluate(tab, `(${back}).click(), true`);
+    await ready(`(${systemSelected}) && (${focused})`, "Back to flow did not restore the chosen Walk diagram and focus");
+    await captureBriefScreens(tab, input.capture_directory, "flow-action-walk-return", undefined, viewports);
   } finally {
     await dt.send("Target.closeTarget", { targetId: tab.targetId });
   }

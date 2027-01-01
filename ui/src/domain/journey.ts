@@ -9,14 +9,17 @@ export function changeRevisionKey(revision: ChangeRevision): string {
 // WalkPath names a case or alternate branch declared in an evaluated flow.
 export type WalkPath = { kind: "example" | "branch"; key: string };
 
+// WalkFlowPosition bookmarks the selected step and diagram within a flow.
+export type WalkFlowPosition = {
+  kind: "flow"; flowKey: string; path?: WalkPath; tick?: number; stepKey?: string; diagram?: "system" | "sequence"; focusTool?: string;
+};
+
 // WalkPosition bookmarks one flow and case, or the scope at the end of a walk.
-export type WalkPosition =
-  | { kind: "scope" }
-  | { kind: "flow"; flowKey: string; path?: WalkPath; tick?: number; stepKey?: string; diagram?: "system" | "sequence"; focusTool?: string };
+export type WalkPosition = { kind: "scope" } | WalkFlowPosition;
 
 // FlowActionOrigin identifies the step or unused-action list that opened a contract.
 export type FlowActionOrigin =
-  | { kind: "step"; flowKey: string; stepKey: string; walk?: true; path?: WalkPath }
+  | { kind: "step"; flowKey: string; stepKey: string; walk?: Pick<WalkFlowPosition, "path" | "diagram"> }
   | { kind: "unused"; flowKey?: string };
 
 // DesignPosition identifies an evaluated record within a proposal or the merged project.
@@ -274,8 +277,12 @@ function writeDesignPosition(query: URLSearchParams, design: DesignPosition | un
           query.set("from-unused", "1");
         } else {
           query.set("step", design.fromFlow.stepKey);
-          if (design.fromFlow.walk) query.set("from-walk", "1");
-          if (design.fromFlow.path !== undefined) query.set(design.fromFlow.path.kind, design.fromFlow.path.key);
+          const walk = design.fromFlow.walk;
+          if (walk !== undefined) {
+            query.set("from-walk", "1");
+            if (walk.path !== undefined) query.set(walk.path.kind, walk.path.key);
+            if (walk.diagram !== undefined) query.set("diagram", walk.diagram);
+          }
         }
       }
       break;
@@ -322,7 +329,9 @@ function designFromURL(query: URLSearchParams, savedDesign = false): DesignPosit
       if (query.get("from-unused") === "1") {
         fromFlow = { kind: "unused", flowKey: flowKey || undefined };
       } else if (flowKey && stepKey) {
-        fromFlow = { kind: "step", flowKey, stepKey, walk: query.get("from-walk") === "1" || undefined, path: walkPathFromURL(query) };
+        const walk = query.get("from-walk") === "1"
+          ? { path: walkPathFromURL(query), diagram: walkDiagramFromURL(query) } : undefined;
+        fromFlow = { kind: "step", flowKey, stepKey, walk };
       }
       return { kind: "contracts", serviceKey: query.get("service") || undefined,
         exposure: query.get("exposure") || undefined, typeKey: query.get("type") || undefined,
@@ -357,14 +366,18 @@ function walkFromURL(query: URLSearchParams): WalkPosition | undefined {
   const rawTick = query.get("tick");
   const tick = rawTick ? Number(rawTick) : Number.NaN;
   const stepKey = query.get("step") || undefined;
-  const diagram = query.get("diagram");
   const focusTool = query.get("focus-tool");
   return {
     kind: "flow", flowKey, path, ...(stepKey === undefined ? {} : { stepKey }),
     tick: stepKey === undefined && Number.isSafeInteger(tick) && tick >= 0 ? tick : undefined,
-    diagram: diagram === "sequence" || diagram === "system" ? diagram : undefined,
+    diagram: walkDiagramFromURL(query),
     ...(focusTool ? { focusTool } : {}),
   };
+}
+
+function walkDiagramFromURL(query: URLSearchParams): WalkFlowPosition["diagram"] {
+  const diagram = query.get("diagram");
+  return diagram === "sequence" || diagram === "system" ? diagram : undefined;
 }
 
 function walkPathFromURL(query: URLSearchParams): WalkPath | undefined {

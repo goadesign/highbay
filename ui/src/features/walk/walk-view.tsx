@@ -343,7 +343,7 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
         <div className="walk-status" ref={setOriginalStep} tabIndex={-1} data-requested-step={original.step.key}>
           <strong>{original.step.summary || original.step.key}</strong>
           <FlowActions snapshot={snapshot} flow={flow} step={original.step} address={designAddress} onNavigate={onNavigate}
-            walk={position.path ?? true} focusedTool={position.focusTool} />
+            walk={position} focusedTool={position.focusTool} />
           {original.step.assumptions.map((assumption) => <p key={assumption} className="walk-assumed"><strong>Assumed:</strong> {assumption}</p>)}
           {feedback?.(row, feedbackPosition)}
         </div>
@@ -367,7 +367,7 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
                     <strong>{step?.summary || cue.step_key}</strong>
                     <div className="walk-step-meta">
                       {step === undefined ? null : <FlowActions snapshot={snapshot} flow={flow} step={step}
-                        address={designAddress} onNavigate={onNavigate} walk={position.path ?? true}
+                        address={designAddress} onNavigate={onNavigate} walk={position}
                         focusedTool={position.stepKey === step.key ? position.focusTool : undefined} />}
                       {area === undefined ? null : <span className="walk-tag">{area.title}</span>}
                       {step === undefined || step.after.length < 2 ? null : (

@@ -223,40 +223,10 @@ func (s *cardStore) readEvaluation(
 	eval.NewServiceCode, eval.ServiceLocations = workflow.Services.NewServiceCode, workflow.Services.Locations
 	eval.AdoptedPrograms = workflow.Services.AdoptedPrograms
 	eval.Structural = *workflow.Structural
-	if !hasSavedActionEvidence(eval) {
-		return nil, genhighbay.MakeConflict(errors.New(
-			"This saved design lacks the action evidence required by this version of Highbay. " +
-				"Open it with the Highbay version that saved it, or start a new request.",
-		))
-	}
 	if isCompleteStudioDraft(eval) != ref.Reviewable || (len(eval.ServiceContracts) > 0) != ref.HasServiceContracts {
 		return nil, errors.New("saved design evaluation does not match its workflow reference")
 	}
 	return eval, nil
-}
-
-// hasSavedActionEvidence checks the selected evaluation's required fields
-// before it is sent to design readers. An empty step action list is valid.
-func hasSavedActionEvidence(eval *designeval.SystemEvaluation) bool {
-	for _, flow := range eval.Flows {
-		for _, step := range flow.Steps {
-			if step.UsesTools == nil {
-				return false
-			}
-		}
-	}
-	missingWork := func(tool *genhighbay.ToolContract) bool {
-		return tool.Work.Kind() == ""
-	}
-	if slices.ContainsFunc(eval.Tools, missingWork) {
-		return false
-	}
-	for _, service := range eval.ServiceContracts {
-		if slices.ContainsFunc(service.AgentTools, missingWork) {
-			return false
-		}
-	}
-	return true
 }
 
 // readWorkflow opens the exact saved Agreement facts independently of design detail.

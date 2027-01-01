@@ -1,7 +1,7 @@
 // Show the actions at a step without adding visual weight to ordinary steps.
 import React, { useEffect, useId, useRef, useState } from "react";
 import { flowActionKey, flowStepActions } from "../domain/flow-actions";
-import type { DesignPosition, WalkPath, WorkspaceAddress } from "../domain/journey";
+import type { DesignPosition, WalkFlowPosition, WorkspaceAddress } from "../domain/journey";
 import type { StudioFlow, StudioFlowStep, StudioSnapshot } from "../types";
 import { restoreDocumentReadingPlace, returningFlowLink } from "./document-reading-place";
 import { Icon } from "./icon";
@@ -16,7 +16,7 @@ export function FlowActions({ snapshot, flow, step, address, onNavigate, walk, f
   step: StudioFlowStep;
   address: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
-  walk?: true | WalkPath;
+  walk?: WalkFlowPosition;
   focusedTool?: string;
 }) {
   const actions = flowStepActions(snapshot, flow, step);
@@ -40,7 +40,7 @@ export function FlowActions({ snapshot, flow, step, address, onNavigate, walk, f
       focus.current.scrollIntoView?.({ block: "nearest" });
     }
   }, [focusedTool]);
-  const approval = step.requires_confirmation && actions.length === 1;
+  const approval = step.requires_confirmation && actions.length === 1 && actions[0].declaresConfirmation;
   const unnamed = walk !== undefined && step.by_agent !== undefined && step.uses_tools.length === 0;
   const label = approval ? "Before running:" : actions.length > 2 ? `Runs ${actions.length} actions:` : "Runs:";
   return <>
@@ -57,8 +57,8 @@ export function FlowActions({ snapshot, flow, step, address, onNavigate, walk, f
                 variant="accent"
                 flowLink
                 address={address({ kind: "contracts", serviceKey: action.serviceKey, exposure: action.key,
-                  fromFlow: { kind: "step", flowKey: flow.key, stepKey: step.key, walk: walk !== undefined || undefined,
-                    path: walk === true ? undefined : walk } })}
+                  fromFlow: { kind: "step", flowKey: flow.key, stepKey: step.key,
+                    walk: walk === undefined ? undefined : { path: walk.path, diagram: walk.diagram } } })}
                 onNavigate={onNavigate}>
                 {action.name}
               </WorkspaceLink>

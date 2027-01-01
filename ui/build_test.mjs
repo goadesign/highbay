@@ -38,8 +38,9 @@ const refusal = {
 test("flow actions identify a later agent on the same path and retain the exact contract address", () => {
   const { flowStepActions, toolWorkNote } = bundleChannelModule("src/domain/flow-actions.ts");
   const { workspaceURL, addressFromURL } = bundleChannelModule("src/domain/journey.ts");
+  const { contractFlowAddress } = bundleChannelModule("src/features/inspect/flow-tool-usage.tsx");
   const chosen = { id: "ops.triage/answers.read", name: "find_cause", description: "Find the cause.",
-    work: { type: "agent", value: { agent_id: "research.primary", name: "Research" } } };
+    requires_confirmation: false, work: { type: "agent", value: { agent_id: "research.primary", name: "Research" } } };
   const flow = { key: "investigate", steps: [
     { key: "start", after: [] },
     { key: "ask", area_key: "incident", agent_id: "ops.triage", uses_tools: ["answers.read"], when: "start", after: [], calls: [] },
@@ -48,26 +49,59 @@ test("flow actions identify a later agent on the same path and retain the exact 
   ] };
   const snapshot = {
     areas: [{ key: "incident", container_key: "commander" }],
-    service_contracts: [{ service_key: "ops", container_key: "commander", agent_tools: [chosen], agents: [] }],
+    service_contracts: [{ service_key: "ops", title: "Operations", container_key: "commander", agent_tools: [chosen], agents: [] }],
   };
   assert.deepEqual(JSON.parse(JSON.stringify(flowStepActions(snapshot, flow, flow.steps[1]))), [{
     serviceKey: "ops", key: chosen.id, name: "Find cause", description: chosen.description,
-    work: "Handled by Research · steps not shown in this flow",
+    work: "Handled by Research · steps not shown in this flow", declaresConfirmation: false,
   }]);
   flow.steps[3].agent_id = "research.primary";
   assert.equal(flowStepActions(snapshot, flow, flow.steps[1])[0].work, "Handled by Research");
-  assert.equal(toolWorkNote(snapshot, { work: { type: "method", value: { service_key: "ops", method: "check" } } }), undefined);
+  const method = { work: { type: "method", value: { service_key: "ops", method: "check" } } };
+  assert.equal(toolWorkNote(snapshot, method), "Calls Operations (check)");
+  assert.equal(toolWorkNote(snapshot, method, new Set()), undefined);
   const contract = { kind: "project-design", design: { kind: "contracts", serviceKey: "ops", exposure: chosen.id,
-    fromFlow: { kind: "step", flowKey: "investigate", stepKey: "ask", walk: true, path: { kind: "example", key: "reopen" } } } };
+    fromFlow: { kind: "step", flowKey: "investigate", stepKey: "ask",
+      walk: { path: { kind: "example", key: "reopen" }, diagram: "system" } } } };
   const route = addressFromURL(new URL(workspaceURL(contract), "https://example.test").search);
   assert.deepEqual(JSON.parse(JSON.stringify(route.design.fromFlow)), contract.design.fromFlow);
   assert.equal(route.design.exposure, chosen.id);
+  const returned = contractFlowAddress(route.design, (design) => ({ kind: "change", id: "request", proposal: { revision: "saved", design } }));
+  assert.deepEqual(JSON.parse(JSON.stringify(returned.proposal.walk)), {
+    kind: "flow", flowKey: "investigate", stepKey: "ask", path: { kind: "example", key: "reopen" }, diagram: "system",
+    focusTool: JSON.stringify(["ops", chosen.id]),
+  });
   for (const flowKey of [undefined, "investigate"]) {
     const fromFlow = { kind: "unused", flowKey };
     const unused = { ...contract, design: { ...contract.design, fromFlow } };
     const opened = addressFromURL(new URL(workspaceURL(unused), "https://example.test").search);
     assert.deepEqual(JSON.parse(JSON.stringify(opened.design.fromFlow)), JSON.parse(JSON.stringify(fromFlow)));
   }
+});
+
+test("a flow action shows the approval badge only for the tool's declared gate", () => {
+  const React = requirePageTestDependency("react");
+  const { renderToStaticMarkup } = requirePageTestDependency("react-dom/server");
+  const { FlowActions } = bundleChannelModule("src/ui/flow-actions.tsx");
+  const flow = { key: "rollback", steps: [] };
+  const step = { key: "ask", area_key: "incident", agent_id: "ops.triage", uses_tools: ["actions.rollback"],
+    calls: [], requires_confirmation: true };
+  const tool = { id: "ops.triage/actions.rollback", name: "rollback", requires_confirmation: false,
+    work: { type: "unspecified", value: {} } };
+  const diagnostic = { flow_key: flow.key, step_key: step.key, message: "Rollback does not declare Confirmation." };
+  const snapshot = {
+    areas: [{ key: "incident", container_key: "commander" }],
+    service_contracts: [{ service_key: "ops", container_key: "commander", agent_tools: [tool] }],
+    diagnostics: [diagnostic],
+  };
+  const render = () => renderToStaticMarkup(React.createElement(FlowActions, {
+    snapshot, flow, step, address: (design) => ({ kind: "project-design", design }), onNavigate() {},
+  }));
+  assert.match(render(), /Rollback does not declare Confirmation\./);
+  assert.doesNotMatch(render(), /Asks a person first|Before running/);
+  tool.requires_confirmation = true;
+  snapshot.diagnostics = [];
+  assert.match(render(), /Asks a person first/);
 });
 const standardError = {
   name: "conflict", id: "test-conflict", message: "The request was refused.",

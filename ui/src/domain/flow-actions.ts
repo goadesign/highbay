@@ -9,6 +9,8 @@ export type FlowAction = {
   work?: string;
 };
 
+type FlowStepAction = FlowAction & { declaresConfirmation: boolean };
+
 // actionName turns an authored identifier into a short readable label.
 export function actionName(name: string): string {
   const words = name.replace(/[_-]+/g, " ").trim();
@@ -22,8 +24,8 @@ export function flowActionKey(serviceKey: string, key: string): string {
 
 // flowStepActions links each declared action to the contract that defined it.
 // An unresolved tool gets its design diagnostic instead of a broken link.
-export function flowStepActions(snapshot: StudioSnapshot, flow: StudioFlow, step: StudioFlowStep): FlowAction[] {
-  const actions: FlowAction[] = [];
+export function flowStepActions(snapshot: StudioSnapshot, flow: StudioFlow, step: StudioFlowStep): FlowStepAction[] {
+  const actions: FlowStepAction[] = [];
   const container = snapshot.areas.find((area) => area.key === step.area_key)?.container_key;
   const service = container === undefined ? undefined : snapshot.service_contracts.find((candidate) => candidate.container_key === container);
   if (service !== undefined && step.agent_id !== undefined) {
@@ -33,7 +35,7 @@ export function flowStepActions(snapshot: StudioSnapshot, flow: StudioFlow, step
       const tool = tools.get(`${step.agent_id}/${id}`);
       if (tool !== undefined) {
         actions.push({ serviceKey: service.service_key, key: tool.id, name: actionName(tool.name),
-          description: tool.description, work: toolWorkNote(snapshot, tool, later) });
+          description: tool.description, work: toolWorkNote(snapshot, tool, later), declaresConfirmation: tool.requires_confirmation });
       }
     }
   }
@@ -42,14 +44,15 @@ export function flowStepActions(snapshot: StudioSnapshot, flow: StudioFlow, step
     const target = snapshot.service_contracts.find((item) => item.service_key === call.service_key || item.container_key === call.service_key);
     const method = target?.methods.find((item) => item.exposure_key === call.mcp_tool);
     if (target !== undefined && method !== undefined) {
-      actions.push({ serviceKey: target.service_key, key: method.exposure_key, name: actionName(method.name), description: method.description });
+      actions.push({ serviceKey: target.service_key, key: method.exposure_key, name: actionName(method.name),
+        description: method.description, declaresConfirmation: false });
     }
   }
   return Array.from(new Map(actions.map((action) => [flowActionKey(action.serviceKey, action.key), action])).values());
 }
 
-// toolWorkNote reports the declaration. Direct calls to a plain service stay
-// quiet. Only a flow knows whether it shows a delegated agent's later steps.
+// toolWorkNote describes the declared destination. In a flow, later identifies
+// the agents shown downstream and plain method calls stay quiet.
 export function toolWorkNote(snapshot: StudioSnapshot, tool: ToolContract, later?: ReadonlySet<string>): string | undefined {
   switch (tool.work.type) {
     case "agent":
@@ -58,8 +61,9 @@ export function toolWorkNote(snapshot: StudioSnapshot, tool: ToolContract, later
       const binding = tool.work.value;
       const service = snapshot.service_contracts.find((item) => item.service_key === binding.service_key);
       const agents = serviceAgents(service);
-      if (agents.length === 0) return undefined;
-      return `Calls ${service?.title ?? actionName(binding.service_key)} (${binding.method}) — this service also runs ${agents}`;
+      if (agents.length === 0 && later !== undefined) return undefined;
+      const destination = `Calls ${service?.title ?? actionName(binding.service_key)} (${binding.method})`;
+      return agents.length === 0 ? destination : `${destination} — this service also runs ${agents}`;
     }
     case "mcp": {
       const key = tool.work.value.service_key;
