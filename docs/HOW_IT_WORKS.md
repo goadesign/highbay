@@ -540,17 +540,19 @@ Use **Ask in Project channel** to follow up if you're still waiting.
 
 You can cancel an edit while it is pending, waiting for an answer, or blocked
 by a constraint.
-If a saved edit, undo, or updated proposal request overlaps with changes in the
-current proposal, **History** lists every overlapping file together with whether
-its starting copy updates, replaces, restores, leaves empty, or deletes the
-file. Select each file to inspect the changes from the current proposal first,
-alongside the starting file, the current proposal, the incoming version, and
-the common base; large files open in pages so you can read the full text.
-Highbay states which side's lines win where edits overlap and does not
-automatically preserve both sides. Choose to proceed with those starting
-files—then review the new proposal before agreeing, or send a change request if
-you need changes from both versions—or stop the request to record it as
-**Not applied** and keep the current proposal unchanged.
+If a saved edit, undo, or request to update the proposal overlaps with changes
+in the current proposal, choose **Review conflicting files** (from the proposal
+or **History**) to open the side review pane. It lists every overlapping file
+together with whether its starting copy updates, replaces, restores, leaves
+empty, or deletes the file. Select each file to inspect the changes from the
+current proposal first, or switch the **View** selector to the starting file,
+the current proposal, the incoming version, or the common base; large files open
+in pages so you can read the full text. Highbay states which side's lines win
+where edits overlap and does not automatically preserve both sides. Choose to
+proceed with those starting files—then review the new proposal before agreeing,
+or send a change request if you need changes from both versions—or stop the
+request to record it as **Not applied** in History and keep the current proposal
+unchanged.
 An applied update links to the design it produced. **Undo** requests a reversal
 of one update. **Restore this version** requests a new proposal based on that
 version. If another update changes the proposal first, the restore appears in
@@ -749,11 +751,11 @@ If another request was designed from the earlier Agreement, it may need
 to be checked again before both can enter one Build. Start with the
 earlier request, or set the later one aside if you want to proceed without
 it. After the earlier request merges, use **Request updated proposal** to bring
-that committed design into the later request's proposal. If files in the
-committed project overlap with the current proposal, **History** lists every
-overlapping file so you can inspect the changes from the current proposal and
-exact starting files before choosing whether to proceed or stop the refresh and
-keep the current proposal. Proceeding uses the committed project on conflicting
+that committed design into the later request's proposal. If files in the committed
+project overlap with the current proposal, choose **Review conflicting files**
+(from the proposal or **History**) to inspect every overlapping file, its
+changes from the current proposal, and its exact starting file before choosing
+whether to proceed or stop the refresh and keep the current proposal. Proceeding uses the committed project on conflicting
 lines and does not automatically preserve both behaviors; to keep behaviors from
 both, use **Request a change** on the new proposal if anything from your current
 proposal is missing, or stop the refresh to keep the current proposal and

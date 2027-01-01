@@ -15,22 +15,26 @@ export interface FileReviewEntry {
 
 // FileReviewRows labels consecutive files in the same folder while keeping page order.
 // A grouped path that cannot open shows its name under that folder label, and
-// keeps its full path as text for assistive technology.
-export function FileReviewRows({ label, files, disabled = false, availability, onOpen }: {
+// keeps its full path as text for assistive technology. When selectedKey is
+// supplied, the active row is highlighted distinctly from keyboard focus.
+export function FileReviewRows({ label, files, selectedKey, disabled = false, availability, onOpen }: {
   label: string;
   files: readonly FileReviewEntry[];
+  selectedKey?: string;
   disabled?: boolean;
   availability?: ActionAvailability;
   onOpen?: (key: string, opener: HTMLButtonElement) => void;
 }) {
   const listID = useId();
-  return <ul className="file-review-rows" aria-label={label}>
+  const selectable = selectedKey !== undefined;
+  return <ul className="file-review-rows" data-selectable={selectable || undefined} aria-label={label}>
     {files.map((file, index) => {
       const parent = parentPath(file.name);
       const sameAsPrevious = parent !== "" && parentPath(files[index - 1]?.name) === parent;
       const sameAsNext = parent !== "" && parentPath(files[index + 1]?.name) === parent;
       const basename = file.name.slice(parent.length);
       const grouped = sameAsPrevious || sameAsNext;
+      const selected = selectable && file.key === selectedKey;
       const withDetails = file.status !== undefined || file.detail !== undefined;
       const detailsID = withDetails ? `${listID}-file-${index}` : undefined;
       const details = <>
@@ -38,6 +42,7 @@ export function FileReviewRows({ label, files, disabled = false, availability, o
         {file.detail === undefined ? null : <span className="file-review-kind" data-file-detail>{file.detail}</span>}
       </>;
       return <li className="file-review-row" key={file.key}
+        data-selected={selected || undefined}
         data-grouped-file={grouped ? (sameAsPrevious ? "sibling" : "head") : undefined}>
         {!sameAsPrevious && sameAsNext
           ? <code className="file-review-parent file-review-folder" aria-hidden="true">{parent}</code> : null}
@@ -50,6 +55,7 @@ export function FileReviewRows({ label, files, disabled = false, availability, o
           </>
         ) : (
           <LinkButton variant="text" data-file-key={file.key} aria-label={`Open ${file.name}`}
+            aria-current={selected ? "true" : undefined}
             aria-describedby={detailsID} disabled={disabled} availability={availability}
             onClick={(event) => onOpen(file.key, event.currentTarget)}>
             <code className="file-review-name">{grouped ? basename : file.name}</code>
@@ -126,18 +132,9 @@ export interface FileReviewTab {
   content: React.ReactNode;
 }
 
-// FileReviewTabs shows one version or comparison at a time. Callers may pass
-// a paired controlled selection when observing the active tab; otherwise the
-// first tab opens uncontrolled.
-export function FileReviewTabs({ tabs, selection }: {
-  tabs: readonly [FileReviewTab, ...FileReviewTab[]];
-  selection?: { value: string; onChange: (value: string) => void };
-}) {
-  return <Tabs.Root
-    defaultValue={selection === undefined ? tabs[0].id : undefined}
-    value={selection?.value}
-    onValueChange={selection?.onChange}
-  >
+// FileReviewTabs shows one version or comparison at a time.
+export function FileReviewTabs({ tabs }: { tabs: readonly [FileReviewTab, ...FileReviewTab[]] }) {
+  return <Tabs.Root defaultValue={tabs[0].id}>
     <Tabs.List aria-label="File versions" className="file-review-version-tabs">
       {tabs.map(({ id, label }) => <Tabs.Trigger key={id} value={id} className="ui-button" data-variant="secondary">
         {label}

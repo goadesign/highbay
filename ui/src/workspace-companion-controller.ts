@@ -8,7 +8,8 @@ import { draftKey, saveStoredValue, storedValue } from "./browser-storage";
 import { briefCorrectionSubject, isProposalRefreshAddressKey, proposalRefreshDraftKey } from "./domain/corrections";
 import {
   canSubmitDesignNote, describeBriefCorrectionReply, describeDesignUpdateReply, designNoteAddressKey,
-  isIdempotentDesignNote, lossExceedsShown, type SettledNoteReply,
+  isIdempotentDesignNote, lossExceedsShown, type DesignUpdateFocusTarget, type SettledDesignConflict,
+  type SettledNoteReply,
 } from "./domain/design-note";
 import {
   clearLegacyRetrySlot, clearSavedDesignNoteDraft, createPendingDesignNoteStore, editDesignNoteDraft,
@@ -25,6 +26,7 @@ import { designChangeSubject, rememberProposalQuestion, type ProposalFeedbackSub
 import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import type { DesignNoteCloseLoss, DesignNoteContext, DesignNoteDraft, WorkspaceRequest } from "./workspace-route";
 import type { AgentsController } from "./workspace-agents-controller";
+import { createDesignUpdatesActions, type OpenDesignUpdates } from "./workspace-design-updates";
 import { canFocusCopyRecovery, writeClipboardText } from "./ui";
 
 export interface CompanionControllerHost {
@@ -80,9 +82,12 @@ export function createCompanionController(host: CompanionControllerHost) {
       readonly unbackedConfirm?: { readonly id: string; readonly words: "" };
       readonly promptTick?: number;
     } | null,
-    openDesignUpdates: null as { changeID: string; updateID?: string; returnTo?: string; opener?: HTMLElement } | null,
+    openDesignUpdates: null as OpenDesignUpdates | null,
     designUpdatePending: false,
+    designUpdateRefreshing: false,
     designUpdateError: null as string | null,
+    designUpdateFocus: null as DesignUpdateFocusTarget | null,
+    settledDesignConflict: null as SettledDesignConflict | null,
     editablePath: null as { changeID: string; file: string; opener: HTMLButtonElement; path?: string; error?: string } | null,
     layoutSave: null as DrawnArrangement | null,
     // layoutRefusals explains the saves that failed, the newest first.
@@ -138,6 +143,8 @@ export function createCompanionController(host: CompanionControllerHost) {
   function resetSession(returnToUpdate?: { changeID: string; updateID: string }) {
     state.editablePath = null;
     state.proposalRefreshNotice = null;
+    state.settledDesignConflict = null;
+    state.designUpdateFocus = null;
     clearLayoutSession();
     state.trialCommit = undefined;
     state.trialLive = undefined;
@@ -758,46 +765,9 @@ export function createCompanionController(host: CompanionControllerHost) {
     state.designNote = { ...current, pendingAttempts: remaining, error: result.message, errorHint };
   }
 
-  function showDesignUpdates(
-    changeID: string,
-    updateID?: string,
-    options?: { returnTo?: string; opener?: HTMLElement },
-  ) {
-    state.openDesignUpdates = { changeID, updateID, returnTo: options?.returnTo, opener: options?.opener };
-    state.designUpdateError = null;
-    host.render();
-  }
-
-  // toggleDesignUpdates opens the history pane, or closes it when the
-  // same change's pane is already open from the History button.
-  function toggleDesignUpdates(changeID: string) {
-    state.openDesignUpdates = state.openDesignUpdates?.changeID === changeID ? null : { changeID };
-    state.designUpdateError = null;
-    host.render();
-  }
-
-  async function changeDesignUpdate<K extends "cancel_design_update" | "resolve_design_update" | "undo_design_update" | "restore_design_revision">(
-    operation: K,
-    payload: Operations[K]["request"],
-    retryKey?: string,
-  ) {
-    if (state.designUpdatePending || !host.canAct()) return;
-    state.designUpdatePending = true;
-    state.designUpdateError = null;
-    host.render();
-    const outcome = await host.request(operation, payload);
-    state.designUpdatePending = false;
-    if (outcome.ok) {
-      if (retryKey !== undefined) saveStoredValue(retryKey, null);
-      await host.refresh();
-    } else {
-      if ((operation === "cancel_design_update" || operation === "resolve_design_update") && outcome.status === 409) {
-        await host.refresh();
-      }
-      state.designUpdateError = outcome.message;
-    }
-    host.render();
-  }
+  const {
+    showDesignUpdates, toggleDesignUpdates, changeDesignUpdate, refreshDesignUpdates,
+  } = createDesignUpdatesActions(state, host);
 
   function requestDesignAction(changeID: string, revision: string, action: "undo" | "restore", target: string) {
     const retryKey = draftKey(host.draftScope, "design-action:") + JSON.stringify([changeID, revision, action, target]);
@@ -989,7 +959,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     cancelUnbackedSend, dismissPendingDesignNoteAttempt,
     requestProposalRefresh, pendingProposalRefreshAttempts, dismissProposalRefreshAttempt, cancelUnbackedProposalRefresh,
     hasUnsentDesignNote, hasTabOnlyEmptyPendingRequest, designNoteTextAtRisk, designNoteStorageChanged, sendDesignNote,
-    showDesignUpdates, toggleDesignUpdates, changeDesignUpdate,
+    showDesignUpdates, toggleDesignUpdates, changeDesignUpdate, refreshDesignUpdates,
     requestDesignAction, copyEditablePath,
     diagramLayoutStorageChanged, followCommit, hasTabOnlyDiagramDraft: layouts.hasTabOnly, diagramLayoutEditor,
     openSupport, readSupport,

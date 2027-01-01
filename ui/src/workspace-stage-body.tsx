@@ -41,6 +41,7 @@ import {
   type QuestionDraft,
 } from "./ui";
 import type { AdoptionService, AdoptionStrategy } from "./domain/adoption";
+import { designUpdateConflictAttention } from "./domain/design-note";
 import { isActiveTestRepair } from "./domain/test-repair";
 import { architectRefreshRecovery } from "./domain/drawing-review";
 import { roleNeedsUserInput, serverRoleAttentionByHandle, type ConfigurableAgentRole } from "./domain/roles";
@@ -685,7 +686,10 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           ? undefined : () => agents.askArchitect(),
       },
       blocker: currentDesign && updateBlocker !== undefined
-        ? pendingDesignUpdateBlocker(blockingUpdate, () => companion.showDesignUpdates(changeID, updateBlocker.target_key))
+        ? pendingDesignUpdateBlocker(blockingUpdate, (event) => companion.showDesignUpdates(changeID, updateBlocker.target_key, {
+            opener: event.currentTarget,
+            reviewConflict: designUpdateConflictAttention(blockingUpdate) !== undefined,
+          }))
         : currentDesign && proposalRecoveryAction?.earlier === undefined
           ? existingProgramBlocker(design.snapshot, earlierStates, setAsideAgreements, agreementRow, agreementAvailability)
           : undefined,
@@ -752,7 +756,10 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           onNavigate={navigateWithinProposal} reviewOpen={reviewOpen} onToggleReview={onToggleReview}
           documentEditing={documentEditing} documentHistory={historyButton}
           notice={revisionNotice} reviewRecovery={reviewRecovery} commitStart={commitStart}
-          proposalUpdates={{ items: changeUpdates?.items ?? [], open: (updateID) => companion.showDesignUpdates(changeID, updateID) }}
+          proposalUpdates={{
+            items: changeUpdates?.items ?? [],
+            open: (updateID, opener, reviewConflict) => companion.showDesignUpdates(changeID, updateID, { opener, reviewConflict }),
+          }}
           proposalRecovery={proposalRecoveryAction && { ...proposalRecoveryAction, prominent: isConfirmed && !firstUseLeads }}
           historical={address.proposal.saved === true && !currentDesign}
           onQuestion={(position, subject) => companion.openDesignNote(changeID, subject, {

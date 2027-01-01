@@ -561,7 +561,7 @@ export function EarlierCorrectionDrafts({
             {currentEntry === null ? <p className="overview-status">This draft is no longer available.</p>
               : currentEntry.emptyProposalRefresh ? (
                 <p className="row-request-pending-empty">
-                  Updated proposal request for commit{" "}
+                  Request to update proposal for commit{" "}
                   {currentEntry.refreshCommit === undefined ? "the earlier source"
                     : <code title={currentEntry.refreshCommit}>{shortCommit(currentEntry.refreshCommit)}</code>}{" "}
                   — no added instructions.
@@ -768,7 +768,7 @@ export function RowRequest({
               return (
                 <div key={attempt.id} className="row-request-pending-item">
                   {attempt.words === "" ? (
-                    <p id={wordsID} className="row-request-pending-empty">Updated proposal request — no added instructions.</p>
+                    <p id={wordsID} className="row-request-pending-empty">Request to update proposal — no added instructions.</p>
                   ) : (
                     <blockquote id={wordsID} className="row-request-pending-quote">{attempt.words}</blockquote>
                   )}

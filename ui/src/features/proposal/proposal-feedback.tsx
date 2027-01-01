@@ -78,7 +78,7 @@ export function ProposalFeedback({
       onRetryAttempt={onRetryAttempt} onDismissAttempt={onDismissAttempt} onSendUnbacked={onSendUnbacked} onCancelUnbacked={onCancelUnbacked} />}
     {sentRequest === undefined ? null : <div className="workspace-actions">
       <span>Change request sent</span>
-      <LinkButton variant="text" onClick={() => onHistory(sentRequest)}>View in History</LinkButton>
+      <LinkButton variant="text" onClick={(event) => onHistory(sentRequest, event.currentTarget)}>View in History</LinkButton>
     </div>}
     {threads.map(({ id, post, replies }) => <div className="row-request" key={id}>
       {post === undefined ? <p className="overview-status">The question is unavailable in this conversation view.</p> : <>

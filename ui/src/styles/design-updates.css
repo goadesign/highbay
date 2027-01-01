@@ -194,32 +194,40 @@
   font-weight: 600;
 }
 
-.request-comparison {
+.he-attention {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.overlap-review {
   display: grid;
   gap: 8px;
   min-inline-size: 0;
-  margin-top: 12px;
-  padding: 11px 12px;
-  border-radius: var(--r-sm);
-  background: var(--surface-2);
-  font-size: 13px;
+  padding-block-start: 10px;
+  font-size: 13.5px;
 }
 
-.request-comparison > * {
+.overlap-review > * {
   min-inline-size: 0;
 }
 
-.request-comparison p {
+.overlap-review p {
   margin: 0;
   overflow-wrap: anywhere;
 }
 
-.overlap-heading {
-  font-size: 14px;
+.overlap-alert {
+  color: var(--danger);
+  font-weight: 500;
 }
 
-.overlap-consequence {
+.overlap-lead,
+.overlap-note {
   color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
 }
 
 .overlap-file-list {
@@ -227,16 +235,16 @@
 }
 
 .overlap-file-list[data-scrollable="true"] {
-  max-block-size: min(260px, 34dvh);
+  max-block-size: min(148px, 22dvh);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0 8px;
+  padding: 4px;
   border: 1px solid var(--border);
   border-radius: var(--r-sm);
-  background: var(--surface);
+  background: var(--surface-2);
 }
 
-.overlap-file-panel {
+.overlap-evidence {
   display: grid;
   gap: 8px;
   min-inline-size: 0;
@@ -244,14 +252,29 @@
   border-block-start: 1px solid var(--border);
 }
 
-.overlap-file-head {
-  font-size: 13px;
+.overlap-view-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
 }
 
-.overlap-file-head code {
+.overlap-view-label {
+  flex: none;
+  color: var(--muted);
+  font: 600 12.5px/1 var(--font);
+}
+
+.overlap-view-bar .ui-select {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.overlap-unavailable-path code {
   overflow-wrap: anywhere;
 }
 
+.overlap-saved-doc,
 .overlap-paged,
 .overlap-error {
   display: grid;
@@ -271,12 +294,18 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 14px;
-  margin-block-start: 2px;
+  gap: 8px 10px;
 }
 
 .request-actions .ui-button {
   min-block-size: 32px;
-  padding-inline: 10px;
+  padding-inline: 12px;
   font-size: 13px;
+}
+
+.overlap-foot-help {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.35;
 }

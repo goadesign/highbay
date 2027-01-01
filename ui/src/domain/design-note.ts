@@ -25,6 +25,43 @@ export interface SettledNoteReply {
 // non-empty typed words are required before submission.
 export type DesignNoteOperation = DesignNoteContext["kind"] | "ask" | "request" | "replacement";
 
+// DesignUpdateConflictAttention narrows a DesignUpdate's attention payload to
+// the two conflict states handled by the dedicated overlap review surface.
+export type DesignUpdateConflictAttention = Extract<
+  Extract<DesignUpdate["status"], { state: "needs_attention" }>["attention"],
+  { kind: "conflict" | "conflict_unavailable" }
+>;
+
+// SettledDesignConflict remembers a submitted or rejected overlap resolution
+// whose follow-up workspace refresh failed, preventing duplicate submissions
+// while offering a safe read-only Refresh action.
+export interface SettledDesignConflict {
+  readonly changeID: string;
+  readonly updateID: string;
+  readonly revision: string;
+  readonly outcome: "saved" | "stale";
+  readonly serverMessage?: string;
+}
+
+// DesignUpdateFocusTarget directs History to focus one exact update row after
+// a pane-originated mutation and successful refresh without stealing focus
+// from another active view.
+export interface DesignUpdateFocusTarget {
+  readonly changeID: string;
+  readonly updateID: string;
+  readonly seq: number;
+}
+
+// designUpdateConflictAttention is the single predicate shared by proposal
+// blockers, History timeline rows, and the overlap review pane.
+export function designUpdateConflictAttention(
+  update: DesignUpdate | undefined,
+): DesignUpdateConflictAttention | undefined {
+  if (update?.status.state !== "needs_attention") return undefined;
+  const { attention } = update.status;
+  return attention.kind === "conflict" || attention.kind === "conflict_unavailable" ? attention : undefined;
+}
+
 // designNoteRequiresWords reports whether operation requires non-empty words.
 // A proposal refresh request may be submitted without added instructions.
 export function designNoteRequiresWords(operation?: DesignNoteOperation): boolean {

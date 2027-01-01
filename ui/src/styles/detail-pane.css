@@ -349,6 +349,16 @@
   margin: 0;
 }
 
+/* Compact pinned decision footer kept concise so short screens retain reading room. */
+.dp-foot {
+  flex: none;
+  display: grid;
+  gap: 6px;
+  padding: 10px 20px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
 /* Reading navigation remains in reach while the evidence body scrolls. */
 .dp[data-reading-header] .dp-head {
   display: grid;
@@ -637,6 +647,10 @@
 
   .dp .dp-body {
     padding: 4px 16px 24px;
+  }
+
+  .dp .dp-foot {
+    padding: 8px 16px 10px;
   }
 }
 

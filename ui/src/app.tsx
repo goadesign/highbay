@@ -671,7 +671,7 @@ function openWorkspace(
     const readingReceipt = address.kind === "change" && address.proposal?.receipt !== undefined;
     const historyButton = card === undefined || changeUpdates === undefined ? undefined : (
       <Button variant="ghost" aria-pressed={companion.state.openDesignUpdates?.changeID === card.change_id}
-        onClick={() => companion.toggleDesignUpdates(card.change_id)}>
+        onClick={(event) => companion.toggleDesignUpdates(card.change_id, event.currentTarget)}>
         {pendingUpdates > 0 && !readingReceipt ? `History · ${pendingUpdates} pending` : "History"}
       </Button>
     );

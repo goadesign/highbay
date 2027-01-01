@@ -12,6 +12,7 @@ import {
 } from "./features/proposal/proposal-dependency-review";
 import { ReviewRecordContent, reviewRecordSubtitle } from "./features/proposal/review-record";
 import { proposalRefreshDraftKey } from "./domain/corrections";
+import { designUpdateConflictAttention } from "./domain/design-note";
 import { Alert, Button, DetailPane, EarlierCorrectionDrafts, LinkButton, TechnicalDetails, WorkspaceStage } from "./ui";
 import type { DesignPosition, WorkspaceAddress } from "./domain/journey";
 import type { designReloadNotice, SubjectReadError } from "./domain/subject-read";
@@ -55,7 +56,7 @@ export interface WorkspaceDesignTabProps {
   notice?: React.ReactNode;
   commitStart?: React.ReactNode;
   proposalRecovery?: ProposalRecoveryActionProps & { prominent: boolean };
-  proposalUpdates?: { items: readonly DesignUpdate[]; open: (updateID?: string) => void };
+  proposalUpdates?: { items: readonly DesignUpdate[]; open: (updateID?: string, opener?: HTMLElement, reviewConflict?: boolean) => void };
   reviewRecovery?: React.ReactNode;
   historical: boolean;
   onQuestion: (position: Extract<DesignPosition, { kind: "document" | "contracts" }>, subject: string) => void;
@@ -72,13 +73,23 @@ export function WorkspaceDesignTab({
   proposalRecovery, proposalUpdates, reviewRecovery, historical, onQuestion, subject,
 }: WorkspaceDesignTabProps) {
   const activeTab = useRef<HTMLAnchorElement>(null);
-  const stoppedUpdate = historical ? undefined : proposalUpdates?.items.find(({ input, status }) =>
-    input.kind === "project_refresh" && status.state === "needs_attention");
+  const stoppedUpdate = historical ? undefined : proposalUpdates?.items.find((item) =>
+    item.status.state === "needs_attention" &&
+    (item.input.kind === "project_refresh" || designUpdateConflictAttention(item) !== undefined),
+  );
+  const stoppedBlocker = stoppedUpdate === undefined || proposalUpdates === undefined ? undefined
+    : pendingDesignUpdateBlocker(stoppedUpdate, (event) => proposalUpdates.open(
+        stoppedUpdate.update_id,
+        event.currentTarget,
+        designUpdateConflictAttention(stoppedUpdate) !== undefined,
+      ));
   const dependencyChanges = snapshot.dependency_changes;
-  const projectSourceNotice = stoppedUpdate !== undefined && proposalUpdates !== undefined
+  const projectSourceNotice = stoppedBlocker !== undefined
     ? <Alert role="status">
-        <p>{pendingDesignUpdateBlocker(stoppedUpdate).message}</p>
-        <LinkButton variant="text" onClick={() => proposalUpdates.open(stoppedUpdate.update_id)}>View in History</LinkButton>
+        <p>{stoppedBlocker.message}</p>
+        <LinkButton variant="text" onClick={stoppedBlocker.onOpenHistory}>
+          {stoppedBlocker.actionLabel ?? "View in History"}
+        </LinkButton>
       </Alert>
     : !historical && dependencyChanges?.kind === "unavailable" && (dependencyChanges.can_retry || proposalRecovery === undefined)
       ? <UnavailableProposalDependencies comparison={dependencyChanges} onRetry={onRefresh} />

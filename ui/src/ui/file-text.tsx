@@ -37,12 +37,17 @@ export function FileVersion({ name, version, absent }: { name: string; version: 
 }
 
 // FileComparison shows a labelled comparison with changes to display, and
-// nothing when its two versions are the same.
-export function FileComparison({ label, patch }: { label: string; patch: FilePatch }) {
+// nothing when its two versions are the same. Set hideHeading when the caller
+// already shows the active file and comparison label above the patch.
+export function FileComparison({ label, patch, hideHeading = false }: {
+  label: string;
+  patch: FilePatch;
+  hideHeading?: boolean;
+}) {
   if (patch.content.type === "unchanged") return null;
   return (
-    <section>
-      <h4>{label}</h4>
+    <section aria-label={hideHeading ? label : undefined}>
+      {hideHeading ? null : <h4>{label}</h4>}
       {patch.content.type === "patch" ? <SourceCode label={label} {...patchLines(patch.content.value)} />
         : <p>{patch.content.type === "metadata_only" ? "The file’s metadata changed. Its text is unchanged."
           : fileTextOmission[patch.content.value]}</p>}

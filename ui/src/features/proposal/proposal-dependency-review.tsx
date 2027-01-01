@@ -2,6 +2,7 @@
 // apply, reading each file diff on demand in the proposal's shared side pane.
 import React, { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { shortCommit } from "../../domain/adoption";
+import { designUpdateConflictAttention } from "../../domain/design-note";
 import type { PendingDesignNoteAttempt } from "../../domain/design-note-storage";
 import type { EarlierRequestLink } from "../../domain/earlier-requests";
 import type { WorkspaceAddress } from "../../domain/journey";
@@ -242,13 +243,33 @@ export function ProposalDependencyReview({
 // pendingDesignUpdateBlocker describes why an unfinished Design update holds Agreement.
 export function pendingDesignUpdateBlocker(
   update: DesignUpdate | undefined,
-  onOpenHistory?: () => void,
-): { message: string; hideUnavailableDependencies?: boolean; onOpenHistory?: () => void } {
+  onOpenHistory?: React.MouseEventHandler<HTMLButtonElement>,
+): {
+  message: string;
+  actionLabel?: string;
+  hideUnavailableDependencies?: boolean;
+  onOpenHistory?: React.MouseEventHandler<HTMLButtonElement>;
+} {
+  const conflict = designUpdateConflictAttention(update);
+  if (conflict !== undefined) {
+    const isRefresh = update?.input.kind === "project_refresh";
+    const subject = isRefresh ? "Your request to update the proposal" : "Your pending design update";
+    const message = conflict.kind === "conflict"
+      ? `${subject} has ${conflict.files.length === 1 ? "1 conflicting file" : `${conflict.files.length} conflicting files`}.`
+      : `${subject} has a conflict that needs attention.`;
+    return {
+      message,
+      actionLabel: "Review conflicting files",
+      hideUnavailableDependencies: isRefresh,
+      onOpenHistory,
+    };
+  }
   if (update?.input.kind === "project_refresh") {
     return {
       message: update.status.state === "needs_attention"
-        ? "Your request for an updated proposal needs attention. Open History to see what to do."
+        ? "Your request to update the proposal needs attention. Open History to see what to do."
         : "The Architect is preparing an updated proposal before you can agree.",
+      actionLabel: "View in History",
       hideUnavailableDependencies: true,
       onOpenHistory,
     };

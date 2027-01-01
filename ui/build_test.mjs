@@ -29246,7 +29246,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
       })));
       const uBtn = (text) => Array.from(host.querySelectorAll("button")).find((b) => b.textContent.trim() === text);
       renderReconnectUpdates("available");
-      for (const label of ["Withdraw request", "Undo", "Restore this version", "Apply merged file", "Stop edit"]) {
+      for (const label of ["Withdraw request", "Undo", "Restore this version", "Review conflicting files"]) {
         const target = uBtn(label);
         target.focus();
         renderReconnectUpdates("reconnecting");
@@ -29261,6 +29261,19 @@ test("Project channel and live workspace rows preserve reading and focus", async
       React.act(() => uBtn("Read saved text").click());
       assert.match(host.textContent, /My lines\./, "DesignUpdates Read saved text remains local during reconnect");
       renderReconnectUpdates("available");
+      React.act(() => uBtn("Review conflicting files").click());
+      for (const label of ["Apply merged file", "Stop edit"]) {
+        const target = uBtn(label);
+        target.focus();
+        renderReconnectUpdates("reconnecting");
+        assert.equal(dom.window.document.activeElement, target, `Conflict review ${label} keeps focus during reconnect`);
+        assert.equal(target.disabled, false);
+        assert.equal(target.getAttribute("aria-disabled"), "true");
+        React.act(() => target.click());
+        renderReconnectUpdates("available");
+      }
+      assert.equal(reconnectCalls, 0, "reconnecting conflict review sends zero callbacks");
+      React.act(() => host.querySelector('button[aria-label="Back to History"]').click());
       React.act(() => uBtn("Withdraw request").click());
       assert.equal(reconnectCalls, 1, "recovered DesignUpdates Withdraw request runs on click");
       renderReconnectUpdates("unavailable");
@@ -41674,30 +41687,32 @@ function drawingReviewTestPage(extraExports = [], compiledCode = null) {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const { JSDOM } = uiRequire("jsdom");
   const React = uiRequire("react");
-  const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/" });
+  const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/", pretendToBeVisual: true });
   const { window } = dom;
   const { document } = window;
   window.HTMLElement.prototype.scrollIntoView ??= () => {};
-  window.requestAnimationFrame ??= (callback) => setTimeout(callback, 0);
-  window.cancelAnimationFrame ??= clearTimeout;
+  class ResizeObserver { observe() {} unobserve() {} disconnect() {} }
   const runtime = {
     window,
     document,
+    ResizeObserver,
     HTMLElement: window.HTMLElement,
     HTMLButtonElement: window.HTMLButtonElement,
     HTMLInputElement: window.HTMLInputElement,
     HTMLFormElement: window.HTMLFormElement,
+    HTMLSelectElement: window.HTMLSelectElement,
     HTMLTextAreaElement: window.HTMLTextAreaElement,
     DocumentFragment: window.DocumentFragment,
     MutationObserver: window.MutationObserver,
     Element: window.Element,
     Node: window.Node,
     Event: window.Event,
+    CustomEvent: window.CustomEvent,
     MouseEvent: window.MouseEvent,
     KeyboardEvent: window.KeyboardEvent,
     getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: (callback) => setTimeout(callback, 0),
-    cancelAnimationFrame: clearTimeout,
+    requestAnimationFrame: window.requestAnimationFrame.bind(window),
+    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
   const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
@@ -44445,7 +44460,7 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       assert.equal(btn("Delete saved copy"), undefined, "commit B recovery notice does not show commit A's pending attempt");
       assert.ok(btn("Earlier correction drafts"), "commit A's empty-instructions pending refresh is discoverable after source moves");
       await React.act(async () => { btn("Earlier correction drafts").click(); });
-      assert.match(document.body.textContent, /Updated proposal request for commit bbbbbbb — no added instructions\./);
+      assert.match(document.body.textContent, /Request to update proposal for commit bbbbbbb — no added instructions\./);
       assert.match(document.body.textContent, /Unconfirmed request/);
       assert.match(document.body.textContent, /Check History first/);
       assert.doesNotMatch(document.body.textContent, /Requested an updated proposal/);
@@ -44609,7 +44624,7 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       await renderEditable();
       assert.match(document.body.textContent, /Unconfirmed request/);
       assert.match(document.body.textContent, /Check History first\. If it isn’t there, retry sending it below\./);
-      assert.match(document.body.textContent, /Updated proposal request — no added instructions\./);
+      assert.match(document.body.textContent, /Request to update proposal — no added instructions\./);
       assert.doesNotMatch(document.body.textContent, /Earlier request|Requested an updated proposal|Unconfirmed update request/);
       assert.equal(document.querySelectorAll("blockquote").length, 0, "empty unconfirmed attempt renders plain prose instead of empty quote");
       const editableHistoryBtn = btn("Open History");
@@ -44693,12 +44708,25 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       const selectedUpdates = [];
       const blocked = pendingDesignUpdateBlocker(update(stopped), () => selectedUpdates.push("upd-pr-1"));
       await renderAgreement(page, {}, { state: "blocked", blocker: blocked });
-      assert.match(document.body.textContent, /request for an updated proposal needs attention/);
+      assert.match(document.body.textContent, /request to update the proposal needs attention/);
       await React.act(async () => { btn("View in History").click(); });
       assert.deepEqual(selectedUpdates, ["upd-pr-1"]);
 
+      const conflictStatus = { state: "needs_attention", attention: {
+        kind: "conflict", request_revision: rev1,
+        files: [{ path: "design/stories/flows.go", starting_result: "replaced_file" }, { path: "go.mod", starting_result: "file" }],
+      } };
+      const openedConflicts = [];
+      const conflictBlocked = pendingDesignUpdateBlocker(update(conflictStatus), (event) => openedConflicts.push(event.currentTarget));
+      await renderAgreement(page, {}, { state: "blocked", blocker: conflictBlocked });
+      assert.match(document.body.textContent, /Your request to update the proposal has 2 conflicting files\./);
+      const conflictBtn = btn("Review conflicting files");
+      assert.ok(conflictBtn, "Agreement blocker offers Review conflicting files directly");
+      await React.act(async () => { conflictBtn.click(); });
+      assert.deepEqual(openedConflicts, [conflictBtn], "Review conflicting files forwards exact opener");
+
       await renderUpdates(stopped);
-      assert.match(document.body.textContent, /Updated proposal[\s\S]*bbbbbbb/);
+      assert.match(document.body.textContent, /Request to update proposal[\s\S]*bbbbbbb/);
       assert.match(document.body.textContent, /can’t read the saved proposal’s files/);
       assert.ok(document.body.textContent.includes(instructions));
       await React.act(async () => { btn("Withdraw request").click(); });
@@ -44733,7 +44761,7 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
         },
         onNavigate() {},
       })));
-      assert.match(document.body.textContent, /Updated proposal[\s\S]*Applying/);
+      assert.match(document.body.textContent, /Request to update proposal[\s\S]*Applying/);
 
       const confirmedSnap = makeSnapshot({
         subject_kind: "confirmed", dependency_changes: { kind: "unavailable", reason, can_retry: true },
@@ -44788,10 +44816,21 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       await renderDesignTab({ ...confirmedSnap, proposal_recovery: undefined }, {
         items: [update(stopped)], open: (id) => selectedUpdates.push(id),
       });
-      assert.match(document.body.textContent, /request for an updated proposal needs attention/);
+      assert.match(document.body.textContent, /request to update the proposal needs attention/);
       assert.equal(btn("Try again"), undefined);
       await React.act(async () => { btn("View in History").click(); });
       assert.deepEqual(selectedUpdates, ["upd-pr-1", "upd-pr-1"], "the agreed design opens the same stopped update");
+
+      const designTabConflicts = [];
+      await renderDesignTab({ ...confirmedSnap, proposal_recovery: undefined }, {
+        items: [update(conflictStatus)],
+        open: (id, opener, reviewConflict) => designTabConflicts.push({ id, opener, reviewConflict }),
+      });
+      assert.match(document.body.textContent, /Your request to update the proposal has 2 conflicting files\./);
+      const tabConflictBtn = btn("Review conflicting files");
+      assert.ok(tabConflictBtn, "Design tab offers direct Review conflicting files action");
+      await React.act(async () => { tabConflictBtn.click(); });
+      assert.deepEqual(designTabConflicts, [{ id: "upd-pr-1", opener: tabConflictBtn, reviewConflict: true }]);
 
       const workNavs = [];
       await React.act(async () => root.render(React.createElement(ProjectHome, {
@@ -44833,32 +44872,61 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
     const page = drawingReviewTestPage(extra, compiledCode);
     const { React, document, root, findButton, cleanup, createCompanionController, DesignUpdates, ROUTES } = page;
     const btn = (label) => findButton(label, document);
-    const tabByName = (name) => Array.from(document.querySelectorAll('[role="tab"]'))
-      .find((el) => el.textContent.trim() === name);
-    const openTab = (name) => {
-      const tab = tabByName(name);
-      assert.equal(tab !== undefined, true, `tab ${name} must exist`);
-      tab.dispatchEvent(new document.defaultView.MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
-      tab.click();
+    const viewPicker = () => document.querySelector(".overlap-view-bar .ui-select");
+    const currentViewLabel = () => viewPicker()?.textContent?.trim() ?? "";
+    const openViewMenu = async () => {
+      const picker = viewPicker();
+      assert.ok(picker, "version View selector must exist");
+      picker.focus();
+      React.act(() => picker.dispatchEvent(new document.defaultView.KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+      await React.act(() => nextTurn());
+      return Array.from(document.querySelectorAll('[role="option"]'));
+    };
+    const chooseView = async (label) => {
+      const options = await openViewMenu();
+      const target = options.find((el) => el.textContent.trim() === label);
+      assert.ok(target, `View option "${label}" must exist in [${options.map((el) => el.textContent.trim()).join(", ")}]`);
+      React.act(() => {
+        target.focus();
+        target.dispatchEvent(new document.defaultView.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      });
+      await React.act(() => nextTurn());
     };
     const resolved = [];
     let refreshes = 0;
-    const render = async (item, rev = rev1, open = true) => React.act(async () => {
+    let closedCount = 0;
+    const render = async (item, rev = rev1, options = {}) => React.act(async () => {
+      const {
+        open = true,
+        initialConflictView = true,
+        selected = item.update_id,
+        error = null,
+        focusRequest = null,
+        settledConflict = null,
+        refreshing = false,
+        returnFocusTo,
+        onClose = () => { closedCount += 1; },
+      } = options;
       root.render(React.createElement(DesignUpdates, {
-        changeID: "chg-deps", revision: rev, open, error: null,
+        changeID: "chg-deps", revision: rev, open, selected, initialConflictView, error,
         updates: { items: [item], pending_count: 0, attention_count: 1 },
+        focusRequest, settledConflict, refreshing, returnFocusTo,
         request: requestHandler,
         onRefresh: () => { refreshes += 1; },
-        onClose() {}, onNavigate() {}, onCancel() {},
+        onClose, onNavigate() {}, onCancel() {},
         onResolve: (id, revision, choice) => resolved.push({ id, rev: revision, choice }),
         onUndo() {}, onRestore() {},
       }));
     });
-    const renderClosed = async (item, rev = rev1) => render(item, rev, false);
-    return { React, document, btn, tabByName, openTab, cleanup, createCompanionController, ROUTES, resolved, refreshes: () => refreshes, render, renderClosed };
+    const renderClosed = async (item, rev = rev1) => render(item, rev, { open: false });
+    return {
+      React, document, btn, viewPicker, currentViewLabel, openViewMenu, chooseView,
+      cleanup, createCompanionController, ROUTES, resolved,
+      refreshes: () => refreshes, closedCount: () => closedCount, render, renderClosed,
+    };
   };
 
-  await t.test("overlap review lists all files, keeps server row labels across switches, and sends revision-bound proceed/stop", async () => {
+  await t.test("History keeps compact timeline count + link while side overlap review owns files, themed selector, and pinned actions", async () => {
     const fileRequests = [];
     const goMod = overlapDetail("go.mod", {
       base: { content: { type: "text", value: "module example.com/shop\n" } },
@@ -44877,24 +44945,65 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       assert.equal(h.ROUTES.get_design_update_conflict_text.decode({
         content: { content: { type: "text", value: "page-1\n" } }, total_bytes: 7, next_cursor: "cur-2",
       }), true);
-      await h.render(overlapRefreshUpdate([
+      const twoFileUpdate = overlapRefreshUpdate([
         { path: "design/stories/flows.go", starting_result: "replaced_file" },
         { path: "go.mod", starting_result: "file" },
-      ]));
-      const text = h.document.body.textContent;
-      assert.match(text, /2 files conflict with the project/);
-      assert.match(text, /design\/stories\/flows\.go/);
-      assert.match(text, /go\.mod/);
-      assert.match(text, /Replaces whole file/);
-      assert.doesNotMatch(text, /Use your edit|Keep Architect’s version/);
-      assert.equal(h.btn("Withdraw request") === undefined, true);
-      assert.equal(h.tabByName("Changes from current proposal")?.dataset.state, "active");
-      assert.equal(h.tabByName("Project commit bbbbbbb") !== undefined, true);
+      ]);
+      // 1. History timeline entry shows Request to update proposal, count, and ONE link — no duplicated file list.
+      const pageOpener = h.document.createElement("button");
+      pageOpener.textContent = "History";
+      h.document.body.appendChild(pageOpener);
+      await h.render(twoFileUpdate, rev1, { initialConflictView: false, selected: undefined, returnFocusTo: pageOpener });
+      assert.equal(h.document.querySelector(".dp")?.dataset.place, "rail", "History timeline opens in rail pane");
+      assert.match(h.document.body.textContent, /Request to update proposal/);
+      assert.match(h.document.body.textContent, /2 files conflict with the project\./);
+      assert.equal(h.document.querySelectorAll("[data-file-key]").length, 0, "History timeline must not duplicate file rows");
+      assert.equal(h.btn("Withdraw request"), undefined);
+      const historyReviewBtn = h.btn("Review conflicting files");
+      assert.ok(historyReviewBtn, "History row offers Review conflicting files");
+      await h.React.act(async () => { historyReviewBtn.click(); });
 
+      // 2. Side overlap review renders cleanly with selected-row state, single path, themed Select, and pinned footer.
+      assert.equal(h.document.querySelector(".dp")?.dataset.place, "side", "Overlap review opens in full-height side pane");
+      assert.equal(h.document.querySelector(".dp h2")?.textContent, "2 conflicting files");
+      assert.match(h.document.querySelector(".dp-sub")?.textContent ?? "", /Request to update proposal.*bbbbbbb/);
+      assert.equal(h.document.querySelector('.file-review-rows[data-selectable="true"]') !== null, true);
+      assert.equal(h.document.querySelector('[data-file-key="design/stories/flows.go"]')?.getAttribute("aria-current"), "true");
+      const text = h.document.body.textContent;
+      assert.doesNotMatch(text, /Open below|File:\s*design\/stories\/flows\.go|\(Not applied\)|Use your edit|Keep Architect’s version/);
+      assert.equal(h.document.querySelector(".overlap-evidence h4"), null, "diff hides duplicate visual heading");
+      assert.equal(h.currentViewLabel(), "Changes from current proposal");
+
+      // Escape while the Select listbox is open closes the menu without closing the DetailPane.
+      const options = await h.openViewMenu();
+      assert.deepEqual(options.map((el) => el.textContent.trim()), [
+        "Changes from current proposal", "Starting file", "Current proposal", "Project commit bbbbbbb", "Common base",
+      ]);
+      await h.React.act(async () => {
+        h.document.activeElement.dispatchEvent(new h.document.defaultView.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      });
+      assert.equal(h.closedCount(), 0, "Escape closes Select menu without closing overlap review pane");
+
+      // Expand/Collapse switches side <-> sheet; Back to History restores exact row button focus.
+      await h.React.act(async () => { h.document.querySelector('button[aria-label="Expand"]').click(); });
+      assert.equal(h.document.querySelector(".dp")?.dataset.place, "sheet");
+      await h.React.act(async () => { h.document.querySelector('button[aria-label="Collapse"]').click(); });
+      assert.equal(h.document.querySelector(".dp")?.dataset.place, "side", "Collapse restores docked side pane");
+      await h.React.act(async () => { h.document.querySelector('button[aria-label="Back to History"]').click(); });
+      assert.equal(h.document.querySelector(".dp")?.dataset.place, "rail", "Back to History returns to timeline");
+      assert.ok(h.document.activeElement === h.btn("Review conflicting files"),
+        `Back restores focus to exact History row button (got ${h.document.activeElement?.tagName}#${h.document.activeElement?.id} "${h.document.activeElement?.textContent?.trim().slice(0, 40)}")`);
+
+      // Re-open, switch file to go.mod, verify server row labels stay intact and Proceed/Stop live in pinned footer.
+      await h.React.act(async () => { h.btn("Review conflicting files").click(); });
       await h.React.act(async () => { h.document.querySelector('[data-file-key="go.mod"]').click(); });
       assert.equal(fileRequests.at(-1)?.path, "go.mod");
+      assert.equal(h.document.querySelector('[data-file-key="go.mod"]')?.getAttribute("aria-current"), "true");
+      assert.equal(h.document.querySelector('[data-file-key="design/stories/flows.go"]')?.getAttribute("aria-current"), null);
       assert.match(h.document.body.textContent, /exclude x v1\.0\.1/);
       assert.match(h.document.body.textContent, /Replaces whole file/, "server row label persists after switching files");
+      assert.ok(h.document.querySelector(".dp-foot")?.textContent.includes("Use these 2 starting files"));
+      assert.ok(h.document.querySelector(".dp-foot")?.textContent.includes("Stop refresh"));
 
       await h.React.act(async () => { h.btn("Use these 2 starting files").click(); });
       await h.React.act(async () => { h.btn("Stop refresh").click(); });
@@ -44902,12 +45011,16 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
         { id: "upd-overlap-1", rev: rev1, choice: "proceed" },
         { id: "upd-overlap-1", rev: rev1, choice: "stop" },
       ]);
+
+      // Closing returns focus to the real page opener.
+      await h.renderClosed(twoFileUpdate, rev1);
+      assert.ok(h.document.activeElement === pageOpener, "Closing overlap review restores focus to real page opener");
     } finally {
       await h.cleanup();
     }
   });
 
-  await t.test("overlap review distinguishes all six server starting_result descriptors and empty vs deleted tabs", async () => {
+  await t.test("overlap review distinguishes all six server starting_result descriptors and empty vs deleted views", async () => {
     const byPath = {
       "design/empty.go": overlapDetail("design/empty.go", {
         base: { content: { type: "absent", value: {} } },
@@ -44933,20 +45046,20 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       assert.match(text, /Deleted/);
       assert.match(text, /Restores deleted file/);
       assert.match(text, /Restores empty file/);
-      await h.React.act(async () => { h.openTab("Starting file"); });
+      await h.chooseView("Starting file");
       assert.match(h.document.body.textContent, /This file is empty\./);
 
       await h.React.act(async () => { h.document.querySelector('[data-file-key="design/removed.go"]').click(); });
       assert.match(h.document.body.textContent, /The starting copy deletes this file\./);
-      await h.React.act(async () => { h.openTab("Starting file"); });
+      await h.chooseView("Starting file");
       assert.match(h.document.body.textContent, /This file will be deleted from the starting copy\./);
     } finally {
       await h.cleanup();
     }
   });
 
-  await t.test("overlap review pages large valid files, holds Proceed on paged error, and aborts cleanly on tab switch or closing History", async () => {
-      const textRequests = [];
+  await t.test("overlap review pages large valid files, holds Proceed on paged error, and aborts cleanly on view switch or close", async () => {
+    const textRequests = [];
     const abortedSignals = [];
     let failFirstPage = true;
     let releaseStaleCurrent;
@@ -44979,13 +45092,8 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       const largeUpdate = overlapRefreshUpdate([{ path: "design/large.go", starting_result: "file" }], { update_id: "upd-large" });
       await h.render(largeUpdate);
       assert.match(h.document.body.textContent, /This diff is too large to display at once/);
-      // Keyboard ArrowRight switches from Changes from current proposal to Starting file.
-      const diffTab = h.tabByName("Changes from current proposal");
-      await h.React.act(async () => {
-        diffTab.focus();
-        diffTab.dispatchEvent(new h.document.defaultView.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
-      });
-      assert.equal(h.tabByName("Starting file")?.dataset.state, "active", "ArrowRight moves active tab to Starting file");
+      await h.chooseView("Starting file");
+      assert.equal(h.currentViewLabel(), "Starting file");
       assert.match(h.document.body.textContent, /Paged text temporarily unavailable\./);
       assert.equal(h.btn("Use this starting file").disabled, true, "Proceed is held when paged text fails");
       assert.equal(h.btn("Stop refresh").disabled, false, "Stop remains available when paged text fails");
@@ -44999,21 +45107,21 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       assert.equal(textRequests.at(-1)?.cursor, "cur-2");
       assert.match(h.document.body.textContent, /line-two/);
       assert.match(h.document.body.textContent, /End of file\./);
-      assert.equal(h.btn("Load more") === undefined, true);
+      assert.equal(h.btn("Load more"), undefined);
 
-      // Switching tabs aborts pending paged reads, and a late promise resolution cannot alter the active review.
-      await h.React.act(async () => { h.openTab("Current proposal"); });
-      assert.equal(h.btn("Use this starting file").disabled, true, "Proceed is held while new paged tab loads");
-      await h.React.act(async () => { h.openTab("Changes from current proposal"); });
-      assert.equal(abortedSignals.includes("current"), true, "leaving a loading paged tab aborts its request");
-      assert.equal(h.btn("Use this starting file").disabled, false, "returning to loaded diff tab re-enables Proceed");
+      // Switching views aborts pending paged reads, and a late promise resolution cannot alter the active review.
+      await h.chooseView("Current proposal");
+      assert.equal(h.btn("Use this starting file").disabled, true, "Proceed is held while new paged version loads");
+      await h.chooseView("Changes from current proposal");
+      assert.equal(abortedSignals.includes("current"), true, "leaving a loading paged view aborts its request");
+      assert.equal(h.btn("Use this starting file").disabled, false, "returning to loaded diff view re-enables Proceed");
       await h.React.act(async () => { releaseStaleCurrent(); await Promise.resolve(); });
       assert.doesNotMatch(h.document.body.textContent, /STALE_CURRENT_PAGE/, "late aborted page promise cannot alter active review");
 
-      // Closing History aborts any pending paged read cleanly.
-      await h.React.act(async () => { h.openTab("Current proposal"); });
-      await h.React.act(async () => { h.renderClosed(largeUpdate); });
-      assert.equal(abortedSignals.filter((v) => v === "current").length, 2, "closing History aborts pending paged read");
+      // Closing the review pane aborts any pending paged read cleanly.
+      await h.chooseView("Current proposal");
+      await h.renderClosed(largeUpdate);
+      assert.equal(abortedSignals.filter((v) => v === "current").length, 2, "closing review aborts pending paged read");
     } finally {
       await h.cleanup();
     }
@@ -45071,14 +45179,14 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       assert.match(h.document.body.textContent, /GOMOD_REV1/);
 
       // Same path on a new revision clears prior detail immediately, resets to Changes from current proposal, and holds Proceed until loaded.
-      await h.React.act(async () => { h.openTab("Starting file"); });
-      assert.equal(h.tabByName("Starting file")?.dataset.state, "active");
+      await h.chooseView("Starting file");
+      assert.equal(h.currentViewLabel(), "Starting file");
       await h.render(overlapRefreshUpdate([{ path: "go.mod", starting_result: "file" }], { update_id: "upd-race", revision: revNew }), revNew);
       assert.doesNotMatch(h.document.body.textContent, /GOMOD_REV1/);
       assert.equal(h.btn("Use this starting file").disabled, true);
       await h.React.act(async () => { releaseNewRev(); await Promise.resolve(); });
       assert.match(h.document.body.textContent, /FRESH_GOMOD_REVNEW/);
-      assert.equal(h.tabByName("Changes from current proposal")?.dataset.state, "active", "new revision starts on Changes from current proposal");
+      assert.equal(h.currentViewLabel(), "Changes from current proposal", "new revision starts on Changes from current proposal");
       assert.equal(h.btn("Use this starting file").disabled, false);
     } finally {
       await h.cleanup();
@@ -45098,12 +45206,16 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
         input: { kind: "undo", target_update_id: "upd-0" },
         status: { state: "needs_attention", attention: { kind: "conflict", request_revision: rev1, files: manyFiles } },
       });
-      assert.equal(h.document.querySelectorAll('.file-review-rows li').length, 16);
+      assert.equal(h.document.querySelectorAll(".file-review-rows li").length, 16);
       assert.equal(h.document.querySelector('.overlap-file-list[data-scrollable="true"][role="region"]') !== null, true,
         "16-file list renders inside a keyboard-scrollable region");
       assert.equal(h.btn("Continue undo (16 files)") !== undefined, true);
       assert.equal(h.btn("Stop undo") !== undefined, true);
-      assert.equal(h.tabByName("Before undone update") !== undefined, true);
+      const undoOptions = await h.openViewMenu();
+      assert.ok(undoOptions.some((el) => el.textContent.trim() === "Before undone update"));
+      await h.React.act(async () => {
+        h.document.activeElement.dispatchEvent(new h.document.defaultView.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      });
 
       await h.render({
         update_id: "upd-legacy-doc", source: "document", accepted_at: "2026-12-31T20:06:00Z",
@@ -45119,10 +45231,11 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
           },
         },
       });
+      assert.equal(h.document.querySelector(".dp h2")?.textContent, "Conflict review unavailable");
       assert.match(h.document.body.textContent, /docs\/design\/notes\.md/);
-      assert.equal(h.btn("Apply merged file") === undefined, true);
-      assert.equal(h.btn("Cancel update") === undefined, true);
-      assert.equal(h.btn("Stop edit") !== undefined, true);
+      assert.equal(h.btn("Apply merged file"), undefined);
+      assert.equal(h.btn("Cancel update"), undefined);
+      assert.ok(h.btn("Stop edit"));
       await h.React.act(async () => { h.btn("Read saved text").click(); });
       assert.match(h.document.body.textContent, /# Saved words/);
       await h.React.act(async () => { h.btn("Stop edit").click(); });
@@ -45132,7 +45245,7 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
     }
   });
 
-  await t.test("overlap review refreshes workspace on 409 from conflict-file reads and resolve_design_update", async () => {
+  await t.test("overlap review focuses exact History row on Proceed, Stop, and stale 409, never steals external focus, and blocks duplicate submit on failed refresh", async () => {
     const h = setupOverlapHarness(async () => ({
       ok: false, kind: "server", status: 409, message: "The proposal changed.", body: { name: "conflict", message: "The proposal changed." },
     }));
@@ -45141,26 +45254,85 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       assert.equal(h.refreshes(), 1);
       assert.equal(h.btn("Use this starting file").disabled, true);
 
-      let companionRefreshes = 0;
+      // 1. Stale 409 + successful refresh focuses #design-update-<id> in History and displays server's 409 message.
+      let refreshResult = true;
+      let serverReply = { ok: false, kind: "server", status: 409, message: "This overlap review is no longer open. Your choice wasn’t applied. Check the update in History." };
+      let currentStatus = { state: "needs_attention", attention: { kind: "conflict", request_revision: rev1, files: [{ path: "go.mod", starting_result: "file" }] } };
       const companion = h.createCompanionController({
         draftScope: "e".repeat(64),
-        request: async (op, payload) => {
-          assert.equal(op, "resolve_design_update");
-          assert.equal(payload.request_revision, rev1);
-          assert.equal(payload.resolution, "proceed");
-          return { ok: false, kind: "server", status: 409, message: "Already resolved in another tab." };
+        request: async () => serverReply,
+        refresh: async () => {
+          if (!refreshResult) return false;
+          currentStatus = { state: "pending" };
+          return true;
         },
-        refresh: async () => { companionRefreshes += 1; return true; },
         refreshDesign: async () => true,
         render() {}, canAct: () => true, readError: () => null,
         announceStatus() {}, address: () => ({ kind: "change", id: "chg-deps" }),
         navigateDesignNote() {},
         agents: { openChannel() {}, rememberAcceptedMessage() {} },
       });
+      const renderLive = async (overrideRequest) => h.render(
+        overlapRefreshUpdate([{ path: "go.mod", starting_result: "file" }], { update_id: "upd-live-1", status: currentStatus }),
+        rev1,
+        {
+          initialConflictView: companion.state.openDesignUpdates?.reviewConflict ?? false,
+          selected: companion.state.openDesignUpdates?.updateID,
+          error: companion.state.designUpdateError,
+          focusRequest: companion.state.designUpdateFocus,
+          settledConflict: companion.state.settledDesignConflict,
+          refreshing: companion.state.designUpdateRefreshing,
+        },
+      );
+      companion.showDesignUpdates("chg-deps", "upd-live-1", { reviewConflict: true });
+      await renderLive();
+      h.btn("Stop refresh").focus();
       await companion.changeDesignUpdate("resolve_design_update", {
-        change_id: "chg-deps", update_id: "upd-overlap-1", request_revision: rev1, resolution: "proceed",
+        change_id: "chg-deps", update_id: "upd-live-1", request_revision: rev1, resolution: "proceed",
       });
-      assert.equal(companionRefreshes, 1);
+      await renderLive();
+      assert.equal(h.document.querySelector(".dp")?.dataset.place, "rail", "409 refresh transitions back to History");
+      assert.match(h.document.querySelector('.dp [role="alert"]')?.textContent ?? "", /This overlap review is no longer open/);
+      assert.equal(h.document.activeElement?.id, "design-update-upd-live-1", "stale 409 focuses exact History row instead of BODY");
+
+      // 2. Successful Proceed + refresh never steals focus if user moved to an external active view.
+      currentStatus = { state: "needs_attention", attention: { kind: "conflict", request_revision: rev1, files: [{ path: "go.mod", starting_result: "file" }] } };
+      serverReply = { ok: true, result: {} };
+      companion.showDesignUpdates("chg-deps", "upd-live-1", { reviewConflict: true });
+      await renderLive();
+      const outsideInput = h.document.createElement("input");
+      h.document.body.appendChild(outsideInput);
+      h.btn("Stop refresh").focus();
+      const inFlight = companion.changeDesignUpdate("resolve_design_update", {
+        change_id: "chg-deps", update_id: "upd-live-1", request_revision: rev1, resolution: "stop",
+      });
+      outsideInput.focus();
+      await inFlight;
+      await renderLive();
+      assert.ok(h.document.activeElement === outsideInput, "successful refresh must not steal focus from another active view");
+
+      // 3. Failed refresh after saved 200 replaces submit buttons with safe Refresh History so user cannot resubmit.
+      currentStatus = { state: "needs_attention", attention: { kind: "conflict", request_revision: rev1, files: [{ path: "go.mod", starting_result: "file" }] } };
+      refreshResult = false;
+      companion.showDesignUpdates("chg-deps", "upd-live-1", { reviewConflict: true });
+      await renderLive();
+      h.btn("Stop refresh").focus();
+      await companion.changeDesignUpdate("resolve_design_update", {
+        change_id: "chg-deps", update_id: "upd-live-1", request_revision: rev1, resolution: "stop",
+      });
+      await renderLive();
+      assert.equal(h.btn("Use this starting file"), undefined, "failed refresh hides Proceed after saved choice");
+      assert.equal(h.btn("Stop refresh"), undefined, "failed refresh hides Stop after saved choice");
+      assert.ok(h.btn("Refresh History"), "failed refresh offers safe read-only Refresh History");
+      assert.match(h.document.body.textContent, /Your choice was saved/);
+
+      // Once Refresh History succeeds, pane transitions cleanly to History focused on the exact row.
+      refreshResult = true;
+      h.btn("Refresh History").focus();
+      await companion.refreshDesignUpdates();
+      await renderLive();
+      assert.equal(h.document.querySelector(".dp")?.dataset.place, "rail");
+      assert.equal(h.document.activeElement?.id, "design-update-upd-live-1");
     } finally {
       await h.cleanup();
     }

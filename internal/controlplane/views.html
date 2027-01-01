@@ -2827,6 +2827,36 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .file-review-version {
     min-inline-size: 0;
   }
+  .file-review-rows[data-selectable=true] {
+    gap: 2px;
+  }
+  .file-review-rows[data-selectable=true] .file-review-row {
+    border-block-end: 0;
+    border-radius: var(--r-sm);
+  }
+  .file-review-rows[data-selectable=true] .file-review-row > .ui-link-button {
+    min-block-size: 36px;
+    padding: 6px 10px 6px 12px;
+    border-radius: var(--r-sm);
+  }
+  .file-review-rows[data-selectable=true] .file-review-row[data-selected=true] {
+    background: var(--accent-soft);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+  .file-review-rows[data-selectable=true] .file-review-row[data-selected=true] .file-review-name {
+    color: var(--text);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .file-review-rows[data-selectable=true] .file-review-row > .ui-link-button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  @media (max-width: 600px) {
+    .file-review-rows[data-selectable=true] .file-review-row > .ui-link-button {
+      min-block-size: 44px;
+    }
+  }
 }
 
 @layer frame {
@@ -7759,6 +7789,14 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .dp-body :where(h3, p) {
     margin: 0;
   }
+  .dp-foot {
+    flex: none;
+    display: grid;
+    gap: 6px;
+    padding: 10px 20px 12px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
   .dp[data-reading-header] .dp-head {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -7993,6 +8031,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
     .dp .dp-body {
       padding: 4px 16px 24px;
+    }
+    .dp .dp-foot {
+      padding: 8px 16px 10px;
     }
   }
   .dp[data-reading-header] .dp-body {
@@ -8725,54 +8766,74 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .he-acts a {
     font-weight: 600;
   }
-  .request-comparison {
+  .he-attention {
+    margin: 10px 0 0;
+    color: var(--muted);
+    font-size: 13.5px;
+    line-height: 1.45;
+  }
+  .overlap-review {
     display: grid;
     gap: 8px;
     min-inline-size: 0;
-    margin-top: 12px;
-    padding: 11px 12px;
-    border-radius: var(--r-sm);
-    background: var(--surface-2);
-    font-size: 13px;
+    padding-block-start: 10px;
+    font-size: 13.5px;
   }
-  .request-comparison > * {
+  .overlap-review > * {
     min-inline-size: 0;
   }
-  .request-comparison p {
+  .overlap-review p {
     margin: 0;
     overflow-wrap: anywhere;
   }
-  .overlap-heading {
-    font-size: 14px;
+  .overlap-alert {
+    color: var(--danger);
+    font-weight: 500;
   }
-  .overlap-consequence {
+  .overlap-lead,
+  .overlap-note {
     color: var(--muted);
+    font-size: 13px;
+    line-height: 1.4;
   }
   .overlap-file-list {
     min-inline-size: 0;
   }
   .overlap-file-list[data-scrollable=true] {
-    max-block-size: min(260px, 34dvh);
+    max-block-size: min(148px, 22dvh);
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 0 8px;
+    padding: 4px;
     border: 1px solid var(--border);
     border-radius: var(--r-sm);
-    background: var(--surface);
+    background: var(--surface-2);
   }
-  .overlap-file-panel {
+  .overlap-evidence {
     display: grid;
     gap: 8px;
     min-inline-size: 0;
     padding-block-start: 8px;
     border-block-start: 1px solid var(--border);
   }
-  .overlap-file-head {
-    font-size: 13px;
+  .overlap-view-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-inline-size: 0;
   }
-  .overlap-file-head code {
+  .overlap-view-label {
+    flex: none;
+    color: var(--muted);
+    font: 600 12.5px/1 var(--font);
+  }
+  .overlap-view-bar .ui-select {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
+  .overlap-unavailable-path code {
     overflow-wrap: anywhere;
   }
+  .overlap-saved-doc,
   .overlap-paged,
   .overlap-error {
     display: grid;
@@ -8790,13 +8851,18 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px 14px;
-    margin-block-start: 2px;
+    gap: 8px 10px;
   }
   .request-actions .ui-button {
     min-block-size: 32px;
-    padding-inline: 10px;
+    padding-inline: 12px;
     font-size: 13px;
+  }
+  .overlap-foot-help {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 1.35;
   }
 }
 
@@ -117666,6 +117732,11 @@ return;
 }
 }
 
+function designUpdateConflictAttention(update) {
+if (update?.status.state !== "needs_attention") return;
+let { attention } = update.status;
+return attention.kind === "conflict" || attention.kind === "conflict_unavailable" ? attention : void 0;
+}
 function designNoteRequiresWords(operation) {
 return operation !== "proposal_refresh";
 }
@@ -118123,7 +118194,7 @@ isDiscoverPending ? "correction" : "request",
 ] })
 ] }),
 currentEntry === null ? /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("p", { className: "overview-status", children: "This draft is no longer available." }) : currentEntry.emptyProposalRefresh ? /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("p", { className: "row-request-pending-empty", children: [
-"Updated proposal request for commit",
+"Request to update proposal for commit",
 " ",
 currentEntry.refreshCommit === void 0 ? "the earlier source" : /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("code", { title: currentEntry.refreshCommit, children: shortCommit(currentEntry.refreshCommit) }),
 " ",
@@ -118282,7 +118353,7 @@ otherPendingAttempts.length === 0 ? null : (() => {
 let listHelpID = "".concat(fieldID, "-pending-help"), hasDurable = otherPendingAttempts.some((attempt) => attempt.durable), hasTabOnly = otherPendingAttempts.some((attempt) => !attempt.durable), many = otherPendingAttempts.length > 1, itemNoun = isCorrection ? "correction" : "request", pluralNoun = isCorrection ? "corrections" : "requests", removeNote = hasDurable && hasTabOnly ? "Deleting or discarding removes only local copies and won\u2019t cancel ".concat(pluralNoun, " already received.") : hasTabOnly ? "Discarding removes only this tab\u2019s copy and won\u2019t cancel a ".concat(itemNoun, " already received.") : "Deleting removes only this browser copy and won\u2019t cancel a ".concat(itemNoun, " already received."), visibleAttempts = otherPendingAttempts.slice(0, 2), overflowAttempts = otherPendingAttempts.slice(2), renderAttempt = (attempt, index2) => {
 let wordsID = "".concat(fieldID, "-pending-").concat(index2, "-words");
 return /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("div", { className: "row-request-pending-item", children: [
-attempt.words === "" ? /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("p", { id: wordsID, className: "row-request-pending-empty", children: "Updated proposal request \u2014 no added instructions." }) : /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("blockquote", { id: wordsID, className: "row-request-pending-quote", children: attempt.words }),
+attempt.words === "" ? /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("p", { id: wordsID, className: "row-request-pending-empty", children: "Request to update proposal \u2014 no added instructions." }) : /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("blockquote", { id: wordsID, className: "row-request-pending-quote", children: attempt.words }),
 /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("div", { className: "row-request-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(
 Button,
@@ -118791,6 +118862,7 @@ headingRef: hostHeading,
 bodyRef,
 sourcePositionKey,
 readingHeader,
+footer,
 children
 }) {
 let asideRef = (0, import_react29.useRef)(null), ownHeading = (0, import_react29.useRef)(null), headingRef = hostHeading ?? ownHeading, openerRef = (0, import_react29.useRef)(null), stageRef = (0, import_react29.useRef)(null), fallbackFocusRef = (0, import_react29.useRef)(fallbackFocusTo);
@@ -118812,6 +118884,9 @@ return slotRef.current = id, () => {
 slotRef.current = null, remainingHeading.current = closeDetailSlot(id);
 };
 }, []), (0, import_react29.useLayoutEffect)(() => {
+let opener = returnFocusTo instanceof HTMLElement ? returnFocusTo : returnFocusTo?.current;
+opener != null && (openerRef.current = opener, stageRef.current = opener.closest("main") ?? null);
+}, [returnFocusTo]), (0, import_react29.useLayoutEffect)(() => {
 slotRef.current !== null && updateDetailSlot(slotRef.current, title, sharesRightSlot);
 }, [title, sharesRightSlot]), (0, import_react29.useEffect)(() => {
 let pane = asideRef.current, workspace = document.getElementById("highbay-workspace-view");
@@ -118949,7 +119024,8 @@ sub,
 readingHeader?.action
 ] })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime49.jsx)("div", { className: "dp-body", ref: bodyRef, children })
+/* @__PURE__ */ (0, import_jsx_runtime49.jsx)("div", { className: "dp-body", ref: bodyRef, children }),
+footer === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("footer", { className: "dp-foot", children: footer })
 ]
 }
 );
@@ -119153,19 +119229,19 @@ case "omitted":
 return /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("p", { children: fileTextOmission[version2.content.value] });
 }
 }
-function FileComparison({ label, patch }) {
-return patch.content.type === "unchanged" ? null : /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)("section", { children: [
-/* @__PURE__ */ (0, import_jsx_runtime52.jsx)("h4", { children: label }),
+function FileComparison({ label, patch, hideHeading = !1 }) {
+return patch.content.type === "unchanged" ? null : /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)("section", { "aria-label": hideHeading ? label : void 0, children: [
+hideHeading ? null : /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("h4", { children: label }),
 patch.content.type === "patch" ? /* @__PURE__ */ (0, import_jsx_runtime52.jsx)(SourceCode, { label, ...patchLines(patch.content.value) }) : /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("p", { children: patch.content.type === "metadata_only" ? "The file\u2019s metadata changed. Its text is unchanged." : fileTextOmission[patch.content.value] })
 ] });
 }
 
 var import_react31 = __toESM(require_react(), 1);
 var import_jsx_runtime53 = __toESM(require_jsx_runtime(), 1);
-function FileReviewRows({ label, files, disabled = !1, availability, onOpen }) {
-let listID = (0, import_react31.useId)();
-return /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("ul", { className: "file-review-rows", "aria-label": label, children: files.map((file2, index2) => {
-let parent = parentPath(file2.name), sameAsPrevious = parent !== "" && parentPath(files[index2 - 1]?.name) === parent, sameAsNext = parent !== "" && parentPath(files[index2 + 1]?.name) === parent, basename = file2.name.slice(parent.length), grouped = sameAsPrevious || sameAsNext, withDetails = file2.status !== void 0 || file2.detail !== void 0, detailsID = withDetails ? "".concat(listID, "-file-").concat(index2) : void 0, details2 = /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(import_jsx_runtime53.Fragment, { children: [
+function FileReviewRows({ label, files, selectedKey, disabled = !1, availability, onOpen }) {
+let listID = (0, import_react31.useId)(), selectable = selectedKey !== void 0;
+return /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("ul", { className: "file-review-rows", "data-selectable": selectable || void 0, "aria-label": label, children: files.map((file2, index2) => {
+let parent = parentPath(file2.name), sameAsPrevious = parent !== "" && parentPath(files[index2 - 1]?.name) === parent, sameAsNext = parent !== "" && parentPath(files[index2 + 1]?.name) === parent, basename = file2.name.slice(parent.length), grouped = sameAsPrevious || sameAsNext, selected = selectable && file2.key === selectedKey, withDetails = file2.status !== void 0 || file2.detail !== void 0, detailsID = withDetails ? "".concat(listID, "-file-").concat(index2) : void 0, details2 = /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(import_jsx_runtime53.Fragment, { children: [
 file2.status === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("span", { className: "file-review-kind", children: file2.status }),
 file2.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("span", { className: "file-review-kind", "data-file-detail": !0, children: file2.detail })
 ] });
@@ -119173,6 +119249,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(
 "li",
 {
 className: "file-review-row",
+"data-selected": selected || void 0,
 "data-grouped-file": grouped ? sameAsPrevious ? "sibling" : "head" : void 0,
 children: [
 !sameAsPrevious && sameAsNext ? /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("code", { className: "file-review-parent file-review-folder", "aria-hidden": "true", children: parent }) : null,
@@ -119188,6 +119265,7 @@ LinkButton,
 variant: "text",
 "data-file-key": file2.key,
 "aria-label": "Open ".concat(file2.name),
+"aria-current": selected ? "true" : void 0,
 "aria-describedby": detailsID,
 disabled,
 availability,
@@ -119259,19 +119337,11 @@ unit,
 ] })
 ] });
 }
-function FileReviewTabs({ tabs, selection }) {
-return /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(
-dist_exports9.Root,
-{
-defaultValue: selection === void 0 ? tabs[0].id : void 0,
-value: selection?.value,
-onValueChange: selection?.onChange,
-children: [
+function FileReviewTabs({ tabs }) {
+return /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(dist_exports9.Root, { defaultValue: tabs[0].id, children: [
 /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(dist_exports9.List, { "aria-label": "File versions", className: "file-review-version-tabs", children: tabs.map(({ id, label }) => /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(dist_exports9.Trigger, { value: id, className: "ui-button", "data-variant": "secondary", children: label }, id)) }),
 tabs.map(({ id, content }) => /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(dist_exports9.Content, { value: id, className: "file-review-version", children: content }, id))
-]
-}
-);
+] });
 }
 function FileReviewVersions({ detail, name, diffLabel = "Proposed change" }) {
 return /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(FileReviewTabs, { tabs: [
@@ -130712,8 +130782,19 @@ name: read.file
 ] });
 }
 function pendingDesignUpdateBlocker(update, onOpenHistory) {
+let conflict = designUpdateConflictAttention(update);
+if (conflict !== void 0) {
+let isRefresh = update?.input.kind === "project_refresh", subject = isRefresh ? "Your request to update the proposal" : "Your pending design update";
+return {
+message: conflict.kind === "conflict" ? "".concat(subject, " has ").concat(conflict.files.length === 1 ? "1 conflicting file" : "".concat(conflict.files.length, " conflicting files"), ".") : "".concat(subject, " has a conflict that needs attention."),
+actionLabel: "Review conflicting files",
+hideUnavailableDependencies: isRefresh,
+onOpenHistory
+};
+}
 return update?.input.kind === "project_refresh" ? {
-message: update.status.state === "needs_attention" ? "Your request for an updated proposal needs attention. Open History to see what to do." : "The Architect is preparing an updated proposal before you can agree.",
+message: update.status.state === "needs_attention" ? "Your request to update the proposal needs attention. Open History to see what to do." : "The Architect is preparing an updated proposal before you can agree.",
+actionLabel: "View in History",
 hideUnavailableDependencies: !0,
 onOpenHistory
 } : update?.input.kind === "change_request" ? { message: "The Architect needs to update the design before you can agree. You can also withdraw this request in History." } : { message: "Available when the Architect finishes your design update." };
@@ -131180,7 +131261,7 @@ children: "Resume"
 ),
 /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(WorkspaceLink, { variant: "accent", address: effectiveBlocker.programRequest.address, onNavigate, children: effectiveBlocker.programRequest.title })
 ] }),
-effectiveBlocker.onOpenHistory === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(LinkButton, { variant: "text", onClick: effectiveBlocker.onOpenHistory, children: "View in History" })
+effectiveBlocker.onOpenHistory === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(LinkButton, { variant: "text", onClick: effectiveBlocker.onOpenHistory, children: effectiveBlocker.actionLabel ?? "View in History" })
 ] })
 ] }),
 recoveryShownAbove || earlierRecovery !== void 0 || proposalRecovery === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(
@@ -137132,6 +137213,56 @@ return null;
 }
 }
 
+function createDesignUpdatesActions(state, host) {
+let focusSeq = 0;
+function activeFocusInPane() {
+if (typeof document > "u") return !1;
+let pane = document.querySelector("[data-detail-pane]"), active = document.activeElement;
+return pane !== null && active !== null && pane.contains(active);
+}
+function clearConflictView(changeID) {
+state.openDesignUpdates?.changeID === changeID && state.openDesignUpdates.reviewConflict && (state.openDesignUpdates = { ...state.openDesignUpdates, reviewConflict: !1 });
+}
+function showDesignUpdates(changeID, updateID, options) {
+state.openDesignUpdates = {
+changeID,
+updateID,
+reviewConflict: options?.reviewConflict,
+returnTo: options?.returnTo,
+opener: options?.opener
+}, state.designUpdateError = null, host.render();
+}
+function toggleDesignUpdates(changeID, opener) {
+state.openDesignUpdates = state.openDesignUpdates?.changeID === changeID ? null : { changeID, opener }, state.designUpdateError = null, host.render();
+}
+async function refreshDesignUpdates() {
+if (state.designUpdateRefreshing) return !1;
+let startedInPane = activeFocusInPane(), settled = state.settledDesignConflict;
+state.designUpdateRefreshing = !0, host.render();
+let refreshed = await host.refresh();
+return state.designUpdateRefreshing = !1, refreshed && (state.settledDesignConflict = null, settled !== null && (clearConflictView(settled.changeID), state.designUpdateError = settled.outcome === "stale" ? settled.serverMessage ?? null : null, startedInPane && (state.designUpdateFocus = { changeID: settled.changeID, updateID: settled.updateID, seq: ++focusSeq }))), host.render(), refreshed;
+}
+async function changeDesignUpdate(operation, payload, retryKey) {
+if (state.designUpdatePending || !host.canAct()) return;
+let updateID = "update_id" in payload ? payload.update_id : void 0, conflictRevision = operation === "resolve_design_update" && "request_revision" in payload ? payload.request_revision : void 0, startedInPane = activeFocusInPane();
+state.designUpdatePending = !0, state.designUpdateError = null, host.render();
+let outcome = await host.request(operation, payload);
+state.designUpdatePending = !1, outcome.ok ? (retryKey !== void 0 && saveStoredValue(retryKey, null), await host.refresh() ? (state.settledDesignConflict = null, clearConflictView(payload.change_id), startedInPane && updateID !== void 0 && (state.designUpdateFocus = { changeID: payload.change_id, updateID, seq: ++focusSeq })) : (conflictRevision !== void 0 && updateID !== void 0 && (state.settledDesignConflict = {
+changeID: payload.change_id,
+updateID,
+revision: conflictRevision,
+outcome: "saved"
+}), state.designUpdateError = "Your choice was saved, but Highbay couldn\u2019t refresh History. Refresh to see the updated status.")) : (operation === "cancel_design_update" || operation === "resolve_design_update") && outcome.status === 409 ? await host.refresh() ? (state.settledDesignConflict = null, clearConflictView(payload.change_id), state.designUpdateError = outcome.message, startedInPane && updateID !== void 0 && (state.designUpdateFocus = { changeID: payload.change_id, updateID, seq: ++focusSeq })) : (conflictRevision !== void 0 && updateID !== void 0 && (state.settledDesignConflict = {
+changeID: payload.change_id,
+updateID,
+revision: conflictRevision,
+outcome: "stale",
+serverMessage: outcome.message
+}), state.designUpdateError = "".concat(outcome.message, " Highbay couldn\u2019t refresh History yet.")) : state.designUpdateError = outcome.message, host.render();
+}
+return { showDesignUpdates, toggleDesignUpdates, changeDesignUpdate, refreshDesignUpdates };
+}
+
 function modelDraftMatchesPayload(draft, payload) {
 return draft === null ? !1 : draft.kind === "gateway" ? "gateway_addr" in payload && payload.gateway_addr !== void 0 && draft.address.trim() === payload.gateway_addr : !("gateway_addr" in payload && payload.gateway_addr !== void 0) && "provider" in payload && draft.provider === payload.provider && "model_name" in payload && draft.model.trim() === (payload.model_name ?? "");
 }
@@ -137156,7 +137287,10 @@ sendingAttemptID: null,
 proposalRefreshNotice: null,
 openDesignUpdates: null,
 designUpdatePending: !1,
+designUpdateRefreshing: !1,
 designUpdateError: null,
+designUpdateFocus: null,
+settledDesignConflict: null,
 editablePath: null,
 layoutSave: null,
 // layoutRefusals explains the saves that failed, the newest first.
@@ -137188,7 +137322,7 @@ function clearLayoutSession() {
 state.layoutSave = null, state.layoutRefusals = state.layoutRefusals.filter(({ conflict }) => conflict), state.layoutCommits = [];
 }
 function resetSession(returnToUpdate) {
-state.editablePath = null, state.proposalRefreshNotice = null, clearLayoutSession(), state.trialCommit = void 0, state.trialLive = void 0, state.trialModel = void 0, state.trialReadError = void 0, state.trialActionError = void 0, state.trialNotice = void 0, state.trialDraftCommit = void 0, state.trialDraft = { serviceKey: "", words: "", modelDraft: null }, returnToUpdate !== void 0 && (state.openDesignUpdates = returnToUpdate);
+state.editablePath = null, state.proposalRefreshNotice = null, state.settledDesignConflict = null, state.designUpdateFocus = null, clearLayoutSession(), state.trialCommit = void 0, state.trialLive = void 0, state.trialModel = void 0, state.trialReadError = void 0, state.trialActionError = void 0, state.trialNotice = void 0, state.trialDraftCommit = void 0, state.trialDraft = { serviceKey: "", words: "", modelDraft: null }, returnToUpdate !== void 0 && (state.openDesignUpdates = returnToUpdate);
 }
 function trialDraftFor(candidateCommit) {
 return state.trialDraftCommit !== candidateCommit ? { serviceKey: "", words: "", modelDraft: null } : state.trialDraft;
@@ -137560,18 +137694,12 @@ return;
 let unstored = !isPendingDesignNoteAttemptStored(host.draftScope, sendingNote.key, attempt.id), errorHint = unconfirmed && unstored ? "Keep this tab open to retry without creating a duplicate, or check ".concat(whereToCheck, " before sending from another tab.") : void 0;
 state.designNote = { ...current, pendingAttempts: remaining, error: result.message, errorHint };
 }
-function showDesignUpdates(changeID, updateID, options) {
-state.openDesignUpdates = { changeID, updateID, returnTo: options?.returnTo, opener: options?.opener }, state.designUpdateError = null, host.render();
-}
-function toggleDesignUpdates(changeID) {
-state.openDesignUpdates = state.openDesignUpdates?.changeID === changeID ? null : { changeID }, state.designUpdateError = null, host.render();
-}
-async function changeDesignUpdate(operation, payload, retryKey) {
-if (state.designUpdatePending || !host.canAct()) return;
-state.designUpdatePending = !0, state.designUpdateError = null, host.render();
-let outcome = await host.request(operation, payload);
-state.designUpdatePending = !1, outcome.ok ? (retryKey !== void 0 && saveStoredValue(retryKey, null), await host.refresh()) : ((operation === "cancel_design_update" || operation === "resolve_design_update") && outcome.status === 409 && await host.refresh(), state.designUpdateError = outcome.message), host.render();
-}
+let {
+showDesignUpdates,
+toggleDesignUpdates,
+changeDesignUpdate,
+refreshDesignUpdates
+} = createDesignUpdatesActions(state, host);
 function requestDesignAction(changeID, revision, action, target) {
 let retryKey = draftKey(host.draftScope, "design-action:") + JSON.stringify([changeID, revision, action, target]), idempotencyKey = storedValue(retryKey) ?? crypto.randomUUID();
 saveStoredValue(retryKey, idempotencyKey), action === "undo" ? changeDesignUpdate("undo_design_update", { change_id: changeID, update_id: target, idempotency_key: idempotencyKey }, retryKey) : changeDesignUpdate("restore_design_revision", {
@@ -137695,6 +137823,7 @@ sendDesignNote,
 showDesignUpdates,
 toggleDesignUpdates,
 changeDesignUpdate,
+refreshDesignUpdates,
 requestDesignAction,
 copyEditablePath,
 diagramLayoutStorageChanged,
@@ -143017,14 +143146,14 @@ replaced_file: "Replaces whole file",
 restored_file: "Restores deleted file",
 restored_empty_file: "Restores empty file",
 deleted: "Deleted"
-}, VERSION_TABS = /* @__PURE__ */ new Set([
+}, VERSION_KEYS = /* @__PURE__ */ new Set([
 "starting_result",
 "current",
 "incoming",
 "base"
 ]);
 function isOverlapVersionKey(value) {
-return VERSION_TABS.has(value);
+return VERSION_KEYS.has(value);
 }
 function startingResultNote(effect, copy) {
 switch (effect) {
@@ -143048,10 +143177,14 @@ switch (input2.kind) {
 case "project_refresh": {
 let commit = shortCommit(input2.source.project_commit);
 return {
-heading: "".concat(fileCount, " ").concat(plural2, " with the project"),
-lead: "The Architect will start with the project\u2019s version of conflicting lines. You\u2019ll review the new proposal before agreeing.",
-needBoth: "Need both changes? Use Request a change on the new proposal, or stop here and coordinate in Project channel.",
-incomingTab: "Project commit ".concat(commit),
+countLine: "".concat(fileCount, " ").concat(plural2, " with the project."),
+paneSub: /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)(import_jsx_runtime101.Fragment, { children: [
+"Request to update proposal \xB7 Project commit ",
+/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("code", { title: input2.source.project_commit, children: commit })
+] }),
+lead: "The Architect starts with the project\u2019s version on conflicting lines. You\u2019ll review the new proposal before agreeing.",
+footerHelp: "Stop keeps the current proposal. Need both changes? Use Request a change on the new proposal, or coordinate in Project channel.",
+incomingLabel: "Project commit ".concat(commit),
 incomingAbsent: "This file isn\u2019t in project commit ".concat(commit, "."),
 replacedNote: "Both sides added this file; the starting copy replaces it with the project\u2019s file.",
 proceedLabel: fileCount === 1 ? "Use this starting file" : "Use these ".concat(fileCount, " starting files"),
@@ -143060,10 +143193,11 @@ stopLabel: "Stop refresh"
 }
 case "document_edit":
 return {
-heading: "".concat(fileCount, " ").concat(plural2, " with the current proposal"),
-lead: "The Architect will start with your saved edit on conflicting lines. You\u2019ll review the new proposal before agreeing.",
-needBoth: "Need both changes? Use Request a change on the new proposal to combine wording from both.",
-incomingTab: "Your saved edit",
+countLine: "".concat(fileCount, " ").concat(plural2, " with the current proposal."),
+paneSub: "Saved design edit",
+lead: "The Architect starts with your saved edit on conflicting lines. You\u2019ll review the new proposal before agreeing.",
+footerHelp: "Stop keeps the current proposal. Need both changes? Use Request a change on the new proposal.",
+incomingLabel: "Your saved edit",
 incomingAbsent: "Your saved edit removes this file.",
 replacedNote: "Both sides added this file; the starting copy replaces it with your saved edit.",
 proceedLabel: "Apply merged file",
@@ -143071,16 +143205,20 @@ stopLabel: "Stop edit"
 };
 default:
 return {
-heading: "".concat(fileCount, " ").concat(plural2, " with the current proposal"),
-lead: "The Architect will start with the version before the undone update on conflicting lines. You\u2019ll review the new proposal before agreeing.",
-needBoth: "Need both changes? Use Request a change on the new proposal to combine changes from both.",
-incomingTab: "Before undone update",
+countLine: "".concat(fileCount, " ").concat(plural2, " with the current proposal."),
+paneSub: "Undo an update",
+lead: "The Architect starts with the version before the undone update on conflicting lines. You\u2019ll review the new proposal before agreeing.",
+footerHelp: "Stop keeps the current proposal. Need both changes? Use Request a change on the new proposal.",
+incomingLabel: "Before undone update",
 incomingAbsent: "This file wasn\u2019t present before the undone update.",
 replacedNote: "Both sides added this file; the starting copy replaces it with the version before the undone update.",
 proceedLabel: fileCount === 1 ? "Continue undo" : "Continue undo (".concat(fileCount, " files)"),
 stopLabel: "Stop undo"
 };
 }
+}
+function conflictTimelineSummary(input2, attention) {
+return attention.kind === "conflict_unavailable" ? attention.reason : overlapCopy(input2, attention.files.length).countLine;
 }
 function detailVersion(detail, version2) {
 switch (version2) {
@@ -143094,19 +143232,22 @@ case "base":
 return detail.base;
 }
 }
-function DesignUpdateConflict({
+function useDesignUpdateConflict({
 changeID,
 update,
-attention,
+error: error62,
+settled,
 request,
 availability,
 actionBusy,
+refreshing = !1,
 onResolve,
-onRefresh
+onRefresh,
+onOpenHistory
 }) {
-let { update_id: updateID, input: input2 } = update, { request_revision: revision, files } = attention, copy = overlapCopy(input2, files.length), [selectedPath, setSelectedPath] = (0, import_react75.useState)(() => files[0]?.path ?? ""), [tabSelection, setTabSelection] = (0, import_react75.useState)({ fileKey: "", tab: "diff" }), [detailAttempt, setDetailAttempt] = (0, import_react75.useState)(0), [pageAttempt, setPageAttempt] = (0, import_react75.useState)(0), [detailState, setDetailState] = (0, import_react75.useState)({ kind: "idle" }), [pagedState, setPagedState] = (0, import_react75.useState)(null), pageAbortRef = (0, import_react75.useRef)(null), activePath = files.some((file2) => file2.path === selectedPath) ? selectedPath : files[0]?.path ?? "", activeFileKey = "".concat(updateID, ":").concat(revision, ":").concat(activePath), activeTab = tabSelection.fileKey === activeFileKey ? tabSelection.tab : "diff";
+let versionSelectID = (0, import_react75.useId)(), attention = designUpdateConflictAttention(update), updateID = update?.update_id ?? "", revision = attention?.request_revision ?? "", files = attention?.kind === "conflict" ? attention.files : [], [selectedPath, setSelectedPath] = (0, import_react75.useState)(""), [viewSelection, setViewSelection] = (0, import_react75.useState)({ fileKey: "", view: "diff" }), [detailAttempt, setDetailAttempt] = (0, import_react75.useState)(0), [pageAttempt, setPageAttempt] = (0, import_react75.useState)(0), [detailState, setDetailState] = (0, import_react75.useState)({ kind: "idle" }), [pagedState, setPagedState] = (0, import_react75.useState)(null), [showSavedDoc, setShowSavedDoc] = (0, import_react75.useState)(!1), pageAbortRef = (0, import_react75.useRef)(null), activePath = attention?.kind === "conflict" ? files.some((file2) => file2.path === selectedPath) ? selectedPath : files[0]?.path ?? "" : "", activeFileKey = activePath === "" ? "" : "".concat(updateID, ":").concat(revision, ":").concat(activePath), activeView = viewSelection.fileKey === activeFileKey ? viewSelection.view : "diff";
 (0, import_react75.useEffect)(() => {
-if (request === void 0 || activePath === "") {
+if (request === void 0 || attention?.kind !== "conflict" || activePath === "") {
 setDetailState({ kind: "idle" });
 return;
 }
@@ -143127,10 +143268,10 @@ stale && onRefresh?.();
 let recovery = stale ? "reopen" : result.kind === "network" || result.status === 0 || result.status >= 500 ? "retry" : "none";
 setDetailState({ kind: "failed", updateID, revision, path: activePath, message: result.message, recovery });
 }), () => controller.abort();
-}, [request, changeID, updateID, revision, activePath, detailAttempt, onRefresh]);
-let activeFile = files.find((file2) => file2.path === activePath), matchesCurrent = detailState.kind !== "idle" && detailState.updateID === updateID && detailState.revision === revision && detailState.path === activePath, activeDetail = matchesCurrent && detailState.kind === "ready" ? detailState.detail : void 0, loadingCurrent = request !== void 0 && activePath !== "" && (!matchesCurrent || detailState.kind === "loading"), failedCurrent = matchesCurrent && detailState.kind === "failed" ? detailState : void 0, activeVersionKey = isOverlapVersionKey(activeTab) ? activeTab : null, activeVersionInitial = activeDetail !== void 0 && activeVersionKey !== null ? detailVersion(activeDetail, activeVersionKey) : void 0, needsPagedText = activeVersionInitial !== void 0 && activeVersionInitial.content.type === "omitted" && activeVersionInitial.content.value === "too_large", activePagedKey = activeVersionKey === null ? "" : "".concat(activeFileKey, ":").concat(activeVersionKey);
-(0, import_react75.useEffect)(() => {
-if (pageAbortRef.current?.abort(), pageAbortRef.current = null, !needsPagedText || request === void 0 || activeVersionKey === null) return;
+}, [request, changeID, updateID, revision, attention?.kind, activePath, detailAttempt, onRefresh]);
+let activeFile = files.find((file2) => file2.path === activePath), matchesCurrent = detailState.kind !== "idle" && detailState.updateID === updateID && detailState.revision === revision && detailState.path === activePath, activeDetail = matchesCurrent && detailState.kind === "ready" ? detailState.detail : void 0, loadingCurrent = attention?.kind === "conflict" && request !== void 0 && activePath !== "" && (!matchesCurrent || detailState.kind === "loading"), failedCurrent = matchesCurrent && detailState.kind === "failed" ? detailState : void 0, activeVersionKey = isOverlapVersionKey(activeView) ? activeView : null, activeVersionInitial = activeDetail !== void 0 && activeVersionKey !== null ? detailVersion(activeDetail, activeVersionKey) : void 0, needsPagedText = activeVersionInitial !== void 0 && activeVersionInitial.content.type === "omitted" && activeVersionInitial.content.value === "too_large", activePagedKey = activeVersionKey === null || activeFileKey === "" ? "" : "".concat(activeFileKey, ":").concat(activeVersionKey);
+if ((0, import_react75.useEffect)(() => {
+if (pageAbortRef.current?.abort(), pageAbortRef.current = null, !needsPagedText || request === void 0 || activeVersionKey === null || attention?.kind !== "conflict") return;
 let controller = new AbortController();
 return pageAbortRef.current = controller, setPagedState({
 key: activePagedKey,
@@ -143189,7 +143330,39 @@ recovery: "none"
 }), () => {
 controller.abort(), pageAbortRef.current === controller && (pageAbortRef.current = null);
 };
-}, [needsPagedText, request, changeID, updateID, revision, activePath, activeVersionKey, activePagedKey, pageAttempt, onRefresh]);
+}, [needsPagedText, request, changeID, updateID, revision, attention?.kind, activePath, activeVersionKey, activePagedKey, pageAttempt, onRefresh]), update === void 0 || attention === void 0) return null;
+let copy = overlapCopy(update.input, attention.kind === "conflict" ? files.length : 1), headerAction = onOpenHistory === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(LinkButton, { variant: "text", onClick: onOpenHistory, children: "History" }), settledMatch = settled !== void 0 && settled.updateID === updateID && settled.revision === revision ? settled : void 0;
+if (attention.kind === "conflict_unavailable") {
+let unavailableBody = /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("section", { className: "overlap-review", "aria-label": "Overlap review unavailable", children: [
+error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { className: "overlap-alert", role: "alert", children: error62 }),
+attention.path === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { className: "overlap-unavailable-path", children: /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("code", { children: attention.path }) }),
+/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { children: attention.reason }),
+update.input.kind !== "document_edit" ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("div", { className: "overlap-saved-doc", children: [
+/* @__PURE__ */ (0, import_jsx_runtime101.jsx)(LinkButton, { variant: "text", "aria-expanded": showSavedDoc, onClick: () => setShowSavedDoc(!showSavedDoc), children: showSavedDoc ? "Hide saved text" : "Read saved text" }),
+showSavedDoc ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("div", { className: "words", children: /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("pre", { tabIndex: 0, children: /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("code", { children: update.input.markdown }) }) }) : null
+] })
+] }), unavailableFooter = settledMatch !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(SettledRefreshFooter, { settled: settledMatch, availability, refreshing, onRefresh }) : /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)(import_jsx_runtime101.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("div", { className: "request-actions", children: /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(
+WorkspaceWriteButton,
+{
+variant: "secondary",
+availability,
+disabled: actionBusy,
+onClick: () => onResolve(updateID, revision, "stop"),
+children: copy.stopLabel
+}
+) }),
+/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { className: "overlap-foot-help", children: "Stop keeps the current proposal." })
+] });
+return {
+title: "Conflict review unavailable",
+sub: copy.paneSub,
+headerAction,
+sourcePositionKey: "".concat(updateID, ":").concat(revision, ":unavailable"),
+body: unavailableBody,
+footer: unavailableFooter
+};
+}
 let currentPaged = pagedState !== null && pagedState.key === activePagedKey ? pagedState : null, pagedLoadingInitial = needsPagedText && request !== void 0 && (currentPaged === null || currentPaged.loading && currentPaged.contentType === "pending"), pagedFailed = needsPagedText && currentPaged !== null && currentPaged.error !== null;
 async function loadNextPage() {
 if (request === void 0 || activeVersionKey === null || currentPaged === null || currentPaged.loading || currentPaged.nextCursor === void 0) return;
@@ -143234,12 +143407,17 @@ error: null,
 recovery: "none"
 });
 }
-let proceedHeldReason = loadingCurrent || pagedLoadingInitial ? "Wait for the selected file comparison to finish loading before proceeding, or stop to keep the current proposal." : failedCurrent !== void 0 || pagedFailed ? "Retry or inspect an available file comparison before proceeding, or stop to keep the current proposal." : null, entries = files.map((file2) => ({
+let proceedHeldReason = loadingCurrent || pagedLoadingInitial ? "Wait for the selected file comparison to finish loading, or stop to keep the current proposal." : failedCurrent !== void 0 || pagedFailed ? "Retry or inspect an available comparison before proceeding, or stop to keep the current proposal." : null, entries = files.map((file2) => ({
 key: file2.path,
 name: file2.path,
-status: STARTING_RESULT_LABEL[file2.starting_result],
-detail: file2.path === activePath ? "Open below" : void 0
-})), effectNote = activeFile === void 0 ? null : startingResultNote(activeFile.starting_result, copy), scrollableList = files.length > 6;
+status: STARTING_RESULT_LABEL[file2.starting_result]
+})), effectNote = activeFile === void 0 ? null : startingResultNote(activeFile.starting_result, copy), scrollableList = files.length > 4, viewOptions = [
+{ value: "diff", label: "Changes from current proposal" },
+{ value: "starting_result", label: "Starting file" },
+{ value: "current", label: "Current proposal" },
+{ value: "incoming", label: copy.incomingLabel },
+{ value: "base", label: "Common base" }
+];
 function renderVersionContent(versionKey2, name, initial, absent) {
 if (initial.content.type !== "omitted" || initial.content.value !== "too_large")
 return /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(FileVersion, { name, version: initial, absent });
@@ -143261,53 +143439,97 @@ state === null || state.contentType !== "text" ? null : /* @__PURE__ */ (0, impo
 ] }) })
 ] });
 }
-return /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("section", { className: "request-comparison", "aria-label": "Overlapping files review", children: [
-/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { className: "overlap-heading", children: /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("strong", { children: copy.heading }) }),
-/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { children: copy.lead }),
+function renderEvidence(detail) {
+switch (activeView) {
+case "diff":
+return detail.patch.content.type === "omitted" && detail.patch.content.value === "too_large" ? /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("p", { children: [
+"This diff is too large to display at once. Choose ",
+/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("strong", { children: "Starting file" }),
+",",
+" ",
+/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("strong", { children: "Current proposal" }),
+", or ",
+/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("strong", { children: copy.incomingLabel }),
+" above to inspect the full text in pages."
+] }) : detail.patch.content.type === "unchanged" ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { children: "The starting file matches the current proposal." }) : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(FileComparison, { label: "Changes from current proposal: ".concat(detail.path), patch: detail.patch, hideHeading: !0 });
+case "starting_result":
+return renderVersionContent(
+"starting_result",
+"Starting file: ".concat(detail.path),
+detail.starting_result,
+"This file will be deleted from the starting copy."
+);
+case "current":
+return renderVersionContent(
+"current",
+"Current proposal: ".concat(detail.path),
+detail.current,
+"This file isn\u2019t in the current proposal."
+);
+case "incoming":
+return renderVersionContent(
+"incoming",
+"".concat(copy.incomingLabel, ": ").concat(detail.path),
+detail.incoming,
+copy.incomingAbsent
+);
+case "base":
+return renderVersionContent(
+"base",
+"Common base: ".concat(detail.path),
+detail.base,
+"This file wasn\u2019t in the common base."
+);
+}
+}
+let body = /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("section", { className: "overlap-review", "aria-label": "Overlapping files review", children: [
+error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { className: "overlap-alert", role: "alert", children: error62 }),
+/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { className: "overlap-lead", children: copy.lead }),
 /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(
 "div",
 {
 className: "overlap-file-list",
 "data-scrollable": scrollableList ? "true" : void 0,
 role: scrollableList ? "region" : void 0,
-"aria-label": scrollableList ? "Overlapping files list" : void 0,
+"aria-label": scrollableList ? "Conflicting files list" : void 0,
 tabIndex: scrollableList ? 0 : void 0,
 children: /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(
 FileReviewRows,
 {
-label: "Overlapping files",
+label: "Conflicting files",
 files: entries,
+selectedKey: activePath,
 availability,
 onOpen: (key) => setSelectedPath(key)
 }
 )
 }
 ),
-activePath === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("div", { className: "overlap-file-panel", children: [
-/* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("p", { className: "overlap-file-head", children: [
-/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("strong", { children: "File:" }),
-" ",
-/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("code", { children: activePath })
+activePath === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("div", { className: "overlap-evidence", children: [
+/* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("div", { className: "overlap-view-bar", children: [
+/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("label", { className: "overlap-view-label", htmlFor: versionSelectID, children: "View" }),
+/* @__PURE__ */ (0, import_jsx_runtime101.jsx)(
+Select2,
+{
+id: versionSelectID,
+size: "sm",
+"aria-label": "Version to view for ".concat(activePath),
+value: activeView,
+options: viewOptions,
+onValueChange: (next) => {
+(next === "diff" || isOverlapVersionKey(next)) && setViewSelection({ fileKey: activeFileKey, view: next });
+}
+}
+)
 ] }),
-effectNote === null ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { className: "overlap-consequence", children: effectNote }),
+effectNote === null ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { className: "overlap-note", children: effectNote }),
 loadingCurrent ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { role: "status", children: "Loading comparison\u2026" }) : failedCurrent !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("div", { className: "overlap-error", children: [
 /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { role: "alert", children: failedCurrent.message }),
 failedCurrent.recovery === "retry" ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(LinkButton, { variant: "text", onClick: () => setDetailAttempt((count3) => count3 + 1), children: "Try again" }) : null
-] }) : activeDetail !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(
-FileReviewTabs,
-{
-selection: {
-value: activeTab,
-onChange: (next) => {
-(next === "diff" || isOverlapVersionKey(next)) && setTabSelection({ fileKey: activeFileKey, tab: next });
-}
-},
-tabs: buildOverlapTabs(activeDetail, copy, renderVersionContent)
-},
-activeFileKey
-) : null
-] }),
-proceedHeldReason === null ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { className: "overlap-consequence", role: "status", children: proceedHeldReason }),
+] }) : activeDetail !== void 0 ? renderEvidence(activeDetail) : null
+] })
+] }), footer = settledMatch !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(SettledRefreshFooter, { settled: settledMatch, availability, refreshing, onRefresh }) : /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)(import_jsx_runtime101.Fragment, { children: [
+proceedHeldReason === null ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { className: "overlap-foot-help", role: "status", children: proceedHeldReason }),
 /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("div", { className: "request-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(
 WorkspaceWriteButton,
@@ -143328,88 +143550,28 @@ disabled: actionBusy,
 onClick: () => onResolve(updateID, revision, "stop"),
 children: copy.stopLabel
 }
-),
-/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("span", { className: "overlap-consequence", children: "Keeps the current proposal (Not applied)." })
+)
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { className: "overlap-consequence", children: copy.needBoth })
+/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { className: "overlap-foot-help", children: copy.footerHelp })
 ] });
+return {
+title: files.length === 1 ? "1 conflicting file" : "".concat(files.length, " conflicting files"),
+sub: copy.paneSub,
+headerAction,
+sourcePositionKey: "".concat(activeFileKey, ":").concat(activeView),
+body,
+footer
+};
 }
-function buildOverlapTabs(detail, copy, renderVersion) {
-return [
-{ id: "diff", label: "Changes from current proposal", content: detail.patch.content.type === "omitted" && detail.patch.content.value === "too_large" ? /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("p", { children: [
-"This diff is too large to display at once. Open ",
-/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("strong", { children: "Starting file" }),
-", ",
-/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("strong", { children: "Current proposal" }),
-", or ",
-/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("strong", { children: copy.incomingTab }),
-" to inspect the full text in pages."
-] }) : detail.patch.content.type === "unchanged" ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { children: "The starting file matches the current proposal." }) : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(FileComparison, { label: "Changes from current proposal: ".concat(detail.path), patch: detail.patch }) },
-{
-id: "starting_result",
-label: "Starting file",
-content: renderVersion(
-"starting_result",
-"Starting file: ".concat(detail.path),
-detail.starting_result,
-"This file will be deleted from the starting copy."
-)
-},
-{
-id: "current",
-label: "Current proposal",
-content: renderVersion(
-"current",
-"Current proposal: ".concat(detail.path),
-detail.current,
-"This file isn\u2019t in the current proposal."
-)
-},
-{
-id: "incoming",
-label: copy.incomingTab,
-content: renderVersion("incoming", "".concat(copy.incomingTab, ": ").concat(detail.path), detail.incoming, copy.incomingAbsent)
-},
-{
-id: "base",
-label: "Common base",
-content: renderVersion(
-"base",
-"Common base: ".concat(detail.path),
-detail.base,
-"This file wasn\u2019t in the common base."
-)
-}
-];
-}
-function DesignUpdateConflictUnavailable({
-update,
-attention,
+function SettledRefreshFooter({
+settled,
 availability,
-actionBusy,
-onResolve
+refreshing,
+onRefresh
 }) {
-let copy = overlapCopy(update.input, 1);
-return /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("section", { className: "request-comparison", "aria-label": "Overlap review unavailable", children: [
-attention.path === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("p", { className: "overlap-file-head", children: [
-/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("strong", { children: "File:" }),
-" ",
-/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("code", { children: attention.path })
-] }),
-/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { children: attention.reason }),
-/* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("div", { className: "request-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime101.jsx)(
-WorkspaceWriteButton,
-{
-variant: "secondary",
-availability,
-disabled: actionBusy,
-onClick: () => onResolve(update.update_id, attention.request_revision, "stop"),
-children: copy.stopLabel
-}
-),
-/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("span", { className: "overlap-consequence", children: "Keeps the current proposal (Not applied)." })
-] })
+return /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)(import_jsx_runtime101.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { className: "overlap-foot-help", role: "status", children: settled.outcome === "saved" ? "Your choice was saved, but History couldn\u2019t refresh yet." : "This overlap review is no longer open, and History couldn\u2019t refresh yet." }),
+onRefresh === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("div", { className: "request-actions", children: /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(Button, { variant: "secondary", availability, busy: refreshing, onClick: () => void onRefresh(), children: "Refresh History" }) })
 ] });
 }
 
@@ -143422,12 +143584,91 @@ not_applied: "Not applied",
 cancelled: "Cancelled"
 };
 function DesignUpdates(props) {
-let narrow = useNarrowViewport();
+let narrow = useNarrowViewport(), [reviewState, setReviewState] = (0, import_react76.useState)(
+() => props.open && props.initialConflictView && props.selected !== void 0 ? { updateID: props.selected, fromHistory: !1 } : null
+), [expanded, setExpanded] = (0, import_react76.useState)(!1), headingRef = (0, import_react76.useRef)(null), bodyRef = (0, import_react76.useRef)(null), backRef = (0, import_react76.useRef)(null), historyScrollRef = (0, import_react76.useRef)(0), returningFromReviewRef = (0, import_react76.useRef)(null), lastFocusSeqRef = (0, import_react76.useRef)(0), previousShowingConflictRef = (0, import_react76.useRef)(!1), lastReviewedUpdateRef = (0, import_react76.useRef)(null), reviewedUpdate = !props.open || reviewState === null ? void 0 : props.updates.items.find(
+(item) => item.update_id === reviewState.updateID && designUpdateConflictAttention(item) !== void 0
+), showingConflict = reviewedUpdate !== void 0;
+reviewedUpdate !== void 0 && (lastReviewedUpdateRef.current = reviewedUpdate.update_id), (0, import_react76.useEffect)(() => {
+if (!props.open) {
+setReviewState(null), setExpanded(!1), returningFromReviewRef.current = null;
+return;
+}
+if (props.initialConflictView && props.selected !== void 0 && props.updates.items.some(
+(item) => item.update_id === props.selected && designUpdateConflictAttention(item) !== void 0
+)) {
+setReviewState(
+(current2) => current2?.updateID === props.selected ? current2 : { updateID: props.selected, fromHistory: !1 }
+);
+return;
+}
+reviewState !== null && reviewedUpdate === void 0 && (setReviewState(null), setExpanded(!1));
+}, [props.open, props.initialConflictView, props.selected, props.updates.items, reviewState, reviewedUpdate]);
+let openHistoryFromDirectReview = () => {
+reviewState !== null && (returningFromReviewRef.current = { updateID: reviewState.updateID, restoreAction: !1 }, setExpanded(!1), setReviewState(null));
+}, returnToHistory = () => {
+reviewState !== null && (returningFromReviewRef.current = { updateID: reviewState.updateID, restoreAction: reviewState.fromHistory }, setExpanded(!1), setReviewState(null));
+}, openConflictFromHistory = (updateID) => {
+historyScrollRef.current = bodyRef.current?.scrollTop ?? 0, setExpanded(!1), setReviewState({ updateID, fromHistory: !0 });
+}, settled = props.settledConflict?.changeID === props.changeID ? props.settledConflict : void 0, conflict = useDesignUpdateConflict({
+changeID: props.changeID,
+update: reviewedUpdate,
+error: props.error,
+settled,
+request: props.request,
+availability: props.availability,
+actionBusy: !!(props.pending || props.disabled),
+refreshing: props.refreshing,
+onResolve: props.onResolve,
+onRefresh: props.onRefresh,
+onOpenHistory: reviewState?.fromHistory === !1 ? openHistoryFromDirectReview : void 0
+});
+(0, import_react76.useLayoutEffect)(() => {
+let wasShowingConflict = previousShowingConflictRef.current;
+if (previousShowingConflictRef.current = showingConflict, !!props.open) {
+if (showingConflict && !wasShowingConflict) {
+bodyRef.current !== null && (bodyRef.current.scrollTop = 0), headingRef.current?.focus({ preventScroll: !0 });
+return;
+}
+if (!showingConflict && wasShowingConflict) {
+let pendingReturn = returningFromReviewRef.current;
+if (returningFromReviewRef.current = null, pendingReturn !== null) {
+bodyRef.current !== null && (bodyRef.current.scrollTop = pendingReturn.restoreAction ? historyScrollRef.current : 0);
+let row = document.getElementById("design-update-" + pendingReturn.updateID), action = pendingReturn.restoreAction ? row?.closest("article")?.querySelector("[data-review-conflict]") ?? null : null;
+(action ?? row ?? headingRef.current)?.focus({ preventScroll: !0 }), action === null && row !== null && row.scrollIntoView?.({ block: "nearest" });
+} else if (document.activeElement === document.body && lastReviewedUpdateRef.current !== null) {
+let row = document.getElementById("design-update-" + lastReviewedUpdateRef.current);
+(row ?? headingRef.current)?.focus({ preventScroll: !0 }), row?.scrollIntoView?.({ block: "nearest" });
+}
+}
+}
+}, [props.open, showingConflict]), (0, import_react76.useLayoutEffect)(() => {
+if (!props.open || showingConflict) return;
+let req = props.focusRequest;
+if (req == null || req.changeID !== props.changeID || req.seq === lastFocusSeqRef.current) return;
+lastFocusSeqRef.current = req.seq;
+let pane = bodyRef.current?.closest("[data-detail-pane]") ?? null, active = document.activeElement;
+if (!(active === null || active === document.body || pane !== null && pane.contains(active))) return;
+let row = document.getElementById("design-update-" + req.updateID);
+row !== null ? (row.scrollIntoView?.({ block: "nearest" }), row.focus({ preventScroll: !0 })) : headingRef.current?.focus({ preventScroll: !0 });
+}, [props.open, props.changeID, props.focusRequest, props.updates.items, showingConflict]);
+let lastSelectedTimelineRef = (0, import_react76.useRef)(void 0);
 (0, import_react76.useEffect)(() => {
-if (!props.open || props.selected === void 0) return;
+if (!props.open) {
+lastSelectedTimelineRef.current = void 0;
+return;
+}
+if (showingConflict) {
+lastSelectedTimelineRef.current = props.selected;
+return;
+}
+if (props.selected === void 0 || lastSelectedTimelineRef.current === props.selected) return;
+lastSelectedTimelineRef.current = props.selected;
+let pane = bodyRef.current?.closest("[data-detail-pane]") ?? null, active = document.activeElement;
+if (active !== null && active !== document.body && pane !== null && !pane.contains(active)) return;
 let row = document.getElementById("design-update-" + props.selected);
 row?.focus(), row?.scrollIntoView({ block: "center" });
-}, [props.open, props.selected]);
+}, [props.open, props.selected, showingConflict]);
 let previousAddressRef = (0, import_react76.useRef)(props.address), previewKeptRef = (0, import_react76.useRef)(!1);
 (0, import_react76.useEffect)(() => {
 let previous = previousAddressRef.current;
@@ -143443,7 +143684,34 @@ let viewVersion = (next) => {
 previewKeptRef.current = !0, (props.onViewVersion ?? props.onNavigate)(next);
 };
 if (!props.open) return null;
-let current = props.updates.items.filter(isCurrentUpdate), history = props.updates.items.filter((item) => !isCurrentUpdate(item)).reverse(), controls = { ...props, shownReceipt: narrow ? void 0 : props.shownReceipt, onViewVersion: viewVersion }, rows = [
+if (showingConflict && conflict !== null && reviewState !== null)
+return /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
+DetailPane,
+{
+place: expanded ? "sheet" : "side",
+title: conflict.title,
+sub: conflict.sub,
+returnTo: reviewState.fromHistory ? "History" : props.returnTo ?? "your request",
+returnFocusTo: props.returnFocusTo,
+headingRef,
+bodyRef,
+sourcePositionKey: conflict.sourcePositionKey,
+onExpand: expanded ? void 0 : () => setExpanded(!0),
+onCollapse: expanded ? () => setExpanded(!1) : void 0,
+back: reviewState.fromHistory ? { onClick: returnToHistory, ref: backRef } : void 0,
+readingHeader: { action: conflict.headerAction },
+onClose: props.onClose,
+footer: conflict.footer,
+children: conflict.body
+}
+);
+let current = props.updates.items.filter(isCurrentUpdate), history = props.updates.items.filter((item) => !isCurrentUpdate(item)).reverse(), controls = {
+...props,
+settledConflict: settled ?? null,
+shownReceipt: narrow ? void 0 : props.shownReceipt,
+onViewVersion: viewVersion,
+onReviewConflict: openConflictFromHistory
+}, rows = [
 ...current.length === 0 ? [] : [
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { className: "hp-group", children: "Now" }, "now-heading"),
 ...current.map((item) => /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(UpdateRow, { item, controls }, item.update_id))
@@ -143460,6 +143728,8 @@ place: "rail",
 title: "History",
 returnTo: props.returnTo ?? "your request",
 returnFocusTo: props.returnFocusTo,
+headingRef,
+bodyRef,
 onClose: props.onClose,
 children: [
 props.error === null ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { className: "dp-lead", role: "alert", children: props.error }),
@@ -143522,14 +143792,14 @@ return { kind: "flow", flowKey: target.flow_key, stepKey: target.step_key };
 }
 }
 function UpdateRow({ item, controls }) {
-let [readText, setReadText] = (0, import_react76.useState)(!1), heading = (0, import_react76.useRef)(null), focusedControl = (0, import_react76.useRef)(null), withdrawing = (0, import_react76.useRef)(null), { input: input2, source, status, update_id: id } = item, current = isCurrentUpdate(item), pill = statusPill(item), actionBusy = !!(controls.pending || controls.disabled), canReviewAnswers = controls.shownReceipt !== id && controls.decisions !== void 0 && reviewableUpdateAnswers(item, controls.decisions).size > 0;
+let [readText, setReadText] = (0, import_react76.useState)(!1), heading = (0, import_react76.useRef)(null), focusedControl = (0, import_react76.useRef)(null), withdrawing = (0, import_react76.useRef)(null), { input: input2, source, status, update_id: id } = item, current = isCurrentUpdate(item), pill = statusPill(item), actionBusy = !!(controls.pending || controls.disabled), canReviewAnswers = controls.shownReceipt !== id && controls.decisions !== void 0 && reviewableUpdateAnswers(item, controls.decisions).size > 0, conflictAttention = designUpdateConflictAttention(item), settledMatch = conflictAttention !== void 0 && controls.settledConflict?.updateID === id && controls.settledConflict.revision === conflictAttention.request_revision ? controls.settledConflict : void 0;
 (0, import_react76.useLayoutEffect)(() => {
 let withdrawal = withdrawing.current;
 withdrawal !== null && !actionBusy && (withdrawing.current = null, document.activeElement === document.body && (withdrawal.isConnected ? withdrawal : heading.current)?.focus());
 let focused = focusedControl.current;
 focused === null || document.activeElement !== document.body || (focused.isConnected ? focused : heading.current)?.focus({ preventScroll: !0 });
-}, [actionBusy, current, canReviewAnswers]);
-let request = input2.kind === "change_request" ? input2 : void 0, projectRefresh = input2.kind === "project_refresh" ? input2 : void 0, withdrawableRequest = request !== void 0 || projectRefresh !== void 0, canCancel = status.state === "pending" || withdrawableRequest && status.state === "applying" || status.state === "needs_attention" && status.attention.kind !== "conflict" && status.attention.kind !== "conflict_unavailable", path = input2.kind === "document_edit" ? input2.path : void 0, title = path !== void 0 ? formatUpdatePath(path) : input2.kind === "resolve_removal" || input2.kind === "resolve_question_answer" ? "Earlier choice" : input2.kind === "resolve_example_review" ? "Earlier example" : input2.kind === "resolve_preserved_review" ? "Earlier preserved behavior" : input2.kind === "answer" ? "Changed answer" : input2.kind === "restore" ? "Restore a design" : projectRefresh !== void 0 ? "Updated proposal" : request !== void 0 ? request.subject_title : "Undo an update", original = !withdrawableRequest || item.base.from.kind !== "revision" ? void 0 : item.base.from.request_revision, subjectWalk = request === void 0 ? void 0 : requestWalk(request.subject.target), originalAddress = original === void 0 ? void 0 : {
+}, [actionBusy, current, status.state, canReviewAnswers]);
+let request = input2.kind === "change_request" ? input2 : void 0, projectRefresh = input2.kind === "project_refresh" ? input2 : void 0, withdrawableRequest = request !== void 0 || projectRefresh !== void 0, canCancel = status.state === "pending" || withdrawableRequest && status.state === "applying" || status.state === "needs_attention" && conflictAttention === void 0, path = input2.kind === "document_edit" ? input2.path : void 0, title = path !== void 0 ? formatUpdatePath(path) : input2.kind === "resolve_removal" || input2.kind === "resolve_question_answer" ? "Earlier choice" : input2.kind === "resolve_example_review" ? "Earlier example" : input2.kind === "resolve_preserved_review" ? "Earlier preserved behavior" : input2.kind === "answer" ? "Changed answer" : input2.kind === "restore" ? "Restore a design" : projectRefresh !== void 0 ? "Request to update proposal" : request !== void 0 ? request.subject_title : "Undo an update", original = !withdrawableRequest || item.base.from.kind !== "revision" ? void 0 : item.base.from.request_revision, subjectWalk = request === void 0 ? void 0 : requestWalk(request.subject.target), originalAddress = original === void 0 ? void 0 : {
 kind: "change",
 id: controls.changeID,
 proposal: subjectWalk === void 0 ? { revision: original, saved: !0, design: { kind: "overview" } } : { revision: original, saved: !0, walk: subjectWalk }
@@ -143539,7 +143809,7 @@ id: controls.changeID,
 proposal: withdrawableRequest ? { revision, saved: !0, design: { kind: "overview" } } : { revision, saved: !0, design: { kind: "document", file: path } }
 }), viewVersion = controls.onViewVersion ?? controls.onNavigate, openUpdateLink = (next) => {
 controls.onOpenUpdateLink === void 0 ? controls.onNavigate(next) : controls.onOpenUpdateLink(next, id);
-}, subjectLabel = request?.flow_title === void 0 ? title : "".concat(title, " in ").concat(request.flow_title), outside = source === "outside_file", showTextToggle = input2.kind === "document_edit", showAppliedActions = status.state === "applied" && input2.kind !== "resolve_question_answer", showUndoAction = input2.kind !== "project_refresh", showActions = showTextToggle || canCancel || showAppliedActions;
+}, subjectLabel = request?.flow_title === void 0 ? title : "".concat(title, " in ").concat(request.flow_title), outside = source === "outside_file", showTextToggle = input2.kind === "document_edit", showAppliedActions = status.state === "applied" && input2.kind !== "resolve_question_answer", showUndoAction = input2.kind !== "project_refresh", showConflictAction = conflictAttention !== void 0, showActions = showTextToggle || canCancel || showAppliedActions || showConflictAction || canReviewAnswers;
 return /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(
 "article",
 {
@@ -143549,8 +143819,8 @@ className: "he",
 onFocusCapture: (event) => {
 focusedControl.current = event.target;
 },
-onBlurCapture: () => {
-focusedControl.current = null;
+onBlurCapture: (event) => {
+event.relatedTarget !== null && !event.currentTarget.contains(event.relatedTarget) && (focusedControl.current = null);
 },
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(
@@ -143632,6 +143902,7 @@ input2.previous.text
 item.reply === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("div", { className: "words", children: renderMessageMarkdown(item.reply.answer, { softBreak: "space" }) }),
 input2.kind !== "document_edit" || !readText ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("div", { className: "words", children: /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("pre", { tabIndex: 0, children: /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("code", { children: input2.markdown }) }) }),
 status.state === "needs_attention" ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(UpdateAttention, { attention: status.attention, item, controls }) : null,
+settledMatch === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { className: "he-meta", role: "status", children: settledMatch.outcome === "saved" ? "Your choice was saved, but History couldn\u2019t refresh yet." : "This overlap review is no longer open, and History couldn\u2019t refresh yet." }),
 showAppliedActions && status.changes.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("div", { className: "what", children: /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("div", { className: "chips", children: [
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("em", { children: "Also updated" }),
 status.changes.map((change) => /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("span", { className: "chip", children: /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
@@ -143651,6 +143922,26 @@ children: change.title
 ) }, JSON.stringify([change.kind, change.parent_key, change.key])))
 ] }) }) : null,
 showActions ? /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("div", { className: "he-acts", children: [
+showConflictAction ? settledMatch !== void 0 ? controls.onRefresh === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
+Button,
+{
+variant: "secondary",
+availability: controls.availability,
+busy: controls.refreshing,
+onClick: () => void controls.onRefresh?.(),
+children: "Refresh History"
+}
+) : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
+Button,
+{
+variant: "secondary",
+"data-review-conflict": "",
+availability: controls.availability,
+disabled: actionBusy,
+onClick: () => controls.onReviewConflict(id),
+children: "Review conflicting files"
+}
+) : null,
 showTextToggle ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(LinkButton, { variant: "text", "aria-expanded": readText, onClick: () => setReadText(!readText), children: readText ? "Hide saved text" : "Read saved text" }) : null,
 canReviewAnswers ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(WorkspaceLink, { variant: "accent", address: { kind: "change", id: controls.changeID, proposal: {
 revision: controls.revision,
@@ -143662,7 +143953,7 @@ WorkspaceWriteButton,
 variant: "secondary",
 availability: controls.availability,
 disabled: actionBusy,
-"aria-label": projectRefresh !== void 0 ? "Withdraw updated proposal request" : request === void 0 ? void 0 : "Withdraw request for ".concat(subjectLabel),
+"aria-label": projectRefresh !== void 0 ? "Withdraw request to update proposal" : request === void 0 ? void 0 : "Withdraw request for ".concat(subjectLabel),
 onClick: (event) => {
 withdrawableRequest && document.activeElement === event.currentTarget && (withdrawing.current = event.currentTarget), controls.onCancel(id);
 },
@@ -143699,7 +143990,7 @@ children: "Restore this version"
 function UpdateAttention({ attention, item, controls }) {
 switch (attention.kind) {
 case "opened_question":
-return /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("p", { children: [
+return /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("p", { className: "he-attention", children: [
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("strong", { children: "Question opened:" }),
 " ",
 attention.prompt,
@@ -143719,35 +144010,9 @@ children: "Answer \u2192"
 ] });
 case "cannot_apply":
 return renderMessageMarkdown(attention.reason, { softBreak: "space" });
-case "conflict": {
-let actionBusy = !!(controls.pending || controls.disabled);
-return /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
-DesignUpdateConflict,
-{
-changeID: controls.changeID,
-update: item,
-attention,
-request: controls.request,
-availability: controls.availability,
-actionBusy,
-onResolve: controls.onResolve,
-onRefresh: controls.onRefresh
-}
-);
-}
-case "conflict_unavailable": {
-let actionBusy = !!(controls.pending || controls.disabled);
-return /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
-DesignUpdateConflictUnavailable,
-{
-update: item,
-attention,
-availability: controls.availability,
-actionBusy,
-onResolve: controls.onResolve
-}
-);
-}
+case "conflict":
+case "conflict_unavailable":
+return /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { className: "he-attention", children: conflictTimelineSummary(item.input, attention) });
 }
 }
 
@@ -143885,7 +144150,7 @@ resolve_example_review: "Earlier example",
 resolve_preserved_review: "Earlier preserved behavior",
 document_edit: "Document edit",
 change_request: "Requested change",
-project_refresh: "Updated proposal",
+project_refresh: "Request to update proposal",
 undo: "Undo",
 restore: "Restore"
 }[kind], summary = phase === "pending" ? "Waiting for the Architect" : "Applying", review = has_answers && !(receipt?.kind === "update" && receipt.updateID === update_id) ? {
@@ -144655,7 +144920,7 @@ editor.key ?? editor.mode
 ),
 sentRequest === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime106.jsxs)("div", { className: "workspace-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime106.jsx)("span", { children: "Change request sent" }),
-/* @__PURE__ */ (0, import_jsx_runtime106.jsx)(LinkButton, { variant: "text", onClick: () => onHistory(sentRequest), children: "View in History" })
+/* @__PURE__ */ (0, import_jsx_runtime106.jsx)(LinkButton, { variant: "text", onClick: (event) => onHistory(sentRequest, event.currentTarget), children: "View in History" })
 ] }),
 threads.map(({ id, post, replies }) => /* @__PURE__ */ (0, import_jsx_runtime106.jsx)("div", { className: "row-request", children: post === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime106.jsx)("p", { className: "overview-status", children: "The question is unavailable in this conversation view." }) : /* @__PURE__ */ (0, import_jsx_runtime106.jsxs)(import_jsx_runtime106.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime106.jsx)(LinkButton, { variant: "text", onClick: (event) => onOpenQuestion(post.id, event.currentTarget), children: "View question in Project channel" }),
@@ -145574,11 +145839,15 @@ decisions: selected?.design?.snapshot.request_revision === latestRevision ? sele
 shownReceipt: shownReceipt?.kind === "update" ? shownReceipt.updateID : void 0,
 open: openedUpdates !== null || addressedUpdate !== void 0,
 selected: selectedUpdate,
+initialConflictView: openedUpdates?.reviewConflict,
 returnTo: openedUpdates?.returnTo,
 returnFocusTo: openedUpdates?.opener,
 availability: actionAvailability,
 pending: companionState.designUpdatePending,
+refreshing: companionState.designUpdateRefreshing,
 error: companionState.designUpdateError,
+focusRequest: companionState.designUpdateFocus,
+settledConflict: companionState.settledDesignConflict,
 onClose: () => {
 companionState.openDesignUpdates = null, addressedDocument?.design?.kind === "document" && addressedUpdate !== void 0 ? onNavigate({
 kind: "change",
@@ -145602,7 +145871,7 @@ onForceClose: () => {
 companionState.openDesignUpdates = null, onRender();
 },
 request,
-onRefresh: companion.refresh,
+onRefresh: companion.refreshDesignUpdates,
 onCancel: (updateID) => void companion.changeDesignUpdate("cancel_design_update", {
 change_id: card.change_id,
 update_id: updateID
@@ -152381,9 +152650,15 @@ historical,
 onQuestion,
 subject
 }) {
-let activeTab = (0, import_react100.useRef)(null), stoppedUpdate = historical ? void 0 : proposalUpdates?.items.find(({ input: input2, status }) => input2.kind === "project_refresh" && status.state === "needs_attention"), dependencyChanges = snapshot.dependency_changes, projectSourceNotice = stoppedUpdate !== void 0 && proposalUpdates !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime132.jsxs)(Alert, { role: "status", children: [
-/* @__PURE__ */ (0, import_jsx_runtime132.jsx)("p", { children: pendingDesignUpdateBlocker(stoppedUpdate).message }),
-/* @__PURE__ */ (0, import_jsx_runtime132.jsx)(LinkButton, { variant: "text", onClick: () => proposalUpdates.open(stoppedUpdate.update_id), children: "View in History" })
+let activeTab = (0, import_react100.useRef)(null), stoppedUpdate = historical ? void 0 : proposalUpdates?.items.find(
+(item) => item.status.state === "needs_attention" && (item.input.kind === "project_refresh" || designUpdateConflictAttention(item) !== void 0)
+), stoppedBlocker = stoppedUpdate === void 0 || proposalUpdates === void 0 ? void 0 : pendingDesignUpdateBlocker(stoppedUpdate, (event) => proposalUpdates.open(
+stoppedUpdate.update_id,
+event.currentTarget,
+designUpdateConflictAttention(stoppedUpdate) !== void 0
+)), dependencyChanges = snapshot.dependency_changes, projectSourceNotice = stoppedBlocker !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime132.jsxs)(Alert, { role: "status", children: [
+/* @__PURE__ */ (0, import_jsx_runtime132.jsx)("p", { children: stoppedBlocker.message }),
+/* @__PURE__ */ (0, import_jsx_runtime132.jsx)(LinkButton, { variant: "text", onClick: stoppedBlocker.onOpenHistory, children: stoppedBlocker.actionLabel ?? "View in History" })
 ] }) : !historical && dependencyChanges?.kind === "unavailable" && (dependencyChanges.can_retry || proposalRecovery === void 0) ? /* @__PURE__ */ (0, import_jsx_runtime132.jsx)(UnavailableProposalDependencies, { comparison: dependencyChanges, onRetry: onRefresh }) : null, currentRefresh = proposalRecovery?.recovery, currentRefreshDraft = currentRefresh?.kind === "request_updated_proposal" ? proposalRefreshDraftKey(draftScope, subject.changeID, subject.revision, currentRefresh.source) : void 0, currentVersion = snapshot.subject_kind === "confirmed" ? void 0 : { kind: "proposal", revision: subject.revision }, earlierDrafts = historical ? null : /* @__PURE__ */ (0, import_jsx_runtime132.jsx)(
 EarlierCorrectionDrafts,
 {
@@ -157318,7 +157593,10 @@ onRetry: retry === void 0 ? void 0 : () => onUpdateBuild({ operation: "add_to_bu
 availability: buildAvailability,
 onAskArchitect: buildRecovery.message === void 0 || proposalRecoveryAction !== void 0 ? void 0 : () => agents.askArchitect()
 },
-blocker: currentDesign && updateBlocker !== void 0 ? pendingDesignUpdateBlocker(blockingUpdate, () => companion.showDesignUpdates(changeID, updateBlocker.target_key)) : currentDesign && proposalRecoveryAction?.earlier === void 0 ? existingProgramBlocker(design.snapshot, earlierStates, setAsideAgreements, agreementRow, agreementAvailability) : void 0,
+blocker: currentDesign && updateBlocker !== void 0 ? pendingDesignUpdateBlocker(blockingUpdate, (event) => companion.showDesignUpdates(changeID, updateBlocker.target_key, {
+opener: event.currentTarget,
+reviewConflict: designUpdateConflictAttention(blockingUpdate) !== void 0
+})) : currentDesign && proposalRecoveryAction?.earlier === void 0 ? existingProgramBlocker(design.snapshot, earlierStates, setAsideAgreements, agreementRow, agreementAvailability) : void 0,
 dependencyChanges: currentDesign ? design.snapshot.dependency_changes : void 0,
 proposalRecovery: proposalRecoveryAction,
 architecture: agreementArchitectureForProposal({
@@ -157395,7 +157673,10 @@ documentHistory: historyButton,
 notice: revisionNotice,
 reviewRecovery,
 commitStart,
-proposalUpdates: { items: changeUpdates?.items ?? [], open: (updateID) => companion.showDesignUpdates(changeID, updateID) },
+proposalUpdates: {
+items: changeUpdates?.items ?? [],
+open: (updateID, opener, reviewConflict) => companion.showDesignUpdates(changeID, updateID, { opener, reviewConflict })
+},
 proposalRecovery: proposalRecoveryAction && { ...proposalRecoveryAction, prominent: isConfirmed && !firstUseLeads },
 historical: address.proposal.saved === !0 && !currentDesign,
 onQuestion: (position, subject) => companion.openDesignNote(changeID, subject, {
@@ -158072,7 +158353,7 @@ Button,
 {
 variant: "ghost",
 "aria-pressed": companion.state.openDesignUpdates?.changeID === card.change_id,
-onClick: () => companion.toggleDesignUpdates(card.change_id),
+onClick: (event) => companion.toggleDesignUpdates(card.change_id, event.currentTarget),
 children: pendingUpdates > 0 && !readingReceipt ? "History \xB7 ".concat(pendingUpdates, " pending") : "History"
 }
 ), verdict = address.kind === "verdict" && verdictRead?.runKey === verdictRunKey(address) ? verdictRead : null, hasCurrentDesign = workspace.has_current_design, shown2 = workspace, composer = (keepImportsAt) => brief.renderComposer(shown2, disabled, keepImportsAt), missingAgreementTitle = hasMissingAgreementTitle(workspace, target?.agreements, agreementTitles), {

@@ -93,6 +93,7 @@ export interface ProposalAgreementProps {
     hideUnavailableDependencies?: boolean;
     onOpenChecks?: React.MouseEventHandler<HTMLButtonElement>;
     onOpenHistory?: React.MouseEventHandler<HTMLButtonElement>;
+    actionLabel?: string;
     programRequest?: ProgramRequest;
   };
   dependencyChanges?: ProposalDependencyChanges;
@@ -446,7 +447,9 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
             </WorkspaceLink>
           </div>}
           {effectiveBlocker.onOpenHistory === undefined ? null : (
-            <LinkButton variant="text" onClick={effectiveBlocker.onOpenHistory}>View in History</LinkButton>
+            <LinkButton variant="text" onClick={effectiveBlocker.onOpenHistory}>
+              {effectiveBlocker.actionLabel ?? "View in History"}
+            </LinkButton>
           )}
         </div>
       )}

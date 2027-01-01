@@ -490,11 +490,15 @@ export function WorkspaceOverlays({
           shownReceipt={shownReceipt?.kind === "update" ? shownReceipt.updateID : undefined}
           open={openedUpdates !== null || addressedUpdate !== undefined}
           selected={selectedUpdate}
+          initialConflictView={openedUpdates?.reviewConflict}
           returnTo={openedUpdates?.returnTo}
           returnFocusTo={openedUpdates?.opener}
           availability={actionAvailability}
           pending={companionState.designUpdatePending}
+          refreshing={companionState.designUpdateRefreshing}
           error={companionState.designUpdateError}
+          focusRequest={companionState.designUpdateFocus}
+          settledConflict={companionState.settledDesignConflict}
           onClose={() => {
             companionState.openDesignUpdates = null;
             if (addressedDocument?.design?.kind === "document" && addressedUpdate !== undefined) {
@@ -517,7 +521,7 @@ export function WorkspaceOverlays({
           address={address}
           onForceClose={() => { companionState.openDesignUpdates = null; onRender(); }}
           request={request}
-          onRefresh={companion.refresh}
+          onRefresh={companion.refreshDesignUpdates}
           onCancel={(updateID) => void companion.changeDesignUpdate("cancel_design_update", {
             change_id: card.change_id, update_id: updateID,
           })}
