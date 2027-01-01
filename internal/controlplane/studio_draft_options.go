@@ -22,24 +22,16 @@ type studioAppliedChoice struct {
 func (record storedChangeCard) studioAppliedAnswers(revision storedRevision) map[string]studioAppliedChoice {
 	id := revision.card.RequestRevision
 	order := record.versionsThrough(id)
-	index := len(order) - 1
-	if index < 0 {
-		order = record.revisionOrder
+	var declined map[string]bool
+	if len(order) == 0 {
+		declined = record.declinedUpdates(id)
 	}
-	sequence := record.revisionDraftSeq(id)
 	choices := make(map[string]studioAppliedChoice)
 	for _, update := range record.designUpdates {
-		applied, ok := record.resultFor(update, id)
-		if !ok {
+		applied, ok := update.standingResult()
+		counts := ok && (applied.RequestRevision == id || slices.Contains(order, applied.RequestRevision))
+		if !counts && !declined[update.Item.UpdateID] {
 			continue
-		}
-		if applied.RequestRevision != id {
-			if !slices.Contains(order, applied.RequestRevision) {
-				continue
-			}
-			if index < 0 && record.revisionDraftSeq(applied.RequestRevision) >= sequence {
-				continue
-			}
 		}
 		if removal, ok := update.Item.Input.AsResolveRemoval(); ok {
 			choice := studioAppliedChoice{}

@@ -312,6 +312,9 @@ type (
 		agreedLayoutJSON string
 		// designUpdates records accepted edits and their outcomes in acceptance order.
 		designUpdates []savedDesignUpdate
+		// declinedDecisions records the earlier choices behind each declined
+		// version, in draft order. Only reopening such a version reads it.
+		declinedDecisions []savedDeclinedDecision
 		// deferredProposalRevision is the exact proposal the owner chose to review later.
 		deferredProposalRevision string
 		// architectureRepairs records separate repairs the owner chose for this feature.

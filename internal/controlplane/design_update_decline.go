@@ -82,20 +82,6 @@ func (u savedDesignUpdate) standingResult() (*genhighbay.DesignUpdateStateBranch
 	return applied, true
 }
 
-// resultFor returns the version an update produced when the update counts on the
-// named version. Updates on a declined proposal count only when the person
-// reopens that version and the change no longer holds it.
-func (record storedChangeCard) resultFor(
-	update savedDesignUpdate, revision string,
-) (*genhighbay.DesignUpdateStateBranchApplied, bool) {
-	if applied, ok := update.standingResult(); ok {
-		return applied, true
-	}
-	applied, ok := update.Item.Status.AsApplied()
-	return applied, ok && applied.RequestRevision == revision &&
-		revision != record.latest().card.RequestRevision && len(record.versionsThrough(revision)) == 0
-}
-
 // settleDesignUpdate changes one unfinished update and reports whether it did.
 // The returned history entry keeps words that no longer belong to the update.
 func (record *storedChangeCard) settleDesignUpdate(

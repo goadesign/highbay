@@ -26,6 +26,8 @@ type declinedAnswersFixture struct {
 	t *testing.T
 	// cp owns the change.
 	cp *ControlPlane
+	// options reopen the same project after a restart.
+	options Options
 	// guide and user call as the Architect and the project owner.
 	guide, user context.Context
 	// card is the latest result, whose proposal waits beside an agreement.
@@ -174,6 +176,49 @@ func TestDecliningARepeatedVersionKeepsItsPlaceBeforeAgreement(t *testing.T) {
 		f.revise("next", both...)
 		f.assertQuestions([]string{declinedNewKey}, nil)
 	})
+	for _, test := range []struct {
+		name string
+		// revised saves another version after the repeat before declining.
+		revised bool
+		// later lists the Decisions in the proposal after the next agreement.
+		later []string
+		// open lists the Decisions that proposal still has to ask.
+		open []string
+	}{
+		{name: "asks again", later: both, open: []string{declinedNewKey}},
+		{name: "can be left out", later: both[:1]},
+		{name: "asks again after another version", revised: true, later: both, open: []string{declinedNewKey}},
+	} {
+		t.Run("an answer on the repeat stays ended after another agreement and "+test.name, func(t *testing.T) {
+			t.Parallel()
+			f := newDeclinedAnswersFixture(t)
+			f.propose("start", declinedAgreedKey)
+			f.answer(declinedAgreedKey, 0)
+			f.revise("with the question", both...)
+			f.revise("agreed", declinedAgreedKey)
+			require.NoError(t, f.agree())
+			// The second decline must not bring back what the first one ended.
+			for range 2 {
+				f.revise("with the question", both...)
+				f.answer(declinedNewKey, 0)
+				if test.revised {
+					f.revise("revised", both...)
+				}
+				f.decline()
+			}
+			f.revise("next", declinedAgreedKey)
+			f.assertQuestions(nil, nil)
+			require.NoError(t, f.agree())
+			f.restart()
+			f.revise("later", test.later...)
+			f.assertQuestions(test.open, nil)
+			if err := f.agree(); len(test.open) == 0 {
+				assert.NoError(t, err)
+			} else {
+				assertServiceError(t, err, "unprocessable")
+			}
+		})
+	}
 	for _, repeat := range []string{"without the question", "agreed"} {
 		t.Run("a removal before agreement holds after repeating "+repeat, func(t *testing.T) {
 			t.Parallel()
@@ -193,6 +238,30 @@ func TestDecliningARepeatedVersionKeepsItsPlaceBeforeAgreement(t *testing.T) {
 			f.assertQuestions(nil, nil)
 		})
 	}
+}
+
+// TestAgreementKeepsAnAnswerFromAnEarlierDraft answers a question that one draft
+// leaves out and the agreed draft restores. The agreement holds the answer, so
+// declining a repeat of the draft that recorded it changes nothing.
+func TestAgreementKeepsAnAnswerFromAnEarlierDraft(t *testing.T) {
+	t.Parallel()
+	both := []string{declinedAgreedKey, declinedNewKey}
+	f := newDeclinedAnswersFixture(t)
+	f.propose("start", both...)
+	f.answer(declinedAgreedKey, 0)
+	f.answer(declinedNewKey, 0)
+	f.revise("dropped", declinedAgreedKey)
+	f.revise("restored", both...)
+	f.assertQuestions(nil, nil)
+	require.NoError(t, f.agree())
+
+	f.revise("start", both...)
+	f.decline()
+	f.restart()
+	f.revise("later", both...)
+	f.assertQuestions(nil, nil)
+	f.revise("left out", declinedAgreedKey)
+	f.assertQuestions(nil, []string{"Email the summary when the incident closes."})
 }
 
 // TestConsecutiveAgreementsKeepOnePlaceForARepeatedVersion agrees to a proposal
@@ -280,10 +349,11 @@ func TestDecliningTheFirstDesignLeavesNoVersion(t *testing.T) {
 // newDeclinedAnswersFixture prepares a project and two answerable Decisions.
 func newDeclinedAnswersFixture(t *testing.T) *declinedAnswersFixture {
 	t.Helper()
-	cp := newControlPlane(t, Options{
+	options := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: realTempDir(t),
 		Team: &TeamBinding{Owner: agreedOwner, Service: &teamServiceFixture{}},
-	})
+	}
+	cp := newControlPlane(t, options)
 	option := func(label, commitment string) *genhighbay.StudioDecisionOption {
 		return &genhighbay.StudioDecisionOption{
 			Label: label, Commitment: &commitment, NoStructuralChange: true, Deltas: []*genhighbay.StudioProposedDelta{},
@@ -293,7 +363,7 @@ func newDeclinedAnswersFixture(t *testing.T) *declinedAnswersFixture {
 	agreed.Options = append(agreed.Options,
 		option("Show timeline on request", "Responders open the timeline when they need it."))
 	return &declinedAnswersFixture{
-		t: t, cp: cp, guide: asCaller(agreedOwner, CallerGuide), user: asCaller(agreedOwner, CallerUser),
+		t: t, cp: cp, options: options, guide: asCaller(agreedOwner, CallerGuide), user: asCaller(agreedOwner, CallerUser),
 		decisions: map[string]*genhighbay.StudioDecision{
 			declinedAgreedKey: agreed,
 			declinedNewKey: {
@@ -304,6 +374,13 @@ func newDeclinedAnswersFixture(t *testing.T) *declinedAnswersFixture {
 			},
 		},
 	}
+}
+
+// restart reopens the saved project in a new server.
+func (f *declinedAnswersFixture) restart() {
+	f.t.Helper()
+	require.NoError(f.t, f.cp.Close())
+	f.cp = newControlPlane(f.t, f.options)
 }
 
 // evaluate seeds an evaluation whose files depend only on the tag.
@@ -324,8 +401,14 @@ func (f *declinedAnswersFixture) evaluate(tag string, keys ...string) *string {
 // propose saves the first version of the change.
 func (f *declinedAnswersFixture) propose(tag string, keys ...string) {
 	f.t.Helper()
+	f.proposeChange("chg-summary", tag, keys...)
+}
+
+// proposeChange saves the first version of the named change and selects it.
+func (f *declinedAnswersFixture) proposeChange(changeID, tag string, keys ...string) {
+	f.t.Helper()
 	card, err := proposeWithBriefFixture(f.t, f.cp, f.guide, "Send an incident summary.", &genhighbay.ProposeChangePayload{
-		ChangeID: "chg-summary", StoryRefreshOpID: f.evaluate(tag, keys...), Analysis: studioCP1Analysis(),
+		ChangeID: changeID, StoryRefreshOpID: f.evaluate(tag, keys...), Analysis: studioCP1Analysis(),
 	})
 	require.NoError(f.t, err)
 	f.card = card
@@ -334,9 +417,23 @@ func (f *declinedAnswersFixture) propose(tag string, keys ...string) {
 // revise saves the next version.
 func (f *declinedAnswersFixture) revise(tag string, keys ...string) {
 	f.t.Helper()
+	f.saveRevision(tag, nil, keys...)
+}
+
+// saveRevision saves the next version on the earlier changes its draft includes.
+func (f *declinedAnswersFixture) saveRevision(tag string, earlier []draftDesignRevision, keys ...string) {
+	f.t.Helper()
+	operation := f.evaluate(tag, keys...)
+	if earlier != nil {
+		dir, dev, ino := f.cp.currentWorkspaceTarget()
+		key := storyRefreshKey{owner: agreedOwner, workspaceDir: dir, workspaceDev: dev, workspaceIno: ino}
+		f.cp.storyRefreshMu.Lock()
+		f.cp.storyRefreshes[key].revisions = earlier
+		f.cp.storyRefreshMu.Unlock()
+	}
 	card, err := f.cp.ReviseChange(f.guide, &genhighbay.ReviseChangePayload{
 		ChangeID: f.card.ChangeID, RequestRevision: f.latest(), Prompt: f.card.Prompt,
-		RevisionNote: "Update the summary.", StoryRefreshOpID: f.evaluate(tag, keys...),
+		RevisionNote: "Update the summary.", StoryRefreshOpID: operation,
 		Analysis: studioCP1RevisionAnalysis(f.card.Examples),
 	})
 	require.NoError(f.t, err)
@@ -374,20 +471,34 @@ func (f *declinedAnswersFixture) agreeToTimeline() {
 }
 
 // saveAppliedRemoval records that the person let the latest version drop the
-// one answer it leaves out. It saves the finished Design update directly,
-// because applying one generates the whole module.
+// one answer it leaves out.
 func (f *declinedAnswersFixture) saveAppliedRemoval() string {
 	f.t.Helper()
-	version := f.latest()
-	snapshot := readDecisionSnapshot(f.t, f.cp, f.user, f.card.ChangeID, version)
+	snapshot := readDecisionSnapshot(f.t, f.cp, f.user, f.card.ChangeID, f.latest())
 	require.Len(f.t, snapshot.DecisionRemovals, 1)
 	dropped := snapshot.DecisionRemovals[0]
+	return f.saveApplied(genhighbay.NewDesignUpdateEditResolveRemoval(&genhighbay.DesignUpdateEditBranchResolveRemoval{
+		DecisionKey: dropped.DecisionKey, Action: "remove", Previous: dropped.Previous,
+	}))
+}
+
+// saveAppliedWords records that the latest version implements the person's own
+// words for the new Decision instead of one of its options.
+func (f *declinedAnswersFixture) saveAppliedWords(words string) {
+	f.t.Helper()
+	f.saveApplied(genhighbay.NewDesignUpdateEditAnswer(&genhighbay.DesignUpdateEditBranchAnswer{
+		Choices: []*genhighbay.DesignAnswer{{DecisionKey: declinedNewKey, Selection: "custom_answer", Answer: words}},
+	}))
+}
+
+// saveApplied saves a finished Design update on the latest version directly,
+// because applying one generates the whole module.
+func (f *declinedAnswersFixture) saveApplied(input genhighbay.DesignUpdateEdit) string {
+	f.t.Helper()
+	version := f.latest()
 	record := loadMetadataRecord(f.t, f.cp, f.card.ChangeID)
-	queued := record.queueDesignUpdate(fmt.Sprintf("removal-%d", len(record.designUpdates)), genhighbay.DesignUpdate{
-		Source: "answer", Base: designRevisionBase(version),
-		Input: genhighbay.NewDesignUpdateEditResolveRemoval(&genhighbay.DesignUpdateEditBranchResolveRemoval{
-			DecisionKey: dropped.DecisionKey, Action: "remove", Previous: dropped.Previous,
-		}),
+	queued := record.queueDesignUpdate(fmt.Sprintf("update-%d", len(record.designUpdates)), genhighbay.DesignUpdate{
+		Source: "answer", Base: designRevisionBase(version), Input: input,
 	})
 	saved := record.designUpdate(queued.UpdateID)
 	saved.AppliedFrom = version

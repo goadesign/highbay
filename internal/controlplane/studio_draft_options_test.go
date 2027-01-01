@@ -73,24 +73,23 @@ func TestStudioDraftOptionUsesCurrentCommitment(t *testing.T) {
 // settle a later proposal that repeats its content.
 func TestDeclinedAnswerShowsOnlyOnItsOwnVersion(t *testing.T) {
 	t.Parallel()
-	const declined = "declined-revision"
-	answer := &genhighbay.DesignAnswer{DecisionKey: "notify", Selection: "selected_option", Answer: "Notify requester"}
-	revision := storedRevision{card: &genhighbay.ChangeCard{RequestRevision: declined}}
-	record := storedChangeCard{
-		card: &genhighbay.ChangeCard{RequestRevision: "agreed-revision"}, revisionOrder: []string{"agreed-revision"},
-		designUpdates: []savedDesignUpdate{{Item: genhighbay.DesignUpdate{
-			Input: genhighbay.NewDesignUpdateEditAnswer(&genhighbay.DesignUpdateEditBranchAnswer{
-				Choices: []*genhighbay.DesignAnswer{answer},
-			}),
-			Status: genhighbay.NewDesignUpdateStateApplied(&genhighbay.DesignUpdateStateBranchApplied{
-				RequestRevision: declined, ProposalOutcome: proposalDeclined,
-			}),
-		}}},
+	f := newDeclinedAnswersFixture(t)
+	f.agreeToTimeline()
+	f.revise("declined", declinedNewKey)
+	declined := f.latest()
+	f.saveAppliedWords("Send it on Monday.")
+	f.decline()
+	applied := func() map[string]studioAppliedChoice {
+		record := loadMetadataRecord(t, f.cp, f.card.ChangeID)
+		revision, found, err := record.revisionMetadataAt(declined)
+		require.NoError(t, err)
+		require.True(t, found)
+		return record.studioAppliedAnswers(revision)
 	}
-	assert.Contains(t, record.studioAppliedAnswers(revision), "notify")
-	record.proposed = &revision
-	record.revisionOrder = append(record.revisionOrder, declined)
-	assert.Empty(t, record.studioAppliedAnswers(revision))
+	assert.Contains(t, applied(), declinedNewKey)
+	f.revise("declined", declinedNewKey)
+	require.Equal(t, declined, f.latest())
+	assert.Empty(t, applied())
 }
 
 // TestConfirmIntentRecordsAppliedFinalizedCommitment checks that an

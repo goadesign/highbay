@@ -98,6 +98,9 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 	if err := validateSavedDesignUpdates(f); err != nil {
 		return storedChangeCard{}, fmt.Errorf("change card %q design updates: %w", label, err)
 	}
+	if err := validateDeclinedDecisions(f); err != nil {
+		return storedChangeCard{}, fmt.Errorf("change card %q declined decisions: %w", label, err)
+	}
 	record := storedChangeCard{
 		card:                     card,
 		owner:                    f.Owner,
@@ -130,6 +133,7 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 		diagramLayouts:           cloneRawMessageMap(f.DiagramLayouts),
 		agreedLayoutJSON:         string(f.AgreedDiagramLayout),
 		designUpdates:            f.DesignUpdates,
+		declinedDecisions:        f.DeclinedDecisions,
 		deferredProposalRevision: f.DeferredProposalRevision,
 		architectureRepairs:      f.ArchitectureRepairs,
 		designHistory:            f.DesignHistory,

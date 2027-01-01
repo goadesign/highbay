@@ -668,7 +668,11 @@ func (c *ControlPlane) saveRevision(
 	}
 	revTargets := cloneRevisionTargets(current.revisionTargets)
 	if next.systemEval != nil {
-		next.draftSeq = c.nextDraftSeqLocked()
+		if next.draftSeq, err = c.nextDraftSeqLocked(current); err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "number revised cp1 draft")
+			return storedChangeCard{}, err
+		}
 	}
 	var revOrder []string
 	if next.systemEval != nil || len(current.revisionOrder) > 0 {
@@ -825,6 +829,9 @@ func (c *ControlPlane) declineRevision(
 			p.ChangeID,
 			record.proposed.card.RequestRevision,
 		))
+	}
+	if err := record.recordDeclinedDecisions(); err != nil {
+		return storedChangeCard{}, err
 	}
 	declined := *record.proposed
 	declinedRev := declined.card.RequestRevision

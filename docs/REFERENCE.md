@@ -4150,6 +4150,13 @@ agreed design, that permission ends too. A later proposal that leaves the choice
 out asks about it again. Answers and removals accepted before the agreement still
 count.
 
+Opening a version of a declined proposal with `get_studio_snapshot` shows its
+Decisions as they stood just before the decline, including answers and removals
+from earlier versions of that proposal. Choices from an earlier request still
+come from that request's own record. If a later proposal repeats the same
+content, the version ID shows the newest one. A version that is also part of the
+agreed design keeps its place there.
+
 Each applied update reports the person's decision in `proposal_outcome`:
 
 | `proposal_outcome` | Meaning |

@@ -914,6 +914,15 @@ func agreementDecisionAnswers(
 			}
 			if option := decisions.appliedInDraft(decision); option != nil {
 				authorize(decision.Key, option)
+				continue
+			}
+			// An earlier draft can hold the answer this design still uses.
+			// Answers from earlier requests stay with their own Agreement.
+			standing, assessed := decisions.standing[decision.Key]
+			if assessed && standing.Kind() == genhighbay.DecisionStandingKindRecordedHere &&
+				findRecordedDecisionAnswer(confirmed, decision.Key) == nil {
+				answer := *decisions.answers[decision.Key]
+				confirmed = upsertDecisionAnswer(confirmed, &answer)
 			}
 		}
 	}

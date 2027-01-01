@@ -262,7 +262,13 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	var draftSeq uint64
 	var skepticPass savedSkepticPass
 	if snapshot.systemEval != nil {
-		draftSeq = c.nextDraftSeqLocked()
+		if draftSeq, err = c.nextDraftSeqLocked(storedChangeCard{}); err != nil {
+			unlockLocks()
+			span.SetAttributes(attribute.String("highbay.public_summary", cp1SafeFaultSummary(false, cp1FaultRevision)))
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "number cp1 draft")
+			return nil, err
+		}
 		if reviewable {
 			skepticPass = newSkepticPass(draftSeq)
 			revTargets = map[string]map[string]string{rev: allTargetFingerprints(snapshot.systemEval)}

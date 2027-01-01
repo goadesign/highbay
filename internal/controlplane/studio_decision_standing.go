@@ -95,22 +95,28 @@ func (c *ControlPlane) assessWorkflowDecisions(
 }
 
 // readEarlierDecisionChoices includes answers recorded before this revision,
-// even when a later draft removed the Decision or changed its options.
+// even when a later draft removed the Decision or changed its options. An
+// Agreement saves every answer its design uses. Before the latest one, only
+// agreed versions supply answers, because a later proposal can repeat another
+// version and replace its saved answers. A declined version left the order, so
+// it reads what the decline recorded.
 func (record storedChangeCard) readEarlierDecisionChoices(revision storedRevision, basis decisionBasis) error {
 	id := revision.card.RequestRevision
-	seq := record.revisionDraftSeq(id)
-	removals := record.acceptedRemovals(id)
-	// A declined version left the order. It followed the agreed versions.
-	earlier := record.revisionOrder
-	if versions := record.versionsThrough(id); len(versions) != 0 {
-		earlier = versions[:len(versions)-1]
+	versions := record.versionsThrough(id)
+	if len(versions) == 0 {
+		record.readDeclinedDecisions(id, basis)
+		return nil
 	}
-	agreed := len(record.agreedVersions())
+	removals := record.acceptedRemovals()
+	earlier := versions[:len(versions)-1]
+	latestAgreement := -1
 	for position, previous := range earlier {
-		sequence := record.revisionDraftSeq(previous)
-		// A later proposal can repeat a version saved before the agreement. Its
-		// record then holds that proposal's answers, not the earlier ones.
-		if sequence < seq && (position >= agreed || sequence <= record.draftSeq) {
+		if _, agreed := record.agreementSummary(previous); agreed {
+			latestAgreement = position
+		}
+	}
+	for position, previous := range earlier {
+		if _, agreed := record.agreementSummary(previous); agreed || position > latestAgreement {
 			if err := record.readDecisionChoices(previous, basis); err != nil {
 				return err
 			}
@@ -326,12 +332,12 @@ func (b decisionBasis) assessDecisions(
 	return assessment
 }
 
-// acceptedRemovals groups the removals that count on the named version by the
-// version that applied them, so each ends only a choice recorded up to then.
-func (record storedChangeCard) acceptedRemovals(revision string) map[string][]*genhighbay.DesignUpdateEditBranchResolveRemoval {
+// acceptedRemovals groups the removals that count by the version that applied
+// them, so each ends only a choice recorded up to then.
+func (record storedChangeCard) acceptedRemovals() map[string][]*genhighbay.DesignUpdateEditBranchResolveRemoval {
 	removals := make(map[string][]*genhighbay.DesignUpdateEditBranchResolveRemoval)
 	for _, update := range record.designUpdates {
-		applied, ok := record.resultFor(update, revision)
+		applied, ok := update.standingResult()
 		if !ok {
 			continue
 		}
