@@ -31868,10 +31868,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           await React.act(() => openDeclineBtn.click());
           let declineDlg = dom.window.document.getElementById("workspace-decline-proposal");
           const quietDeclineCopy = "Continue with the design you already agreed to.";
-          const openProposalDeclineCopy =
-            "Your agreed design stays in place. Work specific to this proposal stops, and History keeps what you submitted. Change requests and work on the agreed design stay open.";
-          const openBuildDeclineCopy =
-            "Your agreed design stays in place. Work specific to this update stops, and History keeps what you submitted. Change requests and work on the agreed design stay open.";
+          const openDeclineCopy =
+            "Your agreed design stays in place. Work based on newer proposals stops. Change requests and work on the agreed design stay open. History keeps what you submitted.";
           assert.equal(declineDlg.querySelector(".highbay-modal-body")?.textContent?.trim(), quietDeclineCopy,
             "quiet Decline proposal dialog keeps concise agreed-design copy");
           const terminalUpdates = [
@@ -31889,9 +31887,9 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           ]) {
             await renderDecline("available", { designUpdates: [...terminalUpdates, declineUpdate("upd-open", activeStatus)] });
             assert.equal(dom.window.document.getElementById("workspace-decline-proposal").querySelector(".highbay-modal-body")?.textContent?.trim(),
-              openProposalDeclineCopy, `open ${activeStatus.state} update switches Decline proposal dialog to open-work copy`);
+              openDeclineCopy, `open ${activeStatus.state} update switches Decline proposal dialog to shared open-work copy`);
           }
-          // Roundtrip back to quiet and verify Build variant ("Discard this update?") for both states.
+          // Roundtrip back to quiet and verify Build variant ("Discard this update?") shares the same open-work copy.
           await renderDecline("available", { replacingBuild: true, designUpdates: terminalUpdates });
           declineDlg = dom.window.document.getElementById("workspace-decline-proposal");
           assert.equal(declineDlg.querySelector("h2")?.textContent?.trim(), "Discard this update?");
@@ -31902,8 +31900,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
             designUpdates: [...terminalUpdates, declineUpdate("upd-build-open", { state: "applying" })],
           });
           declineDlg = dom.window.document.getElementById("workspace-decline-proposal");
-          assert.equal(declineDlg.querySelector(".highbay-modal-body")?.textContent?.trim(), openBuildDeclineCopy,
-            "open update switches Discard update dialog to Build open-work copy");
+          assert.equal(declineDlg.querySelector(".highbay-modal-body")?.textContent?.trim(), openDeclineCopy,
+            "open update switches Discard update dialog to shared open-work copy");
           await renderDecline("available");
           declineDlg = dom.window.document.getElementById("workspace-decline-proposal");
           const declineConfirmBtn = btnNamed(declineDlg, "Decline proposal");

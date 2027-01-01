@@ -629,7 +629,7 @@ export function ProposalView({
       onClose={() => setDeclining(false)} footer={<Button variant="primary" availability={writes}
         onClick={() => { setDeclining(false); onDecline?.(); }}>{declineLabel}</Button>}>
       <p>{designUpdates.some(isCurrentUpdate)
-        ? `Your agreed design stays in place. Work specific to ${replacingBuild ? "this update" : "this proposal"} stops, and History keeps what you submitted. Change requests and work on the agreed design stay open.`
+        ? "Your agreed design stays in place. Work based on newer proposals stops. Change requests and work on the agreed design stay open. History keeps what you submitted."
         : "Continue with the design you already agreed to."}</p>
     </ModalDialog>
   );
