@@ -4151,11 +4151,19 @@ out asks about it again. Answers and removals accepted before the agreement stil
 count.
 
 Opening a version of a declined proposal with `get_studio_snapshot` shows its
-Decisions as they stood just before the decline, including answers and removals
-from earlier versions of that proposal. Choices from an earlier request still
-come from that request's own record. If a later proposal repeats the same
-content, the version ID shows the newest one. A version that is also part of the
-agreed design keeps its place there.
+Decisions as they stood at that version just before the decline. It includes
+answers and removals from earlier versions of that proposal, and nothing from
+later ones. Choices from an earlier request still come from that request's own
+record.
+
+A version ID identifies content, so a later proposal can repeat one:
+
+- If only declined proposals contained the version, its ID shows the latest one
+  saved.
+- If the version was saved on the way to an agreement and a declined proposal
+  repeated it, its ID keeps its place before that agreement. Highbay reads
+  earlier choices from that place. The answers on the version itself are the
+  latest ones saved.
 
 Each applied update reports the person's decision in `proposal_outcome`:
 
