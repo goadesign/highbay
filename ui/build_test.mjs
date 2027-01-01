@@ -11309,16 +11309,23 @@ test("a verdict's merge decisions, Check again and Set aside keep focus through 
     let held;
     let refusal;
     let opened;
-    const render = (availability, decisions) => React.act(async () => root.render(React.createElement(VerdictView, {
-      address: { kind: "verdict", id: "chg-1", runID: "run-2" }, result: run,
-      request: async (operation) => {
-        if (operation === "list_merge_review_files") return { ok: true, result: { files: [], total_count: 2 } };
+    let listingTotal = 2;
+    let listingFails = false;
+    let heldListing;
+    const render = (availability, decisions, shownRun = run) => React.act(async () => root.render(React.createElement(VerdictView, {
+      address: { kind: "verdict", id: "chg-1", runID: shownRun.run_id }, result: shownRun,
+      request: async (operation, payload) => {
+        if (operation === "list_merge_review_files") {
+          await heldListing;
+          if (listingFails) return { ok: false, message: "listing refused" };
+          return { ok: true, result: { files: [], total_count: listingTotal } };
+        }
         if (operation !== "prepare_merge_review") throw new Error(`unexpected request ${operation}`);
         await held;
         if (refusal !== undefined) return { ok: false, message: refusal.message, body: refusal };
-        return { ok: true, result: { id: "review-1", destination: { branch: "main", head_commit: "1".repeat(40) } } };
+        return { ok: true, result: { id: `review-${payload?.run_id ?? "run-2"}`, destination: { branch: "main", head_commit: "1".repeat(40) } } };
       },
-      history: { unreadable_runs: [], unreadable_holds_approval: true, current_target_id: "tgt-1", runs: [run] },
+      history: { unreadable_runs: [], unreadable_holds_approval: true, current_target_id: "tgt-1", runs: [shownRun] },
       deferredProposals: new Set(), branch: "main", branchCommit: "1".repeat(40), onNavigate: (address) => { opened = address; },
       onCheckAgain: () => sent.push("check"), onSetAside: () => sent.push("set aside"),
       offline: availability === "reconnecting", availability, pending: false, ...decisions,
@@ -11338,6 +11345,40 @@ test("a verdict's merge decisions, Check again and Set aside keep focus through 
     await React.act(async () => {});
     assert.ok(window.document.querySelector(".verdict-merge-destination")?.textContent.includes("into main · 2 changed files"),
       "the destination branch and changed-file count sit beside Approve and merge");
+
+    // The count arrives after the branch: the button keeps its place and state.
+    let releaseListing;
+    heldListing = new Promise((resolve) => { releaseListing = resolve; });
+    await render("available", current, { ...run, run_id: "run-3" });
+    await React.act(async () => {});
+    assert.equal(window.document.querySelector(".verdict-merge-destination")?.textContent.trim(), "into main",
+      "the branch shows before the count arrives");
+    const mergeRun3 = button("Approve and merge");
+    assert.deepEqual([mergeRun3.disabled, mergeRun3.getAttribute("aria-disabled")], [false, null]);
+    await React.act(async () => { releaseListing(); });
+    heldListing = undefined;
+    await React.act(async () => {});
+    assert.equal(window.document.querySelector(".verdict-merge-destination")?.textContent.trim(), "into main · 2 changed files");
+    assert.equal(button("Approve and merge"), mergeRun3, "the same button stays put when the count arrives");
+
+    // A count read that fails shows no number, never 0 files, and merging still works.
+    listingFails = true;
+    await render("available", current, { ...run, run_id: "run-4" });
+    await React.act(async () => {});
+    assert.equal(window.document.querySelector(".verdict-merge-destination")?.textContent.trim(), "into main",
+      "a failed count read shows no number");
+    assert.deepEqual([button("Approve and merge").disabled, button("Approve and merge").getAttribute("aria-disabled")], [false, null],
+      "Approve and merge still works when the count cannot be read");
+    listingFails = false;
+
+    // A new review never shows the previous review's count beside it.
+    listingTotal = 5;
+    await render("available", current, { ...run, run_id: "run-5" });
+    await React.act(async () => {});
+    assert.equal(window.document.querySelector(".verdict-merge-destination")?.textContent.trim(), "into main · 5 changed files",
+      "the count changes together with the review");
+    listingTotal = 2;
+    await render("available", current);
     await render("reconnecting", current);
     for (const control of [merge, checkAgain, setAside]) {
       control.focus();
