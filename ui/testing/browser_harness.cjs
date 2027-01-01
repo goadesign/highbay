@@ -269,11 +269,9 @@ function observe(tab, { method, params }) {
   }
 }
 
-// Every request is stored in tab.byId from its first event, but it joins
-// tab.requests only once Network.requestWillBeSent has set its url: Chrome
-// can send the extra-info (headers) event first, and consumers read
-// tab.requests expecting every entry to carry its url (new URL(entry.url)
-// must never see ""). Listing follows the order urls arrive in.
+// Chrome can send a request's headers before its address. A request joins
+// tab.requests only once its address is known, so every listed request can
+// be parsed.
 function requestEntry(tab, requestId) {
   let entry = tab.byId.get(requestId);
   if (!entry) {
@@ -12230,7 +12228,7 @@ async function captureBriefScreens(tab, directory, name, prepare, viewports = BR
   }
 }
 
-module.exports = { observe, requestEntry };
+module.exports = { observe };
 
 if (require.main === module) {
   main().catch((err) => {
