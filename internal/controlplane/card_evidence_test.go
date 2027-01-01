@@ -15,6 +15,29 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestSavedDesignWithoutStepActionsReturnsARefusal verifies that a missing
+// required action list is refused when a person opens the saved revision.
+func TestSavedDesignWithoutStepActionsReturnsARefusal(t *testing.T) {
+	t.Parallel()
+	cp := newControlPlane(t, Options{
+		Team: &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}},
+	})
+	eval := baseStudioSystemEval()
+	eval.Flows[0].Steps[0].UsesTools = nil
+	op := seedStudioRefreshOp(t, cp, studioOwner, strings.Repeat("c", 32), "missing-step-actions", eval)
+	card, err := proposeWithBriefFixture(t, cp, asCaller(studioOwner, CallerGuide), "Review the rollout.",
+		&genhighbay.ProposeChangePayload{
+			ChangeID: "review-rollout", StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
+		})
+	require.NoError(t, err)
+	snapshot, err := cp.GetStudioSnapshot(asCaller(studioOwner, CallerUser), &genhighbay.GetStudioSnapshotPayload{
+		ChangeID: &card.ChangeID, RequestRevision: &card.RequestRevision,
+	})
+	require.ErrorContains(t, err, "Open it with the Highbay version that saved it, or start a new request.")
+	assert.Equal(t, "conflict", goaErrorName(err))
+	assert.Nil(t, snapshot)
+}
+
 // TestInlineEvaluationConversionPreservesExactHistory proves interrupted
 // conversion leaves the old card intact and a restart reuses its durable evidence.
 func TestInlineEvaluationConversionPreservesExactHistory(t *testing.T) {
