@@ -142,6 +142,7 @@ func buildStudioSnapshotFromEval(
 		DefectsToRecheck:   []string{},
 		TraceTicks:         []*genhighbay.TraceTick{},
 		ServiceContracts:   []*genhighbay.StudioServiceContract{},
+		ToolUsage:          []*genhighbay.StudioToolUsage{},
 		NewServiceCode:     []*genhighbay.ServicePlacement{},
 		PulseStreams:       []*genhighbay.StudioPulseStream{},
 		PulsePools:         []*genhighbay.StudioPulsePool{},
@@ -168,6 +169,7 @@ func buildStudioSnapshotFromEval(
 		res.DecisionRemovals = nonNilSlice(assessment.removals)
 		res.TraceTicks = nonNilSlice(sysEval.TraceTicks)
 		res.ServiceContracts = nonNilSlice(sysEval.ServiceContracts)
+		res.ToolUsage = studioToolUsage(res)
 		if subjectKind == "proposal" {
 			res.NewServiceCode = servicePlacements(sysEval, sysEval.NewServiceCode)
 		}

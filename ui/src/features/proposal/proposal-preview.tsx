@@ -393,6 +393,7 @@ export function ProposalPreview({
                   openDecisionKeys={questionsToAnswer}
                   heading={<WorkspaceLink address={walkAddress(startFlow(item))} onNavigate={onNavigate} variant="accent" proposalLink>{row.subject}</WorkspaceLink>}
                   contractAddress={(serviceKey) => designAddress({ kind: "contracts", serviceKey })}
+                  designAddress={designAddress}
                   correction={correction === undefined ? undefined : {
                     label: "Request a change to " + row.subject,
                     expanded: correction.isOpen(row.target),

@@ -232,6 +232,8 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
             <FlowsView
               snapshot={snapshot}
               selectedFlowKey={resolved.flowKey}
+              focusedAction={resolved.stepKey === undefined || resolved.focusTool === undefined ? undefined
+                : { stepKey: resolved.stepKey, tool: resolved.focusTool }}
               subject={subject}
               openDecisionKeys={openDecisionKeys}
               saved={saved}

@@ -619,6 +619,11 @@
   border-style: dashed;
   border-color: var(--border-input);
 }
+@media (min-width: 641px) {
+  .overview-step:has([data-stacked="true"]) {
+    inline-size: 216px;
+  }
+}
 .overview-step[data-ask="true"] {
   border-color: var(--accent);
 }

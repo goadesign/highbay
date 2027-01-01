@@ -168,13 +168,13 @@
   margin-block-end: -8px;
 }
 
-.ct-back .workspace-link {
+.ct-back .workspace-link:not([data-variant]) {
   padding: 2px 0;
   color: var(--muted);
   font-size: 13px;
 }
 
-.ct-back .workspace-link:hover {
+.ct-back .workspace-link:not([data-variant]):hover {
   background: transparent;
   color: var(--text);
 }

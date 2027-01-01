@@ -17,7 +17,7 @@ var DesignEvidenceKind = Type("DesignEvidenceKind", String, func() {
 		"verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors",
 		"architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients",
 		"published_events", "subscribed_events", "dispatched_jobs", "processed_jobs",
-		"service_placements", "document_references",
+		"service_placements", "document_references", "unused_tools",
 	)
 })
 

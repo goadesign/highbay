@@ -7,6 +7,11 @@ import (
 	"strings"
 )
 
+// agentToolWorkSource is compiled against the target module's Goa-AI plan.
+//
+//go:embed agent_tool_work.go
+var agentToolWorkSource string
+
 const (
 	// harnessMainTemplate is the standalone evaluator program compiled and
 	// run with candidate.Run against the temporary design package.
@@ -49,7 +54,7 @@ const (
 	}`
 
 	// harnessServiceCall publishes the authored service contracts and per-service generated digests.
-	harnessServiceCall = "\n\tout.Services = studioServices\n\trecordStudioServiceGenerated(&out)"
+	harnessServiceCall = "\n\tout.Services = studioServices\n\trecordStudioServiceGenerated(&out, agentTools.packages)"
 
 	// harnessStoryAPIGuard skips Goa's synthesized default API when a design
 	// declares Stories without declaring a Goa API or Service.
@@ -204,6 +209,8 @@ type (
 		RequiresUI           bool
 		// BoundedResult reports the compiler's out-of-band result bounds contract.
 		BoundedResult        bool
+		// Work declares where the selected tool route sends its work.
+		Work declaredToolWork
 	}
 
 	output struct {
@@ -341,6 +348,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+	agentTools := collectAgentToolPlan(goaexpr.Root)
 	sources, err := generator.Sources({{GEN_IMPORT}}, roots)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -372,7 +380,7 @@ func main() {
 		seenEdges[k] = true
 		out.Edges = append(out.Edges, e)
 	}
-	if err := recordGeneratedSources(&out, sources); err != nil {
+	if err := recordGeneratedSources(&out, sources, agentTools); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}{{STORY_RECORD_CALL}}
@@ -760,14 +768,16 @@ func buildEvaluationProgram(loaded designLoad, studio, ownership bool) map[strin
 		"{{OWNERSHIP_READ}}", ownershipRead,
 		"{{OWNERSHIP_CALL}}", ownershipCall,
 	).Replace(mainSrc)
-	files := map[string]string{"main.go": mainSrc}
+	files := map[string]string{
+		"main.go": mainSrc,
+		"agent_tool_work.go": strings.Replace(agentToolWorkSource, "\npackage designeval\n", "\npackage main\n", 1),
+	}
 	if withOwnership {
 		addC4OwnershipProgram(files, loaded.modules[harnessStoryModule])
 	}
 	if studio {
 		files["studio_goa.go"] = studioGoaSource
 		files["studio_contract.go"] = strings.Replace(studioContractSource, "\npackage designeval\n", "\npackage main\n", 1)
-		files["c4_agent_packages.go"] = strings.Replace(workerAgentPackagesSource, "\npackage designeval\n", "\npackage main\n", 1)
 		files["c4_http_contract.go"] = strings.Replace(c4HTTPContractSource, "\npackage designeval\n", "\npackage main\n", 1)
 	}
 	if loaded.modules[harnessModelModule] {

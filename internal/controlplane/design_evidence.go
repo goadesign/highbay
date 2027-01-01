@@ -32,6 +32,12 @@ func studioDesignEvidence(design *studioDesign) []designEvidenceSection {
 	for _, flow := range unfinished {
 		coverage[[2]string{flow.Story, flow.Key}] = "unfinished"
 	}
+	var unused []*genhighbay.StudioToolUsage
+	for _, row := range s.ToolUsage {
+		if len(row.FlowKeys) == 0 {
+			unused = append(unused, row)
+		}
+	}
 	sections := []designEvidenceSection{
 		evidenceSection("agreement_blockers", blockers, func(b *genhighbay.StudioAgreementBlocker) designEvidenceEntry {
 			return evidenceEntry(derefStr(b.TargetKey), b.Kind, b.Message)
@@ -93,6 +99,13 @@ func studioDesignEvidence(design *studioDesign) []designEvidenceSection {
 			func(svc *genhighbay.StudioServiceContract) []*genhighbay.ToolContract { return svc.AgentTools },
 			func(t *genhighbay.ToolContract) (string, string) { return t.ID, t.Name },
 			genhighbay.EncodeToolContract),
+		evidenceSection("unused_tools", unused, func(row *genhighbay.StudioToolUsage) designEvidenceEntry {
+			if key, ok := row.Tool.AsAgent(); ok {
+				return evidenceEntry(string(key), row.ServiceKey, "Inside agent action absent from finished flows")
+			}
+			key, _ := row.Tool.AsMcp()
+			return evidenceEntry(string(key), row.ServiceKey, "MCP action absent from finished flows")
+		}, genhighbay.EncodeStudioToolUsage),
 		serviceEvidence("clients", s.ServiceContracts,
 			func(svc *genhighbay.StudioServiceContract) []*genhighbay.StudioClientPackage { return svc.Clients },
 			func(client *genhighbay.StudioClientPackage) (string, string) {

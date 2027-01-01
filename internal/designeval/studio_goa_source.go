@@ -9,11 +9,6 @@ import _ "embed"
 //go:embed studio_contract.go
 var studioContractSource string
 
-// workerAgentPackagesSource is also compiled into the Studio target program.
-//
-//go:embed c4_agent_packages.go
-var workerAgentPackagesSource string
-
 // studioGoaSource compiles only for Studio evaluation, against the same Goa
 // expressions as the generated files and existing agent tool catalog.
 const studioGoaSource = `package main
@@ -78,10 +73,6 @@ func init() {
 					return nil
 				}
 				servicePlan := plan.Service(goaexpr.Root)
-				agentImports, err := workerAgentPackages(plan, goaexpr.Root, authoredStudioServiceExprs)
-				if err != nil {
-					return err
-				}
 				attachedMCP := goaexpr.Root.Services[len(authoredStudioServiceExprs):]
 				mcpIdx := 0
 				studioServicePkgs = make(map[string]studioServicePkg, len(authoredStudioServiceExprs))
@@ -91,7 +82,6 @@ func init() {
 						return fmt.Errorf("resolve Studio service package for %q: %w", svc.Name, err)
 					}
 					authoredStudioServices[i].ContractImport = svcImp.Path
-					authoredStudioServices[i].AgentImports = agentImports[svc.Name]
 					var mcpPkg string
 					if mcpexpr.Root.GetMCP(svc) != nil {
 						if mcpIdx >= len(attachedMCP) {
@@ -272,8 +262,14 @@ func (c *studioContract) addError(item *studioMethod, declared *goaexpr.ErrorExp
 	})
 }
 
-func recordStudioServiceGenerated(out *output) {
-	for _, svc := range out.Services {
+// recordStudioServiceGenerated attaches planned packages to worker-only
+// services and records generated contract changes for all authored services.
+func recordStudioServiceGenerated(out *output, agentPackages map[string][]string) {
+	for i := range out.Services {
+		svc := &out.Services[i]
+		if len(svc.MethodKeys) == 0 {
+			svc.AgentImports = agentPackages[svc.ServiceKey]
+		}
 		for _, m := range svc.Methods {
 			if m.Name != "" && m.GoaMethod != "" && m.Name != m.GoaMethod {
 				if out.Declarations == nil {

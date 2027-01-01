@@ -127,7 +127,8 @@ func TestComputeStudioChangesCoversAllLayersAndServiceContainerPropagation(t *te
 					{AgentID: "alpha.triage_agent", MaxExecutionSeconds: 60},
 				},
 				AgentTools: []*genhighbay.ToolContract{
-					{ID: "alpha.triage_agent/tools.lookup", Toolset: "tools", Name: "lookup", Description: "Lookup"},
+					{ID: "alpha.triage_agent/tools.lookup", Toolset: "tools", Name: "lookup", Description: "Lookup",
+						Work: genhighbay.NewToolWorkUnspecified(&genhighbay.UnspecifiedToolWork{})},
 				},
 				Clients: []*genhighbay.StudioClientPackage{
 					{CallerService: "alpha", PackageName: "beta", TargetKey: "beta", Kind: "grpc", Operations: []string{"run"}, DocSymbol: "@client:alpha.beta"},

@@ -12,13 +12,16 @@ export type WalkPath = { kind: "example" | "branch"; key: string };
 // WalkPosition bookmarks one flow and case, or the scope at the end of a walk.
 export type WalkPosition =
   | { kind: "scope" }
-  | { kind: "flow"; flowKey: string; path?: WalkPath; tick?: number; stepKey?: string; diagram?: "system" | "sequence" };
+  | { kind: "flow"; flowKey: string; path?: WalkPath; tick?: number; stepKey?: string; diagram?: "system" | "sequence"; focusTool?: string };
+
+// FlowActionOrigin identifies the step that opened a tool contract.
+export type FlowActionOrigin = { flowKey: string; stepKey: string; walk?: true; path?: WalkPath };
 
 // DesignPosition identifies an evaluated record within a proposal or the merged project.
 export type DesignPosition =
-  | { kind: "overview"; flowKey?: string }
+  | { kind: "overview"; flowKey?: string; stepKey?: string; focusTool?: string }
   | { kind: "architecture"; viewKey?: string; selection?: string; flowKey?: string }
-  | { kind: "contracts"; serviceKey?: string; exposure?: string; typeKey?: string }
+  | { kind: "contracts"; serviceKey?: string; exposure?: string; typeKey?: string; fromFlow?: FlowActionOrigin }
   | { kind: "source"; file?: string; line?: number; column?: number; declaration?: { service: string; method?: string } }
   | { kind: "document"; file?: string; section?: string; format?: "markdown"; update?: string; repositoryCommit?: string }
   | { kind: "changes" };
@@ -132,6 +135,7 @@ export function workspaceURL(address: WorkspaceAddress): string {
         if (walk.stepKey !== undefined) query.set("step", walk.stepKey);
         else if (walk.tick !== undefined) query.set("tick", String(walk.tick));
         if (walk.diagram !== undefined) query.set("diagram", walk.diagram);
+        if (walk.focusTool !== undefined) query.set("focus-tool", walk.focusTool);
       }
       if (address.proposal.design !== undefined) writeDesignPosition(query, address.proposal.design);
     }
@@ -250,6 +254,8 @@ function writeDesignPosition(query: URLSearchParams, design: DesignPosition | un
   switch (design.kind) {
     case "overview":
       if (design.flowKey !== undefined) query.set("flow", design.flowKey);
+      if (design.stepKey !== undefined) query.set("step", design.stepKey);
+      if (design.focusTool !== undefined) query.set("focus-tool", design.focusTool);
       break;
     case "architecture":
       if (design.viewKey !== undefined) query.set("diagram", design.viewKey);
@@ -260,6 +266,12 @@ function writeDesignPosition(query: URLSearchParams, design: DesignPosition | un
       if (design.serviceKey !== undefined) query.set("service", design.serviceKey);
       if (design.exposure !== undefined) query.set("exposure", design.exposure);
       if (design.typeKey !== undefined) query.set("type", design.typeKey);
+      if (design.fromFlow !== undefined) {
+        query.set("flow", design.fromFlow.flowKey);
+        query.set("step", design.fromFlow.stepKey);
+        if (design.fromFlow.walk) query.set("from-walk", "1");
+        if (design.fromFlow.path !== undefined) query.set(design.fromFlow.path.kind, design.fromFlow.path.key);
+      }
       break;
     case "source":
       if (design.declaration !== undefined) {
@@ -284,7 +296,12 @@ function writeDesignPosition(query: URLSearchParams, design: DesignPosition | un
 // designFromURL reopens the same declared view or contract at its saved revision.
 function designFromURL(query: URLSearchParams, savedDesign = false): DesignPosition | undefined {
   switch (query.get("view")) {
-    case "overview": return { kind: "overview", flowKey: query.get("flow") || undefined };
+    case "overview": {
+      const stepKey = query.get("step");
+      const focusTool = query.get("focus-tool");
+      return { kind: "overview", flowKey: query.get("flow") || undefined,
+        ...(stepKey ? { stepKey } : {}), ...(focusTool ? { focusTool } : {}) };
+    }
     case "architecture":
       return {
         kind: "architecture",
@@ -292,8 +309,16 @@ function designFromURL(query: URLSearchParams, savedDesign = false): DesignPosit
         selection: query.get("element") || undefined,
         flowKey: query.get("flow") || undefined,
       };
-    case "contracts": return { kind: "contracts", serviceKey: query.get("service") || undefined,
-      exposure: query.get("exposure") || undefined, typeKey: query.get("type") || undefined };
+    case "contracts": {
+      const flowKey = query.get("flow");
+      const stepKey = query.get("step");
+      const fromFlow: FlowActionOrigin | undefined = flowKey && stepKey ? {
+        flowKey, stepKey, walk: query.get("from-walk") === "1" || undefined, path: walkPathFromURL(query),
+      } : undefined;
+      return { kind: "contracts", serviceKey: query.get("service") || undefined,
+        exposure: query.get("exposure") || undefined, typeKey: query.get("type") || undefined,
+        ...(fromFlow === undefined ? {} : { fromFlow }) };
+    }
     case "source": {
       const service = query.get("service");
       if (service) return { kind: "source", declaration: { service, method: query.get("method") || undefined } };
@@ -319,16 +344,24 @@ function walkFromURL(query: URLSearchParams): WalkPosition | undefined {
   if (view === "scope") return { kind: "scope" };
   const flowKey = query.get("flow");
   if (view !== "flow" || !flowKey) return undefined;
-  const example = query.get("example");
-  const branch = query.get("branch");
-  const path: WalkPath | undefined = example ? { kind: "example", key: example } : branch ? { kind: "branch", key: branch } : undefined;
+  const path = walkPathFromURL(query);
   const rawTick = query.get("tick");
   const tick = rawTick ? Number(rawTick) : Number.NaN;
   const stepKey = query.get("step") || undefined;
   const diagram = query.get("diagram");
+  const focusTool = query.get("focus-tool");
   return {
     kind: "flow", flowKey, path, ...(stepKey === undefined ? {} : { stepKey }),
     tick: stepKey === undefined && Number.isSafeInteger(tick) && tick >= 0 ? tick : undefined,
     diagram: diagram === "sequence" || diagram === "system" ? diagram : undefined,
+    ...(focusTool ? { focusTool } : {}),
   };
+}
+
+function walkPathFromURL(query: URLSearchParams): WalkPath | undefined {
+  const example = query.get("example");
+  const branch = query.get("branch");
+  if (example) return { kind: "example", key: example };
+  if (branch) return { kind: "branch", key: branch };
+  return undefined;
 }

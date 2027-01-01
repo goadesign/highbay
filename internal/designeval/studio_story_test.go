@@ -261,13 +261,13 @@ func TestStoryStepTools(t *testing.T) {
 			out := &SystemEvaluation{ServiceContracts: []*genhighbay.StudioServiceContract{service, otherService}}
 			compiler := studioCompiler{out: out}
 			step := &genhighbay.StudioFlowStep{
-				Key: "mitigate", ByAgent: &tt.agent, RequiresConfirmation: tt.approval,
+				Key: "mitigate", ByAgent: &tt.agent, RequiresConfirmation: tt.approval, UsesTools: tt.tools,
 			}
 			owner := service
 			if tt.agent == "operator" {
 				owner = otherService
 			}
-			compiler.checkStepAgent("response", step, tt.tools, owner)
+			compiler.checkStepAgent("response", step, owner)
 			if tt.want == "" {
 				assert.Empty(t, out.Diagnostics)
 				return
@@ -320,7 +320,7 @@ func TestStoryActorCallBindings(t *testing.T) {
 			step := compiler.compileStep("triage", &genhighbay.StudioFlowStep{
 				Key: "route", Kind: tt.kind, AreaKey: new("response"), ActorKey: new("engineer"),
 				Calls: []*genhighbay.StudioFlowCall{{ServiceKey: "intake", Operation: tt.operation}},
-			}, nil, nil)
+			}, nil)
 			cue := buildStepCue(step, out.Bindings, nil)
 			assert.Equal(t, tt.wantEdges, cue.C4EdgeKeys)
 			assert.Equal(t, tt.wantCode != "", cue.Unbound)

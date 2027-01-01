@@ -4099,6 +4099,9 @@ type GetStudioSnapshotResponseBody struct {
 	TraceTicks []*TraceTickResponseBody `form:"trace_ticks,omitempty" json:"trace_ticks,omitempty" xml:"trace_ticks,omitempty"`
 	// Per-service Contract Sheet summaries.
 	ServiceContracts []*StudioServiceContractResponseBody `form:"service_contracts,omitempty" json:"service_contracts,omitempty" xml:"service_contracts,omitempty"`
+	// Finished flows that name each action offered to agents. Actions with no
+	// finished flows are review information.
+	ToolUsage []*StudioToolUsageResponseBody `form:"tool_usage,omitempty" json:"tool_usage,omitempty" xml:"tool_usage,omitempty"`
 	// Locations the proposed design reserves for the Builder to write new service
 	// code. Empty when the proposal reserves none or the snapshot describes the
 	// current or agreed design.
@@ -19320,6 +19323,9 @@ type ToolContractResponseBody struct {
 	RequiresConfirmation *bool `form:"requires_confirmation,omitempty" json:"requires_confirmation,omitempty" xml:"requires_confirmation,omitempty"`
 	// True when the tool declares a BoundedResult cursor/truncation contract.
 	BoundedResult *bool `form:"bounded_result,omitempty" json:"bounded_result,omitempty" xml:"bounded_result,omitempty"`
+	// Where the compiled tool declaration sends its work. This describes the
+	// design, without inferring runtime behavior.
+	Work *ToolWorkResponseBody `form:"work,omitempty" json:"work,omitempty" xml:"work,omitempty"`
 }
 
 // ToolInputBindingResponseBody is used to define fields on response body types.
@@ -19335,6 +19341,39 @@ type ToolInputBindingResponseBody struct {
 	LookupTextOnlyArgsSchema *string `form:"lookup_text_only_args_schema,omitempty" json:"lookup_text_only_args_schema,omitempty" xml:"lookup_text_only_args_schema,omitempty"`
 	// Compiler-listed fields supplied outside the ordinary bound model input.
 	InjectedFields []string `form:"injected_fields,omitempty" json:"injected_fields,omitempty" xml:"injected_fields,omitempty"`
+}
+
+// AgentToolWorkResponseBody is used to define fields on response body types.
+type AgentToolWorkResponseBody struct {
+	// Exact compiled identity of the agent that exported the tool.
+	AgentID *string `form:"agent_id,omitempty" json:"agent_id,omitempty" xml:"agent_id,omitempty"`
+	// Name of the exporting agent as declared in the design.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+}
+
+// MethodToolWorkResponseBody is used to define fields on response body types.
+type MethodToolWorkResponseBody struct {
+	// Goa service that declares the bound method.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+	// Name of the bound Goa method.
+	Method *string `form:"method,omitempty" json:"method,omitempty" xml:"method,omitempty"`
+}
+
+// MCPToolWorkResponseBody is used to define fields on response body types.
+type MCPToolWorkResponseBody struct {
+	// Goa service offering the action over MCP.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+}
+
+// ExternalToolWorkResponseBody is used to define fields on response body types.
+type ExternalToolWorkResponseBody struct {
+	// Name of the external server or registry when declared.
+	Provider *string `form:"provider,omitempty" json:"provider,omitempty" xml:"provider,omitempty"`
+}
+
+// UnspecifiedToolWorkResponseBody is used to define fields on response body
+// types.
+type UnspecifiedToolWorkResponseBody struct {
 }
 
 // LiveTargetNoneResponseBody is used to define fields on response body types.
@@ -23656,7 +23695,7 @@ type StudioFlowStepResponseBody struct {
 	Key *string `form:"key,omitempty" json:"key,omitempty" xml:"key,omitempty"`
 	// Causal step role.
 	Kind *string `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
-	// Actor who initiates a Trigger or performs a later step.
+	// Key of the actor who does this step.
 	ActorKey *string `form:"actor_key,omitempty" json:"actor_key,omitempty" xml:"actor_key,omitempty"`
 	// Area key hosting this step when assigned.
 	AreaKey *string `form:"area_key,omitempty" json:"area_key,omitempty" xml:"area_key,omitempty"`
@@ -23677,6 +23716,11 @@ type StudioFlowStepResponseBody struct {
 	When *string `form:"when,omitempty" json:"when,omitempty" xml:"when,omitempty"`
 	// Goa-AI Agent key when an agent performs this step.
 	ByAgent *string `form:"by_agent,omitempty" json:"by_agent,omitempty" xml:"by_agent,omitempty"`
+	// Exact compiled identity of the agent after the step is bound to a service.
+	AgentID *string `form:"agent_id,omitempty" json:"agent_id,omitempty" xml:"agent_id,omitempty"`
+	// Exact tool IDs declared on the step for the named agent without its consumer
+	// prefix. Empty when no tool is named.
+	UsesTools []string `form:"uses_tools,omitempty" json:"uses_tools,omitempty" xml:"uses_tools,omitempty"`
 	// True when this step gates side effects behind human Confirmation.
 	RequiresConfirmation *bool `form:"requires_confirmation,omitempty" json:"requires_confirmation,omitempty" xml:"requires_confirmation,omitempty"`
 	// True when this step marks a terminal Flow or Branch outcome.
@@ -23699,6 +23743,9 @@ type StudioFlowCallResponseBody struct {
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
 	// Method or MCP tool name.
 	Operation *string `form:"operation,omitempty" json:"operation,omitempty" xml:"operation,omitempty"`
+	// Exact MCP exposure key when the actor on this step calls the service's MCP
+	// tool.
+	McpTool *string `form:"mcp_tool,omitempty" json:"mcp_tool,omitempty" xml:"mcp_tool,omitempty"`
 }
 
 // StudioFlowStreamEventResponseBody is used to define fields on response body
@@ -24328,6 +24375,17 @@ type StudioClientPackageResponseBody struct {
 	Operations []string `form:"operations,omitempty" json:"operations,omitempty" xml:"operations,omitempty"`
 	// @client:<caller>.<pkg> symbol anchor.
 	DocSymbol *string `form:"doc_symbol,omitempty" json:"doc_symbol,omitempty" xml:"doc_symbol,omitempty"`
+}
+
+// StudioToolUsageResponseBody is used to define fields on response body types.
+type StudioToolUsageResponseBody struct {
+	// Service containing the action's contract.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+	// Exact action referenced by the finished flows.
+	Tool *StudioToolReferenceResponseBody `form:"tool,omitempty" json:"tool,omitempty" xml:"tool,omitempty"`
+	// Distinct finished flows that use this action, in flow order. Empty when none
+	// uses it.
+	FlowKeys []string `form:"flow_keys,omitempty" json:"flow_keys,omitempty" xml:"flow_keys,omitempty"`
 }
 
 // StudioPulseStreamResponseBody is used to define fields on response body
@@ -44791,6 +44849,158 @@ func (u *StudioSourceTargetResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// StudioToolReferenceResponseBody holds exactly one of its branch values.
+type StudioToolReferenceResponseBody struct {
+	kind  StudioToolReferenceResponseBodyKind
+	agent string
+	mcp   string
+}
+
+// StudioToolReferenceResponseBodyKind records which StudioToolReferenceResponseBody branch is selected.
+type StudioToolReferenceResponseBodyKind string
+
+const (
+	// StudioToolReferenceResponseBodyKindAgent identifies the agent branch.
+	StudioToolReferenceResponseBodyKindAgent StudioToolReferenceResponseBodyKind = "agent"
+	// StudioToolReferenceResponseBodyKindMcp identifies the mcp branch.
+	StudioToolReferenceResponseBodyKindMcp StudioToolReferenceResponseBodyKind = "mcp"
+)
+
+// Kind returns the selected branch.
+func (u StudioToolReferenceResponseBody) Kind() StudioToolReferenceResponseBodyKind {
+	return u.kind
+}
+
+// NewStudioToolReferenceResponseBodyAgent constructs StudioToolReferenceResponseBody with the agent branch set.
+func NewStudioToolReferenceResponseBodyAgent(v string) StudioToolReferenceResponseBody {
+	return StudioToolReferenceResponseBody{
+		kind:  StudioToolReferenceResponseBodyKindAgent,
+		agent: v,
+	}
+}
+
+// AsAgent returns the value when the agent branch is selected.
+func (u StudioToolReferenceResponseBody) AsAgent() (_ string, ok bool) {
+	if u.kind != StudioToolReferenceResponseBodyKindAgent {
+		return
+	}
+	return u.agent, true
+}
+
+// SetAgent selects the agent branch and stores v.
+func (u *StudioToolReferenceResponseBody) SetAgent(v string) {
+	*u = StudioToolReferenceResponseBody{
+		kind:  StudioToolReferenceResponseBodyKindAgent,
+		agent: v,
+	}
+}
+
+// NewStudioToolReferenceResponseBodyMcp constructs StudioToolReferenceResponseBody with the mcp branch set.
+func NewStudioToolReferenceResponseBodyMcp(v string) StudioToolReferenceResponseBody {
+	return StudioToolReferenceResponseBody{
+		kind: StudioToolReferenceResponseBodyKindMcp,
+		mcp:  v,
+	}
+}
+
+// AsMcp returns the value when the mcp branch is selected.
+func (u StudioToolReferenceResponseBody) AsMcp() (_ string, ok bool) {
+	if u.kind != StudioToolReferenceResponseBodyKindMcp {
+		return
+	}
+	return u.mcp, true
+}
+
+// SetMcp selects the mcp branch and stores v.
+func (u *StudioToolReferenceResponseBody) SetMcp(v string) {
+	*u = StudioToolReferenceResponseBody{
+		kind: StudioToolReferenceResponseBodyKindMcp,
+		mcp:  v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u StudioToolReferenceResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u StudioToolReferenceResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(StudioToolReferenceResponseBodyKindAgent),
+			string(StudioToolReferenceResponseBodyKindMcp),
+		})
+	case StudioToolReferenceResponseBodyKindAgent:
+		return u.agent, nil
+	case StudioToolReferenceResponseBodyKindMcp:
+		return u.mcp, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(StudioToolReferenceResponseBodyKindAgent),
+			string(StudioToolReferenceResponseBodyKindMcp),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u StudioToolReferenceResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *StudioToolReferenceResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "StudioToolReferenceResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(StudioToolReferenceResponseBodyKindAgent):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAgent(v)
+	case string(StudioToolReferenceResponseBodyKindMcp):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetMcp(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "StudioToolReferenceResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(StudioToolReferenceResponseBodyKindAgent),
+			string(StudioToolReferenceResponseBodyKindMcp),
+		})
+	}
+	return nil
+}
+
 // TeamMessageSubjectRequestBody holds exactly one of its branch values.
 type TeamMessageSubjectRequestBody struct {
 	kind                TeamMessageSubjectRequestBodyKind
@@ -46592,6 +46802,287 @@ func (u *TestWriterWorkResponseBody) UnmarshalJSON(data []byte) error {
 			string(TestWriterWorkResponseBodyKindReplaced),
 			string(TestWriterWorkResponseBodyKindWaiting),
 			string(TestWriterWorkResponseBodyKindNoWork),
+		})
+	}
+	return nil
+}
+
+// ToolWorkResponseBody holds exactly one of its branch values.
+type ToolWorkResponseBody struct {
+	kind          ToolWorkResponseBodyKind
+	agent         *AgentToolWorkResponseBody
+	method        *MethodToolWorkResponseBody
+	mcp           *MCPToolWorkResponseBody
+	outsideDesign *ExternalToolWorkResponseBody
+	unspecified   *UnspecifiedToolWorkResponseBody
+}
+
+// ToolWorkResponseBodyKind records which ToolWorkResponseBody branch is selected.
+type ToolWorkResponseBodyKind string
+
+const (
+	// ToolWorkResponseBodyKindAgent identifies the agent branch.
+	ToolWorkResponseBodyKindAgent ToolWorkResponseBodyKind = "agent"
+	// ToolWorkResponseBodyKindMethod identifies the method branch.
+	ToolWorkResponseBodyKindMethod ToolWorkResponseBodyKind = "method"
+	// ToolWorkResponseBodyKindMcp identifies the mcp branch.
+	ToolWorkResponseBodyKindMcp ToolWorkResponseBodyKind = "mcp"
+	// ToolWorkResponseBodyKindOutsideDesign identifies the outside_design branch.
+	ToolWorkResponseBodyKindOutsideDesign ToolWorkResponseBodyKind = "outside_design"
+	// ToolWorkResponseBodyKindUnspecified identifies the unspecified branch.
+	ToolWorkResponseBodyKindUnspecified ToolWorkResponseBodyKind = "unspecified"
+)
+
+// Kind returns the selected branch.
+func (u ToolWorkResponseBody) Kind() ToolWorkResponseBodyKind {
+	return u.kind
+}
+
+// NewToolWorkResponseBodyAgent constructs ToolWorkResponseBody with the agent branch set.
+func NewToolWorkResponseBodyAgent(v *AgentToolWorkResponseBody) ToolWorkResponseBody {
+	return ToolWorkResponseBody{
+		kind:  ToolWorkResponseBodyKindAgent,
+		agent: v,
+	}
+}
+
+// AsAgent returns the value when the agent branch is selected.
+func (u ToolWorkResponseBody) AsAgent() (_ *AgentToolWorkResponseBody, ok bool) {
+	if u.kind != ToolWorkResponseBodyKindAgent {
+		return
+	}
+	return u.agent, true
+}
+
+// SetAgent selects the agent branch and stores v.
+func (u *ToolWorkResponseBody) SetAgent(v *AgentToolWorkResponseBody) {
+	*u = ToolWorkResponseBody{
+		kind:  ToolWorkResponseBodyKindAgent,
+		agent: v,
+	}
+}
+
+// NewToolWorkResponseBodyMethod constructs ToolWorkResponseBody with the method branch set.
+func NewToolWorkResponseBodyMethod(v *MethodToolWorkResponseBody) ToolWorkResponseBody {
+	return ToolWorkResponseBody{
+		kind:   ToolWorkResponseBodyKindMethod,
+		method: v,
+	}
+}
+
+// AsMethod returns the value when the method branch is selected.
+func (u ToolWorkResponseBody) AsMethod() (_ *MethodToolWorkResponseBody, ok bool) {
+	if u.kind != ToolWorkResponseBodyKindMethod {
+		return
+	}
+	return u.method, true
+}
+
+// SetMethod selects the method branch and stores v.
+func (u *ToolWorkResponseBody) SetMethod(v *MethodToolWorkResponseBody) {
+	*u = ToolWorkResponseBody{
+		kind:   ToolWorkResponseBodyKindMethod,
+		method: v,
+	}
+}
+
+// NewToolWorkResponseBodyMcp constructs ToolWorkResponseBody with the mcp branch set.
+func NewToolWorkResponseBodyMcp(v *MCPToolWorkResponseBody) ToolWorkResponseBody {
+	return ToolWorkResponseBody{
+		kind: ToolWorkResponseBodyKindMcp,
+		mcp:  v,
+	}
+}
+
+// AsMcp returns the value when the mcp branch is selected.
+func (u ToolWorkResponseBody) AsMcp() (_ *MCPToolWorkResponseBody, ok bool) {
+	if u.kind != ToolWorkResponseBodyKindMcp {
+		return
+	}
+	return u.mcp, true
+}
+
+// SetMcp selects the mcp branch and stores v.
+func (u *ToolWorkResponseBody) SetMcp(v *MCPToolWorkResponseBody) {
+	*u = ToolWorkResponseBody{
+		kind: ToolWorkResponseBodyKindMcp,
+		mcp:  v,
+	}
+}
+
+// NewToolWorkResponseBodyOutsideDesign constructs ToolWorkResponseBody with the outside_design branch set.
+func NewToolWorkResponseBodyOutsideDesign(v *ExternalToolWorkResponseBody) ToolWorkResponseBody {
+	return ToolWorkResponseBody{
+		kind:          ToolWorkResponseBodyKindOutsideDesign,
+		outsideDesign: v,
+	}
+}
+
+// AsOutsideDesign returns the value when the outside_design branch is selected.
+func (u ToolWorkResponseBody) AsOutsideDesign() (_ *ExternalToolWorkResponseBody, ok bool) {
+	if u.kind != ToolWorkResponseBodyKindOutsideDesign {
+		return
+	}
+	return u.outsideDesign, true
+}
+
+// SetOutsideDesign selects the outside_design branch and stores v.
+func (u *ToolWorkResponseBody) SetOutsideDesign(v *ExternalToolWorkResponseBody) {
+	*u = ToolWorkResponseBody{
+		kind:          ToolWorkResponseBodyKindOutsideDesign,
+		outsideDesign: v,
+	}
+}
+
+// NewToolWorkResponseBodyUnspecified constructs ToolWorkResponseBody with the unspecified branch set.
+func NewToolWorkResponseBodyUnspecified(v *UnspecifiedToolWorkResponseBody) ToolWorkResponseBody {
+	return ToolWorkResponseBody{
+		kind:        ToolWorkResponseBodyKindUnspecified,
+		unspecified: v,
+	}
+}
+
+// AsUnspecified returns the value when the unspecified branch is selected.
+func (u ToolWorkResponseBody) AsUnspecified() (_ *UnspecifiedToolWorkResponseBody, ok bool) {
+	if u.kind != ToolWorkResponseBodyKindUnspecified {
+		return
+	}
+	return u.unspecified, true
+}
+
+// SetUnspecified selects the unspecified branch and stores v.
+func (u *ToolWorkResponseBody) SetUnspecified(v *UnspecifiedToolWorkResponseBody) {
+	*u = ToolWorkResponseBody{
+		kind:        ToolWorkResponseBodyKindUnspecified,
+		unspecified: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u ToolWorkResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u ToolWorkResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(ToolWorkResponseBodyKindAgent),
+			string(ToolWorkResponseBodyKindMethod),
+			string(ToolWorkResponseBodyKindMcp),
+			string(ToolWorkResponseBodyKindOutsideDesign),
+			string(ToolWorkResponseBodyKindUnspecified),
+		})
+	case ToolWorkResponseBodyKindAgent:
+		if u.agent == nil {
+			return nil, goa.MissingFieldError("value", "ToolWorkResponseBody")
+		}
+		return u.agent, nil
+	case ToolWorkResponseBodyKindMethod:
+		if u.method == nil {
+			return nil, goa.MissingFieldError("value", "ToolWorkResponseBody")
+		}
+		return u.method, nil
+	case ToolWorkResponseBodyKindMcp:
+		if u.mcp == nil {
+			return nil, goa.MissingFieldError("value", "ToolWorkResponseBody")
+		}
+		return u.mcp, nil
+	case ToolWorkResponseBodyKindOutsideDesign:
+		if u.outsideDesign == nil {
+			return nil, goa.MissingFieldError("value", "ToolWorkResponseBody")
+		}
+		return u.outsideDesign, nil
+	case ToolWorkResponseBodyKindUnspecified:
+		if u.unspecified == nil {
+			return nil, goa.MissingFieldError("value", "ToolWorkResponseBody")
+		}
+		return u.unspecified, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(ToolWorkResponseBodyKindAgent),
+			string(ToolWorkResponseBodyKindMethod),
+			string(ToolWorkResponseBodyKindMcp),
+			string(ToolWorkResponseBodyKindOutsideDesign),
+			string(ToolWorkResponseBodyKindUnspecified),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u ToolWorkResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *ToolWorkResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "ToolWorkResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(ToolWorkResponseBodyKindAgent):
+		var v *AgentToolWorkResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAgent(v)
+	case string(ToolWorkResponseBodyKindMethod):
+		var v *MethodToolWorkResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetMethod(v)
+	case string(ToolWorkResponseBodyKindMcp):
+		var v *MCPToolWorkResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetMcp(v)
+	case string(ToolWorkResponseBodyKindOutsideDesign):
+		var v *ExternalToolWorkResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOutsideDesign(v)
+	case string(ToolWorkResponseBodyKindUnspecified):
+		var v *UnspecifiedToolWorkResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnspecified(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "ToolWorkResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(ToolWorkResponseBodyKindAgent),
+			string(ToolWorkResponseBodyKindMethod),
+			string(ToolWorkResponseBodyKindMcp),
+			string(ToolWorkResponseBodyKindOutsideDesign),
+			string(ToolWorkResponseBodyKindUnspecified),
 		})
 	}
 	return nil
@@ -64977,6 +65468,14 @@ func NewGetStudioSnapshotStudioSnapshotOK(body *GetStudioSnapshotResponseBody) *
 		}
 		v.ServiceContracts[i] = unmarshalStudioServiceContractResponseBodyToHighbayStudioServiceContract(val)
 	}
+	v.ToolUsage = make([]*highbay.StudioToolUsage, len(body.ToolUsage))
+	for i, val := range body.ToolUsage {
+		if val == nil {
+			v.ToolUsage[i] = nil
+			continue
+		}
+		v.ToolUsage[i] = unmarshalStudioToolUsageResponseBodyToHighbayStudioToolUsage(val)
+	}
 	v.NewServiceCode = make([]*highbay.ServicePlacement, len(body.NewServiceCode))
 	for i, val := range body.NewServiceCode {
 		if val == nil {
@@ -74567,6 +75066,9 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 	if body.ServiceContracts == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("service_contracts", "body"))
 	}
+	if body.ToolUsage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("tool_usage", "body"))
+	}
 	if body.NewServiceCode == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("new_service_code", "body"))
 	}
@@ -74781,6 +75283,13 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 	for _, e := range body.ServiceContracts {
 		if e != nil {
 			if err2 := validateStudioServiceContractResponseBody(e, "body.service_contracts[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.ToolUsage {
+		if e != nil {
+			if err2 := validateStudioToolUsageResponseBody(e, "body.tool_usage[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -98220,8 +98729,8 @@ func ValidateDesignEvidenceCountResponseBody(body *DesignEvidenceCountResponseBo
 		err = goa.MergeErrors(err, goa.MissingFieldError("count", "body"))
 	}
 	if body.Kind != nil {
-		if !(*body.Kind == "agreement_blockers" || *body.Kind == "diagnostics" || *body.Kind == "flows" || *body.Kind == "changes" || *body.Kind == "decisions" || *body.Kind == "decision_removals" || *body.Kind == "decision_answers" || *body.Kind == "findings" || *body.Kind == "areas" || *body.Kind == "services" || *body.Kind == "operations" || *body.Kind == "types" || *body.Kind == "containers" || *body.Kind == "relationships" || *body.Kind == "agent_policies" || *body.Kind == "agent_tools" || *body.Kind == "service_policies" || *body.Kind == "service_tools" || *body.Kind == "streams" || *body.Kind == "pools" || *body.Kind == "documents" || *body.Kind == "dependency_floor" || *body.Kind == "verification_plan" || *body.Kind == "trace_ticks" || *body.Kind == "embedded_files" || *body.Kind == "model" || *body.Kind == "design_predecessors" || *body.Kind == "architecture_summary" || *body.Kind == "architecture_repair_gaps" || *body.Kind == "source_files" || *body.Kind == "agreed_predecessors" || *body.Kind == "clients" || *body.Kind == "published_events" || *body.Kind == "subscribed_events" || *body.Kind == "dispatched_jobs" || *body.Kind == "processed_jobs" || *body.Kind == "service_placements" || *body.Kind == "document_references") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		if !(*body.Kind == "agreement_blockers" || *body.Kind == "diagnostics" || *body.Kind == "flows" || *body.Kind == "changes" || *body.Kind == "decisions" || *body.Kind == "decision_removals" || *body.Kind == "decision_answers" || *body.Kind == "findings" || *body.Kind == "areas" || *body.Kind == "services" || *body.Kind == "operations" || *body.Kind == "types" || *body.Kind == "containers" || *body.Kind == "relationships" || *body.Kind == "agent_policies" || *body.Kind == "agent_tools" || *body.Kind == "service_policies" || *body.Kind == "service_tools" || *body.Kind == "streams" || *body.Kind == "pools" || *body.Kind == "documents" || *body.Kind == "dependency_floor" || *body.Kind == "verification_plan" || *body.Kind == "trace_ticks" || *body.Kind == "embedded_files" || *body.Kind == "model" || *body.Kind == "design_predecessors" || *body.Kind == "architecture_summary" || *body.Kind == "architecture_repair_gaps" || *body.Kind == "source_files" || *body.Kind == "agreed_predecessors" || *body.Kind == "clients" || *body.Kind == "published_events" || *body.Kind == "subscribed_events" || *body.Kind == "dispatched_jobs" || *body.Kind == "processed_jobs" || *body.Kind == "service_placements" || *body.Kind == "document_references" || *body.Kind == "unused_tools") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references", "unused_tools"}))
 		}
 	}
 	if body.Count != nil {
@@ -98242,8 +98751,8 @@ func validateDesignEvidenceCountResponseBody(body *DesignEvidenceCountResponseBo
 		err = goa.MergeErrors(err, goa.MissingFieldError("count", path))
 	}
 	if body.Kind != nil {
-		if !(*body.Kind == "agreement_blockers" || *body.Kind == "diagnostics" || *body.Kind == "flows" || *body.Kind == "changes" || *body.Kind == "decisions" || *body.Kind == "decision_removals" || *body.Kind == "decision_answers" || *body.Kind == "findings" || *body.Kind == "areas" || *body.Kind == "services" || *body.Kind == "operations" || *body.Kind == "types" || *body.Kind == "containers" || *body.Kind == "relationships" || *body.Kind == "agent_policies" || *body.Kind == "agent_tools" || *body.Kind == "service_policies" || *body.Kind == "service_tools" || *body.Kind == "streams" || *body.Kind == "pools" || *body.Kind == "documents" || *body.Kind == "dependency_floor" || *body.Kind == "verification_plan" || *body.Kind == "trace_ticks" || *body.Kind == "embedded_files" || *body.Kind == "model" || *body.Kind == "design_predecessors" || *body.Kind == "architecture_summary" || *body.Kind == "architecture_repair_gaps" || *body.Kind == "source_files" || *body.Kind == "agreed_predecessors" || *body.Kind == "clients" || *body.Kind == "published_events" || *body.Kind == "subscribed_events" || *body.Kind == "dispatched_jobs" || *body.Kind == "processed_jobs" || *body.Kind == "service_placements" || *body.Kind == "document_references") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		if !(*body.Kind == "agreement_blockers" || *body.Kind == "diagnostics" || *body.Kind == "flows" || *body.Kind == "changes" || *body.Kind == "decisions" || *body.Kind == "decision_removals" || *body.Kind == "decision_answers" || *body.Kind == "findings" || *body.Kind == "areas" || *body.Kind == "services" || *body.Kind == "operations" || *body.Kind == "types" || *body.Kind == "containers" || *body.Kind == "relationships" || *body.Kind == "agent_policies" || *body.Kind == "agent_tools" || *body.Kind == "service_policies" || *body.Kind == "service_tools" || *body.Kind == "streams" || *body.Kind == "pools" || *body.Kind == "documents" || *body.Kind == "dependency_floor" || *body.Kind == "verification_plan" || *body.Kind == "trace_ticks" || *body.Kind == "embedded_files" || *body.Kind == "model" || *body.Kind == "design_predecessors" || *body.Kind == "architecture_summary" || *body.Kind == "architecture_repair_gaps" || *body.Kind == "source_files" || *body.Kind == "agreed_predecessors" || *body.Kind == "clients" || *body.Kind == "published_events" || *body.Kind == "subscribed_events" || *body.Kind == "dispatched_jobs" || *body.Kind == "processed_jobs" || *body.Kind == "service_placements" || *body.Kind == "document_references" || *body.Kind == "unused_tools") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references", "unused_tools"}))
 		}
 	}
 	if body.Count != nil {
@@ -98264,8 +98773,8 @@ func ValidateDesignEvidenceReferenceResponseBody(body *DesignEvidenceReferenceRe
 		err = goa.MergeErrors(err, goa.MissingFieldError("reference", "body"))
 	}
 	if body.Kind != nil {
-		if !(*body.Kind == "agreement_blockers" || *body.Kind == "diagnostics" || *body.Kind == "flows" || *body.Kind == "changes" || *body.Kind == "decisions" || *body.Kind == "decision_removals" || *body.Kind == "decision_answers" || *body.Kind == "findings" || *body.Kind == "areas" || *body.Kind == "services" || *body.Kind == "operations" || *body.Kind == "types" || *body.Kind == "containers" || *body.Kind == "relationships" || *body.Kind == "agent_policies" || *body.Kind == "agent_tools" || *body.Kind == "service_policies" || *body.Kind == "service_tools" || *body.Kind == "streams" || *body.Kind == "pools" || *body.Kind == "documents" || *body.Kind == "dependency_floor" || *body.Kind == "verification_plan" || *body.Kind == "trace_ticks" || *body.Kind == "embedded_files" || *body.Kind == "model" || *body.Kind == "design_predecessors" || *body.Kind == "architecture_summary" || *body.Kind == "architecture_repair_gaps" || *body.Kind == "source_files" || *body.Kind == "agreed_predecessors" || *body.Kind == "clients" || *body.Kind == "published_events" || *body.Kind == "subscribed_events" || *body.Kind == "dispatched_jobs" || *body.Kind == "processed_jobs" || *body.Kind == "service_placements" || *body.Kind == "document_references") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		if !(*body.Kind == "agreement_blockers" || *body.Kind == "diagnostics" || *body.Kind == "flows" || *body.Kind == "changes" || *body.Kind == "decisions" || *body.Kind == "decision_removals" || *body.Kind == "decision_answers" || *body.Kind == "findings" || *body.Kind == "areas" || *body.Kind == "services" || *body.Kind == "operations" || *body.Kind == "types" || *body.Kind == "containers" || *body.Kind == "relationships" || *body.Kind == "agent_policies" || *body.Kind == "agent_tools" || *body.Kind == "service_policies" || *body.Kind == "service_tools" || *body.Kind == "streams" || *body.Kind == "pools" || *body.Kind == "documents" || *body.Kind == "dependency_floor" || *body.Kind == "verification_plan" || *body.Kind == "trace_ticks" || *body.Kind == "embedded_files" || *body.Kind == "model" || *body.Kind == "design_predecessors" || *body.Kind == "architecture_summary" || *body.Kind == "architecture_repair_gaps" || *body.Kind == "source_files" || *body.Kind == "agreed_predecessors" || *body.Kind == "clients" || *body.Kind == "published_events" || *body.Kind == "subscribed_events" || *body.Kind == "dispatched_jobs" || *body.Kind == "processed_jobs" || *body.Kind == "service_placements" || *body.Kind == "document_references" || *body.Kind == "unused_tools") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references", "unused_tools"}))
 		}
 	}
 	if body.Reference != nil {
@@ -98296,8 +98805,8 @@ func validateDesignEvidenceReferenceResponseBody(body *DesignEvidenceReferenceRe
 		err = goa.MergeErrors(err, goa.MissingFieldError("reference", path))
 	}
 	if body.Kind != nil {
-		if !(*body.Kind == "agreement_blockers" || *body.Kind == "diagnostics" || *body.Kind == "flows" || *body.Kind == "changes" || *body.Kind == "decisions" || *body.Kind == "decision_removals" || *body.Kind == "decision_answers" || *body.Kind == "findings" || *body.Kind == "areas" || *body.Kind == "services" || *body.Kind == "operations" || *body.Kind == "types" || *body.Kind == "containers" || *body.Kind == "relationships" || *body.Kind == "agent_policies" || *body.Kind == "agent_tools" || *body.Kind == "service_policies" || *body.Kind == "service_tools" || *body.Kind == "streams" || *body.Kind == "pools" || *body.Kind == "documents" || *body.Kind == "dependency_floor" || *body.Kind == "verification_plan" || *body.Kind == "trace_ticks" || *body.Kind == "embedded_files" || *body.Kind == "model" || *body.Kind == "design_predecessors" || *body.Kind == "architecture_summary" || *body.Kind == "architecture_repair_gaps" || *body.Kind == "source_files" || *body.Kind == "agreed_predecessors" || *body.Kind == "clients" || *body.Kind == "published_events" || *body.Kind == "subscribed_events" || *body.Kind == "dispatched_jobs" || *body.Kind == "processed_jobs" || *body.Kind == "service_placements" || *body.Kind == "document_references") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		if !(*body.Kind == "agreement_blockers" || *body.Kind == "diagnostics" || *body.Kind == "flows" || *body.Kind == "changes" || *body.Kind == "decisions" || *body.Kind == "decision_removals" || *body.Kind == "decision_answers" || *body.Kind == "findings" || *body.Kind == "areas" || *body.Kind == "services" || *body.Kind == "operations" || *body.Kind == "types" || *body.Kind == "containers" || *body.Kind == "relationships" || *body.Kind == "agent_policies" || *body.Kind == "agent_tools" || *body.Kind == "service_policies" || *body.Kind == "service_tools" || *body.Kind == "streams" || *body.Kind == "pools" || *body.Kind == "documents" || *body.Kind == "dependency_floor" || *body.Kind == "verification_plan" || *body.Kind == "trace_ticks" || *body.Kind == "embedded_files" || *body.Kind == "model" || *body.Kind == "design_predecessors" || *body.Kind == "architecture_summary" || *body.Kind == "architecture_repair_gaps" || *body.Kind == "source_files" || *body.Kind == "agreed_predecessors" || *body.Kind == "clients" || *body.Kind == "published_events" || *body.Kind == "subscribed_events" || *body.Kind == "dispatched_jobs" || *body.Kind == "processed_jobs" || *body.Kind == "service_placements" || *body.Kind == "document_references" || *body.Kind == "unused_tools") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references", "unused_tools"}))
 		}
 	}
 	if body.Reference != nil {
@@ -98806,10 +99315,44 @@ func ValidateToolContractResponseBody(body *ToolContractResponseBody) (err error
 	if body.BoundedResult == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("bounded_result", "body"))
 	}
+	if body.Work == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("work", "body"))
+	}
 	if body.InputBinding != nil {
 		if err2 := validateToolInputBindingResponseBody(body.InputBinding, "body.input_binding"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	if body.Work != nil {
+
+		if err2 := body.Work.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Work.Kind()) {
+			case "agent":
+				actual, _ := body.Work.AsAgent()
+				if actual != nil {
+					if err2 := validateAgentToolWorkResponseBody(actual, "body.work.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "method":
+				actual, _ := body.Work.AsMethod()
+				if actual != nil {
+					if err2 := validateMethodToolWorkResponseBody(actual, "body.work.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "mcp":
+				actual, _ := body.Work.AsMcp()
+				if actual != nil {
+					if err2 := validateMCPToolWorkResponseBody(actual, "body.work.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return
 }
@@ -98847,10 +99390,44 @@ func validateToolContractResponseBody(body *ToolContractResponseBody, path strin
 	if body.BoundedResult == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("bounded_result", path))
 	}
+	if body.Work == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("work", path))
+	}
 	if body.InputBinding != nil {
 		if err2 := validateToolInputBindingResponseBody(body.InputBinding, path+".input_binding"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	if body.Work != nil {
+
+		if err2 := body.Work.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Work.Kind()) {
+			case "agent":
+				actual, _ := body.Work.AsAgent()
+				if actual != nil {
+					if err2 := validateAgentToolWorkResponseBody(actual, path+".work.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "method":
+				actual, _ := body.Work.AsMethod()
+				if actual != nil {
+					if err2 := validateMethodToolWorkResponseBody(actual, path+".work.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "mcp":
+				actual, _ := body.Work.AsMcp()
+				if actual != nil {
+					if err2 := validateMCPToolWorkResponseBody(actual, path+".work.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return
 }
@@ -98875,6 +99452,71 @@ func validateToolInputBindingResponseBody(body *ToolInputBindingResponseBody, pa
 	}
 	if body.InjectedFields == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("injected_fields", path))
+	}
+	return
+}
+
+// ValidateAgentToolWorkResponseBody runs the validations defined on
+// AgentToolWork
+func ValidateAgentToolWorkResponseBody(body *AgentToolWorkResponseBody) (err error) {
+	if body.AgentID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agent_id", "body"))
+	}
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	return
+}
+
+// validateAgentToolWorkResponseBody checks AgentToolWork and reports errors
+// using the path supplied by its caller
+func validateAgentToolWorkResponseBody(body *AgentToolWorkResponseBody, path string) (err error) {
+	if body.AgentID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agent_id", path))
+	}
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", path))
+	}
+	return
+}
+
+// ValidateMethodToolWorkResponseBody runs the validations defined on
+// MethodToolWork
+func ValidateMethodToolWorkResponseBody(body *MethodToolWorkResponseBody) (err error) {
+	if body.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "body"))
+	}
+	if body.Method == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("method", "body"))
+	}
+	return
+}
+
+// validateMethodToolWorkResponseBody checks MethodToolWork and reports errors
+// using the path supplied by its caller
+func validateMethodToolWorkResponseBody(body *MethodToolWorkResponseBody, path string) (err error) {
+	if body.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", path))
+	}
+	if body.Method == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("method", path))
+	}
+	return
+}
+
+// ValidateMCPToolWorkResponseBody runs the validations defined on MCPToolWork
+func ValidateMCPToolWorkResponseBody(body *MCPToolWorkResponseBody) (err error) {
+	if body.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "body"))
+	}
+	return
+}
+
+// validateMCPToolWorkResponseBody checks MCPToolWork and reports errors using
+// the path supplied by its caller
+func validateMCPToolWorkResponseBody(body *MCPToolWorkResponseBody, path string) (err error) {
+	if body.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", path))
 	}
 	return
 }
@@ -117402,6 +118044,9 @@ func ValidateStudioFlowStepResponseBody(body *StudioFlowStepResponseBody) (err e
 	if body.After == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("after", "body"))
 	}
+	if body.UsesTools == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("uses_tools", "body"))
+	}
 	if body.Calls == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("calls", "body"))
 	}
@@ -117422,6 +118067,11 @@ func ValidateStudioFlowStepResponseBody(body *StudioFlowStepResponseBody) (err e
 	if body.Kind != nil {
 		if !(*body.Kind == "trigger" || *body.Kind == "happens" || *body.Kind == "reaction") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"trigger", "happens", "reaction"}))
+		}
+	}
+	if body.AgentID != nil {
+		if utf8.RuneCountInString(*body.AgentID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.agent_id", *body.AgentID, utf8.RuneCountInString(*body.AgentID), 1, true))
 		}
 	}
 	for _, e := range body.Calls {
@@ -117479,6 +118129,9 @@ func validateStudioFlowStepResponseBody(body *StudioFlowStepResponseBody, path s
 	if body.After == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("after", path))
 	}
+	if body.UsesTools == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("uses_tools", path))
+	}
 	if body.Calls == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("calls", path))
 	}
@@ -117499,6 +118152,11 @@ func validateStudioFlowStepResponseBody(body *StudioFlowStepResponseBody, path s
 	if body.Kind != nil {
 		if !(*body.Kind == "trigger" || *body.Kind == "happens" || *body.Kind == "reaction") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"trigger", "happens", "reaction"}))
+		}
+	}
+	if body.AgentID != nil {
+		if utf8.RuneCountInString(*body.AgentID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".agent_id", *body.AgentID, utf8.RuneCountInString(*body.AgentID), 1, true))
 		}
 	}
 	for _, e := range body.Calls {
@@ -117551,6 +118209,11 @@ func ValidateStudioFlowCallResponseBody(body *StudioFlowCallResponseBody) (err e
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.operation", *body.Operation, utf8.RuneCountInString(*body.Operation), 1, true))
 		}
 	}
+	if body.McpTool != nil {
+		if utf8.RuneCountInString(*body.McpTool) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.mcp_tool", *body.McpTool, utf8.RuneCountInString(*body.McpTool), 1, true))
+		}
+	}
 	return
 }
 
@@ -117571,6 +118234,11 @@ func validateStudioFlowCallResponseBody(body *StudioFlowCallResponseBody, path s
 	if body.Operation != nil {
 		if utf8.RuneCountInString(*body.Operation) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".operation", *body.Operation, utf8.RuneCountInString(*body.Operation), 1, true))
+		}
+	}
+	if body.McpTool != nil {
+		if utf8.RuneCountInString(*body.McpTool) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".mcp_tool", *body.McpTool, utf8.RuneCountInString(*body.McpTool), 1, true))
 		}
 	}
 	return
@@ -120158,6 +120826,86 @@ func validateStudioClientPackageResponseBody(body *StudioClientPackageResponseBo
 		if utf8.RuneCountInString(*body.DocSymbol) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".doc_symbol", *body.DocSymbol, utf8.RuneCountInString(*body.DocSymbol), 1, true))
 		}
+	}
+	return
+}
+
+// ValidateStudioToolUsageResponseBody runs the validations defined on
+// StudioToolUsage
+func ValidateStudioToolUsageResponseBody(body *StudioToolUsageResponseBody) (err error) {
+	if body.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "body"))
+	}
+	if body.Tool == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("tool", "body"))
+	}
+	if body.FlowKeys == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_keys", "body"))
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	if body.Tool != nil {
+
+		if err2 := body.Tool.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Tool.Kind()) {
+			case "agent":
+				actual, _ := body.Tool.AsAgent()
+				if utf8.RuneCountInString(actual) < 1 {
+					err = goa.MergeErrors(err, goa.InvalidLengthError("body.tool.value", actual, utf8.RuneCountInString(actual), 1, true))
+				}
+			case "mcp":
+				actual, _ := body.Tool.AsMcp()
+				if utf8.RuneCountInString(actual) < 1 {
+					err = goa.MergeErrors(err, goa.InvalidLengthError("body.tool.value", actual, utf8.RuneCountInString(actual), 1, true))
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validateStudioToolUsageResponseBody checks StudioToolUsage and reports
+// errors using the path supplied by its caller
+func validateStudioToolUsageResponseBody(body *StudioToolUsageResponseBody, path string) (err error) {
+	if body.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", path))
+	}
+	if body.Tool == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("tool", path))
+	}
+	if body.FlowKeys == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_keys", path))
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	if body.Tool != nil {
+
+		if err2 := body.Tool.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Tool.Kind()) {
+			case "agent":
+				actual, _ := body.Tool.AsAgent()
+				if utf8.RuneCountInString(actual) < 1 {
+					err = goa.MergeErrors(err, goa.InvalidLengthError(path+".tool.value", actual, utf8.RuneCountInString(actual), 1, true))
+				}
+			case "mcp":
+				actual, _ := body.Tool.AsMcp()
+				if utf8.RuneCountInString(actual) < 1 {
+					err = goa.MergeErrors(err, goa.InvalidLengthError(path+".tool.value", actual, utf8.RuneCountInString(actual), 1, true))
+				}
+			}
+		}
+
 	}
 	return
 }

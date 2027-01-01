@@ -343,6 +343,14 @@ var ToolContract = Type("ToolContract", func() {
 	Attribute("requires_ui", Boolean, "True when the tool requires a UI-capable runtime.")
 	Attribute("requires_confirmation", Boolean, "True when the tool declares a design-time Confirmation gate. This is a declaration: it does not show that the application delivers the approval request or continues after the answer.")
 	Attribute("bounded_result", Boolean, "True when the tool declares a BoundedResult cursor/truncation contract.")
+	OneOf("work", "Where the compiled tool declaration sends its work. This describes the design, without inferring runtime behavior.", func() {
+		TypeName("ToolWork")
+		Attribute("agent", AgentToolWork, "A selected agent export handles the tool.")
+		Attribute("method", MethodToolWork, "The tool binds to a Goa service method.")
+		Attribute("mcp", MCPToolWork, "The tool calls an MCP server in this design.")
+		Attribute("outside_design", ExternalToolWork, "An external MCP server or registry handles the tool.")
+		Attribute("unspecified", UnspecifiedToolWork, "The design does not name who handles the tool.")
+	})
 	Required(
 		"id",
 		"toolset",
@@ -354,6 +362,7 @@ var ToolContract = Type("ToolContract", func() {
 		"requires_confirmation",
 		"requires_ui",
 		"bounded_result",
+		"work",
 	)
 })
 
