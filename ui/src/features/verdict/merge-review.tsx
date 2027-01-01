@@ -3,10 +3,11 @@
 import React, { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FileChangeDetail, MergeReview, MergeReviewFile, MergeReviewFiles } from "../../types";
 import {
-  Button, DetailPane, FileReviewPager, FileReviewRows, FileReviewVersions, TextInput, WorkspaceReloadContext,
+  Alert, Button, DetailPane, FileReviewPager, FileReviewRows, FileReviewVersions, TextInput, WorkspaceReloadContext,
   WorkspaceWriteButton,
 } from "../../ui";
 import type { WorkspaceRequest } from "../../workspace-route";
+import type { VerdictReplyRecovery } from "../../workspace-verdict-actions";
 
 // MergeReviewOffer names the run and destination already shown by Validate.
 export interface MergeReviewOffer {
@@ -111,12 +112,24 @@ interface MergeReviewPaneProps {
   request: WorkspaceRequest;
   loading: boolean;
   message?: string;
+  replyRecovery?: VerdictReplyRecovery;
   // evidence says how to find the refused result's commits for a merge with Git.
   evidence?: React.ReactNode;
   onClose: () => void;
   onRefresh: () => void;
   onStale: () => void;
   opener?: HTMLElement;
+}
+
+// VerdictReplyNotice shows the saved-state check next to the action whose reply was lost.
+export function VerdictReplyNotice({ kind, phase, message, checking, check }: VerdictReplyRecovery) {
+  if (phase === "missing") return <p role="status">{message}</p>;
+  const label = kind === "merge" ? "Check merge status" : "Check verification";
+  return <Alert variant="warning">
+    <p role="status">{message}</p>
+    <Button variant="primary" data-verdict-reply-check={kind}
+      busy={checking} busyLabel="Checking…" onClick={check}>{label}</Button>
+  </Alert>;
 }
 
 const fileChanges: Record<MergeReviewFile["change"], string> = {
@@ -144,7 +157,7 @@ interface FileListing {
 // MergeReviewPane keeps file navigation in one pane. The owner requests a page
 // only after opening the review, and Back restores the same visible list.
 export function MergeReviewPane({
-  runID, earlier, review, request, loading, message, evidence, onClose, onRefresh, onStale, opener,
+  runID, earlier, review, request, loading, message, replyRecovery, evidence, onClose, onRefresh, onStale, opener,
 }: MergeReviewPaneProps) {
   const reviewID = review?.id;
   const [listing, setListing] = useState<FileListing>();
@@ -284,6 +297,7 @@ export function MergeReviewPane({
         setBusy(false);
         setSelection(undefined);
       } }}>
+      {replyRecovery === undefined ? null : <VerdictReplyNotice {...replyRecovery} />}
       {loading ? <p role="status" ref={preparationStatus} tabIndex={-1}>Preparing the merge comparison…</p> : null}
       {message === undefined ? null : (
         <>

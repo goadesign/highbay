@@ -190,6 +190,7 @@ interface DecisionStepperProps {
   answerField: React.Ref<HTMLTextAreaElement>;
   edit?: React.ComponentProps<typeof QuestionCard>["edit"];
   submissionNotice?: React.ReactNode;
+  obligationRecovery?: (key: string) => { notice: React.ReactNode; blocked: boolean };
   disabled: boolean;
   previewOption: RevisionOption | undefined;
   reviewLater?: React.ReactNode;
@@ -205,7 +206,7 @@ interface DecisionStepperProps {
 // DecisionStepper sends one answer to the question the person is reading.
 export function DecisionStepper({
   snapshot, questions, questionIdentity, activeKey, draft, draftSaveNotice, draftSource, answerField, edit, submissionNotice, disabled, previewOption, onPreview, reviewLater,
-  onDraft, onAnswer, onNavigate, onSkip, onBack, onLeaveRemoval,
+  obligationRecovery, onDraft, onAnswer, onNavigate, onSkip, onBack, onLeaveRemoval,
 }: DecisionStepperProps) {
   const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
   const cannotSend = disabled || (requiresReload && edit === undefined);
@@ -254,8 +255,10 @@ export function DecisionStepper({
             <RecordedChoiceLink choice={agreed} label="Read agreed design"
               onNavigate={(address) => onNavigate(address, snapshot.request_revision)} />
           </p>
-          {obligations.examples.map((review) => (
-            <div className="ui-question-box" key={review.previous.example_id}>
+          {obligations.examples.map((review) => {
+            const key = review.previous.example_id;
+            const recovery = obligationRecovery?.(key);
+            return <div className="ui-question-box" key={key} data-obligation-answer>
               <p className="ui-question-current">
                 <strong>{review.previous.scenario}.</strong>{" "}
                 You agreed: {review.previous.input_summary} → {review.previous.expected_outcome}.{" "}
@@ -264,18 +267,19 @@ export function DecisionStepper({
                     review.current?.verification_kind !== review.previous.verification_kind
                       ? " This proposal changes how it is checked." : ""}</>}
               </p>
+              {recovery?.notice}
               <div className="workspace-actions">
-                <Button variant="secondary" disabled={cannotSend}
-                  onClick={() => onAnswer({ ...active, key: review.previous.example_id },
+                <Button variant="secondary" data-obligation-action disabled={cannotSend || recovery?.blocked}
+                  onClick={() => onAnswer({ ...active, key },
                     { type: "resolve_example", value: { action: "keep" } })}>{exampleReviewLabel.keep}</Button>
-                <Button variant="secondary" disabled={cannotSend}
-                  onClick={() => onAnswer({ ...active, key: review.previous.example_id },
+                <Button variant="secondary" data-obligation-action disabled={cannotSend || recovery?.blocked}
+                  onClick={() => onAnswer({ ...active, key },
                     { type: "resolve_example", value: { action: "accept" } })}>
                   {review.change === "removed" ? exampleReviewLabel.acceptRemoval : exampleReviewLabel.accept}
                 </Button>
               </div>
-            </div>
-          ))}
+            </div>;
+          })}
           {additions === undefined || additions.length === 0 ? null : (
             <div className="ui-question-current ui-question-additions">
               <h3>Also in this proposal</h3>
@@ -284,21 +288,24 @@ export function DecisionStepper({
               </ul>
             </div>
           )}
-          {obligations.preserved.map((review) => (
-            <div className="ui-question-box" key={review.previous.text}>
+          {obligations.preserved.map((review) => {
+            const key = review.previous.text;
+            const recovery = obligationRecovery?.(key);
+            return <div className="ui-question-box" key={key} data-obligation-answer>
               <p className="ui-question-current">
                 <strong>This proposal drops:</strong>{" "}{review.previous.text}
               </p>
+              {recovery?.notice}
               <div className="workspace-actions">
-                <Button variant="secondary" disabled={cannotSend}
-                  onClick={() => onAnswer({ ...active, key: review.previous.text },
+                <Button variant="secondary" data-obligation-action disabled={cannotSend || recovery?.blocked}
+                  onClick={() => onAnswer({ ...active, key },
                     { type: "resolve_preserved", value: { action: "keep" } })}>{preservedReviewLabel.keep}</Button>
-                <Button variant="secondary" disabled={cannotSend}
-                  onClick={() => onAnswer({ ...active, key: review.previous.text },
+                <Button variant="secondary" data-obligation-action disabled={cannotSend || recovery?.blocked}
+                  onClick={() => onAnswer({ ...active, key },
                     { type: "resolve_preserved", value: { action: "accept" } })}>{preservedReviewLabel.accept}</Button>
               </div>
-            </div>
-          ))}
+            </div>;
+          })}
           {onLeaveRemoval === undefined && reviewLater === undefined ? null : (
             <div className="ui-question-skip">
               {onLeaveRemoval === undefined ? reviewLater : <Button variant="ghost" onClick={onLeaveRemoval}>Not now</Button>}

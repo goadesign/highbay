@@ -1035,8 +1035,14 @@ To have a Builder try something for you in the current version, describe it in
 the form on the same tab and choose the service whose Builder should do it.
 Everyone in Project channel can read the request.
 
-The Builder can try a prompt draft in the running candidate. Commit the prompt
-change and check again to include it in the verified result.
+The Builder can try new prompt wording on the running app. When the app
+accepts it, only that app changes. The reply tells the Builder how to find its
+current assignment or when to wait for a notice while you review its copy.
+
+To keep the wording, start a request in Highbay with the text you want to use,
+then agree to the design, build it, and choose **Approve and merge** when
+verification passes.
+
 [Live target operations](REFERENCE.md#live-target-prompt-contract).
 
 ## Verifying the candidate

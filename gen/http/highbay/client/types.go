@@ -1243,8 +1243,13 @@ type PreviewArchitectureResponseBody struct {
 type DraftOverrideResponseBody struct {
 	// Version of the accepted prompt text, as the live target returned it.
 	PromptVersion *string `form:"prompt_version,omitempty" json:"prompt_version,omitempty" xml:"prompt_version,omitempty"`
-	// Operator-facing status explanation.
+	// Names the accepted draft, the commit the app runs, and the Builder's next
+	// step.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Contains get_builder_assignment so the Builder can read its current work.
+	// Empty when its working copy is held for review and the Builder must wait for
+	// an assignment notice.
+	NextActions []*string `form:"next_actions,omitempty" json:"next_actions,omitempty" xml:"next_actions,omitempty"`
 }
 
 // StartLiveTargetResponseBody is the type of the "highbay" service
@@ -51364,6 +51369,10 @@ func NewDraftOverrideResultOK(body *DraftOverrideResponseBody) *highbay.DraftOve
 		PromptVersion: *body.PromptVersion,
 		Message:       *body.Message,
 	}
+	v.NextActions = make([]highbay.BuilderNextAction, len(body.NextActions))
+	for i, val := range body.NextActions {
+		v.NextActions[i] = highbay.BuilderNextAction(*val)
+	}
 
 	return v
 }
@@ -68546,6 +68555,19 @@ func ValidateDraftOverrideResponseBody(body *DraftOverrideResponseBody) (err err
 	}
 	if body.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.NextActions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
+	}
+	for _, e := range body.NextActions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
+		}
+		if e != nil {
+			if !(*e == "get_builder_assignment" || *e == "generate_code" || *e == "check_project" || *e == "read_check_output" || *e == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", *e, []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "report_progress"}))
+			}
+		}
 	}
 	return
 }

@@ -1229,24 +1229,6 @@ func (c *ControlPlane) PreviewArchitecture(ctx context.Context, p *genhighbay.Pr
 	}, nil
 }
 
-// DraftOverride replaces a prompt template on the live target Highbay started
-// and returns the accepted version. A caller without a running target receives
-// no_live_target, with the step to start one.
-func (c *ControlPlane) DraftOverride(ctx context.Context, p *genhighbay.DraftOverridePayload) (*genhighbay.DraftOverrideResult, error) {
-	if _, ok := PrincipalFromContext(ctx); !ok {
-		return nil, errors.New("authenticated principal is required")
-	}
-	serviceKey := ""
-	if p.ServiceKey != nil {
-		serviceKey = strings.TrimSpace(*p.ServiceKey)
-	}
-	lt, err := c.boundLive()
-	if err != nil {
-		return nil, err
-	}
-	return c.draftLive(ctx, lt, serviceKey, strings.TrimSpace(p.PromptID), p.NewContent)
-}
-
 // Diff compares two Goa design sources and go.mod snapshots and returns the
 // structural diff without emitting a blanket compatibility verdict.
 func (c *ControlPlane) Diff(ctx context.Context, p *genhighbay.DiffPayload) (*genhighbay.DiffResult, error) {

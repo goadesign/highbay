@@ -1,7 +1,7 @@
 // Discover summary, readiness findings, baseline test controls, per-request
 // service selector, and captured check-output pane for existing repositories.
 import React, { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
-import { Badge, Button, DetailPane, LinkButton, PillSwitch, Select, WorkspaceLink, WorkspaceWriteButton, useFocusOnRemoval, type ActionAvailability } from "../../ui";
+import { Alert, Badge, Button, DetailPane, LinkButton, PillSwitch, Select, WorkspaceLink, WorkspaceWriteButton, useFocusOnRemoval, type ActionAvailability } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import type {
   BaselineTestFailure, DependencyFloorBlock, RepositoryFindingFileSummary, RepositoryInspection,
@@ -48,6 +48,7 @@ interface AdoptionPanelProps {
   availability: ActionAvailability;
   startingBaseline: boolean;
   baselineError: string | null;
+  baselineWarning?: string;
   // checkControls stop the running dependency check or tests and restart the
   // one the owner stopped. Absent, the panel shows neither Stop nor Restart.
   checkControls?: RepositoryCheckControls;
@@ -144,6 +145,7 @@ export function AdoptionPanel({
   availability,
   startingBaseline,
   baselineError,
+  baselineWarning,
   checkControls,
   canStartRepair = false,
   startingRepair = false,
@@ -340,7 +342,8 @@ export function AdoptionPanel({
     if (document.activeElement === event.currentTarget) document.getElementById(baselineNoticeID)?.focus();
   }
 
-  const showBaselineSection = importReviewEvidence !== undefined || (!omitBaseline && showBaseline && (!firstCommitTest || baselineError !== null));
+  const showBaselineSection = importReviewEvidence !== undefined || (!omitBaseline && showBaseline &&
+    (!firstCommitTest || baselineError !== null || baselineWarning !== undefined));
   const showDependencyCheck = checkControls !== undefined &&
     (adoption.next_action === "checking_design_dependencies" || dependencyRestart);
   if (discoverOpening && !compactRecovery && repositoryFindings === null && !showHomeServiceFailure &&
@@ -419,7 +422,7 @@ export function AdoptionPanel({
         />
       )}
 
-      {importReviewEvidence ?? (!omitBaseline && showBaseline && (!firstCommitTest || baselineError !== null) ? (
+      {importReviewEvidence ?? (!omitBaseline && showBaseline && (!firstCommitTest || baselineError !== null || baselineWarning !== undefined) ? (
         <div className="adoption-baseline" data-recovery={compactRecovery || undefined}>
           {compactRecovery ? (
             <p ref={setHeading} id={baselineNoticeID} className="adoption-baseline-copy" tabIndex={-1}>
@@ -473,6 +476,7 @@ export function AdoptionPanel({
             />
           ) : null}
           {baselineError === null ? null : <p className="workspace-error" role="alert">{baselineError}</p>}
+          {baselineWarning === undefined ? null : <Alert variant="warning" role="status">{baselineWarning}</Alert>}
           {baselineChangeError === null ? null : (
             <p className="workspace-error" role="alert">{baselineChangeError}</p>
           )}

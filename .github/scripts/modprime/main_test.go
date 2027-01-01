@@ -109,7 +109,7 @@ func TestCommittedFixtureVersions(t *testing.T) {
 	}{
 		{dir: "cmd/highbay/testdata/story-table", current: []string{goa, goaAI}},
 		{dir: "cmd/highbay/testdata/studio-gen", current: []string{goa, goaAI, model, story}},
-		{dir: "cmd/highbay/testdata/studio-gen/eval", current: []string{model}},
+		{dir: "cmd/highbay/testdata/studio-gen/eval", current: []string{goa, goaAI, model}},
 		{
 			dir: "internal/controlplane/testdata/studio-verification",
 			current: []string{
@@ -136,6 +136,12 @@ func TestCommittedFixtureVersions(t *testing.T) {
 		},
 		{dir: "internal/designeval/testdata/suite-parent", current: []string{goa}},
 		{
+			dir:     "internal/project/testdata/story-evaluator",
+			current: []string{goa, story},
+			fixed:   map[string]string{goaAI: testmodule.MinimumGoaAIVersion},
+		},
+		{dir: "internal/testmodule/testdata/adopted-suite-runtime", current: []string{goa, goaAI}},
+		{
 			dir: "internal/testmodule/testdata/evaluator-minimum",
 			fixed: map[string]string{
 				goa:   testmodule.MinimumGoaAIGoaVersion,
@@ -153,10 +159,11 @@ func TestCommittedFixtureVersions(t *testing.T) {
 			fixed: map[string]string{goa: testmodule.MinimumGoaAIGoaVersion},
 		},
 		{dir: "internal/testmodule/testdata/goa-goaai-dsl", current: []string{goa, goaAI}},
+		{dir: "internal/testmodule/testdata/goa-goaai-evaluator", current: []string{goa, goaAI}},
 		{dir: "internal/testmodule/testdata/goa-model-design", current: []string{goa, model}},
 		{dir: "internal/testmodule/testdata/studio-build-design", current: []string{goa, model, story}},
-		{dir: "internal/testwriter/testdata/studio-writer", current: []string{model}},
-		{dir: "internal/testwriter/testdata/studio-writer/eval", current: []string{model}},
+		{dir: "internal/testwriter/testdata/studio-writer", current: []string{goa, model}},
+		{dir: "internal/testwriter/testdata/studio-writer/eval", current: []string{goa, goaAI, model}},
 	}
 	for _, fixture := range fixtures {
 		t.Run(fixture.dir, func(t *testing.T) {

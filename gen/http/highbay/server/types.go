@@ -1243,8 +1243,13 @@ type PreviewArchitectureResponseBody struct {
 type DraftOverrideResponseBody struct {
 	// Version of the accepted prompt text, as the live target returned it.
 	PromptVersion string `form:"prompt_version" json:"prompt_version" xml:"prompt_version"`
-	// Operator-facing status explanation.
+	// Names the accepted draft, the commit the app runs, and the Builder's next
+	// step.
 	Message string `form:"message" json:"message" xml:"message"`
+	// Contains get_builder_assignment so the Builder can read its current work.
+	// Empty when its working copy is held for review and the Builder must wait for
+	// an assignment notice.
+	NextActions []string `form:"next_actions" json:"next_actions" xml:"next_actions"`
 }
 
 // StartLiveTargetResponseBody is the type of the "highbay" service
@@ -49599,6 +49604,14 @@ func NewDraftOverrideResponseBody(res *highbay.DraftOverrideResult) *DraftOverri
 	body := &DraftOverrideResponseBody{
 		PromptVersion: res.PromptVersion,
 		Message:       res.Message,
+	}
+	if res.NextActions != nil {
+		body.NextActions = make([]string, len(res.NextActions))
+		for i, val := range res.NextActions {
+			body.NextActions[i] = string(val)
+		}
+	} else {
+		body.NextActions = []string{}
 	}
 	return body
 }

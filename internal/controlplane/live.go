@@ -587,10 +587,12 @@ func (c *ControlPlane) GetLiveTarget(ctx context.Context) (*genhighbay.LiveTarge
 // the target accepts it, because the target may use the text even when its
 // answer is lost. One whose target was unbound first is refused as ended,
 // whatever that target answered.
-func (c *ControlPlane) draftLive(ctx context.Context, lt *liveTarget, serviceKey, promptID, template string) (*genhighbay.DraftOverrideResult, error) {
+func (c *ControlPlane) draftLive(
+	ctx context.Context, lt *liveTarget, serviceKey, promptID, template string,
+) (version, resolvedService string, err error) {
 	targetClient, resolvedService, err := resolveLivePromptClient(lt, serviceKey, promptID)
 	if err != nil {
-		return nil, err
+		return "", "", err
 	}
 	attrs := []attribute.KeyValue{
 		attribute.String("prompt_id", promptID),
@@ -606,7 +608,7 @@ func (c *ControlPlane) draftLive(ctx context.Context, lt *liveTarget, serviceKey
 	key := liveDraftKey{serviceKey: resolvedService, promptID: promptID}
 	earlier, bound := c.beginDraft(lt, key, template)
 	if !bound {
-		return nil, genhighbay.MakeLiveTargetEnded(errors.New(msgDraftNotSent))
+		return "", "", genhighbay.MakeLiveTargetEnded(errors.New(msgDraftNotSent))
 	}
 	res, err := targetClient.OverridePrompt(ctx, &genprompts.OverridePromptPayload{Key: &lt.key, PromptID: promptID, Template: template})
 	if err != nil {
@@ -614,30 +616,21 @@ func (c *ControlPlane) draftLive(ctx context.Context, lt *liveTarget, serviceKey
 		span.SetStatus(codes.Error, "live target prompt update failed")
 		if rejection := liveDraftRejection(err); rejection != nil {
 			c.restoreDraft(lt, key, earlier)
-			return nil, rejection
+			return "", "", rejection
 		}
-		return nil, liveDraftUnconfirmed(lt)
+		return "", "", liveDraftUnconfirmed(lt)
 	}
 	if res.PromptID != promptID {
 		err := fmt.Errorf("live target answered for prompt %q instead of %q", res.PromptID, promptID)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "live target answered for another prompt")
-		return nil, genhighbay.MakeUpdateNotConfirmed(errors.New("the live target answered for a different prompt, so the update is not confirmed; keep the draft and send it again"))
+		return "", "", genhighbay.MakeUpdateNotConfirmed(errors.New("the live target answered for a different prompt, so the update is not confirmed; keep the draft and send it again"))
 	}
 	if !c.confirmDraft(lt, key, earlier, res.Version) {
-		return nil, genhighbay.MakeLiveTargetEnded(errors.New(msgDraftLost))
+		return "", "", genhighbay.MakeLiveTargetEnded(errors.New(msgDraftLost))
 	}
 	span.AddEvent("prompt text accepted", trace.WithAttributes(attribute.String("version", res.Version)))
-	msg := fmt.Sprintf("Updated prompt %q on the live target for commit %s (version %s). It is not verified: commit the text and run verify_change.",
-		promptID, lt.commit, res.Version)
-	if resolvedService != "" {
-		msg = fmt.Sprintf("Updated prompt %q on service %q of the live target for commit %s (version %s). It is not verified: commit the text and run verify_change.",
-			promptID, resolvedService, lt.commit, res.Version)
-	}
-	return &genhighbay.DraftOverrideResult{
-		PromptVersion: res.Version,
-		Message:       msg,
-	}, nil
+	return res.Version, resolvedService, nil
 }
 
 // closeLive is Close's part for live targets. Canceling the server context

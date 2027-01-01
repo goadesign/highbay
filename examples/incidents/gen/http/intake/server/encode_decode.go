@@ -73,7 +73,9 @@ func EncodeIngestAlertError(encoder func(context.Context, http.ResponseWriter) g
 		switch en.GoaErrorName() {
 		case "invalid_alert":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -81,12 +83,14 @@ func EncodeIngestAlertError(encoder func(context.Context, http.ResponseWriter) g
 			} else {
 				body = NewIngestAlertInvalidAlertResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "invalid_alert")
 			w.WriteHeader(http.StatusUnprocessableEntity)
 			return enc.Encode(body)
 		case "not_found":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -94,12 +98,11 @@ func EncodeIngestAlertError(encoder func(context.Context, http.ResponseWriter) g
 			} else {
 				body = NewIngestAlertNotFoundResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "not_found")
 			w.WriteHeader(http.StatusNotFound)
 			return enc.Encode(body)
-		default:
-			return encodeError(ctx, w, v)
 		}
+		return encodeError(ctx, w, v)
 	}
 }
 
@@ -151,7 +154,9 @@ func EncodeStreamTimelineError(encoder func(context.Context, http.ResponseWriter
 		switch en.GoaErrorName() {
 		case "not_found":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -159,11 +164,10 @@ func EncodeStreamTimelineError(encoder func(context.Context, http.ResponseWriter
 			} else {
 				body = NewStreamTimelineNotFoundResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "not_found")
 			w.WriteHeader(http.StatusNotFound)
 			return enc.Encode(body)
-		default:
-			return encodeError(ctx, w, v)
 		}
+		return encodeError(ctx, w, v)
 	}
 }

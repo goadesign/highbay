@@ -15,6 +15,7 @@ import type { DesignNoteCloseGuardState, DesignNoteContext, UnbackedDesignNoteSe
 import { isBehindDialog, ModalDialog } from "./dialog";
 import { Icon } from "./icon";
 import { Badge, Button, LinkButton, Textarea, type ActionAvailability } from "./primitives";
+import { MessageReplyUnconfirmed } from "./message-reply-unconfirmed";
 import { renderMessageMarkdown } from "./message-markdown";
 import { Select, type SelectOption } from "./select";
 import { WorkspaceReloadContext, workspaceWriteAvailability } from "./workspace-recovery";
@@ -269,6 +270,7 @@ export function useDesignNoteReveal() {
 }
 
 export interface RowRequestProps {
+  onRecoverMessage?: (opener: HTMLButtonElement) => void;
   editorKey?: string;
   words: string;
   help?: string;
@@ -581,7 +583,7 @@ export function RowRequest({
   editorKey, words, help,
   intent, saving, availability, error, errorHint, saveNotice, closeGuard, closePromptTick,
   pendingAttempts, unbackedConfirm, onWords, onCancel, onSend, onRetryAttempt, onDismissAttempt, onSendUnbacked, onCancelUnbacked,
-  onOpenHistory,
+  onOpenHistory, onRecoverMessage,
 }: RowRequestProps) {
   const fieldID = useId();
   const helpID = useId();
@@ -691,11 +693,14 @@ export function RowRequest({
           if (event.nativeEvent.isComposing) return;
           if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
             event.preventDefault();
-            if (canSend) onSend();
+            if (canSend && onRecoverMessage === undefined) onSend();
           }
         }}
       />
       {intent === "ask" ? <ProjectChannelAudience id={audienceID} notify="Architect and anyone you @mention" /> : null}
+      {onRecoverMessage === undefined || saving || deciding ? null : (
+        <MessageReplyUnconfirmed action="open-channel" onAction={onRecoverMessage} />
+      )}
       {error === null ? null : deciding ? (
         <p className="row-request-help">{error}</p>
       ) : (
@@ -742,7 +747,7 @@ export function RowRequest({
               disabled={!saving && !canSubmitWords}>
               {isCorrection
                 ? (saving ? "Saving…" : intent === "replacement" ? "Save replacement" : "Save correction") : saving ? "Sending…"
-                : intent === "ask" ? "Send question" : intent === "request" ? "Send change request"
+                : onRecoverMessage !== undefined ? "Send again" : intent === "ask" ? "Send question" : intent === "request" ? "Send change request"
                   : intent === "proposal_refresh" ? "Request updated proposal" : "Send to Architect"}
             </Button>
             <Button variant="ghost" type="button" disabled={saving} onClick={() => onCancel()}>

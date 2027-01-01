@@ -99,8 +99,7 @@ func ValidateAddressBriefCorrectionPayloadBriefOutcomeNumberTransport(value *Add
 }
 
 // AddressBriefCorrectionPayloadBriefOutcomeRemovalTransport stores JSON fields until they have been validated.
-type AddressBriefCorrectionPayloadBriefOutcomeRemovalTransport struct {
-}
+type AddressBriefCorrectionPayloadBriefOutcomeRemovalTransport struct{}
 
 // ValidateAddressBriefCorrectionPayloadBriefOutcomeRemovalTransport checks decoded JSON before it becomes a service value.
 func ValidateAddressBriefCorrectionPayloadBriefOutcomeRemovalTransport(value *AddressBriefCorrectionPayloadBriefOutcomeRemovalTransport) (err error) {
@@ -112,8 +111,7 @@ func ValidateAddressBriefCorrectionPayloadBriefOutcomeRemovalTransport(value *Ad
 }
 
 // AddressBriefCorrectionPayloadBriefScopeTransport stores JSON fields until they have been validated.
-type AddressBriefCorrectionPayloadBriefScopeTransport struct {
-}
+type AddressBriefCorrectionPayloadBriefScopeTransport struct{}
 
 // ValidateAddressBriefCorrectionPayloadBriefScopeTransport checks decoded JSON before it becomes a service value.
 func ValidateAddressBriefCorrectionPayloadBriefScopeTransport(value *AddressBriefCorrectionPayloadBriefScopeTransport) (err error) {
@@ -785,8 +783,7 @@ func ValidateAddressBriefCorrectionResultBriefOutcomeNumberTransport(value *Addr
 }
 
 // AddressBriefCorrectionResultBriefScopeTransport stores JSON fields until they have been validated.
-type AddressBriefCorrectionResultBriefScopeTransport struct {
-}
+type AddressBriefCorrectionResultBriefScopeTransport struct{}
 
 // ValidateAddressBriefCorrectionResultBriefScopeTransport checks decoded JSON before it becomes a service value.
 func ValidateAddressBriefCorrectionResultBriefScopeTransport(value *AddressBriefCorrectionResultBriefScopeTransport) (err error) {
@@ -890,8 +887,7 @@ func ValidateAddressBriefCorrectionResultChooseServiceTransport(value *AddressBr
 }
 
 // AddressBriefCorrectionResultClosedBriefCorrectionTransport stores JSON fields until they have been validated.
-type AddressBriefCorrectionResultClosedBriefCorrectionTransport struct {
-}
+type AddressBriefCorrectionResultClosedBriefCorrectionTransport struct{}
 
 // ValidateAddressBriefCorrectionResultClosedBriefCorrectionTransport checks decoded JSON before it becomes a service value.
 func ValidateAddressBriefCorrectionResultClosedBriefCorrectionTransport(value *AddressBriefCorrectionResultClosedBriefCorrectionTransport) (err error) {
@@ -982,8 +978,7 @@ func ValidateAddressBriefCorrectionResultFailedBaselineTransport(value *AddressB
 }
 
 // AddressBriefCorrectionResultInitializeProjectTransport stores JSON fields until they have been validated.
-type AddressBriefCorrectionResultInitializeProjectTransport struct {
-}
+type AddressBriefCorrectionResultInitializeProjectTransport struct{}
 
 // ValidateAddressBriefCorrectionResultInitializeProjectTransport checks decoded JSON before it becomes a service value.
 func ValidateAddressBriefCorrectionResultInitializeProjectTransport(value *AddressBriefCorrectionResultInitializeProjectTransport) (err error) {
@@ -1037,8 +1032,7 @@ func ValidateAddressBriefCorrectionResultPendingBriefCorrectionTransport(value *
 }
 
 // AddressBriefCorrectionResultReadyToDraftTransport stores JSON fields until they have been validated.
-type AddressBriefCorrectionResultReadyToDraftTransport struct {
-}
+type AddressBriefCorrectionResultReadyToDraftTransport struct{}
 
 // ValidateAddressBriefCorrectionResultReadyToDraftTransport checks decoded JSON before it becomes a service value.
 func ValidateAddressBriefCorrectionResultReadyToDraftTransport(value *AddressBriefCorrectionResultReadyToDraftTransport) (err error) {
@@ -1050,8 +1044,7 @@ func ValidateAddressBriefCorrectionResultReadyToDraftTransport(value *AddressBri
 }
 
 // AddressBriefCorrectionResultRemovedBriefOutcomeTransport stores JSON fields until they have been validated.
-type AddressBriefCorrectionResultRemovedBriefOutcomeTransport struct {
-}
+type AddressBriefCorrectionResultRemovedBriefOutcomeTransport struct{}
 
 // ValidateAddressBriefCorrectionResultRemovedBriefOutcomeTransport checks decoded JSON before it becomes a service value.
 func ValidateAddressBriefCorrectionResultRemovedBriefOutcomeTransport(value *AddressBriefCorrectionResultRemovedBriefOutcomeTransport) (err error) {
@@ -1138,8 +1131,7 @@ func ValidateAddressBriefCorrectionResultRevisedBriefWordingTransport(value *Add
 }
 
 // AddressBriefCorrectionResultRunningChecksTransport stores JSON fields until they have been validated.
-type AddressBriefCorrectionResultRunningChecksTransport struct {
-}
+type AddressBriefCorrectionResultRunningChecksTransport struct{}
 
 // ValidateAddressBriefCorrectionResultRunningChecksTransport checks decoded JSON before it becomes a service value.
 func ValidateAddressBriefCorrectionResultRunningChecksTransport(value *AddressBriefCorrectionResultRunningChecksTransport) (err error) {
@@ -1151,8 +1143,7 @@ func ValidateAddressBriefCorrectionResultRunningChecksTransport(value *AddressBr
 }
 
 // AddressBriefCorrectionResultStartRequestTransport stores JSON fields until they have been validated.
-type AddressBriefCorrectionResultStartRequestTransport struct {
-}
+type AddressBriefCorrectionResultStartRequestTransport struct{}
 
 // ValidateAddressBriefCorrectionResultStartRequestTransport checks decoded JSON before it becomes a service value.
 func ValidateAddressBriefCorrectionResultStartRequestTransport(value *AddressBriefCorrectionResultStartRequestTransport) (err error) {
@@ -1291,8 +1282,7 @@ func ValidateApproveMergePayloadTransport(value *ApproveMergePayloadTransport) (
 }
 
 // ApproveMergeResultAcceptExampleChangeTransport stores JSON fields until they have been validated.
-type ApproveMergeResultAcceptExampleChangeTransport struct {
-}
+type ApproveMergeResultAcceptExampleChangeTransport struct{}
 
 // ValidateApproveMergeResultAcceptExampleChangeTransport checks decoded JSON before it becomes a service value.
 func ValidateApproveMergeResultAcceptExampleChangeTransport(value *ApproveMergeResultAcceptExampleChangeTransport) (err error) {
@@ -1304,8 +1294,7 @@ func ValidateApproveMergeResultAcceptExampleChangeTransport(value *ApproveMergeR
 }
 
 // ApproveMergeResultAcceptPreservedChangeTransport stores JSON fields until they have been validated.
-type ApproveMergeResultAcceptPreservedChangeTransport struct {
-}
+type ApproveMergeResultAcceptPreservedChangeTransport struct{}
 
 // ValidateApproveMergeResultAcceptPreservedChangeTransport checks decoded JSON before it becomes a service value.
 func ValidateApproveMergeResultAcceptPreservedChangeTransport(value *ApproveMergeResultAcceptPreservedChangeTransport) (err error) {
@@ -1585,8 +1574,7 @@ func ValidateApproveMergeResultDesignAnswerTransport(value *ApproveMergeResultDe
 }
 
 // ApproveMergeResultDesignChangeScopeTransport stores JSON fields until they have been validated.
-type ApproveMergeResultDesignChangeScopeTransport struct {
-}
+type ApproveMergeResultDesignChangeScopeTransport struct{}
 
 // ValidateApproveMergeResultDesignChangeScopeTransport checks decoded JSON before it becomes a service value.
 func ValidateApproveMergeResultDesignChangeScopeTransport(value *ApproveMergeResultDesignChangeScopeTransport) (err error) {
@@ -1972,8 +1960,7 @@ func ValidateApproveMergeResultDesignTextSourceUpdateTransport(value *ApproveMer
 }
 
 // ApproveMergeResultDesignUpdateApplyingTransport stores JSON fields until they have been validated.
-type ApproveMergeResultDesignUpdateApplyingTransport struct {
-}
+type ApproveMergeResultDesignUpdateApplyingTransport struct{}
 
 // ValidateApproveMergeResultDesignUpdateApplyingTransport checks decoded JSON before it becomes a service value.
 func ValidateApproveMergeResultDesignUpdateApplyingTransport(value *ApproveMergeResultDesignUpdateApplyingTransport) (err error) {
@@ -2040,8 +2027,7 @@ func ValidateApproveMergeResultDesignUpdateAttentionTransport(value *ApproveMerg
 }
 
 // ApproveMergeResultDesignUpdateCancelledTransport stores JSON fields until they have been validated.
-type ApproveMergeResultDesignUpdateCancelledTransport struct {
-}
+type ApproveMergeResultDesignUpdateCancelledTransport struct{}
 
 // ValidateApproveMergeResultDesignUpdateCancelledTransport checks decoded JSON before it becomes a service value.
 func ValidateApproveMergeResultDesignUpdateCancelledTransport(value *ApproveMergeResultDesignUpdateCancelledTransport) (err error) {
@@ -2384,8 +2370,7 @@ func ValidateApproveMergeResultDesignUpdateEditUndoTransport(value *ApproveMerge
 }
 
 // ApproveMergeResultDesignUpdateNotAppliedTransport stores JSON fields until they have been validated.
-type ApproveMergeResultDesignUpdateNotAppliedTransport struct {
-}
+type ApproveMergeResultDesignUpdateNotAppliedTransport struct{}
 
 // ValidateApproveMergeResultDesignUpdateNotAppliedTransport checks decoded JSON before it becomes a service value.
 func ValidateApproveMergeResultDesignUpdateNotAppliedTransport(value *ApproveMergeResultDesignUpdateNotAppliedTransport) (err error) {
@@ -2446,8 +2431,7 @@ func ValidateApproveMergeResultDesignUpdateObstacleOpenedQuestionTransport(value
 }
 
 // ApproveMergeResultDesignUpdatePendingTransport stores JSON fields until they have been validated.
-type ApproveMergeResultDesignUpdatePendingTransport struct {
-}
+type ApproveMergeResultDesignUpdatePendingTransport struct{}
 
 // ValidateApproveMergeResultDesignUpdatePendingTransport checks decoded JSON before it becomes a service value.
 func ValidateApproveMergeResultDesignUpdatePendingTransport(value *ApproveMergeResultDesignUpdatePendingTransport) (err error) {
@@ -2719,8 +2703,7 @@ func ValidateApproveMergeResultDesignUpdatesTransport(value *ApproveMergeResultD
 }
 
 // ApproveMergeResultDropAnsweredQuestionTransport stores JSON fields until they have been validated.
-type ApproveMergeResultDropAnsweredQuestionTransport struct {
-}
+type ApproveMergeResultDropAnsweredQuestionTransport struct{}
 
 // ValidateApproveMergeResultDropAnsweredQuestionTransport checks decoded JSON before it becomes a service value.
 func ValidateApproveMergeResultDropAnsweredQuestionTransport(value *ApproveMergeResultDropAnsweredQuestionTransport) (err error) {
@@ -2939,8 +2922,7 @@ func ValidateApproveMergeResultMergedChangeTransport(value *ApproveMergeResultMe
 }
 
 // ApproveMergeResultOperatorEvaluatorTestsTransport stores JSON fields until they have been validated.
-type ApproveMergeResultOperatorEvaluatorTestsTransport struct {
-}
+type ApproveMergeResultOperatorEvaluatorTestsTransport struct{}
 
 // ValidateApproveMergeResultOperatorEvaluatorTestsTransport checks decoded JSON before it becomes a service value.
 func ValidateApproveMergeResultOperatorEvaluatorTestsTransport(value *ApproveMergeResultOperatorEvaluatorTestsTransport) (err error) {
@@ -3548,8 +3530,7 @@ func ValidateApproveMergeResultRepositoryCommitTransport(value ApproveMergeResul
 }
 
 // ApproveMergeResultRetainExampleTransport stores JSON fields until they have been validated.
-type ApproveMergeResultRetainExampleTransport struct {
-}
+type ApproveMergeResultRetainExampleTransport struct{}
 
 // ValidateApproveMergeResultRetainExampleTransport checks decoded JSON before it becomes a service value.
 func ValidateApproveMergeResultRetainExampleTransport(value *ApproveMergeResultRetainExampleTransport) (err error) {
@@ -3561,8 +3542,7 @@ func ValidateApproveMergeResultRetainExampleTransport(value *ApproveMergeResultR
 }
 
 // ApproveMergeResultRetainPreservedBehaviorTransport stores JSON fields until they have been validated.
-type ApproveMergeResultRetainPreservedBehaviorTransport struct {
-}
+type ApproveMergeResultRetainPreservedBehaviorTransport struct{}
 
 // ValidateApproveMergeResultRetainPreservedBehaviorTransport checks decoded JSON before it becomes a service value.
 func ValidateApproveMergeResultRetainPreservedBehaviorTransport(value *ApproveMergeResultRetainPreservedBehaviorTransport) (err error) {
@@ -3574,8 +3554,7 @@ func ValidateApproveMergeResultRetainPreservedBehaviorTransport(value *ApproveMe
 }
 
 // ApproveMergeResultRetainQuestionAnswerTransport stores JSON fields until they have been validated.
-type ApproveMergeResultRetainQuestionAnswerTransport struct {
-}
+type ApproveMergeResultRetainQuestionAnswerTransport struct{}
 
 // ValidateApproveMergeResultRetainQuestionAnswerTransport checks decoded JSON before it becomes a service value.
 func ValidateApproveMergeResultRetainQuestionAnswerTransport(value *ApproveMergeResultRetainQuestionAnswerTransport) (err error) {
@@ -4364,8 +4343,7 @@ func ValidateAskPersonPayloadPersonQuestionSubjectTransport(value *AskPersonPayl
 }
 
 // AskPersonPayloadProjectSubjectTransport stores JSON fields until they have been validated.
-type AskPersonPayloadProjectSubjectTransport struct {
-}
+type AskPersonPayloadProjectSubjectTransport struct{}
 
 // ValidateAskPersonPayloadProjectSubjectTransport checks decoded JSON before it becomes a service value.
 func ValidateAskPersonPayloadProjectSubjectTransport(value *AskPersonPayloadProjectSubjectTransport) (err error) {
@@ -4511,8 +4489,7 @@ func ValidateAskPersonResultPersonQuestionSubjectTransport(value *AskPersonResul
 }
 
 // AskPersonResultProjectSubjectTransport stores JSON fields until they have been validated.
-type AskPersonResultProjectSubjectTransport struct {
-}
+type AskPersonResultProjectSubjectTransport struct{}
 
 // ValidateAskPersonResultProjectSubjectTransport checks decoded JSON before it becomes a service value.
 func ValidateAskPersonResultProjectSubjectTransport(value *AskPersonResultProjectSubjectTransport) (err error) {
@@ -5335,8 +5312,7 @@ func ValidateBeginChangeResultBriefOutcomesTransport(value *BeginChangeResultBri
 }
 
 // BeginChangeResultBriefScopeTransport stores JSON fields until they have been validated.
-type BeginChangeResultBriefScopeTransport struct {
-}
+type BeginChangeResultBriefScopeTransport struct{}
 
 // ValidateBeginChangeResultBriefScopeTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginChangeResultBriefScopeTransport(value *BeginChangeResultBriefScopeTransport) (err error) {
@@ -5440,8 +5416,7 @@ func ValidateBeginChangeResultChooseServiceTransport(value *BeginChangeResultCho
 }
 
 // BeginChangeResultClosedBriefCorrectionTransport stores JSON fields until they have been validated.
-type BeginChangeResultClosedBriefCorrectionTransport struct {
-}
+type BeginChangeResultClosedBriefCorrectionTransport struct{}
 
 // ValidateBeginChangeResultClosedBriefCorrectionTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginChangeResultClosedBriefCorrectionTransport(value *BeginChangeResultClosedBriefCorrectionTransport) (err error) {
@@ -5827,8 +5802,7 @@ func ValidateBeginChangeResultGoTestPackagesTransport(value *BeginChangeResultGo
 }
 
 // BeginChangeResultInitializeProjectTransport stores JSON fields until they have been validated.
-type BeginChangeResultInitializeProjectTransport struct {
-}
+type BeginChangeResultInitializeProjectTransport struct{}
 
 // ValidateBeginChangeResultInitializeProjectTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginChangeResultInitializeProjectTransport(value *BeginChangeResultInitializeProjectTransport) (err error) {
@@ -5840,8 +5814,7 @@ func ValidateBeginChangeResultInitializeProjectTransport(value *BeginChangeResul
 }
 
 // BeginChangeResultMigrationAvailableTransport stores JSON fields until they have been validated.
-type BeginChangeResultMigrationAvailableTransport struct {
-}
+type BeginChangeResultMigrationAvailableTransport struct{}
 
 // ValidateBeginChangeResultMigrationAvailableTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginChangeResultMigrationAvailableTransport(value *BeginChangeResultMigrationAvailableTransport) (err error) {
@@ -5895,8 +5868,7 @@ func ValidateBeginChangeResultModuleFloorBlockTransport(value *BeginChangeResult
 }
 
 // BeginChangeResultNewServiceTransport stores JSON fields until they have been validated.
-type BeginChangeResultNewServiceTransport struct {
-}
+type BeginChangeResultNewServiceTransport struct{}
 
 // ValidateBeginChangeResultNewServiceTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginChangeResultNewServiceTransport(value *BeginChangeResultNewServiceTransport) (err error) {
@@ -5908,8 +5880,7 @@ func ValidateBeginChangeResultNewServiceTransport(value *BeginChangeResultNewSer
 }
 
 // BeginChangeResultNoRepositoryFindingFilesTransport stores JSON fields until they have been validated.
-type BeginChangeResultNoRepositoryFindingFilesTransport struct {
-}
+type BeginChangeResultNoRepositoryFindingFilesTransport struct{}
 
 // ValidateBeginChangeResultNoRepositoryFindingFilesTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginChangeResultNoRepositoryFindingFilesTransport(value *BeginChangeResultNoRepositoryFindingFilesTransport) (err error) {
@@ -5996,8 +5967,7 @@ func ValidateBeginChangeResultPendingBriefCorrectionTransport(value *BeginChange
 }
 
 // BeginChangeResultReadingSavedRepositoryCheckTransport stores JSON fields until they have been validated.
-type BeginChangeResultReadingSavedRepositoryCheckTransport struct {
-}
+type BeginChangeResultReadingSavedRepositoryCheckTransport struct{}
 
 // ValidateBeginChangeResultReadingSavedRepositoryCheckTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginChangeResultReadingSavedRepositoryCheckTransport(value *BeginChangeResultReadingSavedRepositoryCheckTransport) (err error) {
@@ -6009,8 +5979,7 @@ func ValidateBeginChangeResultReadingSavedRepositoryCheckTransport(value *BeginC
 }
 
 // BeginChangeResultReadyToDraftTransport stores JSON fields until they have been validated.
-type BeginChangeResultReadyToDraftTransport struct {
-}
+type BeginChangeResultReadyToDraftTransport struct{}
 
 // ValidateBeginChangeResultReadyToDraftTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginChangeResultReadyToDraftTransport(value *BeginChangeResultReadyToDraftTransport) (err error) {
@@ -6022,8 +5991,7 @@ func ValidateBeginChangeResultReadyToDraftTransport(value *BeginChangeResultRead
 }
 
 // BeginChangeResultRemovedBriefOutcomeTransport stores JSON fields until they have been validated.
-type BeginChangeResultRemovedBriefOutcomeTransport struct {
-}
+type BeginChangeResultRemovedBriefOutcomeTransport struct{}
 
 // ValidateBeginChangeResultRemovedBriefOutcomeTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginChangeResultRemovedBriefOutcomeTransport(value *BeginChangeResultRemovedBriefOutcomeTransport) (err error) {
@@ -6680,8 +6648,7 @@ func ValidateBeginChangeResultRevisedBriefWordingTransport(value *BeginChangeRes
 }
 
 // BeginChangeResultRunningChecksTransport stores JSON fields until they have been validated.
-type BeginChangeResultRunningChecksTransport struct {
-}
+type BeginChangeResultRunningChecksTransport struct{}
 
 // ValidateBeginChangeResultRunningChecksTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginChangeResultRunningChecksTransport(value *BeginChangeResultRunningChecksTransport) (err error) {
@@ -6896,8 +6863,7 @@ func ValidateBeginChangeResultServiceImportReviewTransport(value *BeginChangeRes
 }
 
 // BeginChangeResultStartRequestTransport stores JSON fields until they have been validated.
-type BeginChangeResultStartRequestTransport struct {
-}
+type BeginChangeResultStartRequestTransport struct{}
 
 // ValidateBeginChangeResultStartRequestTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginChangeResultStartRequestTransport(value *BeginChangeResultStartRequestTransport) (err error) {
@@ -7041,8 +7007,7 @@ func ValidateBeginChangeResultUnconfirmedCheckTransport(value *BeginChangeResult
 }
 
 // BeginChangeResultUnobservedRepositoryCheckTransport stores JSON fields until they have been validated.
-type BeginChangeResultUnobservedRepositoryCheckTransport struct {
-}
+type BeginChangeResultUnobservedRepositoryCheckTransport struct{}
 
 // ValidateBeginChangeResultUnobservedRepositoryCheckTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginChangeResultUnobservedRepositoryCheckTransport(value *BeginChangeResultUnobservedRepositoryCheckTransport) (err error) {
@@ -8005,8 +7970,7 @@ func ValidateBeginMigrationChangeResultBriefOutcomesTransport(value *BeginMigrat
 }
 
 // BeginMigrationChangeResultBriefScopeTransport stores JSON fields until they have been validated.
-type BeginMigrationChangeResultBriefScopeTransport struct {
-}
+type BeginMigrationChangeResultBriefScopeTransport struct{}
 
 // ValidateBeginMigrationChangeResultBriefScopeTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginMigrationChangeResultBriefScopeTransport(value *BeginMigrationChangeResultBriefScopeTransport) (err error) {
@@ -8110,8 +8074,7 @@ func ValidateBeginMigrationChangeResultChooseServiceTransport(value *BeginMigrat
 }
 
 // BeginMigrationChangeResultClosedBriefCorrectionTransport stores JSON fields until they have been validated.
-type BeginMigrationChangeResultClosedBriefCorrectionTransport struct {
-}
+type BeginMigrationChangeResultClosedBriefCorrectionTransport struct{}
 
 // ValidateBeginMigrationChangeResultClosedBriefCorrectionTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginMigrationChangeResultClosedBriefCorrectionTransport(value *BeginMigrationChangeResultClosedBriefCorrectionTransport) (err error) {
@@ -8497,8 +8460,7 @@ func ValidateBeginMigrationChangeResultGoTestPackagesTransport(value *BeginMigra
 }
 
 // BeginMigrationChangeResultInitializeProjectTransport stores JSON fields until they have been validated.
-type BeginMigrationChangeResultInitializeProjectTransport struct {
-}
+type BeginMigrationChangeResultInitializeProjectTransport struct{}
 
 // ValidateBeginMigrationChangeResultInitializeProjectTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginMigrationChangeResultInitializeProjectTransport(value *BeginMigrationChangeResultInitializeProjectTransport) (err error) {
@@ -8510,8 +8472,7 @@ func ValidateBeginMigrationChangeResultInitializeProjectTransport(value *BeginMi
 }
 
 // BeginMigrationChangeResultMigrationAvailableTransport stores JSON fields until they have been validated.
-type BeginMigrationChangeResultMigrationAvailableTransport struct {
-}
+type BeginMigrationChangeResultMigrationAvailableTransport struct{}
 
 // ValidateBeginMigrationChangeResultMigrationAvailableTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginMigrationChangeResultMigrationAvailableTransport(value *BeginMigrationChangeResultMigrationAvailableTransport) (err error) {
@@ -8565,8 +8526,7 @@ func ValidateBeginMigrationChangeResultModuleFloorBlockTransport(value *BeginMig
 }
 
 // BeginMigrationChangeResultNewServiceTransport stores JSON fields until they have been validated.
-type BeginMigrationChangeResultNewServiceTransport struct {
-}
+type BeginMigrationChangeResultNewServiceTransport struct{}
 
 // ValidateBeginMigrationChangeResultNewServiceTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginMigrationChangeResultNewServiceTransport(value *BeginMigrationChangeResultNewServiceTransport) (err error) {
@@ -8578,8 +8538,7 @@ func ValidateBeginMigrationChangeResultNewServiceTransport(value *BeginMigration
 }
 
 // BeginMigrationChangeResultNoRepositoryFindingFilesTransport stores JSON fields until they have been validated.
-type BeginMigrationChangeResultNoRepositoryFindingFilesTransport struct {
-}
+type BeginMigrationChangeResultNoRepositoryFindingFilesTransport struct{}
 
 // ValidateBeginMigrationChangeResultNoRepositoryFindingFilesTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginMigrationChangeResultNoRepositoryFindingFilesTransport(value *BeginMigrationChangeResultNoRepositoryFindingFilesTransport) (err error) {
@@ -8666,8 +8625,7 @@ func ValidateBeginMigrationChangeResultPendingBriefCorrectionTransport(value *Be
 }
 
 // BeginMigrationChangeResultReadingSavedRepositoryCheckTransport stores JSON fields until they have been validated.
-type BeginMigrationChangeResultReadingSavedRepositoryCheckTransport struct {
-}
+type BeginMigrationChangeResultReadingSavedRepositoryCheckTransport struct{}
 
 // ValidateBeginMigrationChangeResultReadingSavedRepositoryCheckTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginMigrationChangeResultReadingSavedRepositoryCheckTransport(value *BeginMigrationChangeResultReadingSavedRepositoryCheckTransport) (err error) {
@@ -8679,8 +8637,7 @@ func ValidateBeginMigrationChangeResultReadingSavedRepositoryCheckTransport(valu
 }
 
 // BeginMigrationChangeResultReadyToDraftTransport stores JSON fields until they have been validated.
-type BeginMigrationChangeResultReadyToDraftTransport struct {
-}
+type BeginMigrationChangeResultReadyToDraftTransport struct{}
 
 // ValidateBeginMigrationChangeResultReadyToDraftTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginMigrationChangeResultReadyToDraftTransport(value *BeginMigrationChangeResultReadyToDraftTransport) (err error) {
@@ -8692,8 +8649,7 @@ func ValidateBeginMigrationChangeResultReadyToDraftTransport(value *BeginMigrati
 }
 
 // BeginMigrationChangeResultRemovedBriefOutcomeTransport stores JSON fields until they have been validated.
-type BeginMigrationChangeResultRemovedBriefOutcomeTransport struct {
-}
+type BeginMigrationChangeResultRemovedBriefOutcomeTransport struct{}
 
 // ValidateBeginMigrationChangeResultRemovedBriefOutcomeTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginMigrationChangeResultRemovedBriefOutcomeTransport(value *BeginMigrationChangeResultRemovedBriefOutcomeTransport) (err error) {
@@ -9350,8 +9306,7 @@ func ValidateBeginMigrationChangeResultRevisedBriefWordingTransport(value *Begin
 }
 
 // BeginMigrationChangeResultRunningChecksTransport stores JSON fields until they have been validated.
-type BeginMigrationChangeResultRunningChecksTransport struct {
-}
+type BeginMigrationChangeResultRunningChecksTransport struct{}
 
 // ValidateBeginMigrationChangeResultRunningChecksTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginMigrationChangeResultRunningChecksTransport(value *BeginMigrationChangeResultRunningChecksTransport) (err error) {
@@ -9566,8 +9521,7 @@ func ValidateBeginMigrationChangeResultServiceImportReviewTransport(value *Begin
 }
 
 // BeginMigrationChangeResultStartRequestTransport stores JSON fields until they have been validated.
-type BeginMigrationChangeResultStartRequestTransport struct {
-}
+type BeginMigrationChangeResultStartRequestTransport struct{}
 
 // ValidateBeginMigrationChangeResultStartRequestTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginMigrationChangeResultStartRequestTransport(value *BeginMigrationChangeResultStartRequestTransport) (err error) {
@@ -9711,8 +9665,7 @@ func ValidateBeginMigrationChangeResultUnconfirmedCheckTransport(value *BeginMig
 }
 
 // BeginMigrationChangeResultUnobservedRepositoryCheckTransport stores JSON fields until they have been validated.
-type BeginMigrationChangeResultUnobservedRepositoryCheckTransport struct {
-}
+type BeginMigrationChangeResultUnobservedRepositoryCheckTransport struct{}
 
 // ValidateBeginMigrationChangeResultUnobservedRepositoryCheckTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginMigrationChangeResultUnobservedRepositoryCheckTransport(value *BeginMigrationChangeResultUnobservedRepositoryCheckTransport) (err error) {
@@ -10604,8 +10557,7 @@ func ValidateConfirmIntentPayloadDroppedChoiceTransport(value *ConfirmIntentPayl
 }
 
 // ConfirmIntentPayloadKeepProposalArchitectureTransport stores JSON fields until they have been validated.
-type ConfirmIntentPayloadKeepProposalArchitectureTransport struct {
-}
+type ConfirmIntentPayloadKeepProposalArchitectureTransport struct{}
 
 // ValidateConfirmIntentPayloadKeepProposalArchitectureTransport checks decoded JSON before it becomes a service value.
 func ValidateConfirmIntentPayloadKeepProposalArchitectureTransport(value *ConfirmIntentPayloadKeepProposalArchitectureTransport) (err error) {
@@ -10780,8 +10732,7 @@ func ValidateConfirmIntentPayloadTransport(value *ConfirmIntentPayloadTransport)
 }
 
 // ConfirmIntentResultAcceptExampleChangeTransport stores JSON fields until they have been validated.
-type ConfirmIntentResultAcceptExampleChangeTransport struct {
-}
+type ConfirmIntentResultAcceptExampleChangeTransport struct{}
 
 // ValidateConfirmIntentResultAcceptExampleChangeTransport checks decoded JSON before it becomes a service value.
 func ValidateConfirmIntentResultAcceptExampleChangeTransport(value *ConfirmIntentResultAcceptExampleChangeTransport) (err error) {
@@ -10793,8 +10744,7 @@ func ValidateConfirmIntentResultAcceptExampleChangeTransport(value *ConfirmInten
 }
 
 // ConfirmIntentResultAcceptPreservedChangeTransport stores JSON fields until they have been validated.
-type ConfirmIntentResultAcceptPreservedChangeTransport struct {
-}
+type ConfirmIntentResultAcceptPreservedChangeTransport struct{}
 
 // ValidateConfirmIntentResultAcceptPreservedChangeTransport checks decoded JSON before it becomes a service value.
 func ValidateConfirmIntentResultAcceptPreservedChangeTransport(value *ConfirmIntentResultAcceptPreservedChangeTransport) (err error) {
@@ -11074,8 +11024,7 @@ func ValidateConfirmIntentResultDesignAnswerTransport(value *ConfirmIntentResult
 }
 
 // ConfirmIntentResultDesignChangeScopeTransport stores JSON fields until they have been validated.
-type ConfirmIntentResultDesignChangeScopeTransport struct {
-}
+type ConfirmIntentResultDesignChangeScopeTransport struct{}
 
 // ValidateConfirmIntentResultDesignChangeScopeTransport checks decoded JSON before it becomes a service value.
 func ValidateConfirmIntentResultDesignChangeScopeTransport(value *ConfirmIntentResultDesignChangeScopeTransport) (err error) {
@@ -11461,8 +11410,7 @@ func ValidateConfirmIntentResultDesignTextSourceUpdateTransport(value *ConfirmIn
 }
 
 // ConfirmIntentResultDesignUpdateApplyingTransport stores JSON fields until they have been validated.
-type ConfirmIntentResultDesignUpdateApplyingTransport struct {
-}
+type ConfirmIntentResultDesignUpdateApplyingTransport struct{}
 
 // ValidateConfirmIntentResultDesignUpdateApplyingTransport checks decoded JSON before it becomes a service value.
 func ValidateConfirmIntentResultDesignUpdateApplyingTransport(value *ConfirmIntentResultDesignUpdateApplyingTransport) (err error) {
@@ -11529,8 +11477,7 @@ func ValidateConfirmIntentResultDesignUpdateAttentionTransport(value *ConfirmInt
 }
 
 // ConfirmIntentResultDesignUpdateCancelledTransport stores JSON fields until they have been validated.
-type ConfirmIntentResultDesignUpdateCancelledTransport struct {
-}
+type ConfirmIntentResultDesignUpdateCancelledTransport struct{}
 
 // ValidateConfirmIntentResultDesignUpdateCancelledTransport checks decoded JSON before it becomes a service value.
 func ValidateConfirmIntentResultDesignUpdateCancelledTransport(value *ConfirmIntentResultDesignUpdateCancelledTransport) (err error) {
@@ -11873,8 +11820,7 @@ func ValidateConfirmIntentResultDesignUpdateEditUndoTransport(value *ConfirmInte
 }
 
 // ConfirmIntentResultDesignUpdateNotAppliedTransport stores JSON fields until they have been validated.
-type ConfirmIntentResultDesignUpdateNotAppliedTransport struct {
-}
+type ConfirmIntentResultDesignUpdateNotAppliedTransport struct{}
 
 // ValidateConfirmIntentResultDesignUpdateNotAppliedTransport checks decoded JSON before it becomes a service value.
 func ValidateConfirmIntentResultDesignUpdateNotAppliedTransport(value *ConfirmIntentResultDesignUpdateNotAppliedTransport) (err error) {
@@ -11935,8 +11881,7 @@ func ValidateConfirmIntentResultDesignUpdateObstacleOpenedQuestionTransport(valu
 }
 
 // ConfirmIntentResultDesignUpdatePendingTransport stores JSON fields until they have been validated.
-type ConfirmIntentResultDesignUpdatePendingTransport struct {
-}
+type ConfirmIntentResultDesignUpdatePendingTransport struct{}
 
 // ValidateConfirmIntentResultDesignUpdatePendingTransport checks decoded JSON before it becomes a service value.
 func ValidateConfirmIntentResultDesignUpdatePendingTransport(value *ConfirmIntentResultDesignUpdatePendingTransport) (err error) {
@@ -12208,8 +12153,7 @@ func ValidateConfirmIntentResultDesignUpdatesTransport(value *ConfirmIntentResul
 }
 
 // ConfirmIntentResultDropAnsweredQuestionTransport stores JSON fields until they have been validated.
-type ConfirmIntentResultDropAnsweredQuestionTransport struct {
-}
+type ConfirmIntentResultDropAnsweredQuestionTransport struct{}
 
 // ValidateConfirmIntentResultDropAnsweredQuestionTransport checks decoded JSON before it becomes a service value.
 func ValidateConfirmIntentResultDropAnsweredQuestionTransport(value *ConfirmIntentResultDropAnsweredQuestionTransport) (err error) {
@@ -12428,8 +12372,7 @@ func ValidateConfirmIntentResultMergedChangeTransport(value *ConfirmIntentResult
 }
 
 // ConfirmIntentResultOperatorEvaluatorTestsTransport stores JSON fields until they have been validated.
-type ConfirmIntentResultOperatorEvaluatorTestsTransport struct {
-}
+type ConfirmIntentResultOperatorEvaluatorTestsTransport struct{}
 
 // ValidateConfirmIntentResultOperatorEvaluatorTestsTransport checks decoded JSON before it becomes a service value.
 func ValidateConfirmIntentResultOperatorEvaluatorTestsTransport(value *ConfirmIntentResultOperatorEvaluatorTestsTransport) (err error) {
@@ -13037,8 +12980,7 @@ func ValidateConfirmIntentResultRepositoryCommitTransport(value ConfirmIntentRes
 }
 
 // ConfirmIntentResultRetainExampleTransport stores JSON fields until they have been validated.
-type ConfirmIntentResultRetainExampleTransport struct {
-}
+type ConfirmIntentResultRetainExampleTransport struct{}
 
 // ValidateConfirmIntentResultRetainExampleTransport checks decoded JSON before it becomes a service value.
 func ValidateConfirmIntentResultRetainExampleTransport(value *ConfirmIntentResultRetainExampleTransport) (err error) {
@@ -13050,8 +12992,7 @@ func ValidateConfirmIntentResultRetainExampleTransport(value *ConfirmIntentResul
 }
 
 // ConfirmIntentResultRetainPreservedBehaviorTransport stores JSON fields until they have been validated.
-type ConfirmIntentResultRetainPreservedBehaviorTransport struct {
-}
+type ConfirmIntentResultRetainPreservedBehaviorTransport struct{}
 
 // ValidateConfirmIntentResultRetainPreservedBehaviorTransport checks decoded JSON before it becomes a service value.
 func ValidateConfirmIntentResultRetainPreservedBehaviorTransport(value *ConfirmIntentResultRetainPreservedBehaviorTransport) (err error) {
@@ -13063,8 +13004,7 @@ func ValidateConfirmIntentResultRetainPreservedBehaviorTransport(value *ConfirmI
 }
 
 // ConfirmIntentResultRetainQuestionAnswerTransport stores JSON fields until they have been validated.
-type ConfirmIntentResultRetainQuestionAnswerTransport struct {
-}
+type ConfirmIntentResultRetainQuestionAnswerTransport struct{}
 
 // ValidateConfirmIntentResultRetainQuestionAnswerTransport checks decoded JSON before it becomes a service value.
 func ValidateConfirmIntentResultRetainQuestionAnswerTransport(value *ConfirmIntentResultRetainQuestionAnswerTransport) (err error) {
@@ -13852,8 +13792,7 @@ func ValidateDeclineRevisionPayloadTransport(value *DeclineRevisionPayloadTransp
 }
 
 // DeclineRevisionResultAcceptExampleChangeTransport stores JSON fields until they have been validated.
-type DeclineRevisionResultAcceptExampleChangeTransport struct {
-}
+type DeclineRevisionResultAcceptExampleChangeTransport struct{}
 
 // ValidateDeclineRevisionResultAcceptExampleChangeTransport checks decoded JSON before it becomes a service value.
 func ValidateDeclineRevisionResultAcceptExampleChangeTransport(value *DeclineRevisionResultAcceptExampleChangeTransport) (err error) {
@@ -13865,8 +13804,7 @@ func ValidateDeclineRevisionResultAcceptExampleChangeTransport(value *DeclineRev
 }
 
 // DeclineRevisionResultAcceptPreservedChangeTransport stores JSON fields until they have been validated.
-type DeclineRevisionResultAcceptPreservedChangeTransport struct {
-}
+type DeclineRevisionResultAcceptPreservedChangeTransport struct{}
 
 // ValidateDeclineRevisionResultAcceptPreservedChangeTransport checks decoded JSON before it becomes a service value.
 func ValidateDeclineRevisionResultAcceptPreservedChangeTransport(value *DeclineRevisionResultAcceptPreservedChangeTransport) (err error) {
@@ -14146,8 +14084,7 @@ func ValidateDeclineRevisionResultDesignAnswerTransport(value *DeclineRevisionRe
 }
 
 // DeclineRevisionResultDesignChangeScopeTransport stores JSON fields until they have been validated.
-type DeclineRevisionResultDesignChangeScopeTransport struct {
-}
+type DeclineRevisionResultDesignChangeScopeTransport struct{}
 
 // ValidateDeclineRevisionResultDesignChangeScopeTransport checks decoded JSON before it becomes a service value.
 func ValidateDeclineRevisionResultDesignChangeScopeTransport(value *DeclineRevisionResultDesignChangeScopeTransport) (err error) {
@@ -14533,8 +14470,7 @@ func ValidateDeclineRevisionResultDesignTextSourceUpdateTransport(value *Decline
 }
 
 // DeclineRevisionResultDesignUpdateApplyingTransport stores JSON fields until they have been validated.
-type DeclineRevisionResultDesignUpdateApplyingTransport struct {
-}
+type DeclineRevisionResultDesignUpdateApplyingTransport struct{}
 
 // ValidateDeclineRevisionResultDesignUpdateApplyingTransport checks decoded JSON before it becomes a service value.
 func ValidateDeclineRevisionResultDesignUpdateApplyingTransport(value *DeclineRevisionResultDesignUpdateApplyingTransport) (err error) {
@@ -14601,8 +14537,7 @@ func ValidateDeclineRevisionResultDesignUpdateAttentionTransport(value *DeclineR
 }
 
 // DeclineRevisionResultDesignUpdateCancelledTransport stores JSON fields until they have been validated.
-type DeclineRevisionResultDesignUpdateCancelledTransport struct {
-}
+type DeclineRevisionResultDesignUpdateCancelledTransport struct{}
 
 // ValidateDeclineRevisionResultDesignUpdateCancelledTransport checks decoded JSON before it becomes a service value.
 func ValidateDeclineRevisionResultDesignUpdateCancelledTransport(value *DeclineRevisionResultDesignUpdateCancelledTransport) (err error) {
@@ -14945,8 +14880,7 @@ func ValidateDeclineRevisionResultDesignUpdateEditUndoTransport(value *DeclineRe
 }
 
 // DeclineRevisionResultDesignUpdateNotAppliedTransport stores JSON fields until they have been validated.
-type DeclineRevisionResultDesignUpdateNotAppliedTransport struct {
-}
+type DeclineRevisionResultDesignUpdateNotAppliedTransport struct{}
 
 // ValidateDeclineRevisionResultDesignUpdateNotAppliedTransport checks decoded JSON before it becomes a service value.
 func ValidateDeclineRevisionResultDesignUpdateNotAppliedTransport(value *DeclineRevisionResultDesignUpdateNotAppliedTransport) (err error) {
@@ -15007,8 +14941,7 @@ func ValidateDeclineRevisionResultDesignUpdateObstacleOpenedQuestionTransport(va
 }
 
 // DeclineRevisionResultDesignUpdatePendingTransport stores JSON fields until they have been validated.
-type DeclineRevisionResultDesignUpdatePendingTransport struct {
-}
+type DeclineRevisionResultDesignUpdatePendingTransport struct{}
 
 // ValidateDeclineRevisionResultDesignUpdatePendingTransport checks decoded JSON before it becomes a service value.
 func ValidateDeclineRevisionResultDesignUpdatePendingTransport(value *DeclineRevisionResultDesignUpdatePendingTransport) (err error) {
@@ -15280,8 +15213,7 @@ func ValidateDeclineRevisionResultDesignUpdatesTransport(value *DeclineRevisionR
 }
 
 // DeclineRevisionResultDropAnsweredQuestionTransport stores JSON fields until they have been validated.
-type DeclineRevisionResultDropAnsweredQuestionTransport struct {
-}
+type DeclineRevisionResultDropAnsweredQuestionTransport struct{}
 
 // ValidateDeclineRevisionResultDropAnsweredQuestionTransport checks decoded JSON before it becomes a service value.
 func ValidateDeclineRevisionResultDropAnsweredQuestionTransport(value *DeclineRevisionResultDropAnsweredQuestionTransport) (err error) {
@@ -15500,8 +15432,7 @@ func ValidateDeclineRevisionResultMergedChangeTransport(value *DeclineRevisionRe
 }
 
 // DeclineRevisionResultOperatorEvaluatorTestsTransport stores JSON fields until they have been validated.
-type DeclineRevisionResultOperatorEvaluatorTestsTransport struct {
-}
+type DeclineRevisionResultOperatorEvaluatorTestsTransport struct{}
 
 // ValidateDeclineRevisionResultOperatorEvaluatorTestsTransport checks decoded JSON before it becomes a service value.
 func ValidateDeclineRevisionResultOperatorEvaluatorTestsTransport(value *DeclineRevisionResultOperatorEvaluatorTestsTransport) (err error) {
@@ -16109,8 +16040,7 @@ func ValidateDeclineRevisionResultRepositoryCommitTransport(value DeclineRevisio
 }
 
 // DeclineRevisionResultRetainExampleTransport stores JSON fields until they have been validated.
-type DeclineRevisionResultRetainExampleTransport struct {
-}
+type DeclineRevisionResultRetainExampleTransport struct{}
 
 // ValidateDeclineRevisionResultRetainExampleTransport checks decoded JSON before it becomes a service value.
 func ValidateDeclineRevisionResultRetainExampleTransport(value *DeclineRevisionResultRetainExampleTransport) (err error) {
@@ -16122,8 +16052,7 @@ func ValidateDeclineRevisionResultRetainExampleTransport(value *DeclineRevisionR
 }
 
 // DeclineRevisionResultRetainPreservedBehaviorTransport stores JSON fields until they have been validated.
-type DeclineRevisionResultRetainPreservedBehaviorTransport struct {
-}
+type DeclineRevisionResultRetainPreservedBehaviorTransport struct{}
 
 // ValidateDeclineRevisionResultRetainPreservedBehaviorTransport checks decoded JSON before it becomes a service value.
 func ValidateDeclineRevisionResultRetainPreservedBehaviorTransport(value *DeclineRevisionResultRetainPreservedBehaviorTransport) (err error) {
@@ -16135,8 +16064,7 @@ func ValidateDeclineRevisionResultRetainPreservedBehaviorTransport(value *Declin
 }
 
 // DeclineRevisionResultRetainQuestionAnswerTransport stores JSON fields until they have been validated.
-type DeclineRevisionResultRetainQuestionAnswerTransport struct {
-}
+type DeclineRevisionResultRetainQuestionAnswerTransport struct{}
 
 // ValidateDeclineRevisionResultRetainQuestionAnswerTransport checks decoded JSON before it becomes a service value.
 func ValidateDeclineRevisionResultRetainQuestionAnswerTransport(value *DeclineRevisionResultRetainQuestionAnswerTransport) (err error) {
@@ -17019,12 +16947,28 @@ func ValidateDraftOverridePayloadTransport(value *DraftOverridePayloadTransport)
 	return err
 }
 
+// DraftOverrideResultBuilderNextActionTransport stores JSON fields until they have been validated.
+type DraftOverrideResultBuilderNextActionTransport string
+
+// ValidateDraftOverrideResultBuilderNextActionTransport checks decoded JSON before it becomes a service value.
+func ValidateDraftOverrideResultBuilderNextActionTransport(value DraftOverrideResultBuilderNextActionTransport) (err error) {
+	if !(string(value) == "get_builder_assignment" || string(value) == "generate_code" || string(value) == "check_project" || string(value) == "read_check_output" || string(value) == "report_progress") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "report_progress"}))
+	}
+	return err
+}
+
 // DraftOverrideResultTransport stores JSON fields until they have been validated.
 type DraftOverrideResultTransport struct {
 	// Version of the accepted prompt text, as the live target returned it.
 	PromptVersion *string `json:"prompt_version"`
-	// Operator-facing status explanation.
+	// Names the accepted draft, the commit the app runs, and the Builder's next
+	// step.
 	Message *string `json:"message"`
+	// Contains get_builder_assignment so the Builder can read its current work.
+	// Empty when its working copy is held for review and the Builder must wait for
+	// an assignment notice.
+	NextActions []*DraftOverrideResultBuilderNextActionTransport `json:"next_actions"`
 }
 
 // ValidateDraftOverrideResultTransport checks decoded JSON before it becomes a service value.
@@ -17038,12 +16982,24 @@ func ValidateDraftOverrideResultTransport(value *DraftOverrideResultTransport) (
 	if value.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
+	if value.NextActions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
+	}
+	for _, e := range value.NextActions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
+		}
+		if e != nil {
+			if !(string(*e) == "get_builder_assignment" || string(*e) == "generate_code" || string(*e) == "check_project" || string(*e) == "read_check_output" || string(*e) == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "report_progress"}))
+			}
+		}
+	}
 	return err
 }
 
 // GenerateCodePayloadTransport stores JSON fields until they have been validated.
-type GenerateCodePayloadTransport struct {
-}
+type GenerateCodePayloadTransport struct{}
 
 // ValidateGenerateCodePayloadTransport checks decoded JSON before it becomes a service value.
 func ValidateGenerateCodePayloadTransport(value *GenerateCodePayloadTransport) (err error) {
@@ -17862,8 +17818,7 @@ func ValidateGetBriefResultBriefOutcomesTransport(value *GetBriefResultBriefOutc
 }
 
 // GetBriefResultBriefScopeTransport stores JSON fields until they have been validated.
-type GetBriefResultBriefScopeTransport struct {
-}
+type GetBriefResultBriefScopeTransport struct{}
 
 // ValidateGetBriefResultBriefScopeTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBriefResultBriefScopeTransport(value *GetBriefResultBriefScopeTransport) (err error) {
@@ -17967,8 +17922,7 @@ func ValidateGetBriefResultChooseServiceTransport(value *GetBriefResultChooseSer
 }
 
 // GetBriefResultClosedBriefCorrectionTransport stores JSON fields until they have been validated.
-type GetBriefResultClosedBriefCorrectionTransport struct {
-}
+type GetBriefResultClosedBriefCorrectionTransport struct{}
 
 // ValidateGetBriefResultClosedBriefCorrectionTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBriefResultClosedBriefCorrectionTransport(value *GetBriefResultClosedBriefCorrectionTransport) (err error) {
@@ -18331,8 +18285,7 @@ func ValidateGetBriefResultGoTestPackagesTransport(value *GetBriefResultGoTestPa
 }
 
 // GetBriefResultInitializeProjectTransport stores JSON fields until they have been validated.
-type GetBriefResultInitializeProjectTransport struct {
-}
+type GetBriefResultInitializeProjectTransport struct{}
 
 // ValidateGetBriefResultInitializeProjectTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBriefResultInitializeProjectTransport(value *GetBriefResultInitializeProjectTransport) (err error) {
@@ -18344,8 +18297,7 @@ func ValidateGetBriefResultInitializeProjectTransport(value *GetBriefResultIniti
 }
 
 // GetBriefResultMigrationAvailableTransport stores JSON fields until they have been validated.
-type GetBriefResultMigrationAvailableTransport struct {
-}
+type GetBriefResultMigrationAvailableTransport struct{}
 
 // ValidateGetBriefResultMigrationAvailableTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBriefResultMigrationAvailableTransport(value *GetBriefResultMigrationAvailableTransport) (err error) {
@@ -18399,8 +18351,7 @@ func ValidateGetBriefResultModuleFloorBlockTransport(value *GetBriefResultModule
 }
 
 // GetBriefResultNewServiceTransport stores JSON fields until they have been validated.
-type GetBriefResultNewServiceTransport struct {
-}
+type GetBriefResultNewServiceTransport struct{}
 
 // ValidateGetBriefResultNewServiceTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBriefResultNewServiceTransport(value *GetBriefResultNewServiceTransport) (err error) {
@@ -18412,8 +18363,7 @@ func ValidateGetBriefResultNewServiceTransport(value *GetBriefResultNewServiceTr
 }
 
 // GetBriefResultNoRepositoryFindingFilesTransport stores JSON fields until they have been validated.
-type GetBriefResultNoRepositoryFindingFilesTransport struct {
-}
+type GetBriefResultNoRepositoryFindingFilesTransport struct{}
 
 // ValidateGetBriefResultNoRepositoryFindingFilesTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBriefResultNoRepositoryFindingFilesTransport(value *GetBriefResultNoRepositoryFindingFilesTransport) (err error) {
@@ -18500,8 +18450,7 @@ func ValidateGetBriefResultPendingBriefCorrectionTransport(value *GetBriefResult
 }
 
 // GetBriefResultReadingSavedRepositoryCheckTransport stores JSON fields until they have been validated.
-type GetBriefResultReadingSavedRepositoryCheckTransport struct {
-}
+type GetBriefResultReadingSavedRepositoryCheckTransport struct{}
 
 // ValidateGetBriefResultReadingSavedRepositoryCheckTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBriefResultReadingSavedRepositoryCheckTransport(value *GetBriefResultReadingSavedRepositoryCheckTransport) (err error) {
@@ -18513,8 +18462,7 @@ func ValidateGetBriefResultReadingSavedRepositoryCheckTransport(value *GetBriefR
 }
 
 // GetBriefResultReadyToDraftTransport stores JSON fields until they have been validated.
-type GetBriefResultReadyToDraftTransport struct {
-}
+type GetBriefResultReadyToDraftTransport struct{}
 
 // ValidateGetBriefResultReadyToDraftTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBriefResultReadyToDraftTransport(value *GetBriefResultReadyToDraftTransport) (err error) {
@@ -18526,8 +18474,7 @@ func ValidateGetBriefResultReadyToDraftTransport(value *GetBriefResultReadyToDra
 }
 
 // GetBriefResultRemovedBriefOutcomeTransport stores JSON fields until they have been validated.
-type GetBriefResultRemovedBriefOutcomeTransport struct {
-}
+type GetBriefResultRemovedBriefOutcomeTransport struct{}
 
 // ValidateGetBriefResultRemovedBriefOutcomeTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBriefResultRemovedBriefOutcomeTransport(value *GetBriefResultRemovedBriefOutcomeTransport) (err error) {
@@ -19184,8 +19131,7 @@ func ValidateGetBriefResultRevisedBriefWordingTransport(value *GetBriefResultRev
 }
 
 // GetBriefResultRunningChecksTransport stores JSON fields until they have been validated.
-type GetBriefResultRunningChecksTransport struct {
-}
+type GetBriefResultRunningChecksTransport struct{}
 
 // ValidateGetBriefResultRunningChecksTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBriefResultRunningChecksTransport(value *GetBriefResultRunningChecksTransport) (err error) {
@@ -19400,8 +19346,7 @@ func ValidateGetBriefResultServiceImportReviewTransport(value *GetBriefResultSer
 }
 
 // GetBriefResultStartRequestTransport stores JSON fields until they have been validated.
-type GetBriefResultStartRequestTransport struct {
-}
+type GetBriefResultStartRequestTransport struct{}
 
 // ValidateGetBriefResultStartRequestTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBriefResultStartRequestTransport(value *GetBriefResultStartRequestTransport) (err error) {
@@ -19602,8 +19547,7 @@ func ValidateGetBriefResultUnconfirmedCheckTransport(value *GetBriefResultUnconf
 }
 
 // GetBriefResultUnobservedRepositoryCheckTransport stores JSON fields until they have been validated.
-type GetBriefResultUnobservedRepositoryCheckTransport struct {
-}
+type GetBriefResultUnobservedRepositoryCheckTransport struct{}
 
 // ValidateGetBriefResultUnobservedRepositoryCheckTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBriefResultUnobservedRepositoryCheckTransport(value *GetBriefResultUnobservedRepositoryCheckTransport) (err error) {
@@ -19960,8 +19904,7 @@ func ValidateGetBuildResultBuildAgreementTransport(value *GetBuildResultBuildAgr
 }
 
 // GetBuildResultBuildBuildingTransport stores JSON fields until they have been validated.
-type GetBuildResultBuildBuildingTransport struct {
-}
+type GetBuildResultBuildBuildingTransport struct{}
 
 // ValidateGetBuildResultBuildBuildingTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBuildResultBuildBuildingTransport(value *GetBuildResultBuildBuildingTransport) (err error) {
@@ -20022,8 +19965,7 @@ func ValidateGetBuildResultBuildMergedTransport(value *GetBuildResultBuildMerged
 }
 
 // GetBuildResultBuildNotStartedTransport stores JSON fields until they have been validated.
-type GetBuildResultBuildNotStartedTransport struct {
-}
+type GetBuildResultBuildNotStartedTransport struct{}
 
 // ValidateGetBuildResultBuildNotStartedTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBuildResultBuildNotStartedTransport(value *GetBuildResultBuildNotStartedTransport) (err error) {
@@ -20146,8 +20088,7 @@ func ValidateGetBuildResultBuildSetupPreparingTransport(value *GetBuildResultBui
 }
 
 // GetBuildResultBuildSetupReadyTransport stores JSON fields until they have been validated.
-type GetBuildResultBuildSetupReadyTransport struct {
-}
+type GetBuildResultBuildSetupReadyTransport struct{}
 
 // ValidateGetBuildResultBuildSetupReadyTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBuildResultBuildSetupReadyTransport(value *GetBuildResultBuildSetupReadyTransport) (err error) {
@@ -20438,8 +20379,7 @@ func ValidateGetBuildResultBuildVerificationProgressTransport(value *GetBuildRes
 }
 
 // GetBuildResultBuildVerificationUnreadableTransport stores JSON fields until they have been validated.
-type GetBuildResultBuildVerificationUnreadableTransport struct {
-}
+type GetBuildResultBuildVerificationUnreadableTransport struct{}
 
 // ValidateGetBuildResultBuildVerificationUnreadableTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBuildResultBuildVerificationUnreadableTransport(value *GetBuildResultBuildVerificationUnreadableTransport) (err error) {
@@ -20755,8 +20695,7 @@ func ValidateGetBuildResultDependencyDownloadCheckTransport(value *GetBuildResul
 }
 
 // GetBuildResultDetachedWorkingCopyTransport stores JSON fields until they have been validated.
-type GetBuildResultDetachedWorkingCopyTransport struct {
-}
+type GetBuildResultDetachedWorkingCopyTransport struct{}
 
 // ValidateGetBuildResultDetachedWorkingCopyTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBuildResultDetachedWorkingCopyTransport(value *GetBuildResultDetachedWorkingCopyTransport) (err error) {
@@ -20807,8 +20746,7 @@ func ValidateGetBuildResultEarlyAgreementReviewTransport(value *GetBuildResultEa
 }
 
 // GetBuildResultEndedManagedWorkerTransport stores JSON fields until they have been validated.
-type GetBuildResultEndedManagedWorkerTransport struct {
-}
+type GetBuildResultEndedManagedWorkerTransport struct{}
 
 // ValidateGetBuildResultEndedManagedWorkerTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBuildResultEndedManagedWorkerTransport(value *GetBuildResultEndedManagedWorkerTransport) (err error) {
@@ -20989,8 +20927,7 @@ func ValidateGetBuildResultMergedChangeTransport(value *GetBuildResultMergedChan
 }
 
 // GetBuildResultNoRepairNeededTransport stores JSON fields until they have been validated.
-type GetBuildResultNoRepairNeededTransport struct {
-}
+type GetBuildResultNoRepairNeededTransport struct{}
 
 // ValidateGetBuildResultNoRepairNeededTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBuildResultNoRepairNeededTransport(value *GetBuildResultNoRepairNeededTransport) (err error) {
@@ -21002,8 +20939,7 @@ func ValidateGetBuildResultNoRepairNeededTransport(value *GetBuildResultNoRepair
 }
 
 // GetBuildResultOperatorEvaluatorTestsTransport stores JSON fields until they have been validated.
-type GetBuildResultOperatorEvaluatorTestsTransport struct {
-}
+type GetBuildResultOperatorEvaluatorTestsTransport struct{}
 
 // ValidateGetBuildResultOperatorEvaluatorTestsTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBuildResultOperatorEvaluatorTestsTransport(value *GetBuildResultOperatorEvaluatorTestsTransport) (err error) {
@@ -21015,8 +20951,7 @@ func ValidateGetBuildResultOperatorEvaluatorTestsTransport(value *GetBuildResult
 }
 
 // GetBuildResultPausedBuildResumeTransport stores JSON fields until they have been validated.
-type GetBuildResultPausedBuildResumeTransport struct {
-}
+type GetBuildResultPausedBuildResumeTransport struct{}
 
 // ValidateGetBuildResultPausedBuildResumeTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBuildResultPausedBuildResumeTransport(value *GetBuildResultPausedBuildResumeTransport) (err error) {
@@ -21259,8 +21194,7 @@ func ValidateGetBuildResultServiceStartupFirstReviewTransport(value *GetBuildRes
 }
 
 // GetBuildResultServiceStartupPreparingTransport stores JSON fields until they have been validated.
-type GetBuildResultServiceStartupPreparingTransport struct {
-}
+type GetBuildResultServiceStartupPreparingTransport struct{}
 
 // ValidateGetBuildResultServiceStartupPreparingTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBuildResultServiceStartupPreparingTransport(value *GetBuildResultServiceStartupPreparingTransport) (err error) {
@@ -22060,8 +21994,7 @@ func ValidateGetBuildResultStartupServiceAddressTransport(value *GetBuildResultS
 }
 
 // GetBuildResultStartupTCPReadinessTransport stores JSON fields until they have been validated.
-type GetBuildResultStartupTCPReadinessTransport struct {
-}
+type GetBuildResultStartupTCPReadinessTransport struct{}
 
 // ValidateGetBuildResultStartupTCPReadinessTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBuildResultStartupTCPReadinessTransport(value *GetBuildResultStartupTCPReadinessTransport) (err error) {
@@ -22475,8 +22408,7 @@ func ValidateGetBuildResultTestsAcceptedTransport(value *GetBuildResultTestsAcce
 }
 
 // GetBuildResultTestsAssignedTransport stores JSON fields until they have been validated.
-type GetBuildResultTestsAssignedTransport struct {
-}
+type GetBuildResultTestsAssignedTransport struct{}
 
 // ValidateGetBuildResultTestsAssignedTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBuildResultTestsAssignedTransport(value *GetBuildResultTestsAssignedTransport) (err error) {
@@ -22590,8 +22522,7 @@ func ValidateGetBuildResultTestsNeedChangesTransport(value *GetBuildResultTestsN
 }
 
 // GetBuildResultTestsNotUsedTransport stores JSON fields until they have been validated.
-type GetBuildResultTestsNotUsedTransport struct {
-}
+type GetBuildResultTestsNotUsedTransport struct{}
 
 // ValidateGetBuildResultTestsNotUsedTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBuildResultTestsNotUsedTransport(value *GetBuildResultTestsNotUsedTransport) (err error) {
@@ -22603,8 +22534,7 @@ func ValidateGetBuildResultTestsNotUsedTransport(value *GetBuildResultTestsNotUs
 }
 
 // GetBuildResultTestsReportedTransport stores JSON fields until they have been validated.
-type GetBuildResultTestsReportedTransport struct {
-}
+type GetBuildResultTestsReportedTransport struct{}
 
 // ValidateGetBuildResultTestsReportedTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBuildResultTestsReportedTransport(value *GetBuildResultTestsReportedTransport) (err error) {
@@ -22678,8 +22608,7 @@ func ValidateGetBuildResultTransport(value *GetBuildResultTransport) (err error)
 }
 
 // GetBuildResultUnavailableBuildWorkerTransport stores JSON fields until they have been validated.
-type GetBuildResultUnavailableBuildWorkerTransport struct {
-}
+type GetBuildResultUnavailableBuildWorkerTransport struct{}
 
 // ValidateGetBuildResultUnavailableBuildWorkerTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBuildResultUnavailableBuildWorkerTransport(value *GetBuildResultUnavailableBuildWorkerTransport) (err error) {
@@ -23636,8 +23565,7 @@ func ValidateGetBuilderAssignmentResultBuilderNextActionTransport(value GetBuild
 }
 
 // GetBuilderAssignmentResultBuilderNoWorkTransport stores JSON fields until they have been validated.
-type GetBuilderAssignmentResultBuilderNoWorkTransport struct {
-}
+type GetBuilderAssignmentResultBuilderNoWorkTransport struct{}
 
 // ValidateGetBuilderAssignmentResultBuilderNoWorkTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBuilderAssignmentResultBuilderNoWorkTransport(value *GetBuilderAssignmentResultBuilderNoWorkTransport) (err error) {
@@ -23848,8 +23776,7 @@ func ValidateGetBuilderAssignmentResultTestsAcceptedTransport(value *GetBuilderA
 }
 
 // GetBuilderAssignmentResultTestsNotUsedTransport stores JSON fields until they have been validated.
-type GetBuilderAssignmentResultTestsNotUsedTransport struct {
-}
+type GetBuilderAssignmentResultTestsNotUsedTransport struct{}
 
 // ValidateGetBuilderAssignmentResultTestsNotUsedTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBuilderAssignmentResultTestsNotUsedTransport(value *GetBuilderAssignmentResultTestsNotUsedTransport) (err error) {
@@ -23861,8 +23788,7 @@ func ValidateGetBuilderAssignmentResultTestsNotUsedTransport(value *GetBuilderAs
 }
 
 // GetBuilderAssignmentResultTestsNotYetAcceptedTransport stores JSON fields until they have been validated.
-type GetBuilderAssignmentResultTestsNotYetAcceptedTransport struct {
-}
+type GetBuilderAssignmentResultTestsNotYetAcceptedTransport struct{}
 
 // ValidateGetBuilderAssignmentResultTestsNotYetAcceptedTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBuilderAssignmentResultTestsNotYetAcceptedTransport(value *GetBuilderAssignmentResultTestsNotYetAcceptedTransport) (err error) {
@@ -23987,8 +23913,7 @@ func ValidateGetChangePayloadTransport(value *GetChangePayloadTransport) (err er
 }
 
 // GetChangeResultAcceptExampleChangeTransport stores JSON fields until they have been validated.
-type GetChangeResultAcceptExampleChangeTransport struct {
-}
+type GetChangeResultAcceptExampleChangeTransport struct{}
 
 // ValidateGetChangeResultAcceptExampleChangeTransport checks decoded JSON before it becomes a service value.
 func ValidateGetChangeResultAcceptExampleChangeTransport(value *GetChangeResultAcceptExampleChangeTransport) (err error) {
@@ -24000,8 +23925,7 @@ func ValidateGetChangeResultAcceptExampleChangeTransport(value *GetChangeResultA
 }
 
 // GetChangeResultAcceptPreservedChangeTransport stores JSON fields until they have been validated.
-type GetChangeResultAcceptPreservedChangeTransport struct {
-}
+type GetChangeResultAcceptPreservedChangeTransport struct{}
 
 // ValidateGetChangeResultAcceptPreservedChangeTransport checks decoded JSON before it becomes a service value.
 func ValidateGetChangeResultAcceptPreservedChangeTransport(value *GetChangeResultAcceptPreservedChangeTransport) (err error) {
@@ -24574,8 +24498,7 @@ func ValidateGetChangeResultDesignAnswerTransport(value *GetChangeResultDesignAn
 }
 
 // GetChangeResultDesignChangeScopeTransport stores JSON fields until they have been validated.
-type GetChangeResultDesignChangeScopeTransport struct {
-}
+type GetChangeResultDesignChangeScopeTransport struct{}
 
 // ValidateGetChangeResultDesignChangeScopeTransport checks decoded JSON before it becomes a service value.
 func ValidateGetChangeResultDesignChangeScopeTransport(value *GetChangeResultDesignChangeScopeTransport) (err error) {
@@ -24961,8 +24884,7 @@ func ValidateGetChangeResultDesignTextSourceUpdateTransport(value *GetChangeResu
 }
 
 // GetChangeResultDesignUpdateApplyingTransport stores JSON fields until they have been validated.
-type GetChangeResultDesignUpdateApplyingTransport struct {
-}
+type GetChangeResultDesignUpdateApplyingTransport struct{}
 
 // ValidateGetChangeResultDesignUpdateApplyingTransport checks decoded JSON before it becomes a service value.
 func ValidateGetChangeResultDesignUpdateApplyingTransport(value *GetChangeResultDesignUpdateApplyingTransport) (err error) {
@@ -25029,8 +24951,7 @@ func ValidateGetChangeResultDesignUpdateAttentionTransport(value *GetChangeResul
 }
 
 // GetChangeResultDesignUpdateCancelledTransport stores JSON fields until they have been validated.
-type GetChangeResultDesignUpdateCancelledTransport struct {
-}
+type GetChangeResultDesignUpdateCancelledTransport struct{}
 
 // ValidateGetChangeResultDesignUpdateCancelledTransport checks decoded JSON before it becomes a service value.
 func ValidateGetChangeResultDesignUpdateCancelledTransport(value *GetChangeResultDesignUpdateCancelledTransport) (err error) {
@@ -25373,8 +25294,7 @@ func ValidateGetChangeResultDesignUpdateEditUndoTransport(value *GetChangeResult
 }
 
 // GetChangeResultDesignUpdateNotAppliedTransport stores JSON fields until they have been validated.
-type GetChangeResultDesignUpdateNotAppliedTransport struct {
-}
+type GetChangeResultDesignUpdateNotAppliedTransport struct{}
 
 // ValidateGetChangeResultDesignUpdateNotAppliedTransport checks decoded JSON before it becomes a service value.
 func ValidateGetChangeResultDesignUpdateNotAppliedTransport(value *GetChangeResultDesignUpdateNotAppliedTransport) (err error) {
@@ -25435,8 +25355,7 @@ func ValidateGetChangeResultDesignUpdateObstacleOpenedQuestionTransport(value *G
 }
 
 // GetChangeResultDesignUpdatePendingTransport stores JSON fields until they have been validated.
-type GetChangeResultDesignUpdatePendingTransport struct {
-}
+type GetChangeResultDesignUpdatePendingTransport struct{}
 
 // ValidateGetChangeResultDesignUpdatePendingTransport checks decoded JSON before it becomes a service value.
 func ValidateGetChangeResultDesignUpdatePendingTransport(value *GetChangeResultDesignUpdatePendingTransport) (err error) {
@@ -25708,8 +25627,7 @@ func ValidateGetChangeResultDesignUpdatesTransport(value *GetChangeResultDesignU
 }
 
 // GetChangeResultDropAnsweredQuestionTransport stores JSON fields until they have been validated.
-type GetChangeResultDropAnsweredQuestionTransport struct {
-}
+type GetChangeResultDropAnsweredQuestionTransport struct{}
 
 // ValidateGetChangeResultDropAnsweredQuestionTransport checks decoded JSON before it becomes a service value.
 func ValidateGetChangeResultDropAnsweredQuestionTransport(value *GetChangeResultDropAnsweredQuestionTransport) (err error) {
@@ -25945,8 +25863,7 @@ func ValidateGetChangeResultMergedChangeTransport(value *GetChangeResultMergedCh
 }
 
 // GetChangeResultOperatorEvaluatorTestsTransport stores JSON fields until they have been validated.
-type GetChangeResultOperatorEvaluatorTestsTransport struct {
-}
+type GetChangeResultOperatorEvaluatorTestsTransport struct{}
 
 // ValidateGetChangeResultOperatorEvaluatorTestsTransport checks decoded JSON before it becomes a service value.
 func ValidateGetChangeResultOperatorEvaluatorTestsTransport(value *GetChangeResultOperatorEvaluatorTestsTransport) (err error) {
@@ -26554,8 +26471,7 @@ func ValidateGetChangeResultRepositoryCommitTransport(value GetChangeResultRepos
 }
 
 // GetChangeResultRetainExampleTransport stores JSON fields until they have been validated.
-type GetChangeResultRetainExampleTransport struct {
-}
+type GetChangeResultRetainExampleTransport struct{}
 
 // ValidateGetChangeResultRetainExampleTransport checks decoded JSON before it becomes a service value.
 func ValidateGetChangeResultRetainExampleTransport(value *GetChangeResultRetainExampleTransport) (err error) {
@@ -26567,8 +26483,7 @@ func ValidateGetChangeResultRetainExampleTransport(value *GetChangeResultRetainE
 }
 
 // GetChangeResultRetainPreservedBehaviorTransport stores JSON fields until they have been validated.
-type GetChangeResultRetainPreservedBehaviorTransport struct {
-}
+type GetChangeResultRetainPreservedBehaviorTransport struct{}
 
 // ValidateGetChangeResultRetainPreservedBehaviorTransport checks decoded JSON before it becomes a service value.
 func ValidateGetChangeResultRetainPreservedBehaviorTransport(value *GetChangeResultRetainPreservedBehaviorTransport) (err error) {
@@ -26580,8 +26495,7 @@ func ValidateGetChangeResultRetainPreservedBehaviorTransport(value *GetChangeRes
 }
 
 // GetChangeResultRetainQuestionAnswerTransport stores JSON fields until they have been validated.
-type GetChangeResultRetainQuestionAnswerTransport struct {
-}
+type GetChangeResultRetainQuestionAnswerTransport struct{}
 
 // ValidateGetChangeResultRetainQuestionAnswerTransport checks decoded JSON before it becomes a service value.
 func ValidateGetChangeResultRetainQuestionAnswerTransport(value *GetChangeResultRetainQuestionAnswerTransport) (err error) {
@@ -27865,8 +27779,7 @@ func ValidateGetLiveTargetResultLiveTargetEndedTransport(value *GetLiveTargetRes
 }
 
 // GetLiveTargetResultLiveTargetNoneTransport stores JSON fields until they have been validated.
-type GetLiveTargetResultLiveTargetNoneTransport struct {
-}
+type GetLiveTargetResultLiveTargetNoneTransport struct{}
 
 // ValidateGetLiveTargetResultLiveTargetNoneTransport checks decoded JSON before it becomes a service value.
 func ValidateGetLiveTargetResultLiveTargetNoneTransport(value *GetLiveTargetResultLiveTargetNoneTransport) (err error) {
@@ -28082,8 +27995,7 @@ func ValidateGetLiveTargetResultModelGatewayTransport(value *GetLiveTargetResult
 }
 
 // GetLiveTargetResultModelNoneTransport stores JSON fields until they have been validated.
-type GetLiveTargetResultModelNoneTransport struct {
-}
+type GetLiveTargetResultModelNoneTransport struct{}
 
 // ValidateGetLiveTargetResultModelNoneTransport checks decoded JSON before it becomes a service value.
 func ValidateGetLiveTargetResultModelNoneTransport(value *GetLiveTargetResultModelNoneTransport) (err error) {
@@ -28426,8 +28338,7 @@ func ValidateGetSkepticAssignmentResultSkepticNextActionTransport(value GetSkept
 }
 
 // GetSkepticAssignmentResultSkepticNoWorkTransport stores JSON fields until they have been validated.
-type GetSkepticAssignmentResultSkepticNoWorkTransport struct {
-}
+type GetSkepticAssignmentResultSkepticNoWorkTransport struct{}
 
 // ValidateGetSkepticAssignmentResultSkepticNoWorkTransport checks decoded JSON before it becomes a service value.
 func ValidateGetSkepticAssignmentResultSkepticNoWorkTransport(value *GetSkepticAssignmentResultSkepticNoWorkTransport) (err error) {
@@ -28877,8 +28788,7 @@ func ValidateGetStoryRefreshResultDraftDecisionTransport(value *GetStoryRefreshR
 }
 
 // GetStoryRefreshResultOpenDecisionTransport stores JSON fields until they have been validated.
-type GetStoryRefreshResultOpenDecisionTransport struct {
-}
+type GetStoryRefreshResultOpenDecisionTransport struct{}
 
 // ValidateGetStoryRefreshResultOpenDecisionTransport checks decoded JSON before it becomes a service value.
 func ValidateGetStoryRefreshResultOpenDecisionTransport(value *GetStoryRefreshResultOpenDecisionTransport) (err error) {
@@ -28937,8 +28847,7 @@ func ValidateGetStoryRefreshResultRecordedCommitmentTransport(value *GetStoryRef
 }
 
 // GetStoryRefreshResultRecordedDecisionTransport stores JSON fields until they have been validated.
-type GetStoryRefreshResultRecordedDecisionTransport struct {
-}
+type GetStoryRefreshResultRecordedDecisionTransport struct{}
 
 // ValidateGetStoryRefreshResultRecordedDecisionTransport checks decoded JSON before it becomes a service value.
 func ValidateGetStoryRefreshResultRecordedDecisionTransport(value *GetStoryRefreshResultRecordedDecisionTransport) (err error) {
@@ -29827,8 +29736,7 @@ func ValidateGetTestWriterAssignmentResultDependencyDownloadCheckTransport(value
 }
 
 // GetTestWriterAssignmentResultNoRepairNeededTransport stores JSON fields until they have been validated.
-type GetTestWriterAssignmentResultNoRepairNeededTransport struct {
-}
+type GetTestWriterAssignmentResultNoRepairNeededTransport struct{}
 
 // ValidateGetTestWriterAssignmentResultNoRepairNeededTransport checks decoded JSON before it becomes a service value.
 func ValidateGetTestWriterAssignmentResultNoRepairNeededTransport(value *GetTestWriterAssignmentResultNoRepairNeededTransport) (err error) {
@@ -29840,8 +29748,7 @@ func ValidateGetTestWriterAssignmentResultNoRepairNeededTransport(value *GetTest
 }
 
 // GetTestWriterAssignmentResultPausedBuildResumeTransport stores JSON fields until they have been validated.
-type GetTestWriterAssignmentResultPausedBuildResumeTransport struct {
-}
+type GetTestWriterAssignmentResultPausedBuildResumeTransport struct{}
 
 // ValidateGetTestWriterAssignmentResultPausedBuildResumeTransport checks decoded JSON before it becomes a service value.
 func ValidateGetTestWriterAssignmentResultPausedBuildResumeTransport(value *GetTestWriterAssignmentResultPausedBuildResumeTransport) (err error) {
@@ -30942,8 +30849,7 @@ func ValidateGetTestWriterAssignmentResultTestsAcceptedTransport(value *GetTestW
 }
 
 // GetTestWriterAssignmentResultTestsAssignedTransport stores JSON fields until they have been validated.
-type GetTestWriterAssignmentResultTestsAssignedTransport struct {
-}
+type GetTestWriterAssignmentResultTestsAssignedTransport struct{}
 
 // ValidateGetTestWriterAssignmentResultTestsAssignedTransport checks decoded JSON before it becomes a service value.
 func ValidateGetTestWriterAssignmentResultTestsAssignedTransport(value *GetTestWriterAssignmentResultTestsAssignedTransport) (err error) {
@@ -31057,8 +30963,7 @@ func ValidateGetTestWriterAssignmentResultTestsNeedChangesTransport(value *GetTe
 }
 
 // GetTestWriterAssignmentResultTestsNotUsedTransport stores JSON fields until they have been validated.
-type GetTestWriterAssignmentResultTestsNotUsedTransport struct {
-}
+type GetTestWriterAssignmentResultTestsNotUsedTransport struct{}
 
 // ValidateGetTestWriterAssignmentResultTestsNotUsedTransport checks decoded JSON before it becomes a service value.
 func ValidateGetTestWriterAssignmentResultTestsNotUsedTransport(value *GetTestWriterAssignmentResultTestsNotUsedTransport) (err error) {
@@ -31070,8 +30975,7 @@ func ValidateGetTestWriterAssignmentResultTestsNotUsedTransport(value *GetTestWr
 }
 
 // GetTestWriterAssignmentResultTestsReportedTransport stores JSON fields until they have been validated.
-type GetTestWriterAssignmentResultTestsReportedTransport struct {
-}
+type GetTestWriterAssignmentResultTestsReportedTransport struct{}
 
 // ValidateGetTestWriterAssignmentResultTestsReportedTransport checks decoded JSON before it becomes a service value.
 func ValidateGetTestWriterAssignmentResultTestsReportedTransport(value *GetTestWriterAssignmentResultTestsReportedTransport) (err error) {
@@ -31406,8 +31310,7 @@ func ValidateGetVerificationResultMissingStoryTestTransport(value *GetVerificati
 }
 
 // GetVerificationResultOperatorEvaluatorTestsTransport stores JSON fields until they have been validated.
-type GetVerificationResultOperatorEvaluatorTestsTransport struct {
-}
+type GetVerificationResultOperatorEvaluatorTestsTransport struct{}
 
 // ValidateGetVerificationResultOperatorEvaluatorTestsTransport checks decoded JSON before it becomes a service value.
 func ValidateGetVerificationResultOperatorEvaluatorTestsTransport(value *GetVerificationResultOperatorEvaluatorTestsTransport) (err error) {
@@ -32371,8 +32274,7 @@ func ValidateListChangesResultMigrationAssignmentTransport(value *ListChangesRes
 }
 
 // ListChangesResultNewServiceTransport stores JSON fields until they have been validated.
-type ListChangesResultNewServiceTransport struct {
-}
+type ListChangesResultNewServiceTransport struct{}
 
 // ValidateListChangesResultNewServiceTransport checks decoded JSON before it becomes a service value.
 func ValidateListChangesResultNewServiceTransport(value *ListChangesResultNewServiceTransport) (err error) {
@@ -33062,8 +32964,7 @@ func ValidateListVerificationsResultMissingStoryTestTransport(value *ListVerific
 }
 
 // ListVerificationsResultOperatorEvaluatorTestsTransport stores JSON fields until they have been validated.
-type ListVerificationsResultOperatorEvaluatorTestsTransport struct {
-}
+type ListVerificationsResultOperatorEvaluatorTestsTransport struct{}
 
 // ValidateListVerificationsResultOperatorEvaluatorTestsTransport checks decoded JSON before it becomes a service value.
 func ValidateListVerificationsResultOperatorEvaluatorTestsTransport(value *ListVerificationsResultOperatorEvaluatorTestsTransport) (err error) {
@@ -33907,8 +33808,7 @@ func ValidateProposeChangePayloadTransport(value *ProposeChangePayloadTransport)
 }
 
 // ProposeChangeResultAcceptExampleChangeTransport stores JSON fields until they have been validated.
-type ProposeChangeResultAcceptExampleChangeTransport struct {
-}
+type ProposeChangeResultAcceptExampleChangeTransport struct{}
 
 // ValidateProposeChangeResultAcceptExampleChangeTransport checks decoded JSON before it becomes a service value.
 func ValidateProposeChangeResultAcceptExampleChangeTransport(value *ProposeChangeResultAcceptExampleChangeTransport) (err error) {
@@ -33920,8 +33820,7 @@ func ValidateProposeChangeResultAcceptExampleChangeTransport(value *ProposeChang
 }
 
 // ProposeChangeResultAcceptPreservedChangeTransport stores JSON fields until they have been validated.
-type ProposeChangeResultAcceptPreservedChangeTransport struct {
-}
+type ProposeChangeResultAcceptPreservedChangeTransport struct{}
 
 // ValidateProposeChangeResultAcceptPreservedChangeTransport checks decoded JSON before it becomes a service value.
 func ValidateProposeChangeResultAcceptPreservedChangeTransport(value *ProposeChangeResultAcceptPreservedChangeTransport) (err error) {
@@ -34468,8 +34367,7 @@ func ValidateProposeChangeResultDesignAnswerTransport(value *ProposeChangeResult
 }
 
 // ProposeChangeResultDesignChangeScopeTransport stores JSON fields until they have been validated.
-type ProposeChangeResultDesignChangeScopeTransport struct {
-}
+type ProposeChangeResultDesignChangeScopeTransport struct{}
 
 // ValidateProposeChangeResultDesignChangeScopeTransport checks decoded JSON before it becomes a service value.
 func ValidateProposeChangeResultDesignChangeScopeTransport(value *ProposeChangeResultDesignChangeScopeTransport) (err error) {
@@ -35075,8 +34973,7 @@ func ValidateProposeChangeResultDesignTextSourceUpdateTransport(value *ProposeCh
 }
 
 // ProposeChangeResultDesignUpdateApplyingTransport stores JSON fields until they have been validated.
-type ProposeChangeResultDesignUpdateApplyingTransport struct {
-}
+type ProposeChangeResultDesignUpdateApplyingTransport struct{}
 
 // ValidateProposeChangeResultDesignUpdateApplyingTransport checks decoded JSON before it becomes a service value.
 func ValidateProposeChangeResultDesignUpdateApplyingTransport(value *ProposeChangeResultDesignUpdateApplyingTransport) (err error) {
@@ -35143,8 +35040,7 @@ func ValidateProposeChangeResultDesignUpdateAttentionTransport(value *ProposeCha
 }
 
 // ProposeChangeResultDesignUpdateCancelledTransport stores JSON fields until they have been validated.
-type ProposeChangeResultDesignUpdateCancelledTransport struct {
-}
+type ProposeChangeResultDesignUpdateCancelledTransport struct{}
 
 // ValidateProposeChangeResultDesignUpdateCancelledTransport checks decoded JSON before it becomes a service value.
 func ValidateProposeChangeResultDesignUpdateCancelledTransport(value *ProposeChangeResultDesignUpdateCancelledTransport) (err error) {
@@ -35487,8 +35383,7 @@ func ValidateProposeChangeResultDesignUpdateEditUndoTransport(value *ProposeChan
 }
 
 // ProposeChangeResultDesignUpdateNotAppliedTransport stores JSON fields until they have been validated.
-type ProposeChangeResultDesignUpdateNotAppliedTransport struct {
-}
+type ProposeChangeResultDesignUpdateNotAppliedTransport struct{}
 
 // ValidateProposeChangeResultDesignUpdateNotAppliedTransport checks decoded JSON before it becomes a service value.
 func ValidateProposeChangeResultDesignUpdateNotAppliedTransport(value *ProposeChangeResultDesignUpdateNotAppliedTransport) (err error) {
@@ -35549,8 +35444,7 @@ func ValidateProposeChangeResultDesignUpdateObstacleOpenedQuestionTransport(valu
 }
 
 // ProposeChangeResultDesignUpdatePendingTransport stores JSON fields until they have been validated.
-type ProposeChangeResultDesignUpdatePendingTransport struct {
-}
+type ProposeChangeResultDesignUpdatePendingTransport struct{}
 
 // ValidateProposeChangeResultDesignUpdatePendingTransport checks decoded JSON before it becomes a service value.
 func ValidateProposeChangeResultDesignUpdatePendingTransport(value *ProposeChangeResultDesignUpdatePendingTransport) (err error) {
@@ -35822,8 +35716,7 @@ func ValidateProposeChangeResultDesignUpdatesTransport(value *ProposeChangeResul
 }
 
 // ProposeChangeResultDropAnsweredQuestionTransport stores JSON fields until they have been validated.
-type ProposeChangeResultDropAnsweredQuestionTransport struct {
-}
+type ProposeChangeResultDropAnsweredQuestionTransport struct{}
 
 // ValidateProposeChangeResultDropAnsweredQuestionTransport checks decoded JSON before it becomes a service value.
 func ValidateProposeChangeResultDropAnsweredQuestionTransport(value *ProposeChangeResultDropAnsweredQuestionTransport) (err error) {
@@ -36091,8 +35984,7 @@ func ValidateProposeChangeResultOpenedDesignTransport(value *ProposeChangeResult
 }
 
 // ProposeChangeResultOperatorEvaluatorTestsTransport stores JSON fields until they have been validated.
-type ProposeChangeResultOperatorEvaluatorTestsTransport struct {
-}
+type ProposeChangeResultOperatorEvaluatorTestsTransport struct{}
 
 // ValidateProposeChangeResultOperatorEvaluatorTestsTransport checks decoded JSON before it becomes a service value.
 func ValidateProposeChangeResultOperatorEvaluatorTestsTransport(value *ProposeChangeResultOperatorEvaluatorTestsTransport) (err error) {
@@ -36700,8 +36592,7 @@ func ValidateProposeChangeResultRepositoryCommitTransport(value ProposeChangeRes
 }
 
 // ProposeChangeResultRetainExampleTransport stores JSON fields until they have been validated.
-type ProposeChangeResultRetainExampleTransport struct {
-}
+type ProposeChangeResultRetainExampleTransport struct{}
 
 // ValidateProposeChangeResultRetainExampleTransport checks decoded JSON before it becomes a service value.
 func ValidateProposeChangeResultRetainExampleTransport(value *ProposeChangeResultRetainExampleTransport) (err error) {
@@ -36713,8 +36604,7 @@ func ValidateProposeChangeResultRetainExampleTransport(value *ProposeChangeResul
 }
 
 // ProposeChangeResultRetainPreservedBehaviorTransport stores JSON fields until they have been validated.
-type ProposeChangeResultRetainPreservedBehaviorTransport struct {
-}
+type ProposeChangeResultRetainPreservedBehaviorTransport struct{}
 
 // ValidateProposeChangeResultRetainPreservedBehaviorTransport checks decoded JSON before it becomes a service value.
 func ValidateProposeChangeResultRetainPreservedBehaviorTransport(value *ProposeChangeResultRetainPreservedBehaviorTransport) (err error) {
@@ -36726,8 +36616,7 @@ func ValidateProposeChangeResultRetainPreservedBehaviorTransport(value *ProposeC
 }
 
 // ProposeChangeResultRetainQuestionAnswerTransport stores JSON fields until they have been validated.
-type ProposeChangeResultRetainQuestionAnswerTransport struct {
-}
+type ProposeChangeResultRetainQuestionAnswerTransport struct{}
 
 // ValidateProposeChangeResultRetainQuestionAnswerTransport checks decoded JSON before it becomes a service value.
 func ValidateProposeChangeResultRetainQuestionAnswerTransport(value *ProposeChangeResultRetainQuestionAnswerTransport) (err error) {
@@ -37729,8 +37618,7 @@ func ValidateProposeServiceStartupPayloadStartupServiceAddressTransport(value *P
 }
 
 // ProposeServiceStartupPayloadStartupTCPReadinessTransport stores JSON fields until they have been validated.
-type ProposeServiceStartupPayloadStartupTCPReadinessTransport struct {
-}
+type ProposeServiceStartupPayloadStartupTCPReadinessTransport struct{}
 
 // ValidateProposeServiceStartupPayloadStartupTCPReadinessTransport checks decoded JSON before it becomes a service value.
 func ValidateProposeServiceStartupPayloadStartupTCPReadinessTransport(value *ProposeServiceStartupPayloadStartupTCPReadinessTransport) (err error) {
@@ -37961,8 +37849,7 @@ func ValidateReadAssignedOverlapInputPayloadTransport(value *ReadAssignedOverlap
 }
 
 // ReadAssignedOverlapInputResultAbsentFileTransport stores JSON fields until they have been validated.
-type ReadAssignedOverlapInputResultAbsentFileTransport struct {
-}
+type ReadAssignedOverlapInputResultAbsentFileTransport struct{}
 
 // ValidateReadAssignedOverlapInputResultAbsentFileTransport checks decoded JSON before it becomes a service value.
 func ValidateReadAssignedOverlapInputResultAbsentFileTransport(value *ReadAssignedOverlapInputResultAbsentFileTransport) (err error) {
@@ -39080,8 +38967,7 @@ func ValidateRecordBriefOutcomesResultBriefOutcomeNumberTransport(value *RecordB
 }
 
 // RecordBriefOutcomesResultBriefScopeTransport stores JSON fields until they have been validated.
-type RecordBriefOutcomesResultBriefScopeTransport struct {
-}
+type RecordBriefOutcomesResultBriefScopeTransport struct{}
 
 // ValidateRecordBriefOutcomesResultBriefScopeTransport checks decoded JSON before it becomes a service value.
 func ValidateRecordBriefOutcomesResultBriefScopeTransport(value *RecordBriefOutcomesResultBriefScopeTransport) (err error) {
@@ -39185,8 +39071,7 @@ func ValidateRecordBriefOutcomesResultChooseServiceTransport(value *RecordBriefO
 }
 
 // RecordBriefOutcomesResultClosedBriefCorrectionTransport stores JSON fields until they have been validated.
-type RecordBriefOutcomesResultClosedBriefCorrectionTransport struct {
-}
+type RecordBriefOutcomesResultClosedBriefCorrectionTransport struct{}
 
 // ValidateRecordBriefOutcomesResultClosedBriefCorrectionTransport checks decoded JSON before it becomes a service value.
 func ValidateRecordBriefOutcomesResultClosedBriefCorrectionTransport(value *RecordBriefOutcomesResultClosedBriefCorrectionTransport) (err error) {
@@ -39277,8 +39162,7 @@ func ValidateRecordBriefOutcomesResultFailedBaselineTransport(value *RecordBrief
 }
 
 // RecordBriefOutcomesResultInitializeProjectTransport stores JSON fields until they have been validated.
-type RecordBriefOutcomesResultInitializeProjectTransport struct {
-}
+type RecordBriefOutcomesResultInitializeProjectTransport struct{}
 
 // ValidateRecordBriefOutcomesResultInitializeProjectTransport checks decoded JSON before it becomes a service value.
 func ValidateRecordBriefOutcomesResultInitializeProjectTransport(value *RecordBriefOutcomesResultInitializeProjectTransport) (err error) {
@@ -39332,8 +39216,7 @@ func ValidateRecordBriefOutcomesResultPendingBriefCorrectionTransport(value *Rec
 }
 
 // RecordBriefOutcomesResultReadyToDraftTransport stores JSON fields until they have been validated.
-type RecordBriefOutcomesResultReadyToDraftTransport struct {
-}
+type RecordBriefOutcomesResultReadyToDraftTransport struct{}
 
 // ValidateRecordBriefOutcomesResultReadyToDraftTransport checks decoded JSON before it becomes a service value.
 func ValidateRecordBriefOutcomesResultReadyToDraftTransport(value *RecordBriefOutcomesResultReadyToDraftTransport) (err error) {
@@ -39345,8 +39228,7 @@ func ValidateRecordBriefOutcomesResultReadyToDraftTransport(value *RecordBriefOu
 }
 
 // RecordBriefOutcomesResultRemovedBriefOutcomeTransport stores JSON fields until they have been validated.
-type RecordBriefOutcomesResultRemovedBriefOutcomeTransport struct {
-}
+type RecordBriefOutcomesResultRemovedBriefOutcomeTransport struct{}
 
 // ValidateRecordBriefOutcomesResultRemovedBriefOutcomeTransport checks decoded JSON before it becomes a service value.
 func ValidateRecordBriefOutcomesResultRemovedBriefOutcomeTransport(value *RecordBriefOutcomesResultRemovedBriefOutcomeTransport) (err error) {
@@ -39433,8 +39315,7 @@ func ValidateRecordBriefOutcomesResultRevisedBriefWordingTransport(value *Record
 }
 
 // RecordBriefOutcomesResultRunningChecksTransport stores JSON fields until they have been validated.
-type RecordBriefOutcomesResultRunningChecksTransport struct {
-}
+type RecordBriefOutcomesResultRunningChecksTransport struct{}
 
 // ValidateRecordBriefOutcomesResultRunningChecksTransport checks decoded JSON before it becomes a service value.
 func ValidateRecordBriefOutcomesResultRunningChecksTransport(value *RecordBriefOutcomesResultRunningChecksTransport) (err error) {
@@ -39446,8 +39327,7 @@ func ValidateRecordBriefOutcomesResultRunningChecksTransport(value *RecordBriefO
 }
 
 // RecordBriefOutcomesResultStartRequestTransport stores JSON fields until they have been validated.
-type RecordBriefOutcomesResultStartRequestTransport struct {
-}
+type RecordBriefOutcomesResultStartRequestTransport struct{}
 
 // ValidateRecordBriefOutcomesResultStartRequestTransport checks decoded JSON before it becomes a service value.
 func ValidateRecordBriefOutcomesResultStartRequestTransport(value *RecordBriefOutcomesResultStartRequestTransport) (err error) {
@@ -40156,8 +40036,7 @@ func ValidateRefreshDesignUpdateResultDraftDecisionTransport(value *RefreshDesig
 }
 
 // RefreshDesignUpdateResultOpenDecisionTransport stores JSON fields until they have been validated.
-type RefreshDesignUpdateResultOpenDecisionTransport struct {
-}
+type RefreshDesignUpdateResultOpenDecisionTransport struct{}
 
 // ValidateRefreshDesignUpdateResultOpenDecisionTransport checks decoded JSON before it becomes a service value.
 func ValidateRefreshDesignUpdateResultOpenDecisionTransport(value *RefreshDesignUpdateResultOpenDecisionTransport) (err error) {
@@ -40216,8 +40095,7 @@ func ValidateRefreshDesignUpdateResultRecordedCommitmentTransport(value *Refresh
 }
 
 // RefreshDesignUpdateResultRecordedDecisionTransport stores JSON fields until they have been validated.
-type RefreshDesignUpdateResultRecordedDecisionTransport struct {
-}
+type RefreshDesignUpdateResultRecordedDecisionTransport struct{}
 
 // ValidateRefreshDesignUpdateResultRecordedDecisionTransport checks decoded JSON before it becomes a service value.
 func ValidateRefreshDesignUpdateResultRecordedDecisionTransport(value *RefreshDesignUpdateResultRecordedDecisionTransport) (err error) {
@@ -40876,8 +40754,7 @@ func ValidateRefreshDrawingReviewResultDraftDecisionTransport(value *RefreshDraw
 }
 
 // RefreshDrawingReviewResultOpenDecisionTransport stores JSON fields until they have been validated.
-type RefreshDrawingReviewResultOpenDecisionTransport struct {
-}
+type RefreshDrawingReviewResultOpenDecisionTransport struct{}
 
 // ValidateRefreshDrawingReviewResultOpenDecisionTransport checks decoded JSON before it becomes a service value.
 func ValidateRefreshDrawingReviewResultOpenDecisionTransport(value *RefreshDrawingReviewResultOpenDecisionTransport) (err error) {
@@ -40936,8 +40813,7 @@ func ValidateRefreshDrawingReviewResultRecordedCommitmentTransport(value *Refres
 }
 
 // RefreshDrawingReviewResultRecordedDecisionTransport stores JSON fields until they have been validated.
-type RefreshDrawingReviewResultRecordedDecisionTransport struct {
-}
+type RefreshDrawingReviewResultRecordedDecisionTransport struct{}
 
 // ValidateRefreshDrawingReviewResultRecordedDecisionTransport checks decoded JSON before it becomes a service value.
 func ValidateRefreshDrawingReviewResultRecordedDecisionTransport(value *RefreshDrawingReviewResultRecordedDecisionTransport) (err error) {
@@ -41574,8 +41450,7 @@ func ValidateRefreshStoryResultDraftDecisionTransport(value *RefreshStoryResultD
 }
 
 // RefreshStoryResultOpenDecisionTransport stores JSON fields until they have been validated.
-type RefreshStoryResultOpenDecisionTransport struct {
-}
+type RefreshStoryResultOpenDecisionTransport struct{}
 
 // ValidateRefreshStoryResultOpenDecisionTransport checks decoded JSON before it becomes a service value.
 func ValidateRefreshStoryResultOpenDecisionTransport(value *RefreshStoryResultOpenDecisionTransport) (err error) {
@@ -41634,8 +41509,7 @@ func ValidateRefreshStoryResultRecordedCommitmentTransport(value *RefreshStoryRe
 }
 
 // RefreshStoryResultRecordedDecisionTransport stores JSON fields until they have been validated.
-type RefreshStoryResultRecordedDecisionTransport struct {
-}
+type RefreshStoryResultRecordedDecisionTransport struct{}
 
 // ValidateRefreshStoryResultRecordedDecisionTransport checks decoded JSON before it becomes a service value.
 func ValidateRefreshStoryResultRecordedDecisionTransport(value *RefreshStoryResultRecordedDecisionTransport) (err error) {
@@ -42762,8 +42636,7 @@ func ValidateReportTestsFinishedResultDependencyDownloadCheckTransport(value *Re
 }
 
 // ReportTestsFinishedResultNoRepairNeededTransport stores JSON fields until they have been validated.
-type ReportTestsFinishedResultNoRepairNeededTransport struct {
-}
+type ReportTestsFinishedResultNoRepairNeededTransport struct{}
 
 // ValidateReportTestsFinishedResultNoRepairNeededTransport checks decoded JSON before it becomes a service value.
 func ValidateReportTestsFinishedResultNoRepairNeededTransport(value *ReportTestsFinishedResultNoRepairNeededTransport) (err error) {
@@ -42775,8 +42648,7 @@ func ValidateReportTestsFinishedResultNoRepairNeededTransport(value *ReportTests
 }
 
 // ReportTestsFinishedResultPausedBuildResumeTransport stores JSON fields until they have been validated.
-type ReportTestsFinishedResultPausedBuildResumeTransport struct {
-}
+type ReportTestsFinishedResultPausedBuildResumeTransport struct{}
 
 // ValidateReportTestsFinishedResultPausedBuildResumeTransport checks decoded JSON before it becomes a service value.
 func ValidateReportTestsFinishedResultPausedBuildResumeTransport(value *ReportTestsFinishedResultPausedBuildResumeTransport) (err error) {
@@ -43877,8 +43749,7 @@ func ValidateReportTestsFinishedResultTestsAcceptedTransport(value *ReportTestsF
 }
 
 // ReportTestsFinishedResultTestsAssignedTransport stores JSON fields until they have been validated.
-type ReportTestsFinishedResultTestsAssignedTransport struct {
-}
+type ReportTestsFinishedResultTestsAssignedTransport struct{}
 
 // ValidateReportTestsFinishedResultTestsAssignedTransport checks decoded JSON before it becomes a service value.
 func ValidateReportTestsFinishedResultTestsAssignedTransport(value *ReportTestsFinishedResultTestsAssignedTransport) (err error) {
@@ -43992,8 +43863,7 @@ func ValidateReportTestsFinishedResultTestsNeedChangesTransport(value *ReportTes
 }
 
 // ReportTestsFinishedResultTestsNotUsedTransport stores JSON fields until they have been validated.
-type ReportTestsFinishedResultTestsNotUsedTransport struct {
-}
+type ReportTestsFinishedResultTestsNotUsedTransport struct{}
 
 // ValidateReportTestsFinishedResultTestsNotUsedTransport checks decoded JSON before it becomes a service value.
 func ValidateReportTestsFinishedResultTestsNotUsedTransport(value *ReportTestsFinishedResultTestsNotUsedTransport) (err error) {
@@ -44005,8 +43875,7 @@ func ValidateReportTestsFinishedResultTestsNotUsedTransport(value *ReportTestsFi
 }
 
 // ReportTestsFinishedResultTestsReportedTransport stores JSON fields until they have been validated.
-type ReportTestsFinishedResultTestsReportedTransport struct {
-}
+type ReportTestsFinishedResultTestsReportedTransport struct{}
 
 // ValidateReportTestsFinishedResultTestsReportedTransport checks decoded JSON before it becomes a service value.
 func ValidateReportTestsFinishedResultTestsReportedTransport(value *ReportTestsFinishedResultTestsReportedTransport) (err error) {
@@ -44536,8 +44405,7 @@ func ValidateReviewVerificationResultMissingStoryTestTransport(value *ReviewVeri
 }
 
 // ReviewVerificationResultOperatorEvaluatorTestsTransport stores JSON fields until they have been validated.
-type ReviewVerificationResultOperatorEvaluatorTestsTransport struct {
-}
+type ReviewVerificationResultOperatorEvaluatorTestsTransport struct{}
 
 // ValidateReviewVerificationResultOperatorEvaluatorTestsTransport checks decoded JSON before it becomes a service value.
 func ValidateReviewVerificationResultOperatorEvaluatorTestsTransport(value *ReviewVerificationResultOperatorEvaluatorTestsTransport) (err error) {
@@ -44908,8 +44776,7 @@ func ValidateReviewVerificationResultReviewIDTransport(value ReviewVerificationR
 }
 
 // ReviewVerificationResultRunApprovalAvailableTransport stores JSON fields until they have been validated.
-type ReviewVerificationResultRunApprovalAvailableTransport struct {
-}
+type ReviewVerificationResultRunApprovalAvailableTransport struct{}
 
 // ValidateReviewVerificationResultRunApprovalAvailableTransport checks decoded JSON before it becomes a service value.
 func ValidateReviewVerificationResultRunApprovalAvailableTransport(value *ReviewVerificationResultRunApprovalAvailableTransport) (err error) {
@@ -44943,8 +44810,7 @@ func ValidateReviewVerificationResultRunApprovalBlockedTransport(value *ReviewVe
 }
 
 // ReviewVerificationResultRunEvaluatorMappingUnknownTransport stores JSON fields until they have been validated.
-type ReviewVerificationResultRunEvaluatorMappingUnknownTransport struct {
-}
+type ReviewVerificationResultRunEvaluatorMappingUnknownTransport struct{}
 
 // ValidateReviewVerificationResultRunEvaluatorMappingUnknownTransport checks decoded JSON before it becomes a service value.
 func ValidateReviewVerificationResultRunEvaluatorMappingUnknownTransport(value *ReviewVerificationResultRunEvaluatorMappingUnknownTransport) (err error) {
@@ -44980,8 +44846,7 @@ func ValidateReviewVerificationResultRunStoryMappingTransport(value *ReviewVerif
 }
 
 // ReviewVerificationResultRunStoryNotRecordedTransport stores JSON fields until they have been validated.
-type ReviewVerificationResultRunStoryNotRecordedTransport struct {
-}
+type ReviewVerificationResultRunStoryNotRecordedTransport struct{}
 
 // ValidateReviewVerificationResultRunStoryNotRecordedTransport checks decoded JSON before it becomes a service value.
 func ValidateReviewVerificationResultRunStoryNotRecordedTransport(value *ReviewVerificationResultRunStoryNotRecordedTransport) (err error) {
@@ -45350,8 +45215,7 @@ func ValidateReviewVerificationResultStorySummaryTransport(value *ReviewVerifica
 }
 
 // ReviewVerificationResultTestCoverageNotRecordedTransport stores JSON fields until they have been validated.
-type ReviewVerificationResultTestCoverageNotRecordedTransport struct {
-}
+type ReviewVerificationResultTestCoverageNotRecordedTransport struct{}
 
 // ValidateReviewVerificationResultTestCoverageNotRecordedTransport checks decoded JSON before it becomes a service value.
 func ValidateReviewVerificationResultTestCoverageNotRecordedTransport(value *ReviewVerificationResultTestCoverageNotRecordedTransport) (err error) {
@@ -46552,8 +46416,7 @@ func ValidateReviseChangePayloadTransport(value *ReviseChangePayloadTransport) (
 }
 
 // ReviseChangeResultAcceptExampleChangeTransport stores JSON fields until they have been validated.
-type ReviseChangeResultAcceptExampleChangeTransport struct {
-}
+type ReviseChangeResultAcceptExampleChangeTransport struct{}
 
 // ValidateReviseChangeResultAcceptExampleChangeTransport checks decoded JSON before it becomes a service value.
 func ValidateReviseChangeResultAcceptExampleChangeTransport(value *ReviseChangeResultAcceptExampleChangeTransport) (err error) {
@@ -46565,8 +46428,7 @@ func ValidateReviseChangeResultAcceptExampleChangeTransport(value *ReviseChangeR
 }
 
 // ReviseChangeResultAcceptPreservedChangeTransport stores JSON fields until they have been validated.
-type ReviseChangeResultAcceptPreservedChangeTransport struct {
-}
+type ReviseChangeResultAcceptPreservedChangeTransport struct{}
 
 // ValidateReviseChangeResultAcceptPreservedChangeTransport checks decoded JSON before it becomes a service value.
 func ValidateReviseChangeResultAcceptPreservedChangeTransport(value *ReviseChangeResultAcceptPreservedChangeTransport) (err error) {
@@ -47113,8 +46975,7 @@ func ValidateReviseChangeResultDesignAnswerTransport(value *ReviseChangeResultDe
 }
 
 // ReviseChangeResultDesignChangeScopeTransport stores JSON fields until they have been validated.
-type ReviseChangeResultDesignChangeScopeTransport struct {
-}
+type ReviseChangeResultDesignChangeScopeTransport struct{}
 
 // ValidateReviseChangeResultDesignChangeScopeTransport checks decoded JSON before it becomes a service value.
 func ValidateReviseChangeResultDesignChangeScopeTransport(value *ReviseChangeResultDesignChangeScopeTransport) (err error) {
@@ -47720,8 +47581,7 @@ func ValidateReviseChangeResultDesignTextSourceUpdateTransport(value *ReviseChan
 }
 
 // ReviseChangeResultDesignUpdateApplyingTransport stores JSON fields until they have been validated.
-type ReviseChangeResultDesignUpdateApplyingTransport struct {
-}
+type ReviseChangeResultDesignUpdateApplyingTransport struct{}
 
 // ValidateReviseChangeResultDesignUpdateApplyingTransport checks decoded JSON before it becomes a service value.
 func ValidateReviseChangeResultDesignUpdateApplyingTransport(value *ReviseChangeResultDesignUpdateApplyingTransport) (err error) {
@@ -47788,8 +47648,7 @@ func ValidateReviseChangeResultDesignUpdateAttentionTransport(value *ReviseChang
 }
 
 // ReviseChangeResultDesignUpdateCancelledTransport stores JSON fields until they have been validated.
-type ReviseChangeResultDesignUpdateCancelledTransport struct {
-}
+type ReviseChangeResultDesignUpdateCancelledTransport struct{}
 
 // ValidateReviseChangeResultDesignUpdateCancelledTransport checks decoded JSON before it becomes a service value.
 func ValidateReviseChangeResultDesignUpdateCancelledTransport(value *ReviseChangeResultDesignUpdateCancelledTransport) (err error) {
@@ -48132,8 +47991,7 @@ func ValidateReviseChangeResultDesignUpdateEditUndoTransport(value *ReviseChange
 }
 
 // ReviseChangeResultDesignUpdateNotAppliedTransport stores JSON fields until they have been validated.
-type ReviseChangeResultDesignUpdateNotAppliedTransport struct {
-}
+type ReviseChangeResultDesignUpdateNotAppliedTransport struct{}
 
 // ValidateReviseChangeResultDesignUpdateNotAppliedTransport checks decoded JSON before it becomes a service value.
 func ValidateReviseChangeResultDesignUpdateNotAppliedTransport(value *ReviseChangeResultDesignUpdateNotAppliedTransport) (err error) {
@@ -48194,8 +48052,7 @@ func ValidateReviseChangeResultDesignUpdateObstacleOpenedQuestionTransport(value
 }
 
 // ReviseChangeResultDesignUpdatePendingTransport stores JSON fields until they have been validated.
-type ReviseChangeResultDesignUpdatePendingTransport struct {
-}
+type ReviseChangeResultDesignUpdatePendingTransport struct{}
 
 // ValidateReviseChangeResultDesignUpdatePendingTransport checks decoded JSON before it becomes a service value.
 func ValidateReviseChangeResultDesignUpdatePendingTransport(value *ReviseChangeResultDesignUpdatePendingTransport) (err error) {
@@ -48467,8 +48324,7 @@ func ValidateReviseChangeResultDesignUpdatesTransport(value *ReviseChangeResultD
 }
 
 // ReviseChangeResultDropAnsweredQuestionTransport stores JSON fields until they have been validated.
-type ReviseChangeResultDropAnsweredQuestionTransport struct {
-}
+type ReviseChangeResultDropAnsweredQuestionTransport struct{}
 
 // ValidateReviseChangeResultDropAnsweredQuestionTransport checks decoded JSON before it becomes a service value.
 func ValidateReviseChangeResultDropAnsweredQuestionTransport(value *ReviseChangeResultDropAnsweredQuestionTransport) (err error) {
@@ -48736,8 +48592,7 @@ func ValidateReviseChangeResultOpenedDesignTransport(value *ReviseChangeResultOp
 }
 
 // ReviseChangeResultOperatorEvaluatorTestsTransport stores JSON fields until they have been validated.
-type ReviseChangeResultOperatorEvaluatorTestsTransport struct {
-}
+type ReviseChangeResultOperatorEvaluatorTestsTransport struct{}
 
 // ValidateReviseChangeResultOperatorEvaluatorTestsTransport checks decoded JSON before it becomes a service value.
 func ValidateReviseChangeResultOperatorEvaluatorTestsTransport(value *ReviseChangeResultOperatorEvaluatorTestsTransport) (err error) {
@@ -49345,8 +49200,7 @@ func ValidateReviseChangeResultRepositoryCommitTransport(value ReviseChangeResul
 }
 
 // ReviseChangeResultRetainExampleTransport stores JSON fields until they have been validated.
-type ReviseChangeResultRetainExampleTransport struct {
-}
+type ReviseChangeResultRetainExampleTransport struct{}
 
 // ValidateReviseChangeResultRetainExampleTransport checks decoded JSON before it becomes a service value.
 func ValidateReviseChangeResultRetainExampleTransport(value *ReviseChangeResultRetainExampleTransport) (err error) {
@@ -49358,8 +49212,7 @@ func ValidateReviseChangeResultRetainExampleTransport(value *ReviseChangeResultR
 }
 
 // ReviseChangeResultRetainPreservedBehaviorTransport stores JSON fields until they have been validated.
-type ReviseChangeResultRetainPreservedBehaviorTransport struct {
-}
+type ReviseChangeResultRetainPreservedBehaviorTransport struct{}
 
 // ValidateReviseChangeResultRetainPreservedBehaviorTransport checks decoded JSON before it becomes a service value.
 func ValidateReviseChangeResultRetainPreservedBehaviorTransport(value *ReviseChangeResultRetainPreservedBehaviorTransport) (err error) {
@@ -49371,8 +49224,7 @@ func ValidateReviseChangeResultRetainPreservedBehaviorTransport(value *ReviseCha
 }
 
 // ReviseChangeResultRetainQuestionAnswerTransport stores JSON fields until they have been validated.
-type ReviseChangeResultRetainQuestionAnswerTransport struct {
-}
+type ReviseChangeResultRetainQuestionAnswerTransport struct{}
 
 // ValidateReviseChangeResultRetainQuestionAnswerTransport checks decoded JSON before it becomes a service value.
 func ValidateReviseChangeResultRetainQuestionAnswerTransport(value *ReviseChangeResultRetainQuestionAnswerTransport) (err error) {
@@ -50455,8 +50307,7 @@ func ValidateSubmitDesignReviewResultSkepticNextActionTransport(value SubmitDesi
 }
 
 // SubmitDesignReviewResultSkepticNoWorkTransport stores JSON fields until they have been validated.
-type SubmitDesignReviewResultSkepticNoWorkTransport struct {
-}
+type SubmitDesignReviewResultSkepticNoWorkTransport struct{}
 
 // ValidateSubmitDesignReviewResultSkepticNoWorkTransport checks decoded JSON before it becomes a service value.
 func ValidateSubmitDesignReviewResultSkepticNoWorkTransport(value *SubmitDesignReviewResultSkepticNoWorkTransport) (err error) {
@@ -50725,8 +50576,7 @@ func ValidateTakeDesignUpdateResultDesignUpdateAcknowledgedTransport(value *Take
 }
 
 // TakeDesignUpdateResultDesignUpdateAssignmentIdleTransport stores JSON fields until they have been validated.
-type TakeDesignUpdateResultDesignUpdateAssignmentIdleTransport struct {
-}
+type TakeDesignUpdateResultDesignUpdateAssignmentIdleTransport struct{}
 
 // ValidateTakeDesignUpdateResultDesignUpdateAssignmentIdleTransport checks decoded JSON before it becomes a service value.
 func ValidateTakeDesignUpdateResultDesignUpdateAssignmentIdleTransport(value *TakeDesignUpdateResultDesignUpdateAssignmentIdleTransport) (err error) {
@@ -51188,8 +51038,7 @@ func ValidateVerifyChangeResultMissingStoryTestTransport(value *VerifyChangeResu
 }
 
 // VerifyChangeResultOperatorEvaluatorTestsTransport stores JSON fields until they have been validated.
-type VerifyChangeResultOperatorEvaluatorTestsTransport struct {
-}
+type VerifyChangeResultOperatorEvaluatorTestsTransport struct{}
 
 // ValidateVerifyChangeResultOperatorEvaluatorTestsTransport checks decoded JSON before it becomes a service value.
 func ValidateVerifyChangeResultOperatorEvaluatorTestsTransport(value *VerifyChangeResultOperatorEvaluatorTestsTransport) (err error) {
@@ -78314,6 +78163,12 @@ func EncodeDraftOverrideResult(in *highbay.DraftOverrideResult) ([]byte, error) 
 		body = &DraftOverrideResultTransport{
 			PromptVersion: &in.PromptVersion,
 			Message:       &in.Message,
+		}
+		body.NextActions = make([]*DraftOverrideResultBuilderNextActionTransport, len(in.NextActions))
+		for i, val := range in.NextActions {
+			var transformed DraftOverrideResultBuilderNextActionTransport
+			transformed = DraftOverrideResultBuilderNextActionTransport(val)
+			body.NextActions[i] = &transformed
 		}
 	}
 	if err := ValidateDraftOverrideResultTransport(body); err != nil {

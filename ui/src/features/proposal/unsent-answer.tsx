@@ -1,28 +1,29 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Button, ProjectChannelAudience, WorkspaceLink, WorkspaceWriteButton } from "../../ui";
+import { Button, MessageReplyUnconfirmed, ProjectChannelAudience, WorkspaceLink, WorkspaceWriteButton } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import { clearProposalAnswer, proposalAnswerDiscardChanged, proposalAnswerDiscardFailure,
   type ProposalAnswerDraft } from "../../domain/proposal-answer-storage";
 
 type EarlierDraftDelivery =
   | { kind: "sent" }
-  | { kind: "failed" }
-  | { kind: "delivery_unknown"; message: string };
-type EarlierDraftState = "idle" | "sending" | "send_failed" | "discard_failed" | "changed" | "sent" |
-  Extract<EarlierDraftDelivery, { kind: "delivery_unknown" }>;
+  | { kind: "failed"; message: string }
+  | { kind: "unconfirmed" };
+type EarlierDraftState = "idle" | "sending" | "unconfirmed" | "discard_failed" | "changed" | "sent" |
+  Extract<EarlierDraftDelivery, { kind: "failed" }>;
 // EarlierDraftResult is what happened to the saved text the reader acted on.
 type EarlierDraftResult = { stored: string | undefined; state: EarlierDraftState };
 
 // UnsentAnswer lets the reader recover a draft that does not belong in a current editor.
 // It stays mounted while its draft is saved, also when another editor replaces the text.
 // onSettled rereads the saved drafts, which removes the card once its draft is gone.
-export function UnsentAnswer({ draft, removed, currentRevision, changeID, disabled, onNavigate, onSend, onSettled }: {
+export function UnsentAnswer({ draft, removed, currentRevision, changeID, disabled, onNavigate, onOpenChannel, onSend, onSettled }: {
   draft: ProposalAnswerDraft;
   removed: boolean;
   currentRevision: string;
   changeID: string;
   disabled: boolean;
   onNavigate: (address: WorkspaceAddress) => void;
+  onOpenChannel: (opener: HTMLButtonElement) => void;
   onSend: (draft: ProposalAnswerDraft) => Promise<EarlierDraftDelivery>;
   onSettled: () => void;
 }) {
@@ -42,8 +43,7 @@ export function UnsentAnswer({ draft, removed, currentRevision, changeID, disabl
   const setState = (next: EarlierDraftState) => setResult({ stored: draft.stored, state: next });
   const sent = state === "sent";
   const problem = state === "discard_failed" ? proposalAnswerDiscardFailure
-      : state === "send_failed" ? "Highbay could not send the message. Try again."
-        : typeof state === "object" ? state.message : undefined;
+    : typeof state === "object" ? state.message : undefined;
   const discard = () => {
     const outcome = clearProposalAnswer(draft);
     if (outcome === "blocked") {
@@ -66,7 +66,7 @@ export function UnsentAnswer({ draft, removed, currentRevision, changeID, disabl
     // The draft changed while the message was on its way, so this answer is
     // not about the draft shown now, even if its text is the same again.
     if (latest.current !== attempt) return;
-    if (delivery.kind !== "sent") setState(delivery.kind === "delivery_unknown" ? delivery : "send_failed");
+    if (delivery.kind !== "sent") setState(delivery.kind === "unconfirmed" ? "unconfirmed" : delivery);
     else if (clearProposalAnswer(draft) === "blocked") setState("sent");
     else onSettled();
   }
@@ -82,10 +82,11 @@ export function UnsentAnswer({ draft, removed, currentRevision, changeID, disabl
           address={{ kind: "change", id: changeID, proposal: { revision: draft.revision, saved: true } }}
           onNavigate={onNavigate}>Read the earlier proposal</WorkspaceLink>}
         {sent ? null : <WorkspaceWriteButton variant="secondary" disabled={disabled || state === "sending"} aria-describedby={audienceID} onClick={() => void send()}>
-          {state === "sending" ? "Sending…" : "Send as a new message"}
+          {state === "sending" ? "Sending…" : state === "unconfirmed" ? "Send again" : "Send as a new message"}
         </WorkspaceWriteButton>}
         <Button variant="ghost" disabled={state === "sending"} onClick={discard}>Discard draft</Button>
       </div>
+      {state === "unconfirmed" ? <MessageReplyUnconfirmed action="open-channel" onAction={onOpenChannel} /> : null}
       {state === "changed" ? <p className="overview-status" role="status">{proposalAnswerDiscardChanged}</p> : null}
       {problem === undefined ? null : <p className="workspace-error" role="alert">{problem}</p>}
     </section>

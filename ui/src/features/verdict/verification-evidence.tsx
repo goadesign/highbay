@@ -17,6 +17,8 @@ import {
   verificationAgreedFlows, verificationFlows, verificationHeading, verificationTime,
 } from "./verification-model";
 
+import type { VerdictReplyRecovery } from "../../workspace-verdict-actions";
+
 export interface VerificationEvidencePanelProps {
   address: VerdictAddress;
   result: VerificationReviewResult;
@@ -28,6 +30,7 @@ export interface VerificationEvidencePanelProps {
   onCheckAgain?: () => void;
   availability: WorkspaceActionAvailability;
   pending: boolean;
+  replyPhase?: VerdictReplyRecovery["phase"];
   error?: string;
 }
 
@@ -35,7 +38,7 @@ export interface VerificationEvidencePanelProps {
 // the caller's handler. Evidence & runs and the unreadable-history notice
 // on the Overview share this one control — its label and pending state are
 // not copied — so the action the notice promises is the button itself.
-export function CheckAgainButton({ onCheckAgain, availability, pending, currentRunID, resultRunID }: {
+export function CheckAgainButton({ onCheckAgain, availability, pending, currentRunID, resultRunID, replyPhase }: {
   onCheckAgain: () => void;
   // availability is the workspace's action availability; pending is the
   // person's own outstanding check or merge request. A reconnect or that
@@ -44,9 +47,12 @@ export function CheckAgainButton({ onCheckAgain, availability, pending, currentR
   pending: boolean;
   currentRunID?: string;
   resultRunID?: string;
+  replyPhase?: VerificationEvidencePanelProps["replyPhase"];
 }) {
   return (
-    <WorkspaceWriteButton variant="secondary" availability={availability} busy={pending} onClick={onCheckAgain}>
+    <WorkspaceWriteButton variant={replyPhase === "missing" ? "primary" : "secondary"} data-verdict-reply-trigger="verify"
+      aria-disabled={replyPhase !== undefined && replyPhase !== "missing" || undefined}
+      availability={availability} busy={pending} onClick={onCheckAgain}>
       {pending ? "Starting check…" : currentRunID !== undefined && resultRunID !== undefined && currentRunID !== resultRunID ? "Check current build" : "Check again"}
     </WorkspaceWriteButton>
   );
@@ -55,7 +61,7 @@ export function CheckAgainButton({ onCheckAgain, availability, pending, currentR
 // VerificationEvidencePanel reads the selected verification run, run history
 // picker, binary digests, and any saved approval record inside Validate.
 export function VerificationEvidencePanel({
-  address, result, originRunID, history, currentResult, replyDraftScope: scope, onNavigate, onCheckAgain, availability, pending, error,
+  address, result, originRunID, history, currentResult, replyDraftScope: scope, onNavigate, onCheckAgain, availability, pending, replyPhase, error,
 }: VerificationEvidencePanelProps) {
   const verdictBase: VerdictAddress = { kind: "verdict", id: address.id, runID: address.runID };
   const matchesPageHeader = originRunID !== undefined && originRunID === result.run_id;
@@ -142,7 +148,7 @@ export function VerificationEvidencePanel({
         )}
         {onCheckAgain === undefined ? null : (
           <CheckAgainButton onCheckAgain={onCheckAgain} availability={availability} pending={pending}
-            currentRunID={currentResult?.runID} resultRunID={result.run_id} />
+            currentRunID={currentResult?.runID} resultRunID={result.run_id} replyPhase={replyPhase} />
         )}
         <CopyTechnicalDetails key={result.run_id} result={result} />
       </div>

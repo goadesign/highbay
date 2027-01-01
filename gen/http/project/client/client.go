@@ -69,6 +69,17 @@ type Client struct {
 	// routes whose path is "/". The prefix is escaped once, so "%2F" is sent as
 	// "%252F". An empty BasePath or "/" leaves request paths unchanged.
 	BasePath string
+	// ResponseErrorDecoder decodes a response the generated decoder does not
+	// recognize, such as a validation error written with a custom formatter.
+	// It runs only for a response matched by no generated status or goa-error
+	// case, where the decoder would otherwise return goahttp.ErrInvalidResponse.
+	// A status code with a single declared error dispatches straight to that
+	// error without checking goa-error. A nil hook, or a hook that returns a
+	// nil error, keeps the fallback. The hook receives a copy of the response
+	// whose body it can read; the original body stays owned by the decoder.
+	// Like RestoreResponseBody, it is read when an endpoint closure is built
+	// (for example c.Read()), so set it before calling the endpoint constructors.
+	ResponseErrorDecoder func(*http.Response) error
 
 	scheme  string
 	host    string
@@ -109,7 +120,7 @@ func NewClient(
 // identity server.
 func (c *Client) Identity() goa.Endpoint {
 	var (
-		decodeResponse = DecodeIdentityResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeIdentityResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildIdentityRequest(ctx, v)
@@ -128,7 +139,7 @@ func (c *Client) Identity() goa.Endpoint {
 // service ensure_team server.
 func (c *Client) EnsureTeam() goa.Endpoint {
 	var (
-		decodeResponse = DecodeEnsureTeamResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeEnsureTeamResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildEnsureTeamRequest(ctx, v)
@@ -148,7 +159,7 @@ func (c *Client) EnsureTeam() goa.Endpoint {
 func (c *Client) AttachGuide() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeAttachGuideRequest(c.encoder)
-		decodeResponse = DecodeAttachGuideResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeAttachGuideResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildAttachGuideRequest(ctx, v)
@@ -171,7 +182,7 @@ func (c *Client) AttachGuide() goa.Endpoint {
 // status server.
 func (c *Client) Status() goa.Endpoint {
 	var (
-		decodeResponse = DecodeStatusResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeStatusResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildStatusRequest(ctx, v)
@@ -190,7 +201,7 @@ func (c *Client) Status() goa.Endpoint {
 // stop server.
 func (c *Client) Stop() goa.Endpoint {
 	var (
-		decodeResponse = DecodeStopResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeStopResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildStopRequest(ctx, v)
@@ -210,7 +221,7 @@ func (c *Client) Stop() goa.Endpoint {
 func (c *Client) ReplaceBuild() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeReplaceBuildRequest(c.encoder)
-		decodeResponse = DecodeReplaceBuildResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeReplaceBuildResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildReplaceBuildRequest(ctx, v)
@@ -233,7 +244,7 @@ func (c *Client) ReplaceBuild() goa.Endpoint {
 // service browser_link server.
 func (c *Client) BrowserLink() goa.Endpoint {
 	var (
-		decodeResponse = DecodeBrowserLinkResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeBrowserLinkResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildBrowserLinkRequest(ctx, v)
@@ -253,7 +264,7 @@ func (c *Client) BrowserLink() goa.Endpoint {
 func (c *Client) ExchangeBrowserLink() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeExchangeBrowserLinkRequest(c.encoder)
-		decodeResponse = DecodeExchangeBrowserLinkResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeExchangeBrowserLinkResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildExchangeBrowserLinkRequest(ctx, v)
@@ -276,7 +287,7 @@ func (c *Client) ExchangeBrowserLink() goa.Endpoint {
 // project service get_browser_session server.
 func (c *Client) GetBrowserSession() goa.Endpoint {
 	var (
-		decodeResponse = DecodeGetBrowserSessionResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetBrowserSessionResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetBrowserSessionRequest(ctx, v)
@@ -295,7 +306,7 @@ func (c *Client) GetBrowserSession() goa.Endpoint {
 // service get_update_status server.
 func (c *Client) GetUpdateStatus() goa.Endpoint {
 	var (
-		decodeResponse = DecodeGetUpdateStatusResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetUpdateStatusResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetUpdateStatusRequest(ctx, v)
@@ -315,7 +326,7 @@ func (c *Client) GetUpdateStatus() goa.Endpoint {
 func (c *Client) ApplyUpdate() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeApplyUpdateRequest(c.encoder)
-		decodeResponse = DecodeApplyUpdateResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeApplyUpdateResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildApplyUpdateRequest(ctx, v)

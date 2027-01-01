@@ -2,7 +2,7 @@
 // and Cmd/Ctrl+Enter sending, and exposes terminal access beside its agents.
 import React, { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
-  Button, DockTabActive, DropdownItem, DropdownMenu, EditorSuggestions, FileInput, Icon, LinkButton,
+  Button, DockTabActive, DropdownItem, DropdownMenu, EditorSuggestions, FileInput, Icon, LinkButton, MessageReplyUnconfirmed,
   ProjectChannelAudience, RoleAvatar, Select, Textarea, WorkspaceLink, WorkspaceReloadContext, WorkspaceWriteButton,
   renderMessageMarkdown,
 } from "../../ui";
@@ -62,6 +62,7 @@ interface ProjectChannelProps {
   busy: boolean;
   disabled: boolean;
   message: string | null;
+  sendUnconfirmed?: boolean;
   readError: string | null;
   replyTo: number | undefined;
   draftNotice: ChannelDraftNotice | null;
@@ -109,7 +110,7 @@ export function ProjectChannel({
   questionDismissals, announceDismissalFailures = false, onDismissQuestion,
   deliveryTracker, offline = false,
   readingPosition, onRememberReading, unreadCount, onRead, busy, disabled,
-  message, readError, replyTo, draftNotice, replyChoice, onCancelReply, onReplyMessage, onConsumeMoveDraftFocus,
+  message, sendUnconfirmed = false, readError, replyTo, draftNotice, replyChoice, onCancelReply, onReplyMessage, onConsumeMoveDraftFocus,
   onMoveDraft, onDismissReplyChoice, onOpenVerificationLine, onRecipient, onRefresh, onTerminal, startRole,
   onWords, onFiles, onSend,
 }: ProjectChannelProps) {
@@ -778,7 +779,7 @@ export function ProjectChannel({
                 if (event.nativeEvent.isComposing) return;
                 if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
                   event.preventDefault();
-                  submitMessage();
+                  if (!sendUnconfirmed) submitMessage();
                   return;
                 }
                 if (!mentionsOpen) return;
@@ -824,11 +825,11 @@ export function ProjectChannel({
                 <Button type="button" variant="secondary" disabled={busy} onClick={() => picker.current?.click()}>
                   <Icon name="paperclip" /> Attach files
                 </Button>
-                <Button type="submit" variant="primary" disabled={!canSend}>
-                  {busy ? "Sending…" : replyChoice?.kind === "move" ? "Send current draft" : "Send"}
-                  <span className="channel-send-hint" aria-hidden="true">
+                <Button type="submit" variant={sendUnconfirmed ? "secondary" : "primary"} disabled={!canSend}>
+                  {busy ? "Sending…" : sendUnconfirmed ? "Send again" : replyChoice?.kind === "move" ? "Send current draft" : "Send"}
+                  {sendUnconfirmed ? null : <span className="channel-send-hint" aria-hidden="true">
                     <kbd>{isApple ? "⌘" : "Ctrl"}</kbd><kbd>↵</kbd>
-                  </span>
+                  </span>}
                 </Button>
               </div>
             </div>
@@ -846,6 +847,7 @@ export function ProjectChannel({
           </ul>
         ) : null}
         {fileError !== null || message !== null ? <p role="alert" className="workspace-error">{fileError ?? message}</p> : null}
+        {sendUnconfirmed && !busy ? <MessageReplyUnconfirmed action="refresh" onAction={onRefresh} /> : null}
       </form>
     </div>
   );

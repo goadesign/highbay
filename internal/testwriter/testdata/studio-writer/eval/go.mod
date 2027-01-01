@@ -48,7 +48,7 @@ require (
 	golang.org/x/time v0.16.0 // indirect
 	golang.org/x/tools v0.54.0 // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20261123191846-1e707ab9fbc2 // indirect
-	google.golang.org/genproto/googleapis/rpc v0.0.0-20261214173527-5f09e1c32006 // indirect
+	google.golang.org/genproto/googleapis/rpc v0.0.0-20261221170044-6871568f69e5 // indirect
 	google.golang.org/grpc v1.86.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
@@ -60,5 +60,5 @@ require (
 	example.com/shop v0.0.0
 	github.com/goadesign/highbay v0.0.0-20261203012238-3b14587740ab
 	goa.design/goa-ai v0.92.10
-	goa.design/goa/v3 v3.38.0
+	goa.design/goa/v3 v3.39.0
 )

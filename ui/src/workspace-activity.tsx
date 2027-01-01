@@ -18,7 +18,7 @@ import type {
   WorkspaceActivity as ObservedActivity, WorkspaceAgentActivity, WorkspaceActivityWork, WorkspaceOverview,
 } from "./types";
 import {
-  ActivityDetails, AgentsBox, Button, Dock, isNarrowEditableFocused, LinkButton, ProjectChannelAudience,
+  ActivityDetails, AgentsBox, Button, Dock, isNarrowEditableFocused, LinkButton, MessageReplyUnconfirmed, ProjectChannelAudience,
   renderMessageMarkdown, Textarea, useAgentsWaiting, useOpenListOrder, WorkspaceLink, WorkspaceReloadContext,
   type ActivityPanelAction, type ActivityPanelCard, type ActivityPanelRole, type ActivityPanelRow,
 } from "./ui";
@@ -906,21 +906,23 @@ function ActivityMessageComposer({ name, draftKey, agents, showParentLink, draft
       <div className="activity-panel-reply-row">
         <Textarea ref={field} value={draft.words} aria-label={`${parent === undefined ? "Message" : "Reply to"} ${name}`}
           aria-describedby={audienceID}
-          placeholder={parent === undefined ? "Write a message" : "Write a reply"} rows={2}
-          maxLength={maxLength}
+          placeholder={parent === undefined ? "Write a message" : "Write a reply"} rows={2} maxLength={maxLength}
           readOnly={draft.sending} onChange={(event) => agents.setAgentMessageWords(draftKey, event.currentTarget.value)}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing || event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return;
             event.preventDefault();
-            void submit();
+            if (!draft.unconfirmed) void submit();
           }} />
         <Button variant="secondary" disabled={draft.sending} onClick={() => {
           const restoreFocus = afterClose();
           agents.closeAgentMessage();
           restoreFocus();
         }}>Cancel</Button>
-        <Button type="submit" variant="primary" disabled={!canSend}>{draft.sending ? "Sending…" : "Send"}</Button>
+        <Button type="submit" variant={draft.unconfirmed ? "secondary" : "primary"} disabled={!canSend}>
+          {draft.sending ? "Sending…" : draft.unconfirmed ? "Send again" : "Send"}
+        </Button>
       </div>
+      {draft.unconfirmed && !draft.sending ? <MessageReplyUnconfirmed action="open-channel" onAction={agents.openChannelFrom} /> : null}
       {draft.error === undefined ? null : <p className="workspace-error" role="alert">{draft.error}</p>}
     </form>
   );

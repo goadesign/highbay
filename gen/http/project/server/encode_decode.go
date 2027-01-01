@@ -42,7 +42,9 @@ func EncodeIdentityError(encoder func(context.Context, http.ResponseWriter) goah
 		switch en.GoaErrorName() {
 		case "forbidden":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -50,12 +52,14 @@ func EncodeIdentityError(encoder func(context.Context, http.ResponseWriter) goah
 			} else {
 				body = NewIdentityForbiddenResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "forbidden")
 			w.WriteHeader(http.StatusForbidden)
 			return enc.Encode(body)
 		case "unprocessable":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -63,12 +67,11 @@ func EncodeIdentityError(encoder func(context.Context, http.ResponseWriter) goah
 			} else {
 				body = NewIdentityUnprocessableResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "unprocessable")
 			w.WriteHeader(http.StatusUnprocessableEntity)
 			return enc.Encode(body)
-		default:
-			return encodeError(ctx, w, v)
 		}
+		return encodeError(ctx, w, v)
 	}
 }
 
@@ -96,7 +99,9 @@ func EncodeEnsureTeamError(encoder func(context.Context, http.ResponseWriter) go
 		switch en.GoaErrorName() {
 		case "forbidden":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -104,12 +109,14 @@ func EncodeEnsureTeamError(encoder func(context.Context, http.ResponseWriter) go
 			} else {
 				body = NewEnsureTeamForbiddenResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "forbidden")
 			w.WriteHeader(http.StatusForbidden)
 			return enc.Encode(body)
 		case "unprocessable":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -117,12 +124,11 @@ func EncodeEnsureTeamError(encoder func(context.Context, http.ResponseWriter) go
 			} else {
 				body = NewEnsureTeamUnprocessableResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "unprocessable")
 			w.WriteHeader(http.StatusUnprocessableEntity)
 			return enc.Encode(body)
-		default:
-			return encodeError(ctx, w, v)
 		}
+		return encodeError(ctx, w, v)
 	}
 }
 
@@ -180,7 +186,9 @@ func EncodeAttachGuideError(encoder func(context.Context, http.ResponseWriter) g
 		switch en.GoaErrorName() {
 		case "architect_active":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -188,12 +196,14 @@ func EncodeAttachGuideError(encoder func(context.Context, http.ResponseWriter) g
 			} else {
 				body = NewAttachGuideArchitectActiveResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "architect_active")
 			w.WriteHeader(http.StatusConflict)
 			return enc.Encode(body)
 		case "forbidden":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -201,12 +211,14 @@ func EncodeAttachGuideError(encoder func(context.Context, http.ResponseWriter) g
 			} else {
 				body = NewAttachGuideForbiddenResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "forbidden")
 			w.WriteHeader(http.StatusForbidden)
 			return enc.Encode(body)
 		case "unprocessable":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -214,12 +226,14 @@ func EncodeAttachGuideError(encoder func(context.Context, http.ResponseWriter) g
 			} else {
 				body = NewAttachGuideUnprocessableResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "unprocessable")
 			w.WriteHeader(http.StatusUnprocessableEntity)
 			return enc.Encode(body)
 		case "team_unavailable":
 			var res *project.TeamUnavailable
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -227,12 +241,11 @@ func EncodeAttachGuideError(encoder func(context.Context, http.ResponseWriter) g
 			} else {
 				body = NewAttachGuideTeamUnavailableResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "team_unavailable")
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return enc.Encode(body)
-		default:
-			return encodeError(ctx, w, v)
 		}
+		return encodeError(ctx, w, v)
 	}
 }
 
@@ -260,7 +273,9 @@ func EncodeStatusError(encoder func(context.Context, http.ResponseWriter) goahtt
 		switch en.GoaErrorName() {
 		case "forbidden":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -268,12 +283,14 @@ func EncodeStatusError(encoder func(context.Context, http.ResponseWriter) goahtt
 			} else {
 				body = NewStatusForbiddenResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "forbidden")
 			w.WriteHeader(http.StatusForbidden)
 			return enc.Encode(body)
 		case "unprocessable":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -281,12 +298,11 @@ func EncodeStatusError(encoder func(context.Context, http.ResponseWriter) goahtt
 			} else {
 				body = NewStatusUnprocessableResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "unprocessable")
 			w.WriteHeader(http.StatusUnprocessableEntity)
 			return enc.Encode(body)
-		default:
-			return encodeError(ctx, w, v)
 		}
+		return encodeError(ctx, w, v)
 	}
 }
 
@@ -311,7 +327,9 @@ func EncodeStopError(encoder func(context.Context, http.ResponseWriter) goahttp.
 		switch en.GoaErrorName() {
 		case "forbidden":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -319,12 +337,14 @@ func EncodeStopError(encoder func(context.Context, http.ResponseWriter) goahttp.
 			} else {
 				body = NewStopForbiddenResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "forbidden")
 			w.WriteHeader(http.StatusForbidden)
 			return enc.Encode(body)
 		case "unprocessable":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -332,12 +352,11 @@ func EncodeStopError(encoder func(context.Context, http.ResponseWriter) goahttp.
 			} else {
 				body = NewStopUnprocessableResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "unprocessable")
 			w.WriteHeader(http.StatusUnprocessableEntity)
 			return enc.Encode(body)
-		default:
-			return encodeError(ctx, w, v)
 		}
+		return encodeError(ctx, w, v)
 	}
 }
 
@@ -392,7 +411,9 @@ func EncodeReplaceBuildError(encoder func(context.Context, http.ResponseWriter) 
 		switch en.GoaErrorName() {
 		case "forbidden":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -400,12 +421,14 @@ func EncodeReplaceBuildError(encoder func(context.Context, http.ResponseWriter) 
 			} else {
 				body = NewReplaceBuildForbiddenResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "forbidden")
 			w.WriteHeader(http.StatusForbidden)
 			return enc.Encode(body)
 		case "unprocessable":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -413,12 +436,14 @@ func EncodeReplaceBuildError(encoder func(context.Context, http.ResponseWriter) 
 			} else {
 				body = NewReplaceBuildUnprocessableResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "unprocessable")
 			w.WriteHeader(http.StatusUnprocessableEntity)
 			return enc.Encode(body)
 		case "replacement_refused":
 			var res *project.BuildReplacementRefusal
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -426,12 +451,11 @@ func EncodeReplaceBuildError(encoder func(context.Context, http.ResponseWriter) 
 			} else {
 				body = NewReplaceBuildReplacementRefusedResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "replacement_refused")
 			w.WriteHeader(http.StatusConflict)
 			return enc.Encode(body)
-		default:
-			return encodeError(ctx, w, v)
 		}
+		return encodeError(ctx, w, v)
 	}
 }
 
@@ -459,7 +483,9 @@ func EncodeBrowserLinkError(encoder func(context.Context, http.ResponseWriter) g
 		switch en.GoaErrorName() {
 		case "forbidden":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -467,12 +493,14 @@ func EncodeBrowserLinkError(encoder func(context.Context, http.ResponseWriter) g
 			} else {
 				body = NewBrowserLinkForbiddenResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "forbidden")
 			w.WriteHeader(http.StatusForbidden)
 			return enc.Encode(body)
 		case "unprocessable":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -480,12 +508,11 @@ func EncodeBrowserLinkError(encoder func(context.Context, http.ResponseWriter) g
 			} else {
 				body = NewBrowserLinkUnprocessableResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "unprocessable")
 			w.WriteHeader(http.StatusUnprocessableEntity)
 			return enc.Encode(body)
-		default:
-			return encodeError(ctx, w, v)
 		}
+		return encodeError(ctx, w, v)
 	}
 }
 
@@ -544,7 +571,9 @@ func EncodeExchangeBrowserLinkError(encoder func(context.Context, http.ResponseW
 		switch en.GoaErrorName() {
 		case "forbidden":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -552,12 +581,14 @@ func EncodeExchangeBrowserLinkError(encoder func(context.Context, http.ResponseW
 			} else {
 				body = NewExchangeBrowserLinkForbiddenResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "forbidden")
 			w.WriteHeader(http.StatusForbidden)
 			return enc.Encode(body)
 		case "unprocessable":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -565,12 +596,11 @@ func EncodeExchangeBrowserLinkError(encoder func(context.Context, http.ResponseW
 			} else {
 				body = NewExchangeBrowserLinkUnprocessableResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "unprocessable")
 			w.WriteHeader(http.StatusUnprocessableEntity)
 			return enc.Encode(body)
-		default:
-			return encodeError(ctx, w, v)
 		}
+		return encodeError(ctx, w, v)
 	}
 }
 
@@ -599,7 +629,9 @@ func EncodeGetBrowserSessionError(encoder func(context.Context, http.ResponseWri
 		switch en.GoaErrorName() {
 		case "unauthorized":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -607,12 +639,14 @@ func EncodeGetBrowserSessionError(encoder func(context.Context, http.ResponseWri
 			} else {
 				body = NewGetBrowserSessionUnauthorizedResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "unauthorized")
 			w.WriteHeader(http.StatusUnauthorized)
 			return enc.Encode(body)
 		case "forbidden":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -620,12 +654,14 @@ func EncodeGetBrowserSessionError(encoder func(context.Context, http.ResponseWri
 			} else {
 				body = NewGetBrowserSessionForbiddenResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "forbidden")
 			w.WriteHeader(http.StatusForbidden)
 			return enc.Encode(body)
 		case "unprocessable":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -633,12 +669,11 @@ func EncodeGetBrowserSessionError(encoder func(context.Context, http.ResponseWri
 			} else {
 				body = NewGetBrowserSessionUnprocessableResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "unprocessable")
 			w.WriteHeader(http.StatusUnprocessableEntity)
 			return enc.Encode(body)
-		default:
-			return encodeError(ctx, w, v)
 		}
+		return encodeError(ctx, w, v)
 	}
 }
 
@@ -666,7 +701,9 @@ func EncodeGetUpdateStatusError(encoder func(context.Context, http.ResponseWrite
 		switch en.GoaErrorName() {
 		case "release_unavailable":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -674,12 +711,14 @@ func EncodeGetUpdateStatusError(encoder func(context.Context, http.ResponseWrite
 			} else {
 				body = NewGetUpdateStatusReleaseUnavailableResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "release_unavailable")
 			w.WriteHeader(http.StatusBadGateway)
 			return enc.Encode(body)
 		case "forbidden":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -687,12 +726,14 @@ func EncodeGetUpdateStatusError(encoder func(context.Context, http.ResponseWrite
 			} else {
 				body = NewGetUpdateStatusForbiddenResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "forbidden")
 			w.WriteHeader(http.StatusForbidden)
 			return enc.Encode(body)
 		case "unprocessable":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -700,12 +741,11 @@ func EncodeGetUpdateStatusError(encoder func(context.Context, http.ResponseWrite
 			} else {
 				body = NewGetUpdateStatusUnprocessableResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "unprocessable")
 			w.WriteHeader(http.StatusUnprocessableEntity)
 			return enc.Encode(body)
-		default:
-			return encodeError(ctx, w, v)
 		}
+		return encodeError(ctx, w, v)
 	}
 }
 
@@ -763,7 +803,9 @@ func EncodeApplyUpdateError(encoder func(context.Context, http.ResponseWriter) g
 		switch en.GoaErrorName() {
 		case "conflict":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -771,12 +813,14 @@ func EncodeApplyUpdateError(encoder func(context.Context, http.ResponseWriter) g
 			} else {
 				body = NewApplyUpdateConflictResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "conflict")
 			w.WriteHeader(http.StatusConflict)
 			return enc.Encode(body)
 		case "release_unavailable":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -784,12 +828,14 @@ func EncodeApplyUpdateError(encoder func(context.Context, http.ResponseWriter) g
 			} else {
 				body = NewApplyUpdateReleaseUnavailableResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "release_unavailable")
 			w.WriteHeader(http.StatusBadGateway)
 			return enc.Encode(body)
 		case "forbidden":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -797,12 +843,14 @@ func EncodeApplyUpdateError(encoder func(context.Context, http.ResponseWriter) g
 			} else {
 				body = NewApplyUpdateForbiddenResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "forbidden")
 			w.WriteHeader(http.StatusForbidden)
 			return enc.Encode(body)
 		case "unprocessable":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -810,12 +858,11 @@ func EncodeApplyUpdateError(encoder func(context.Context, http.ResponseWriter) g
 			} else {
 				body = NewApplyUpdateUnprocessableResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "unprocessable")
 			w.WriteHeader(http.StatusUnprocessableEntity)
 			return enc.Encode(body)
-		default:
-			return encodeError(ctx, w, v)
 		}
+		return encodeError(ctx, w, v)
 	}
 }
 
