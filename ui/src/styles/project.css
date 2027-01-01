@@ -185,9 +185,36 @@ main[data-view="project"] > .ui-button[aria-disabled="true"]:not(:disabled, [ari
   border-radius: 0;
 }
 
+/* Round outer focus-ring corners to stay concentric with the card (14 px outer,
+   13 px inner, 1 px gap via outline-offset: -3 px). */
 .workspace-rows :is(.workspace-link, .ui-link-button:where([data-variant="navigation"])):focus-visible {
-  outline-offset: -2px;
+  outline-offset: -3px;
   border-radius: var(--r-sm);
+}
+
+.workspace-rows > li:first-child > :is(a.workspace-link, .ui-link-button:where([data-variant="navigation"])):focus-visible {
+  border-start-start-radius: calc(var(--r-lg) - 1px);
+  border-start-end-radius: calc(var(--r-lg) - 1px);
+}
+
+.project-build-progress + .workspace-rows > li:first-child > :is(a.workspace-link, .ui-link-button:where([data-variant="navigation"])):focus-visible {
+  border-start-start-radius: var(--r-sm);
+  border-start-end-radius: var(--r-sm);
+}
+
+.workspace-rows > li:last-child > :is(a.workspace-link, .ui-link-button:where([data-variant="navigation"])):focus-visible {
+  border-end-start-radius: calc(var(--r-lg) - 1px);
+  border-end-end-radius: calc(var(--r-lg) - 1px);
+}
+
+.workspace-rows > li:has(> button:not([data-variant="navigation"])) > :is(a.workspace-link, .ui-link-button:where([data-variant="navigation"])):focus-visible {
+  border-start-end-radius: var(--r-sm);
+  border-end-end-radius: var(--r-sm);
+}
+
+.workspace-rows > li:has(> .project-build-agreement-note) > :is(a.workspace-link, .ui-link-button:where([data-variant="navigation"])):focus-visible {
+  border-end-start-radius: var(--r-sm);
+  border-end-end-radius: var(--r-sm);
 }
 
 .workspace-rows :is(.workspace-link, .ui-link-button:where([data-variant="navigation"])):has(> [data-icon="chevron"]) {
@@ -259,13 +286,21 @@ main[data-view="project"] > .ui-button[aria-disabled="true"]:not(:disabled, [ari
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  padding-inline-end: 6px;
+}
+
+.project-build-agreement:has(> button:not([data-variant="navigation"])) {
+  column-gap: var(--s2);
+  padding-inline-end: var(--s2);
+}
+
+.project-build-agreement > .ui-link-button[data-variant="text"] {
+  padding-inline: var(--s2);
 }
 
 .project-build-agreement-note {
   grid-column: 1 / -1;
   margin: 0;
-  padding: 0 10px 12px 16px;
+  padding: 0 16px 12px;
   color: var(--muted);
   font-size: 13px;
   overflow-wrap: anywhere;

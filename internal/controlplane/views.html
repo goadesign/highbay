@@ -10213,8 +10213,28 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     border-radius: 0;
   }
   .workspace-rows :is(.workspace-link, .ui-link-button:where([data-variant=navigation])):focus-visible {
-    outline-offset: -2px;
+    outline-offset: -3px;
     border-radius: var(--r-sm);
+  }
+  .workspace-rows > li:first-child > :is(a.workspace-link, .ui-link-button:where([data-variant=navigation])):focus-visible {
+    border-start-start-radius: calc(var(--r-lg) - 1px);
+    border-start-end-radius: calc(var(--r-lg) - 1px);
+  }
+  .project-build-progress + .workspace-rows > li:first-child > :is(a.workspace-link, .ui-link-button:where([data-variant=navigation])):focus-visible {
+    border-start-start-radius: var(--r-sm);
+    border-start-end-radius: var(--r-sm);
+  }
+  .workspace-rows > li:last-child > :is(a.workspace-link, .ui-link-button:where([data-variant=navigation])):focus-visible {
+    border-end-start-radius: calc(var(--r-lg) - 1px);
+    border-end-end-radius: calc(var(--r-lg) - 1px);
+  }
+  .workspace-rows > li:has(> button:not([data-variant=navigation])) > :is(a.workspace-link, .ui-link-button:where([data-variant=navigation])):focus-visible {
+    border-start-end-radius: var(--r-sm);
+    border-end-end-radius: var(--r-sm);
+  }
+  .workspace-rows > li:has(> .project-build-agreement-note) > :is(a.workspace-link, .ui-link-button:where([data-variant=navigation])):focus-visible {
+    border-end-start-radius: var(--r-sm);
+    border-end-end-radius: var(--r-sm);
   }
   .workspace-rows :is(.workspace-link, .ui-link-button:where([data-variant=navigation])):has(> [data-icon=chevron]) {
     flex-wrap: nowrap;
@@ -10276,12 +10296,18 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    padding-inline-end: 6px;
+  }
+  .project-build-agreement:has(> button:not([data-variant=navigation])) {
+    column-gap: var(--s2);
+    padding-inline-end: var(--s2);
+  }
+  .project-build-agreement > .ui-link-button[data-variant=text] {
+    padding-inline: var(--s2);
   }
   .project-build-agreement-note {
     grid-column: 1 / -1;
     margin: 0;
-    padding: 0 10px 12px 16px;
+    padding: 0 16px 12px;
     color: var(--muted);
     font-size: 13px;
     overflow-wrap: anywhere;
@@ -140523,13 +140549,16 @@ let shown2 = notices.length > 0;
 if ((0, import_react63.useLayoutEffect)(() => {
 let toasts = card.current?.parentElement;
 if (!shown2 || toasts === null || toasts === void 0) return;
-let root = document.documentElement, keepFocusClear = () => {
-let cover = toasts.getBoundingClientRect();
-root.style.setProperty("--set-aside-notice-h", "".concat(Math.max(0, Math.ceil(cover.height)), "px"));
-let active = document.activeElement;
+let root = document.documentElement, uncover = (active, cover) => {
 if (!(active instanceof HTMLElement) || active === document.body || toasts.contains(active)) return;
-let rect = active.getBoundingClientRect();
-rect.bottom > cover.top && rect.top < cover.bottom && rect.right > cover.left && rect.left < cover.right && active.scrollIntoView({ block: "nearest" });
+let row = active.closest("[data-request-row]"), target = row !== null && rowFitsAboveNotice(row, cover) ? row : active, rect = target.getBoundingClientRect();
+rect.bottom > cover.top && rect.top < cover.bottom && rect.right > cover.left && rect.left < cover.right && target.scrollIntoView({ block: "nearest" });
+}, keepFocusClear = () => {
+let cover = toasts.getBoundingClientRect();
+root.style.setProperty("--set-aside-notice-h", "".concat(Math.max(0, Math.ceil(cover.height)), "px")), uncover(document.activeElement, cover);
+}, onFocusIn = (event) => {
+let target = event.target;
+target instanceof HTMLElement && target.matches(":focus-visible") && uncover(target, toasts.getBoundingClientRect());
 }, disposed = !1, resizeQueued = !1, onResize = () => {
 resizeQueued || (resizeQueued = !0, queueMicrotask(() => {
 resizeQueued = !1, disposed || keepFocusClear();
@@ -140537,8 +140566,8 @@ resizeQueued = !1, disposed || keepFocusClear();
 };
 keepFocusClear();
 let observer = new ResizeObserver(keepFocusClear);
-return observer.observe(toasts), window.addEventListener("resize", onResize), () => {
-disposed = !0, observer.disconnect(), window.removeEventListener("resize", onResize), root.style.removeProperty("--set-aside-notice-h");
+return observer.observe(toasts), document.addEventListener("focusin", onFocusIn), window.addEventListener("resize", onResize), () => {
+disposed = !0, observer.disconnect(), document.removeEventListener("focusin", onFocusIn), window.removeEventListener("resize", onResize), root.style.removeProperty("--set-aside-notice-h");
 };
 }, [shown2]), (0, import_react63.useLayoutEffect)(() => {
 let target = focusAfter.current;
@@ -140631,6 +140660,19 @@ return "".concat(request, " was set aside").concat(back ? "" : " from ".concat(s
 if (notice.kind === "refused") return "Couldn\u2019t set ".concat(request, " aside from ").concat(sourceNames[notice.from], ". ").concat(notice.message);
 let check2 = " Before trying again, check".concat(onHome ? "" : " in ".concat(home), " whether it is ").concat(placeNames[notice.from]) + " or under Set aside.";
 return "Highbay couldn\u2019t confirm whether ".concat(request, " was set aside.").concat(notice.place === "unread" ? place + check2 : place || check2);
+}
+function rowFitsAboveNotice(row, cover) {
+let scroller = verticalScroller(row), style = window.getComputedStyle(scroller), isBody = scroller === document.body || scroller === document.documentElement, top = (isBody ? 0 : scroller.getBoundingClientRect().top) + (parseFloat(style.scrollPaddingTop) || 0), bottomPadding = parseFloat(style.scrollPaddingBottom) || 0, bottom = Math.min(cover.top, (isBody ? window.innerHeight : scroller.getBoundingClientRect().bottom) - bottomPadding);
+return row.getBoundingClientRect().height <= bottom - top;
+}
+function verticalScroller(element) {
+let node2 = element.parentElement;
+for (; node2 !== null && node2 !== document.body && node2 !== document.documentElement; ) {
+let overflowY = window.getComputedStyle(node2).overflowY;
+if (overflowY === "auto" || overflowY === "scroll") return node2;
+node2 = node2.parentElement;
+}
+return document.body;
 }
 
 var import_react66 = __toESM(require_react(), 1);

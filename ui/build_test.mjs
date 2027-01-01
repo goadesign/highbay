@@ -10877,6 +10877,44 @@ test("Set aside notices share one card that lists them on request and keeps focu
     assert.deepEqual([dismissed, next, last, card(), noticeHeight()], [["Audit", "Ledger", "Cap"], "Ledger",
       ["Cap", "alert", ["Open Work", "Dismiss"]], null, ""],
     "each Dismiss acted on its own notice and focus followed, and the last one released the band");
+
+    // When a focused request row fits above the floating notices, uncover the
+    // whole row (including its explanation); keep zero scroll when the whole
+    // row already fits; on a very long row, uncover only the focused control.
+    const toasts = doc.getElementById("root");
+    const rect = (top, bottom, left = 16, right = 374) => ({
+      top, bottom, left, right, width: right - left, height: bottom - top,
+    });
+    toasts.getBoundingClientRect = () => rect(646, 772, 12, 378);
+    doc.body.style.scrollPaddingTop = "78px";
+    doc.body.style.scrollPaddingBottom = "206px";
+    const rowList = doc.createElement("ul");
+    rowList.setAttribute("data-request-list", "Waiting requests");
+    rowList.innerHTML = `<li data-request-row="c"><a href="#c">Gamma request C</a><p class="project-build-agreement-note">Explanation</p></li>`;
+    doc.body.append(rowList);
+    const row = rowList.querySelector("[data-request-row]");
+    const link = row.querySelector("a");
+    const scrolled = [];
+    row.scrollIntoView = () => scrolled.push("row");
+    link.scrollIntoView = () => scrolled.push("link");
+    await render([settled("Refunds")]);
+    const refocus = async (rowBounds, linkBounds) => {
+      row.getBoundingClientRect = () => rowBounds;
+      link.getBoundingClientRect = () => linkBounds;
+      scrolled.length = 0;
+      await React.act(() => doc.getElementById("outside").focus());
+      await React.act(() => link.focus());
+      return [...scrolled];
+    };
+    assert.deepEqual([
+      await refocus(rect(579, 697), rect(579, 627)),
+      await refocus(rect(400, 518), rect(400, 448)),
+      await refocus(rect(100, 720), rect(100, 148)),
+      await refocus(rect(660, 1280), rect(660, 708)),
+    ], [["row"], [], [], ["link"]],
+    "notices uncover a fitting request row's explanation, avoid jumping rows that fit, and prioritize the focused control on very long rows");
+    await render([]);
+    rowList.remove();
   } finally {
     await React.act(() => root.unmount());
     Object.assign(globalThis, previous);

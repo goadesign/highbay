@@ -71,23 +71,34 @@ export function SetAsideNotices({ notices, home, onHome, onNavigate, onDismiss }
   // for body, open-Agents main, and covering phone detail sheets from
   // --set-aside-notice-h plus the workspace's published dock and activity
   // heights (attention.css, detail-pane.css), so opening, closing, or dragging
-  // Agents requires no extra JS scans. When the notices appear, grow, or shift
-  // on window resize over a control that already holds focus outside them,
-  // scroll just enough to uncover it (coalescing resize onto a microtask so
-  // dock.tsx updates --workspace-dock-h first).
+  // Agents requires no extra JS scans. When the notices appear, grow, shift on
+  // window resize, or keyboard focus lands inside a covered request row, scroll
+  // just enough to uncover the row's explanation when the whole row fits above
+  // the notices, or the focused control itself when the row is taller than the
+  // space above the notices.
   const shown = notices.length > 0;
   useLayoutEffect(() => {
     const toasts = card.current?.parentElement;
     if (!shown || toasts === null || toasts === undefined) return;
     const root = document.documentElement;
+    const uncover = (active: Element | null, cover: DOMRect) => {
+      if (!(active instanceof HTMLElement) || active === document.body || toasts.contains(active)) return;
+      const row = active.closest<HTMLElement>("[data-request-row]");
+      const target = row !== null && rowFitsAboveNotice(row, cover) ? row : active;
+      const rect = target.getBoundingClientRect();
+      if (rect.bottom > cover.top && rect.top < cover.bottom && rect.right > cover.left && rect.left < cover.right) {
+        target.scrollIntoView({ block: "nearest" });
+      }
+    };
     const keepFocusClear = () => {
       const cover = toasts.getBoundingClientRect();
       root.style.setProperty("--set-aside-notice-h", `${Math.max(0, Math.ceil(cover.height))}px`);
-      const active = document.activeElement;
-      if (!(active instanceof HTMLElement) || active === document.body || toasts.contains(active)) return;
-      const rect = active.getBoundingClientRect();
-      if (rect.bottom > cover.top && rect.top < cover.bottom && rect.right > cover.left && rect.left < cover.right) {
-        active.scrollIntoView({ block: "nearest" });
+      uncover(document.activeElement, cover);
+    };
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target;
+      if (target instanceof HTMLElement && target.matches(":focus-visible")) {
+        uncover(target, toasts.getBoundingClientRect());
       }
     };
     let disposed = false;
@@ -103,10 +114,12 @@ export function SetAsideNotices({ notices, home, onHome, onNavigate, onDismiss }
     keepFocusClear();
     const observer = new ResizeObserver(keepFocusClear);
     observer.observe(toasts);
+    document.addEventListener("focusin", onFocusIn);
     window.addEventListener("resize", onResize);
     return () => {
       disposed = true;
       observer.disconnect();
+      document.removeEventListener("focusin", onFocusIn);
       window.removeEventListener("resize", onResize);
       root.style.removeProperty("--set-aside-notice-h");
     };
@@ -210,4 +223,31 @@ function noticeText(notice: SetAsideNotice, home: string, onHome: boolean): stri
   const check = ` Before trying again, check${onHome ? "" : ` in ${home}`} whether it is ${placeNames[notice.from]}` +
     " or under Set aside.";
   return `Highbay couldn’t confirm whether ${request} was set aside.${notice.place === "unread" ? place + check : place || check}`;
+}
+
+// rowFitsAboveNotice reports whether row fits in the unobstructed reading area
+// of its vertical scroll container above cover, using the scroll container's
+// own CSS scroll-padding. Very long rows that exceed that space fall back to
+// uncovering the focused control itself so it is never scrolled out of view.
+function rowFitsAboveNotice(row: HTMLElement, cover: DOMRect): boolean {
+  const scroller = verticalScroller(row);
+  const style = window.getComputedStyle(scroller);
+  const isBody = scroller === document.body || scroller === document.documentElement;
+  const top = (isBody ? 0 : scroller.getBoundingClientRect().top) + (parseFloat(style.scrollPaddingTop) || 0);
+  const bottomPadding = parseFloat(style.scrollPaddingBottom) || 0;
+  const bottom = Math.min(cover.top, (isBody ? window.innerHeight : scroller.getBoundingClientRect().bottom) - bottomPadding);
+  return row.getBoundingClientRect().height <= bottom - top;
+}
+
+// verticalScroller finds the nearest ancestor with vertical scrolling,
+// defaulting to document.body (which holds the page's CSS scroll-padding when
+// Agents is closed).
+function verticalScroller(element: HTMLElement): HTMLElement {
+  let node = element.parentElement;
+  while (node !== null && node !== document.body && node !== document.documentElement) {
+    const overflowY = window.getComputedStyle(node).overflowY;
+    if (overflowY === "auto" || overflowY === "scroll") return node;
+    node = node.parentElement;
+  }
+  return document.body;
 }
