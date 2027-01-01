@@ -3,6 +3,7 @@ package controlplane
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -232,6 +233,98 @@ func TestDiscardedRepairRefusesReplacement(t *testing.T) {
 	assertServiceError(t, cp.ReopenDiscardedRepair(owner, request), "conflict")
 	assert.FileExists(t, filepath.Join(saved, "notes.txt"))
 	assert.FileExists(t, filepath.Join(kept.Folder, ".git"))
+}
+
+// TestDiscardedRepairRefusesDifferentGitDirectory keeps the checkout and both
+// worktree links intact while changing which repository its registration uses.
+func TestDiscardedRepairRefusesDifferentGitDirectory(t *testing.T) {
+	cp, _, repair := discardedRepairFixture(t)
+	owner := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, Kind: CallerUser})
+	_, err := cp.DiscardTestRepair(owner, &genhighbay.DiscardTestRepairPayload{RepairID: repair.ID})
+	require.NoError(t, err)
+	record, found, err := cp.cards.loadDiscardedRepair(string(repair.ID))
+	require.NoError(t, err)
+	require.True(t, found)
+	require.NotNil(t, record.Copy)
+	require.NoError(t, os.WriteFile(filepath.Join(record.Copy.Registration.Path, "commondir"), []byte("changed\n"), 0o600))
+	view, err := cp.GetWorkspace(owner)
+	require.NoError(t, err)
+	require.Len(t, view.DiscardedRepairs, 1)
+	assert.False(t, view.DiscardedRepairs[0].CopyAvailable)
+	request := &genhighbay.ReopenDiscardedRepairPayload{ID: record.id(), RetentionID: record.RetentionID}
+	assertServiceError(t, cp.ReopenDiscardedRepair(owner, request), "conflict")
+	assert.FileExists(t, filepath.Join(record.Checkout.Directory, "notes.txt"))
+}
+
+// TestDiscardedRepairKeepsUnverifiableFirstCopy frees the active slot when
+// Git metadata proves the first discarded checkout cannot be reopened.
+func TestDiscardedRepairKeepsUnverifiableFirstCopy(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		change func(*testing.T, string)
+	}{
+		{"detached HEAD", func(t *testing.T, folder string) { adoptionTestGit(t, folder, "switch", "--detach") }},
+		{"different branch", func(t *testing.T, folder string) { adoptionTestGit(t, folder, "switch", "-c", "other-work") }},
+		{"broken link", func(t *testing.T, folder string) {
+			require.NoError(t, os.WriteFile(filepath.Join(folder, ".git"), []byte("gitdir: missing-registration\n"), 0o600))
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cp, opts, repair := discardedRepairFixture(t)
+			owner := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, Kind: CallerUser})
+			checkout := repair.checkout(cp.cards.dir)
+			tc.change(t, checkout.Directory)
+			gitLink, err := os.ReadFile(filepath.Join(checkout.Directory, ".git"))
+			require.NoError(t, err)
+			result, err := cp.DiscardTestRepair(owner, &genhighbay.DiscardTestRepairPayload{RepairID: repair.ID})
+			require.NoError(t, err)
+			assert.EqualValues(t, "discarded", result.State)
+			require.NoError(t, cp.Close())
+			cp = newControlPlane(t, opts)
+			view, err := cp.GetWorkspace(owner)
+			require.NoError(t, err)
+			require.Len(t, view.DiscardedRepairs, 1)
+			kept := view.DiscardedRepairs[0]
+			assert.False(t, kept.CopyAvailable)
+			require.NotNil(t, kept.ReopenBlocker)
+			assert.Contains(t, *kept.ReopenBlocker, "original working copy")
+			assertServiceError(t, cp.ReopenDiscardedRepair(owner, &genhighbay.ReopenDiscardedRepairPayload{
+				ID: kept.ID, RetentionID: kept.RetentionID,
+			}), "conflict")
+			after, err := os.ReadFile(filepath.Join(checkout.Directory, ".git"))
+			require.NoError(t, err)
+			assert.Equal(t, gitLink, after)
+			assert.FileExists(t, filepath.Join(checkout.Directory, "notes.txt"))
+			assert.Equal(t, string(repair.Target.Commit), adoptionTestGit(t, repair.Repo, "rev-parse", "refs/heads/"+checkout.Branch))
+		})
+	}
+}
+
+// TestDiscardedRepairRetriesAfterGitReadFailure distinguishes an unreadable
+// repository from a read that established the checkout could not reopen.
+func TestDiscardedRepairRetriesAfterGitReadFailure(t *testing.T) {
+	cp, _, repair := discardedRepairFixture(t)
+	owner := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, Kind: CallerUser})
+	config := filepath.Join(repair.Repo, ".git", "config")
+	original, err := os.ReadFile(config)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(config, []byte("[invalid section\n"), 0o600))
+	request := &genhighbay.DiscardTestRepairPayload{RepairID: repair.ID}
+	_, err = cp.DiscardTestRepair(owner, request)
+	require.ErrorAs(t, err, new(*exec.ExitError))
+	require.NoError(t, os.WriteFile(config, original, 0o600))
+	view, err := cp.GetWorkspace(owner)
+	require.NoError(t, err)
+	require.NotNil(t, view.TestRepair)
+	assert.EqualValues(t, "discarding", view.TestRepair.State)
+	assert.Empty(t, view.DiscardedRepairs)
+	result, err := cp.DiscardTestRepair(owner, request)
+	require.NoError(t, err)
+	assert.EqualValues(t, "discarded", result.State)
+	view, err = cp.GetWorkspace(owner)
+	require.NoError(t, err)
+	require.Len(t, view.DiscardedRepairs, 1)
+	assert.True(t, view.DiscardedRepairs[0].CopyAvailable)
 }
 
 // replaceDiscardedRepairFolder gives another physical folder the saved Git

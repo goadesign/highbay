@@ -37,6 +37,7 @@ type (
 	discardedRepairCopy struct {
 		Directory    discardedDirectory `json:"directory"`
 		Registration discardedDirectory `json:"registration"`
+		Common       discardedDirectory `json:"common"`
 	}
 
 	// discardedDirectory identifies a directory without following a symlink
