@@ -5,6 +5,7 @@ package dsl
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/goadesign/highbay/story/expr"
 	"goa.design/goa/v3/eval"
@@ -164,11 +165,15 @@ func Chapter(title string) {
 
 // ByActor names the Actor in the same Story who performs a Happens or Reaction
 // step. Use Calls for operations that actor invokes. Use the Trigger argument
-// to name the actor who starts a flow.
+// to name the actor who starts a flow. Declare at most one actor per step.
 func ByActor(actorKey string) {
 	step, ok := eval.Current().(*expr.StepExpr)
 	if !ok || step.InitiatesFlow() {
 		eval.ReportError("invalid use of ByActor: must appear in Happens or Reaction")
+		return
+	}
+	if step.ActorKey != "" {
+		eval.ReportError("ByActor already names %q. Keep one ByActor declaration on this step", step.ActorKey)
 		return
 	}
 	if actorKey == "" {
@@ -178,26 +183,39 @@ func ByActor(actorKey string) {
 	step.ActorKey = actorKey
 }
 
-// ByAgent binds the enclosing flow step to a Goa-AI Agent key.
+// ByAgent names the Goa-AI Agent performing the enclosing step. Declare at
+// most one agent per step.
 func ByAgent(agentKey string) {
 	step, ok := eval.Current().(*expr.StepExpr)
 	if !ok {
 		eval.ReportError("invalid use of ByAgent: must appear in a Flow step")
 		return
 	}
+	if step.AgentKey != "" {
+		eval.ReportError("ByAgent already names %q. Keep one ByAgent declaration on this step", step.AgentKey)
+		return
+	}
+	if agentKey == "" {
+		eval.ReportError("ByAgent requires the key of a Goa-AI Agent")
+		return
+	}
 	step.AgentKey = agentKey
 }
 
 // UsesTool records an exact ID from the ByAgent agent's tool list, for example
-// "catalog.lookup_sku". Repeat UsesTool when a step uses several tools.
+// "catalog.lookup_sku". Declare each tool once per step.
 func UsesTool(toolID string) {
 	step, ok := eval.Current().(*expr.StepExpr)
 	if !ok {
 		eval.ReportError("invalid use of UsesTool: must appear in a Flow step")
 		return
 	}
-	if toolID == "" {
-		eval.ReportError("UsesTool requires a tool ID")
+	if strings.TrimSpace(toolID) == "" {
+		eval.ReportError("UsesTool requires a tool ID. Got %q", toolID)
+		return
+	}
+	if slices.Contains(step.ToolIDs, toolID) {
+		eval.ReportError("UsesTool already lists %q. Declare each tool once per step", toolID)
 		return
 	}
 	step.ToolIDs = append(step.ToolIDs, toolID)

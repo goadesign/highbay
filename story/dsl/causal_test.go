@@ -324,8 +324,13 @@ func TestStepPerformers(t *testing.T) {
 					ByAgent("refund-triage")
 					UsesTool("refund-policy.check_eligibility")
 				})
-				Reaction("approve", "The supervisor approves the refund", func() {
+				Reaction("recheck", "Agent fetches the order before approval", func() {
 					When("check")
+					ByAgent("refund-triage")
+					UsesTool("order-history.lookup_order")
+				})
+				Reaction("approve", "The supervisor approves the refund", func() {
+					When("recheck")
 					ByActor("supervisor")
 					Calls("refunds", "approve")
 					AsOutcome()
@@ -346,8 +351,9 @@ func TestStepPerformers(t *testing.T) {
 	assert.Equal(t, "customer", flow.Steps[0].ActorKey)
 	assert.Equal(t, "refund-triage", flow.Steps[1].AgentKey)
 	assert.Equal(t, []string{"order-history.lookup_order", "refund-policy.check_eligibility"}, flow.Steps[1].ToolIDs)
-	assert.Equal(t, "supervisor", flow.Steps[2].ActorKey)
-	assert.Equal(t, []*expr.CallRefExpr{{ServiceKey: "refunds", OperationKey: "approve"}}, flow.Steps[2].Calls)
+	assert.Equal(t, []string{"order-history.lookup_order"}, flow.Steps[2].ToolIDs)
+	assert.Equal(t, "supervisor", flow.Steps[3].ActorKey)
+	assert.Equal(t, []*expr.CallRefExpr{{ServiceKey: "refunds", OperationKey: "approve"}}, flow.Steps[3].Calls)
 	assert.Equal(t, "customer", flow.Branches[0].Steps[0].ActorKey)
 }
 
@@ -387,6 +393,31 @@ func TestStepPerformerValidation(t *testing.T) {
 			want: "ByActor requires the key of an Actor declared in the Story",
 		},
 		{
+			name: "second actor",
+			dsl: func() {
+				Happens("approve", "Approves refund", func() {
+					ByActor("missing-approver")
+					ByActor("customer")
+				})
+			},
+			want: `ByActor already names "missing-approver". Keep one ByActor declaration on this step`,
+		},
+		{
+			name: "empty agent",
+			dsl:  func() { Reaction("check", "Checks order", func() { ByAgent("") }) },
+			want: "ByAgent requires the key of a Goa-AI Agent",
+		},
+		{
+			name: "second agent without tools",
+			dsl: func() {
+				Reaction("check", "Checks order", func() {
+					ByAgent("refund-triage")
+					ByAgent("order-lookup")
+				})
+			},
+			want: `ByAgent already names "refund-triage". Keep one ByAgent declaration on this step`,
+		},
+		{
 			name: "empty tool ID",
 			dsl: func() {
 				Reaction("check", "Checks order", func() {
@@ -395,6 +426,27 @@ func TestStepPerformerValidation(t *testing.T) {
 				})
 			},
 			want: "UsesTool requires a tool ID",
+		},
+		{
+			name: "whitespace-only tool ID",
+			dsl: func() {
+				Reaction("check", "Checks order", func() {
+					ByAgent("refund-triage")
+					UsesTool(" \t ")
+				})
+			},
+			want: `UsesTool requires a tool ID. Got " \t "`,
+		},
+		{
+			name: "duplicate tool ID on one step",
+			dsl: func() {
+				Reaction("check", "Checks order", func() {
+					ByAgent("refund-triage")
+					UsesTool("order-history.lookup_order")
+					UsesTool("order-history.lookup_order")
+				})
+			},
+			want: `UsesTool already lists "order-history.lookup_order". Declare each tool once per step`,
 		},
 		{
 			name: "tool without agent",
