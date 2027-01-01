@@ -11079,7 +11079,7 @@ async function checkRestoredRepairDiff(tab, input, candidateCommit, firstPatch) 
     "Escape should reveal the repair fallback and the connected opener: " +
     JSON.stringify({ fallback: fallbackAfter, beforeEscape: offscreenOpener, afterEscape: connectedAfter }));
 
-  const requests = tab.requests.slice(first).filter(({ url }) => url);
+  const requests = tab.requests.slice(first);
   const path = (request) => new URL(request.url).pathname;
   const restores = requests.filter((request) => request.method === "POST" && path(request) === "/workspace/adoption/review-diff/recover");
   const reads = requests.filter((request) => request.method === "GET" && path(request).endsWith(`/repairs/${saved.repair_id}/diff`));
@@ -11211,7 +11211,7 @@ async function checkRepairFileFinder(tab, captureDirectory) {
     ${status} === 'Matching files 9–10 of 10'`, "Closing the comparison lost the exact row, query, or page.");
   await closeRepairFiles(tab);
   assert.equal(await evaluate(tab, "location.href"), reviewAddress);
-  if (tab.requests.slice(firstRequest).some(({ url }) => url && /\/repairs\/[^/]+\/diff$/.test(new URL(url).pathname))) {
+  if (tab.requests.slice(firstRequest).some(({ url }) => /\/repairs\/[^/]+\/diff$/.test(new URL(url).pathname))) {
     throw new Error("Finding and comparing a file fetched the full saved diff.");
   }
 }
