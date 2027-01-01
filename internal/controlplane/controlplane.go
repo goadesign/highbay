@@ -515,9 +515,13 @@ type (
 		repositoryWork *repositoryWorkTask
 		// observeWorkspace is the source of current repository evidence.
 		observeWorkspace ObserveWorkspace
-		// storyRefreshMu guards storyRefreshes, storyRefreshAdmissions and each
-		// storyRefreshOp's state.
+		// storyRefreshMu guards the Story refresh operations, admissions, and
+		// the latest saved edit that needs to enter the ordinary draft.
 		storyRefreshMu sync.Mutex
+		// ordinaryDraftHandoffWrite is the draft list write that staged the newest
+		// published Design update for the ordinary draft. It only affects
+		// evaluations in this server, which cannot survive a restart.
+		ordinaryDraftHandoffWrite uint64
 		// storyRefreshes holds the current in-memory Story refresh operation per
 		// authenticated principal and bound workspace identity.
 		storyRefreshes map[storyRefreshKey]*storyRefreshOp

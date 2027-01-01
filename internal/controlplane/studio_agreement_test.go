@@ -497,8 +497,8 @@ func seedStudioRefreshOp(
 	})
 }
 
-// seedStudioAuthoredRefreshOp lets tests vary the actual authored files
-// independently of the evaluated service contracts and flows.
+// seedStudioAuthoredRefreshOp uses synthetic evaluation results and authored
+// files with the draft record current when the test supplies them.
 func seedStudioAuthoredRefreshOp(
 	t *testing.T, cp *ControlPlane, owner, opID, tag string,
 	sysEval *designeval.SystemEvaluation, files map[string]string,
@@ -515,7 +515,8 @@ func seedStudioAuthoredRefreshOp(
 		workspaceDev: wsDev,
 		workspaceIno: wsIno,
 	}
-	provenance := fixtureStoryProvenance(t, cp)
+	list := fixtureDraftProvenance(t, cp)
+	provenance := list.snapshot()
 	designDeps := map[string]string{"goa.design/goa/v3": "v3.26.2#h1:test"}
 	maps.Copy(designDeps, sysEval.DesignDeps)
 	cp.storyRefreshMu.Lock()
@@ -529,7 +530,8 @@ func seedStudioAuthoredRefreshOp(
 		snapshotDigest: "snap-" + tag,
 		files:          files,
 		architecture:   &savedArchitecture{DesignDigest: strings.Repeat("a", 64)},
-		madeFrom:       provenance,
+		madeFrom:       &provenance,
+		listWrite:      list.Write,
 		designDeps:     designDeps,
 		stories:        cloneStorySummaries(sysEval.Stories),
 		systemEval:     sysEval,

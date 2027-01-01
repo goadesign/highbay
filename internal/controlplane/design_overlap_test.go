@@ -129,6 +129,7 @@ func TestUnreadableOverlapCanStopAfterRestart(t *testing.T) {
 	var options Options
 	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) { options = *opts })
 	files, evaluation, dependencies, module := studioTwoServiceDesign(t)
+	_, files["go.sum"] = studioManifests(t)
 	files[document] = "# Order notes\n\nRetry\x00once.\n"
 	card := confirmStudioChange(t, cp, "unreadable-overlap", productionBuildGit(t, repo, "rev-parse", "HEAD"), files, module, dependencies, evaluation)
 	owner, guide := asCaller(studioOwner, CallerUser), asCaller(studioOwner, CallerGuide)
@@ -142,7 +143,7 @@ func TestUnreadableOverlapCanStopAfterRestart(t *testing.T) {
 	require.NoError(t, err)
 	assignment, ok := work.Work.AsApplying()
 	require.True(t, ok)
-	current := applyAssignedDesignFixture(t, cp, repo, card, assignment)
+	current := applyAssignedDesignFixture(t, cp, card, assignment)
 	update, err := cp.SubmitDesignUpdate(owner, &genhighbay.SubmitDesignUpdatePayload{
 		ChangeID: card.ChangeID, Base: base, Path: document, Markdown: savedText, IdempotencyKey: "other-edit",
 	})
@@ -272,6 +273,121 @@ func TestDesignUpdateDropsSupersededOverlapFromAssignment(t *testing.T) {
 	assert.Equal(t, []*genhighbay.DesignOverlapFile{}, readAssignedOverlapFiles(t, resumed))
 	_, err = reopened.ReadAssignedOverlapInput(guide, read)
 	assertRefused(t, err, "conflict")
+}
+
+// TestDesignUpdateRejectsEvaluationFromDeclinedProposal verifies that a draft
+// evaluation cannot apply an edit taken against the agreed design.
+func TestDesignUpdateRejectsEvaluationFromDeclinedProposal(t *testing.T) {
+	t.Parallel()
+	const (
+		document = "docs/design/retry.md"
+		original = "# Retry\n\nRetry once.\n\nLog the outcome.\n"
+		declined = "# Retry\n\nRetry twice.\n\nLog the outcome.\n"
+		edit     = "# Retry\n\nRetry once.\n\nLog the final outcome.\n"
+		reworded = "# Retry\n\nRetry once.\n\nRecord the final outcome in the log.\n"
+	)
+	repo, _, cp := newStudioBuildHarness(t)
+	files, evaluation, dependencies, module := studioTwoServiceDesign(t)
+	_, files["go.sum"] = studioManifests(t)
+	files[document] = original
+	agreed := confirmStudioChange(t, cp, "retry-policy", productionBuildGit(t, repo, "rev-parse", "HEAD"), files, module, dependencies, evaluation)
+	owner, guide := asCaller(studioOwner, CallerUser), asCaller(studioOwner, CallerGuide)
+	readDraftForTest(t, cp)
+	draft := filepath.Join(repo, draftFolderName)
+	draftFiles := studioTwoServiceModule(t)
+	draftFiles[document] = declined
+	writeWorkspaceFiles(t, draft, draftFiles)
+	previousOp := seedStudioAuthoredRefreshOp(t, cp, studioOwner,
+		"11111111111111111111111111111111", "retry-twice", evaluation, draftFiles)
+	revision := &genhighbay.ReviseChangePayload{
+		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: agreed.Prompt,
+		RevisionNote: "Update the retry rule.", StoryRefreshOpID: &previousOp,
+		Analysis: studioCP1RevisionAnalysis(agreed.Examples),
+	}
+	proposed, err := cp.ReviseChange(guide, revision)
+	require.NoError(t, err)
+	require.NotNil(t, proposed.ProposedRevision)
+	proposalRevision := proposed.ProposedRevision.RequestRevision
+	require.Equal(t, declined, readDesignUpdateDocument(t, cp, agreed.ChangeID, proposalRevision, document))
+
+	// A document edit based on the agreement survives declining the proposal.
+	update, err := cp.SubmitDesignUpdate(owner, &genhighbay.SubmitDesignUpdatePayload{
+		ChangeID: agreed.ChangeID, Base: designRevisionBase(agreed.RequestRevision),
+		Path: document, Markdown: edit, IdempotencyKey: "log-final-outcome",
+	})
+	require.NoError(t, err)
+	_, err = cp.DeclineRevision(owner, &genhighbay.DeclineRevisionPayload{
+		ChangeID: agreed.ChangeID, RequestRevision: proposalRevision,
+	})
+	require.NoError(t, err)
+	writeWorkspaceFiles(t, draft, map[string]string{"go.sum": files["go.sum"] + "\n"})
+	taken, err := cp.TakeDesignUpdate(guide, &genhighbay.TakeDesignUpdatePayload{ChangeID: agreed.ChangeID})
+	require.NoError(t, err)
+	assignment, ok := taken.Work.AsApplying()
+	require.True(t, ok)
+	require.Equal(t, update.UpdateID, assignment.UpdateID)
+	require.Equal(t, agreed.RequestRevision, assignment.RequestRevision)
+	checksums, err := os.ReadFile(filepath.Join(assignment.InputDirectory, "go.sum"))
+	require.NoError(t, err)
+	assert.Equal(t, files["go.sum"], string(checksums))
+
+	revision.DesignUpdateID = &update.UpdateID
+	revision.RevisionNote = "Log the final outcome."
+	_, err = cp.ReviseChange(guide, revision)
+	require.Error(t, err, "the declined proposal's evaluation cannot publish this edit")
+	assertRefused(t, err, "unprocessable")
+	card, err := cp.GetChange(owner, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, agreed.RequestRevision, card.RequestRevision)
+	assert.Nil(t, card.ProposedRevision)
+	require.Len(t, card.DesignUpdates.Items, 1)
+	assert.Equal(t, genhighbay.DesignUpdateStateKindApplying, card.DesignUpdates.Items[0].Status.Kind())
+
+	// Provide the evaluated files from the Architect's assignment. A real
+	// directory identity still has to survive the save with the right update.
+	require.Equal(t, designUpdateAssignedRefresh, assignment.ApplyWith)
+	prepared, err := os.ReadFile(filepath.Join(assignment.InputDirectory, document))
+	require.NoError(t, err)
+	require.Equal(t, edit, string(prepared))
+	writeWorkspaceFiles(t, assignment.InputDirectory, map[string]string{document: reworded})
+	input, err := os.OpenRoot(assignment.InputDirectory)
+	require.NoError(t, err)
+	assignedFiles, err := designversion.ReadDraft(assignment.InputDirectory, input, "design")
+	require.NoError(t, input.Close())
+	require.NoError(t, err)
+	assignedOp := seedStudioAuthoredRefreshOp(t, cp, studioOwner,
+		"22222222222222222222222222222222", "log-final-outcome", evaluation, assignedFiles)
+	bindSeededRefreshToAssignment(t, cp, guide, agreed.ChangeID, assignment.UpdateID, assignment.RequestRevision, assignedOp)
+	revision.StoryRefreshOpID = &assignedOp
+	published, err := cp.ReviseChange(guide, revision)
+	require.NoError(t, err)
+	require.NotNil(t, published.ProposedRevision)
+	newRevision := published.ProposedRevision.RequestRevision
+	assert.Equal(t, reworded, readDesignUpdateDocument(t, cp, agreed.ChangeID, newRevision, document))
+	saved, err := cp.GetChange(owner, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
+	require.NoError(t, err)
+	require.Len(t, saved.DesignUpdates.Items, 1)
+	applied, ok := saved.DesignUpdates.Items[0].Status.AsApplied()
+	require.True(t, ok)
+	assert.Equal(t, newRevision, applied.RequestRevision)
+	assert.True(t, applied.Reworded)
+
+	const unrelated = "docs/design/local-notes.md"
+	const note = "# Local notes\n\nUnpublished work.\n"
+	writeWorkspaceFiles(t, draft, map[string]string{unrelated: note})
+	conflicting := strings.Replace(declined, "Log the outcome.", "Keep no log.", 1)
+	writeWorkspaceFiles(t, draft, map[string]string{document: conflicting})
+	_, err = cp.RefreshStory(guide)
+	require.ErrorContains(t, err, "call update_draft to resolve conflicts with the saved Design update")
+	assertRefused(t, err, "conflict")
+	retained, err := os.ReadFile(filepath.Join(draft, document))
+	require.NoError(t, err)
+	assert.Equal(t, conflicting, string(retained))
+
+	writeWorkspaceFiles(t, draft, map[string]string{document: declined})
+	mergedDraft, _ := readDraftForTest(t, cp)
+	assert.Equal(t, strings.Replace(reworded, "Retry once.", "Retry twice.", 1), mergedDraft[document])
+	assert.Equal(t, note, mergedDraft[unrelated])
 }
 
 // TestUndoReviewsEveryOverlap checks that undo reviews both edited files

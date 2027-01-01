@@ -622,21 +622,21 @@ func (ws *workspace) passBaseline(ctx context.Context) error {
 	return nil
 }
 
-// draftFolder returns the Architect draft folder through UpdateDraft without
-// evaluating the design. Scripted library projects own their project folder
-// and expect no outside design changes, so any file the update would take or
-// merge, or any correction it reports, fails the scenario.
-func (ws *workspace) draftFolder(ctx context.Context) (string, error) {
+// draftFolder opens the Architect's draft through UpdateDraft without evaluating
+// it. The caller names the exact files it expects from a saved Design update, in
+// path order. A scenario fails if the draft imports other files or needs a merge
+// or correction.
+func (ws *workspace) draftFolder(ctx context.Context, expectedTaken ...string) (string, error) {
 	result, err := invoke[genhighbay.DraftUpdateResult](ctx, ws.guide.UpdateDraft(), nil)
 	if err != nil {
 		return "", err
 	}
 	if len(result.ToCorrect) > 0 {
 		first := result.ToCorrect[0]
-		return "", fmt.Errorf("draft update reported corrections although no outside edits are expected: %s (%s): %s", first.Folder, first.Path, first.Problem)
+		return "", fmt.Errorf("draft update needs a correction in %s (%s): %s", first.Folder, first.Path, first.Problem)
 	}
-	if len(result.Taken) > 0 || len(result.Merged) > 0 {
-		return "", fmt.Errorf("draft update unexpectedly took %v or merged %v although no outside edits are expected", result.Taken, result.Merged)
+	if !slices.Equal(result.Taken, expectedTaken) || len(result.Merged) > 0 {
+		return "", fmt.Errorf("draft update took %v and merged %v. Expected only %v to be taken", result.Taken, result.Merged, expectedTaken)
 	}
 	if result.DraftFolder == "" {
 		return "", errors.New("draft update did not return a draft folder")

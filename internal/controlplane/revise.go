@@ -124,7 +124,7 @@ func (c *ControlPlane) ReviseChange(
 			target = drawingReviewRefreshTarget(brief.ChangeID)
 			refreshTool = "refresh_drawing_review"
 		}
-		if applying != nil && designUpdateApplyWith(record, *applying, brief.ArchitectureRepairFor != "") == designUpdateAssignedRefresh {
+		if applying != nil && designUpdateNeedsStoryRefresh(record, *applying) {
 			target = designUpdateRefreshTarget{changeID: p.ChangeID, updateID: applying.Item.UpdateID, revision: p.RequestRevision}
 			refreshTool = "refresh_design_update"
 		}
@@ -175,9 +175,6 @@ func (c *ControlPlane) ReviseChange(
 				return nil, fault
 			}
 			return nil, err
-		}
-		if applying.Item.Input.Kind() == genhighbay.DesignUpdateEditKindChangeRequest {
-			updateResult.Refresh = snapshot.assignment
 		}
 	}
 
@@ -323,7 +320,7 @@ func (c *ControlPlane) ReviseChange(
 		}
 	}
 	if brief.ArchitectureRepairFor == "" && snapshot.madeFrom.reviewedProjectCommit() == "" &&
-		updateResult != nil && updateResult.Refresh != nil {
+		applying != nil && snapshot.assignment != nil {
 		if err := c.finishPriorDraftRequest(ctx); err != nil {
 			return nil, err
 		}
@@ -761,13 +758,21 @@ func (c *ControlPlane) saveRevision(
 		summary = "Proposed a revision beside the confirmed Change Card (needs the user's adoption)."
 	}
 	saved.rememberDesign(current.latest())
+	var handoff pendingDraftRequest
+	var handoffWrite uint64
 	if work.state != architectureBriefRepair && snapshot.madeFrom.reviewedProjectCommit() == "" &&
-		updateResult != nil && updateResult.Refresh != nil {
-		if err := c.stageDraftRequest(p.ChangeID, applying.Item.UpdateID, rev); err != nil {
+		applying != nil && snapshot.assignment != nil {
+		handoff = pendingDraftRequest{ChangeID: p.ChangeID, UpdateID: applying.Item.UpdateID, Revision: rev}
+		handoffWrite, err = c.stageDraftRequest(handoff)
+		if err != nil {
 			return storedChangeCard{}, err
 		}
 	}
-	if err := c.cards.save(saved); err != nil {
+	err = c.cards.save(saved)
+	if handoffWrite != 0 {
+		err = c.finishDraftRequestSave(handoff, handoffWrite, err)
+	}
+	if err != nil {
 		span.SetAttributes(attribute.String("highbay.public_summary", cp1SafeFaultSummary(true, cp1FaultStorageSave)))
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "save revised cp1 change card")

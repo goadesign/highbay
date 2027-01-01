@@ -61,3 +61,58 @@ func mustRefreshStory(
 	require.Equal(t, started.OpID, result.OpID)
 	return result
 }
+
+// mustRefreshDesignUpdate evaluates the real assignment and returns its
+// succeeded operation from the assignment's public read.
+func mustRefreshDesignUpdate(
+	t *testing.T, cp *ControlPlane, caller context.Context,
+	changeID string, work *genhighbay.DesignUpdateWorkBranchApplying,
+) *genhighbay.StoryRefresh {
+	t.Helper()
+	payload := &genhighbay.RefreshDesignUpdatePayload{
+		ChangeID: changeID, UpdateID: work.UpdateID, RequestRevision: work.RequestRevision,
+	}
+	started, err := cp.RefreshDesignUpdate(caller, payload)
+	require.NoError(t, err)
+	require.NotNil(t, started.OpID)
+	cp.work.wait(storyRefreshWork)
+	result, err := cp.RefreshDesignUpdate(caller, payload)
+	require.NoError(t, err)
+	var diagnostic string
+	if result.Diagnostic != nil {
+		diagnostic = *result.Diagnostic
+	}
+	require.Equal(t, storyRefreshStateSucceeded, result.State, "evaluation failed: %s", diagnostic)
+	require.Equal(t, started.OpID, result.OpID)
+	return result
+}
+
+// bindSeededRefreshToAssignment lets revision consumer tests provide an
+// evaluation fixture while preserving the real assignment and folder checks.
+func bindSeededRefreshToAssignment(
+	t *testing.T, cp *ControlPlane, caller context.Context, changeID, updateID, revision, opID string,
+) {
+	t.Helper()
+	principal, ok := PrincipalFromContext(caller)
+	require.True(t, ok)
+	dir, dev, ino := cp.currentWorkspaceTarget()
+	draftKey := storyRefreshKey{owner: principal.ID, workspaceDir: dir, workspaceDev: dev, workspaceIno: ino}
+	key := draftKey
+	key.source = designUpdateRefreshTarget{changeID: changeID, updateID: updateID, revision: revision}
+	cp.mu.RLock()
+	source, err := cp.openAssignedStorySource(t.Context(), key)
+	cp.mu.RUnlock()
+	require.NoError(t, err)
+	identity, err := source.folder.Stat(".")
+	require.NoError(t, source.folder.Close())
+	require.NoError(t, err)
+
+	cp.storyRefreshMu.Lock()
+	defer cp.storyRefreshMu.Unlock()
+	seeded := cp.storyRefreshes[draftKey]
+	require.NotNil(t, seeded)
+	require.Equal(t, opID, seeded.id)
+	assigned := *seeded
+	assigned.assignedSource = identity
+	cp.storyRefreshes[key] = &assigned
+}

@@ -357,10 +357,10 @@ var DesignUpdateAssignment = Type("DesignUpdateAssignment", func() {
 			Description("The update assigned to the Architect against an exact revision.")
 			Attribute("update_id", String, "Identifier of the accepted update to apply.")
 			Attribute("request_revision", String, "Current revision on which to prepare the result.")
-			Attribute("apply_with", String, "How the Architect publishes this update. Design change requests, proposal refreshes and evaluated updates to a separate drawing review use refresh_design_update on the assigned source. Other updates use refresh_story first when they affect the evaluated design. With either refresh, pass its succeeded op_id to revise_change.", func() {
-				Enum("revise_change", "refresh_story_then_revise_change", "refresh_design_update_then_revise_change")
+			Attribute("apply_with", String, "How the Architect publishes this update. An update that needs evaluation uses refresh_design_update on the assigned source and passes its succeeded op_id to revise_change. An update that changes only the Change Card uses revise_change directly and keeps its saved design. If it adds the first Story design, it can include that draft evaluation.", func() {
+				Enum("revise_change", "refresh_design_update_then_revise_change")
 			})
-			Attribute("input_directory", String, "Local, private source folder. When apply_with is refresh_design_update_then_revise_change, make the requested edits in this folder and evaluate it with refresh_design_update. When apply_with is refresh_story_then_revise_change, apply the prepared input to the ordinary draft and evaluate that draft with refresh_story.")
+			Attribute("input_directory", String, "Local, private source folder. When apply_with is refresh_design_update_then_revise_change, make the requested edits in this folder and evaluate it with refresh_design_update.")
 			Attribute("accepted_input_path", String, "Local JSON file with the person's exact accepted input and the resolved_conflicts list of reviewed files and their source version selectors.")
 			Attribute("target_commit", RepositoryCommit, "For a proposal refresh, the exact project commit Highbay prepared for evaluation in the assigned source.")
 			Required("update_id", "request_revision", "apply_with", "input_directory", "accepted_input_path")
@@ -526,7 +526,7 @@ func designUpdateMethods() {
 		})
 		Result(DesignUpdateAssignment)
 		designUpdateWriteErrors()
-		Tool("take_design_update", "Take the next saved Design update for the addressed change. An assignment returns the prepared source directory, accepted_input_path, request_revision and update_id. For a proposal refresh, target_commit names the selected project commit. The accepted input file lists the chosen earlier revisions and the owner's instructions. For files listed under resolved_conflicts in that file, read_assigned_overlap_input opens the original proposal or a listed source version. The apply_with field names the next call. For refresh_design_update_then_revise_change, edit input_directory and evaluate it with refresh_design_update. For either refresh, pass its succeeded op_id to revise_change as story_refresh_op_id. A waiting result identifies the update that needs the person's input.")
+		Tool("take_design_update", "Take the next saved Design update for the addressed change. An assignment returns the prepared source directory, accepted_input_path, request_revision and update_id. For a proposal refresh, target_commit names the selected project commit. The accepted input file lists the chosen earlier revisions and the owner's instructions. For files listed under resolved_conflicts in that file, read_assigned_overlap_input opens the original proposal or a listed source version. The apply_with field names the next call. For refresh_design_update_then_revise_change, edit input_directory and evaluate it with refresh_design_update. Pass that succeeded op_id to revise_change as story_refresh_op_id. A waiting result identifies the update that needs the person's input.")
 		HTTP(func() {
 			POST("/changes/{change_id}/design-updates/take")
 			Response(StatusOK)

@@ -30,6 +30,7 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 		options = *opts
 	})
 	files, evaluation, dependencies, module := studioTwoServiceDesign(t)
+	_, files["go.sum"] = studioManifests(t)
 	files[document] = original
 	agreed := confirmStudioChange(t, cp, "edit-orders", productionBuildGit(t, repo, "rev-parse", "HEAD"), files, module, dependencies, evaluation)
 	user := asCaller(studioOwner, CallerUser)
@@ -69,7 +70,7 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, first.UpdateID, working.UpdateID)
 	assert.Equal(t, agreed.RequestRevision, working.RequestRevision)
-	assert.Equal(t, "refresh_story_then_revise_change", working.ApplyWith)
+	assert.Equal(t, designUpdateAssignedRefresh, working.ApplyWith)
 	_, err = cp.CancelDesignUpdate(user, &genhighbay.CancelDesignUpdatePayload{
 		ChangeID: agreed.ChangeID, UpdateID: first.UpdateID,
 	})
@@ -119,7 +120,7 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 	working, ok = assignment.Work.AsApplying()
 	require.True(t, ok)
 	require.Equal(t, first.UpdateID, working.UpdateID)
-	appliedFirst := applyAssignedDesignFixture(t, reopened, repo, agreed, working)
+	appliedFirst := applyAssignedDesignFixture(t, reopened, agreed, working)
 	_, err = reopened.CancelDesignUpdate(user, &genhighbay.CancelDesignUpdatePayload{
 		ChangeID: agreed.ChangeID, UpdateID: first.UpdateID,
 	})
@@ -146,7 +147,7 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 	working, ok = assignment.Work.AsApplying()
 	require.True(t, ok)
 	require.Equal(t, second.UpdateID, working.UpdateID)
-	appliedSecond := applyAssignedDesignFixture(t, reopened, repo, agreed, working)
+	appliedSecond := applyAssignedDesignFixture(t, reopened, agreed, working)
 	assert.Equal(t, secondText, readDesignUpdateDocument(t, reopened, agreed.ChangeID, appliedSecond.RequestRevision, document))
 	assignment, err = reopened.TakeDesignUpdate(guide, &genhighbay.TakeDesignUpdatePayload{ChangeID: agreed.ChangeID})
 	require.NoError(t, err)
@@ -172,7 +173,7 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 	result, err := os.ReadFile(filepath.Join(working.InputDirectory, document))
 	require.NoError(t, err)
 	assert.Equal(t, strings.Replace(outside, "Retry once", "Retry twice", 1), string(result))
-	appliedThird := applyAssignedDesignFixture(t, reopened, repo, agreed, working)
+	appliedThird := applyAssignedDesignFixture(t, reopened, agreed, working)
 	updated, err := reopened.GetChange(user, readChange)
 	require.NoError(t, err)
 	applied, ok := updated.DesignUpdates.Items[2].Status.AsApplied()
@@ -201,6 +202,7 @@ func TestDesignUpdatesHoldRestoreAfterInterveningEdit(t *testing.T) {
 		opts.CheckHelper = nil
 	})
 	files, evaluation, dependencies, module := studioTwoServiceDesign(t)
+	_, files["go.sum"] = studioManifests(t)
 	files[path] = initial
 	agreed := confirmStudioChange(t, cp, "restore-order-notes",
 		productionBuildGit(t, repo, "rev-parse", "HEAD"), files, module, dependencies, evaluation)
@@ -222,9 +224,9 @@ func TestDesignUpdatesHoldRestoreAfterInterveningEdit(t *testing.T) {
 		return work
 	}
 	historical := assignEdit(agreed.RequestRevision, original, "seven-days")
-	target := applyAssignedDesignFixture(t, cp, repo, agreed, historical)
+	target := applyAssignedDesignFixture(t, cp, agreed, historical)
 	first := assignEdit(target.RequestRevision, reviewed, "fourteen-days")
-	base := applyAssignedDesignFixture(t, cp, repo, agreed, first)
+	base := applyAssignedDesignFixture(t, cp, agreed, first)
 	second := assignEdit(base.RequestRevision, newer, "thirty-days")
 	restore, err := cp.RestoreDesignRevision(user, &genhighbay.RestoreDesignRevisionPayload{
 		ChangeID: agreed.ChangeID, BaseRevision: base.RequestRevision,
@@ -233,7 +235,7 @@ func TestDesignUpdatesHoldRestoreAfterInterveningEdit(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, genhighbay.DesignUpdateStateKindPending, restore.Status.Kind())
 
-	current := applyAssignedDesignFixture(t, cp, repo, agreed, second)
+	current := applyAssignedDesignFixture(t, cp, agreed, second)
 	assignment, err := cp.TakeDesignUpdate(guide, take)
 	require.NoError(t, err)
 	waiting, ok := assignment.Work.AsWaiting()
@@ -268,7 +270,7 @@ func TestDesignUpdatesHoldRestoreAfterInterveningEdit(t *testing.T) {
 	work, ok := assignment.Work.AsApplying()
 	require.True(t, ok)
 	assert.Equal(t, fresh.UpdateID, work.UpdateID)
-	applied := applyAssignedDesignFixture(t, cp, repo, agreed, work)
+	applied := applyAssignedDesignFixture(t, cp, agreed, work)
 	assert.Equal(t, original, readDesignUpdateDocument(t, cp, agreed.ChangeID, applied.RequestRevision, path))
 }
 
@@ -338,6 +340,7 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 		"go.mod": module, "go.sum": goSum,
 	}})
 	require.NoError(t, err)
+	files["go.sum"] = goSum
 	agreed := confirmStudioChange(t, cp, "receipt-recipients", productionBuildGit(t, repo, "rev-parse", "HEAD"), files, module, eval.DesignDeps, eval)
 	user := asCaller(studioOwner, CallerUser)
 	guide := asCaller(studioOwner, CallerGuide)
@@ -381,7 +384,7 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, queued.UpdateID, destination.UpdateID)
 
-	first := applyAssignedDesignFixture(t, cp, repo, agreed, work)
+	first := applyAssignedDesignFixture(t, cp, agreed, work)
 	assignment, err = cp.TakeDesignUpdate(guide, take)
 	require.NoError(t, err)
 	work, ok = assignment.Work.AsApplying()
@@ -399,7 +402,7 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 	var refusal interface{ GoaErrorName() string }
 	require.ErrorAs(t, err, &refusal)
 	assert.Equal(t, "answer_update_started", refusal.GoaErrorName())
-	applied := applyAssignedDesignFixture(t, cp, repo, agreed, work, func(files map[string]string) {
+	applied := applyAssignedDesignFixture(t, cp, agreed, work, func(files map[string]string) {
 		files[document] += "\n" + words + "\n"
 	})
 	snapshot, err = cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
@@ -693,15 +696,8 @@ var _ = Story("starter", func() {
 		`			DraftOption("Requester only")`,
 		1,
 	)
-	writeWorkspaceFiles(t, filepath.Join(repo, draftFolderName), draftFiles)
-	op2, err := cp.RefreshStory(guide)
-	require.NoError(t, err)
-	require.Eventually(t, func() bool {
-		var pollErr error
-		refresh, pollErr = cp.GetStoryRefresh(guide)
-		return pollErr == nil && refresh.State != storyRefreshStateRunning
-	}, time.Minute, 25*time.Millisecond)
-	require.Equal(t, storyRefreshStateSucceeded, refresh.State)
+	writeWorkspaceFiles(t, work.InputDirectory, draftFiles)
+	op2 := mustRefreshDesignUpdate(t, cp, guide, proposed.ChangeID, work)
 
 	revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID:         proposed.ChangeID,
@@ -1654,10 +1650,10 @@ func TestSelectedDraftAnswerKeepsItsAssignment(t *testing.T) {
 	require.Equal(t, queued.UpdateID, taken.UpdateID)
 
 	files[document] = edited
-	draftFolder := filepath.Join(opts.WorkspaceDir, draftFolderName)
-	writeWorkspaceFiles(t, draftFolder, files)
+	writeWorkspaceFiles(t, taken.InputDirectory, files)
 	op := seedStudioAuthoredRefreshOp(t, cp, studioOwner, strings.Repeat("2", 32), "partial",
 		evaluateOptions(true, false), files)
+	bindSeededRefreshToAssignment(t, cp, guide, card.ChangeID, taken.UpdateID, taken.RequestRevision, op)
 	revision := &genhighbay.ReviseChangePayload{
 		ChangeID: card.ChangeID, RequestRevision: taken.RequestRevision, Prompt: card.Prompt,
 		RevisionNote: "Document the expiry notice.", StoryRefreshOpID: &op,
@@ -1685,11 +1681,12 @@ func TestSelectedDraftAnswerKeepsItsAssignment(t *testing.T) {
 	resumed, ok := retaken.Work.AsApplying()
 	require.True(t, ok)
 	assert.Equal(t, taken, resumed)
-	words, err := os.ReadFile(filepath.Join(draftFolder, document))
+	words, err := os.ReadFile(filepath.Join(resumed.InputDirectory, document))
 	require.NoError(t, err)
 	assert.Equal(t, edited, string(words))
 	op = seedStudioAuthoredRefreshOp(t, reopened, studioOwner, strings.Repeat("3", 32), "finalized",
 		evaluateOptions(true, true), files)
+	bindSeededRefreshToAssignment(t, reopened, guide, card.ChangeID, resumed.UpdateID, resumed.RequestRevision, op)
 	finalized, err := reopened.ReviseChange(guide, revision)
 	require.NoError(t, err)
 	finalReview := fixtureReviewID(t, reopened, card.ChangeID, finalized.RequestRevision)
@@ -1789,6 +1786,7 @@ func TestOwnWordsDecisionTransitionGuards(t *testing.T) {
 			},
 		}}
 		op2 := seedGuardOp(t, cp, strings.Repeat("2", 32), "draft-only-2", nextEval)
+		bindSeededRefreshToAssignment(t, cp, guide, card.ChangeID, applying.UpdateID, applying.RequestRevision, op2)
 		revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 			ChangeID: card.ChangeID, RequestRevision: applying.RequestRevision, Prompt: card.Prompt,
 			RevisionNote:     "Added exploratory inbox option without finalized commitment yet.",
@@ -1808,9 +1806,11 @@ func TestOwnWordsDecisionTransitionGuards(t *testing.T) {
 		const optionLabel = "Dashboard banner"
 		const originalWords = "Keep the dashboard banner with clear wording."
 		const laterWords = "Send alerts by email instead."
-		cp := pageControlPlane(t, Options{
-			Team: &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}},
-		})
+		repo, _, cp := newStudioBuildHarness(t)
+		readDraftForTest(t, cp)
+		draft := studioTwoServiceModule(t)
+		draft["docs/design/index.md"] += "\nNote: unchanged-opts-1\n"
+		writeWorkspaceFiles(t, filepath.Join(repo, draftFolderName), draft)
 		user := asCaller(studioOwner, CallerUser)
 		guide := asCaller(studioOwner, CallerGuide)
 
@@ -1850,6 +1850,7 @@ func TestOwnWordsDecisionTransitionGuards(t *testing.T) {
 		require.True(t, ok)
 
 		op2 := seedGuardOp(t, cp, strings.Repeat("4", 32), "unchanged-opts-2", makeEval())
+		bindSeededRefreshToAssignment(t, cp, guide, card.ChangeID, applying.UpdateID, applying.RequestRevision, op2)
 		revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 			ChangeID: card.ChangeID, RequestRevision: applying.RequestRevision, Prompt: card.Prompt,
 			RevisionNote:     "Updated design prose while keeping finalized option unchanged.",
@@ -1894,6 +1895,7 @@ func TestOwnWordsDecisionTransitionGuards(t *testing.T) {
 		later, ok := taken.Work.AsApplying()
 		require.True(t, ok)
 		op3 := seedGuardOp(t, cp, strings.Repeat("5", 32), "unchanged-opts-3", makeEval())
+		bindSeededRefreshToAssignment(t, cp, guide, revised.ChangeID, later.UpdateID, later.RequestRevision, op3)
 		current, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 			ChangeID: revised.ChangeID, RequestRevision: later.RequestRevision, Prompt: revised.Prompt,
 			RevisionNote:     "Offer a choice after receiving the new custom answer.",
@@ -1926,35 +1928,27 @@ func TestOwnWordsDecisionTransitionGuards(t *testing.T) {
 	})
 }
 
-// applyAssignedDesignFixture uses the Architect's normal draft, refresh, and
-// revision operations to publish the prepared source for one update.
+// applyAssignedDesignFixture evaluates and publishes the prepared source for
+// one update, including any edits the test makes as the Architect.
 func applyAssignedDesignFixture(
-	t *testing.T, cp *ControlPlane, repo string, card *genhighbay.ChangeCard, work *genhighbay.DesignUpdateWorkBranchApplying,
+	t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCard, work *genhighbay.DesignUpdateWorkBranchApplying,
 	edit ...func(map[string]string),
 ) *genhighbay.ProposedRevision {
 	t.Helper()
-	assert.Equal(t, "refresh_story_then_revise_change", work.ApplyWith, "every update this fixture publishes goes through a Story refresh")
+	require.Equal(t, designUpdateAssignedRefresh, work.ApplyWith)
 	guide := asCaller(studioOwner, CallerGuide)
-	readDraftForTest(t, cp)
-	input, err := os.OpenRoot(work.InputDirectory)
-	require.NoError(t, err)
-	files, err := designversion.ReadDraft(work.InputDirectory, input, "design")
-	require.NoError(t, input.Close())
-	for _, change := range edit {
-		change(files)
+	if len(edit) > 0 {
+		input, err := os.OpenRoot(work.InputDirectory)
+		require.NoError(t, err)
+		files, err := designversion.ReadDraft(work.InputDirectory, input, "design")
+		require.NoError(t, input.Close())
+		require.NoError(t, err)
+		for _, change := range edit {
+			change(files)
+		}
+		writeWorkspaceFiles(t, work.InputDirectory, files)
 	}
-	require.NoError(t, err)
-	writeWorkspaceFiles(t, filepath.Join(repo, draftFolderName), files)
-	op, err := cp.RefreshStory(guide)
-	require.NoError(t, err)
-	require.NotNil(t, op.OpID)
-	var last *genhighbay.StoryRefresh
-	require.Eventually(t, func() bool {
-		var err error
-		last, err = cp.GetStoryRefresh(guide)
-		return err == nil && last.State != storyRefreshStateRunning
-	}, time.Minute, 25*time.Millisecond)
-	require.Equal(t, storyRefreshStateSucceeded, last.State, "%+v", last)
+	op := mustRefreshDesignUpdate(t, cp, guide, card.ChangeID, work)
 	revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: card.ChangeID, RequestRevision: work.RequestRevision, Prompt: card.Prompt, RevisionNote: "Update the order notes.",
 		StoryRefreshOpID: op.OpID, DesignUpdateID: &work.UpdateID, Analysis: studioCP1RevisionAnalysis(card.Examples),
