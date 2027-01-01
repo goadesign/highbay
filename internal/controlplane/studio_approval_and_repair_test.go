@@ -35,11 +35,14 @@ import (
 //  1. A mixed failure with one services/triage/ path failure and one
 //     unattributed HTTP 500 failure wakes and reopens EVERY slice (never
 //     leaving the unattributed failing slice sealed).
-//  2. When record.systemEval conclusively maps the unpathed Story scenario to
+//  2. When the build's design conclusively maps the unpathed Story scenario to
 //     intake (and a Pulse subscriber triage when applicable), only participating
 //     slices reopen while unrelated audit remains checked.
 //  3. When a Story flow has an unbound non-actor step, attribution is
 //     inconclusive and repair safely falls back to reopening every slice.
+//  4. The notice, the Builder's work, the reopened slice and the reply all name
+//     the Builder who owns the flow in the build's own design, also after the
+//     user agreed to a newer version that moved the flow.
 func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 	t.Parallel()
 
@@ -324,7 +327,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 	})
 	writeStudioRunOnDisk(t, runsDir, reportDir, mixedUnattributed)
 
-	unread, err := studioVerificationRepairUnread(baseSaved, rec, mixedUnattributed)
+	unread, err := studioVerificationRepairUnread(baseSaved, rec.systemEval, mixedUnattributed)
 	require.NoError(t, err)
 	require.Len(t, unread, 3, "any unattributed failed public scenario must wake every Builder slot")
 
@@ -341,7 +344,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 
 	// Case 2: Mixed public failure where Scenario 1 names services/triage/ and
 	// Scenario 2 (intake_accepts_alert) fails with unpathed HTTP 500 while
-	// record.systemEval conclusively binds intake_accepts_alert ONLY to intake.
+	// the build's design conclusively binds intake_accepts_alert ONLY to intake.
 	// Both intake and triage reopen; clean unrelated audit stays checked.
 	saveState(baseSaved, sysEval)
 	checkedFiles, err := cp.ListServiceCommitFiles(asCaller(ownerPrincipal.ID, CallerUser), &genhighbay.ListServiceCommitFilesPayload{
@@ -362,9 +365,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 	})
 	writeStudioRunOnDisk(t, runsDir, reportDir, mixedConclusive)
 
-	recWithEval := rec
-	recWithEval.systemEval = sysEval
-	unreadNarrow, err := studioVerificationRepairUnread(baseSaved, recWithEval, mixedConclusive)
+	unreadNarrow, err := studioVerificationRepairUnread(baseSaved, sysEval, mixedConclusive)
 	require.NoError(t, err)
 	require.Len(t, unreadNarrow, 2, "conclusively attributed mixed failure wakes only intake and triage")
 	assert.Equal(t, "builder-1", unreadNarrow[0].Handle)
@@ -466,7 +467,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 		require.NoError(t, err)
 		assert.True(t, published.Unread())
 		assert.Equal(t, waiting.Generation, published.Generation)
-		current, err := cp.verificationRepairBuilder(reassigned, &recWithEval, mixedConclusive, "intake_accepts_alert")
+		current, err := verificationRepairBuilder(reassigned, ownerPrincipal.ID, sysEval, mixedConclusive, "intake_accepts_alert")
 		require.NoError(t, err)
 		require.NotNil(t, current)
 		assert.Equal(t, builder.Handle, current.Handle)
@@ -568,7 +569,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 		},
 	})
 	writeStudioRunOnDisk(t, runsDir, reportDir, pulseRun)
-	noticeKind, targetSvcs, targetSlots := studioFailedRepairTargets(baseSaved, recWithEval, pulseRun)
+	noticeKind, targetSvcs, targetSlots := studioFailedRepairTargets(baseSaved, sysEval, pulseRun)
 	assert.Equal(t, NoticeVerificationRepair, noticeKind)
 	assert.Equal(t, []string{"intake", "triage"}, targetSvcs)
 	assert.Len(t, targetSlots, 2)
@@ -587,7 +588,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 		},
 	})
 	writeStudioRunOnDisk(t, runsDir, reportDir, unboundRun)
-	_, unboundSvcs, unboundSlots := studioFailedRepairTargets(baseSaved, recWithEval, unboundRun)
+	_, unboundSvcs, unboundSlots := studioFailedRepairTargets(baseSaved, sysEval, unboundRun)
 	assert.Equal(t, []string{"intake", "triage", "audit"}, unboundSvcs)
 	assert.Len(t, unboundSlots, 3)
 
@@ -605,7 +606,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 		},
 	})
 	writeStudioRunOnDisk(t, runsDir, reportDir, sameFlowTwoChecks)
-	twoCheckUnread, err := studioVerificationRepairUnread(baseSaved, rec, sameFlowTwoChecks)
+	twoCheckUnread, err := studioVerificationRepairUnread(baseSaved, rec.systemEval, sameFlowTwoChecks)
 	require.NoError(t, err)
 	require.Len(t, twoCheckUnread, 3, "an unattributed failed check in the same scenario must keep generic all-slice repair scope")
 	require.NoError(t, reopenBuilderRepairForTest(cp, t.Context(), ownerPrincipal, card.ChangeID, cp.activeWorkspaceDir))
@@ -629,7 +630,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 			}},
 		},
 	})
-	_, callerSvcs, callerSlots := studioFailedRepairTargets(baseSaved, recWithEval, callerPathRun)
+	_, callerSvcs, callerSlots := studioFailedRepairTargets(baseSaved, sysEval, callerPathRun)
 	assert.Equal(t, []string{"intake", "triage"}, callerSvcs, "caller path must not mask downstream Story participant triage")
 	assert.Len(t, callerSlots, 2)
 
@@ -673,15 +674,13 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 			},
 		},
 	}
-	recTransitive := rec
-	recTransitive.systemEval = transitiveEval
 	transRun := makeMixedRun(strings.Repeat("7", 32), startedAt.Add(10*time.Minute), []eval.ScenarioReport{
 		{
 			ID: "intake_accepts_alert", StartedAt: startedAt.Add(10 * time.Minute), Passed: false,
 			Result: &eval.Result{Checks: []eval.Check{{Name: "http", Passed: false, Diagnostic: "expected HTTP 201, received HTTP 500"}}},
 		},
 	})
-	_, transSvcs, transSlots := studioFailedRepairTargets(fourSaved, recTransitive, transRun)
+	_, transSvcs, transSlots := studioFailedRepairTargets(fourSaved, transitiveEval, transRun)
 	assert.Equal(t, []string{"intake", "triage", "audit"}, transSvcs, "transitive C4 client + Pulse chain must be included while isolated billing stays checked")
 	assert.Len(t, transSlots, 3)
 
@@ -694,7 +693,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 			Result: &eval.Result{Checks: []eval.Check{{Name: "caller", Passed: false, Diagnostic: "services/intake/client.go: downstream call returned HTTP 500"}}},
 		},
 	})
-	_, unmappedTransSvcs, unmappedTransSlots := studioFailedRepairTargets(fourSaved, recTransitive, unmappedCallerRun)
+	_, unmappedTransSvcs, unmappedTransSlots := studioFailedRepairTargets(fourSaved, transitiveEval, unmappedCallerRun)
 	assert.Equal(t, []string{"intake", "triage", "audit"}, unmappedTransSvcs, "unmapped caller path expands through C4/Pulse deps while isolated billing stays checked")
 	assert.Len(t, unmappedTransSlots, 3)
 
@@ -732,9 +731,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 			},
 		},
 	}
-	recContainerCall := rec
-	recContainerCall.systemEval = containerCallEval
-	_, ctrCallSvcs, _ := studioFailedRepairTargets(baseSaved, recContainerCall, transRun)
+	_, ctrCallSvcs, _ := studioFailedRepairTargets(baseSaved, containerCallEval, transRun)
 	assert.Equal(t, []string{"intake", "triage"}, ctrCallSvcs, "ContainerKey-addressed step.Calls must include triage while keeping audit checked")
 	badCallRun := makeMixedRun(strings.Repeat("9", 32), startedAt.Add(12*time.Minute), []eval.ScenarioReport{
 		{
@@ -742,7 +739,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 			Result: &eval.Result{Checks: []eval.Check{{Name: "call", Passed: false, Diagnostic: "expected 200, got 500"}}},
 		},
 	})
-	_, badCallSvcs, _ := studioFailedRepairTargets(baseSaved, recContainerCall, badCallRun)
+	_, badCallSvcs, _ := studioFailedRepairTargets(baseSaved, containerCallEval, badCallRun)
 	assert.Equal(t, []string{"intake", "triage", "audit"}, badCallSvcs, "unresolved step.Calls on a bound-Area step must fall back to all slices")
 
 	// Case 8 (H2): OutcomeNotRun / OutcomeHarnessError on a known Story scenario
@@ -762,9 +759,78 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 		Request: transRun.Request,
 		State:   verifyrun.State{Kind: verifyrun.StateCompleted, Report: notRunRep},
 	}
-	_, notRunSvcs, notRunSlots := studioFailedRepairTargets(baseSaved, recWithEval, notRunVerify)
+	_, notRunSvcs, notRunSlots := studioFailedRepairTargets(baseSaved, sysEval, notRunVerify)
 	assert.Equal(t, []string{"intake", "triage", "audit"}, notRunSvcs, "OutcomeNotRun must reopen every slice")
 	assert.Len(t, notRunSlots, 3)
+
+	// Case 9: One failed flow names no file. Only the Builder whose service owns
+	// the flow in the build's own design is woken, gets the work and is named
+	// beside the failed check. The newer agreement gives the flow to audit,
+	// which this build never implemented.
+	newerDesign := *sysEval
+	newerDesign.Bindings.AreaContainers = map[string]string{
+		"intake_area": "audit_ctr", "triage_area": "triage_ctr", "audit_area": "intake_ctr",
+	}
+	for i, tc := range []struct {
+		name  string
+		newer bool
+	}{
+		{name: "the build's version is the newest agreement"},
+		{name: "a newer version was agreed during the build", newer: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			saveState(baseSaved, sysEval)
+			if tc.newer {
+				agreeNewerFixture(t, cp, buildAgreement{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision})
+				saveState(baseSaved, &newerDesign)
+			}
+			accepted := startedAt.Add(time.Duration(20+i) * time.Minute)
+			failed := makeMixedRun(strings.Repeat(string(rune('b'+i)), 32), accepted, []eval.ScenarioReport{{
+				ID: "intake_accepts_alert", StartedAt: accepted, Passed: false,
+				Result: &eval.Result{Checks: []eval.Check{{Name: "http", Passed: false, Diagnostic: "expected HTTP 201, received HTTP 500"}}},
+			}})
+			writeStudioRunOnDisk(t, runsDir, reportDir, failed)
+
+			work, err := cp.assignmentGenerations(t.Context())
+			require.NoError(t, err)
+			repairs := slices.DeleteFunc(work.Unread, func(notice AssignmentGeneration) bool {
+				return notice.NoticeKind != NoticeVerificationRepair
+			})
+			require.Len(t, repairs, 1, "only the flow's own Builder is woken")
+			assert.Equal(t, "builder-1", repairs[0].Handle)
+			for handle, want := range map[string]genhighbay.BuilderWorkKind{
+				"builder-1": genhighbay.BuilderWorkKindRepair,
+				"builder-2": genhighbay.BuilderWorkKindWaiting,
+				"builder-3": genhighbay.BuilderWorkKindWaiting,
+			} {
+				caller := Principal{ID: ownerPrincipal.ID, CallerID: handle, Kind: CallerBuilder}
+				state, err := builderStateForTest(cp, WithPrincipal(t.Context(), caller))
+				require.NoError(t, err)
+				assert.Equal(t, want, state.kind, handle)
+			}
+
+			require.NoError(t, reopenBuilderRepairForTest(cp, t.Context(), ownerPrincipal, card.ChangeID, cp.activeWorkspaceDir))
+			reopened := mustOpenBuildFile(t, cp)
+			states := make(map[string]string, len(reopened.Slices))
+			for _, slice := range reopened.Slices {
+				states[slice.ServiceKey] = slice.State
+			}
+			assert.Equal(t, map[string]string{"intake": "active", "triage": "checked", "audit": "checked"}, states)
+
+			posted, err := cp.SendTeamMessage(asCaller(ownerPrincipal.ID, CallerUser), &genhighbay.SendTeamMessagePayload{
+				To: "builder", Text: "Please check the response status.",
+				Context: genhighbay.NewTeamMessageSubjectVerificationFailure(&genhighbay.VerificationFailureReply{
+					RunID: failed.Request.RunID,
+					Check: &genhighbay.VerificationCheckLocation{ScenarioID: "intake_accepts_alert", CheckIndex: 0},
+					Builder: &genhighbay.VerificationRepairBuilder{
+						Handle: repairs[0].Handle, ServiceKey: "intake", Generation: repairs[0].Generation,
+					},
+				}),
+			})
+			require.NoError(t, err, "the person can write to the Builder who got the repair")
+			assert.Equal(t, "Please check the response status.", posted.Text)
+		})
+	}
 }
 
 // TestReviewStudioApprovalRequiresCurrentRunBinding exercises the real owner

@@ -160,21 +160,42 @@ func (c *ControlPlane) GetBuild(ctx context.Context, p *genhighbay.GetBuildPaylo
 	return result, nil
 }
 
+// buildRevision returns the saved version build was started from, without its
+// design. The user can agree to a newer version while the build is open, so the
+// version in force on record, the build's change, can be another one.
+func buildRevision(build buildFile, record storedChangeCard) (storedRevision, error) {
+	revision, found, err := record.revisionMetadataAt(build.RequestRevision)
+	if err != nil {
+		return storedRevision{}, err
+	}
+	if !found {
+		return storedRevision{}, fmt.Errorf(
+			"the open build of change %q has no saved version %q", build.ChangeID, build.RequestRevision,
+		)
+	}
+	return revision, nil
+}
+
 // buildApproval reports whether the current target has an approval and
-// whether the run still proves it. Reading never changes the saved approval.
-func (c *ControlPlane) buildApproval(record storedChangeCard, saved buildFile) string {
-	approval := record.card.Approval
+// whether the run still proves it. approve_merge saves the approval with the
+// build's own version. Reading never changes the saved approval.
+func (c *ControlPlane) buildApproval(record storedChangeCard, saved buildFile) (string, error) {
+	revision, err := buildRevision(saved, record)
+	if err != nil {
+		return "", err
+	}
+	approval := revision.card.Approval
 	target := saved.newestAcceptedTarget()
 	if approval == nil || target == nil || string(approval.TargetID) != target.ID {
-		return "none"
+		return "none", nil
 	}
 	if c.runsDir != "" {
 		req, state, err := verifyrun.Read(c.runsDir, approval.RunID)
-		if err == nil && approvalEvidenceMatches(record.owner, record.card, req, state) {
-			return "verified"
+		if err == nil && approvalEvidenceMatches(record.owner, revision.card, req, state) {
+			return "verified", nil
 		}
 	}
-	return "evidence_unreadable"
+	return "evidence_unreadable", nil
 }
 
 // GetTestFindings returns, for the owner's page, the text of the findings of
@@ -234,7 +255,10 @@ func (c *ControlPlane) changeBuild(
 	}
 	build.EarlyAgreementReview = record.agreementEarlyReview(saved.RequestRevision)
 	if build.Taking.Kind() != genhighbay.BuildDispositionKindDropped {
-		build.Approval = c.buildApproval(record, saved)
+		build.Approval, err = c.buildApproval(record, saved)
+		if err != nil {
+			return nil, buildVerificationEvidence{}, err
+		}
 	}
 	if record.owner == c.team.Owner {
 		for i, slice := range build.Slices {

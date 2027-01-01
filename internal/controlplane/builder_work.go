@@ -206,9 +206,15 @@ func (c *ControlPlane) builderVerificationWork(
 	c.mu.RLock()
 	failed := c.builderRepairRun(held, runs)
 	c.mu.RUnlock()
-	if failed != nil && studioSlotNeedsRepair(saved, held.record, *failed, slot) {
-		work.kind = genhighbay.BuilderWorkKindRepair
-		return work, nil
+	if failed != nil {
+		needsRepair, err := c.studioSlotNeedsRepair(saved, held.record, *failed, slot)
+		if err != nil {
+			return builderWorkSnapshot{}, err
+		}
+		if needsRepair {
+			work.kind = genhighbay.BuilderWorkKindRepair
+			return work, nil
+		}
 	}
 	return c.builderAfterCheck(work, runs, damaged), nil
 }

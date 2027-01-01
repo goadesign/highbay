@@ -748,12 +748,12 @@ func TestStudioRepairRoutingSuiteErrorPathBoundaryAndStepFailClosed(t *testing.T
 		},
 	}}
 
-	kindErr, svcsErr, slotsErr := studioFailedRepairTargets(saved, rec, makeSuiteRun("judge calibration error", suitecmd.ExitFailed, pubScenario, pubReport))
+	kindErr, svcsErr, slotsErr := studioFailedRepairTargets(saved, rec.systemEval, makeSuiteRun("judge calibration error", suitecmd.ExitFailed, pubScenario, pubReport))
 	assert.Equal(t, NoticeVerificationRepair, kindErr)
 	assert.ElementsMatch(t, []string{"intake", "triage"}, svcsErr, "SuiteError must disable narrowing")
 	assert.Len(t, slotsErr, 2)
 
-	kindExit2, svcsExit2, slotsExit2 := studioFailedRepairTargets(saved, rec, makeSuiteRun("", 2, pubScenario, pubReport))
+	kindExit2, svcsExit2, slotsExit2 := studioFailedRepairTargets(saved, rec.systemEval, makeSuiteRun("", 2, pubScenario, pubReport))
 	assert.Equal(t, NoticeVerificationRepair, kindExit2)
 	assert.ElementsMatch(t, []string{"intake", "triage"}, svcsExit2, "abnormal SuiteExit must disable narrowing")
 	assert.Len(t, slotsExit2, 2)
@@ -763,7 +763,7 @@ func TestStudioRepairRoutingSuiteErrorPathBoundaryAndStepFailClosed(t *testing.T
 		ID: "secret_holdout", StartedAt: startedAt, Passed: false,
 		Result: &eval.Result{Artifacts: art, Checks: []eval.Check{{Name: "hold", Passed: false}}},
 	}}
-	kindHoldErr, svcsHoldErr, _ := studioFailedRepairTargets(saved, rec, makeSuiteRun("teardown crashed", 2, holdScenario, holdReport))
+	kindHoldErr, svcsHoldErr, _ := studioFailedRepairTargets(saved, rec.systemEval, makeSuiteRun("teardown crashed", 2, holdScenario, holdReport))
 	assert.Equal(t, NoticeVerificationRepair, kindHoldErr, "SuiteError with holdout failure uses general repair notice")
 	assert.ElementsMatch(t, []string{"intake", "triage"}, svcsHoldErr)
 
@@ -792,7 +792,7 @@ func TestStudioRepairRoutingSuiteErrorPathBoundaryAndStepFailClosed(t *testing.T
 				Result: &eval.Result{Artifacts: art, Checks: []eval.Check{{Name: "failed", Passed: false}}},
 			}},
 		)
-		_, svcs, slots := studioFailedRepairTargets(saved, rec, run)
+		_, svcs, slots := studioFailedRepairTargets(saved, rec.systemEval, run)
 		assert.ElementsMatch(t, []string{"intake", "triage"}, svcs, "flow %s must fail closed to all slices", sc.Key)
 		assert.Len(t, slots, 2)
 	}
