@@ -6,6 +6,7 @@ import React, { useId, useRef, useState } from "react";
 import { agentActivityRestartLabel, agentActivityTone, agentReportHeading, agentReportHistoryLine } from "../../domain/activity";
 import { displayFilePath } from "../../domain/file-paths";
 import type { WorkspaceAddress } from "../../domain/journey";
+import { unconfirmedLaunchMessage, type UnconfirmedAgentLaunch } from "../../domain/launch-choices";
 import {
   agentActivityIsWorking, formatRelativeTime, formatSenderName, humanizeSlug,
 } from "../../domain/roles";
@@ -62,6 +63,8 @@ export interface BuildWorkerActions {
   message: (role: TeamRoleState) => void;
   terminal: (role: TeamRoleState, trigger: HTMLButtonElement) => void;
   restart: (role: TeamRoleState) => void;
+  unconfirmedLaunch?: (role: TeamRoleState["role"], serviceKey?: string) => UnconfirmedAgentLaunch | undefined;
+  checkLaunch?: () => void;
 }
 
 // BuildFlowLabel keeps the authored title separate from the service or area
@@ -907,12 +910,19 @@ function BuildWorkerControls({ role, activity, actions, wait, availability, serv
   children?: React.ReactNode;
 }) {
   const { state } = activity;
-  const restart = role === undefined ? undefined : agentActivityRestartLabel(
-    role, state, formatSenderName(role.role, role.service_key, serviceTitles),
-  );
+  const launch = role === undefined ? undefined : actions?.unconfirmedLaunch?.(role.role, role.service_key);
+  const name = role === undefined ? undefined : formatSenderName(role.role, role.service_key, serviceTitles);
+  const restart = role === undefined || name === undefined ? undefined
+    : launch?.kind === "restart" && role.availability !== "connected" ? "Restart" : agentActivityRestartLabel(role, state, name);
   const needsTerminal = restart === undefined && agentActivityTone(state) === "you";
   const messageable = role !== undefined && actions !== undefined;
   return <>
+    {launch === undefined || name === undefined ? null : (
+      <Alert variant="warning" role="status">
+        {unconfirmedLaunchMessage(launch, name)}
+        {launch.kind === "start" ? <Button variant="secondary" availability={availability} onClick={actions?.checkLaunch}>Check again</Button> : null}
+      </Alert>
+    )}
     {!messageable && onReviewFiles === undefined ? null : (
       <div className="workspace-actions">
         {role === undefined || actions === undefined ? null : <>

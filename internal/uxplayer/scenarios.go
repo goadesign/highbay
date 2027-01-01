@@ -451,7 +451,9 @@ func replaceArchitect(ctx context.Context, ws *workspace) error {
 	if !ok {
 		return fmt.Errorf("the original Architect terminal was missing before restart")
 	}
-	if _, err := ws.user.RestartTeamRole()(ctx, &genhighbay.RestartTeamRolePayload{Role: "guide"}); err != nil {
+	if _, err := ws.user.RestartTeamRole()(ctx, &genhighbay.RestartTeamRolePayload{
+		Role: "guide", ManagedTerminalID: &previous.Address,
+	}); err != nil {
 		return err
 	}
 	terminal, ok := ws.team.Terminal(ws.guideHandle)

@@ -110,6 +110,7 @@ var RoleStatus = Type("RoleStatus", func() {
 	Attribute("handle", String, "Registered Chorus handle.")
 	Attribute("has_terminal", Boolean, "True when this role has a managed or attached herdr-core terminal that can be opened in the browser workspace.")
 	Attribute("terminal_managed", Boolean, "True when has_terminal is a terminal Highbay started and manages interactively; false when has_terminal is a session the user started outside Highbay (observed passively) or when has_terminal is false.")
+	Attribute("managed_terminal_id", String, "Identity of the role's one observed live terminal when Highbay started it. The page sends it back to authorize replacing only that terminal.", func() { MinLength(1) })
 	Attribute("state", String, "Current role state; unknown means herdr-core and Chorus cannot establish it.", func() {
 		Enum("not_started", "ended", "starting", "needs_you", "working", "waiting", "error", "unknown")
 	})
@@ -714,10 +715,11 @@ func teamMethods() {
 		})
 	})
 	Method("restart_team_role", func() {
-		Description("Atomically stop and remove a role's existing managed herdr-core terminal (when present) and launch a fresh managed herdr-core terminal for that role using the supplied choice, saved choice, or installed default. External non-managed sessions are never replaced.")
+		Description("Replace the managed terminal the owner saw for this role, or launch the role if its terminal is gone. If a different managed terminal is already live, leave it running and return success. A session the owner attached is never replaced.")
 		Payload(func() {
 			Attribute("role", String, "Registered role whose managed herdr-core terminal is being restarted.", func() { Enum("guide", "skeptic", "builder", "test_writer") })
 			Attribute("service_key", String, "Optional service slice key when restarting a specific multi-service builder worker.", func() { MinLength(1) })
+			Attribute("managed_terminal_id", String, "The terminal the owner authorized Highbay to stop. Omit when the page showed no identifiable managed terminal. Omission authorizes a launch only when none is live.", func() { MinLength(1) })
 			Attribute("choice", RoleAgentChoice, "Optional coding-agent CLI selection for the restarted terminal; when omitted, uses the role's saved choice or installed default.")
 			Required("role")
 		})

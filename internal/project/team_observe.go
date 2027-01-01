@@ -424,6 +424,7 @@ func (o *teamObservation) observeRole(
 		state.HasTerminal = true
 		state.TerminalManaged = live[0].Labels[labelManaged] == "true"
 		if state.TerminalManaged {
+			state.ManagedTerminalID = &live[0].Address
 			state.Launched = readManagedLaunch(live[0].Labels)
 			state.FirstTurnWithoutTools = state.Availability == "running" && o.needsManagedToolRecovery(role, live[0])
 		}

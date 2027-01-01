@@ -5,7 +5,7 @@
 // model fields and render through its host.
 import {
   agentStartResolved, matchesStart,
-  type AgentModels, type AgentRestartFailure, type ModelAction, type ModelActionFailure,
+  type AgentModels, type AgentRestartFailure, type ModelAction, type ModelActionFailure, type UnconfirmedAgentLaunch,
 } from "../../domain/launch-choices";
 import {
   isConfigurableAgentRole, terminalRestartCanStart, type ConfigurableAgentRole,
@@ -14,6 +14,7 @@ import type {
   ListTeamAgentOptionsResponseBody, ListTeamInstalledAgentsResponseBody, Operations, RoleAgentModel, TeamRoleState,
 } from "../../types";
 import type { WorkspaceRequest } from "../../workspace-route";
+import { replyUnconfirmed } from "../../transport";
 
 // PendingRestart is a Restart press waiting for the person's answer before
 // anything is saved or ended: the role to restart and the model choice the
@@ -41,6 +42,7 @@ interface ModelActionState {
   restartFailure: AgentRestartFailure | null;
   pendingRestart: PendingRestart | null;
   terminalRevisions: Map<string, number>;
+  unconfirmedLaunches: UnconfirmedAgentLaunch[];
 }
 
 // ModelActionHost is the workspace page's part of the Agents controller host.
@@ -92,6 +94,16 @@ export function createModelActions(state: ModelActionState, host: ModelActionHos
 
   let onReconcileRoles: ((roles: readonly TeamRoleState[]) => void) | null = null;
 
+  // Keep recovery with the same role and service when Models closes.
+  function unconfirmedLaunch(role: TeamRoleState["role"], serviceKey?: string) {
+    return state.unconfirmedLaunches.find((launch) => launch.role === role && launch.serviceKey === serviceKey);
+  }
+
+  function rememberUnconfirmedLaunch(launch: UnconfirmedAgentLaunch) {
+    const previous = unconfirmedLaunch(launch.role, launch.serviceKey);
+    state.unconfirmedLaunches = [...state.unconfirmedLaunches.filter((item) => item !== previous), launch];
+  }
+
   async function applyAgentChange<K extends "start_team_role" | "set_team_agent_choice" | "set_parallel_builder_limit">(
     operation: K,
     payload: Operations[K]["request"],
@@ -106,8 +118,10 @@ export function createModelActions(state: ModelActionState, host: ModelActionHos
     }
     host.render();
     const result = await host.request(operation, payload);
+    const unconfirmedStart = target.kind === "start" && !result.ok && replyUnconfirmed(result);
+    if (unconfirmedStart) rememberUnconfirmedLaunch({ kind: "start", role: target.role, serviceKey: target.serviceKey });
     let reconciledLive = false;
-    if (result.ok || result.status === 409) {
+    if (result.ok || result.status === 409 || unconfirmedStart) {
       onReconcileRoles = target.kind === "start" && !result.ok
         ? (roles) => { reconciledLive = matchesResolvedRole(roles, target.role, target.serviceKey); }
         : null;
@@ -118,7 +132,7 @@ export function createModelActions(state: ModelActionState, host: ModelActionHos
       }
     }
     state.pendingModelAction = null;
-    if (!result.ok && !reconciledLive) state.modelActionFailure = { target, message: result.message };
+    if (!result.ok && !reconciledLive && !unconfirmedStart) state.modelActionFailure = { target, message: result.message };
     host.render();
     return result.ok;
   }
@@ -126,6 +140,11 @@ export function createModelActions(state: ModelActionState, host: ModelActionHos
   // Clear a start refusal once GetWorkspace confirms that exact role and service are live.
   function reconcileStartFailure(roles: readonly TeamRoleState[]) {
     onReconcileRoles?.(roles);
+    state.unconfirmedLaunches = state.unconfirmedLaunches.filter((launch) => {
+      if (launch.kind === "start") return !matchesResolvedRole(roles, launch.role, launch.serviceKey);
+      return !roles.some((role) => role.role === launch.role && role.service_key === launch.serviceKey &&
+        role.managed_terminal_id !== undefined && role.managed_terminal_id !== launch.previousTerminalID);
+    });
     const failure = state.modelActionFailure;
     if (failure !== null && failure.target.kind === "start" &&
       matchesResolvedRole(roles, failure.target.role, failure.target.serviceKey)) {
@@ -229,6 +248,10 @@ export function createModelActions(state: ModelActionState, host: ModelActionHos
     if (!isConfigurableAgentRole(role.role)) return;
     const roleKind = role.role;
     const source = state.modelsOpen ? "models" : "workspace";
+    const priorLaunch = unconfirmedLaunch(roleKind, role.service_key);
+    // Keep the terminal shown by the confirmation even if saving the choice
+    // causes a fresh workspace read before the restart request.
+    const terminalID = priorLaunch?.kind === "restart" ? priorLaunch.previousTerminalID : role.managed_terminal_id;
     if (choice !== undefined && !await saveModelChoice(roleKind, choice, "explicit")) return;
     state.restartRole = true;
     state.restartingHandle = role.handle;
@@ -242,12 +265,18 @@ export function createModelActions(state: ModelActionState, host: ModelActionHos
     // here only after confirmation (running, unknown, or stopped outside
     // the startable set); connected roles never reach this function.
     const operation = terminalRestartCanStart(role) ? "start_team_role" : "restart_team_role";
-    const out = await host.request(operation, { role: roleKind, service_key: role.service_key });
+    const payload = { role: roleKind, service_key: role.service_key };
+    const out = operation === "restart_team_role"
+      ? await host.request(operation, { ...payload, managed_terminal_id: terminalID })
+      : await host.request(operation, payload);
     state.restartRole = false;
     state.restartingHandle = null;
     if (out.ok) {
       state.terminalRevisions.set(role.handle, (state.terminalRevisions.get(role.handle) ?? 0) + 1);
       if (state.modelDraft[roleKind] === choice) delete state.modelDraft[roleKind];
+    } else if (replyUnconfirmed(out)) {
+      rememberUnconfirmedLaunch({ kind: operation === "restart_team_role" ? "restart" : "start",
+        role: roleKind, serviceKey: role.service_key, previousTerminalID: terminalID });
     } else {
       state.restartFailure = { handle: role.handle, role: roleKind, serviceKey: role.service_key, source, message: out.message };
     }
@@ -272,6 +301,8 @@ export function createModelActions(state: ModelActionState, host: ModelActionHos
     cancelRestart,
     setParallelBuilderLimit,
     reconcileStartFailure,
+    unconfirmedLaunch,
+    checkAgentLaunch: host.refresh,
   };
 }
 

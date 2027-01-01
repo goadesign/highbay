@@ -557,7 +557,8 @@ test("while an earlier check waits for its stop to be confirmed, a request whose
   };
   await submit();
   assert.deepEqual([composer().message, page.controller.requestSendStatus().unsettled],
-    ["Highbay is unavailable.", true], "a lost reply keeps its own message and leaves the request unsettled");
+    ["Highbay didn’t get a reply. Your request may already be saved.", true],
+    "a lost reply explains that the request may have been saved");
   assert.equal(calls.at(-1).operation, "start_repository_brief");
   assert.equal(calls.at(-1).payload.commit, adoption.repository.commit);
   assert.equal(calls.at(-1).payload.progress, "save");
@@ -577,6 +578,8 @@ test("while an earlier check waits for its stop to be confirmed, a request whose
   assert.equal(calls.length, sentBeforeCheck + 1, "checking the lost submission sends one request and no second start");
   assert.equal(calls.at(-1).operation, "recover_brief_submission");
   assert.equal(calls.at(-1).payload.submission_key, lostKey, "the check looks up the lost submission by its own key");
+  assert.deepEqual([composer().message, page.controller.requestSendStatus().unsettled],
+    ["Still couldn’t check whether this request was saved.", true], "a failed check keeps the draft recoverable");
   const announced = [];
   Object.assign(host, {
     announceStatus: (text) => announced.push(text),
@@ -926,6 +929,11 @@ test("a Start or Architect notice stays pending until the page has reread what i
       ["Highbay couldn’t confirm the Architect notice."]],
     ["Start after the checkout moved", "s-moved", start,
       serverReply(409, "conflict", "the checkout moved"), true, "the checkout moved", []],
+    ["a lost Start reply rereads the saved request", "s-lost", start,
+      { ok: false, kind: "network", status: 0, message: "No reply" }, true, undefined, []],
+    ["a lost Start reply and unavailable reread", "s-reread-failed", start,
+      { ok: false, kind: "network", status: 0, message: "No reply" }, false,
+      "Highbay couldn’t check whether the saved request started. Check the current request before trying again.", []],
     ["refused Start", "s-refused", start,
       serverReply(422, "unprocessable", "The workspace cannot start this check."), undefined,
       "The workspace cannot start this check.", []],
@@ -12712,6 +12720,7 @@ test("live check contact transitions update Activity once without heartbeat chur
             agents: {
               state: { open, tab, terminal: null, agentMessageDrafts: new Map(), newMessages: false, inboxHasPost: false, activityFocusHandle: null },
               openPanel: noop, close: noop, selectTab: noop, openModels: noop, consumeActivityFocus: noop, storageChanged: noop, mergedMessages: () => [],
+              unconfirmedLaunch: () => undefined,
             },
             onNavigate: noop, channel: null, terminals: null,
           })),
@@ -15455,7 +15464,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     delivery: conv.messageDeliveryStatus([userMsg1], [stoppedArchitect], "#team"),
     serviceTitles: new Map(),
     // An idle controller has no model action in flight, so Start is offered.
-    agents: { state: { ...idleActivity, pendingModelAction: null } },
+    agents: { state: { ...idleActivity, pendingModelAction: null }, unconfirmedLaunch: () => undefined },
     disabled: false,
     disconnected: false,
   };
@@ -15477,14 +15486,14 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
 
   // "New messages" ends the Agents box. With nobody working the box is a
   // quiet "Agents" toggle that never says that nobody is working.
-  const unreadAgents = { state: { ...idleActivity, newMessages: true }, openNewMessages: () => {} };
+  const unreadAgents = { state: { ...idleActivity, newMessages: true }, openNewMessages: () => {}, unconfirmedLaunch: () => undefined };
   const idleProject = {
     stageAgents: [], working: new Set(), observed: [],
     workspace: { designing: [], merged: [], waiting: [], team: { roles: [], recent_messages: [], channel: "#team" } },
     address: { kind: "build" }, changes: [], serviceTitles: new Map(), disabled: false, disconnected: false,
   };
   const empty = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
-    ...idleProject, showAgents: false, agents: { state: idleActivity },
+    ...idleProject, showAgents: false, agents: { state: idleActivity, unconfirmedLaunch: () => undefined },
   }));
   assert.doesNotMatch(empty, /workspace-activity-panel|New messages/,
     "a project with no change, design, agent or message shows no Agents box");
@@ -15502,7 +15511,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.match(inboxRead, /id="highbay-agents-toggle"/, "the Agents box stays to open that post once it is read");
   assert.doesNotMatch(inboxRead, /New messages/);
   const quiet = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
-    ...idleProject, showAgents: true, agents: { state: idleActivity },
+    ...idleProject, showAgents: true, agents: { state: idleActivity, unconfirmedLaunch: () => undefined },
   }));
   assert.match(quiet, /data-tone="idle" data-quiet="true"[\s\S]*id="highbay-agents-toggle"[^>]*>[\s\S]*?<span class="activity-panel-name">Agents<\/span>/,
     "an idle project shows a quiet Agents toggle");
@@ -15546,7 +15555,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       }],
       workspace: firstBuildWorkspace,
       address, changes: [{ change_id: followingRequest, summary: "Extend refund support" }],
-      serviceTitles: new Map(), agents: { state: idleActivity }, disabled: false, disconnected: false,
+      serviceTitles: new Map(), agents: { state: idleActivity, unconfirmedLaunch: () => undefined }, disabled: false, disconnected: false,
     }));
     assert.match(activity, /aria-expanded="false"/, `Activity stays collapsed as the first build runs on ${address.kind}`);
   }
@@ -15570,11 +15579,11 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     };
     const activity = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
     showAgents: true,
-      ...activityProps, agents: { state: idleActivity },
+      ...activityProps, agents: { state: idleActivity, unconfirmedLaunch: () => undefined },
     }));
     const opened = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
     showAgents: true,
-      ...activityProps, agents: { state: { ...idleActivity, open: true, tab: "activity", terminal: null } },
+      ...activityProps, agents: { state: { ...idleActivity, open: true, tab: "activity", terminal: null }, unconfirmedLaunch: () => undefined },
     }));
     const headline = activity.match(/<span class="activity-panel-line">(.+?)<\/button>/)?.[1];
     assert.ok(headline, "Activity renders a disclosure headline");
@@ -15607,7 +15616,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       },
       address: { kind: "project" }, delivery,
       changes: [], serviceTitles: new Map(),
-      agents: { state: { ...idleActivity, open, tab: "activity", terminal: null } },
+      agents: { state: { ...idleActivity, open, tab: "activity", terminal: null }, unconfirmedLaunch: () => undefined },
       disabled: false, disconnected: false,
     }));
   };
@@ -27470,7 +27479,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   const liveOscErrorBuilder = {
     role: "builder", handle: "builder-orders", service_key: "orders",
     state: "error", attention: "none", assignment: "nothing_owed",
-    has_terminal: true, terminal_managed: true, availability: "running",
+    has_terminal: true, terminal_managed: true, availability: "running", managed_terminal_id: "t3",
   };
   const attachedErrorGuide = {
     role: "guide", handle: "guide-1",
@@ -27587,12 +27596,18 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   // and clears restart errors on recovery or matching startModelRole.
   const restartRequests = [];
   let failRestart = true;
+  let lostRestartReply = false;
+  let replacementOnSave;
   let failStart = false;
   let failStartConflict = false;
   let failRestartStart = true;
   const ctrl = agentsCtrlMod.createAgentsController({
     request: async (op, payload) => {
       restartRequests.push({ op, payload });
+      if (op === "set_team_agent_choice" && replacementOnSave !== undefined) {
+        ctrl.reconcileRoles([replacementOnSave], []);
+      }
+      if (op === "restart_team_role" && lostRestartReply) return { ok: false, kind: "network", status: 0, message: "No reply" };
       if (op === "restart_team_role" && failRestart) return { ok: false, kind: "server", message: "herdr-core refused restart" };
       if (op === "start_team_role" && failStart) return { ok: false, kind: "server", message: "Could not read launch options" };
       if (op === "start_team_role" && failStartConflict) return { ok: false, kind: "server", status: 409, message: "this agent is already running" };
@@ -27705,6 +27720,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     draft: {}, roleAttention: new Map(), serviceTitles, discoveryError: null,
     actionFailure: ctrl.state.modelActionFailure, pendingAction: ctrl.state.pendingModelAction,
     restartFailure: ctrl.state.restartFailure, refreshing: false, working: false,
+    unconfirmedLaunch: ctrl.unconfirmedLaunch,
   }));
   const renderModels = (builder) => {
     const html = renderModelSettings([builder, crashedManagedBuilder]);
@@ -27733,18 +27749,18 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     pending: { role },
     label: "Builder · Orders", availability: "available", onConfirm: () => {}, onCancel: () => {},
   }));
-  const unknownDialog = renderRestartDialog({ ...healthyBuilder, availability: "unknown" });
-  assert.match(unknownDialog, /Highbay can’t tell whether Builder · Orders is still running\. If it is, its live terminal session and scrollback will be cleared\. Files and commits stay intact\./,
-    "the question for a restart whose liveness the page cannot tell says so");
+  const unknownDialog = renderRestartDialog({ ...healthyBuilder, availability: "unknown", managed_terminal_id: undefined });
+  assert.match(unknownDialog, /Highbay will start Builder · Orders if its terminal has stopped\. An active session stays open\./,
+    "the question explains that an unidentified terminal stays open");
   assert.match(unknownDialog, />Cancel</, "the primary button for an unknown-liveness restart is Cancel");
   assert.doesNotMatch(unknownDialog, /Keep it running/,
     "an unknown-liveness restart never claims a session is running");
-  const stoppedDialog = renderRestartDialog({ ...healthyBuilder, availability: "stopped" });
-  assert.match(stoppedDialog, /If Builder · Orders has a live terminal session, it and its scrollback will be cleared\. Files and commits stay intact\./,
-    "the stopped restart question speaks conditionally");
+  const stoppedDialog = renderRestartDialog({ ...healthyBuilder, availability: "stopped", managed_terminal_id: undefined });
+  assert.match(stoppedDialog, /Highbay will start Builder · Orders if its terminal has stopped\. An active session stays open\./,
+    "a stopped restart confirmation authorizes a launch only");
   assert.match(stoppedDialog, />Cancel</, "the primary button for a stopped-agent restart is Cancel");
   const runningDialog = renderRestartDialog(healthyBuilder);
-  assert.match(runningDialog, /Files and commits stay intact; the live terminal session and scrollback will be cleared\./,
+  assert.match(runningDialog, /Highbay replaces only the terminal you saw\. Its session and scrollback are cleared if it’s still running\. Files and commits stay intact\./,
     "the running restart question names the live terminal outright");
   assert.match(runningDialog, />Keep it running</, "only a running terminal is kept by name");
   const anotherRunningBuilder = { ...healthyBuilder, handle: "builder-billing", service_key: "billing" };
@@ -27799,7 +27815,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   // fact live) shows without any restart call. A connected role — one the
   // person runs themselves — sends nothing.
   failRestart = false;
-  const unknownBuilder = { ...healthyBuilder, availability: "unknown", terminal_managed: false };
+  const unknownBuilder = { ...healthyBuilder, availability: "unknown", terminal_managed: false, managed_terminal_id: undefined };
   const requestsBeforeUnknown = restartRequests.length;
   await ctrl.restartTerminal(unknownBuilder);
   assert.equal(ctrl.state.pendingRestart?.role.handle, unknownBuilder.handle,
@@ -27854,6 +27870,29 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   assert.match(ctrl.state.restartFailure?.message ?? "", /This agent runs in a session Highbay didn’t start\. Restart it there\./,
     "a connected restart press explains locally whose session it is");
 
+  lostRestartReply = true;
+  await ctrl.restartTerminal(healthyBuilder);
+  ctrl.confirmRestart();
+  await flushRestart();
+  assert.equal(restartRequests.at(-1).payload.managed_terminal_id, "t3", "the confirmed press targets the terminal it showed");
+  assert.equal(ctrl.state.restartFailure?.handle, attachedErrorGuide.handle, "the lost reply leaves another role’s refusal alone");
+  ctrl.closeModels();
+  ctrl.reconcileRoles([healthyBuilder], []);
+  assert.equal(ctrl.unconfirmedLaunch("builder", "orders")?.kind, "restart",
+    "closing Models and rereading the old session cannot confirm the restart");
+  ctrl.openModels({ focus() {} });
+  assert.match(renderModelSettings([healthyBuilder]), /Builder · Orders may already have restarted/);
+  lostRestartReply = false;
+  const replacement = { ...healthyBuilder, managed_terminal_id: "t8" };
+  replacementOnSave = replacement;
+  await ctrl.restartTerminal(healthyBuilder, { client: "codex", program: "/bin/codex", model: "new-choice" });
+  ctrl.confirmRestart();
+  await flushRestart();
+  assert.equal(restartRequests.at(-1).payload.managed_terminal_id, "t3",
+    "a replacement observed during model save does not change the confirmation");
+  assert.equal(ctrl.unconfirmedLaunch("builder", "orders"), undefined,
+    "the new session clears the notice on observation");
+
   // 3b. start_team_role 409 reconciliation across all four owners:
   // - Sibling service running never clears this service's Start refusal.
   // - Exact role+service confirmed live on 409 clears modelActionFailure (no
@@ -27892,10 +27931,11 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   };
   nextStartResult = { ok: false, kind: "server", status: 503, message: "Herdr Core is unreachable" };
   await conflictCtrl.startModelRole("builder", "orders");
-  assert.equal(conflictCtrl.state.modelActionFailure?.message, "Herdr Core is unreachable");
+  assert.equal(conflictCtrl.state.modelActionFailure, null);
+  assert.equal(conflictCtrl.unconfirmedLaunch("builder", "orders")?.kind, "start");
   conflictCtrl.reconcileRoles([runningBillingRole, stoppedOrdersRole], []);
-  assert.equal(conflictCtrl.state.modelActionFailure?.message, "Herdr Core is unreachable",
-    "a sibling service running must never clear Builder · Orders's Start refusal");
+  assert.equal(conflictCtrl.unconfirmedLaunch("builder", "orders")?.kind, "start",
+    "a sibling service running must never settle Builder · Orders's lost Start reply");
 
   // 409 where the exact role+service is already live clears the refusal while
   // keeping an unsaved draft intact (not faking a successful launch).
@@ -28021,9 +28061,9 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     "DeliveryStatusLine keeps the 409 conflict explanation visible on an unknown role");
 
   // Intentional Restart clears any earlier Start refusal for that same role/service.
-  nextStartResult = { ok: false, kind: "server", status: 503, message: "temporary outage" };
+  nextStartResult = { ok: false, kind: "server", status: 422, message: "Agent option is no longer available." };
   await conflictCtrl.startModelRole("builder", "billing");
-  assert.equal(conflictCtrl.state.modelActionFailure?.message, "temporary outage");
+  assert.equal(conflictCtrl.state.modelActionFailure?.message, "Agent option is no longer available.");
   await conflictCtrl.restartTerminal(crashedManagedBuilder);
   assert.equal(conflictCtrl.state.modelActionFailure, null,
     "restarting the same role and service clears its prior Start refusal");
@@ -28485,7 +28525,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     stageAgents: [], working: rolesMod.workingAgentHandles(live), observed: live,
     workspace: { designing: [], merged: [], waiting: [], team: { roles: [progressRole], recent_messages: [], channel: "#team" } },
     address: { kind: "project" }, changes: [], serviceTitles: new Map(),
-    agents: { state: { agentMessageDrafts: new Map(), modelsOpen: false, modelActionFailure: null } },
+    agents: { state: { agentMessageDrafts: new Map(), modelsOpen: false, modelActionFailure: null }, unconfirmedLaunch: () => undefined },
     disabled: false, disconnected: false, showAgents: true, agentsAttention: false, agentsWorking: true,
     ...props,
   }));
@@ -29085,7 +29125,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
         agentActivityFixture(handle, handle === needingInput ? "permission" : "working")) }],
       workspace: { waiting: [], team: { channel: "#proj", roles, recent_messages: [] } },
       address: { kind: "project" }, changes: [], serviceTitles: new Map(),
-      agents: { state: openActivity },
+      agents: { state: openActivity, unconfirmedLaunch: () => undefined },
       disabled: false, disconnected: false,
     }));
     React.act(() => renderRoster(roster.slice(0, 15)));
@@ -41877,8 +41917,7 @@ test("first-use and saved requests offer Start designing, Plan change and a plan
     }
 
     // A lost reply keeps the words and offers Check saved request, here and
-    // after a reopen, without sending again. Focus moves from the pressed
-    // choice to the request field, never to another action.
+    // after a reopen, without sending again. Focus follows the recovery action.
     for (const [adoption, label] of [[sendRequest, "Plan change"], [importReview, "Keep and start design"]]) {
       const { pressed, release } = await pressHeld(adoption, label);
       const sends = calls.length;
@@ -41889,7 +41928,8 @@ test("first-use and saved requests offer Start designing, Plan change and a plan
       assert.equal(pressed.isConnected, false, `${label}: a lost reply replaces the pressed choice`);
       assert.ok(buttonNamed("Check saved request") !== undefined, `${label}: a lost reply offers Check saved request`);
       assert.equal(field.value, "Add instant refund caps.", `${label}: a lost reply keeps the words`);
-      assert.equal(doc.activeElement === field, true, `${label}: focus moves from the replaced choice to the request field`);
+      assert.equal(doc.activeElement === buttonNamed("Check saved request"), true,
+        `${label}: focus moves to the only action that is safe after the lost reply`);
       assert.equal(calls.length, sends, `${label}: a lost reply sends nothing again`);
       await React.act(async () => root.render(controllerWith({ getAdoption: () => currentAdoption })
         .renderComposer(ws(adoption), false)));

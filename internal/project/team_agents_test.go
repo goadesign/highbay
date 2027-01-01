@@ -90,7 +90,9 @@ func TestManagedPermissionDefaults(t *testing.T) {
 			if test.supportAppears || test.want {
 				reopen()
 				option.YoloSupported = true
-				require.NoError(t, server.RestartRole(ctx, "guide", nil))
+				require.NoError(t, server.RestartRole(ctx, &genhighbay.RestartTeamRolePayload{
+					Role: "guide", ManagedTerminalID: new("t1"),
+				}))
 				require.Len(t, fakes.core.runs, 2)
 			}
 		})
@@ -237,7 +239,9 @@ func TestPermissionEditWaitsForManagedStart(t *testing.T) {
 			require.NoError(t, <-start)
 			require.NoError(t, <-edit)
 
-			require.NoError(t, server.RestartRole(ctx, "guide", nil))
+			require.NoError(t, server.RestartRole(ctx, &genhighbay.RestartTeamRolePayload{
+				Role: "guide", ManagedTerminalID: new("t1"),
+			}))
 			require.Len(t, fakes.core.runs, 2)
 			assert.Equal(t, "true", fakes.core.runs[0].Labels[labelLaunchSkipPermissions])
 			assert.Equal(t, "false", fakes.core.runs[1].Labels[labelLaunchSkipPermissions])
@@ -940,7 +944,9 @@ func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
 	assert.Equal(t, "t1", reopened.Record.Agents[handle].Terminal)
 
 	// Restarting the managed guide updates the persisted terminal to the new address.
-	require.NoError(t, server.RestartRole(userContext(server.state), "guide", nil))
+	require.NoError(t, server.RestartRole(userContext(server.state), &genhighbay.RestartTeamRolePayload{
+		Role: "guide", ManagedTerminalID: new("t1"),
+	}))
 	assert.Equal(t, agentRecord{Role: "guide", Folder: record.Directory, Terminal: "t2"}, server.state.Record.Agents[handle])
 
 	reopened, err = Discover(filepath.Dir(server.state.Dir), record.Directory)
@@ -1017,12 +1023,16 @@ func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
 
 	// A failed RestartRole clears the retired managed guide terminal so stale
 	// addresses cannot survive after removeManagedWorkerTerminals removes it.
-	require.NoError(t, server.RestartRole(userContext(server.state), "guide", nil))
+	require.NoError(t, server.RestartRole(userContext(server.state), &genhighbay.RestartTeamRolePayload{
+		Role: "guide",
+	}))
 	assert.Equal(t, "t3", server.state.Record.Agents[handle].Terminal)
 	fakes.core.mu.Lock()
 	fakes.core.runErr = errors.New("launch refused")
 	fakes.core.mu.Unlock()
-	require.Error(t, server.RestartRole(userContext(server.state), "guide", nil))
+	require.Error(t, server.RestartRole(userContext(server.state), &genhighbay.RestartTeamRolePayload{
+		Role: "guide", ManagedTerminalID: new("t3"),
+	}))
 	assert.Empty(t, server.state.Record.Agents[handle].Terminal)
 	reopened, err = Discover(filepath.Dir(server.state.Dir), record.Directory)
 	require.NoError(t, err)
@@ -1033,12 +1043,16 @@ func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
 
 	// Terminal stream reconciliation clears the persisted guide terminal on
 	// Finished, LabelsChanged (removing managed label), and Snapshot (absent).
-	require.NoError(t, server.RestartRole(userContext(server.state), "guide", nil))
+	require.NoError(t, server.RestartRole(userContext(server.state), &genhighbay.RestartTeamRolePayload{
+		Role: "guide", ManagedTerminalID: new("t3"),
+	}))
 	assert.Equal(t, "t4", server.state.Record.Agents[handle].Terminal)
 	server.reconcileManagedTerminalEvent(t.Context(), hc.Event{Terminal: "t4", Change: hc.Finished{}}, record.ID)
 	assert.Empty(t, server.state.Record.Agents[handle].Terminal)
 
-	require.NoError(t, server.RestartRole(userContext(server.state), "guide", nil))
+	require.NoError(t, server.RestartRole(userContext(server.state), &genhighbay.RestartTeamRolePayload{
+		Role: "guide", ManagedTerminalID: new("t4"),
+	}))
 	assert.Equal(t, "t5", server.state.Record.Agents[handle].Terminal)
 	server.reconcileManagedTerminalEvent(t.Context(), hc.Event{
 		Terminal: "t5",
@@ -1046,7 +1060,9 @@ func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
 	}, record.ID)
 	assert.Empty(t, server.state.Record.Agents[handle].Terminal)
 
-	require.NoError(t, server.RestartRole(userContext(server.state), "guide", nil))
+	require.NoError(t, server.RestartRole(userContext(server.state), &genhighbay.RestartTeamRolePayload{
+		Role: "guide", ManagedTerminalID: new("t5"),
+	}))
 	assert.Equal(t, "t6", server.state.Record.Agents[handle].Terminal)
 	snapshot := hc.Snapshot{}
 	server.team.observed.applyTerminals(snapshot, record.ID)
@@ -1067,9 +1083,7 @@ func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
 	// paths never clobber fields saved by the server after Discover.
 	stale, err := Discover(filepath.Dir(server.state.Dir), record.Directory)
 	require.NoError(t, err)
-	require.NoError(t, server.RestartRole(userContext(server.state), "guide", &genhighbay.RoleAgentChoice{
-		Client: "codex", Program: "/bin/codex",
-	}))
+	require.NoError(t, server.RestartRole(userContext(server.state), &genhighbay.RestartTeamRolePayload{Role: "guide", ManagedTerminalID: new("t6"), Choice: &genhighbay.RoleAgentChoice{Client: "codex", Program: "/bin/codex"}}))
 	assert.Equal(t, "t7", server.state.Record.Agents[handle].Terminal)
 	ended, found := fakes.core.record("t7")
 	require.True(t, found)
@@ -1081,7 +1095,9 @@ func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
 		"recording the end must preserve fields saved after Discover")
 
 	// The subscriber can miss a relabeling while the terminal keeps running.
-	require.NoError(t, server.RestartRole(userContext(server.state), "guide", nil))
+	require.NoError(t, server.RestartRole(userContext(server.state), &genhighbay.RestartTeamRolePayload{
+		Role: "guide", ManagedTerminalID: new("t7"),
+	}))
 	require.Equal(t, "t8", managedGuideAddress(server))
 	relabeled, err := fakes.core.Label(t.Context(), "t8", map[string]string{labelManaged: ""})
 	require.NoError(t, err)
@@ -1232,7 +1248,9 @@ func TestEnsureSkepticChecksTerminalLessReviewer(t *testing.T) {
 		assert.Contains(t, ensureErr.Error(), "Reconnect the existing Skeptic")
 		assert.Contains(t, ensureErr.Error(), "unused shell")
 		require.Equal(t, "conflict", errorName(server.StartRole(userContext(server.state), &genhighbay.StartTeamRolePayload{Role: "skeptic"})))
-		require.Equal(t, "conflict", errorName(server.RestartRole(userContext(server.state), "skeptic", nil)))
+		require.Equal(t, "conflict", errorName(server.RestartRole(userContext(server.state), &genhighbay.RestartTeamRolePayload{
+			Role: "skeptic",
+		})))
 		require.Empty(t, fakes.core.runs)
 	}
 	question, err := server.AskPersonQuestion(t.Context(), "skeptic", skeptic.Handle, "Which interval?", "", projectSubject())
@@ -1530,7 +1548,9 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 
 		fakes.core.runErr = hc.ErrClosed
 		user := userContext(server.state)
-		assert.Equal(t, "team_unavailable", errorName(server.RestartRole(user, "skeptic", nil)))
+		assert.Equal(t, "team_unavailable", errorName(server.RestartRole(user, &genhighbay.RestartTeamRolePayload{
+			Role: "skeptic", ManagedTerminalID: new("t1"),
+		})))
 		fakes.core.runErr = nil
 		observeCore(t, server, fakes)
 
@@ -1757,7 +1777,9 @@ func TestInstalledLaunchArgsFlowIntoManagedTerminals(t *testing.T) {
 	// A failed installed-agent probe during RestartRole must refuse before
 	// killing the running managed terminal.
 	probeErr = errors.New("codex help failed")
-	err = server.RestartRole(userContext(server.state), "guide", nil)
+	err = server.RestartRole(userContext(server.state), &genhighbay.RestartTeamRolePayload{
+		Role: "guide", ManagedTerminalID: new("t1"),
+	})
 	require.Error(t, err)
 	assert.Equal(t, "team_unavailable", errorName(err))
 	terminals, listErr := fakes.core.List(t.Context(), hc.ListRequest{All: true, Labels: map[string]string{labelRole: "guide"}})

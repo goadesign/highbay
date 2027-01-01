@@ -1431,6 +1431,11 @@ export interface ResolvedWorkingCopyIndex {
   unstaged: FilePatch;
 }
 
+export interface RestartTeamRoleRequestBody {
+  choice?: RoleAgentChoice;
+  managed_terminal_id?: string;
+}
+
 export interface RestoreDesignRevisionRequestBody {
   base_revision: string;
   idempotency_key: string;
@@ -2363,6 +2368,7 @@ export interface TeamRoleState {
   handle: string;
   has_terminal: boolean;
   launched?: ManagedAgentLaunch;
+  managed_terminal_id?: string;
   milestones?: ProgressMilestone[];
   observed_activity?: string;
   progress?: TeamRoleProgress;
@@ -3377,7 +3383,7 @@ export interface DismissPersonQuestionRequest {
   "question_id": string;
 }
 
-export type RestartTeamRoleRequest = StartTeamRoleRequestBody & { "service_key"?: string; "role": "guide" | "skeptic" | "builder" | "test_writer" };
+export type RestartTeamRoleRequest = RestartTeamRoleRequestBody & { "service_key"?: string; "role": "guide" | "skeptic" | "builder" | "test_writer" };
 
 export type StartTeamRoleRequest = StartTeamRoleRequestBody & { "service_key"?: string; "role": "guide" | "skeptic" | "builder" | "test_writer" };
 
@@ -13946,6 +13952,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "RestartTeamRoleRequestBody": {
+    "type": "object",
+    "properties": {
+      "choice": {
+        "$ref": "#/$defs/RoleAgentChoice"
+      },
+      "managed_terminal_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "RestoreDesignRevisionRequestBody": {
     "type": "object",
     "required": [
@@ -18867,6 +18885,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "launched": {
         "$ref": "#/$defs/ManagedAgentLaunch"
+      },
+      "managed_terminal_id": {
+        "type": "string"
       },
       "milestones": {
         "type": "array",

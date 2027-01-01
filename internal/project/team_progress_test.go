@@ -738,7 +738,7 @@ func TestAttachedArchitectStartsWithoutEarlierChecklist(t *testing.T) {
 			fakes.core.mu.Unlock()
 			guidePresentInChorus(reopened, reopened.now())
 		}()
-		return reopened.RestartRole(userContext(reopened.state), "guide", nil)
+		return reopened.RestartRole(userContext(reopened.state), &genhighbay.RestartTeamRolePayload{Role: "guide"})
 	}
 	refusal := &hc.KindError{Code: -32000, Kind: "name_taken", Message: "a live terminal is already named \"guide\""}
 	assert.Equal(t, "team_unavailable", errorName(restart(refusal)))

@@ -8,7 +8,7 @@ import {
   teamMessageRefKey, teamMessageRefMatches, teamMessageToRef,
   type ChannelRecipientTarget, type MessageDeliveryTracker, type QuestionDismissal,
 } from "./domain/conversation";
-import type { AgentModels, AgentRestartFailure, ModelAction, ModelActionFailure } from "./domain/launch-choices";
+import type { AgentModels, AgentRestartFailure, ModelAction, ModelActionFailure, UnconfirmedAgentLaunch } from "./domain/launch-choices";
 import type { WorkspaceAddress } from "./domain/journey";
 import { hasProposalQuestions } from "./domain/proposal-feedback";
 import { createChannelDraft } from "./features/agents/channel-draft";
@@ -146,6 +146,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     restartRole: false,
     restartingHandle: null as string | null,
     terminalRevisions: new Map<string, number>(),
+    unconfirmedLaunches: [] as UnconfirmedAgentLaunch[],
   };
 
   function cancelQuickMessageRestore() {
@@ -249,6 +250,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     knownMessageKeys.clear();
     state.restartFailure = null;
     state.modelActionFailure = null;
+    state.unconfirmedLaunches = [];
   }
 
   function rememberChannelReading(position: ChannelReadingPosition) {

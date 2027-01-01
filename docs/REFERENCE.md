@@ -7552,12 +7552,16 @@ A role with no saved choice uses `project_default`. In **Models**, turning off
 **Skip permission prompts** saves `checks_on` and turning it on saves
 `unattended` for the shown executable.
 
-`POST /team/roles/{role}/restart` (`restart_team_role`) stops and removes the
-existing Highbay-managed terminal for `role` (`guide`, `skeptic`, `builder`,
-or `test_writer`, with `service_key` to choose one of several Builders), if
-any, and starts a fresh managed terminal using the optional
-`choice` payload, the role's saved choice, or an installed default. External
-user-attached sessions are never replaced. It returns `204` on success, `409`
+`POST /team/roles/{role}/restart` (`restart_team_role`) restarts a role (`guide`,
+`skeptic`, `builder`, or `test_writer`, with `service_key` to select a Builder).
+Send the `managed_terminal_id` from the role shown on the page to authorize
+replacing that terminal. If there is no live terminal, Highbay starts one
+using `choice`, the saved choice, or an installed default. If a different
+managed terminal is already running, Highbay leaves it running and returns
+`204`. This lets a caller retry the same request after losing the reply.
+Omit `managed_terminal_id` when the role has no identifiable managed terminal.
+Highbay then starts the role only when it has stopped. It returns `204` on
+success, `409`
 (`role_not_running`) when the role runs in a session Highbay did not start or
 is a worker no build has registered, `422` (`unprocessable`) when the selected
 coding-agent client is not installed or does not support the requested options,

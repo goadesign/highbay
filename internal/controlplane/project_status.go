@@ -99,19 +99,20 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 	}
 	for _, role := range team.Roles {
 		status.Roles = append(status.Roles, &genproject.RoleStatus{
-			Role:            role.Role,
-			Handle:          role.Handle,
-			ServiceKey:      role.ServiceKey,
-			HasTerminal:     role.HasTerminal,
-			TerminalManaged: role.TerminalManaged,
-			State:           role.State,
-			Attention:       role.Attention,
-			Assignment:      role.Assignment,
-			Choice:          projectSavedChoice(role.Choice),
-			AttachedClient:  role.AttachedClient,
-			Launched:        (*genproject.ManagedAgentLaunch)(role.Launched),
-			ActiveChangeID:  role.ActiveChangeID,
-			Activity:        role.Activity,
+			Role:              role.Role,
+			Handle:            role.Handle,
+			ServiceKey:        role.ServiceKey,
+			HasTerminal:       role.HasTerminal,
+			TerminalManaged:   role.TerminalManaged,
+			ManagedTerminalID: role.ManagedTerminalID,
+			State:             role.State,
+			Attention:         role.Attention,
+			Assignment:        role.Assignment,
+			Choice:            projectSavedChoice(role.Choice),
+			AttachedClient:    role.AttachedClient,
+			Launched:          (*genproject.ManagedAgentLaunch)(role.Launched),
+			ActiveChangeID:    role.ActiveChangeID,
+			Activity:          role.Activity,
 		})
 		if status.Attention == "" {
 			status.Attention = projectStatusRoleAttention(role, selected.work)

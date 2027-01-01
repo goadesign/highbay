@@ -414,6 +414,8 @@ export function WorkspaceBuildStage({
         },
         terminal: agents.toggleTerminal,
         restart: (role) => void agents.restartTerminal(role),
+        unconfirmedLaunch: agents.state.modelsOpen ? undefined : agents.unconfirmedLaunch,
+        checkLaunch: () => void agents.checkAgentLaunch(),
       }}
       serviceTitles={serviceTitles}
       flowLabels={flowLabels}

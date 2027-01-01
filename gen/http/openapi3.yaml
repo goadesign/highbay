@@ -22336,6 +22336,7 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      managed_terminal_id: "4"
                                       milestones:
                                         - detail: sh
                                           kind: slice_check_passed
@@ -22410,6 +22411,7 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      managed_terminal_id: "4"
                                       milestones:
                                         - detail: sh
                                           kind: slice_check_passed
@@ -22484,6 +22486,7 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      managed_terminal_id: "4"
                                       milestones:
                                         - detail: sh
                                           kind: slice_check_passed
@@ -22558,6 +22561,7 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      managed_terminal_id: "4"
                                       milestones:
                                         - detail: sh
                                           kind: slice_check_passed
@@ -27245,6 +27249,7 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      managed_terminal_id: m35
                                       milestones:
                                         - detail: sh
                                           kind: slice_check_passed
@@ -27318,6 +27323,7 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      managed_terminal_id: m35
                                       milestones:
                                         - detail: sh
                                           kind: slice_check_passed
@@ -27391,6 +27397,7 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      managed_terminal_id: m35
                                       milestones:
                                         - detail: sh
                                           kind: slice_check_passed
@@ -27464,6 +27471,7 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      managed_terminal_id: m35
                                       milestones:
                                         - detail: sh
                                           kind: slice_check_passed
@@ -28723,7 +28731,7 @@ paths:
             tags:
                 - highbay
             summary: restart_team_role highbay
-            description: Atomically stop and remove a role's existing managed herdr-core terminal (when present) and launch a fresh managed herdr-core terminal for that role using the supplied choice, saved choice, or installed default. External non-managed sessions are never replaced.
+            description: Replace the managed terminal the owner saw for this role, or launch the role if its terminal is gone. If a different managed terminal is already live, leave it running and return success. A session the owner attached is never replaced.
             operationId: highbay#restart_team_role
             parameters:
                 - name: service_key
@@ -28756,7 +28764,7 @@ paths:
                 content:
                     application/json:
                         schema:
-                            $ref: '#/components/schemas/StartTeamRoleRequestBody'
+                            $ref: '#/components/schemas/RestartTeamRoleRequestBody'
                         example:
                             choice:
                                 client: antigravity
@@ -28764,6 +28772,7 @@ paths:
                                 program: f
                                 thinking: Sapiente vero ut impedit.
                                 yolo: true
+                            managed_terminal_id: 4x
             responses:
                 "204":
                     description: No Content response.
@@ -36303,6 +36312,7 @@ paths:
                                             model: "9"
                                             skip_permissions: true
                                             thinking: 7yt
+                                          managed_terminal_id: m35
                                           milestones:
                                             - detail: sh
                                               kind: slice_check_passed
@@ -36376,6 +36386,7 @@ paths:
                                             model: "9"
                                             skip_permissions: true
                                             thinking: 7yt
+                                          managed_terminal_id: m35
                                           milestones:
                                             - detail: sh
                                               kind: slice_check_passed
@@ -56409,6 +56420,7 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          managed_terminal_id: "4"
                           milestones:
                             - detail: sh
                               kind: slice_check_passed
@@ -56483,6 +56495,7 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          managed_terminal_id: "4"
                           milestones:
                             - detail: sh
                               kind: slice_check_passed
@@ -56557,6 +56570,7 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          managed_terminal_id: "4"
                           milestones:
                             - detail: sh
                               kind: slice_check_passed
@@ -56631,6 +56645,7 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          managed_terminal_id: "4"
                           milestones:
                             - detail: sh
                               kind: slice_check_passed
@@ -56728,6 +56743,7 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      managed_terminal_id: "4"
                       milestones:
                         - detail: sh
                           kind: slice_check_passed
@@ -56802,6 +56818,7 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      managed_terminal_id: "4"
                       milestones:
                         - detail: sh
                           kind: slice_check_passed
@@ -56876,6 +56893,7 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      managed_terminal_id: "4"
                       milestones:
                         - detail: sh
                           kind: slice_check_passed
@@ -56950,6 +56968,7 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      managed_terminal_id: "4"
                       milestones:
                         - detail: sh
                           kind: slice_check_passed
@@ -61629,6 +61648,25 @@ components:
             required:
                 - saved_commit
                 - commit
+        RestartTeamRoleRequestBody:
+            type: object
+            properties:
+                choice:
+                    $ref: '#/components/schemas/RoleAgentChoice'
+                managed_terminal_id:
+                    type: string
+                    description: The terminal the owner authorized Highbay to stop. Omit when the page showed no identifiable managed terminal. Omission authorizes a launch only when none is live.
+                    example: 4x
+                    minLength: 1
+            description: Request body for restart_team_role.
+            example:
+                choice:
+                    client: antigravity
+                    model: Et voluptates occaecati consequatur eos.
+                    program: f
+                    thinking: Sapiente vero ut impedit.
+                    yolo: true
+                managed_terminal_id: 4x
         RestoreDesignRevisionRequestBody:
             type: object
             properties:
@@ -62358,6 +62396,11 @@ components:
                     example: false
                 launched:
                     $ref: '#/components/schemas/ManagedAgentLaunch'
+                managed_terminal_id:
+                    type: string
+                    description: Identity of the role's one observed live terminal when Highbay started it. The page sends it back to authorize replacing only that terminal.
+                    example: "4"
+                    minLength: 1
                 milestones:
                     type: array
                     items:
@@ -62447,6 +62490,7 @@ components:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
+                managed_terminal_id: "4"
                 milestones:
                     - detail: sh
                       kind: slice_check_passed
@@ -80876,6 +80920,11 @@ components:
                     example: false
                 launched:
                     $ref: '#/components/schemas/ManagedAgentLaunch'
+                managed_terminal_id:
+                    type: string
+                    description: Identity of the role's one observed live terminal when Highbay started it. The page sends it back to authorize replacing only that terminal.
+                    example: m35
+                    minLength: 1
                 milestones:
                     type: array
                     items:
@@ -80972,6 +81021,7 @@ components:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
+                managed_terminal_id: m35
                 milestones:
                     - detail: sh
                       kind: slice_check_passed
@@ -81183,6 +81233,7 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          managed_terminal_id: m35
                           milestones:
                             - detail: sh
                               kind: slice_check_passed
@@ -81256,6 +81307,7 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          managed_terminal_id: m35
                           milestones:
                             - detail: sh
                               kind: slice_check_passed
@@ -81329,6 +81381,7 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          managed_terminal_id: m35
                           milestones:
                             - detail: sh
                               kind: slice_check_passed
@@ -81402,6 +81455,7 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          managed_terminal_id: m35
                           milestones:
                             - detail: sh
                               kind: slice_check_passed
@@ -81590,6 +81644,7 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      managed_terminal_id: m35
                       milestones:
                         - detail: sh
                           kind: slice_check_passed
@@ -81663,6 +81718,7 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      managed_terminal_id: m35
                       milestones:
                         - detail: sh
                           kind: slice_check_passed
@@ -81736,6 +81792,7 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      managed_terminal_id: m35
                       milestones:
                         - detail: sh
                           kind: slice_check_passed
@@ -81809,6 +81866,7 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      managed_terminal_id: m35
                       milestones:
                         - detail: sh
                           kind: slice_check_passed
@@ -93604,6 +93662,7 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          managed_terminal_id: m35
                           milestones:
                             - detail: sh
                               kind: slice_check_passed
@@ -93677,6 +93736,7 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          managed_terminal_id: m35
                           milestones:
                             - detail: sh
                               kind: slice_check_passed

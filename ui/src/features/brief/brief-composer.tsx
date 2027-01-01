@@ -1,6 +1,6 @@
 // The same form saves the first request and later changes.
-import React, { useId, useRef, useState } from "react";
-import { Button, FileInput, Icon, Textarea, useFocusOnRemoval } from "../../ui";
+import React, { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
+import { Alert, Button, FileInput, Icon, Textarea, useFocusOnRemoval } from "../../ui";
 import { attachmentError, formatBytes } from "../../domain/attachments";
 import type { BriefProgress } from "../../domain/adoption";
 import type { BriefDraft } from "./brief-model";
@@ -75,13 +75,30 @@ export function BriefComposer({
   const noticeID = startNotice === undefined ? undefined : field + "-start";
   const planNoteID = secondaryPlan?.note === undefined ? undefined : field + "-plan-note";
   const cueID = field + "-shortcut-cue";
+  const messageID = message === null ? undefined : field + "-submission-status";
   const input = useRef<HTMLInputElement>(null);
-  // When a lost reply turns the pressed choice or review into Check saved
-  // request, or a check that finds nothing brings the choices back, focus
-  // moves from the replaced action to the request field, never onto another
-  // action, unless the person has moved on.
+  // A lost reply and a completed check replace the pressed button. Focus
+  // follows the new primary action if available, otherwise the request field.
+  // Other changes to the offered choices still send focus to the field.
   const fieldRef = useRef<HTMLTextAreaElement>(null);
-  const recoverFocus = useFocusOnRemoval(fieldRef);
+  const primaryRef = useRef<HTMLButtonElement>(null);
+  const focusAfterRemoval = useRef<HTMLElement>(null);
+  const previouslyUncertain = useRef(false);
+  const recoverFocus = useFocusOnRemoval(focusAfterRemoval);
+  const primaryActionRef = useCallback((button: HTMLButtonElement | null) => {
+    primaryRef.current = button;
+    const recover = recoverFocus(button);
+    return () => {
+      recover?.();
+      if (primaryRef.current === button) primaryRef.current = null;
+    };
+  }, [recoverFocus]);
+  useLayoutEffect(() => {
+    const primary = primaryRef.current;
+    focusAfterRemoval.current = (uncertainSend || previouslyUncertain.current) && primary?.disabled === false
+      ? primary : fieldRef.current;
+    previouslyUncertain.current = uncertainSend;
+  });
   const [fileError, setFileError] = useState<string | null>(null);
   const [shortcutCue, setShortcutCue] = useState<{ scope: string; words: string } | null>(null);
   const disallowEditing = saving || uncertainSend;
@@ -183,7 +200,9 @@ export function BriefComposer({
       {strategySelector}
       {serviceSelector}
       {fileError !== null ? <p className="workspace-error" role="alert">{fileError}</p> : null}
-      {message !== null ? <p className="workspace-error" role="alert">{message}</p> : null}
+      {message === null ? null : uncertainSend
+        ? <Alert variant="warning" id={messageID} role="status">{message}</Alert>
+        : <p className="brief-submit-note" id={messageID} role="status">{message}</p>}
       <div className="brief-submit">
         <FileInput ref={input} hidden multiple onChange={(event) => {
           addFiles(Array.from(event.currentTarget.files ?? []));
@@ -195,14 +214,14 @@ export function BriefComposer({
         {reviewActions === undefined ? (
           <div className="brief-submit-actions">
             {uncertainSend ? (
-              <Button key="check" ref={recoverFocus} type="submit" variant={submitVariant}
+              <Button key="check" ref={primaryActionRef} type="submit" variant="primary"
                 disabled={!canInteract || (saving && !primaryBusy)} busy={primaryBusy} busyLabel={submittingLabel}
-                aria-describedby={noticeID}>
+                aria-describedby={messageID}>
                 Check saved request
               </Button>
             ) : hasSecondary ? (
               <>
-                <Button key={primaryProgress} ref={recoverFocus} type="button" variant={submitVariant}
+                <Button key={primaryProgress} ref={primaryActionRef} type="button" variant={submitVariant}
                   disabled={!canInteract || (saving && !primaryBusy)} busy={primaryBusy} busyLabel={submittingLabel}
                   aria-describedby={noticeID}
                   onClick={() => { setShortcutCue(null); onSubmit(); }}>
@@ -216,7 +235,7 @@ export function BriefComposer({
                 </Button>
               </>
             ) : (
-              <Button key={primaryProgress} ref={recoverFocus} type="submit" variant={submitVariant}
+              <Button key={primaryProgress} ref={primaryActionRef} type="submit" variant={submitVariant}
                 disabled={!canInteract || (saving && !primaryBusy)} busy={primaryBusy} busyLabel={submittingLabel}
                 aria-describedby={noticeID}>
                 {submitLabel}

@@ -108,11 +108,14 @@ func TestStudioMultiBuilderTerminalIsolationAndShrink(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotEmpty(t, ticket.Ticket)
 
-	// RestartBuilderSlice("correlator") replaces only h2's terminal, keeping h1 and h3 untouched.
+	// Restart replaces only the selected service's terminal, keeping h1 and h3 untouched.
 	runsBeforeRestart := len(fakes.core.runs)
 	model, effort := "sonnet", "high"
-	require.NoError(t, server.RestartBuilderSlice(userContext(server.state), "correlator", &genhighbay.RoleAgentChoice{
-		Client: "claude", Program: "/bin/claude", Model: &model, Thinking: &effort, Yolo: true,
+	require.NoError(t, server.RestartRole(user, &genhighbay.RestartTeamRolePayload{
+		Role: "builder", ServiceKey: &service, ManagedTerminalID: &running.Address,
+		Choice: &genhighbay.RoleAgentChoice{
+			Client: "claude", Program: "/bin/claude", Model: &model, Thinking: &effort, Yolo: true,
+		},
 	}))
 	assert.Len(t, fakes.core.runs, runsBeforeRestart+1)
 	assert.Equal(t, h2, fakes.core.runs[len(fakes.core.runs)-1].Labels["chorus.handle"])

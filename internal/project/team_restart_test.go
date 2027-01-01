@@ -55,7 +55,9 @@ func TestRestartedGuideSurvivesDelayedSnapshot(t *testing.T) {
 	require.Equal(t, "t1", managedGuideAddress(server))
 
 	core.capture = true
-	require.NoError(t, server.RestartRole(user, "guide", nil))
+	require.NoError(t, server.RestartRole(user, &genhighbay.RestartTeamRolePayload{
+		Role: "guide", ManagedTerminalID: new("t1"),
+	}))
 	require.Equal(t, "t2", managedGuideAddress(server))
 	require.Equal(t, uint64(1), core.update.Seq)
 	require.Empty(t, core.update.Terminals)
@@ -328,7 +330,9 @@ func TestEndedGuideIsNotAtWork(t *testing.T) {
 		guidePresentInChorus(server, server.now())
 
 		fakes.core.runErr = hc.ErrClosed
-		assert.Equal(t, "team_unavailable", errorName(server.RestartRole(user, "guide", nil)))
+		assert.Equal(t, "team_unavailable", errorName(server.RestartRole(user, &genhighbay.RestartTeamRolePayload{
+			Role: "guide", ManagedTerminalID: new("t1"),
+		})))
 		fakes.core.runErr = nil
 		observeCore(t, server, fakes)
 
@@ -343,13 +347,17 @@ func TestEndedGuideIsNotAtWork(t *testing.T) {
 
 		// A normal restart of a Chorus-active managed guide starts t3 rather than mistaking Chorus activity for an attached session.
 		guidePresentInChorus(server, server.now())
-		require.NoError(t, server.RestartRole(user, "guide", nil))
+		require.NoError(t, server.RestartRole(user, &genhighbay.RestartTeamRolePayload{
+			Role: "guide", ManagedTerminalID: new("t2"),
+		}))
 		_, restartedAgain := fakes.core.record("t3")
 		assert.True(t, restartedAgain, "restart launches a replacement guide terminal")
 
 		// A guide that attaches from an editor after a failed restart counts again.
 		fakes.core.runErr = hc.ErrClosed
-		assert.Equal(t, "team_unavailable", errorName(server.RestartRole(user, "guide", nil)))
+		assert.Equal(t, "team_unavailable", errorName(server.RestartRole(user, &genhighbay.RestartTeamRolePayload{
+			Role: "guide", ManagedTerminalID: new("t3"),
+		})))
 		fakes.core.runErr = nil
 		observeCore(t, server, fakes)
 		_, err = server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{ProgramID: attachingProgram})
@@ -505,7 +513,7 @@ func TestGuideActionsRespectAttachedAgent(t *testing.T) {
 						assert.Equal(t, "conflict", errorName(err))
 					}
 				case "restart":
-					err = server.RestartRole(user, "guide", nil)
+					err = server.RestartRole(user, &genhighbay.RestartTeamRolePayload{Role: "guide"})
 					if !test.replacement {
 						assert.Equal(t, "role_not_running", errorName(err))
 					}
@@ -692,7 +700,21 @@ func TestRestartRole(t *testing.T) {
 		before, _ := fakes.core.record("t1")
 		_, roles := server.currentTeam()
 
-		require.NoError(t, server.RestartRole(user, "builder", nil))
+		observeCore(t, server, fakes)
+		shown := roleOf(t, server, "builder")
+		require.NotNil(t, shown.ManagedTerminalID)
+		assert.Equal(t, before.Address, *shown.ManagedTerminalID)
+		restart := &genhighbay.RestartTeamRolePayload{Role: "builder", ManagedTerminalID: shown.ManagedTerminalID}
+		// Two requests may arrive before either gets its reply. Both name the
+		// same observed terminal, so only one replaces it.
+		replies := make(chan error, 2)
+		for range 2 {
+			go func() { replies <- server.RestartRole(user, restart) }()
+		}
+		for range 2 {
+			require.NoError(t, <-replies)
+		}
+		require.NoError(t, server.RestartRole(user, &genhighbay.RestartTeamRolePayload{Role: "builder"}))
 		assert.Equal(t, []string{"t1"}, fakes.core.kills)
 		assert.Equal(t, []string{"t1"}, fakes.core.removes)
 		after, found := fakes.core.record("t3")
@@ -712,7 +734,7 @@ func TestRestartRole(t *testing.T) {
 		user := userContext(server.state)
 		_, err := server.StartAgents(user, nil)
 		require.NoError(t, err)
-		require.NoError(t, server.RestartRole(user, "builder", &genhighbay.RoleAgentChoice{Client: "codex", Program: "/bin/codex"}))
+		require.NoError(t, server.RestartRole(user, &genhighbay.RestartTeamRolePayload{Role: "builder", ManagedTerminalID: new("t1"), Choice: &genhighbay.RoleAgentChoice{Client: "codex", Program: "/bin/codex"}}))
 		after, found := fakes.core.record("t3")
 		require.True(t, found)
 		assert.Equal(t, "/bin/codex", after.Argv[0])
@@ -731,7 +753,7 @@ func TestRestartRole(t *testing.T) {
 		ended, _ := fakes.core.record("t1")
 		ended.State = hc.StateFinished
 		fakes.core.add(ended)
-		require.NoError(t, server.RestartRole(user, "builder", nil))
+		require.NoError(t, server.RestartRole(user, &genhighbay.RestartTeamRolePayload{Role: "builder"}))
 		assert.Empty(t, fakes.core.kills, "nothing was running")
 		assert.Equal(t, []string{"t1"}, fakes.core.removes)
 		_, found := fakes.core.record("t3")
@@ -740,7 +762,9 @@ func TestRestartRole(t *testing.T) {
 
 	t.Run("a guide that never started is started", func(t *testing.T) {
 		server, fakes := teamServer(t)
-		require.NoError(t, server.RestartRole(userContext(server.state), "guide", nil))
+		require.NoError(t, server.RestartRole(userContext(server.state), &genhighbay.RestartTeamRolePayload{
+			Role: "guide",
+		}))
 		guide, found := fakes.core.record("t1")
 		require.True(t, found)
 		assert.Equal(t, "guide", guide.Labels[labelRole])
@@ -795,7 +819,9 @@ func TestRestartRole(t *testing.T) {
 				require.NoError(t, err)
 			}
 			kills, removes, runs := len(fakes.core.kills), len(fakes.core.removes), len(fakes.core.runs)
-			err = server.RestartRole(userContext(server.state), refused.role, refused.choice)
+			err = server.RestartRole(userContext(server.state), &genhighbay.RestartTeamRolePayload{
+				Role: refused.role, Choice: refused.choice, ManagedTerminalID: new("t1"),
+			})
 			assert.Equal(t, refused.want, errorName(err))
 			assert.Len(t, fakes.core.kills, kills, "a refused restart ends nothing")
 			assert.Len(t, fakes.core.removes, removes)
@@ -821,7 +847,9 @@ func TestClosedServerLeavesHerdrCoreAlone(t *testing.T) {
 	require.NoError(t, server.Close())
 	dials := fakes.core.dials
 
-	assert.Equal(t, "team_unavailable", errorName(server.RestartRole(user, "builder", nil)))
+	assert.Equal(t, "team_unavailable", errorName(server.RestartRole(user, &genhighbay.RestartTeamRolePayload{
+		Role: "builder",
+	})))
 	_, err = server.CreateTerminalTicket(user, terminalTestPayload(server.state, "builder"))
 	assert.Equal(t, "terminal_unavailable", errorName(err))
 	assert.Equal(t, dials, fakes.core.dials, "an operation dialed herdr-core after the server closed")

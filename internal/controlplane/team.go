@@ -139,14 +139,9 @@ type (
 		// owner checks its review, calls start, and records the outcome. Start
 		// makes one read-only Skeptic available to receive the project's queue.
 		EnsureSkeptic(ctx context.Context, review func(ctx context.Context, start func() error) error) error
-		// RestartRole ends the terminal Highbay started for role, if any,
-		// and starts the role again with choice, else its saved choice, else
-		// an installed default. It refuses a role that runs in a session
-		// Highbay did not start.
-		RestartRole(ctx context.Context, role string, choice *genhighbay.RoleAgentChoice) error
-		// RestartBuilderSlice ends and restarts the managed terminal of the
-		// Builder worker currently assigned to serviceKey.
-		RestartBuilderSlice(ctx context.Context, serviceKey string, choice *genhighbay.RoleAgentChoice) error
+		// RestartRole replaces the managed terminal the owner saw, or starts
+		// the role if it has stopped. A newer terminal remains running.
+		RestartRole(context.Context, *genhighbay.RestartTeamRolePayload) error
 		// CreateTerminalTicket links one browser session to the selected agent's terminal.
 		CreateTerminalTicket(context.Context, *genhighbay.CreateTerminalTicketPayload) (*genhighbay.TerminalTicketResult, error)
 		AttachTerminal(context.Context, *genhighbay.AttachRoleTerminalPayload, genhighbay.AttachRoleTerminalServerStream) error
@@ -562,14 +557,7 @@ func (c *ControlPlane) RestartTeamRole(ctx context.Context, p *genhighbay.Restar
 	if err != nil {
 		return err
 	}
-	if p.ServiceKey != nil {
-		if p.Role != "builder" {
-			return genhighbay.MakeRoleNotRunning(errors.New("service_key targets only a builder worker"))
-		}
-		err = team.RestartBuilderSlice(ctx, *p.ServiceKey, p.Choice)
-	} else {
-		err = team.RestartRole(ctx, p.Role, p.Choice)
-	}
+	err = team.RestartRole(ctx, p)
 	var policy *TeamPolicyRefusal
 	if errors.As(err, &policy) {
 		return genhighbay.MakeUnprocessable(errors.New(policy.Step("then choose Restart again.")))

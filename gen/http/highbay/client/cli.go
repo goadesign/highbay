@@ -1192,7 +1192,12 @@ func BuildRestartTeamRolePayload(highbayRestartTeamRoleBody *string, highbayRest
 		}
 		err = json.Unmarshal([]byte(*highbayRestartTeamRoleBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      }\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"managed_terminal_id\": \"4x\"\n   }'")
+		}
+		if body.ManagedTerminalID != nil {
+			if utf8.RuneCountInString(*body.ManagedTerminalID) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.managed_terminal_id", *body.ManagedTerminalID, utf8.RuneCountInString(*body.ManagedTerminalID), 1, true))
+			}
 		}
 		if body.Choice != nil {
 			if err2 := validateRoleAgentChoiceRequestBody(body.Choice, "body.choice"); err2 != nil {
@@ -1228,7 +1233,9 @@ func BuildRestartTeamRolePayload(highbayRestartTeamRoleBody *string, highbayRest
 			}
 		}
 	}
-	v := &highbay.RestartTeamRolePayload{}
+	v := &highbay.RestartTeamRolePayload{
+		ManagedTerminalID: body.ManagedTerminalID,
+	}
 	if body.Choice != nil {
 		v.Choice = marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.Choice)
 	}

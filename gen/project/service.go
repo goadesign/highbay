@@ -347,6 +347,9 @@ type RoleStatus struct {
 	// interactively; false when has_terminal is a session the user started outside
 	// Highbay (observed passively) or when has_terminal is false.
 	TerminalManaged bool
+	// Identity of the role's one observed live terminal when Highbay started it.
+	// The page sends it back to authorize replacing only that terminal.
+	ManagedTerminalID *string
 	// Current role state; unknown means herdr-core and Chorus cannot establish it.
 	State string
 	// UTC time for the current role state when known. Uses the terminal's recorded
@@ -1085,6 +1088,9 @@ type jsonRoleStatusTransport struct {
 	// interactively; false when has_terminal is a session the user started outside
 	// Highbay (observed passively) or when has_terminal is false.
 	TerminalManaged *bool `json:"terminal_managed"`
+	// Identity of the role's one observed live terminal when Highbay started it.
+	// The page sends it back to authorize replacing only that terminal.
+	ManagedTerminalID *string `json:"managed_terminal_id,omitempty"`
 	// Current role state; unknown means herdr-core and Chorus cannot establish it.
 	State *string `json:"state"`
 	// UTC time for the current role state when known. Uses the terminal's recorded
@@ -1166,6 +1172,11 @@ func validatejsonRoleStatusTransport(value *jsonRoleStatusTransport) (err error)
 	if value.ServiceKey != nil {
 		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
+		}
+	}
+	if value.ManagedTerminalID != nil {
+		if utf8.RuneCountInString(*value.ManagedTerminalID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.managed_terminal_id", *value.ManagedTerminalID, utf8.RuneCountInString(*value.ManagedTerminalID), 1, true))
 		}
 	}
 	if value.State != nil {
@@ -1644,6 +1655,11 @@ func validateRoleStatusOriginal(value *RoleStatus) (err error) {
 	if value.ServiceKey != nil {
 		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("value.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
+		}
+	}
+	if value.ManagedTerminalID != nil {
+		if utf8.RuneCountInString(*value.ManagedTerminalID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.managed_terminal_id", *value.ManagedTerminalID, utf8.RuneCountInString(*value.ManagedTerminalID), 1, true))
 		}
 	}
 	if !(value.State == "not_started" || value.State == "ended" || value.State == "starting" || value.State == "needs_you" || value.State == "working" || value.State == "waiting" || value.State == "error" || value.State == "unknown") {
@@ -3228,20 +3244,21 @@ func EncodeRoleStatus(in *RoleStatus) ([]byte, error) {
 	var body *jsonRoleStatusTransport
 	{
 		body = &jsonRoleStatusTransport{
-			Role:             &in.Role,
-			ServiceKey:       in.ServiceKey,
-			Handle:           &in.Handle,
-			HasTerminal:      &in.HasTerminal,
-			TerminalManaged:  &in.TerminalManaged,
-			State:            &in.State,
-			StateSince:       in.StateSince,
-			Attention:        &in.Attention,
-			Assignment:       &in.Assignment,
-			AttachedClient:   in.AttachedClient,
-			ActiveChangeID:   in.ActiveChangeID,
-			Activity:         in.Activity,
-			ActivitySince:    in.ActivitySince,
-			ObservedActivity: in.ObservedActivity,
+			Role:              &in.Role,
+			ServiceKey:        in.ServiceKey,
+			Handle:            &in.Handle,
+			HasTerminal:       &in.HasTerminal,
+			TerminalManaged:   &in.TerminalManaged,
+			ManagedTerminalID: in.ManagedTerminalID,
+			State:             &in.State,
+			StateSince:        in.StateSince,
+			Attention:         &in.Attention,
+			Assignment:        &in.Assignment,
+			AttachedClient:    in.AttachedClient,
+			ActiveChangeID:    in.ActiveChangeID,
+			Activity:          in.Activity,
+			ActivitySince:     in.ActivitySince,
+			ObservedActivity:  in.ObservedActivity,
 		}
 		if in.ChannelReadSeq != nil {
 			channelReadSeq := projectStatusIntTransport(*in.ChannelReadSeq)
@@ -3295,20 +3312,21 @@ func ValidateRoleStatusValue(in *RoleStatus) error {
 	var body *jsonRoleStatusTransport
 	{
 		body = &jsonRoleStatusTransport{
-			Role:             &in.Role,
-			ServiceKey:       in.ServiceKey,
-			Handle:           &in.Handle,
-			HasTerminal:      &in.HasTerminal,
-			TerminalManaged:  &in.TerminalManaged,
-			State:            &in.State,
-			StateSince:       in.StateSince,
-			Attention:        &in.Attention,
-			Assignment:       &in.Assignment,
-			AttachedClient:   in.AttachedClient,
-			ActiveChangeID:   in.ActiveChangeID,
-			Activity:         in.Activity,
-			ActivitySince:    in.ActivitySince,
-			ObservedActivity: in.ObservedActivity,
+			Role:              &in.Role,
+			ServiceKey:        in.ServiceKey,
+			Handle:            &in.Handle,
+			HasTerminal:       &in.HasTerminal,
+			TerminalManaged:   &in.TerminalManaged,
+			ManagedTerminalID: in.ManagedTerminalID,
+			State:             &in.State,
+			StateSince:        in.StateSince,
+			Attention:         &in.Attention,
+			Assignment:        &in.Assignment,
+			AttachedClient:    in.AttachedClient,
+			ActiveChangeID:    in.ActiveChangeID,
+			Activity:          in.Activity,
+			ActivitySince:     in.ActivitySince,
+			ObservedActivity:  in.ObservedActivity,
 		}
 		if in.ChannelReadSeq != nil {
 			channelReadSeq := projectStatusIntTransport(*in.ChannelReadSeq)
@@ -3366,20 +3384,21 @@ func DecodeRoleStatus(data []byte) (out *RoleStatus, err error) {
 	}
 	{
 		out = &RoleStatus{
-			Role:             *body.Role,
-			ServiceKey:       body.ServiceKey,
-			Handle:           *body.Handle,
-			HasTerminal:      *body.HasTerminal,
-			TerminalManaged:  *body.TerminalManaged,
-			State:            *body.State,
-			StateSince:       body.StateSince,
-			Attention:        *body.Attention,
-			Assignment:       *body.Assignment,
-			AttachedClient:   body.AttachedClient,
-			ActiveChangeID:   body.ActiveChangeID,
-			Activity:         body.Activity,
-			ActivitySince:    body.ActivitySince,
-			ObservedActivity: body.ObservedActivity,
+			Role:              *body.Role,
+			ServiceKey:        body.ServiceKey,
+			Handle:            *body.Handle,
+			HasTerminal:       *body.HasTerminal,
+			TerminalManaged:   *body.TerminalManaged,
+			ManagedTerminalID: body.ManagedTerminalID,
+			State:             *body.State,
+			StateSince:        body.StateSince,
+			Attention:         *body.Attention,
+			Assignment:        *body.Assignment,
+			AttachedClient:    body.AttachedClient,
+			ActiveChangeID:    body.ActiveChangeID,
+			Activity:          body.Activity,
+			ActivitySince:     body.ActivitySince,
+			ObservedActivity:  body.ObservedActivity,
 		}
 		if body.ChannelReadSeq != nil {
 			channelReadSeq := int(*body.ChannelReadSeq)
@@ -3997,20 +4016,21 @@ func decodeProjectTeamRoleTransportToProjectTeamRole(v *jsonProjectTeamRoleTrans
 
 func decodeRoleStatusTransportToRoleStatus(v *jsonRoleStatusTransport) *RoleStatus {
 	res := &RoleStatus{
-		Role:             *v.Role,
-		ServiceKey:       v.ServiceKey,
-		Handle:           *v.Handle,
-		HasTerminal:      *v.HasTerminal,
-		TerminalManaged:  *v.TerminalManaged,
-		State:            *v.State,
-		StateSince:       v.StateSince,
-		Attention:        *v.Attention,
-		Assignment:       *v.Assignment,
-		AttachedClient:   v.AttachedClient,
-		ActiveChangeID:   v.ActiveChangeID,
-		Activity:         v.Activity,
-		ActivitySince:    v.ActivitySince,
-		ObservedActivity: v.ObservedActivity,
+		Role:              *v.Role,
+		ServiceKey:        v.ServiceKey,
+		Handle:            *v.Handle,
+		HasTerminal:       *v.HasTerminal,
+		TerminalManaged:   *v.TerminalManaged,
+		ManagedTerminalID: v.ManagedTerminalID,
+		State:             *v.State,
+		StateSince:        v.StateSince,
+		Attention:         *v.Attention,
+		Assignment:        *v.Assignment,
+		AttachedClient:    v.AttachedClient,
+		ActiveChangeID:    v.ActiveChangeID,
+		Activity:          v.Activity,
+		ActivitySince:     v.ActivitySince,
+		ObservedActivity:  v.ObservedActivity,
 	}
 	if v.ChannelReadSeq != nil {
 		channelReadSeq := int(*v.ChannelReadSeq)
@@ -4178,20 +4198,21 @@ func encodeProjectTeamRoleToProjectTeamRoleTransport(v *ProjectTeamRole) *jsonPr
 
 func encodeRoleStatusToRoleStatusTransport(v *RoleStatus) *jsonRoleStatusTransport {
 	res := &jsonRoleStatusTransport{
-		Role:             &v.Role,
-		ServiceKey:       v.ServiceKey,
-		Handle:           &v.Handle,
-		HasTerminal:      &v.HasTerminal,
-		TerminalManaged:  &v.TerminalManaged,
-		State:            &v.State,
-		StateSince:       v.StateSince,
-		Attention:        &v.Attention,
-		Assignment:       &v.Assignment,
-		AttachedClient:   v.AttachedClient,
-		ActiveChangeID:   v.ActiveChangeID,
-		Activity:         v.Activity,
-		ActivitySince:    v.ActivitySince,
-		ObservedActivity: v.ObservedActivity,
+		Role:              &v.Role,
+		ServiceKey:        v.ServiceKey,
+		Handle:            &v.Handle,
+		HasTerminal:       &v.HasTerminal,
+		TerminalManaged:   &v.TerminalManaged,
+		ManagedTerminalID: v.ManagedTerminalID,
+		State:             &v.State,
+		StateSince:        v.StateSince,
+		Attention:         &v.Attention,
+		Assignment:        &v.Assignment,
+		AttachedClient:    v.AttachedClient,
+		ActiveChangeID:    v.ActiveChangeID,
+		Activity:          v.Activity,
+		ActivitySince:     v.ActivitySince,
+		ObservedActivity:  v.ObservedActivity,
 	}
 	if v.ChannelReadSeq != nil {
 		channelReadSeq := projectStatusIntTransport(*v.ChannelReadSeq)
@@ -5036,6 +5057,13 @@ func validateProjectStatusJSONValue3(path string, value any, description string)
 			); err != nil {
 				return err
 			}
+		case "managed_terminal_id":
+			if err := validateAgentExecutableJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identity of the role's one observed live terminal when Highbay started it. The page sends it back to authorize replacing only that terminal.",
+			); err != nil {
+				return err
+			}
 		case "milestones":
 			if err := validateProjectStatusJSONValue7(
 				generatedJSONChildPath(path, key, false),
@@ -5105,6 +5133,7 @@ func validateProjectStatusJSONValue3(path string, value any, description string)
 				"handle",
 				"has_terminal",
 				"launched",
+				"managed_terminal_id",
 				"milestones",
 				"observed_activity",
 				"progress",
@@ -6262,6 +6291,11 @@ func checkProjectStatusRoleStatusValue(in *RoleStatus, active map[any]bool) (str
 		}
 		if !utf8.ValidString(string(in.Handle)) {
 			return generatedJSONChildPath("", "handle", false), fmt.Errorf("invalid UTF-8")
+		}
+		if in.ManagedTerminalID != nil {
+			if !utf8.ValidString(string(*in.ManagedTerminalID)) {
+				return generatedJSONChildPath("", "managed_terminal_id", false), fmt.Errorf("invalid UTF-8")
+			}
 		}
 		if !utf8.ValidString(string(in.State)) {
 			return generatedJSONChildPath("", "state", false), fmt.Errorf("invalid UTF-8")

@@ -267,11 +267,12 @@ func (s *Server) StartRole(ctx context.Context, p *genhighbay.StartTeamRolePaylo
 // registered. The choice is resolved and the coding client's settings are
 // checked before the running terminal is ended, so a refusal leaves the
 // role running.
-func (s *Server) RestartRole(ctx context.Context, role string, requested *genhighbay.RoleAgentChoice) error {
+func (s *Server) RestartRole(ctx context.Context, p *genhighbay.RestartTeamRolePayload) error {
 	ctx, cancel := s.acceptedTeamContext(ctx)
 	defer cancel()
 	ctx, span := otel.Tracer("highbay/project").Start(ctx, "highbay.project.restart_role")
 	defer span.End()
+	role := p.Role
 	span.SetAttributes(attribute.String("team.role", role))
 	s.team.Lock()
 	defer s.team.Unlock()
@@ -280,10 +281,20 @@ func (s *Server) RestartRole(ctx context.Context, role string, requested *genhig
 	}
 	record, roles := s.currentTeam()
 	var target teamRole
-	switch role {
-	case "guide":
+	switch {
+	case p.ServiceKey != nil:
+		if role != "builder" {
+			return genhighbay.MakeRoleNotRunning(errors.New("service_key targets only a builder worker"))
+		}
+		span.SetAttributes(attribute.String("team.service_key", *p.ServiceKey))
+		resolved, found := s.resolveBuilderForService(ctx, roles, *p.ServiceKey)
+		if !found {
+			return genhighbay.MakeRoleNotRunning(errors.New("that service-scoped builder role is not part of this project's team yet; it joins when a multi-service build starts"))
+		}
+		target = resolved
+	case role == "guide":
 		target = s.guide(record, roles)
-	case "skeptic":
+	case role == "skeptic":
 		target = s.skeptic(record, roles)
 	default:
 		if role == "builder" && countRole(roles, "builder") > 1 {
@@ -295,29 +306,7 @@ func (s *Server) RestartRole(ctx context.Context, role string, requested *genhig
 			return genhighbay.MakeRoleNotRunning(errors.New("that role is not part of this project's team yet; it joins when a build starts"))
 		}
 	}
-	return s.restartTargetLocked(ctx, record, roles, target, requested)
-}
-
-// RestartBuilderSlice ends and restarts the managed herdr-core terminal of the
-// Builder worker currently assigned to serviceKey, preserving sibling Builder
-// terminals.
-func (s *Server) RestartBuilderSlice(ctx context.Context, serviceKey string, requested *genhighbay.RoleAgentChoice) error {
-	ctx, cancel := s.acceptedTeamContext(ctx)
-	defer cancel()
-	ctx, span := otel.Tracer("highbay/project").Start(ctx, "highbay.project.restart_builder_slice")
-	defer span.End()
-	span.SetAttributes(attribute.String("team.role", "builder"), attribute.String("team.service_key", serviceKey))
-	s.team.Lock()
-	defer s.team.Unlock()
-	if s.team.closed || ctx.Err() != nil {
-		return userTeamError(teamUnavailable(ctx, "lifetime", "stopping"))
-	}
-	record, roles := s.currentTeam()
-	target, found := s.resolveBuilderForService(ctx, roles, serviceKey)
-	if !found {
-		return genhighbay.MakeRoleNotRunning(errors.New("that service-scoped builder role is not part of this project's team yet; it joins when a multi-service build starts"))
-	}
-	return s.restartTargetLocked(ctx, record, roles, target, requested)
+	return s.restartTargetLocked(ctx, record, roles, target, p)
 }
 
 // Close ends the connection to herdr-core and refuses further team work. The
@@ -437,7 +426,7 @@ func (s *Server) skeptic(record Record, roles []teamRole) teamRole {
 
 // restartTargetLocked validates and restarts one resolved teamRole while s.team.Lock is held.
 func (s *Server) restartTargetLocked(
-	ctx context.Context, record Record, roles []teamRole, target teamRole, requested *genhighbay.RoleAgentChoice,
+	ctx context.Context, record Record, roles []teamRole, target teamRole, p *genhighbay.RestartTeamRolePayload,
 ) error {
 	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
 	if err != nil {
@@ -454,6 +443,15 @@ func (s *Server) restartTargetLocked(
 	if availability == "connected" {
 		return genhighbay.MakeRoleNotRunning(errors.New("that role runs in a session Highbay did not start; restart it there"))
 	}
+	// A retry may find the replacement from the first press. The inventory is
+	// read under the same lock as launch so two requests cannot replace it.
+	for _, terminal := range terminals {
+		if terminal.State == hc.StateLive && terminal.Labels[labelManaged] == "true" &&
+			(p.ManagedTerminalID == nil || terminal.Address != *p.ManagedTerminalID) {
+			return nil
+		}
+	}
+	requested := p.Choice
 	explicit := map[string]*genhighbay.RoleAgentChoice{}
 	if requested != nil {
 		explicit[target.Role] = requested

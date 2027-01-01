@@ -749,6 +749,9 @@ type RoleStatusResponseBody struct {
 	// interactively; false when has_terminal is a session the user started outside
 	// Highbay (observed passively) or when has_terminal is false.
 	TerminalManaged bool `form:"terminal_managed" json:"terminal_managed" xml:"terminal_managed"`
+	// Identity of the role's one observed live terminal when Highbay started it.
+	// The page sends it back to authorize replacing only that terminal.
+	ManagedTerminalID *string `form:"managed_terminal_id,omitempty" json:"managed_terminal_id,omitempty" xml:"managed_terminal_id,omitempty"`
 	// Current role state; unknown means herdr-core and Chorus cannot establish it.
 	State string `form:"state" json:"state" xml:"state"`
 	// UTC time for the current role state when known. Uses the terminal's recorded

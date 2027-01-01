@@ -441,32 +441,23 @@ func (f *teamServiceFixture) EnsureSkeptic(
 
 // RestartRole records which role the user restarted and with which coding
 // agent ("saved" when the request named none).
-func (f *teamServiceFixture) RestartRole(_ context.Context, role string, choice *genhighbay.RoleAgentChoice) error {
+func (f *teamServiceFixture) RestartRole(_ context.Context, p *genhighbay.RestartTeamRolePayload) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	role := p.Role
+	if p.ServiceKey != nil {
+		if !slices.ContainsFunc(f.snapshot.Roles, func(state *genhighbay.TeamRoleState) bool {
+			return state.Role == "builder" && state.ServiceKey != nil && *state.ServiceKey == *p.ServiceKey
+		}) {
+			return genhighbay.MakeRoleNotRunning(errors.New("that service-scoped builder role is not part of this project's team yet; it joins when a multi-service build starts"))
+		}
+		role += "/" + *p.ServiceKey
+	}
 	client := "saved"
-	if choice != nil {
-		client = choice.Client
+	if p.Choice != nil {
+		client = p.Choice.Client
 	}
 	f.calls = append(f.calls, "restart:"+role+":"+client)
-	return f.restartErr
-}
-
-// RestartBuilderSlice records which service-slice builder the user restarted,
-// or refuses when no builder role owns serviceKey in the fixture snapshot.
-func (f *teamServiceFixture) RestartBuilderSlice(_ context.Context, serviceKey string, choice *genhighbay.RoleAgentChoice) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if !slices.ContainsFunc(f.snapshot.Roles, func(state *genhighbay.TeamRoleState) bool {
-		return state.Role == "builder" && state.ServiceKey != nil && *state.ServiceKey == serviceKey
-	}) {
-		return genhighbay.MakeRoleNotRunning(errors.New("that service-scoped builder role is not part of this project's team yet; it joins when a multi-service build starts"))
-	}
-	client := "saved"
-	if choice != nil {
-		client = choice.Client
-	}
-	f.calls = append(f.calls, "restart:builder/"+serviceKey+":"+client)
 	return f.restartErr
 }
 

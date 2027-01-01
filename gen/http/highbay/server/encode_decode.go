@@ -21837,6 +21837,7 @@ func marshalHighbayTeamRoleStateToTeamRoleStateResponseBody(v *highbay.TeamRoleS
 		Handle:                v.Handle,
 		HasTerminal:           v.HasTerminal,
 		TerminalManaged:       v.TerminalManaged,
+		ManagedTerminalID:     v.ManagedTerminalID,
 		State:                 v.State,
 		StateSince:            v.StateSince,
 		Attention:             v.Attention,
