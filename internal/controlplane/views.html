@@ -139661,11 +139661,13 @@ select
 };
 }
 function useRequestRowFocus() {
-let focused = (0, import_react60.useRef)(null);
+let focused = (0, import_react60.useRef)(null), capture = (control) => {
+let record2 = control === null ? void 0 : requestRowRecord(control);
+focused.current = control !== null && record2 !== void 0 ? { control, ...record2 } : null;
+};
 (0, import_react60.useEffect)(() => {
 let onFocusIn = (event) => {
-let control = event.target instanceof HTMLElement ? event.target : null, origin = setAsideOrigin(control);
-focused.current = control !== null && origin !== void 0 ? { control, origin } : null;
+capture(event.target instanceof HTMLElement ? event.target : null);
 }, onFocusOut = (event) => {
 let target = event.target;
 queueMicrotask(() => {
@@ -139683,28 +139685,19 @@ focused.current = null;
 return;
 }
 if (entry.control.isConnected) {
-if (document.activeElement !== entry.control) {
-let active = document.activeElement instanceof HTMLElement ? document.activeElement : null, next2 = setAsideOrigin(active);
-focused.current = active !== null && next2 !== void 0 ? { control: active, origin: next2 } : null;
-} else
-entry.origin = currentSetAsideOrigin(entry.origin);
+document.activeElement !== entry.control ? capture(document.activeElement instanceof HTMLElement ? document.activeElement : null) : syncOriginOrder(entry);
 return;
 }
 if (focused.current = null, !focusLeftPage()) return;
 let target = setAsideRowFocus(entry.origin);
-if (target === null) return;
-target.focus();
-let next = setAsideOrigin(target);
-next !== void 0 && (focused.current = { control: target, origin: next });
+target !== null && (target.focus(), capture(target));
 });
 }
 function focusLeftPage() {
 return document.activeElement === null || document.activeElement === document.body;
 }
 function setAsideOrigin(active = document.activeElement) {
-let row = originRow(active), list2 = row?.parentElement ?? null, name = list2?.dataset.requestList, request = row?.dataset.requestRow;
-if (!(row === null || list2 === null || name === void 0 || request === void 0))
-return { list: name, request, requests: requestIDs(list2), address: window.location.href };
+return requestRowRecord(active)?.origin;
 }
 function currentSetAsideOrigin(origin) {
 let list2 = requestList(origin.list), requests = list2 === void 0 ? [] : requestIDs(list2);
@@ -139735,6 +139728,20 @@ bounds.left + Math.min(bounds.width / 2, 8),
 bounds.top + bounds.height / 2
 ) ?? null);
 }) ?? null;
+}
+function requestRowRecord(active) {
+let row = originRow(active), list2 = row?.parentElement ?? null, name = list2?.dataset.requestList, request = row?.dataset.requestRow;
+if (!(row === null || list2 === null || name === void 0 || request === void 0))
+return { list: list2, origin: { list: name, request, requests: requestIDs(list2), address: window.location.href } };
+}
+function syncOriginOrder(entry) {
+if (!entry.list.isConnected) return;
+let children = entry.list.children, current = entry.origin.requests, same = !0, count3 = 0;
+for (let i2 = 0; i2 < children.length; i2++) {
+let child = children[i2];
+!(child instanceof HTMLElement) || !child.hasAttribute("data-request-row") || (same && (count3 >= current.length || current[count3] !== child.dataset.requestRow) && (same = !1), count3++);
+}
+(!same || count3 !== current.length) && (entry.origin = { ...entry.origin, requests: requestIDs(entry.list) });
 }
 function originRow(active) {
 let direct = active?.closest("[data-request-row]") ?? null;

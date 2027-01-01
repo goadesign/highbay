@@ -11013,9 +11013,19 @@ test("a Set aside that removes its request's row hands focus to the next request
       assert.equal(window.document.activeElement?.getAttribute("href"), "#waiting-c",
         "moving C from In this build to Waiting requests keeps focus on C");
 
-      // 2. Build A/X/B: user moves focus to A; target remounts [A, X] -> focus stays on A (not B's neighbor X)!
+      // 2. Build A/X/B: user moves focus to A; unrelated re-render performs
+      // zero document-wide queries; target remount keeps focus on A (not X)!
       await render({ targetKey: "t3", included: ["a", "x", "b"] });
       await React.act(() => window.document.querySelector('[data-request-row="a"] a').focus());
+      const origQsa = window.document.querySelectorAll.bind(window.document);
+      let qsaCalls = 0;
+      window.document.querySelectorAll = (...args) => { qsaCalls++; return origQsa(...args); };
+      try {
+        await render({ targetKey: "t3", included: ["a", "x", "b"] });
+      } finally {
+        window.document.querySelectorAll = origQsa;
+      }
+      assert.equal(qsaCalls, 0, "unrelated renders with a focused request row must not query the whole document");
       await render({ targetKey: "t4", included: ["a", "x"] });
       assert.equal(window.document.activeElement?.getAttribute("href"), "#build-a",
         "remounting In this build keeps focus on surviving row A instead of B's neighbor X");

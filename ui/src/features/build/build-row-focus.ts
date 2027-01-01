@@ -116,14 +116,18 @@ export function useBuildRowFocus({ loadingSlices, rowKeys, selectedKey, filesSer
 // or target remount moves or removes the request row that currently holds
 // focus during the same visit. Moving focus outside request rows, blurring
 // deliberately to the page, or navigating away clears the claim so background
-// updates never steal focus.
+// updates never steal focus. While the focused control stays mounted, row
+// order is checked directly on its own connected list element with zero
+// document-wide queries or allocations during unrelated renders.
 export function useRequestRowFocus() {
-  const focused = useRef<{ control: HTMLElement; origin: SetAsideOrigin } | null>(null);
+  const focused = useRef<{ control: HTMLElement; list: HTMLElement; origin: SetAsideOrigin } | null>(null);
+  const capture = (control: HTMLElement | null) => {
+    const record = control === null ? undefined : requestRowRecord(control);
+    focused.current = control !== null && record !== undefined ? { control, ...record } : null;
+  };
   useEffect(() => {
     const onFocusIn = (event: FocusEvent) => {
-      const control = event.target instanceof HTMLElement ? event.target : null;
-      const origin = setAsideOrigin(control);
-      focused.current = control !== null && origin !== undefined ? { control, origin } : null;
+      capture(event.target instanceof HTMLElement ? event.target : null);
     };
     const onFocusOut = (event: FocusEvent) => {
       const target = event.target;
@@ -153,11 +157,9 @@ export function useRequestRowFocus() {
     }
     if (entry.control.isConnected) {
       if (document.activeElement !== entry.control) {
-        const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        const next = setAsideOrigin(active);
-        focused.current = active !== null && next !== undefined ? { control: active, origin: next } : null;
+        capture(document.activeElement instanceof HTMLElement ? document.activeElement : null);
       } else {
-        entry.origin = currentSetAsideOrigin(entry.origin);
+        syncOriginOrder(entry);
       }
       return;
     }
@@ -166,8 +168,7 @@ export function useRequestRowFocus() {
     const target = setAsideRowFocus(entry.origin);
     if (target === null) return;
     target.focus();
-    const next = setAsideOrigin(target);
-    if (next !== undefined) focused.current = { control: target, origin: next };
+    capture(target);
   });
 }
 
@@ -194,12 +195,7 @@ export interface SetAsideOrigin {
 // sits in the card header. It returns undefined when focus is on no request
 // row, as for a working copy review's Set aside.
 export function setAsideOrigin(active: Element | null = document.activeElement): SetAsideOrigin | undefined {
-  const row = originRow(active);
-  const list = row?.parentElement ?? null;
-  const name = list?.dataset.requestList;
-  const request = row?.dataset.requestRow;
-  if (row === null || list === null || name === undefined || request === undefined) return undefined;
-  return { list: name, request, requests: requestIDs(list), address: window.location.href };
+  return requestRowRecord(active)?.origin;
 }
 
 // currentSetAsideOrigin updates origin's requests to its list's current
@@ -259,6 +255,36 @@ export function setAsideFocusTarget(preferPane = false): HTMLElement | null {
         bounds.left + Math.min(bounds.width / 2, 8), bounds.top + bounds.height / 2,
       ) ?? null);
   }) ?? null;
+}
+
+// requestRowRecord returns the connected request list element and SetAsideOrigin
+// for active, avoiding document-wide list lookups while the row stays mounted.
+function requestRowRecord(active: Element | null): { list: HTMLElement; origin: SetAsideOrigin } | undefined {
+  const row = originRow(active);
+  const list = row?.parentElement ?? null;
+  const name = list?.dataset.requestList;
+  const request = row?.dataset.requestRow;
+  if (row === null || list === null || name === undefined || request === undefined) return undefined;
+  return { list, origin: { list: name, request, requests: requestIDs(list), address: window.location.href } };
+}
+
+// syncOriginOrder keeps entry.origin.requests in sync with entry.list directly
+// on the already-held list element, allocating nothing during unrelated renders.
+function syncOriginOrder(entry: { list: HTMLElement; origin: SetAsideOrigin }) {
+  if (!entry.list.isConnected) return;
+  const children = entry.list.children;
+  const current = entry.origin.requests;
+  let same = true;
+  let count = 0;
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i];
+    if (!(child instanceof HTMLElement) || !child.hasAttribute("data-request-row")) continue;
+    if (same && (count >= current.length || current[count] !== child.dataset.requestRow)) same = false;
+    count++;
+  }
+  if (!same || count !== current.length) {
+    entry.origin = { ...entry.origin, requests: requestIDs(entry.list) };
+  }
 }
 
 // originRow finds the request row directly containing active, or the matching
