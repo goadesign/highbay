@@ -15378,6 +15378,50 @@ paths:
                                   verification_kind: deterministic
                             keep_architecture: {}
                             request_revision: Et quod praesentium.
+                            reviewed_choices:
+                                - answer: t9
+                                  commitment: a
+                                  decision_key: k83
+                                  question: Culpa repellat et.
+                                - answer: t9
+                                  commitment: a
+                                  decision_key: k83
+                                  question: Culpa repellat et.
+                            reviewed_predecessors:
+                                - change_id: q
+                                  request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                - change_id: q
+                                  request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                - change_id: q
+                                  request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            reviewed_removals:
+                                - decision_key: f8
+                                  previous:
+                                    commitment: u
+                                    option: a
+                                    source:
+                                        change_id: q
+                                        request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                    summary: Corrupti fugit aut eos ea consectetur.
+                                  question: Sunt cupiditate enim aut non illo omnis.
+                                - decision_key: f8
+                                  previous:
+                                    commitment: u
+                                    option: a
+                                    source:
+                                        change_id: q
+                                        request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                    summary: Corrupti fugit aut eos ea consectetur.
+                                  question: Sunt cupiditate enim aut non illo omnis.
+                                - decision_key: f8
+                                  previous:
+                                    commitment: u
+                                    option: a
+                                    source:
+                                        change_id: q
+                                        request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                    summary: Corrupti fugit aut eos ea consectetur.
+                                  question: Sunt cupiditate enim aut non illo omnis.
                             waive_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
                             waive_skeptic: false
             responses:
@@ -16899,7 +16943,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "409":
-                    description: 'conflict: request_revision names neither the card''s revision nor a waiting proposal''s, or it names the confirmed revision while a proposal waits (adopt or decline the proposal first); read the change with get_change.'
+                    description: 'conflict: The selected revision, a recorded answer, a choice the Agreement would save or end, or an earlier request changed after review, or a waiting proposal prevents refinement of the confirmed revision. Review the latest proposal before agreeing. Adopt or decline a waiting proposal before refining its confirmed revision.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -22172,7 +22216,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "500":
-                    description: 'live_target_stop_failed: The live target''s processes could not be confirmed stopped; stop and start Highbay.'
+                    description: 'live_target_stop_failed: The live target''s processes could not be confirmed stopped. Restarting Highbay clears it; another stop reports the same.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -22188,7 +22232,7 @@ paths:
             tags:
                 - highbay
             summary: get_live_target highbay
-            description: 'Report this server''s live target: none; starting, with the commit being built; running, with its commit, its address, when it became ready and, for each prompt whose draft it accepted, the prompt identifier, the version in force and when it was accepted; ended after an unexpected ending with confirmed cleanup, or not confirmed stopped, with what to do next. Prompt text is never returned. It changes nothing and saves nothing: an ended observation lasts until explicit stop, an accepted replacement, or server restart.'
+            description: 'Report this server''s live target: none; starting, with the commit being built; running, with its commit, its address, when it became ready and, for each prompt with a draft, the prompt identifier, the newest version sent, when it was sent and whether the target confirmed it; ended after an unexpected ending with confirmed cleanup; start_failed after an accepted start that did not produce a running target, with what failed; or not confirmed stopped, with what to do next. Prompt text is never returned. It changes nothing and saves nothing: an ended observation lasts until explicit stop, an accepted replacement, or server restart, and a failed start until the next accepted start or server restart.'
             operationId: highbay#get_live_target
             responses:
                 "200":
@@ -22199,58 +22243,9 @@ paths:
                                 $ref: '#/components/schemas/LiveTargetStatus'
                             example:
                                 live_target:
-                                    active_model:
-                                        connection:
-                                            gateway_addr: hjl
-                                            kind: gateway
-                                    candidate_commit: Aut earum dolores alias.
-                                    environment: Doloribus id maxime nobis quia.
-                                    prompts:
-                                        - accepted_at: "1979-11-05T23:32:08Z"
-                                          prompt_id: Rerum sint ut aperiam est.
-                                          service_key: 90e
-                                          version: Nisi consequuntur nulla error nisi quibusdam.
-                                        - accepted_at: "1979-11-05T23:32:08Z"
-                                          prompt_id: Rerum sint ut aperiam est.
-                                          service_key: 90e
-                                          version: Nisi consequuntur nulla error nisi quibusdam.
-                                        - accepted_at: "1979-11-05T23:32:08Z"
-                                          prompt_id: Rerum sint ut aperiam est.
-                                          service_key: 90e
-                                          version: Nisi consequuntur nulla error nisi quibusdam.
-                                        - accepted_at: "1979-11-05T23:32:08Z"
-                                          prompt_id: Rerum sint ut aperiam est.
-                                          service_key: 90e
-                                          version: Nisi consequuntur nulla error nisi quibusdam.
-                                    services:
-                                        - available_prompts:
-                                            - Recusandae nihil sit.
-                                            - Laudantium tempora placeat voluptatibus autem mollitia.
-                                            - Placeat eligendi ratione sint atque repellendus et.
-                                          service_key: w62
-                                          url: Itaque voluptates nam vel voluptate.
-                                        - available_prompts:
-                                            - Recusandae nihil sit.
-                                            - Laudantium tempora placeat voluptatibus autem mollitia.
-                                            - Placeat eligendi ratione sint atque repellendus et.
-                                          service_key: w62
-                                          url: Itaque voluptates nam vel voluptate.
-                                        - available_prompts:
-                                            - Recusandae nihil sit.
-                                            - Laudantium tempora placeat voluptatibus autem mollitia.
-                                            - Placeat eligendi ratione sint atque repellendus et.
-                                          service_key: w62
-                                          url: Itaque voluptates nam vel voluptate.
-                                        - available_prompts:
-                                            - Recusandae nihil sit.
-                                            - Laudantium tempora placeat voluptatibus autem mollitia.
-                                            - Placeat eligendi ratione sint atque repellendus et.
-                                          service_key: w62
-                                          url: Itaque voluptates nam vel voluptate.
-                                    started_at: "1980-10-21T23:13:41Z"
-                                    state: running
-                                    target_id: 592dfbd056af2253afdd30b581624d0a
-                                    url: Sit rerum commodi esse.
+                                    candidate_commit: Et ut est.
+                                    since: "2001-03-25T10:02:56Z"
+                                    state: starting
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -22268,7 +22263,7 @@ paths:
             tags:
                 - highbay
             summary: start_live_target highbay
-            description: Build the candidate commit for the owner's confirmed change and bind draft_override to this server's one live target. Stored verification settings use the operator's evaluator and need no build. Otherwise the change's current revision must have a build with accepted tests. The candidate programs come from candidate_commit and the test program from the accepted tests commit. When the generated test program declares no model gateway, the target starts without a model connection. Other written test programs require a chosen model. With a direct provider the executor serves the model through a loopback gateway and passes no provider settings to the program. Any local process can use that gateway while the target runs without receiving the provider key. Card, tests, model and plan refusals preserve the running target. After those checks a replacement stops the old target and discards its drafts, even if the new startup fails. An unexpected exit is reported after confirmed cleanup. A server restart leaves no live target.
+            description: Build the candidate commit for the owner's confirmed change and bind draft_override to this server's one live target. The Builder starts it with its tool, and the user starts a result with start_result. Stored verification settings use the operator's evaluator and need no build. Otherwise the change's current revision must have a build with accepted tests. The candidate programs come from candidate_commit and the test program from the accepted tests commit. When the generated test program declares no model gateway, the target starts without a model connection. Other written test programs require a chosen model. With a direct provider the executor serves the model through a loopback gateway and passes no provider settings to the program. Any local process can use that gateway while the target runs without receiving the provider key. Card, tests, model and plan refusals preserve the running target. After those checks a replacement stops the old target and discards its drafts, even if the new startup fails. An unexpected exit, and an accepted start that fails, are reported by get_live_target after confirmed cleanup. A server restart leaves no live target.
             operationId: highbay#start_live_target
             requestBody:
                 description: Request body for start_live_target.
@@ -22326,6 +22321,8 @@ paths:
                         tests_not_accepted: The current build has no accepted tests; the message names who acts next.
 
                         no_test_layout: The candidate or accepted tests lacks the required test layout.
+
+                        live_model_required: The accepted test program needs a model and none is chosen. Nothing changed. Choose one with configure_model, then start the target again.
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -22337,6 +22334,14 @@ paths:
                                         id: 123abc
                                         message: parameter 'p' must be an integer
                                         name: conflict
+                                        temporary: false
+                                        timeout: false
+                                live_model_required:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: live_model_required
                                         temporary: false
                                         timeout: false
                                 no_build:
@@ -22377,7 +22382,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "501":
-                    description: 'live_target_unavailable: The server cannot build or start the target. The message identifies unavailable verification, a missing model, or a test program whose declared requirements could not be verified.'
+                    description: 'live_target_unavailable: The server cannot build or start the target. The message identifies unavailable verification or a test program whose declared requirements could not be verified.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -22387,6 +22392,253 @@ paths:
                                 id: 123abc
                                 message: parameter 'p' must be an integer
                                 name: live_target_unavailable
+                                temporary: false
+                                timeout: false
+    /live-target/result:
+        post:
+            tags:
+                - highbay
+            summary: start_result highbay
+            description: Run the open build's current result on the user's computer from Try it live on the views page. It starts the same one live target as start_live_target, from the same accepted tests and model. Starting it stops the app that runs now and discards that app's changed prompt wording. A candidate_commit that is not the assembled commit of the open build is refused as a conflict. When the running app has wording that discard_prompts does not list at its newest version, such as a draft a Builder sent since the page read it, the start is refused too. Every refusal leaves the app and all its wording in place.
+            operationId: highbay#start_result
+            requestBody:
+                description: Request body for start_result.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/StartResultPayload'
+                        example:
+                            candidate_commit: 4f0b3c1d2e5a6978877665544332211009988776
+                            change_id: cw
+                            discard_prompts:
+                                - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                                  service_key: "08"
+                                  version: Autem earum impedit.
+                                - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                                  service_key: "08"
+                                  version: Autem earum impedit.
+                                - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                                  service_key: "08"
+                                  version: Autem earum impedit.
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/LiveTargetRecord'
+                            example:
+                                candidate_commit: Ut cumque.
+                                message: Et et eum cumque excepturi consequuntur.
+                                url: Aliquid sunt modi.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: No owned Change Card exists with this change_id.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: |-
+                        conflict: The change is not confirmed, a required commit is unavailable, the project folder was replaced, or the candidate changes hand-written test-module files or shares no history with the accepted tests.
+
+                        no_build: The current change revision has no usable build.
+
+                        tests_not_accepted: The current build has no accepted tests; the message names who acts next.
+
+                        no_test_layout: The candidate or accepted tests lacks the required test layout.
+
+                        live_model_required: The accepted test program needs a model and none is chosen. Nothing changed. Choose one with configure_model, then start the target again.
+
+                        prompt_wording_changed: The running app has changed prompt wording that discard_prompts does not list. Nothing was stopped. Show the user the current list from get_live_target and ask again.
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            examples:
+                                conflict:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: conflict
+                                        temporary: false
+                                        timeout: false
+                                live_model_required:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: live_model_required
+                                        temporary: false
+                                        timeout: false
+                                no_build:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: no_build
+                                        temporary: false
+                                        timeout: false
+                                no_test_layout:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: no_test_layout
+                                        temporary: false
+                                        timeout: false
+                                prompt_wording_changed:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: prompt_wording_changed
+                                        temporary: false
+                                        timeout: false
+                                tests_not_accepted:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: tests_not_accepted
+                                        temporary: false
+                                        timeout: false
+                "422":
+                    description: 'live_target_failed: The live target could not be built or started; the message says which step failed.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: live_target_failed
+                                temporary: false
+                                timeout: false
+                "501":
+                    description: 'live_target_unavailable: The server cannot build or start the target. The message identifies unavailable verification or a test program whose declared requirements could not be verified.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: live_target_unavailable
+                                temporary: false
+                                timeout: false
+    /live-target/result/stop:
+        post:
+            tags:
+                - highbay
+            summary: stop_result highbay
+            description: Stop the running result from Try it live on the views page and discard its changed prompt wording. When the app has wording that discard_prompts does not list at its newest version, the stop is refused, and the app and all its wording stay. If nothing runs, report that and clear an ended notice for this commit.
+            operationId: highbay#stop_result
+            requestBody:
+                description: Request body for stop_result.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/StopResultPayload'
+                        example:
+                            candidate_commit: 435796f2b253b3fa96e6e7cbb1c1cd11fe3f09c8
+                            discard_prompts:
+                                - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                                  service_key: "08"
+                                  version: Autem earum impedit.
+                                - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                                  service_key: "08"
+                                  version: Autem earum impedit.
+                                - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                                  service_key: "08"
+                                  version: Autem earum impedit.
+                                - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                                  service_key: "08"
+                                  version: Autem earum impedit.
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/StopLiveTargetResult'
+                            example:
+                                message: Nihil et.
+                                stopped: false
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: |-
+                        conflict: A different candidate is running. Read the live target before stopping it.
+
+                        prompt_wording_changed: The running app has changed prompt wording that discard_prompts does not list. Nothing was stopped. Show the user the current list from get_live_target and ask again.
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            examples:
+                                conflict:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: conflict
+                                        temporary: false
+                                        timeout: false
+                                prompt_wording_changed:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: prompt_wording_changed
+                                        temporary: false
+                                        timeout: false
+                "500":
+                    description: 'live_target_stop_failed: The live target''s processes could not be confirmed stopped. Restarting Highbay clears it; another stop reports the same.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: live_target_stop_failed
                                 temporary: false
                                 timeout: false
     /model-diagram-writing:
@@ -23412,7 +23664,7 @@ paths:
                     description: |-
                         no_live_target: No live target is running, so nothing changed. Call start_live_target with an owned confirmed change_id and a candidate commit first.
 
-                        live_target_ended: The live target is no longer running; start it again with start_live_target.
+                        live_target_ended: The live target stopped or was replaced, so the text is not in force. Call get_live_target before sending it again.
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -23949,6 +24201,78 @@ paths:
                                         - kind: defect
                                           message: h
                                           target_key: Eum recusandae cum magnam.
+                                    review:
+                                        answers:
+                                            - answer: "8"
+                                              question: h
+                                              question_id: sqa
+                                            - answer: "8"
+                                              question: h
+                                              question_id: sqa
+                                        choices:
+                                            - answer: t9
+                                              commitment: a
+                                              decision_key: k83
+                                              question: Culpa repellat et.
+                                            - answer: t9
+                                              commitment: a
+                                              decision_key: k83
+                                              question: Culpa repellat et.
+                                            - answer: t9
+                                              commitment: a
+                                              decision_key: k83
+                                              question: Culpa repellat et.
+                                        examples:
+                                            - expected_outcome: A maiores impedit odio et nisi.
+                                              id: Beatae est quisquam sed nisi quia.
+                                              input_summary: Quod eum iste autem unde.
+                                              scenario: Ut blanditiis tempora.
+                                              verification_kind: deterministic
+                                            - expected_outcome: A maiores impedit odio et nisi.
+                                              id: Beatae est quisquam sed nisi quia.
+                                              input_summary: Quod eum iste autem unde.
+                                              scenario: Ut blanditiis tempora.
+                                              verification_kind: deterministic
+                                            - expected_outcome: A maiores impedit odio et nisi.
+                                              id: Beatae est quisquam sed nisi quia.
+                                              input_summary: Quod eum iste autem unde.
+                                              scenario: Ut blanditiis tempora.
+                                              verification_kind: deterministic
+                                        predecessors:
+                                            - change_id: q
+                                              request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            - change_id: q
+                                              request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            - change_id: q
+                                              request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        removals:
+                                            - decision_key: f8
+                                              previous:
+                                                commitment: u
+                                                option: a
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Corrupti fugit aut eos ea consectetur.
+                                              question: Sunt cupiditate enim aut non illo omnis.
+                                            - decision_key: f8
+                                              previous:
+                                                commitment: u
+                                                option: a
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Corrupti fugit aut eos ea consectetur.
+                                              question: Sunt cupiditate enim aut non illo omnis.
+                                            - decision_key: f8
+                                              previous:
+                                                commitment: u
+                                                option: a
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Corrupti fugit aut eos ea consectetur.
+                                              question: Sunt cupiditate enim aut non illo omnis.
                                     review_id: review_zzfyiqx5rzacotkkrchx27jrqz
                                     state: blocked
                                 areas:
@@ -35853,7 +36177,7 @@ paths:
             tags:
                 - highbay
             summary: init_project highbay
-            description: Initialize a Highbay starter project in the bound workspace. Highbay generates the Go module, service, and verification harness and commits the starter. A clean documentation-only Git repository keeps its branch, history, and tracked documentation. The project is blank unless worked_example requests the worked example. The tool reports progress during generation and publication.
+            description: Initialize a Highbay starter project in the bound workspace. Highbay commits the Go module, system design, diagram, and empty Story. The worked example also contains a service and evaluator. A clean documentation-only Git repository keeps its branch, history, and tracked documentation. The project is blank unless worked_example requests the worked example. The tool reports progress during generation and publication.
             operationId: highbay#init_project
             requestBody:
                 description: Request body for init_project.
@@ -35918,7 +36242,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "501":
-                    description: 'not_implemented: This control plane has no exact Highbay module version configured for starter generation.'
+                    description: 'not_implemented: The worked example needs an exact Highbay module version, and this server has none configured.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -38861,6 +39185,65 @@ components:
                 - summary
                 - change_id
                 - request_revision
+        AgreementAnswer:
+            type: object
+            properties:
+                answer:
+                    type: string
+                    description: Option the person chose and this proposal implements.
+                    example: "8"
+                    minLength: 1
+                question:
+                    type: string
+                    description: The question the answer resolves.
+                    example: h
+                    minLength: 1
+                question_id:
+                    type: string
+                    description: Stable identifier used to submit the answer in confirm_intent.
+                    example: sqa
+                    minLength: 1
+            description: One answer to a brief question that the person reads before agreeing to a proposal.
+            example:
+                answer: "8"
+                question: h
+                question_id: sqa
+            required:
+                - question_id
+                - question
+                - answer
+        AgreementChoice:
+            type: object
+            properties:
+                answer:
+                    type: string
+                    description: Label of the chosen option, or the person's own words.
+                    example: t9
+                    minLength: 1
+                commitment:
+                    type: string
+                    description: Exact promise the Agreement authorizes. Omitted when the answer is saved without authorizing a promise, for example on an unfinished Flow.
+                    example: a
+                    minLength: 1
+                decision_key:
+                    type: string
+                    description: Stable key of the Decision.
+                    example: k83
+                    minLength: 1
+                question:
+                    type: string
+                    description: The question the choice answers.
+                    example: Culpa repellat et.
+            description: One choice recorded by agreeing to a proposal, in the words shown to the person.
+            example:
+                answer: t9
+                commitment: a
+                decision_key: k83
+                question: Culpa repellat et.
+            required:
+                - decision_key
+                - question
+                - answer
         AgreementIndependentReview:
             type: object
             properties:
@@ -39068,6 +39451,184 @@ components:
             required:
                 - agreement
                 - followup_defects
+        AgreementReview:
+            type: object
+            properties:
+                answers:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/AgreementAnswer'
+                    description: The draft answers to the proposal's brief questions, in question order. Show each question and answer together. Send the answers in confirm_intent keyed by question_id. Empty when there are no answers.
+                    example:
+                        - answer: "8"
+                          question: h
+                          question_id: sqa
+                        - answer: "8"
+                          question: h
+                          question_id: sqa
+                choices:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/AgreementChoice'
+                    description: Every choice the saved Agreement would record, in Decision key order. Empty when it would record none. Show these to the person and send the same list as reviewed_choices.
+                    example:
+                        - answer: t9
+                          commitment: a
+                          decision_key: k83
+                          question: Culpa repellat et.
+                        - answer: t9
+                          commitment: a
+                          decision_key: k83
+                          question: Culpa repellat et.
+                        - answer: t9
+                          commitment: a
+                          decision_key: k83
+                          question: Culpa repellat et.
+                examples:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/AcceptanceExample'
+                    description: The exact saved example table for this proposal.
+                    example:
+                        - expected_outcome: A maiores impedit odio et nisi.
+                          id: Beatae est quisquam sed nisi quia.
+                          input_summary: Quod eum iste autem unde.
+                          scenario: Ut blanditiis tempora.
+                          verification_kind: deterministic
+                        - expected_outcome: A maiores impedit odio et nisi.
+                          id: Beatae est quisquam sed nisi quia.
+                          input_summary: Quod eum iste autem unde.
+                          scenario: Ut blanditiis tempora.
+                          verification_kind: deterministic
+                        - expected_outcome: A maiores impedit odio et nisi.
+                          id: Beatae est quisquam sed nisi quia.
+                          input_summary: Quod eum iste autem unde.
+                          scenario: Ut blanditiis tempora.
+                          verification_kind: deterministic
+                predecessors:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ChangeRevision'
+                    description: The earlier revisions in effect when these choices and removals were read, in the order the proposal uses them.
+                    example:
+                        - change_id: q
+                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        - change_id: q
+                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        - change_id: q
+                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                removals:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/DroppedChoice'
+                    description: Every earlier choice this Agreement would end because the person accepted its removal, in Decision key order. A choice made again since then is not listed. Show these to the person and send the same list as reviewed_removals.
+                    example:
+                        - decision_key: f8
+                          previous:
+                            commitment: u
+                            option: a
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Corrupti fugit aut eos ea consectetur.
+                          question: Sunt cupiditate enim aut non illo omnis.
+                        - decision_key: f8
+                          previous:
+                            commitment: u
+                            option: a
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Corrupti fugit aut eos ea consectetur.
+                          question: Sunt cupiditate enim aut non illo omnis.
+                        - decision_key: f8
+                          previous:
+                            commitment: u
+                            option: a
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Corrupti fugit aut eos ea consectetur.
+                          question: Sunt cupiditate enim aut non illo omnis.
+            description: The reviewed values for one proposal. The page shows the choices and removals and submits these same values on Agree.
+            example:
+                answers:
+                    - answer: "8"
+                      question: h
+                      question_id: sqa
+                    - answer: "8"
+                      question: h
+                      question_id: sqa
+                choices:
+                    - answer: t9
+                      commitment: a
+                      decision_key: k83
+                      question: Culpa repellat et.
+                    - answer: t9
+                      commitment: a
+                      decision_key: k83
+                      question: Culpa repellat et.
+                    - answer: t9
+                      commitment: a
+                      decision_key: k83
+                      question: Culpa repellat et.
+                examples:
+                    - expected_outcome: A maiores impedit odio et nisi.
+                      id: Beatae est quisquam sed nisi quia.
+                      input_summary: Quod eum iste autem unde.
+                      scenario: Ut blanditiis tempora.
+                      verification_kind: deterministic
+                    - expected_outcome: A maiores impedit odio et nisi.
+                      id: Beatae est quisquam sed nisi quia.
+                      input_summary: Quod eum iste autem unde.
+                      scenario: Ut blanditiis tempora.
+                      verification_kind: deterministic
+                    - expected_outcome: A maiores impedit odio et nisi.
+                      id: Beatae est quisquam sed nisi quia.
+                      input_summary: Quod eum iste autem unde.
+                      scenario: Ut blanditiis tempora.
+                      verification_kind: deterministic
+                predecessors:
+                    - change_id: q
+                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    - change_id: q
+                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    - change_id: q
+                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                removals:
+                    - decision_key: f8
+                      previous:
+                        commitment: u
+                        option: a
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Corrupti fugit aut eos ea consectetur.
+                      question: Sunt cupiditate enim aut non illo omnis.
+                    - decision_key: f8
+                      previous:
+                        commitment: u
+                        option: a
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Corrupti fugit aut eos ea consectetur.
+                      question: Sunt cupiditate enim aut non illo omnis.
+                    - decision_key: f8
+                      previous:
+                        commitment: u
+                        option: a
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Corrupti fugit aut eos ea consectetur.
+                      question: Sunt cupiditate enim aut non illo omnis.
+            required:
+                - predecessors
+                - answers
+                - examples
+                - choices
+                - removals
         AmbiguityEdit:
             type: object
             properties:
@@ -46241,7 +46802,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/ChangeRevision'
-                    description: Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.
+                    description: Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.
                     example:
                         - change_id: q
                           request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
@@ -51105,7 +51666,7 @@ components:
             properties:
                 answers:
                     type: object
-                    description: Selected resolution per ambiguity question ID. Answer every current question, and give each value exactly as one string from that question's options, character for character. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide first (send_team_message with a revise_answers context); the user confirms the revision that implements it.
+                    description: Selected resolution per ambiguity question ID. Answer every current question, and give each value exactly as one string from that question's options, character for character. On a waiting proposal, an answer must match any answer already recorded for that question. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide first (send_team_message with a revise_answers context); the user confirms the revision that implements it.
                     example:
                         Facilis placeat quas.: Nostrum repellendus suscipit inventore reprehenderit explicabo.
                         Itaque aut.: Quo ipsum ipsum odit.
@@ -51143,6 +51704,65 @@ components:
                     type: string
                     description: Reviewed CP1 request_revision digest being confirmed.
                     example: Et quod praesentium.
+                reviewed_choices:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/AgreementChoice'
+                    description: The choices the person saw in the proposal's agreement review, or the earlier proposal's review when several requests are agreed together. Send [] when there are none. Highbay refuses with conflict when agreeing would save anything else. Refining an agreement already in force does not use this list.
+                    example:
+                        - answer: t9
+                          commitment: a
+                          decision_key: k83
+                          question: Culpa repellat et.
+                        - answer: t9
+                          commitment: a
+                          decision_key: k83
+                          question: Culpa repellat et.
+                reviewed_predecessors:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ChangeRevision'
+                    description: The exact earlier agreements or waiting drafts the person reviewed, in the order of the proposal's earlier requests. Use the earlier request's agreed revision when Studio reports one, and the recorded revision while it still awaits agreement. When agreeing to several requests together, use the saved agreement returned for each earlier request. Send an empty list for a standalone change.
+                    example:
+                        - change_id: q
+                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        - change_id: q
+                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        - change_id: q
+                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                reviewed_removals:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/DroppedChoice'
+                    description: The earlier choices the person reviewed as ending with this Agreement, exactly as listed beside the reviewed choices. Send [] when there are none.
+                    example:
+                        - decision_key: f8
+                          previous:
+                            commitment: u
+                            option: a
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Corrupti fugit aut eos ea consectetur.
+                          question: Sunt cupiditate enim aut non illo omnis.
+                        - decision_key: f8
+                          previous:
+                            commitment: u
+                            option: a
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Corrupti fugit aut eos ea consectetur.
+                          question: Sunt cupiditate enim aut non illo omnis.
+                        - decision_key: f8
+                          previous:
+                            commitment: u
+                            option: a
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Corrupti fugit aut eos ea consectetur.
+                          question: Sunt cupiditate enim aut non illo omnis.
                 waive_review_id:
                     $ref: '#/components/schemas/ReviewID'
                 waive_skeptic:
@@ -51174,11 +51794,58 @@ components:
                       verification_kind: deterministic
                 keep_architecture: {}
                 request_revision: Et quod praesentium.
+                reviewed_choices:
+                    - answer: t9
+                      commitment: a
+                      decision_key: k83
+                      question: Culpa repellat et.
+                    - answer: t9
+                      commitment: a
+                      decision_key: k83
+                      question: Culpa repellat et.
+                reviewed_predecessors:
+                    - change_id: q
+                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    - change_id: q
+                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    - change_id: q
+                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                reviewed_removals:
+                    - decision_key: f8
+                      previous:
+                        commitment: u
+                        option: a
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Corrupti fugit aut eos ea consectetur.
+                      question: Sunt cupiditate enim aut non illo omnis.
+                    - decision_key: f8
+                      previous:
+                        commitment: u
+                        option: a
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Corrupti fugit aut eos ea consectetur.
+                      question: Sunt cupiditate enim aut non illo omnis.
+                    - decision_key: f8
+                      previous:
+                        commitment: u
+                        option: a
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Corrupti fugit aut eos ea consectetur.
+                      question: Sunt cupiditate enim aut non illo omnis.
                 waive_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
                 waive_skeptic: false
             required:
                 - change_id
                 - request_revision
+                - reviewed_predecessors
+                - reviewed_choices
+                - reviewed_removals
                 - answers
                 - examples
         ConfirmedAnswer:
@@ -54259,6 +54926,35 @@ components:
                 started_at: "2014-08-25T17:47:59Z"
             required:
                 - started_at
+        DroppedChoice:
+            type: object
+            properties:
+                decision_key:
+                    type: string
+                    description: Stable key of the Decision.
+                    example: f8
+                    minLength: 1
+                previous:
+                    $ref: '#/components/schemas/RecordedCommitment'
+                question:
+                    type: string
+                    description: The question the person answered earlier.
+                    example: Sunt cupiditate enim aut non illo omnis.
+            description: An earlier choice that no longer stands once the person agrees to a proposal, because they accepted its removal.
+            example:
+                decision_key: f8
+                previous:
+                    commitment: u
+                    option: a
+                    source:
+                        change_id: q
+                        request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    summary: Corrupti fugit aut eos ea consectetur.
+                question: Sunt cupiditate enim aut non illo omnis.
+            required:
+                - decision_key
+                - question
+                - previous
         EarlierAnswerReview:
             type: object
             properties:
@@ -54421,8 +55117,89 @@ components:
                                 type: string
                                 enum:
                                     - proposal
-                          example: {}
+                            review:
+                                $ref: '#/components/schemas/AgreementReview'
+                            summary:
+                                type: string
+                                description: The proposal summary that identifies this earlier request on the Agreement page.
+                                example: Eveniet adipisci facilis aut.
+                          example:
+                            review:
+                                answers:
+                                    - answer: "8"
+                                      question: h
+                                      question_id: sqa
+                                    - answer: "8"
+                                      question: h
+                                      question_id: sqa
+                                choices:
+                                    - answer: t9
+                                      commitment: a
+                                      decision_key: k83
+                                      question: Culpa repellat et.
+                                    - answer: t9
+                                      commitment: a
+                                      decision_key: k83
+                                      question: Culpa repellat et.
+                                    - answer: t9
+                                      commitment: a
+                                      decision_key: k83
+                                      question: Culpa repellat et.
+                                examples:
+                                    - expected_outcome: A maiores impedit odio et nisi.
+                                      id: Beatae est quisquam sed nisi quia.
+                                      input_summary: Quod eum iste autem unde.
+                                      scenario: Ut blanditiis tempora.
+                                      verification_kind: deterministic
+                                    - expected_outcome: A maiores impedit odio et nisi.
+                                      id: Beatae est quisquam sed nisi quia.
+                                      input_summary: Quod eum iste autem unde.
+                                      scenario: Ut blanditiis tempora.
+                                      verification_kind: deterministic
+                                    - expected_outcome: A maiores impedit odio et nisi.
+                                      id: Beatae est quisquam sed nisi quia.
+                                      input_summary: Quod eum iste autem unde.
+                                      scenario: Ut blanditiis tempora.
+                                      verification_kind: deterministic
+                                predecessors:
+                                    - change_id: q
+                                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                    - change_id: q
+                                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                    - change_id: q
+                                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                removals:
+                                    - decision_key: f8
+                                      previous:
+                                        commitment: u
+                                        option: a
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Corrupti fugit aut eos ea consectetur.
+                                      question: Sunt cupiditate enim aut non illo omnis.
+                                    - decision_key: f8
+                                      previous:
+                                        commitment: u
+                                        option: a
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Corrupti fugit aut eos ea consectetur.
+                                      question: Sunt cupiditate enim aut non illo omnis.
+                                    - decision_key: f8
+                                      previous:
+                                        commitment: u
+                                        option: a
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Corrupti fugit aut eos ea consectetur.
+                                      question: Sunt cupiditate enim aut non illo omnis.
+                            summary: Eveniet adipisci facilis aut.
                           required:
+                            - summary
+                            - review
                             - kind
                         - type: object
                           properties:
@@ -55477,16 +56254,16 @@ components:
             properties:
                 dir:
                     type: string
-                    description: Use . to initialize the bound workspace itself while preserving allowed agent configuration, or pass a direct child name. When omitted or empty, defaults to . when module_path is omitted, or to the service name derived from module_path when module_path is given.
+                    description: Use . to initialize the bound workspace itself while preserving allowed agent configuration, or pass a direct child name. When omitted or empty, defaults to . when module_path is omitted, or to the last element of module_path when given.
                     example: .
                 module_path:
                     type: string
-                    description: 'Optional Go module path of the new service (for example example.com/shop). Omit unless the user gave one: Highbay derives example.com/<service> from the target folder name.'
+                    description: Optional Go module path of the new project (for example example.com/shop). Omit unless the user gave one. Highbay derives the path from the target folder name.
                     example: example.com/shop
                     minLength: 3
                 worked_example:
                     type: boolean
-                    description: 'Omit it for the user''s own product: Highbay creates a blank service with no methods, no Story flows and one test that the program starts, ready for the first change. Set true only when the user asks to see Highbay''s worked example, a price-answering service with a helper agent, a model gateway and its own tests.'
+                    description: Omit it to start the user's project with a system design, diagram, and empty Story. The first change adds services and tests. Set true only when the user asks for the worked example, a price-answering service with a helper agent, a model gateway and its own tests.
                     default: false
                     example: true
             description: Request body for init_project.
@@ -55499,7 +56276,7 @@ components:
             properties:
                 commit:
                     type: string
-                    description: Full commit ID of the initial starter commit created in the initialized repository (40 or 64 lowercase hex characters); start_live_target and verify_change take this commit ID.
+                    description: Full Git ID of the initial commit in the initialized repository (40 or 64 lowercase hex characters).
                     example: a08cbf69b1db00ad948eeb166939416387873f1279d26e45587b5651f6ddc7ba
                     pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
                 dir:
@@ -55512,9 +56289,9 @@ components:
                     example: Repudiandae facilis minima et.
                 service_name:
                     type: string
-                    description: Derived service name.
+                    description: Service created when the user requested the runnable worked example.
                     example: Praesentium aut.
-            description: Newly initialized Highbay starter project directory, derived service identity, and initial Git commit.
+            description: Initialized Highbay project directory, Go module path, and initial Git commit.
             example:
                 commit: a08cbf69b1db00ad948eeb166939416387873f1279d26e45587b5651f6ddc7ba
                 dir: Non maxime eos qui numquam pariatur.
@@ -55523,7 +56300,6 @@ components:
             required:
                 - dir
                 - module_path
-                - service_name
                 - commit
         InitializeProject:
             type: object
@@ -56268,15 +57044,19 @@ components:
         LivePrompt:
             type: object
             properties:
-                accepted_at:
-                    type: string
-                    description: When the live target first accepted the version in force. A later draft that the target answers with the same version, such as the same text sent again, keeps this time.
-                    example: "1979-11-05T23:32:08Z"
-                    format: date-time
+                confirmed:
+                    type: boolean
+                    description: 'Whether the live target accepted this version. It is false while the update is under way and after its answer was lost: the target may use this version, or still the wording before it.'
+                    example: false
                 prompt_id:
                     type: string
                     description: Registered prompt identifier.
                     example: Rerum sint ut aperiam est.
+                sent_at:
+                    type: string
+                    description: When this version was sent. Sending the same text again keeps this time.
+                    example: "1974-02-11T19:56:32Z"
+                    format: date-time
                 service_key:
                     type: string
                     description: Service key owning this prompt in a multi-service live target.
@@ -56284,18 +57064,20 @@ components:
                     minLength: 1
                 version:
                     type: string
-                    description: Version of the text in force, as the live target returned it.
+                    description: Version of the wording, as get_live_target reports it.
                     example: Nisi consequuntur nulla error nisi quibusdam.
-            description: 'A prompt whose text the live target replaced with an accepted draft, and the version now in force. There is one entry per (service_key, prompt_id): a later draft of the same prompt replaces it. The text itself is never returned.'
+            description: 'A prompt with a draft, and the newest version sent to the live target. There is one entry per (service_key, prompt_id): a later draft of the same prompt replaces it, and a draft the target refuses changes nothing. The text itself is never returned.'
             example:
-                accepted_at: "1979-11-05T23:32:08Z"
+                confirmed: false
                 prompt_id: Rerum sint ut aperiam est.
+                sent_at: "1974-02-11T19:56:32Z"
                 service_key: 90e
                 version: Nisi consequuntur nulla error nisi quibusdam.
             required:
+                - sent_at
+                - confirmed
                 - prompt_id
                 - version
-                - accepted_at
         LiveServiceTarget:
             type: object
             properties:
@@ -56359,60 +57141,11 @@ components:
             properties:
                 live_target:
                     type: object
-                    description: none when no live target runs; starting while one is built and started; running with its commit, address, start time and the prompts whose drafts are in force; not_confirmed_stopped when its processes could not be confirmed stopped; ended when a ready target ended unexpectedly and cleanup is confirmed.
+                    description: none when no live target runs; starting while one is built and started; running with its commit, address, start time and the prompts whose drafts are in force; not_confirmed_stopped when its processes could not be confirmed stopped; ended when a ready target ended unexpectedly and cleanup is confirmed; start_failed when the last accepted start did not produce a running target and cleanup is confirmed.
                     example:
-                        active_model:
-                            connection:
-                                gateway_addr: hjl
-                                kind: gateway
-                        candidate_commit: Aut earum dolores alias.
-                        environment: Doloribus id maxime nobis quia.
-                        prompts:
-                            - accepted_at: "1979-11-05T23:32:08Z"
-                              prompt_id: Rerum sint ut aperiam est.
-                              service_key: 90e
-                              version: Nisi consequuntur nulla error nisi quibusdam.
-                            - accepted_at: "1979-11-05T23:32:08Z"
-                              prompt_id: Rerum sint ut aperiam est.
-                              service_key: 90e
-                              version: Nisi consequuntur nulla error nisi quibusdam.
-                            - accepted_at: "1979-11-05T23:32:08Z"
-                              prompt_id: Rerum sint ut aperiam est.
-                              service_key: 90e
-                              version: Nisi consequuntur nulla error nisi quibusdam.
-                            - accepted_at: "1979-11-05T23:32:08Z"
-                              prompt_id: Rerum sint ut aperiam est.
-                              service_key: 90e
-                              version: Nisi consequuntur nulla error nisi quibusdam.
-                        services:
-                            - available_prompts:
-                                - Recusandae nihil sit.
-                                - Laudantium tempora placeat voluptatibus autem mollitia.
-                                - Placeat eligendi ratione sint atque repellendus et.
-                              service_key: w62
-                              url: Itaque voluptates nam vel voluptate.
-                            - available_prompts:
-                                - Recusandae nihil sit.
-                                - Laudantium tempora placeat voluptatibus autem mollitia.
-                                - Placeat eligendi ratione sint atque repellendus et.
-                              service_key: w62
-                              url: Itaque voluptates nam vel voluptate.
-                            - available_prompts:
-                                - Recusandae nihil sit.
-                                - Laudantium tempora placeat voluptatibus autem mollitia.
-                                - Placeat eligendi ratione sint atque repellendus et.
-                              service_key: w62
-                              url: Itaque voluptates nam vel voluptate.
-                            - available_prompts:
-                                - Recusandae nihil sit.
-                                - Laudantium tempora placeat voluptatibus autem mollitia.
-                                - Placeat eligendi ratione sint atque repellendus et.
-                              service_key: w62
-                              url: Itaque voluptates nam vel voluptate.
-                        started_at: "1980-10-21T23:13:41Z"
-                        state: running
-                        target_id: 592dfbd056af2253afdd30b581624d0a
-                        url: Sit rerum commodi esse.
+                        candidate_commit: Et ut est.
+                        since: "2001-03-25T10:02:56Z"
+                        state: starting
                     anyOf:
                         - type: object
                           properties:
@@ -56461,18 +57194,21 @@ components:
                                 type: array
                                 items:
                                     $ref: '#/components/schemas/LivePrompt'
-                                description: One entry per prompt whose draft it accepted, sorted by service_key and prompt_id; empty when none.
+                                description: One entry per prompt with a draft, sorted by service_key and prompt_id; empty when none.
                                 example:
-                                    - accepted_at: "1979-11-05T23:32:08Z"
+                                    - confirmed: false
                                       prompt_id: Rerum sint ut aperiam est.
+                                      sent_at: "1974-02-11T19:56:32Z"
                                       service_key: 90e
                                       version: Nisi consequuntur nulla error nisi quibusdam.
-                                    - accepted_at: "1979-11-05T23:32:08Z"
+                                    - confirmed: false
                                       prompt_id: Rerum sint ut aperiam est.
+                                      sent_at: "1974-02-11T19:56:32Z"
                                       service_key: 90e
                                       version: Nisi consequuntur nulla error nisi quibusdam.
-                                    - accepted_at: "1979-11-05T23:32:08Z"
+                                    - confirmed: false
                                       prompt_id: Rerum sint ut aperiam est.
+                                      sent_at: "1974-02-11T19:56:32Z"
                                       service_key: 90e
                                       version: Nisi consequuntur nulla error nisi quibusdam.
                             services:
@@ -56516,16 +57252,19 @@ components:
                             candidate_commit: Pariatur consequuntur voluptate dolorum ut ipsam quis.
                             environment: Corporis quod qui dolores odio illum officiis.
                             prompts:
-                                - accepted_at: "1979-11-05T23:32:08Z"
+                                - confirmed: false
                                   prompt_id: Rerum sint ut aperiam est.
+                                  sent_at: "1974-02-11T19:56:32Z"
                                   service_key: 90e
                                   version: Nisi consequuntur nulla error nisi quibusdam.
-                                - accepted_at: "1979-11-05T23:32:08Z"
+                                - confirmed: false
                                   prompt_id: Rerum sint ut aperiam est.
+                                  sent_at: "1974-02-11T19:56:32Z"
                                   service_key: 90e
                                   version: Nisi consequuntur nulla error nisi quibusdam.
-                                - accepted_at: "1979-11-05T23:32:08Z"
+                                - confirmed: false
                                   prompt_id: Rerum sint ut aperiam est.
+                                  sent_at: "1974-02-11T19:56:32Z"
                                   service_key: 90e
                                   version: Nisi consequuntur nulla error nisi quibusdam.
                             services:
@@ -56607,61 +57346,50 @@ components:
                             - ended_at
                             - message
                             - state
+                        - type: object
+                          properties:
+                            candidate_commit:
+                                type: string
+                                description: The commit that did not start.
+                                example: Et eveniet.
+                            failed_at:
+                                type: string
+                                description: When the server observed the failure.
+                                example: "1977-01-15T07:38:43Z"
+                                format: date-time
+                            failed_step:
+                                type: string
+                                description: 'Which step failed: prepare obtains the candidate, the accepted tests and their dependencies; build compiles them; start covers launching the program and waiting until it is ready.'
+                                example: start
+                                enum:
+                                    - prepare
+                                    - build
+                                    - start
+                            message:
+                                type: string
+                                description: What failed and what to do next. After a failed prepare or build it names the builder's own tool, so a page words those two steps itself.
+                                example: Unde explicabo minima sint.
+                            state:
+                                type: string
+                                enum:
+                                    - start_failed
+                          example:
+                            candidate_commit: Et eveniet.
+                            failed_at: "1977-01-15T07:38:43Z"
+                            failed_step: start
+                            message: Unde explicabo minima sint.
+                          required:
+                            - candidate_commit
+                            - failed_at
+                            - failed_step
+                            - message
+                            - state
             description: This server's live target, as get_live_target reports it.
             example:
                 live_target:
-                    active_model:
-                        connection:
-                            gateway_addr: hjl
-                            kind: gateway
-                    candidate_commit: Aut earum dolores alias.
-                    environment: Doloribus id maxime nobis quia.
-                    prompts:
-                        - accepted_at: "1979-11-05T23:32:08Z"
-                          prompt_id: Rerum sint ut aperiam est.
-                          service_key: 90e
-                          version: Nisi consequuntur nulla error nisi quibusdam.
-                        - accepted_at: "1979-11-05T23:32:08Z"
-                          prompt_id: Rerum sint ut aperiam est.
-                          service_key: 90e
-                          version: Nisi consequuntur nulla error nisi quibusdam.
-                        - accepted_at: "1979-11-05T23:32:08Z"
-                          prompt_id: Rerum sint ut aperiam est.
-                          service_key: 90e
-                          version: Nisi consequuntur nulla error nisi quibusdam.
-                        - accepted_at: "1979-11-05T23:32:08Z"
-                          prompt_id: Rerum sint ut aperiam est.
-                          service_key: 90e
-                          version: Nisi consequuntur nulla error nisi quibusdam.
-                    services:
-                        - available_prompts:
-                            - Recusandae nihil sit.
-                            - Laudantium tempora placeat voluptatibus autem mollitia.
-                            - Placeat eligendi ratione sint atque repellendus et.
-                          service_key: w62
-                          url: Itaque voluptates nam vel voluptate.
-                        - available_prompts:
-                            - Recusandae nihil sit.
-                            - Laudantium tempora placeat voluptatibus autem mollitia.
-                            - Placeat eligendi ratione sint atque repellendus et.
-                          service_key: w62
-                          url: Itaque voluptates nam vel voluptate.
-                        - available_prompts:
-                            - Recusandae nihil sit.
-                            - Laudantium tempora placeat voluptatibus autem mollitia.
-                            - Placeat eligendi ratione sint atque repellendus et.
-                          service_key: w62
-                          url: Itaque voluptates nam vel voluptate.
-                        - available_prompts:
-                            - Recusandae nihil sit.
-                            - Laudantium tempora placeat voluptatibus autem mollitia.
-                            - Placeat eligendi ratione sint atque repellendus et.
-                          service_key: w62
-                          url: Itaque voluptates nam vel voluptate.
-                    started_at: "1980-10-21T23:13:41Z"
-                    state: running
-                    target_id: 592dfbd056af2253afdd30b581624d0a
-                    url: Sit rerum commodi esse.
+                    candidate_commit: Et ut est.
+                    since: "2001-03-25T10:02:56Z"
+                    state: starting
             required:
                 - live_target
         LiveTargetTrialRef:
@@ -60798,6 +61526,30 @@ components:
                 - target_id
                 - run_id
                 - agreements
+        PromptVersion:
+            type: object
+            properties:
+                prompt_id:
+                    type: string
+                    description: Registered prompt identifier.
+                    example: Ipsam suscipit nesciunt cupiditate.
+                service_key:
+                    type: string
+                    description: Service key owning this prompt in a multi-service live target.
+                    example: "08"
+                    minLength: 1
+                version:
+                    type: string
+                    description: Version of the wording, as get_live_target reports it.
+                    example: Autem earum impedit.
+            description: One prompt of a live target and the version of its wording, never the text.
+            example:
+                prompt_id: Ipsam suscipit nesciunt cupiditate.
+                service_key: "08"
+                version: Autem earum impedit.
+            required:
+                - prompt_id
+                - version
         ProposalArchitecture:
             type: object
             properties:
@@ -71902,6 +72654,52 @@ components:
             type: object
             description: 'Draft nothing for this saved request yet: design waits for the person''s Start designing in Highbay, and Highbay then tells the Architect on the same change_id. A Plan change only asks for the request''s scope and outcomes (plan_request); it does not end this wait.'
             example: {}
+        StartResultPayload:
+            type: object
+            properties:
+                candidate_commit:
+                    type: string
+                    description: Full candidate commit of the result, in the candidate repository's object format.
+                    example: 4f0b3c1d2e5a6978877665544332211009988776
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                change_id:
+                    type: string
+                    description: Owned, confirmed change of the open build, from the workspace overview.
+                    example: cw
+                    minLength: 1
+                discard_prompts:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/PromptVersion'
+                    description: Every changed prompt the user saw in the running app and agreed to lose, at the version shown; empty when none was shown.
+                    example:
+                        - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                          service_key: "08"
+                          version: Autem earum impedit.
+                        - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                          service_key: "08"
+                          version: Autem earum impedit.
+                        - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                          service_key: "08"
+                          version: Autem earum impedit.
+            description: Request body for start_result.
+            example:
+                candidate_commit: 4f0b3c1d2e5a6978877665544332211009988776
+                change_id: cw
+                discard_prompts:
+                    - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                      service_key: "08"
+                      version: Autem earum impedit.
+                    - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                      service_key: "08"
+                      version: Autem earum impedit.
+                    - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                      service_key: "08"
+                      version: Autem earum impedit.
+            required:
+                - change_id
+                - candidate_commit
+                - discard_prompts
         StartSavedRepositoryBriefRequestBody:
             type: object
             properties:
@@ -73029,6 +73827,51 @@ components:
             required:
                 - stopped
                 - message
+        StopResultPayload:
+            type: object
+            properties:
+                candidate_commit:
+                    type: string
+                    description: Full candidate commit of the running result, from get_live_target.
+                    example: 435796f2b253b3fa96e6e7cbb1c1cd11fe3f09c8
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                discard_prompts:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/PromptVersion'
+                    description: Every changed prompt the user saw in the running app and agreed to lose, at the version shown; empty when none was shown.
+                    example:
+                        - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                          service_key: "08"
+                          version: Autem earum impedit.
+                        - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                          service_key: "08"
+                          version: Autem earum impedit.
+                        - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                          service_key: "08"
+                          version: Autem earum impedit.
+                        - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                          service_key: "08"
+                          version: Autem earum impedit.
+            description: Request body for stop_result.
+            example:
+                candidate_commit: 435796f2b253b3fa96e6e7cbb1c1cd11fe3f09c8
+                discard_prompts:
+                    - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                      service_key: "08"
+                      version: Autem earum impedit.
+                    - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                      service_key: "08"
+                      version: Autem earum impedit.
+                    - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                      service_key: "08"
+                      version: Autem earum impedit.
+                    - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                      service_key: "08"
+                      version: Autem earum impedit.
+            required:
+                - candidate_commit
+                - discard_prompts
         StoppedAgentActivity:
             type: object
             properties:
@@ -74360,6 +75203,8 @@ components:
                         - kind: defect
                           message: h
                           target_key: Eum recusandae cum magnam.
+                review:
+                    $ref: '#/components/schemas/AgreementReview'
                 review_id:
                     $ref: '#/components/schemas/ReviewID'
                 state:
@@ -74385,11 +75230,84 @@ components:
                     - kind: defect
                       message: h
                       target_key: Eum recusandae cum magnam.
+                review:
+                    answers:
+                        - answer: "8"
+                          question: h
+                          question_id: sqa
+                        - answer: "8"
+                          question: h
+                          question_id: sqa
+                    choices:
+                        - answer: t9
+                          commitment: a
+                          decision_key: k83
+                          question: Culpa repellat et.
+                        - answer: t9
+                          commitment: a
+                          decision_key: k83
+                          question: Culpa repellat et.
+                        - answer: t9
+                          commitment: a
+                          decision_key: k83
+                          question: Culpa repellat et.
+                    examples:
+                        - expected_outcome: A maiores impedit odio et nisi.
+                          id: Beatae est quisquam sed nisi quia.
+                          input_summary: Quod eum iste autem unde.
+                          scenario: Ut blanditiis tempora.
+                          verification_kind: deterministic
+                        - expected_outcome: A maiores impedit odio et nisi.
+                          id: Beatae est quisquam sed nisi quia.
+                          input_summary: Quod eum iste autem unde.
+                          scenario: Ut blanditiis tempora.
+                          verification_kind: deterministic
+                        - expected_outcome: A maiores impedit odio et nisi.
+                          id: Beatae est quisquam sed nisi quia.
+                          input_summary: Quod eum iste autem unde.
+                          scenario: Ut blanditiis tempora.
+                          verification_kind: deterministic
+                    predecessors:
+                        - change_id: q
+                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        - change_id: q
+                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        - change_id: q
+                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    removals:
+                        - decision_key: f8
+                          previous:
+                            commitment: u
+                            option: a
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Corrupti fugit aut eos ea consectetur.
+                          question: Sunt cupiditate enim aut non illo omnis.
+                        - decision_key: f8
+                          previous:
+                            commitment: u
+                            option: a
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Corrupti fugit aut eos ea consectetur.
+                          question: Sunt cupiditate enim aut non illo omnis.
+                        - decision_key: f8
+                          previous:
+                            commitment: u
+                            option: a
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Corrupti fugit aut eos ea consectetur.
+                          question: Sunt cupiditate enim aut non illo omnis.
                 review_id: review_zzfyiqx5rzacotkkrchx27jrqz
                 state: blocked
             required:
                 - state
                 - blockers
+                - review
         StudioArea:
             type: object
             properties:
@@ -82247,6 +83165,78 @@ components:
                         - kind: defect
                           message: h
                           target_key: Eum recusandae cum magnam.
+                    review:
+                        answers:
+                            - answer: "8"
+                              question: h
+                              question_id: sqa
+                            - answer: "8"
+                              question: h
+                              question_id: sqa
+                        choices:
+                            - answer: t9
+                              commitment: a
+                              decision_key: k83
+                              question: Culpa repellat et.
+                            - answer: t9
+                              commitment: a
+                              decision_key: k83
+                              question: Culpa repellat et.
+                            - answer: t9
+                              commitment: a
+                              decision_key: k83
+                              question: Culpa repellat et.
+                        examples:
+                            - expected_outcome: A maiores impedit odio et nisi.
+                              id: Beatae est quisquam sed nisi quia.
+                              input_summary: Quod eum iste autem unde.
+                              scenario: Ut blanditiis tempora.
+                              verification_kind: deterministic
+                            - expected_outcome: A maiores impedit odio et nisi.
+                              id: Beatae est quisquam sed nisi quia.
+                              input_summary: Quod eum iste autem unde.
+                              scenario: Ut blanditiis tempora.
+                              verification_kind: deterministic
+                            - expected_outcome: A maiores impedit odio et nisi.
+                              id: Beatae est quisquam sed nisi quia.
+                              input_summary: Quod eum iste autem unde.
+                              scenario: Ut blanditiis tempora.
+                              verification_kind: deterministic
+                        predecessors:
+                            - change_id: q
+                              request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            - change_id: q
+                              request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            - change_id: q
+                              request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        removals:
+                            - decision_key: f8
+                              previous:
+                                commitment: u
+                                option: a
+                                source:
+                                    change_id: q
+                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                summary: Corrupti fugit aut eos ea consectetur.
+                              question: Sunt cupiditate enim aut non illo omnis.
+                            - decision_key: f8
+                              previous:
+                                commitment: u
+                                option: a
+                                source:
+                                    change_id: q
+                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                summary: Corrupti fugit aut eos ea consectetur.
+                              question: Sunt cupiditate enim aut non illo omnis.
+                            - decision_key: f8
+                              previous:
+                                commitment: u
+                                option: a
+                                source:
+                                    change_id: q
+                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                summary: Corrupti fugit aut eos ea consectetur.
+                              question: Sunt cupiditate enim aut non illo omnis.
                     review_id: review_zzfyiqx5rzacotkkrchx27jrqz
                     state: blocked
                 areas:
@@ -100353,7 +101343,7 @@ components:
                           summary: Nesciunt odit rerum molestias quos temporibus.
                 has_current_design:
                     type: boolean
-                    description: True when the project has a merged change or a committed Goa Golden Path repository design readable under Current design.
+                    description: Offers Current design after the first merge or when a committed Golden Path design already declares services.
                     example: true
                 initializing_phase:
                     type: string

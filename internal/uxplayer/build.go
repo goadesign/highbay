@@ -49,10 +49,23 @@ func prepareBuild(ctx context.Context, ws *workspace) error {
 	if err := ws.reviewProposal(ctx, proposal.ChangeID, proposal.RequestRevision, false); err != nil {
 		return fmt.Errorf("review library design: %w", err)
 	}
+	shown, err := invoke[genhighbay.StudioSnapshot](ctx, ws.user.GetStudioSnapshot(),
+		&genhighbay.GetStudioSnapshotPayload{
+			ChangeID: &proposal.ChangeID, RequestRevision: &proposal.RequestRevision,
+		})
+	if err != nil {
+		return fmt.Errorf("read library proposal: %w", err)
+	}
+	if shown.Agreement == nil {
+		return errors.New("the library proposal does not show what agreeing saves")
+	}
 	agreement, err := invoke[genhighbay.ChangeCard](ctx, ws.user.ConfirmIntent(),
 		&genhighbay.ConfirmIntentPayload{
 			ChangeID: proposal.ChangeID, RequestRevision: proposal.RequestRevision,
-			Answers: map[string]string{}, Examples: proposal.Examples,
+			ReviewedPredecessors: proposal.BasedOn,
+			ReviewedChoices:      shown.Agreement.Review.Choices,
+			ReviewedRemovals:     shown.Agreement.Review.Removals,
+			Answers:              map[string]string{}, Examples: proposal.Examples,
 		})
 	if err != nil {
 		return fmt.Errorf("agree library design: %w", err)

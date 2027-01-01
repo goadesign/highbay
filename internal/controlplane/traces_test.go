@@ -668,6 +668,8 @@ func TestHistoryLeavesOutOnlyTheUsersSuccessfulReads(t *testing.T) {
 			call: func(t *testing.T, _ *ControlPlane, srv *httptest.Server, card *genhighbay.ChangeCard) int {
 				raw, err := genhighbay.EncodeConfirmIntentPayload(&genhighbay.ConfirmIntentPayload{
 					ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Answers: map[string]string{}, Examples: card.Examples,
+					ReviewedPredecessors: card.BasedOn,
+					ReviewedChoices:      []*genhighbay.AgreementChoice{}, ReviewedRemovals: []*genhighbay.DroppedChoice{},
 				})
 				require.NoError(t, err)
 				return sendHistoryRequest(t, t.Context(), srv, http.MethodPost, "/changes/confirm", user, raw)

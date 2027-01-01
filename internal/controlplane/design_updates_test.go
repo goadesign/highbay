@@ -770,11 +770,12 @@ var _ = Story("starter", func() {
 	assert.Equal(t, revised.RequestRevision, readyReq.RequestRevision)
 	assert.Equal(t, "Review and confirm the change.", statusAttention())
 
+	reviewed := readAgreementReviewFixture(t, cp, user, revised)
 	agreed1, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
-		ChangeID:        revised.ChangeID,
-		RequestRevision: revised.RequestRevision,
-		Answers:         map[string]string{},
-		Examples:        revised.Examples,
+		ChangeID: revised.ChangeID, RequestRevision: revised.RequestRevision,
+		ReviewedPredecessors: reviewed.Predecessors,
+		ReviewedChoices:      reviewed.Choices, ReviewedRemovals: reviewed.Removals,
+		Answers: map[string]string{}, Examples: revised.Examples,
 	})
 	require.NoError(t, err)
 
@@ -861,11 +862,12 @@ var _ = Story("starter", func() {
 	})
 	require.NoError(t, err)
 
+	reviewedHeld := readAgreementReviewFixture(t, cp, user, heldCard)
 	agreedHeld, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
-		ChangeID:        heldCard.ChangeID,
-		RequestRevision: heldCard.RequestRevision,
-		Answers:         map[string]string{},
-		Examples:        heldCard.Examples,
+		ChangeID: heldCard.ChangeID, RequestRevision: heldCard.RequestRevision,
+		ReviewedPredecessors: reviewedHeld.Predecessors,
+		ReviewedChoices:      reviewedHeld.Choices, ReviewedRemovals: reviewedHeld.Removals,
+		Answers: map[string]string{}, Examples: heldCard.Examples,
 	})
 	require.NoError(t, err)
 
@@ -1122,11 +1124,12 @@ var _ = Story("starter", func() {
 	})
 	require.NoError(t, err)
 
+	reviewedFollowUp := readAgreementReviewFixture(t, cp, user, followCard)
 	agreed2, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
-		ChangeID:        followCard.ChangeID,
-		RequestRevision: followCard.RequestRevision,
-		Answers:         map[string]string{},
-		Examples:        followCard.Examples,
+		ChangeID: followCard.ChangeID, RequestRevision: followCard.RequestRevision,
+		ReviewedPredecessors: reviewedFollowUp.Predecessors,
+		ReviewedChoices:      reviewedFollowUp.Choices, ReviewedRemovals: reviewedFollowUp.Removals,
+		Answers: map[string]string{}, Examples: followCard.Examples,
 	})
 	require.NoError(t, err)
 
@@ -1255,8 +1258,11 @@ func testDeclineTakenAnswer(
 	answerAt(card.ChangeID, card.RequestRevision, earlierLabel, earlierWindow, earlierReceipt)
 	agreedReview := fixtureReviewID(t, cp, card.ChangeID, card.RequestRevision)
 	require.NotEmpty(t, agreedReview)
+	reviewed := readAgreementReviewFixture(t, cp, owner, card)
 	agreed, err := cp.ConfirmIntent(owner, &genhighbay.ConfirmIntentPayload{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+		ReviewedPredecessors: reviewed.Predecessors,
+		ReviewedChoices:      reviewed.Choices, ReviewedRemovals: reviewed.Removals,
 		Answers: map[string]string{}, Examples: card.Examples, WaiveSkeptic: true, WaiveReviewID: &agreedReview,
 	})
 	require.NoError(t, err)
@@ -1702,7 +1708,7 @@ func TestSelectedDraftAnswerKeepsItsAssignment(t *testing.T) {
 	_, err = reopened.ConfirmIntent(owner, confirm)
 	assertRefused(t, err, "conflict")
 	confirm.WaiveReviewID = &finalReview
-	agreed, err := reopened.ConfirmIntent(owner, confirm)
+	agreed, err := confirmStudioFixture(t, reopened, owner, confirm)
 	require.NoError(t, err)
 	snapshot, err = reopened.GetStudioSnapshot(owner, &genhighbay.GetStudioSnapshotPayload{ChangeID: &agreed.ChangeID})
 	require.NoError(t, err)

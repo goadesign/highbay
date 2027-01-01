@@ -63,7 +63,7 @@ type (
 		// example.com/shop. Its last element names the service.
 		Module string
 		// HighbayVersion is the exact github.com/goadesign/highbay version
-		// required by the generated starter modules that import Highbay.
+		// required by the worked example's Go modules.
 		HighbayVersion string
 		// Example selects the worked example instead of the blank project:
 		// a price-answering service with a helper agent, a model gateway and
@@ -139,8 +139,6 @@ type (
 		// Highbay's own go.mod requires. The starter imports this version
 		// to declare its Story.
 		StoryVersion string
-		// Adopted omits the native readiness example when a project owns startup.
-		Adopted bool
 	}
 
 	// moduleStep is one module of the project and the files it is built
@@ -187,7 +185,7 @@ const (
 	// quickstartGuide is the one file generation writes outside gen/:
 	// goa-ai's guide for coding agents, written at the module root.
 	quickstartGuide = "AGENTS_QUICKSTART.md"
-	// blankTemplates holds the default project with one empty service.
+	// blankTemplates holds the default project and its first draft's test seed.
 	blankTemplates = "templates/blank"
 	// exampleTemplates holds the pricing service and helper agent example.
 	exampleTemplates = "templates/example"
@@ -261,7 +259,11 @@ func FirstCommitPaths(example bool) []string {
 	if example {
 		files = append(files, quickstartGuide)
 	}
-	return append(files, "go.mod", "go.sum", "design", "diagram", "docs", "gen", "services", "eval")
+	files = append(files, "go.mod", "go.sum", "design", "diagram", "docs", "gen")
+	if example {
+		files = append(files, "services", "eval")
+	}
+	return files
 }
 
 // RunCommand runs args in dir as its own process group with GOWORK=off, so a
@@ -368,11 +370,7 @@ func prepare(ctx context.Context, o Options, run Runner, gen Generator, commitRe
 	if phase == nil {
 		phase = func(string) error { return nil }
 	}
-	templates := blankTemplates
-	if o.Example {
-		templates = exampleTemplates
-	}
-	if err := build(ctx, staging, logs, d, templates, run, gen, phase, o.OmitReadme); err != nil {
+	if err := build(ctx, staging, logs, d, run, gen, phase, o.Example, o.OmitReadme); err != nil {
 		var stuck *stuckError
 		if errors.As(err, &stuck) {
 			return "", nil, "", fmt.Errorf("%w; the staging directory %s is kept because processes may still use it", err, staging)
@@ -412,29 +410,31 @@ func prepare(ctx context.Context, o Options, run Runner, gen Generator, commitRe
 	return d.Name, stage, commit, nil
 }
 
-// newData validates the starter service name and loads its template data.
+// newData validates the starter's name and loads its template data.
 func newData(o Options) (data, error) {
 	layout, err := LayoutForModule(o.Module)
 	if err != nil {
 		return data{}, fmt.Errorf("-module %w", err)
 	}
-	d, err := moduleData(o.Module, "design", o.HighbayVersion)
+	d, err := moduleData(o.Module, "design")
 	if err != nil {
 		return data{}, err
+	}
+	if o.Example {
+		if err := pinSuiteVersion(&d, o.HighbayVersion); err != nil {
+			return data{}, err
+		}
 	}
 	d.Name = layout.Service
 	return d, nil
 }
 
-// moduleData validates the system module path and release, then selects the
-// versions that starter and adopted suites use for local and Go dependencies.
-func moduleData(modulePath, entryDir, highbayVersion string) (data, error) {
+// moduleData validates the system module path and reads the versions of the
+// design dependencies from Highbay's go.mod.
+func moduleData(modulePath, entryDir string) (data, error) {
 	major, err := gomod.LocalModuleMajor(modulePath)
 	if err != nil {
 		return data{}, err
-	}
-	if !buildversion.ValidVersion(highbayVersion) {
-		return data{}, fmt.Errorf("Highbay version %q is not an exact module version such as v0.0.0-20261125231720-7e4be2233e61", highbayVersion)
 	}
 	mod, err := modfile.Parse("go.mod", []byte(highbay.GoMod()), nil)
 	if err != nil {
@@ -442,9 +442,8 @@ func moduleData(modulePath, entryDir, highbayVersion string) (data, error) {
 	}
 	d := data{
 		Module: modulePath, DesignImport: path.Join(modulePath, entryDir),
-		SuiteModule:    gomod.TestModulePath(modulePath),
-		ParentVersion:  major + ".0.0",
-		HighbayVersion: highbayVersion, GoVersion: mod.Go.Version,
+		SuiteModule:   gomod.TestModulePath(modulePath),
+		ParentVersion: major + ".0.0", GoVersion: mod.Go.Version,
 	}
 	for _, req := range []struct {
 		path string
@@ -467,17 +466,29 @@ func moduleData(modulePath, entryDir, highbayVersion string) (data, error) {
 	return d, nil
 }
 
-// build renders the design, resolves dependencies, generates code, then vets
-// and tests each of the two staged modules. The evaluator compiles against
-// the adjacent system's design and is tested against its generated contract.
+// pinSuiteVersion binds the test module to an exact Highbay release.
+func pinSuiteVersion(d *data, version string) error {
+	if !buildversion.ValidVersion(version) {
+		return fmt.Errorf("Highbay version %q is not an exact module version such as v0.0.0-20261125231720-7e4be2233e61", version)
+	}
+	d.HighbayVersion = version
+	return nil
+}
+
+// build renders and checks the new system design. The worked example also
+// generates its service and compiles the adjacent evaluator.
 func build(
-	ctx context.Context, root, logs string, d data, templates string, run Runner, gen Generator,
-	phase func(string) error, omitReadme bool,
+	ctx context.Context, root, logs string, d data, run Runner, gen Generator,
+	phase func(string) error, example, omitReadme bool,
 ) error {
-	for _, m := range []moduleStep{
-		{dir: ".", templates: templates + "/candidate", label: "service"},
-		{dir: SuiteDir, templates: templates + "/eval", label: "test module"},
-	} {
+	modules := []moduleStep{{dir: ".", templates: blankTemplates + "/candidate", label: "project"}}
+	if example {
+		modules = []moduleStep{
+			{dir: ".", templates: exampleTemplates + "/candidate", label: "service"},
+			{dir: SuiteDir, templates: exampleTemplates + "/eval", label: "test module"},
+		}
+	}
+	for _, m := range modules {
 		dir := filepath.Join(root, m.dir)
 		isSuite := m.dir == SuiteDir
 		designFiles, err := render(dir, m.templates, d, func(p string) bool {
@@ -492,13 +503,13 @@ func build(
 		designFiles = slices.DeleteFunc(designFiles, func(name string) bool {
 			return strings.HasSuffix(name, ".md")
 		})
-		// Pin the Highbay runtime used by both generated modules. Load the
-		// authored packages so go.sum records their selected versions before
-		// the generator reads the manifests in readonly mode.
-		steps := [][]string{
-			{"go", "mod", "tidy"},
-			{"go", "get", highbayModule + "@" + d.HighbayVersion},
-			{"go", "list", "-mod=mod", "-deps", "./..."},
+		steps := [][]string{{"go", "mod", "tidy"}}
+		if example {
+			// The example's generated programs import the Highbay runtime.
+			steps = append(steps,
+				[]string{"go", "get", highbayModule + "@" + d.HighbayVersion},
+				[]string{"go", "list", "-mod=mod", "-deps", "./..."},
+			)
 		}
 		if err := phase("Resolving the " + m.label + "'s Go modules"); err != nil {
 			return err
@@ -538,7 +549,7 @@ func build(
 		if err := generate(ctx, dir, m.dir, inputs, compile); err != nil {
 			return err
 		}
-		if !isSuite {
+		if example && !isSuite {
 			file := filepath.Join(dir, "services", d.Name, "dependencies_gen.go")
 			dependencies, err := parser.ParseFile(token.NewFileSet(), file, nil, parser.PackageClauseOnly)
 			if err != nil {
@@ -553,7 +564,10 @@ func build(
 		if _, err := render(dir, m.templates, d, written); err != nil {
 			return err
 		}
-		steps = [][]string{{"go", "mod", "tidy"}, {"go", "vet", "./..."}, {"go", "test", "./..."}}
+		steps = [][]string{{"go", "vet", "./..."}, {"go", "test", "./..."}}
+		if example {
+			steps = append([][]string{{"go", "mod", "tidy"}}, steps...)
+		}
 		if err := phase("Building and testing the " + m.label); err != nil {
 			return err
 		}

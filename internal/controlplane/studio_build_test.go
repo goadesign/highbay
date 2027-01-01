@@ -1081,7 +1081,8 @@ func TestStudioBuildSmallChangeExistingSuiteAndSuccessorFlow(t *testing.T) {
 	assert.Equal(t, genhighbay.ProposalRecovery{}, view.ProposalRecovery, "the open Build can still use this proposal")
 	next, err := confirmStudioFixture(t, cp, userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID: proposal.ChangeID, RequestRevision: proposal.RequestRevision, Answers: map[string]string{},
-		Examples: proposal.Examples, WaiveSkeptic: true,
+		ReviewedPredecessors: proposal.BasedOn,
+		Examples:             proposal.Examples, WaiveSkeptic: true,
 	})
 	require.NoError(t, err)
 	nextTarget, err := cp.AddToBuild(userCtx, &genhighbay.AddToBuildPayload{
@@ -1581,11 +1582,12 @@ func confirmStudioDraftFixture(
 	card := proposeStudioDraftFixture(t, cp, key, op, proposal)
 	userCtx := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, CallerID: cp.team.Owner, Kind: CallerUser})
 	confirmed, err := confirmStudioFixture(t, cp, userCtx, &genhighbay.ConfirmIntentPayload{
-		ChangeID:        proposal.ChangeID,
-		RequestRevision: card.RequestRevision,
-		Answers:         map[string]string{},
-		Examples:        card.Examples,
-		WaiveSkeptic:    true,
+		ChangeID:             proposal.ChangeID,
+		RequestRevision:      card.RequestRevision,
+		ReviewedPredecessors: card.BasedOn,
+		Answers:              map[string]string{},
+		Examples:             card.Examples,
+		WaiveSkeptic:         true,
 	})
 	require.NoError(t, err)
 	return confirmed

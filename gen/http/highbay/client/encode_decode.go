@@ -1322,6 +1322,7 @@ func EncodeStartLiveTargetRequest(encoder func(*http.Request) goahttp.Encoder) f
 //   - "no_build" (type *goa.ServiceError): http.StatusConflict
 //   - "tests_not_accepted" (type *goa.ServiceError): http.StatusConflict
 //   - "no_test_layout" (type *goa.ServiceError): http.StatusConflict
+//   - "live_model_required" (type *goa.ServiceError): http.StatusConflict
 //   - "live_target_unavailable" (type *goa.ServiceError): http.StatusNotImplemented
 //   - "live_target_failed" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
@@ -1435,6 +1436,20 @@ func DecodeStartLiveTargetResponse(decoder func(*http.Response) goahttp.Decoder,
 					return nil, goahttp.ErrValidationError("highbay", "start_live_target", err)
 				}
 				return nil, NewStartLiveTargetNoTestLayout(&body)
+			case "live_model_required":
+				var (
+					body StartLiveTargetLiveModelRequiredResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "start_live_target", err)
+				}
+				err = ValidateStartLiveTargetLiveModelRequiredResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "start_live_target", err)
+				}
+				return nil, NewStartLiveTargetLiveModelRequired(&body)
 			default:
 				body, err := io.ReadAll(resp.Body)
 				if err != nil {
@@ -1490,6 +1505,251 @@ func DecodeStartLiveTargetResponse(decoder func(*http.Response) goahttp.Decoder,
 				return nil, goahttp.ErrDecodingError("highbay", "start_live_target", err)
 			}
 			return nil, goahttp.ErrInvalidResponse("highbay", "start_live_target", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildStartResultRequest instantiates a HTTP request object with method and
+// path set to call the "highbay" service "start_result" endpoint
+func (c *Client) BuildStartResultRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: StartResultHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "start_result", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeStartResultRequest returns an encoder for requests sent to the highbay
+// start_result server.
+func EncodeStartResultRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.StartResultPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "start_result", "*highbay.StartResultPayload", v)
+		}
+		body := NewStartResultRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "start_result", err)
+		}
+		return nil
+	}
+}
+
+// DecodeStartResultResponse returns a decoder for responses returned by the
+// highbay start_result endpoint. restoreBody controls whether the response
+// body should be restored after having been read.
+// DecodeStartResultResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "no_build" (type *goa.ServiceError): http.StatusConflict
+//   - "tests_not_accepted" (type *goa.ServiceError): http.StatusConflict
+//   - "no_test_layout" (type *goa.ServiceError): http.StatusConflict
+//   - "live_model_required" (type *goa.ServiceError): http.StatusConflict
+//   - "prompt_wording_changed" (type *goa.ServiceError): http.StatusConflict
+//   - "live_target_unavailable" (type *goa.ServiceError): http.StatusNotImplemented
+//   - "live_target_failed" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeStartResultResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "start_result", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "start_result", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body StartResultResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "start_result", err)
+			}
+			err = ValidateStartResultResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "start_result", err)
+			}
+			res := NewStartResultLiveTargetRecordOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body StartResultNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "start_result", err)
+			}
+			err = ValidateStartResultNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "start_result", err)
+			}
+			return nil, NewStartResultNotFound(&body)
+		case http.StatusConflict:
+			en := resp.Header.Get("goa-error")
+			switch en {
+			case "conflict":
+				var (
+					body StartResultConflictResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "start_result", err)
+				}
+				err = ValidateStartResultConflictResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "start_result", err)
+				}
+				return nil, NewStartResultConflict(&body)
+			case "no_build":
+				var (
+					body StartResultNoBuildResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "start_result", err)
+				}
+				err = ValidateStartResultNoBuildResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "start_result", err)
+				}
+				return nil, NewStartResultNoBuild(&body)
+			case "tests_not_accepted":
+				var (
+					body StartResultTestsNotAcceptedResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "start_result", err)
+				}
+				err = ValidateStartResultTestsNotAcceptedResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "start_result", err)
+				}
+				return nil, NewStartResultTestsNotAccepted(&body)
+			case "no_test_layout":
+				var (
+					body StartResultNoTestLayoutResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "start_result", err)
+				}
+				err = ValidateStartResultNoTestLayoutResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "start_result", err)
+				}
+				return nil, NewStartResultNoTestLayout(&body)
+			case "live_model_required":
+				var (
+					body StartResultLiveModelRequiredResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "start_result", err)
+				}
+				err = ValidateStartResultLiveModelRequiredResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "start_result", err)
+				}
+				return nil, NewStartResultLiveModelRequired(&body)
+			case "prompt_wording_changed":
+				var (
+					body StartResultPromptWordingChangedResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "start_result", err)
+				}
+				err = ValidateStartResultPromptWordingChangedResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "start_result", err)
+				}
+				return nil, NewStartResultPromptWordingChanged(&body)
+			default:
+				body, err := io.ReadAll(resp.Body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "start_result", err)
+				}
+				return nil, goahttp.ErrInvalidResponse("highbay", "start_result", resp.StatusCode, string(body))
+			}
+		case http.StatusNotImplemented:
+			var (
+				body StartResultLiveTargetUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "start_result", err)
+			}
+			err = ValidateStartResultLiveTargetUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "start_result", err)
+			}
+			return nil, NewStartResultLiveTargetUnavailable(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body StartResultLiveTargetFailedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "start_result", err)
+			}
+			err = ValidateStartResultLiveTargetFailedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "start_result", err)
+			}
+			return nil, NewStartResultLiveTargetFailed(&body)
+		case http.StatusForbidden:
+			var (
+				body StartResultForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "start_result", err)
+			}
+			err = ValidateStartResultForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "start_result", err)
+			}
+			return nil, NewStartResultForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "start_result", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "start_result", resp.StatusCode, string(body))
 		}
 	}
 }
@@ -1619,6 +1879,161 @@ func DecodeStopLiveTargetResponse(decoder func(*http.Response) goahttp.Decoder, 
 				return nil, goahttp.ErrDecodingError("highbay", "stop_live_target", err)
 			}
 			return nil, goahttp.ErrInvalidResponse("highbay", "stop_live_target", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildStopResultRequest instantiates a HTTP request object with method and
+// path set to call the "highbay" service "stop_result" endpoint
+func (c *Client) BuildStopResultRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: StopResultHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "stop_result", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeStopResultRequest returns an encoder for requests sent to the highbay
+// stop_result server.
+func EncodeStopResultRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.StopResultPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "stop_result", "*highbay.StopResultPayload", v)
+		}
+		body := NewStopResultRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "stop_result", err)
+		}
+		return nil
+	}
+}
+
+// DecodeStopResultResponse returns a decoder for responses returned by the
+// highbay stop_result endpoint. restoreBody controls whether the response body
+// should be restored after having been read.
+// DecodeStopResultResponse may return the following errors:
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "prompt_wording_changed" (type *goa.ServiceError): http.StatusConflict
+//   - "live_target_stop_failed" (type *goa.ServiceError): http.StatusInternalServerError
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeStopResultResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "stop_result", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "stop_result", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body StopResultResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "stop_result", err)
+			}
+			err = ValidateStopResultResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "stop_result", err)
+			}
+			res := NewStopResultStopLiveTargetResultOK(&body)
+			return res, nil
+		case http.StatusConflict:
+			en := resp.Header.Get("goa-error")
+			switch en {
+			case "conflict":
+				var (
+					body StopResultConflictResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "stop_result", err)
+				}
+				err = ValidateStopResultConflictResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "stop_result", err)
+				}
+				return nil, NewStopResultConflict(&body)
+			case "prompt_wording_changed":
+				var (
+					body StopResultPromptWordingChangedResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "stop_result", err)
+				}
+				err = ValidateStopResultPromptWordingChangedResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "stop_result", err)
+				}
+				return nil, NewStopResultPromptWordingChanged(&body)
+			default:
+				body, err := io.ReadAll(resp.Body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "stop_result", err)
+				}
+				return nil, goahttp.ErrInvalidResponse("highbay", "stop_result", resp.StatusCode, string(body))
+			}
+		case http.StatusInternalServerError:
+			var (
+				body StopResultLiveTargetStopFailedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "stop_result", err)
+			}
+			err = ValidateStopResultLiveTargetStopFailedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "stop_result", err)
+			}
+			return nil, NewStopResultLiveTargetStopFailed(&body)
+		case http.StatusForbidden:
+			var (
+				body StopResultForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "stop_result", err)
+			}
+			err = ValidateStopResultForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "stop_result", err)
+			}
+			return nil, NewStopResultForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "stop_result", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "stop_result", resp.StatusCode, string(body))
 		}
 	}
 }
@@ -27954,6 +28369,61 @@ func marshalCP1RevisionAnalysisExampleRequestBodyToHighbayCP1RevisionAnalysisExa
 	return res
 }
 
+// marshalHighbayChangeRevisionToChangeRevisionRequestBody builds a value of
+// type *ChangeRevisionRequestBody from a value of type *highbay.ChangeRevision.
+func marshalHighbayChangeRevisionToChangeRevisionRequestBody(v *highbay.ChangeRevision) *ChangeRevisionRequestBody {
+	res := &ChangeRevisionRequestBody{
+		ChangeID:        v.ChangeID,
+		RequestRevision: v.RequestRevision,
+	}
+
+	return res
+}
+
+// marshalHighbayAgreementChoiceToAgreementChoiceRequestBody builds a value of
+// type *AgreementChoiceRequestBody from a value of type
+// *highbay.AgreementChoice.
+func marshalHighbayAgreementChoiceToAgreementChoiceRequestBody(v *highbay.AgreementChoice) *AgreementChoiceRequestBody {
+	res := &AgreementChoiceRequestBody{
+		DecisionKey: v.DecisionKey,
+		Question:    v.Question,
+		Answer:      v.Answer,
+		Commitment:  v.Commitment,
+	}
+
+	return res
+}
+
+// marshalHighbayDroppedChoiceToDroppedChoiceRequestBody builds a value of type
+// *DroppedChoiceRequestBody from a value of type *highbay.DroppedChoice.
+func marshalHighbayDroppedChoiceToDroppedChoiceRequestBody(v *highbay.DroppedChoice) *DroppedChoiceRequestBody {
+	res := &DroppedChoiceRequestBody{
+		DecisionKey: v.DecisionKey,
+		Question:    v.Question,
+	}
+	if v.Previous != nil {
+		res.Previous = marshalHighbayRecordedCommitmentToRecordedCommitmentRequestBody(v.Previous)
+	}
+
+	return res
+}
+
+// marshalHighbayRecordedCommitmentToRecordedCommitmentRequestBody builds a
+// value of type *RecordedCommitmentRequestBody from a value of type
+// *highbay.RecordedCommitment.
+func marshalHighbayRecordedCommitmentToRecordedCommitmentRequestBody(v *highbay.RecordedCommitment) *RecordedCommitmentRequestBody {
+	res := &RecordedCommitmentRequestBody{
+		Option:     v.Option,
+		Commitment: v.Commitment,
+		Summary:    v.Summary,
+	}
+	if v.Source != nil {
+		res.Source = marshalHighbayChangeRevisionToChangeRevisionRequestBody(v.Source)
+	}
+
+	return res
+}
+
 // marshalHighbayAcceptanceExampleToAcceptanceExampleRequestBody builds a value
 // of type *AcceptanceExampleRequestBody from a value of type
 // *highbay.AcceptanceExample.
@@ -27974,6 +28444,61 @@ func marshalHighbayAcceptanceExampleToAcceptanceExampleRequestBody(v *highbay.Ac
 // type *highbay.KeepProposalArchitecture.
 func marshalHighbayKeepProposalArchitectureToKeepProposalArchitectureRequestBody(v *highbay.KeepProposalArchitecture) *KeepProposalArchitectureRequestBody {
 	res := &KeepProposalArchitectureRequestBody{}
+
+	return res
+}
+
+// marshalChangeRevisionRequestBodyToHighbayChangeRevision builds a value of
+// type *highbay.ChangeRevision from a value of type *ChangeRevisionRequestBody.
+func marshalChangeRevisionRequestBodyToHighbayChangeRevision(v *ChangeRevisionRequestBody) *highbay.ChangeRevision {
+	res := &highbay.ChangeRevision{
+		ChangeID:        v.ChangeID,
+		RequestRevision: v.RequestRevision,
+	}
+
+	return res
+}
+
+// marshalAgreementChoiceRequestBodyToHighbayAgreementChoice builds a value of
+// type *highbay.AgreementChoice from a value of type
+// *AgreementChoiceRequestBody.
+func marshalAgreementChoiceRequestBodyToHighbayAgreementChoice(v *AgreementChoiceRequestBody) *highbay.AgreementChoice {
+	res := &highbay.AgreementChoice{
+		DecisionKey: v.DecisionKey,
+		Question:    v.Question,
+		Answer:      v.Answer,
+		Commitment:  v.Commitment,
+	}
+
+	return res
+}
+
+// marshalDroppedChoiceRequestBodyToHighbayDroppedChoice builds a value of type
+// *highbay.DroppedChoice from a value of type *DroppedChoiceRequestBody.
+func marshalDroppedChoiceRequestBodyToHighbayDroppedChoice(v *DroppedChoiceRequestBody) *highbay.DroppedChoice {
+	res := &highbay.DroppedChoice{
+		DecisionKey: v.DecisionKey,
+		Question:    v.Question,
+	}
+	if v.Previous != nil {
+		res.Previous = marshalRecordedCommitmentRequestBodyToHighbayRecordedCommitment(v.Previous)
+	}
+
+	return res
+}
+
+// marshalRecordedCommitmentRequestBodyToHighbayRecordedCommitment builds a
+// value of type *highbay.RecordedCommitment from a value of type
+// *RecordedCommitmentRequestBody.
+func marshalRecordedCommitmentRequestBodyToHighbayRecordedCommitment(v *RecordedCommitmentRequestBody) *highbay.RecordedCommitment {
+	res := &highbay.RecordedCommitment{
+		Option:     v.Option,
+		Commitment: v.Commitment,
+		Summary:    v.Summary,
+	}
+	if v.Source != nil {
+		res.Source = marshalChangeRevisionRequestBodyToHighbayChangeRevision(v.Source)
+	}
 
 	return res
 }
@@ -28175,6 +28700,30 @@ func unmarshalToolInputBindingResponseBodyToHighbayToolInputBinding(v *ToolInput
 	return res
 }
 
+// marshalHighbayPromptVersionToPromptVersionRequestBody builds a value of type
+// *PromptVersionRequestBody from a value of type *highbay.PromptVersion.
+func marshalHighbayPromptVersionToPromptVersionRequestBody(v *highbay.PromptVersion) *PromptVersionRequestBody {
+	res := &PromptVersionRequestBody{
+		ServiceKey: v.ServiceKey,
+		PromptID:   v.PromptID,
+		Version:    v.Version,
+	}
+
+	return res
+}
+
+// marshalPromptVersionRequestBodyToHighbayPromptVersion builds a value of type
+// *highbay.PromptVersion from a value of type *PromptVersionRequestBody.
+func marshalPromptVersionRequestBodyToHighbayPromptVersion(v *PromptVersionRequestBody) *highbay.PromptVersion {
+	res := &highbay.PromptVersion{
+		ServiceKey: v.ServiceKey,
+		PromptID:   v.PromptID,
+		Version:    v.Version,
+	}
+
+	return res
+}
+
 // unmarshalLiveTargetNoneResponseBodyToHighbayLiveTargetNone builds a value of
 // type *highbay.LiveTargetNone from a value of type
 // *LiveTargetNoneResponseBody.
@@ -28237,10 +28786,11 @@ func unmarshalRunningLiveTargetResponseBodyToHighbayRunningLiveTarget(v *Running
 // *highbay.LivePrompt from a value of type *LivePromptResponseBody.
 func unmarshalLivePromptResponseBodyToHighbayLivePrompt(v *LivePromptResponseBody) *highbay.LivePrompt {
 	res := &highbay.LivePrompt{
+		SentAt:     *v.SentAt,
+		Confirmed:  *v.Confirmed,
 		ServiceKey: v.ServiceKey,
 		PromptID:   *v.PromptID,
 		Version:    *v.Version,
-		AcceptedAt: *v.AcceptedAt,
 	}
 
 	return res
@@ -28349,6 +28899,20 @@ func unmarshalLiveTargetEndedResponseBodyToHighbayLiveTargetEnded(v *LiveTargetE
 		CandidateCommit: *v.CandidateCommit,
 		StartedAt:       *v.StartedAt,
 		EndedAt:         *v.EndedAt,
+		Message:         *v.Message,
+	}
+
+	return res
+}
+
+// unmarshalLiveTargetStartFailureResponseBodyToHighbayLiveTargetStartFailure
+// builds a value of type *highbay.LiveTargetStartFailure from a value of type
+// *LiveTargetStartFailureResponseBody.
+func unmarshalLiveTargetStartFailureResponseBodyToHighbayLiveTargetStartFailure(v *LiveTargetStartFailureResponseBody) *highbay.LiveTargetStartFailure {
+	res := &highbay.LiveTargetStartFailure{
+		CandidateCommit: *v.CandidateCommit,
+		FailedAt:        *v.FailedAt,
+		FailedStep:      *v.FailedStep,
 		Message:         *v.Message,
 	}
 
@@ -36702,7 +37266,98 @@ func unmarshalEarlierRequestAgreementResponseBodyToHighbayEarlierRequestAgreemen
 // of type *highbay.EarlierProposal from a value of type
 // *EarlierProposalResponseBody.
 func unmarshalEarlierProposalResponseBodyToHighbayEarlierProposal(v *EarlierProposalResponseBody) *highbay.EarlierProposal {
-	res := &highbay.EarlierProposal{}
+	res := &highbay.EarlierProposal{
+		Summary: *v.Summary,
+	}
+	res.Review = unmarshalAgreementReviewResponseBodyToHighbayAgreementReview(v.Review)
+
+	return res
+}
+
+// unmarshalAgreementReviewResponseBodyToHighbayAgreementReview builds a value
+// of type *highbay.AgreementReview from a value of type
+// *AgreementReviewResponseBody.
+func unmarshalAgreementReviewResponseBodyToHighbayAgreementReview(v *AgreementReviewResponseBody) *highbay.AgreementReview {
+	res := &highbay.AgreementReview{}
+	res.Predecessors = make([]*highbay.ChangeRevision, len(v.Predecessors))
+	for i, val := range v.Predecessors {
+		if val == nil {
+			res.Predecessors[i] = nil
+			continue
+		}
+		res.Predecessors[i] = unmarshalChangeRevisionResponseBodyToHighbayChangeRevision(val)
+	}
+	res.Answers = make([]*highbay.AgreementAnswer, len(v.Answers))
+	for i, val := range v.Answers {
+		if val == nil {
+			res.Answers[i] = nil
+			continue
+		}
+		res.Answers[i] = unmarshalAgreementAnswerResponseBodyToHighbayAgreementAnswer(val)
+	}
+	res.Examples = make([]*highbay.AcceptanceExample, len(v.Examples))
+	for i, val := range v.Examples {
+		if val == nil {
+			res.Examples[i] = nil
+			continue
+		}
+		res.Examples[i] = unmarshalAcceptanceExampleResponseBodyToHighbayAcceptanceExample(val)
+	}
+	res.Choices = make([]*highbay.AgreementChoice, len(v.Choices))
+	for i, val := range v.Choices {
+		if val == nil {
+			res.Choices[i] = nil
+			continue
+		}
+		res.Choices[i] = unmarshalAgreementChoiceResponseBodyToHighbayAgreementChoice(val)
+	}
+	res.Removals = make([]*highbay.DroppedChoice, len(v.Removals))
+	for i, val := range v.Removals {
+		if val == nil {
+			res.Removals[i] = nil
+			continue
+		}
+		res.Removals[i] = unmarshalDroppedChoiceResponseBodyToHighbayDroppedChoice(val)
+	}
+
+	return res
+}
+
+// unmarshalAgreementAnswerResponseBodyToHighbayAgreementAnswer builds a value
+// of type *highbay.AgreementAnswer from a value of type
+// *AgreementAnswerResponseBody.
+func unmarshalAgreementAnswerResponseBodyToHighbayAgreementAnswer(v *AgreementAnswerResponseBody) *highbay.AgreementAnswer {
+	res := &highbay.AgreementAnswer{
+		QuestionID: *v.QuestionID,
+		Question:   *v.Question,
+		Answer:     *v.Answer,
+	}
+
+	return res
+}
+
+// unmarshalAgreementChoiceResponseBodyToHighbayAgreementChoice builds a value
+// of type *highbay.AgreementChoice from a value of type
+// *AgreementChoiceResponseBody.
+func unmarshalAgreementChoiceResponseBodyToHighbayAgreementChoice(v *AgreementChoiceResponseBody) *highbay.AgreementChoice {
+	res := &highbay.AgreementChoice{
+		DecisionKey: *v.DecisionKey,
+		Question:    *v.Question,
+		Answer:      *v.Answer,
+		Commitment:  v.Commitment,
+	}
+
+	return res
+}
+
+// unmarshalDroppedChoiceResponseBodyToHighbayDroppedChoice builds a value of
+// type *highbay.DroppedChoice from a value of type *DroppedChoiceResponseBody.
+func unmarshalDroppedChoiceResponseBodyToHighbayDroppedChoice(v *DroppedChoiceResponseBody) *highbay.DroppedChoice {
+	res := &highbay.DroppedChoice{
+		DecisionKey: *v.DecisionKey,
+		Question:    *v.Question,
+	}
+	res.Previous = unmarshalRecordedCommitmentResponseBodyToHighbayRecordedCommitment(v.Previous)
 
 	return res
 }
@@ -37090,6 +37745,7 @@ func unmarshalStudioAgreementReadinessResponseBodyToHighbayStudioAgreementReadin
 		}
 		res.Blockers[i] = unmarshalStudioAgreementBlockerResponseBodyToHighbayStudioAgreementBlocker(val)
 	}
+	res.Review = unmarshalAgreementReviewResponseBodyToHighbayAgreementReview(v.Review)
 
 	return res
 }
@@ -38878,17 +39534,6 @@ func marshalHighbayProposalSourceToProposalSourceRequestBody(v *highbay.Proposal
 	return res
 }
 
-// marshalHighbayChangeRevisionToChangeRevisionRequestBody builds a value of
-// type *ChangeRevisionRequestBody from a value of type *highbay.ChangeRevision.
-func marshalHighbayChangeRevisionToChangeRevisionRequestBody(v *highbay.ChangeRevision) *ChangeRevisionRequestBody {
-	res := &ChangeRevisionRequestBody{
-		ChangeID:        v.ChangeID,
-		RequestRevision: v.RequestRevision,
-	}
-
-	return res
-}
-
 // marshalProposalSourceRequestBodyToHighbayProposalSource builds a value of
 // type *highbay.ProposalSource from a value of type *ProposalSourceRequestBody.
 func marshalProposalSourceRequestBodyToHighbayProposalSource(v *ProposalSourceRequestBody) *highbay.ProposalSource {
@@ -38906,17 +39551,6 @@ func marshalProposalSourceRequestBodyToHighbayProposalSource(v *ProposalSourceRe
 		}
 	} else {
 		res.EarlierRevisions = []*highbay.ChangeRevision{}
-	}
-
-	return res
-}
-
-// marshalChangeRevisionRequestBodyToHighbayChangeRevision builds a value of
-// type *highbay.ChangeRevision from a value of type *ChangeRevisionRequestBody.
-func marshalChangeRevisionRequestBodyToHighbayChangeRevision(v *ChangeRevisionRequestBody) *highbay.ChangeRevision {
-	res := &highbay.ChangeRevision{
-		ChangeID:        v.ChangeID,
-		RequestRevision: v.RequestRevision,
 	}
 
 	return res

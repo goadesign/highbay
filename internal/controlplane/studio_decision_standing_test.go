@@ -446,7 +446,8 @@ func checkRestoredProposalDecision(t *testing.T, choseShorter, unrelatedEdit, ne
 	agree := func(card *genhighbay.ChangeCard) (*genhighbay.ChangeCard, error) {
 		return confirmStudioFixture(t, cp, user, &genhighbay.ConfirmIntentPayload{
 			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Answers: card.Answers,
-			Examples: card.Examples, WaiveSkeptic: true,
+			ReviewedPredecessors: card.BasedOn,
+			Examples:             card.Examples, WaiveSkeptic: true,
 		})
 	}
 	shortOption := genhighbay.StudioDecisionOption{Label: shorter, Commitment: new(shortCommitment), NoStructuralChange: true}

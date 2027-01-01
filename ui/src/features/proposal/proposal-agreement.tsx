@@ -26,6 +26,10 @@ import {
   architectureNeedsReview, architectureOnlyAgreementBlocker,
   ProposalArchitectureReview, type AgreementArchitecture,
 } from "./proposal-architecture";
+import type { ReviewedProposal } from "../../workspace-agreement-review";
+import {
+  AgreementAttemptMessage, AgreementReviewValues, ProposalAgreementReview, type ProposalAgreementReviewProps,
+} from "./proposal-agreement-review";
 
 export type { AgreementArchitecture };
 
@@ -35,15 +39,7 @@ export function ProposalActionMessage({ notice, onNavigate }: {
   notice: ProposalActionNotice;
   onNavigate: (address: WorkspaceAddress) => void;
 }) {
-  const earlier = notice.earlier;
-  return <>
-    {notice.message}
-    {earlier === undefined ? null : <>{" "}
-      <WorkspaceLink variant="accent" address={{
-        kind: "change", id: earlier.change_id, proposal: { revision: earlier.request_revision },
-      }} onNavigate={onNavigate}>Open {earlier.title}</WorkspaceLink>
-    </>}
-  </>;
+  return <AgreementAttemptMessage notice={notice} onNavigate={onNavigate} />;
 }
 
 // AgreementFilesPane names the single side file-review pane currently open
@@ -68,6 +64,8 @@ export interface ProgramRequest {
 
 // ProposalAgreementProps ties both agreement choices to the proposal on screen.
 export interface ProposalAgreementProps {
+  agreementReview?: ProposalAgreementReviewProps;
+  reviewed?: readonly ReviewedProposal[];
   reviewID?: StudioAgreementReadiness["review_id"];
   reviewStatus?: StudioSnapshot["skeptic_status"];
   reviewDelivery?: TeamRoleState["review_delivery"];
@@ -152,7 +150,7 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
   const {
     state, reviewID, reviewStatus, reviewDelivery, prominent, availability, pending, admission, blocker, dependencyChanges, proposalRecovery, architecture,
     launchUnavailable, launchChoices, buildEffect, includes, coverage, newServiceCode, waiting,
-    holdFirst, onNavigate, onAgree, onHold, onRefreshProposal, walkAction, moreActions, reassurance, request,
+    holdFirst, onNavigate, onAgree, onHold, onRefreshProposal, walkAction, moreActions, reassurance, request, agreementReview, reviewed,
   } = props;
   const { flows, changeID, revision, saved, walk } = coverage;
   // Explicit architecture consent stays strictly in memory for the exact
@@ -195,6 +193,8 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
   const submitKeepArchitecture = unlockedByArchConsent ? true : undefined;
   const reviewNote = reviewing ? pendingReviewText(reviewStatus, reviewDelivery)
     : ready && (reviewStatus === "reviewed" || reviewStatus === "same_model_family") ? "Review complete." : undefined;
+  const choiceReview = agreementReview?.action;
+  const needsChoiceReview = choiceReview !== undefined && choiceReview.phase !== "shown";
   const [controls, setControls] = useState<{
     revision: string;
     reviewID?: StudioAgreementReadiness["review_id"];
@@ -203,10 +203,11 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
     expanded: boolean;
   }>({ revision, reviewID, reviewing, early: null, expanded: false });
   // A replacement proposal can begin review before the page sees the earlier review end.
-  if (controls.revision !== revision || controls.reviewID !== reviewID || controls.reviewing !== reviewing) {
+  if (controls.revision !== revision || controls.reviewID !== reviewID || controls.reviewing !== reviewing ||
+    (needsChoiceReview && controls.early !== null)) {
     setControls({ revision, reviewID, reviewing, early: null, expanded: false });
   }
-  const earlyOpen = reviewing && reviewID !== undefined && controls.reviewID === reviewID && controls.early !== null;
+  const earlyOpen = !needsChoiceReview && reviewing && reviewID !== undefined && controls.reviewID === reviewID && controls.early !== null;
   // filesPane names the single open file-review side pane (adopted program or
   // changed dependency manifests) for the revision on screen, so opening
   // another review replaces it and Close never reveals an earlier pane.
@@ -306,12 +307,17 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
   const earlyConfirmLabel = buildEffect === "update_build" ? "Update build"
     : buildEffect === "agree_only" ? agreeWithoutSkepticReview
     : "Start build";
-  const hold = !ready || onHold === undefined ? null : <WorkspaceWriteButton variant={holdFirst ? prominent ? "primary" : "secondary" : "ghost"}
+  const hold = needsChoiceReview || !ready || onHold === undefined ? null : <WorkspaceWriteButton variant={holdFirst ? prominent ? "primary" : "secondary" : "ghost"}
     availability={availability} aria-describedby={describesAgree} onClick={() => onHold(submitKeepArchitecture)}>
     Agree for after this build
   </WorkspaceWriteButton>;
   const preferHold = holdFirst && hold !== null;
-  const agree = effectiveBlocker !== undefined ? (
+  const agree = needsChoiceReview ? choiceReview.phase === "reading" ? null : (
+    <Button key="review-earlier-choices" variant={prominent ? "primary" : "secondary"}
+      disabled={choiceReview.disabled} onClick={choiceReview.act}>
+      {choiceReview.phase === "retry" ? "Try again" : "Show updated choices"}
+    </Button>
+  ) : effectiveBlocker !== undefined ? (
     <Button variant={prominent ? "primary" : "secondary"} disabled aria-describedby={blockerID}>
       {agreeLabel}
     </Button>
@@ -352,7 +358,7 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
   </div>;
   const hasDependencyReview = state !== undefined && dependencyChanges !== undefined &&
     (dependencyChanges.kind === "unavailable" || dependencyChanges.files.length > 0);
-  if (agree === null && walkAction === undefined && moreActions === undefined &&
+  if (agree === null && agreementReview === undefined && walkAction === undefined && moreActions === undefined &&
     newServiceCode.length === 0 && !showArchitecture && !hasDependencyReview && proposalRecovery === undefined) return null;
   const newServices = newServiceCode.filter((placement) => placement.adopted_command_file_count === undefined);
   const recoveryReasonShownByBlocker = !recoveryShownAbove && proposalRecovery !== undefined && effectiveBlocker !== undefined &&
@@ -422,6 +428,8 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
         surface="notice"
       />
     )}
+    {agreementReview === undefined ? null : <ProposalAgreementReview {...agreementReview} onNavigate={onNavigate} />}
+    {needsChoiceReview || reviewed === undefined ? null : <AgreementReviewValues proposals={reviewed} />}
     {agreementAction === null && walkAction === undefined ? null : <div className="workspace-actions">
       {walkFirst ? walkAction : agreementAction}
       {walkFirst ? agreementAction : walkAction}
@@ -466,7 +474,7 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
       {alternateAgreement}
       {moreActions}
     </div>}
-    {ready ? launchChoices : null}
+    {ready && !needsChoiceReview ? launchChoices : null}
     {newServices.length === 0 ? null : (
       <Ledger label="New service code">
         {newServices.map((placement) => (

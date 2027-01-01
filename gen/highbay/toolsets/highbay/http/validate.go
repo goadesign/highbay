@@ -602,11 +602,41 @@ func ValidateConfirmIntentPayloadTransport(body *ConfirmIntentPayloadTransport) 
 	if body.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
+	if body.ReviewedPredecessors == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_predecessors", "body"))
+	}
+	if body.ReviewedChoices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_choices", "body"))
+	}
+	if body.ReviewedRemovals == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_removals", "body"))
+	}
 	if body.Answers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
 	}
 	if body.Examples == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("examples", "body"))
+	}
+	for _, e := range body.ReviewedPredecessors {
+		if e != nil {
+			if err2 := ValidateChangeRevisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.ReviewedChoices {
+		if e != nil {
+			if err2 := ValidateAgreementChoiceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.ReviewedRemovals {
+		if e != nil {
+			if err2 := ValidateDroppedChoiceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	for _, e := range body.Examples {
 		if e != nil {
@@ -1327,6 +1357,13 @@ func ValidateGetLiveTargetResultTransport(body *GetLiveTargetResultTransport) (e
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "start_failed":
+				actual, _ := body.LiveTarget.AsStartFailed()
+				if actual != nil {
+					if err2 := ValidateLiveTargetStartFailureTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			}
 		}
 
@@ -1858,9 +1895,6 @@ func ValidateInitProjectResultTransport(body *InitProjectResultTransport) (err e
 	}
 	if body.ModulePath == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
-	}
-	if body.ServiceName == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("service_name", "body"))
 	}
 	if body.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
@@ -3804,6 +3838,35 @@ func ValidateAgreedChangeSummaryTransport(body *AgreedChangeSummaryTransport) (e
 	}
 	if body.RequestRevision != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *body.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return
+}
+
+// ValidateAgreementChoiceTransport runs the validations defined on AgreementChoiceTransport.
+func ValidateAgreementChoiceTransport(body *AgreementChoiceTransport) (err error) {
+	if body.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if body.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if body.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if body.DecisionKey != nil {
+		if utf8.RuneCountInString(*body.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *body.DecisionKey, utf8.RuneCountInString(*body.DecisionKey), 1, true))
+		}
+	}
+	if body.Answer != nil {
+		if utf8.RuneCountInString(*body.Answer) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.answer", *body.Answer, utf8.RuneCountInString(*body.Answer), 1, true))
+		}
+	}
+	if body.Commitment != nil {
+		if utf8.RuneCountInString(*body.Commitment) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.commitment", *body.Commitment, utf8.RuneCountInString(*body.Commitment), 1, true))
+		}
 	}
 	return
 }
@@ -7053,6 +7116,30 @@ func ValidateDraftDecisionTransport(body *DraftDecisionTransport) (err error) {
 	return
 }
 
+// ValidateDroppedChoiceTransport runs the validations defined on DroppedChoiceTransport.
+func ValidateDroppedChoiceTransport(body *DroppedChoiceTransport) (err error) {
+	if body.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if body.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if body.Previous == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("previous", "body"))
+	}
+	if body.DecisionKey != nil {
+		if utf8.RuneCountInString(*body.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *body.DecisionKey, utf8.RuneCountInString(*body.DecisionKey), 1, true))
+		}
+	}
+	if body.Previous != nil {
+		if err2 := ValidateRecordedCommitmentTransport(body.Previous); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
 // ValidateEarlierAnswerReviewTransport runs the validations defined on EarlierAnswerReviewTransport.
 func ValidateEarlierAnswerReviewTransport(body *EarlierAnswerReviewTransport) (err error) {
 	if body.Previous == nil {
@@ -7364,22 +7451,25 @@ func ValidateLegacyCleanupStateTransport(body LegacyCleanupStateTransport) (err 
 
 // ValidateLivePromptTransport runs the validations defined on LivePromptTransport.
 func ValidateLivePromptTransport(body *LivePromptTransport) (err error) {
+	if body.SentAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at", "body"))
+	}
+	if body.Confirmed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("confirmed", "body"))
+	}
 	if body.PromptID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("prompt_id", "body"))
 	}
 	if body.Version == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
 	}
-	if body.AcceptedAt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
+	if body.SentAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.sent_at", *body.SentAt, goa.FormatDateTime))
 	}
 	if body.ServiceKey != nil {
 		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
 		}
-	}
-	if body.AcceptedAt != nil {
-		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *body.AcceptedAt, goa.FormatDateTime))
 	}
 	return
 }
@@ -7433,6 +7523,31 @@ func ValidateLiveTargetNotConfirmedStoppedTransport(body *LiveTargetNotConfirmed
 	}
 	if body.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateLiveTargetStartFailureTransport runs the validations defined on LiveTargetStartFailureTransport.
+func ValidateLiveTargetStartFailureTransport(body *LiveTargetStartFailureTransport) (err error) {
+	if body.CandidateCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
+	}
+	if body.FailedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_at", "body"))
+	}
+	if body.FailedStep == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_step", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.FailedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.failed_at", *body.FailedAt, goa.FormatDateTime))
+	}
+	if body.FailedStep != nil {
+		if !(*body.FailedStep == "prepare" || *body.FailedStep == "build" || *body.FailedStep == "start") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failed_step", *body.FailedStep, []any{"prepare", "build", "start"}))
+		}
 	}
 	return
 }

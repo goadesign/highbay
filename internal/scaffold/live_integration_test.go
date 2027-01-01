@@ -287,6 +287,7 @@ func confirmCard(
 	card, err = cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: brief.ChangeID, RequestRevision: card.RequestRevision, Answers: map[string]string{}, Examples: card.Examples,
 		WaiveSkeptic: true, WaiveReviewID: snapshot.Agreement.ReviewID,
+		ReviewedChoices: snapshot.Agreement.Review.Choices, ReviewedRemovals: snapshot.Agreement.Review.Removals,
 	})
 	require.NoError(t, err)
 	require.Equal(t, controlplane.StatusConfirmed, card.Status)

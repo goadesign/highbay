@@ -358,19 +358,6 @@ export function reviseAnswersMessage(
   };
 }
 
-// confirmationFor sends the stored examples and answers of the proposal the owner selected.
-export function confirmationFor(
-  changeID: string,
-  revision: ChangeCard | ProposedRevision,
-): Operations["confirm_intent"]["request"] {
-  return {
-    change_id: changeID,
-    request_revision: revision.request_revision,
-    answers: revision.draft_answers ?? {},
-    examples: revision.examples,
-  };
-}
-
 // verdictAt selects the exact waiting run and agreement without displacing a newer proposal.
 export function verdictAt(
   address: WorkspaceAddress,
@@ -752,12 +739,6 @@ function verificationReadError(failure: Failure): string {
     : failure.message;
 }
 
-// pendingProposal selects the same revision for review and agreement.
-// A revision waiting beside an agreed design takes precedence.
-function pendingProposal(card: ChangeCard): ChangeCard | ProposedRevision | undefined {
-  return card.proposed_revision ?? (card.status === "needs_confirmation" ? card : undefined);
-}
-
 // readSelectedChange loads the submitted brief, Change Card, and evaluated
 // StudioSnapshot for a change address while preserving active edits on older revisions.
 export async function readSelectedChange(
@@ -815,7 +796,7 @@ export async function readSelectedChange(
 
   const card = proposal.result.card;
   const workspaceProposal = latest.designing.find((item) => item.state === "proposal" && item.change_id === current.id);
-  const savedProposal = pendingProposal(card);
+  const savedProposal = card.proposed_revision ?? (card.status === "needs_confirmation" ? card : undefined);
   // An ordinary revision can land between the two reads. Keep the previous
   // view until the workspace and Change Card describe the same live proposal.
   if (opened?.saved !== true && workspaceProposal?.request_revision !== savedProposal?.request_revision) {
@@ -931,30 +912,6 @@ export function stageKeyFor(stage: "Discover" | "Design" | "Build" | "Validate" 
     case "Validate": return "validate";
     default: return "project";
   }
-}
-
-// collectPendingConfirmations loads pending predecessor proposals and verifies
-// each revision still matches what the owner reviewed before confirming.
-export async function collectPendingConfirmations(
-  pending: readonly ChangeRevision[],
-  request: WorkspaceRequest,
-): Promise<
-  | { ok: true; confirmations: { confirmation: Operations["confirm_intent"]["request"]; title: string }[] }
-  | { ok: false; message: string }
-> {
-  const details = await Promise.all(pending.map((ref) => request("get_change", { change_id: ref.change_id })));
-  const confirmations: { confirmation: Operations["confirm_intent"]["request"]; title: string }[] = [];
-  for (const [index, detail] of details.entries()) {
-    const expected = pending[index];
-    if (!detail.ok) return { ok: false, message: detail.message };
-    const { card } = detail.result;
-    const proposed = pendingProposal(card);
-    if (proposed === undefined || card.change_id !== expected.change_id || proposed.request_revision !== expected.request_revision) {
-      return { ok: false, message: "An earlier proposal changed. Review the current proposals before agreeing." };
-    }
-    confirmations.push({ confirmation: confirmationFor(expected.change_id, proposed), title: proposed.summary });
-  }
-  return { ok: true, confirmations };
 }
 
 // browserPause lets a hidden tab or an ended session interrupt a wait.

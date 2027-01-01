@@ -54,9 +54,8 @@ type savedSettledChoice struct {
 	Agreed bool `json:"agreed,omitempty"`
 }
 
-// savedDecisionChange states one Decision for which an agreement differs from
-// the choices of the requests it builds on, when the agreement's own answers do
-// not show it. Exactly one of Ended and OwnCommitment is set.
+// savedDecisionChange records an Agreement's own authorization for a Decision
+// or the exact choice it ended from an earlier request.
 type savedDecisionChange struct {
 	// DecisionKey names the Decision.
 	DecisionKey string `json:"decision_key"`
@@ -65,6 +64,12 @@ type savedDecisionChange struct {
 	// OwnCommitment is this change's own earlier promise that still stands
 	// although the agreed design does not use it.
 	OwnCommitment string `json:"own_commitment,omitempty"`
+	// AuthorizedDraft is the number of the proposal the person agreed to when
+	// this promise first became authorized. Carrying the promise keeps the number.
+	AuthorizedDraft uint64 `json:"authorized_draft,omitempty"`
+	// AuthorizationRevision names the Agreement that originally authorized the
+	// promise. An empty value means this Agreement supplied that authorization.
+	AuthorizationRevision string `json:"authorization_revision,omitempty"`
 }
 
 // savedEndedChoice identifies a choice by its exact source and promise.
@@ -126,10 +131,23 @@ func (record storedChangeCard) readOpenDecisions(basis decisionBasis, visit func
 		}
 	}
 	removals := record.openRemovals()
+	agreed := maps.Clone(basis.choices)
 	for _, version := range record.openVersions() {
 		// A version that applied a removal leaves the Decision out, so reading
 		// its answers afterwards cannot restore the removed choice.
+		before := maps.Clone(basis.choices)
 		clearAcceptedRemovals(removals[version], basis.choices)
+		for key, choice := range before {
+			if _, stands := basis.choices[key]; stands {
+				continue
+			}
+			// The person may have changed the agreed choice on a draft before
+			// removing it. Agreeing ends the one that was in force.
+			if inForce, found := agreed[key]; found {
+				choice = inForce
+			}
+			basis.dropped[key] = choice
+		}
 		if !visit(version) {
 			return nil
 		}
@@ -148,7 +166,7 @@ func (record *storedChangeCard) settleDecisions() error {
 	record.recordDraftAgreement()
 	saved := record.settledDecisionsAt(math.MaxUint64)
 	updates := record.openDecisionUpdates()
-	basis := decisionBasis{choices: make(map[string]earlierDecision)}
+	basis := decisionBasis{choices: make(map[string]earlierDecision), dropped: make(map[string]earlierDecision)}
 	applied := make(map[string][]string)
 	for key, state := range record.settledDecisionsAt(record.revisionDraftSeq(record.lastEvaluatedAgreement())) {
 		applied[key] = state.Updates
@@ -216,14 +234,14 @@ func compareSettledDecisions(a, b savedSettledDecision) int {
 	return cmp.Or(cmp.Compare(a.DraftSeq, b.DraftSeq), cmp.Compare(a.DecisionKey, b.DecisionKey))
 }
 
-// agreementDecisionChanges compares the choices behind an agreement with those
-// of the requests it builds on. A Decision answered by the agreement itself
-// needs no entry, because its ID already covers that answer. Entries follow
-// Decision key order.
-func agreementDecisionChanges(
-	changeID string, decisions revisionDecisionAssessment, answers []*genhighbay.DecisionAnswerState,
+// agreementDecisionChanges binds each owned choice to the publication where
+// the person authorized it. Only the Agreement in force can carry an existing
+// authorization forward. Entries follow Decision key order.
+func (record storedChangeCard) agreementDecisionChanges(
+	draftSeq uint64, decisions revisionDecisionAssessment, answers []*genhighbay.DecisionAnswerState,
 ) []savedDecisionChange {
 	keys := make(map[string]bool)
+	final := make(map[string]string)
 	for key := range decisions.inherited {
 		keys[key] = true
 	}
@@ -231,24 +249,52 @@ func agreementDecisionChanges(
 		keys[key] = true
 	}
 	for _, answered := range finalizedStudioChoices(answers) {
-		delete(keys, answered.DecisionKey)
+		keys[answered.DecisionKey] = true
+		final[answered.DecisionKey] = answered.Commitment
 	}
 	var changes []savedDecisionChange
 	for _, key := range slices.Sorted(maps.Keys(keys)) {
 		before, now := decisions.inherited[key].choice, decisions.choices[key].choice
+		change := savedDecisionChange{DecisionKey: key}
+		commitment := final[key]
 		switch {
-		case now == nil:
-			changes = append(changes, savedDecisionChange{DecisionKey: key, Ended: &savedEndedChoice{
+		case commitment != "":
+			// The finalized answer already records the promise.
+		case now == nil && before != nil:
+			change.Ended = &savedEndedChoice{
 				Source: changeRevision{
 					ChangeID: before.Source.ChangeID, RequestRevision: before.Source.RequestRevision,
 				},
 				Commitment: before.Commitment,
-			}})
-		case now.Source.ChangeID == changeID:
-			changes = append(changes, savedDecisionChange{DecisionKey: key, OwnCommitment: now.Commitment})
+			}
+			changes = append(changes, change)
+			continue
+		case now != nil && now.Source.ChangeID == record.card.ChangeID:
+			commitment = now.Commitment
+			change.OwnCommitment = commitment
+		default:
+			continue
 		}
+		change.AuthorizedDraft = draftSeq
+		prior := decisionChangeFor(record.decisionChanges, key)
+		if prior.AuthorizedDraft != 0 && prior.ownedPromise(record.decisionAnswers) == commitment {
+			change.AuthorizedDraft = prior.AuthorizedDraft
+			change.AuthorizationRevision = cmp.Or(prior.AuthorizationRevision, record.card.RequestRevision)
+		}
+		changes = append(changes, change)
 	}
 	return changes
+}
+
+// decisionChangeFor finds the saved authorization or removal for one Decision.
+func decisionChangeFor(changes []savedDecisionChange, key string) savedDecisionChange {
+	i, found := slices.BinarySearchFunc(changes, key, func(change savedDecisionChange, key string) int {
+		return cmp.Compare(change.DecisionKey, key)
+	})
+	if !found {
+		return savedDecisionChange{}
+	}
+	return changes[i]
 }
 
 // dropUnreachableSettledDecisions removes the records and draft agreements no
@@ -380,15 +426,22 @@ func (record storedChangeCard) readSettledDecisions(revision storedRevision, bas
 	if revision.card.Status == StatusConfirmed {
 		endAgreedChoices(revision, basis)
 		for _, change := range revision.decisionChanges {
-			if change.Ended != nil {
+			if change.OwnCommitment == "" {
 				continue
 			}
 			own := states[change.DecisionKey].Choice
 			if own == nil || own.Commitment.Commitment != change.OwnCommitment {
 				return fmt.Errorf("the saved choice for decision %q does not match its agreement", change.DecisionKey)
 			}
+			commitment := *own.Commitment
+			commitment.Source = change.authorizationSource(revision.card)
+			basis.choices[change.DecisionKey] = earlierDecision{
+				question: own.Question, choice: &commitment, answer: own.Answer, agreed: true,
+			}
 		}
-	} else if err := record.endDraftChoices(revision, states, basis); err != nil {
+		return nil
+	}
+	if err := record.endDraftChoices(revision, states, basis); err != nil {
 		return err
 	}
 	for key, state := range states {
@@ -511,4 +564,83 @@ func validateSettledDecisions(file cardFile) error {
 		}
 	}
 	return nil
+}
+
+// validateAgreementAuthorizations verifies that each owned promise has exactly
+// one authorization. A carried source must name the Agreement that authorized
+// that promise directly, so loading an authorization never follows a chain.
+func (record storedChangeCard) validateAgreementAuthorizations(revision storedRevision) error {
+	if revision.card.Status != StatusConfirmed {
+		return nil
+	}
+	answers := finalizedStudioChoices(revision.decisionAnswers)
+	var previous string
+	for _, change := range revision.decisionChanges {
+		key := change.DecisionKey
+		if key <= previous {
+			return errors.New("saved Agreement choices are out of order")
+		}
+		previous = key
+		promise := change.ownedPromise(revision.decisionAnswers)
+		if change.Ended != nil {
+			if promise != "" || change.AuthorizedDraft != 0 || change.AuthorizationRevision != "" {
+				return fmt.Errorf("saved Agreement removal for decision %q also authorizes a promise", key)
+			}
+			continue
+		}
+		if promise == "" || change.AuthorizedDraft == 0 || change.AuthorizedDraft > revision.draftSeq {
+			return fmt.Errorf("saved Agreement is missing valid authorization for decision %q", key)
+		}
+		if change.AuthorizationRevision != "" &&
+			(change.AuthorizationRevision == revision.card.RequestRevision || !record.namesAuthorization(change, promise)) {
+			return fmt.Errorf("saved Agreement names an invalid source for decision %q", key)
+		}
+	}
+	for _, answer := range answers {
+		if decisionChangeFor(revision.decisionChanges, answer.DecisionKey).AuthorizedDraft == 0 {
+			return fmt.Errorf("saved Agreement is missing valid authorization for decision %q", answer.DecisionKey)
+		}
+	}
+	return nil
+}
+
+// namesAuthorization checks an exact local source without reading any
+// intermediate Agreements or looking up an earlier request.
+func (record storedChangeCard) namesAuthorization(change savedDecisionChange, promise string) bool {
+	var changes []savedDecisionChange
+	var answers []*genhighbay.DecisionAnswerState
+	if change.AuthorizationRevision == record.agreedRevision() {
+		changes, answers = record.decisionChanges, record.decisionAnswers
+	} else {
+		source := record.designHistory[change.AuthorizationRevision].Revision
+		if source == nil || source.Card == nil || source.Card.Status != StatusConfirmed ||
+			source.Card.ChangeID != record.card.ChangeID || source.Card.RequestRevision != change.AuthorizationRevision {
+			return false
+		}
+		changes, answers = source.DecisionChanges, source.DecisionAnswers
+	}
+	original := decisionChangeFor(changes, change.DecisionKey)
+	return original.Ended == nil && original.AuthorizationRevision == "" &&
+		original.AuthorizedDraft == change.AuthorizedDraft && original.ownedPromise(answers) == promise
+}
+
+// ownedPromise returns the promise the Agreement records for its own Decision,
+// whether the design includes the finalized answer or keeps an earlier choice.
+func (change savedDecisionChange) ownedPromise(answers []*genhighbay.DecisionAnswerState) string {
+	if change.OwnCommitment != "" {
+		return change.OwnCommitment
+	}
+	answer := findRecordedDecisionAnswer(answers, change.DecisionKey)
+	if finalizedAnswer(answer) {
+		return *answer.Commitment
+	}
+	return ""
+}
+
+// authorizationSource returns the exact Agreement that authorized an owned
+// choice, including when this version carries the choice forward.
+func (change savedDecisionChange) authorizationSource(card *genhighbay.ChangeCard) *genhighbay.ChangeRevision {
+	return &genhighbay.ChangeRevision{
+		ChangeID: card.ChangeID, RequestRevision: cmp.Or(change.AuthorizationRevision, card.RequestRevision),
+	}
 }

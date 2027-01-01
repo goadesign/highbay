@@ -166,10 +166,21 @@ func TestConfirmIntentRecordsAppliedFinalizedCommitment(t *testing.T) {
 	assert.Equal(t, decisionStatusDraft, appliedAnswer.Status)
 	assert.Nil(t, appliedAnswer.Commitment, "refresh never writes the finalized commitment")
 	second := revise(applied, "3", "The draft deletes expired invitations at once.", secondPromise, nil)
-	confirmed, err := confirmStudioFixture(t, cp, user, &genhighbay.ConfirmIntentPayload{
-		ChangeID: second.ChangeID, RequestRevision: second.RequestRevision,
-		Answers: second.Answers, Examples: second.Examples, WaiveSkeptic: true,
-	})
+	listed := readDecisionSnapshot(t, cp, user, second.ChangeID, second.RequestRevision).Agreement.Review.Choices
+	require.Len(t, listed, 1)
+	assert.Equal(t, secondPromise, derefStr(listed[0].Commitment), "the person reads the promise Agreement will save")
+	confirm := func(promise string) (*genhighbay.ChangeCard, error) {
+		choice := *listed[0]
+		choice.Commitment = &promise
+		return confirmStudioFixture(t, cp, user, &genhighbay.ConfirmIntentPayload{
+			ChangeID: second.ChangeID, RequestRevision: second.RequestRevision,
+			ReviewedChoices: []*genhighbay.AgreementChoice{&choice},
+			Answers:         second.Answers, Examples: second.Examples, WaiveSkeptic: true,
+		})
+	}
+	_, err = confirm(firstPromise)
+	assertServiceError(t, err, "conflict")
+	confirmed, err := confirm(secondPromise)
 	require.NoError(t, err)
 	agreed := findAnswerByKey(readDecisionSnapshot(t, cp, user, confirmed.ChangeID, confirmed.RequestRevision).DecisionAnswers, decisionKey)
 	require.NotNil(t, agreed.Commitment)

@@ -59,9 +59,19 @@ func StartLiveTargetHighbayPath() string {
 	return "/live-target"
 }
 
+// StartResultHighbayPath returns the URL path to the highbay service start_result HTTP endpoint.
+func StartResultHighbayPath() string {
+	return "/live-target/result"
+}
+
 // StopLiveTargetHighbayPath returns the URL path to the highbay service stop_live_target HTTP endpoint.
 func StopLiveTargetHighbayPath() string {
 	return "/live-target"
+}
+
+// StopResultHighbayPath returns the URL path to the highbay service stop_result HTTP endpoint.
+func StopResultHighbayPath() string {
+	return "/live-target/result/stop"
 }
 
 // GetLiveTargetHighbayPath returns the URL path to the highbay service get_live_target HTTP endpoint.

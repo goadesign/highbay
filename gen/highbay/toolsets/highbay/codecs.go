@@ -4670,12 +4670,12 @@ var approveMergeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on")},
 		JSONType:    "array",
-		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+		Description: "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+		Description: "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("change_id")},
@@ -16278,14 +16278,119 @@ var confirmIntentPayloadFields = []tools.FieldMetadata{
 		Description: "Reviewed CP1 request_revision digest being confirmed.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reviewed_predecessors")},
+		JSONType:    "array",
+		Description: "The exact earlier agreements or waiting drafts the person reviewed, in the order of the proposal's earlier requests. Use the earlier request's agreed revision when Studio reports one, and the recorded revision while it still awaits agreement. When agreeing to several requests together, use the saved agreement returned for each earlier request. Send an empty list for a standalone change.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reviewed_predecessors"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The exact earlier agreements or waiting drafts the person reviewed, in the order of the proposal's earlier requests. Use the earlier request's agreed revision when Studio reports one, and the recorded revision while it still awaits agreement. When agreeing to several requests together, use the saved agreement returned for each earlier request. Send an empty list for a standalone change.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reviewed_predecessors"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reviewed_predecessors"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reviewed_choices")},
+		JSONType:    "array",
+		Description: "The choices the person saw in the proposal's agreement review, or the earlier proposal's review when several requests are agreed together. Send [] when there are none. Highbay refuses with conflict when agreeing would save anything else. Refining an agreement already in force does not use this list.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reviewed_choices"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The choices the person saw in the proposal's agreement review, or the earlier proposal's review when several requests are agreed together. Send [] when there are none. Highbay refuses with conflict when agreeing would save anything else. Refining an agreement already in force does not use this list.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reviewed_choices"), tools.DynamicField{}, tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Stable key of the Decision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reviewed_choices"), tools.DynamicField{}, tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the choice answers.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reviewed_choices"), tools.DynamicField{}, tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "Label of the chosen option, or the person's own words.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reviewed_choices"), tools.DynamicField{}, tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the Agreement authorizes. Omitted when the answer is saved without authorizing a promise, for example on an unfinished Flow.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reviewed_removals")},
+		JSONType:    "array",
+		Description: "The earlier choices the person reviewed as ending with this Agreement, exactly as listed beside the reviewed choices. Send [] when there are none.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reviewed_removals"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The earlier choices the person reviewed as ending with this Agreement, exactly as listed beside the reviewed choices. Send [] when there are none.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reviewed_removals"), tools.DynamicField{}, tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Stable key of the Decision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reviewed_removals"), tools.DynamicField{}, tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the person answered earlier.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reviewed_removals"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The earlier answer, its exact promise, and the revision that recorded it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reviewed_removals"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reviewed_removals"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reviewed_removals"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reviewed_removals"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reviewed_removals"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reviewed_removals"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("answers")},
 		JSONType:    "object",
-		Description: "Selected resolution per ambiguity question ID. Answer every current question, and give each value exactly as one string from that question's options, character for character. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide first (send_team_message with a revise_answers context); the user confirms the revision that implements it.",
+		Description: "Selected resolution per ambiguity question ID. Answer every current question, and give each value exactly as one string from that question's options, character for character. On a waiting proposal, an answer must match any answer already recorded for that question. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide first (send_team_message with a revise_answers context); the user confirms the revision that implements it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Selected resolution per ambiguity question ID. Answer every current question, and give each value exactly as one string from that question's options, character for character. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide first (send_team_message with a revise_answers context); the user confirms the revision that implements it.",
+		Description: "Selected resolution per ambiguity question ID. Answer every current question, and give each value exactly as one string from that question's options, character for character. On a waiting proposal, an answer must match any answer already recorded for that question. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide first (send_team_message with a revise_answers context); the user confirms the revision that implements it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("examples")},
@@ -16836,12 +16941,12 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on")},
 		JSONType:    "array",
-		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+		Description: "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+		Description: "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("change_id")},
@@ -20537,12 +20642,12 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on")},
 		JSONType:    "array",
-		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+		Description: "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+		Description: "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("change_id")},
@@ -38609,12 +38714,12 @@ var getChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("card"), tools.FixedField("based_on")},
 		JSONType:    "array",
-		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+		Description: "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("card"), tools.FixedField("based_on"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+		Description: "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("card"), tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("change_id")},
@@ -42043,7 +42148,7 @@ var getLiveTargetResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("live_target")},
 		JSONType:    "object",
-		Description: "none when no live target runs; starting while one is built and started; running with its commit, address, start time and the prompts whose drafts are in force; not_confirmed_stopped when its processes could not be confirmed stopped; ended when a ready target ended unexpectedly and cleanup is confirmed.",
+		Description: "none when no live target runs; starting while one is built and started; running with its commit, address, start time and the prompts whose drafts are in force; not_confirmed_stopped when its processes could not be confirmed stopped; ended when a ready target ended unexpectedly and cleanup is confirmed; start_failed when the last accepted start did not produce a running target and cleanup is confirmed.",
 	},
 	{
 		Path:     []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
@@ -42054,6 +42159,7 @@ var getLiveTargetResultFields = []tools.FieldMetadata{
 			"running",
 			"not_confirmed_stopped",
 			"ended",
+			"start_failed",
 		},
 	},
 	{
@@ -42147,7 +42253,7 @@ var getLiveTargetResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("prompts")},
 		JSONType:    "array",
-		Description: "One entry per prompt whose draft it accepted, sorted by service_key and prompt_id; empty when none.",
+		Description: "One entry per prompt with a draft, sorted by service_key and prompt_id; empty when none.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
@@ -42158,7 +42264,29 @@ var getLiveTargetResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("prompts"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "One entry per prompt whose draft it accepted, sorted by service_key and prompt_id; empty when none.",
+		Description: "One entry per prompt with a draft, sorted by service_key and prompt_id; empty when none.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("prompts"), tools.DynamicField{}, tools.FixedField("sent_at")},
+		JSONType:    "string",
+		Description: "When this version was sent. Sending the same text again keeps this time.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("prompts"), tools.DynamicField{}, tools.FixedField("confirmed")},
+		JSONType:    "boolean",
+		Description: "Whether the live target accepted this version. It is false while the update is under way and after its answer was lost: the target may use this version, or still the wording before it.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
@@ -42191,18 +42319,7 @@ var getLiveTargetResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("prompts"), tools.DynamicField{}, tools.FixedField("version")},
 		JSONType:    "string",
-		Description: "Version of the text in force, as the live target returned it.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
-				Value:         "running",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("prompts"), tools.DynamicField{}, tools.FixedField("accepted_at")},
-		JSONType:    "string",
-		Description: "When the live target first accepted the version in force. A later draft that the target answers with the same version, such as the same text sent again, keeps this time.",
+		Description: "Version of the wording, as get_live_target reports it.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
@@ -42510,6 +42627,61 @@ var getLiveTargetResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
 				Value:         "ended",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target")},
+		JSONType:    "object",
+		Description: "The last accepted start failed and its processes are confirmed stopped. This in-memory observation lasts until the next accepted start or a server restart. A start refused before it was accepted is never recorded here. It contains no address, credential, provider detail or program output.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "start_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("candidate_commit")},
+		JSONType:    "string",
+		Description: "The commit that did not start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "start_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("failed_at")},
+		JSONType:    "string",
+		Description: "When the server observed the failure.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "start_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("failed_step")},
+		JSONType:    "string",
+		Description: "Which step failed: prepare obtains the candidate, the accepted tests and their dependencies; build compiles them; start covers launching the program and waiting until it is ready.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "start_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("message")},
+		JSONType:    "string",
+		Description: "What failed and what to do next. After a failed prepare or build it names the builder's own tool, so a page words those two steps itself.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "start_failed",
 			},
 		},
 	},
@@ -48316,23 +48488,23 @@ var initProjectPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("module_path")},
 		JSONType:    "string",
-		Description: "Optional Go module path of the new service (for example example.com/shop). Omit unless the user gave one: Highbay derives example.com/<service> from the target folder name.",
+		Description: "Optional Go module path of the new project (for example example.com/shop). Omit unless the user gave one. Highbay derives the path from the target folder name.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("dir")},
 		JSONType:    "string",
-		Description: "Use . to initialize the bound workspace itself while preserving allowed agent configuration, or pass a direct child name. When omitted or empty, defaults to . when module_path is omitted, or to the service name derived from module_path when module_path is given.",
+		Description: "Use . to initialize the bound workspace itself while preserving allowed agent configuration, or pass a direct child name. When omitted or empty, defaults to . when module_path is omitted, or to the last element of module_path when given.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("worked_example")},
 		JSONType:    "boolean",
-		Description: "Omit it for the user's own product: Highbay creates a blank service with no methods, no Story flows and one test that the program starts, ready for the first change. Set true only when the user asks to see Highbay's worked example, a price-answering service with a helper agent, a model gateway and its own tests.",
+		Description: "Omit it to start the user's project with a system design, diagram, and empty Story. The first change adds services and tests. Set true only when the user asks for the worked example, a price-answering service with a helper agent, a model gateway and its own tests.",
 	},
 }
 var initProjectResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "Newly initialized Highbay starter project directory, derived service identity, and initial Git commit.",
+		Description: "Initialized Highbay project directory, Go module path, and initial Git commit.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("dir")},
@@ -48347,12 +48519,12 @@ var initProjectResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("service_name")},
 		JSONType:    "string",
-		Description: "Derived service name.",
+		Description: "Service created when the user requested the runnable worked example.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("commit")},
 		JSONType:    "string",
-		Description: "Full commit ID of the initial starter commit created in the initialized repository (40 or 64 lowercase hex characters); start_live_target and verify_change take this commit ID.",
+		Description: "Full Git ID of the initial commit in the initialized repository (40 or 64 lowercase hex characters).",
 	},
 }
 var listChangesPayloadFields = []tools.FieldMetadata{
@@ -50929,7 +51101,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design"), tools.FixedField("value"), tools.FixedField("card"), tools.FixedField("based_on")},
 		JSONType:    "array",
-		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+		Description: "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design"), tools.FixedField("type")},
@@ -50940,7 +51112,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design"), tools.FixedField("value"), tools.FixedField("card"), tools.FixedField("based_on"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+		Description: "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design"), tools.FixedField("type")},
@@ -57704,7 +57876,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design"), tools.FixedField("value"), tools.FixedField("card"), tools.FixedField("based_on")},
 		JSONType:    "array",
-		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+		Description: "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design"), tools.FixedField("type")},
@@ -57715,7 +57887,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design"), tools.FixedField("value"), tools.FixedField("card"), tools.FixedField("based_on"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+		Description: "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design"), tools.FixedField("type")},
@@ -76592,7 +76764,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design"), tools.FixedField("value"), tools.FixedField("card"), tools.FixedField("based_on")},
 		JSONType:    "array",
-		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+		Description: "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design"), tools.FixedField("type")},
@@ -76603,7 +76775,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design"), tools.FixedField("value"), tools.FixedField("card"), tools.FixedField("based_on"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+		Description: "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design"), tools.FixedField("type")},
@@ -83367,7 +83539,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design"), tools.FixedField("value"), tools.FixedField("card"), tools.FixedField("based_on")},
 		JSONType:    "array",
-		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+		Description: "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design"), tools.FixedField("type")},
@@ -83378,7 +83550,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design"), tools.FixedField("value"), tools.FixedField("card"), tools.FixedField("based_on"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+		Description: "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design"), tools.FixedField("type")},
@@ -96953,6 +97125,30 @@ func MarshalConfirmIntentPayload(v *ConfirmIntentPayload) ([]byte, error) {
 		waiveReviewID := toolhttp.ReviewIDTransport(*in.WaiveReviewID)
 		out.WaiveReviewID = &waiveReviewID
 	}
+	out.ReviewedPredecessors = make([]*toolhttp.ChangeRevisionTransport, len(in.ReviewedPredecessors))
+	for i, val := range in.ReviewedPredecessors {
+		if val == nil {
+			out.ReviewedPredecessors[i] = nil
+			continue
+		}
+		out.ReviewedPredecessors[i] = encodeChangeRevisionToChangeRevisionTransport(val)
+	}
+	out.ReviewedChoices = make([]*toolhttp.AgreementChoiceTransport, len(in.ReviewedChoices))
+	for i, val := range in.ReviewedChoices {
+		if val == nil {
+			out.ReviewedChoices[i] = nil
+			continue
+		}
+		out.ReviewedChoices[i] = encodeAgreementChoiceToAgreementChoiceTransport(val)
+	}
+	out.ReviewedRemovals = make([]*toolhttp.DroppedChoiceTransport, len(in.ReviewedRemovals))
+	for i, val := range in.ReviewedRemovals {
+		if val == nil {
+			out.ReviewedRemovals[i] = nil
+			continue
+		}
+		out.ReviewedRemovals[i] = encodeDroppedChoiceToDroppedChoiceTransport(val)
+	}
 	out.Answers = make(map[string]string, len(in.Answers))
 	for key, val := range in.Answers {
 		tk := key
@@ -97003,6 +97199,30 @@ func UnmarshalConfirmIntentPayload(data []byte) (*ConfirmIntentPayload, error) {
 	if in.WaiveReviewID != nil {
 		waiveReviewID := ReviewID(*in.WaiveReviewID)
 		out.WaiveReviewID = &waiveReviewID
+	}
+	out.ReviewedPredecessors = make([]*ChangeRevision, len(in.ReviewedPredecessors))
+	for i, val := range in.ReviewedPredecessors {
+		if val == nil {
+			out.ReviewedPredecessors[i] = nil
+			continue
+		}
+		out.ReviewedPredecessors[i] = decodeChangeRevisionTransportToChangeRevision(val)
+	}
+	out.ReviewedChoices = make([]*AgreementChoice, len(in.ReviewedChoices))
+	for i, val := range in.ReviewedChoices {
+		if val == nil {
+			out.ReviewedChoices[i] = nil
+			continue
+		}
+		out.ReviewedChoices[i] = decodeAgreementChoiceTransportToAgreementChoice(val)
+	}
+	out.ReviewedRemovals = make([]*DroppedChoice, len(in.ReviewedRemovals))
+	for i, val := range in.ReviewedRemovals {
+		if val == nil {
+			out.ReviewedRemovals[i] = nil
+			continue
+		}
+		out.ReviewedRemovals[i] = decodeDroppedChoiceTransportToDroppedChoice(val)
 	}
 	out.Answers = make(map[string]string, len(in.Answers))
 	for key, val := range in.Answers {
@@ -98716,6 +98936,15 @@ func MarshalGetLiveTargetResult(v *GetLiveTargetResult) ([]byte, error) {
 		u := liveTargetValue
 		u.SetEnded((*toolhttp.LiveTargetEndedTransport)(obj))
 		liveTargetValue = u
+	case "start_failed":
+		actual, _ := in.LiveTarget.AsStartFailed()
+		var obj *toolhttp.LiveTargetStartFailureTransport
+		if actual != nil {
+			obj = encodeLiveTargetStartFailureToLiveTargetStartFailureTransport(actual)
+		}
+		u := liveTargetValue
+		u.SetStartFailed((*toolhttp.LiveTargetStartFailureTransport)(obj))
+		liveTargetValue = u
 	}
 	out.LiveTarget = &liveTargetValue
 	return json.Marshal(out)
@@ -98787,6 +99016,15 @@ func UnmarshalGetLiveTargetResult(data []byte) (*GetLiveTargetResult, error) {
 		}
 		u := out.LiveTarget
 		u.SetEnded((*LiveTargetEnded)(obj))
+		out.LiveTarget = u
+	case "start_failed":
+		actual, _ := in.LiveTarget.AsStartFailed()
+		var obj *LiveTargetStartFailure
+		if actual != nil {
+			obj = decodeLiveTargetStartFailureTransportToLiveTargetStartFailure(actual)
+		}
+		u := out.LiveTarget
+		u.SetStartFailed((*LiveTargetStartFailure)(obj))
 		out.LiveTarget = u
 	}
 	return out, nil
@@ -99965,7 +100203,7 @@ func MarshalInitProjectResult(v *InitProjectResult) ([]byte, error) {
 	out = &toolhttp.InitProjectResultTransport{
 		Dir:         &in.Dir,
 		ModulePath:  &in.ModulePath,
-		ServiceName: &in.ServiceName,
+		ServiceName: in.ServiceName,
 		Commit:      &in.Commit,
 	}
 	return json.Marshal(out)
@@ -99994,7 +100232,7 @@ func UnmarshalInitProjectResult(data []byte) (*InitProjectResult, error) {
 	out = &InitProjectResult{
 		Dir:         *in.Dir,
 		ModulePath:  *in.ModulePath,
-		ServiceName: *in.ServiceName,
+		ServiceName: in.ServiceName,
 		Commit:      *in.Commit,
 	}
 	return out, nil
@@ -105440,7 +105678,7 @@ func validateProposeChangeResultChangeCardTransportJSONValue(path string, value 
 		case "based_on":
 			if err := validateProposeChangeResultChangeCardTransportBasedOnJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+				typed[key], "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.",
 			); err != nil {
 				return err
 			}
@@ -110618,7 +110856,7 @@ func validateConfirmIntentPayloadJSONValue(path string, value any, description s
 		case "answers":
 			if err := validateProposeChangeResultChangeCardTransportAnswersJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Selected resolution per ambiguity question ID. Answer every current question, and give each value exactly as one string from that question's options, character for character. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide first (send_team_message with a revise_answers context); the user confirms the revision that implements it.",
+				typed[key], "Selected resolution per ambiguity question ID. Answer every current question, and give each value exactly as one string from that question's options, character for character. On a waiting proposal, an answer must match any answer already recorded for that question. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide first (send_team_message with a revise_answers context); the user confirms the revision that implements it.",
 			); err != nil {
 				return err
 			}
@@ -110650,6 +110888,27 @@ func validateConfirmIntentPayloadJSONValue(path string, value any, description s
 			); err != nil {
 				return err
 			}
+		case "reviewed_choices":
+			if err := validateConfirmIntentPayloadRootReviewedChoicesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The choices the person saw in the proposal's agreement review, or the earlier proposal's review when several requests are agreed together. Send [] when there are none. Highbay refuses with conflict when agreeing would save anything else. Refining an agreement already in force does not use this list.",
+			); err != nil {
+				return err
+			}
+		case "reviewed_predecessors":
+			if err := validateProposeChangeResultChangeCardTransportBasedOnJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The exact earlier agreements or waiting drafts the person reviewed, in the order of the proposal's earlier requests. Use the earlier request's agreed revision when Studio reports one, and the recorded revision while it still awaits agreement. When agreeing to several requests together, use the saved agreement returned for each earlier request. Send an empty list for a standalone change.",
+			); err != nil {
+				return err
+			}
+		case "reviewed_removals":
+			if err := validateConfirmIntentPayloadRootReviewedRemovalsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The earlier choices the person reviewed as ending with this Agreement, exactly as listed beside the reviewed choices. Send [] when there are none.",
+			); err != nil {
+				return err
+			}
 		case "waive_review_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -110671,8 +110930,171 @@ func validateConfirmIntentPayloadJSONValue(path string, value any, description s
 				"examples",
 				"keep_architecture",
 				"request_revision",
+				"reviewed_choices",
+				"reviewed_predecessors",
+				"reviewed_removals",
 				"waive_review_id",
 				"waive_skeptic",
+			})
+		}
+	}
+	return nil
+}
+
+// validateConfirmIntentPayloadRootReviewedChoicesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateConfirmIntentPayloadRootReviewedChoicesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateConfirmIntentPayloadAgreementChoiceTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateConfirmIntentPayloadAgreementChoiceTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateConfirmIntentPayloadAgreementChoiceTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "answer":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Label of the chosen option, or the person's own words.",
+			); err != nil {
+				return err
+			}
+		case "commitment":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact promise the Agreement authorizes. Omitted when the answer is saved without authorizing a promise, for example on an unfinished Flow.",
+			); err != nil {
+				return err
+			}
+		case "decision_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Stable key of the Decision.",
+			); err != nil {
+				return err
+			}
+		case "question":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The question the choice answers.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"answer",
+				"commitment",
+				"decision_key",
+				"question",
+			})
+		}
+	}
+	return nil
+}
+
+// validateConfirmIntentPayloadRootReviewedRemovalsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateConfirmIntentPayloadRootReviewedRemovalsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateConfirmIntentPayloadDroppedChoiceTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateConfirmIntentPayloadDroppedChoiceTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateConfirmIntentPayloadDroppedChoiceTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "decision_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Stable key of the Decision.",
+			); err != nil {
+				return err
+			}
+		case "previous":
+			if err := validateProposeChangeResultRecordedCommitmentTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The earlier answer, its exact promise, and the revision that recorded it.",
+			); err != nil {
+				return err
+			}
+		case "question":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The question the person answered earlier.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"decision_key",
+				"previous",
+				"question",
 			})
 		}
 	}
@@ -111335,7 +111757,7 @@ func validateGetLiveTargetResultJSONValue(path string, value any, description st
 		case "live_target":
 			if err := validateGetLiveTargetResultRootLiveTargetJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "none when no live target runs; starting while one is built and started; running with its commit, address, start time and the prompts whose drafts are in force; not_confirmed_stopped when its processes could not be confirmed stopped; ended when a ready target ended unexpectedly and cleanup is confirmed.",
+				typed[key], "none when no live target runs; starting while one is built and started; running with its commit, address, start time and the prompts whose drafts are in force; not_confirmed_stopped when its processes could not be confirmed stopped; ended when a ready target ended unexpectedly and cleanup is confirmed; start_failed when the last accepted start did not produce a running target and cleanup is confirmed.",
 			); err != nil {
 				return err
 			}
@@ -111364,7 +111786,7 @@ func validateGetLiveTargetResultRootLiveTargetJSONValue(path string, value any, 
 	rawDiscriminator, discriminatorPresent := typed["state"]
 	discriminator, ok := rawDiscriminator.(string)
 	if !ok {
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), rawDiscriminator, discriminatorPresent, []string{"none", "starting", "running", "not_confirmed_stopped", "ended"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), rawDiscriminator, discriminatorPresent, []string{"none", "starting", "running", "not_confirmed_stopped", "ended", "start_failed"})
 	}
 	branch := make(map[string]any, len(typed)-1)
 	for key, item := range typed {
@@ -111383,8 +111805,10 @@ func validateGetLiveTargetResultRootLiveTargetJSONValue(path string, value any, 
 		return validateGetLiveTargetResultLiveTargetNotConfirmedStoppedTransportJSONValue(path, branch, "")
 	case "ended":
 		return validateGetLiveTargetResultLiveTargetEndedTransportJSONValue(path, branch, "")
+	case "start_failed":
+		return validateGetLiveTargetResultLiveTargetStartFailureTransportJSONValue(path, branch, "")
 	default:
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), discriminator, true, []string{"none", "starting", "running", "not_confirmed_stopped", "ended"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), discriminator, true, []string{"none", "starting", "running", "not_confirmed_stopped", "ended", "start_failed"})
 	}
 }
 
@@ -111476,7 +111900,7 @@ func validateGetLiveTargetResultRunningLiveTargetTransportJSONValue(path string,
 		case "prompts":
 			if err := validateGetLiveTargetResultRunningLiveTargetTransportPromptsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "One entry per prompt whose draft it accepted, sorted by service_key and prompt_id; empty when none.",
+				typed[key], "One entry per prompt with a draft, sorted by service_key and prompt_id; empty when none.",
 			); err != nil {
 				return err
 			}
@@ -111720,10 +112144,10 @@ func validateGetLiveTargetResultLivePromptTransportJSONValue(path string, value 
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "accepted_at":
-			if err := validateStringJSONValue(
+		case "confirmed":
+			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "When the live target first accepted the version in force. A later draft that the target answers with the same version, such as the same text sent again, keeps this time.",
+				typed[key], "Whether the live target accepted this version. It is false while the update is under way and after its answer was lost: the target may use this version, or still the wording before it.",
 			); err != nil {
 				return err
 			}
@@ -111731,6 +112155,13 @@ func validateGetLiveTargetResultLivePromptTransportJSONValue(path string, value 
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Registered prompt identifier.",
+			); err != nil {
+				return err
+			}
+		case "sent_at":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When this version was sent. Sending the same text again keeps this time.",
 			); err != nil {
 				return err
 			}
@@ -111744,14 +112175,15 @@ func validateGetLiveTargetResultLivePromptTransportJSONValue(path string, value 
 		case "version":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Version of the text in force, as the live target returned it.",
+				typed[key], "Version of the wording, as get_live_target reports it.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
-				"accepted_at",
+				"confirmed",
 				"prompt_id",
+				"sent_at",
 				"service_key",
 				"version",
 			})
@@ -111934,6 +112366,66 @@ func validateGetLiveTargetResultLiveTargetEndedTransportJSONValue(path string, v
 				"ended_at",
 				"message",
 				"started_at",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetLiveTargetResultLiveTargetStartFailureTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetLiveTargetResultLiveTargetStartFailureTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "candidate_commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The commit that did not start.",
+			); err != nil {
+				return err
+			}
+		case "failed_at":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When the server observed the failure.",
+			); err != nil {
+				return err
+			}
+		case "failed_step":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Which step failed: prepare obtains the candidate, the accepted tests and their dependencies; build compiles them; start covers launching the program and waiting until it is ready.",
+			); err != nil {
+				return err
+			}
+		case "message":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What failed and what to do next. After a failed prepare or build it names the builder's own tool, so a page words those two steps itself.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"candidate_commit",
+				"failed_at",
+				"failed_step",
+				"message",
 			})
 		}
 	}
@@ -113214,21 +113706,21 @@ func validateInitProjectPayloadJSONValue(path string, value any, description str
 		case "dir":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Use . to initialize the bound workspace itself while preserving allowed agent configuration, or pass a direct child name. When omitted or empty, defaults to . when module_path is omitted, or to the service name derived from module_path when module_path is given.",
+				typed[key], "Use . to initialize the bound workspace itself while preserving allowed agent configuration, or pass a direct child name. When omitted or empty, defaults to . when module_path is omitted, or to the last element of module_path when given.",
 			); err != nil {
 				return err
 			}
 		case "module_path":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Optional Go module path of the new service (for example example.com/shop). Omit unless the user gave one: Highbay derives example.com/<service> from the target folder name.",
+				typed[key], "Optional Go module path of the new project (for example example.com/shop). Omit unless the user gave one. Highbay derives the path from the target folder name.",
 			); err != nil {
 				return err
 			}
 		case "worked_example":
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Omit it for the user's own product: Highbay creates a blank service with no methods, no Story flows and one test that the program starts, ready for the first change. Set true only when the user asks to see Highbay's worked example, a price-answering service with a helper agent, a model gateway and its own tests.",
+				typed[key], "Omit it to start the user's project with a system design, diagram, and empty Story. The first change adds services and tests. Set true only when the user asks for the worked example, a price-answering service with a helper agent, a model gateway and its own tests.",
 			); err != nil {
 				return err
 			}
@@ -113266,7 +113758,7 @@ func validateInitProjectResultJSONValue(path string, value any, description stri
 		case "commit":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Full commit ID of the initial starter commit created in the initialized repository (40 or 64 lowercase hex characters); start_live_target and verify_change take this commit ID.",
+				typed[key], "Full Git ID of the initial commit in the initialized repository (40 or 64 lowercase hex characters).",
 			); err != nil {
 				return err
 			}
@@ -113287,7 +113779,7 @@ func validateInitProjectResultJSONValue(path string, value any, description stri
 		case "service_name":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Derived service name.",
+				typed[key], "Service created when the user requested the runnable worked example.",
 			); err != nil {
 				return err
 			}
@@ -132997,8 +133489,46 @@ func encodeRepairCheckStatusToRepairCheckStatusTransport(v *RepairCheckStatus) *
 
 	return res
 }
+func decodeAgreementChoiceTransportToAgreementChoice(v *toolhttp.AgreementChoiceTransport) *AgreementChoice {
+	res := &AgreementChoice{
+		DecisionKey: *v.DecisionKey,
+		Question:    *v.Question,
+		Answer:      *v.Answer,
+		Commitment:  v.Commitment,
+	}
+
+	return res
+}
+func decodeDroppedChoiceTransportToDroppedChoice(v *toolhttp.DroppedChoiceTransport) *DroppedChoice {
+	res := &DroppedChoice{
+		DecisionKey: *v.DecisionKey,
+		Question:    *v.Question,
+	}
+	res.Previous = decodeRecordedCommitmentTransportToRecordedCommitment(v.Previous)
+
+	return res
+}
 func decodeKeepProposalArchitectureTransportToKeepProposalArchitecture(v *toolhttp.KeepProposalArchitectureTransport) *KeepProposalArchitecture {
 	res := &KeepProposalArchitecture{}
+
+	return res
+}
+func encodeAgreementChoiceToAgreementChoiceTransport(v *AgreementChoice) *toolhttp.AgreementChoiceTransport {
+	res := &toolhttp.AgreementChoiceTransport{
+		DecisionKey: &v.DecisionKey,
+		Question:    &v.Question,
+		Answer:      &v.Answer,
+		Commitment:  v.Commitment,
+	}
+
+	return res
+}
+func encodeDroppedChoiceToDroppedChoiceTransport(v *DroppedChoice) *toolhttp.DroppedChoiceTransport {
+	res := &toolhttp.DroppedChoiceTransport{
+		DecisionKey: &v.DecisionKey,
+		Question:    &v.Question,
+	}
+	res.Previous = encodeRecordedCommitmentToRecordedCommitmentTransport(v.Previous)
 
 	return res
 }
@@ -136165,10 +136695,11 @@ func decodeRunningLiveTargetTransportToRunningLiveTarget(v *toolhttp.RunningLive
 }
 func decodeLivePromptTransportToLivePrompt(v *toolhttp.LivePromptTransport) *LivePrompt {
 	res := &LivePrompt{
+		SentAt:     *v.SentAt,
+		Confirmed:  *v.Confirmed,
 		ServiceKey: v.ServiceKey,
 		PromptID:   *v.PromptID,
 		Version:    *v.Version,
-		AcceptedAt: *v.AcceptedAt,
 	}
 
 	return res
@@ -136257,6 +136788,16 @@ func decodeLiveTargetEndedTransportToLiveTargetEnded(v *toolhttp.LiveTargetEnded
 
 	return res
 }
+func decodeLiveTargetStartFailureTransportToLiveTargetStartFailure(v *toolhttp.LiveTargetStartFailureTransport) *LiveTargetStartFailure {
+	res := &LiveTargetStartFailure{
+		CandidateCommit: *v.CandidateCommit,
+		FailedAt:        *v.FailedAt,
+		FailedStep:      *v.FailedStep,
+		Message:         *v.Message,
+	}
+
+	return res
+}
 func encodeLiveTargetNoneToLiveTargetNoneTransport(v *LiveTargetNone) *toolhttp.LiveTargetNoneTransport {
 	res := &toolhttp.LiveTargetNoneTransport{}
 
@@ -136305,10 +136846,11 @@ func encodeRunningLiveTargetToRunningLiveTargetTransport(v *RunningLiveTarget) *
 }
 func encodeLivePromptToLivePromptTransport(v *LivePrompt) *toolhttp.LivePromptTransport {
 	res := &toolhttp.LivePromptTransport{
+		SentAt:     &v.SentAt,
+		Confirmed:  &v.Confirmed,
 		ServiceKey: v.ServiceKey,
 		PromptID:   &v.PromptID,
 		Version:    &v.Version,
-		AcceptedAt: &v.AcceptedAt,
 	}
 
 	return res
@@ -136394,6 +136936,16 @@ func encodeLiveTargetEndedToLiveTargetEndedTransport(v *LiveTargetEnded) *toolht
 		CandidateCommit: &v.CandidateCommit,
 		StartedAt:       &v.StartedAt,
 		EndedAt:         &v.EndedAt,
+		Message:         &v.Message,
+	}
+
+	return res
+}
+func encodeLiveTargetStartFailureToLiveTargetStartFailureTransport(v *LiveTargetStartFailure) *toolhttp.LiveTargetStartFailureTransport {
+	res := &toolhttp.LiveTargetStartFailureTransport{
+		CandidateCommit: &v.CandidateCommit,
+		FailedAt:        &v.FailedAt,
+		FailedStep:      &v.FailedStep,
 		Message:         &v.Message,
 	}
 

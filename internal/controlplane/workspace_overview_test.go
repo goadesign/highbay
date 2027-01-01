@@ -785,8 +785,8 @@ func TestWorkspaceVerdictNamesTheOpenBuild(t *testing.T) {
 }
 
 // TestWorkspaceHasCurrentDesign verifies that GetWorkspace derives
-// has_current_design strictly from merged changes or a committed Goa Golden Path
-// repository classification rather than file-name heuristics.
+// has_current_design from merged changes or a committed Golden Path design
+// that already has services.
 func TestWorkspaceHasCurrentDesign(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -850,7 +850,14 @@ var _ = API("shop", func() {})
 	require.NoError(t, err)
 	assert.False(t, offPathWS.HasCurrentDesign, "off-path Goa repo without Golden Path service designs must stay false")
 
-	// Committed Goa Golden Path repo flips has_current_design true and advances workspace version.
+	writeAndCommit(nil, []string{"cmd/shop/main.go", "services/catalog/db.go"}, "retain only the API design")
+	starterWS, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, starterWS.Adoption)
+	assert.Equal(t, "goa_golden_path", starterWS.Adoption.Repository.Class)
+	assert.False(t, starterWS.HasCurrentDesign, "a committed API with no services has no tab")
+
+	// Committed service design makes Current design available.
 	writeAndCommit(map[string]string{
 		"services/catalog/design/design.go": `package design
 

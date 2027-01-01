@@ -563,9 +563,14 @@ func (f *declinedAnswersFixture) saveApplied(input genhighbay.DesignUpdateEdit) 
 // agree accepts the latest version without waiting for the Skeptic.
 func (f *declinedAnswersFixture) agree() error {
 	f.t.Helper()
+	basis := f.card.BasedOn
+	if f.card.ProposedRevision != nil {
+		basis = f.card.ProposedRevision.BasedOn
+	}
 	card, err := confirmStudioFixture(f.t, f.cp, f.user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: f.card.ChangeID, RequestRevision: f.latest(),
-		Answers: map[string]string{}, Examples: f.card.Examples, WaiveSkeptic: true,
+		ReviewedPredecessors: basis,
+		Answers:              map[string]string{}, Examples: f.card.Examples, WaiveSkeptic: true,
 	})
 	if err == nil {
 		f.card = card

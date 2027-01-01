@@ -216,6 +216,8 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 	j.reviewStudioJourney(t, revised.RequestRevision)
 	confirmed, err := j.user.ConfirmIntent(stepContext(t, journeyQuickWait), &genhighbay.ConfirmIntentPayload{
 		ChangeID: change, RequestRevision: revised.RequestRevision,
+		ReviewedPredecessors: modeled.Agreement.Review.Predecessors,
+		ReviewedChoices:      modeled.Agreement.Review.Choices, ReviewedRemovals: modeled.Agreement.Review.Removals,
 		Answers: map[string]string{}, Examples: []*genhighbay.AcceptanceExample{},
 	})
 	require.NoError(t, err)

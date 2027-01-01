@@ -418,7 +418,7 @@ func (c *ControlPlane) checkSelectedEarlierPrograms(
 		if !found || record.owner != owner {
 			return agreementPrograms{request: ref.ChangeID, refusal: "The selected earlier design is unavailable. Reopen this proposal."}, nil
 		}
-		state, err := record.earlierRequestState(ref)
+		state, err := record.earlierRequestState(ref, StatusNeedsConfirmation)
 		if err != nil {
 			return agreementPrograms{}, err
 		}

@@ -4080,9 +4080,11 @@ type ApproveMergeResultTransport struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*ApproveMergeResultStorySummaryTransport `json:"stories,omitempty"`
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
+	// Earlier design revisions in design order. A proposal names the revisions
+	// used to prepare it. An agreement names the exact earlier agreements it used
+	// and any drafts that were still waiting when it was saved. A waiting draft
+	// supplies no authorized choice. Empty for a standalone change. Highbay checks
+	// the earlier commitments before adding this agreement to a build.
 	BasedOn []*ApproveMergeResultChangeRevisionTransport `json:"based_on"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `json:"confirmed_by,omitempty"`
@@ -10486,6 +10488,121 @@ func ValidateConfirmIntentPayloadAcceptanceExampleTransport(value *ConfirmIntent
 	return err
 }
 
+// ConfirmIntentPayloadAgreementChoiceTransport stores JSON fields until they have been validated.
+type ConfirmIntentPayloadAgreementChoiceTransport struct {
+	// Stable key of the Decision.
+	DecisionKey *string `json:"decision_key"`
+	// The question the choice answers.
+	Question *string `json:"question"`
+	// Label of the chosen option, or the person's own words.
+	Answer *string `json:"answer"`
+	// Exact promise the Agreement authorizes. Omitted when the answer is saved
+	// without authorizing a promise, for example on an unfinished Flow.
+	Commitment *string `json:"commitment,omitempty"`
+}
+
+// ValidateConfirmIntentPayloadAgreementChoiceTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentPayloadAgreementChoiceTransport(value *ConfirmIntentPayloadAgreementChoiceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if value.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.DecisionKey != nil {
+		if utf8.RuneCountInString(*value.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *value.DecisionKey, utf8.RuneCountInString(*value.DecisionKey), 1, true))
+		}
+	}
+	if value.Answer != nil {
+		if utf8.RuneCountInString(*value.Answer) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.answer", *value.Answer, utf8.RuneCountInString(*value.Answer), 1, true))
+		}
+	}
+	if value.Commitment != nil {
+		if utf8.RuneCountInString(*value.Commitment) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.commitment", *value.Commitment, utf8.RuneCountInString(*value.Commitment), 1, true))
+		}
+	}
+	return err
+}
+
+// ConfirmIntentPayloadChangeRevisionTransport stores JSON fields until they have been validated.
+type ConfirmIntentPayloadChangeRevisionTransport struct {
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateConfirmIntentPayloadChangeRevisionTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentPayloadChangeRevisionTransport(value *ConfirmIntentPayloadChangeRevisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
+// ConfirmIntentPayloadDroppedChoiceTransport stores JSON fields until they have been validated.
+type ConfirmIntentPayloadDroppedChoiceTransport struct {
+	// Stable key of the Decision.
+	DecisionKey *string `json:"decision_key"`
+	// The question the person answered earlier.
+	Question *string `json:"question"`
+	// The earlier answer, its exact promise, and the revision that recorded it.
+	Previous *ConfirmIntentPayloadRecordedCommitmentTransport `json:"previous"`
+}
+
+// ValidateConfirmIntentPayloadDroppedChoiceTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentPayloadDroppedChoiceTransport(value *ConfirmIntentPayloadDroppedChoiceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if value.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if value.Previous == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("previous", "body"))
+	}
+	if value.DecisionKey != nil {
+		if utf8.RuneCountInString(*value.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *value.DecisionKey, utf8.RuneCountInString(*value.DecisionKey), 1, true))
+		}
+	}
+	if value.Previous != nil {
+		if err2 := ValidateConfirmIntentPayloadRecordedCommitmentTransport(value.Previous); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
 // ConfirmIntentPayloadKeepProposalArchitectureTransport stores JSON fields until they have been validated.
 type ConfirmIntentPayloadKeepProposalArchitectureTransport struct {
 }
@@ -10496,6 +10613,53 @@ func ValidateConfirmIntentPayloadKeepProposalArchitectureTransport(value *Confir
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// ConfirmIntentPayloadRecordedCommitmentTransport stores JSON fields until they have been validated.
+type ConfirmIntentPayloadRecordedCommitmentTransport struct {
+	// Label of the option the person chose.
+	Option *string `json:"option"`
+	// Exact promise the person authorized.
+	Commitment *string `json:"commitment"`
+	// Saved change and revision that recorded the choice.
+	Source *ConfirmIntentPayloadChangeRevisionTransport `json:"source"`
+	// Name of the change where this Decision belongs.
+	Summary *string `json:"summary"`
+}
+
+// ValidateConfirmIntentPayloadRecordedCommitmentTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentPayloadRecordedCommitmentTransport(value *ConfirmIntentPayloadRecordedCommitmentTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Option == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("option", "body"))
+	}
+	if value.Commitment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commitment", "body"))
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.Option != nil {
+		if utf8.RuneCountInString(*value.Option) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.option", *value.Option, utf8.RuneCountInString(*value.Option), 1, true))
+		}
+	}
+	if value.Commitment != nil {
+		if utf8.RuneCountInString(*value.Commitment) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.commitment", *value.Commitment, utf8.RuneCountInString(*value.Commitment), 1, true))
+		}
+	}
+	if value.Source != nil {
+		if err2 := ValidateConfirmIntentPayloadChangeRevisionTransport(value.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return err
 }
 
@@ -10514,12 +10678,28 @@ type ConfirmIntentPayloadTransport struct {
 	ChangeID *string `json:"change_id"`
 	// Reviewed CP1 request_revision digest being confirmed.
 	RequestRevision *string `json:"request_revision"`
+	// The exact earlier agreements or waiting drafts the person reviewed, in the
+	// order of the proposal's earlier requests. Use the earlier request's agreed
+	// revision when Studio reports one, and the recorded revision while it still
+	// awaits agreement. When agreeing to several requests together, use the saved
+	// agreement returned for each earlier request. Send an empty list for a
+	// standalone change.
+	ReviewedPredecessors []*ConfirmIntentPayloadChangeRevisionTransport `json:"reviewed_predecessors"`
+	// The choices the person saw in the proposal's agreement review, or the
+	// earlier proposal's review when several requests are agreed together. Send []
+	// when there are none. Highbay refuses with conflict when agreeing would save
+	// anything else. Refining an agreement already in force does not use this list.
+	ReviewedChoices []*ConfirmIntentPayloadAgreementChoiceTransport `json:"reviewed_choices"`
+	// The earlier choices the person reviewed as ending with this Agreement,
+	// exactly as listed beside the reviewed choices. Send [] when there are none.
+	ReviewedRemovals []*ConfirmIntentPayloadDroppedChoiceTransport `json:"reviewed_removals"`
 	// Selected resolution per ambiguity question ID. Answer every current
 	// question, and give each value exactly as one string from that question's
-	// options, character for character. A decision that no option expresses, or an
-	// option other than a question's draft_option, goes to the guide first
-	// (send_team_message with a revise_answers context); the user confirms the
-	// revision that implements it.
+	// options, character for character. On a waiting proposal, an answer must
+	// match any answer already recorded for that question. A decision that no
+	// option expresses, or an option other than a question's draft_option, goes to
+	// the guide first (send_team_message with a revise_answers context); the user
+	// confirms the revision that implements it.
 	Answers map[string]string `json:"answers"`
 	// The complete example table. For a Studio change, send the saved revision's
 	// exact table, which may be empty when its examples are on Story flows. To
@@ -10550,11 +10730,41 @@ func ValidateConfirmIntentPayloadTransport(value *ConfirmIntentPayloadTransport)
 	if value.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
+	if value.ReviewedPredecessors == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_predecessors", "body"))
+	}
+	if value.ReviewedChoices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_choices", "body"))
+	}
+	if value.ReviewedRemovals == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_removals", "body"))
+	}
 	if value.Answers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
 	}
 	if value.Examples == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("examples", "body"))
+	}
+	for _, e := range value.ReviewedPredecessors {
+		if e != nil {
+			if err2 := ValidateConfirmIntentPayloadChangeRevisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.ReviewedChoices {
+		if e != nil {
+			if err2 := ValidateConfirmIntentPayloadAgreementChoiceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.ReviewedRemovals {
+		if e != nil {
+			if err2 := ValidateConfirmIntentPayloadDroppedChoiceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	for _, e := range value.Examples {
 		if e != nil {
@@ -13359,9 +13569,11 @@ type ConfirmIntentResultTransport struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*ConfirmIntentResultStorySummaryTransport `json:"stories,omitempty"`
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
+	// Earlier design revisions in design order. A proposal names the revisions
+	// used to prepare it. An agreement names the exact earlier agreements it used
+	// and any drafts that were still waiting when it was saved. A waiting draft
+	// supplies no authorized choice. Empty for a standalone change. Highbay checks
+	// the earlier commitments before adding this agreement to a build.
 	BasedOn []*ConfirmIntentResultChangeRevisionTransport `json:"based_on"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `json:"confirmed_by,omitempty"`
@@ -16429,9 +16641,11 @@ type DeclineRevisionResultTransport struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*DeclineRevisionResultStorySummaryTransport `json:"stories,omitempty"`
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
+	// Earlier design revisions in design order. A proposal names the revisions
+	// used to prepare it. An agreement names the exact earlier agreements it used
+	// and any drafts that were still waiting when it was saved. A waiting draft
+	// supplies no authorized choice. Empty for a standalone change. Highbay checks
+	// the earlier commitments before adding this agreement to a build.
 	BasedOn []*DeclineRevisionResultChangeRevisionTransport `json:"based_on"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `json:"confirmed_by,omitempty"`
@@ -24027,9 +24241,11 @@ type GetChangeResultChangeCardTransport struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*GetChangeResultStorySummaryTransport `json:"stories,omitempty"`
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
+	// Earlier design revisions in design order. A proposal names the revisions
+	// used to prepare it. An agreement names the exact earlier agreements it used
+	// and any drafts that were still waiting when it was saved. A waiting draft
+	// supplies no authorized choice. Empty for a standalone change. Highbay checks
+	// the earlier commitments before adding this agreement to a build.
 	BasedOn []*GetChangeResultChangeRevisionTransport `json:"based_on"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `json:"confirmed_by,omitempty"`
@@ -27527,16 +27743,18 @@ func ValidateGetLiveTargetResultBuildTargetIDTransport(value GetLiveTargetResult
 
 // GetLiveTargetResultLivePromptTransport stores JSON fields until they have been validated.
 type GetLiveTargetResultLivePromptTransport struct {
+	// When this version was sent. Sending the same text again keeps this time.
+	SentAt *string `json:"sent_at"`
+	// Whether the live target accepted this version. It is false while the update
+	// is under way and after its answer was lost: the target may use this version,
+	// or still the wording before it.
+	Confirmed *bool `json:"confirmed"`
 	// Service key owning this prompt in a multi-service live target.
 	ServiceKey *string `json:"service_key,omitempty"`
 	// Registered prompt identifier.
 	PromptID *string `json:"prompt_id"`
-	// Version of the text in force, as the live target returned it.
+	// Version of the wording, as get_live_target reports it.
 	Version *string `json:"version"`
-	// When the live target first accepted the version in force. A later draft that
-	// the target answers with the same version, such as the same text sent again,
-	// keeps this time.
-	AcceptedAt *string `json:"accepted_at"`
 }
 
 // ValidateGetLiveTargetResultLivePromptTransport checks decoded JSON before it becomes a service value.
@@ -27544,22 +27762,25 @@ func ValidateGetLiveTargetResultLivePromptTransport(value *GetLiveTargetResultLi
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
+	if value.SentAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at", "body"))
+	}
+	if value.Confirmed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("confirmed", "body"))
+	}
 	if value.PromptID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("prompt_id", "body"))
 	}
 	if value.Version == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
 	}
-	if value.AcceptedAt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
+	if value.SentAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.sent_at", *value.SentAt, goa.FormatDateTime))
 	}
 	if value.ServiceKey != nil {
 		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
 		}
-	}
-	if value.AcceptedAt != nil {
-		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
 	}
 	return err
 }
@@ -27665,6 +27886,49 @@ func ValidateGetLiveTargetResultLiveTargetNotConfirmedStoppedTransport(value *Ge
 	}
 	if value.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return err
+}
+
+// GetLiveTargetResultLiveTargetStartFailureTransport stores JSON fields until they have been validated.
+type GetLiveTargetResultLiveTargetStartFailureTransport struct {
+	// The commit that did not start.
+	CandidateCommit *string `json:"candidate_commit"`
+	// When the server observed the failure.
+	FailedAt *string `json:"failed_at"`
+	// Which step failed: prepare obtains the candidate, the accepted tests and
+	// their dependencies; build compiles them; start covers launching the program
+	// and waiting until it is ready.
+	FailedStep *string `json:"failed_step"`
+	// What failed and what to do next. After a failed prepare or build it names
+	// the builder's own tool, so a page words those two steps itself.
+	Message *string `json:"message"`
+}
+
+// ValidateGetLiveTargetResultLiveTargetStartFailureTransport checks decoded JSON before it becomes a service value.
+func ValidateGetLiveTargetResultLiveTargetStartFailureTransport(value *GetLiveTargetResultLiveTargetStartFailureTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.CandidateCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
+	}
+	if value.FailedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_at", "body"))
+	}
+	if value.FailedStep == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_step", "body"))
+	}
+	if value.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if value.FailedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.failed_at", *value.FailedAt, goa.FormatDateTime))
+	}
+	if value.FailedStep != nil {
+		if !(*value.FailedStep == "prepare" || *value.FailedStep == "build" || *value.FailedStep == "start") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failed_step", *value.FailedStep, []any{"prepare", "build", "start"}))
+		}
 	}
 	return err
 }
@@ -27811,8 +28075,8 @@ type GetLiveTargetResultRunningLiveTargetTransport struct {
 	URL *string `json:"url"`
 	// When it became ready.
 	StartedAt *string `json:"started_at"`
-	// One entry per prompt whose draft it accepted, sorted by service_key and
-	// prompt_id; empty when none.
+	// One entry per prompt with a draft, sorted by service_key and prompt_id;
+	// empty when none.
 	Prompts []*GetLiveTargetResultLivePromptTransport `json:"prompts"`
 	// Per-service loopback origins and discovered prompt registries for
 	// multi-service live targets.
@@ -27880,7 +28144,8 @@ type GetLiveTargetResultTransport struct {
 	// running with its commit, address, start time and the prompts whose drafts
 	// are in force; not_confirmed_stopped when its processes could not be
 	// confirmed stopped; ended when a ready target ended unexpectedly and cleanup
-	// is confirmed.
+	// is confirmed; start_failed when the last accepted start did not produce a
+	// running target and cleanup is confirmed.
 	LiveTarget *GetLiveTargetResultLiveTargetLifecycleTransport `json:"live_target"`
 }
 
@@ -27923,6 +28188,13 @@ func ValidateGetLiveTargetResultTransport(value *GetLiveTargetResultTransport) (
 				actual, _ := value.LiveTarget.AsEnded()
 				if actual != nil {
 					if err2 := ValidateGetLiveTargetResultLiveTargetEndedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "start_failed":
+				actual, _ := value.LiveTarget.AsStartFailed()
+				if actual != nil {
+					if err2 := ValidateGetLiveTargetResultLiveTargetStartFailureTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -31616,20 +31888,19 @@ func ValidateGetVerificationResultVerificationStartupFailureTransport(value *Get
 
 // InitProjectPayloadTransport stores JSON fields until they have been validated.
 type InitProjectPayloadTransport struct {
-	// Optional Go module path of the new service (for example example.com/shop).
-	// Omit unless the user gave one: Highbay derives example.com/<service> from
-	// the target folder name.
+	// Optional Go module path of the new project (for example example.com/shop).
+	// Omit unless the user gave one. Highbay derives the path from the target
+	// folder name.
 	ModulePath *string `json:"module_path,omitempty"`
 	// Use . to initialize the bound workspace itself while preserving allowed
 	// agent configuration, or pass a direct child name. When omitted or empty,
-	// defaults to . when module_path is omitted, or to the service name derived
-	// from module_path when module_path is given.
+	// defaults to . when module_path is omitted, or to the last element of
+	// module_path when given.
 	Dir *string `json:"dir,omitempty"`
-	// Omit it for the user's own product: Highbay creates a blank service with no
-	// methods, no Story flows and one test that the program starts, ready for the
-	// first change. Set true only when the user asks to see Highbay's worked
-	// example, a price-answering service with a helper agent, a model gateway and
-	// its own tests.
+	// Omit it to start the user's project with a system design, diagram, and empty
+	// Story. The first change adds services and tests. Set true only when the user
+	// asks for the worked example, a price-answering service with a helper agent,
+	// a model gateway and its own tests.
 	WorkedExample *bool `json:"worked_example,omitempty"`
 }
 
@@ -31653,11 +31924,10 @@ type InitProjectResultTransport struct {
 	Dir *string `json:"dir"`
 	// Initialized Go module path.
 	ModulePath *string `json:"module_path"`
-	// Derived service name.
-	ServiceName *string `json:"service_name"`
-	// Full commit ID of the initial starter commit created in the initialized
-	// repository (40 or 64 lowercase hex characters); start_live_target and
-	// verify_change take this commit ID.
+	// Service created when the user requested the runnable worked example.
+	ServiceName *string `json:"service_name,omitempty"`
+	// Full Git ID of the initial commit in the initialized repository (40 or 64
+	// lowercase hex characters).
 	Commit *string `json:"commit"`
 }
 
@@ -31671,9 +31941,6 @@ func ValidateInitProjectResultTransport(value *InitProjectResultTransport) (err 
 	}
 	if value.ModulePath == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
-	}
-	if value.ServiceName == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("service_name", "body"))
 	}
 	if value.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
@@ -33858,9 +34125,11 @@ type ProposeChangeResultChangeCardTransport struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*ProposeChangeResultStorySummaryTransport `json:"stories,omitempty"`
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
+	// Earlier design revisions in design order. A proposal names the revisions
+	// used to prepare it. An agreement names the exact earlier agreements it used
+	// and any drafts that were still waiting when it was saved. A waiting draft
+	// supplies no authorized choice. Empty for a standalone change. Highbay checks
+	// the earlier commitments before adding this agreement to a build.
 	BasedOn []*ProposeChangeResultChangeRevisionTransport `json:"based_on"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `json:"confirmed_by,omitempty"`
@@ -46459,9 +46728,11 @@ type ReviseChangeResultChangeCardTransport struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*ReviseChangeResultStorySummaryTransport `json:"stories,omitempty"`
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
+	// Earlier design revisions in design order. A proposal names the revisions
+	// used to prepare it. An agreement names the exact earlier agreements it used
+	// and any drafts that were still waiting when it was saved. A waiting draft
+	// supplies no authorized choice. Empty for a standalone change. Highbay checks
+	// the earlier commitments before adding this agreement to a build.
 	BasedOn []*ReviseChangeResultChangeRevisionTransport `json:"based_on"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `json:"confirmed_by,omitempty"`
@@ -65816,6 +66087,7 @@ type GetLiveTargetResultLiveTargetLifecycleTransport struct {
 	Running             *GetLiveTargetResultRunningLiveTargetTransport
 	NotConfirmedStopped *GetLiveTargetResultLiveTargetNotConfirmedStoppedTransport
 	Ended               *GetLiveTargetResultLiveTargetEndedTransport
+	StartFailed         *GetLiveTargetResultLiveTargetStartFailureTransport
 }
 
 // GetLiveTargetResultLiveTargetLifecycleTransportKind identifies the selected branch of GetLiveTargetResultLiveTargetLifecycleTransport.
@@ -65827,6 +66099,7 @@ const (
 	GetLiveTargetResultLiveTargetLifecycleTransportKindRunning             GetLiveTargetResultLiveTargetLifecycleTransportKind = "running"
 	GetLiveTargetResultLiveTargetLifecycleTransportKindNotConfirmedStopped GetLiveTargetResultLiveTargetLifecycleTransportKind = "not_confirmed_stopped"
 	GetLiveTargetResultLiveTargetLifecycleTransportKindEnded               GetLiveTargetResultLiveTargetLifecycleTransportKind = "ended"
+	GetLiveTargetResultLiveTargetLifecycleTransportKindStartFailed         GetLiveTargetResultLiveTargetLifecycleTransportKind = "start_failed"
 )
 
 // Kind returns the selected branch.
@@ -65929,6 +66202,25 @@ func (u *GetLiveTargetResultLiveTargetLifecycleTransport) SetEnded(value *GetLiv
 	u.Ended = value
 }
 
+// NewGetLiveTargetResultLiveTargetLifecycleTransportStartFailed creates GetLiveTargetResultLiveTargetLifecycleTransport with its start_failed branch selected.
+func NewGetLiveTargetResultLiveTargetLifecycleTransportStartFailed(value *GetLiveTargetResultLiveTargetStartFailureTransport) GetLiveTargetResultLiveTargetLifecycleTransport {
+	return GetLiveTargetResultLiveTargetLifecycleTransport{kind: GetLiveTargetResultLiveTargetLifecycleTransportKindStartFailed, StartFailed: value}
+}
+
+// AsStartFailed returns the start_failed branch when it is selected.
+func (u GetLiveTargetResultLiveTargetLifecycleTransport) AsStartFailed() (_ *GetLiveTargetResultLiveTargetStartFailureTransport, ok bool) {
+	if u.kind != GetLiveTargetResultLiveTargetLifecycleTransportKindStartFailed {
+		return
+	}
+	return u.StartFailed, true
+}
+
+// SetStartFailed selects the start_failed branch.
+func (u *GetLiveTargetResultLiveTargetLifecycleTransport) SetStartFailed(value *GetLiveTargetResultLiveTargetStartFailureTransport) {
+	u.kind = GetLiveTargetResultLiveTargetLifecycleTransportKindStartFailed
+	u.StartFailed = value
+}
+
 // Validate checks that one complete branch is selected.
 func (u GetLiveTargetResultLiveTargetLifecycleTransport) Validate() error {
 	switch u.kind {
@@ -65957,10 +66249,15 @@ func (u GetLiveTargetResultLiveTargetLifecycleTransport) Validate() error {
 			return goa.MissingFieldError("value", "GetLiveTargetResultLiveTargetLifecycleTransport")
 		}
 		return nil
+	case GetLiveTargetResultLiveTargetLifecycleTransportKindStartFailed:
+		if u.StartFailed == nil {
+			return goa.MissingFieldError("value", "GetLiveTargetResultLiveTargetLifecycleTransport")
+		}
+		return nil
 	case "":
 		return goa.MissingFieldError("state", "GetLiveTargetResultLiveTargetLifecycleTransport")
 	default:
-		return goa.InvalidEnumValueError("state", u.kind, []any{string(GetLiveTargetResultLiveTargetLifecycleTransportKindNone), string(GetLiveTargetResultLiveTargetLifecycleTransportKindStarting), string(GetLiveTargetResultLiveTargetLifecycleTransportKindRunning), string(GetLiveTargetResultLiveTargetLifecycleTransportKindNotConfirmedStopped), string(GetLiveTargetResultLiveTargetLifecycleTransportKindEnded)})
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(GetLiveTargetResultLiveTargetLifecycleTransportKindNone), string(GetLiveTargetResultLiveTargetLifecycleTransportKindStarting), string(GetLiveTargetResultLiveTargetLifecycleTransportKindRunning), string(GetLiveTargetResultLiveTargetLifecycleTransportKindNotConfirmedStopped), string(GetLiveTargetResultLiveTargetLifecycleTransportKindEnded), string(GetLiveTargetResultLiveTargetLifecycleTransportKindStartFailed)})
 	}
 }
 
@@ -65981,6 +66278,8 @@ func (u GetLiveTargetResultLiveTargetLifecycleTransport) MarshalJSON() ([]byte, 
 		value = u.NotConfirmedStopped
 	case GetLiveTargetResultLiveTargetLifecycleTransportKindEnded:
 		value = u.Ended
+	case GetLiveTargetResultLiveTargetLifecycleTransportKindStartFailed:
+		value = u.StartFailed
 	default:
 		return nil, fmt.Errorf("unexpected GetLiveTargetResultLiveTargetLifecycleTransport branch %q", u.kind)
 	}
@@ -77469,6 +77768,30 @@ func DecodeConfirmIntentPayload(data []byte) (out *highbay.ConfirmIntentPayload,
 			waiveReviewID := highbay.ReviewID(*body.WaiveReviewID)
 			out.WaiveReviewID = &waiveReviewID
 		}
+		out.ReviewedPredecessors = make([]*highbay.ChangeRevision, len(body.ReviewedPredecessors))
+		for i, val := range body.ReviewedPredecessors {
+			if val == nil {
+				out.ReviewedPredecessors[i] = nil
+				continue
+			}
+			out.ReviewedPredecessors[i] = decodeConfirmIntentPayloadChangeRevisionTransportToChangeRevision(val)
+		}
+		out.ReviewedChoices = make([]*highbay.AgreementChoice, len(body.ReviewedChoices))
+		for i, val := range body.ReviewedChoices {
+			if val == nil {
+				out.ReviewedChoices[i] = nil
+				continue
+			}
+			out.ReviewedChoices[i] = decodeConfirmIntentPayloadAgreementChoiceTransportToAgreementChoice(val)
+		}
+		out.ReviewedRemovals = make([]*highbay.DroppedChoice, len(body.ReviewedRemovals))
+		for i, val := range body.ReviewedRemovals {
+			if val == nil {
+				out.ReviewedRemovals[i] = nil
+				continue
+			}
+			out.ReviewedRemovals[i] = decodeConfirmIntentPayloadDroppedChoiceTransportToDroppedChoice(val)
+		}
 		out.Answers = make(map[string]string, len(body.Answers))
 		for key, val := range body.Answers {
 			tk := key
@@ -78481,6 +78804,15 @@ func EncodeGetLiveTargetResult(in *highbay.LiveTargetStatus) ([]byte, error) {
 			u := liveTargetValue
 			u.SetEnded((*GetLiveTargetResultLiveTargetEndedTransport)(obj))
 			liveTargetValue = u
+		case "start_failed":
+			actual, _ := in.LiveTarget.AsStartFailed()
+			var obj *GetLiveTargetResultLiveTargetStartFailureTransport
+			if actual != nil {
+				obj = encodeLiveTargetStartFailureToGetLiveTargetResultLiveTargetStartFailureTransport(actual)
+			}
+			u := liveTargetValue
+			u.SetStartFailed((*GetLiveTargetResultLiveTargetStartFailureTransport)(obj))
+			liveTargetValue = u
 		}
 		body.LiveTarget = &liveTargetValue
 	}
@@ -78947,7 +79279,7 @@ func EncodeInitProjectResult(in *highbay.InitProjectResult) ([]byte, error) {
 		body = &InitProjectResultTransport{
 			Dir:         &in.Dir,
 			ModulePath:  &in.ModulePath,
-			ServiceName: &in.ServiceName,
+			ServiceName: in.ServiceName,
 			Commit:      &in.Commit,
 		}
 	}
@@ -81012,8 +81344,58 @@ func decodeConfirmIntentPayloadAcceptanceExampleTransportToAcceptanceExample(v *
 	return res
 }
 
+func decodeConfirmIntentPayloadAgreementChoiceTransportToAgreementChoice(v *ConfirmIntentPayloadAgreementChoiceTransport) *highbay.AgreementChoice {
+	res := &highbay.AgreementChoice{
+		DecisionKey: *v.DecisionKey,
+		Question:    *v.Question,
+		Answer:      *v.Answer,
+		Commitment:  v.Commitment,
+	}
+
+	return res
+}
+
+func decodeConfirmIntentPayloadChangeRevisionTransportToChangeRevision(v *ConfirmIntentPayloadChangeRevisionTransport) *highbay.ChangeRevision {
+	res := &highbay.ChangeRevision{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+	}
+
+	return res
+}
+
+func decodeConfirmIntentPayloadChangeRevisionTransportToChangeRevision2(v *ConfirmIntentPayloadChangeRevisionTransport) *highbay.ChangeRevision {
+	res := &highbay.ChangeRevision{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+	}
+
+	return res
+}
+
+func decodeConfirmIntentPayloadDroppedChoiceTransportToDroppedChoice(v *ConfirmIntentPayloadDroppedChoiceTransport) *highbay.DroppedChoice {
+	res := &highbay.DroppedChoice{
+		DecisionKey: *v.DecisionKey,
+		Question:    *v.Question,
+	}
+	res.Previous = decodeConfirmIntentPayloadRecordedCommitmentTransportToRecordedCommitment(v.Previous)
+
+	return res
+}
+
 func decodeConfirmIntentPayloadKeepProposalArchitectureTransportToKeepProposalArchitecture(v *ConfirmIntentPayloadKeepProposalArchitectureTransport) *highbay.KeepProposalArchitecture {
 	res := &highbay.KeepProposalArchitecture{}
+
+	return res
+}
+
+func decodeConfirmIntentPayloadRecordedCommitmentTransportToRecordedCommitment(v *ConfirmIntentPayloadRecordedCommitmentTransport) *highbay.RecordedCommitment {
+	res := &highbay.RecordedCommitment{
+		Option:     *v.Option,
+		Commitment: *v.Commitment,
+		Summary:    *v.Summary,
+	}
+	res.Source = decodeConfirmIntentPayloadChangeRevisionTransportToChangeRevision2(v.Source)
 
 	return res
 }
@@ -97695,10 +98077,11 @@ func encodeLegacyCleanupCandidateToGetLegacyCleanupAssignmentResultLegacyCleanup
 
 func encodeLivePromptToGetLiveTargetResultLivePromptTransport(v *highbay.LivePrompt) *GetLiveTargetResultLivePromptTransport {
 	res := &GetLiveTargetResultLivePromptTransport{
+		SentAt:     &v.SentAt,
+		Confirmed:  &v.Confirmed,
 		ServiceKey: v.ServiceKey,
 		PromptID:   &v.PromptID,
 		Version:    &v.Version,
-		AcceptedAt: &v.AcceptedAt,
 	}
 
 	return res
@@ -97737,6 +98120,17 @@ func encodeLiveTargetNoneToGetLiveTargetResultLiveTargetNoneTransport(v *highbay
 func encodeLiveTargetNotConfirmedStoppedToGetLiveTargetResultLiveTargetNotConfirmedStoppedTransport(v *highbay.LiveTargetNotConfirmedStopped) *GetLiveTargetResultLiveTargetNotConfirmedStoppedTransport {
 	res := &GetLiveTargetResultLiveTargetNotConfirmedStoppedTransport{
 		CandidateCommit: &v.CandidateCommit,
+		Message:         &v.Message,
+	}
+
+	return res
+}
+
+func encodeLiveTargetStartFailureToGetLiveTargetResultLiveTargetStartFailureTransport(v *highbay.LiveTargetStartFailure) *GetLiveTargetResultLiveTargetStartFailureTransport {
+	res := &GetLiveTargetResultLiveTargetStartFailureTransport{
+		CandidateCommit: &v.CandidateCommit,
+		FailedAt:        &v.FailedAt,
+		FailedStep:      &v.FailedStep,
 		Message:         &v.Message,
 	}
 
