@@ -7,7 +7,9 @@
 package project
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -160,6 +162,12 @@ var additionalTotals = [][3]int{
 		ObserveWorkspace: controlplane.ObserveLocalWorkspace,
 		CheckHelper:      func() *exec.Cmd { return exec.Command(node, helperScript, checkRelease) },
 		CheckTimeout:     time.Minute,
+		MoveRepairFolderToTrash: func(_ context.Context, _ string, verify func() error) error {
+			if err := verify(); err != nil {
+				return err
+			}
+			return errors.New("this volume has no available Trash")
+		},
 	})
 	applyEdits := func(folder string) error {
 		// Edit production code, test, fixture, and manifest inside the isolated

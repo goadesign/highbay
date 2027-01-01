@@ -128,6 +128,10 @@ type (
 		// ObserveWorkspace is the required source of repository evidence for
 		// the bound workspace.
 		ObserveWorkspace ObserveWorkspace
+		// MoveRepairFolderToTrash moves one verified folder into the server user's
+		// Trash. It checks mounts before calling verify just before the move. When
+		// absent, the server cannot move retained repair folders.
+		MoveRepairFolderToTrash func(context.Context, string, func() error) error
 		// InitStageDir is an optional operator-owned staging parent directory
 		// outside WorkspaceDir on the same filesystem device used by
 		// init_project before atomic publication.
@@ -529,6 +533,8 @@ type (
 		repositoryWork *repositoryWorkTask
 		// observeWorkspace is the source of current repository evidence.
 		observeWorkspace ObserveWorkspace
+		// moveRepairFolderToTrash owns the host-specific Trash move.
+		moveRepairFolderToTrash func(context.Context, string, func() error) error
 		// storyRefreshMu guards the Story refresh operations, admissions, and
 		// the latest saved edit that needs to enter the ordinary draft.
 		storyRefreshMu sync.Mutex
@@ -821,6 +827,7 @@ func newWithWorkspaceGitTimeout(
 		initialWorkspaceVolumeID: wsVolID,
 		activeWorkspaceDir:       wsRoot,
 		observeWorkspace:         opts.ObserveWorkspace,
+		moveRepairFolderToTrash:  opts.MoveRepairFolderToTrash,
 		boundWorkspaceDev:        wsDev,
 		boundWorkspaceIno:        wsIno,
 		initStageDir:             initStageDir,

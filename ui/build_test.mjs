@@ -13601,6 +13601,53 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
   assert.equal(agentsCtrl.state.channelDraft.replyTo, undefined);
 });
 
+test("discard removal sends the confirmed action once and checks a lost reply by reading", async () => {
+  const { createDiscardedRepairActions } = bundleChannelModule("src/workspace-discarded-repair-actions.ts");
+  const row = { id: "attempt", retention_id: "discard", branch: "repairs/attempt", folder: "/project/repair", removal: "trash" };
+  let workspace = { discarded_repairs: [row] };
+  let reply = { ok: false, kind: "network", status: 0, message: "The server did not answer." };
+  let read = Promise.withResolvers();
+  let reads = 0;
+  const writes = [];
+  const removal = createDiscardedRepairActions({
+    canAct: () => true, visit: () => 1, render() {}, workspace: () => workspace,
+    request: async (op, payload) => { writes.push([op, payload.id, payload.retention_id]); return reply; },
+    rereadAfterAction: async () => { reads++; return read.promise; },
+    acceptDiscardRemoval: (id) => {
+      workspace = { discarded_repairs: workspace.discarded_repairs.filter((copy) => copy.retention_id !== id) };
+    },
+  });
+  removal.openDiscardRemoval(row);
+  await Promise.all([removal.confirmDiscardRemoval(), removal.confirmDiscardRemoval()]);
+  assert.deepEqual(writes, [["trash_discarded_repair", "attempt", "discard"]]);
+  assert.equal(reads, 0);
+  assert.equal(removal.state.discarded.dialog, null);
+  assert.match(removal.discardRemovalNotice().message, /may already have moved/);
+  const checking = removal.checkDiscardRemoval();
+  await removal.checkDiscardRemoval();
+  assert.equal(reads, 1);
+  read.resolve(true);
+  await checking;
+  assert.equal(removal.discardRemovalNotice(), null, "a successful read clears the old notice when the row remains");
+  assert.equal(writes.length, 1, "checking the result never retries the move");
+
+  const missing = { ...row, removal: "remove_missing" };
+  workspace = { discarded_repairs: [missing] };
+  removal.openDiscardRemoval(missing);
+  workspace = { discarded_repairs: [row] };
+  reply = { ok: false, kind: "server", status: 409, message: "The checkout changed." };
+  await removal.confirmDiscardRemoval();
+  assert.deepEqual(writes[1], ["remove_discarded_repair_from_list", "attempt", "discard"]);
+  assert.equal(removal.state.discarded.dialog.error, "The checkout changed.");
+  removal.closeDiscardRemoval();
+
+  removal.openDiscardRemoval(row);
+  reply = { ok: true, result: undefined };
+  await removal.confirmDiscardRemoval();
+  assert.equal(workspace.discarded_repairs.length, 0);
+  assert.equal(removal.discardRemovalNotice().message, "Moved folder to Trash. Branch repairs/attempt stays in your repository.");
+});
+
 test("repository writes stay pending until the workspace read settles", async () => {
   const built = buildSync({
     entryPoints: [path.join(dirname, "src/workspace-adoption-controller.ts")],

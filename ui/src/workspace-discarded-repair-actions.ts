@@ -8,6 +8,8 @@ type RepairKind = "repair" | "cleanup";
 type DiscardFeedback = { id: string; visit: number; message: string; error: boolean };
 type ReopenError = { retentionID: string; message: string; unconfirmed: boolean };
 type RepairFocus = { kind: "list" } | { kind: RepairKind; id: string };
+type RemovalDialog = { copy: DiscardedRepair; error: string | null };
+type RemovalNotice = { visit: number; message: string; check: DiscardedRepair | null };
 
 interface DiscardedRepairActionsHost {
   request: CheckActionsHost["request"];
@@ -16,6 +18,7 @@ interface DiscardedRepairActionsHost {
   visit: () => number;
   rereadAfterAction: () => Promise<boolean | "outdated">;
   acceptDiscard: (attempt: TestRepair | LegacyCleanup) => void;
+  acceptDiscardRemoval: (retentionID: string) => void;
   workspace: () => WorkspaceOverview | null;
   navigate: (address: WorkspaceAddress) => void;
   clearCandidateReview: (kind: RepairKind, id: string) => void;
@@ -25,13 +28,13 @@ interface DiscardedRepairActionsHost {
 
 export function createDiscardedRepairActions(host: DiscardedRepairActionsHost) {
   const state = {
-    discarded: { pending: null as string | null, error: null as ReopenError | null },
+    discarded: emptyDiscardedActions(),
     discardFeedback: { repair: null, cleanup: null } as Record<RepairKind, DiscardFeedback | null>,
     repairFocus: undefined as RepairFocus | undefined,
   };
 
   function reset() {
-    state.discarded = { pending: null, error: null };
+    state.discarded = emptyDiscardedActions();
     state.discardFeedback = { repair: null, cleanup: null };
     state.repairFocus = undefined;
   }
@@ -122,7 +125,7 @@ export function createDiscardedRepairActions(host: DiscardedRepairActionsHost) {
         landReopenedRepair(copy);
       } else {
         action.error = { retentionID: copy.retention_id, unconfirmed,
-          message: unconfirmed ? "Highbay couldn’t confirm whether this copy reopened. Check again before trying again." : result.message,
+          message: unconfirmed ? "Highbay couldn’t confirm whether this copy reopened. Check discarded repairs before trying again." : result.message,
         };
       }
     }
@@ -144,10 +147,88 @@ export function createDiscardedRepairActions(host: DiscardedRepairActionsHost) {
         action.error = null;
       } else {
         action.error = { retentionID: copy.retention_id, unconfirmed: true,
-          message: "Highbay couldn’t check whether this copy reopened. Try Check again." };
+          message: "Highbay couldn’t check whether this copy reopened. Try Check discarded repairs." };
       }
     }
     host.render();
+  }
+
+  // The dialog keeps the action and saved discard shown when the owner opened it.
+  function openDiscardRemoval(copy: DiscardedRepair) {
+    const action = state.discarded;
+    if (action.pending !== null || !host.canAct() || copy.removal === "unavailable") return;
+    action.dialog = { copy, error: null };
+    action.notice = null;
+    host.render();
+  }
+
+  function closeDiscardRemoval() {
+    if (state.discarded.pending !== null) return;
+    state.discarded.dialog = null;
+    host.render();
+  }
+
+  async function confirmDiscardRemoval() {
+    const action = state.discarded;
+    const dialog = action.dialog;
+    if (dialog === null || action.pending !== null || !host.canAct()) return;
+    const { copy } = dialog;
+    const visit = host.visit();
+    const trash = copy.removal === "trash";
+    action.pending = copy.retention_id;
+    dialog.error = null;
+    host.render();
+    const result = await host.request(trash ? "trash_discarded_repair" : "remove_discarded_repair_from_list", {
+      id: copy.id, retention_id: copy.retention_id,
+    });
+    if (state.discarded !== action) return;
+    action.pending = null;
+    if (result.ok) {
+      host.acceptDiscardRemoval(copy.retention_id);
+      action.dialog = null;
+      action.notice = { visit, check: null, message: trash
+        ? `Moved folder to Trash. Branch ${copy.branch} stays in your repository.`
+        : "Removed entry from Discarded repairs." };
+    } else if (replyUnconfirmed(result)) {
+      action.dialog = null;
+      action.notice = { visit, check: copy, message: trash
+        ? `Highbay couldn’t confirm whether ${copy.folder} moved to Trash. It may already have moved.`
+        : "Highbay couldn’t confirm whether it removed this entry. The entry may already be gone." };
+    } else if (result.body !== undefined && "name" in result.body && result.body.name === "trash_entry_not_removed") {
+      action.dialog = null;
+      action.notice = { visit, check: copy, message: result.message };
+    } else {
+      dialog.error = result.message;
+    }
+    host.render();
+    if (!result.ok && (result.status === 404 || result.status === 409)) await host.rereadAfterAction();
+  }
+
+  // A lost reply authorizes exactly one fresh read per click. A missing entry
+  // proves only that it is gone from Work, regardless of how it was removed.
+  async function checkDiscardRemoval() {
+    const action = state.discarded;
+    const notice = discardRemovalNotice();
+    if (notice?.check == null || action.pending !== null || !host.canAct()) return;
+    const { check } = notice;
+    action.pending = check.retention_id;
+    host.render();
+    const read = await host.rereadAfterAction();
+    if (state.discarded !== action) return;
+    action.pending = null;
+    const workspace = host.workspace();
+    if (read === true && workspace !== null) {
+      const remains = workspace.discarded_repairs.some((row) => row.retention_id === check.retention_id);
+      action.notice = remains ? null : { visit: notice.visit, check: null, message: "This entry is no longer in Discarded repairs." };
+    } else {
+      notice.message = "Highbay couldn’t check Discarded repairs. Try Check discarded repairs.";
+    }
+    host.render();
+  }
+
+  function discardRemovalNotice() {
+    const notice = state.discarded.notice;
+    return notice !== null && notice.visit === host.visit() ? notice : null;
   }
 
   function showsReopenedRepair(copy: DiscardedRepair) {
@@ -177,5 +258,11 @@ export function createDiscardedRepairActions(host: DiscardedRepairActionsHost) {
 
 
   return { state, reset, discardTestRepair, discardLegacyCleanup, reopenDiscardedRepair,
-    checkReopenedRepair, discardNotice, openDiscardedRepairs, focusRepairTarget };
+    checkReopenedRepair, discardNotice, openDiscardedRepairs, focusRepairTarget, openDiscardRemoval,
+    closeDiscardRemoval, confirmDiscardRemoval, checkDiscardRemoval, discardRemovalNotice };
+}
+
+function emptyDiscardedActions() {
+  return { pending: null as string | null, error: null as ReopenError | null,
+    dialog: null as RemovalDialog | null, notice: null as RemovalNotice | null };
 }

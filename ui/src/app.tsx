@@ -118,6 +118,11 @@ function openWorkspace(
   const adoption = createAdoptionController({
     ...workspaceActions, repositoryWork: { workspace: () => workspace, navigate: (target) => navigate(target) },
     acceptDiscard: (attempt) => { workspace = workspaceAfterDiscard(workspace, attempt); },
+    acceptDiscardRemoval: (retentionID) => {
+      if (workspace !== null) workspace = { ...workspace,
+        discarded_repairs: workspace.discarded_repairs.filter((copy) => copy.retention_id !== retentionID),
+      };
+    },
     closeReference: () => { companion.state.referenceOpen = false; },
     getCheckedReviews: () => ({ repair: workspace?.test_repair, cleanup: workspace?.migration?.cleanup }),
     getAdoption: () => activeRepositoryChecks(workspace),

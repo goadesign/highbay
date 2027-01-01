@@ -10830,9 +10830,28 @@ async function checkRetainedRepairInBrowser(tab, input, { retained, savedAddress
     await must(`document.activeElement?.textContent === 'Discarded repairs'`, "Work did not focus the discarded list");
   };
   const rowShows = (copy) => `(${row(copy.folder)})?.textContent.includes(${JSON.stringify(copy.branch)})`;
+  const dialog = `document.querySelector('#discarded-repair-removal[open]')`;
+  const captureRemoval = (name, match) => captureBriefScreens(tab, input.capture_directory, name, async () => {
+    await evaluate(tab, `(${match})?.scrollIntoView({ block: 'center' })`);
+    await evaluate(tab, "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
+  }, [[1280, 820, "desktop"], [390, 844, "phone"]]);
 
   await openWork();
   await must(rowShows(retained), "Work omitted the retained folder or branch");
+  const trash = button(row(retained.folder), "Move to Trash");
+  await must(`Boolean(${trash})`, "Work offered no Trash action for the verified copy");
+  await captureRemoval("discarded-repair-row", row(retained.folder));
+  await press(trash, "The verified copy could not open its Trash confirmation");
+  await must(`(${dialog})?.textContent.includes('Move copy to Trash?') &&
+    document.activeElement === (${button(dialog, "Cancel")})`, "Trash confirmation did not focus Cancel");
+  await captureRemoval("discarded-repair-trash-dialog", dialog);
+  await press(button(dialog, "Move to Trash"), "The Trash confirmation had no available action");
+  await must(`(${dialog})?.querySelector('[role=alert]')?.textContent.includes('this volume has no available Trash')`,
+    "A refused move did not stay in the dialog with the reason");
+  await captureRemoval("discarded-repair-trash-refusal", dialog);
+  await press(button(dialog, "Cancel"), "The Trash refusal could not be dismissed");
+  await must(`!(${dialog}) && (${rowShows(retained)})`, "A refused Trash move removed the row");
+  if (input.capture_directory) await setViewport(tab, 1440, 900);
   await press(button(row(retained.folder), "Reopen repair"), "The original copy could not reopen");
   await must(`(${fixing}) && Boolean(document.activeElement?.closest('.repair-card'))`, "Reopen did not focus the restored repair");
   await postRepairFixture(input, "replace-retained-repair");
@@ -10869,6 +10888,19 @@ async function checkRetainedRepairInBrowser(tab, input, { retained, savedAddress
   await must(saved, "Restart lost the new repair or saved request");
   const resumed = await postRepairFixture(input, "active-repair");
   if (resumed.folder !== active.folder || resumed.branch !== active.branch) throw new Error("Restart changed the active repair");
+
+  await navigate(tab, input.origin + "/views");
+  await must(sameList, "Work did not show the retained row after returning");
+  await press(button(row(retained.folder), "Remove from list"), "Work did not offer list removal for the replacement copy");
+  await must(`(${dialog})?.textContent.includes('Remove from Discarded repairs?') &&
+    (${dialog})?.textContent.includes(${JSON.stringify(retained.folder)}) &&
+    document.activeElement === (${button(dialog, "Cancel")})`, "List removal did not identify the folder and focus Cancel");
+  await captureRemoval("discarded-repair-remove-dialog", dialog);
+  await press(button(dialog, "Remove from list"), "The list removal confirmation had no available action");
+  await must(`!(${row(retained.folder)}) && !(${dialog}) &&
+    document.querySelector('[aria-label="Discarded repairs"]')?.textContent.includes('Removed entry from Discarded repairs.')`,
+  "Removing the last entry did not keep a visible confirmation");
+  if (input.capture_directory) await setViewport(tab, 1440, 900);
 }
 
 // captureRepairDiff waits for the sheet's finite transitions at each viewport.

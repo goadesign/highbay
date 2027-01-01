@@ -82,6 +82,11 @@ func (c *ControlPlane) discardedRepairViews() ([]*genhighbay.DiscardedRepair, er
 			}
 			result.ReopenBlocker = &refusal.Message
 		}
+		removal, err := c.discardedRepairRemoval(record, available)
+		if err != nil {
+			return nil, err
+		}
+		result.Removal, result.RemovalBlocker = removal.action, removal.blocker
 		results = append(results, result)
 	}
 	return results, nil
@@ -125,7 +130,7 @@ func (c *ControlPlane) reopenEligibility(
 	var start migrationAuthorization
 	copyErr := record.Copy.verify(record.Checkout)
 	if copyErr != nil {
-		return start, false, genhighbay.MakeConflict(errors.New("Highbay could not verify the original working copy and Git registration."))
+		return start, false, genhighbay.MakeConflict(errors.New("Highbay could not verify the original working copy, branch, and Git registration."))
 	}
 	if record.Phase != keptDiscard && record.Phase != pendingReopen {
 		return start, true, genhighbay.MakeConflict(errors.New("This repair is still changing. Refresh Discarded repairs before reopening it."))

@@ -186,31 +186,31 @@ main[data-view="project"] > .ui-button[aria-disabled="true"]:not(:disabled, [ari
   min-width: 0;
 }
 
-.discarded-repair dl {
+.discarded-repair-details {
   margin: 6px 0 0;
 }
 
-.discarded-repair dl > div {
+.discarded-repair-details > div {
   display: flex;
   flex-wrap: wrap;
   gap: 2px 8px;
 }
 
 @media (min-width: 481px) {
-  .discarded-repair dl {
+  .discarded-repair-details {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
     gap: 2px 8px;
   }
 
-  .discarded-repair dl > div {
+  .discarded-repair-details > div {
     display: grid;
     grid-column: 1 / -1;
     grid-template-columns: subgrid;
   }
 }
 
-.discarded-repair dd {
+.discarded-repair-details dd {
   min-width: 0;
   margin: 0;
   overflow-wrap: anywhere;
@@ -219,6 +219,10 @@ main[data-view="project"] > .ui-button[aria-disabled="true"]:not(:disabled, [ari
 .discarded-repair p {
   margin: 6px 0 0;
   color: var(--muted);
+}
+
+.discarded-repair-removal-details {
+  overflow-wrap: anywhere;
 }
 
 .workspace-rows :is(.workspace-link, .ui-link-button:where([data-variant="navigation"])) {
