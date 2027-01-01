@@ -666,7 +666,7 @@ func (c *ControlPlane) saveRevision(
 		}
 		updateResult.Result.RequestRevision = rev
 		applying.Item.Status = genhighbay.NewDesignUpdateStateApplied(&updateResult.Result)
-		applying.ResolveAgainst = ""
+		applying.ApprovedOverlap, applying.LegacyResolveAgainst = nil, ""
 	}
 	revTargets := cloneRevisionTargets(current.revisionTargets)
 	var revOrder []string

@@ -18763,7 +18763,9 @@ type DesignOverlapReviewResponseBody struct {
 type DesignOverlapFileResponseBody struct {
 	// Exact repository-relative path of the file.
 	Path string `form:"path" json:"path" xml:"path"`
-	// Whether the reviewed starting file has text, is empty, or is deleted.
+	// The visible effect of starting from the reviewed file: updated text, an
+	// empty file, whole-file replacement, restoration with text, restoration
+	// empty, or deletion.
 	StartingResult string `form:"starting_result" json:"starting_result" xml:"starting_result"`
 }
 

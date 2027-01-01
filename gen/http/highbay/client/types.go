@@ -18763,7 +18763,9 @@ type DesignOverlapReviewResponseBody struct {
 type DesignOverlapFileResponseBody struct {
 	// Exact repository-relative path of the file.
 	Path *string `form:"path,omitempty" json:"path,omitempty" xml:"path,omitempty"`
-	// Whether the reviewed starting file has text, is empty, or is deleted.
+	// The visible effect of starting from the reviewed file: updated text, an
+	// empty file, whole-file replacement, restoration with text, restoration
+	// empty, or deletion.
 	StartingResult *string `form:"starting_result,omitempty" json:"starting_result,omitempty" xml:"starting_result,omitempty"`
 }
 
@@ -96095,8 +96097,8 @@ func ValidateDesignOverlapFileResponseBody(body *DesignOverlapFileResponseBody) 
 		}
 	}
 	if body.StartingResult != nil {
-		if !(*body.StartingResult == "file" || *body.StartingResult == "empty_file" || *body.StartingResult == "deleted") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *body.StartingResult, []any{"file", "empty_file", "deleted"}))
+		if !(*body.StartingResult == "file" || *body.StartingResult == "empty_file" || *body.StartingResult == "replaced_file" || *body.StartingResult == "restored_file" || *body.StartingResult == "restored_empty_file" || *body.StartingResult == "deleted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *body.StartingResult, []any{"file", "empty_file", "replaced_file", "restored_file", "restored_empty_file", "deleted"}))
 		}
 	}
 	return
@@ -96117,8 +96119,8 @@ func validateDesignOverlapFileResponseBody(body *DesignOverlapFileResponseBody, 
 		}
 	}
 	if body.StartingResult != nil {
-		if !(*body.StartingResult == "file" || *body.StartingResult == "empty_file" || *body.StartingResult == "deleted") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".starting_result", *body.StartingResult, []any{"file", "empty_file", "deleted"}))
+		if !(*body.StartingResult == "file" || *body.StartingResult == "empty_file" || *body.StartingResult == "replaced_file" || *body.StartingResult == "restored_file" || *body.StartingResult == "restored_empty_file" || *body.StartingResult == "deleted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".starting_result", *body.StartingResult, []any{"file", "empty_file", "replaced_file", "restored_file", "restored_empty_file", "deleted"}))
 		}
 	}
 	return

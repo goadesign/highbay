@@ -365,8 +365,9 @@ func (state *projectChanges) workspacePassingBuild() *genhighbay.BuildPassed {
 // proposal. A pending or applying update waits on the Architect instead.
 func (r storedChangeCard) designUpdatesAwaitingOwner() []string {
 	var ids []string
+	revision := r.latest().card.RequestRevision
 	for _, update := range r.designUpdates {
-		if update.Item.Status.Kind() == genhighbay.DesignUpdateStateKindNeedsAttention {
+		if update.overlapStatusFor(revision).Kind() == genhighbay.DesignUpdateStateKindNeedsAttention {
 			ids = append(ids, update.Item.UpdateID)
 		}
 	}

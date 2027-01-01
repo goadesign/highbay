@@ -3651,7 +3651,9 @@ type (
 	DesignOverlapFileTransport struct {
 		// Exact repository-relative path of the file.
 		Path *string `json:"path"`
-		// Whether the reviewed starting file has text, is empty, or is deleted.
+		// The visible effect of starting from the reviewed file: updated text, an
+		// empty file, whole-file replacement, restoration with text, restoration
+		// empty, or deletion.
 		StartingResult *string `json:"starting_result"`
 	}
 	// DesignOverlapReviewTransport is the internal JSON transport type for DesignOverlapReviewTransport.

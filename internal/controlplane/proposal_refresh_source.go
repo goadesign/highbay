@@ -10,7 +10,6 @@ import (
 	"slices"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	"github.com/goadesign/highbay/internal/designversion"
 	"github.com/goadesign/highbay/internal/gitread"
 )
 
@@ -37,10 +36,22 @@ func (conflict *proposalRefreshEmbeddedConflict) Error() string {
 // prepareProposalRefresh reconciles an isolated copy of the proposal with the
 // selected commit. The earlier evaluated design and workspace remain readable.
 func (c *ControlPlane) prepareProposalRefresh(
-	ctx context.Context, prior storedRevision, files map[string]string, commit string, useProject bool,
+	ctx context.Context, prior storedRevision, files map[string]string, commit string, overlaps *designOverlaps,
 ) (*proposalRefreshSource, *genhighbay.DesignUpdateObstacle, error) {
 	workspace := c.currentWorkspaceDir()
 	project := draftWorkspace{directory: workspace, started: commit}
+	if overlaps.path == "go.mod" {
+		current, err := project.projectRevision(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		manifests, err := readDependencyManifests(ctx, current.repo, current.prefix, commit, []genhighbay.DependencyFile{"go.mod"})
+		if err != nil {
+			return nil, nil, err
+		}
+		attention, err := reconcileProposalRefreshDependencies(ctx, prior, current, files, manifests, overlaps)
+		return nil, attention, err
+	}
 	current, entry, authored, err := project.committedDesign(ctx)
 	if err != nil {
 		return nil, nil, err
@@ -91,28 +102,17 @@ func (c *ControlPlane) prepareProposalRefresh(
 		// Without a preserved project baseline, only matching inputs can be
 		// carried automatically. Keep the person's earlier proposal available.
 		for name, text := range authored {
-			if files[name] != text {
+			if designFileAt(files, name) != (designFile{text: text, present: true}) {
 				return nil, proposalRefreshAttention(fmt.Sprintf("Highbay can’t tell which edits belong to the original proposal in %q. Review the project’s design against the saved proposal before requesting a refresh again.", name)), nil
 			}
 		}
 	}
 	for _, name := range designPaths(nil, original, authored) {
-		before, wasPresent := original[name]
-		outside, present := authored[name]
-		if before == outside && wasPresent == present {
-			continue
-		}
-		own, exists := files[name]
-		conflict, err := applyDesignTextChange(ctx, files, name, before, outside, present, own, exists, useProject)
-		if err != nil {
+		if err := overlaps.apply(ctx, files, name, designFileAt(original, name), designFileAt(authored, name)); err != nil {
 			return nil, nil, err
 		}
-		if conflict != nil {
-			obstacle := genhighbay.NewDesignUpdateObstacleConflict(conflict)
-			return nil, &obstacle, nil
-		}
 	}
-	if attention, err := reconcileProposalRefreshDependencies(ctx, prior, current, files, manifests, useProject); err != nil || attention != nil {
+	if attention, err := reconcileProposalRefreshDependencies(ctx, prior, current, files, manifests, overlaps); err != nil || attention != nil {
 		return nil, attention, err
 	}
 	return &proposalRefreshSource{project: current, authored: authored, embedded: embedded}, nil, nil
@@ -123,13 +123,18 @@ func (c *ControlPlane) prepareProposalRefresh(
 // shows nothing changed, the original project's file is unnecessary.
 func reconcileProposalRefreshDependencies(
 	ctx context.Context, prior storedRevision, current draftProjectRevision, files, manifests map[string]string,
-	useProject bool,
+	overlaps *designOverlaps,
 ) (*genhighbay.DesignUpdateObstacle, error) {
+	if overlaps.path != "" && overlaps.path != "go.mod" {
+		return nil, nil
+	}
+	projectMod := designFileAt(manifests, "go.mod")
 	var required []genhighbay.DependencyFile
-	if files["go.mod"] != manifests["go.mod"] && prior.mayChangeDependencyFile("go.mod") {
+	if designFileAt(files, "go.mod") != projectMod && prior.mayChangeDependencyFile("go.mod") {
 		required = append(required, "go.mod")
 	}
-	if newChecksumLines(manifests["go.sum"], files["go.sum"]) != "" && prior.mayChangeDependencyFile("go.sum") {
+	if overlaps.path == "" && newChecksumLines(manifests["go.sum"], files["go.sum"]) != "" &&
+		prior.mayChangeDependencyFile("go.sum") {
 		required = append(required, "go.sum")
 	}
 	previous, attention, err := previousProposalManifests(ctx, prior.madeFrom, current, required)
@@ -137,36 +142,22 @@ func reconcileProposalRefreshDependencies(
 		return attention, err
 	}
 
-	projectMod := manifests["go.mod"]
 	if slices.Contains(required, "go.mod") {
-		oldMod, proposalMod := previous["go.mod"], files["go.mod"]
-		switch {
-		case projectMod == oldMod:
-			projectMod = proposalMod
-		case proposalMod != oldMod:
-			var conflict bool
-			var err error
-			if useProject {
-				projectMod, err = designversion.MergeFileKeepingDraft(ctx, projectMod, oldMod, proposalMod)
-			} else {
-				projectMod, conflict, err = designversion.MergeFile(ctx, proposalMod, oldMod, projectMod)
-			}
-			if err != nil {
-				return nil, err
-			}
-			if conflict {
-				obstacle := genhighbay.NewDesignUpdateObstacleConflict(&genhighbay.DesignUpdateObstacleBranchConflict{
-					Path: "go.mod", BaseText: oldMod, UserText: manifests["go.mod"], ArchitectText: proposalMod,
-				})
-				return &obstacle, nil
-			}
+		if err := overlaps.apply(ctx, files, "go.mod", designFileAt(previous, "go.mod"), projectMod); err != nil {
+			return nil, err
 		}
+	} else if projectMod.present {
+		files["go.mod"] = projectMod.text
+	} else {
+		delete(files, "go.mod")
+	}
+	if overlaps.path != "" {
+		return nil, nil
 	}
 	var approvedSum string
 	if slices.Contains(required, "go.sum") {
 		approvedSum = newChecksumLines(previous["go.sum"], files["go.sum"])
 	}
-	files["go.mod"] = projectMod
 	if sum, present := studioBuildGoSum(manifests, approvedSum, nil); present {
 		files["go.sum"] = sum
 	} else {

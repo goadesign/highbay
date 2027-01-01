@@ -542,7 +542,7 @@ func TestProposalRefreshKeepsDependencyEdits(t *testing.T) {
 			t.Cleanup(func() { assert.NoError(t, os.Rename(parked, object)) })
 
 			attention, err := reconcileProposalRefreshDependencies(
-				t.Context(), prior, draftProjectRevision{repo: repo}, files, project, false,
+				t.Context(), prior, draftProjectRevision{repo: repo}, files, project, &designOverlaps{},
 			)
 			require.NoError(t, err)
 			if tt.attention {

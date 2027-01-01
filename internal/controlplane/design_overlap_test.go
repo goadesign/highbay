@@ -1,0 +1,306 @@
+// These tests exercise the exact overlap result and the assigned input reads.
+package controlplane
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// TestDesignOverlapDistinguishesAbsence ensures a delete never masquerades
+// as an empty file, including when the two sides add different first files.
+func TestDesignOverlapDistinguishesAbsence(t *testing.T) {
+	t.Parallel()
+	absent := designFile{}
+	empty := designFile{present: true}
+	edited := designFile{present: true, text: "after\n"}
+	before := designFile{present: true, text: "before\n"}
+	for _, tc := range []struct {
+		name                    string
+		base, current, incoming designFile
+		starting                designFile
+		overlap                 bool
+		effect                  string
+	}{
+		{"delete empty base while proposal edits it", empty, edited, absent, absent, true, "deleted"},
+		{"delete while proposal empties file", before, empty, absent, absent, true, "deleted"},
+		{"edit empty base while proposal deletes it", empty, absent, edited, edited, true, "restored_file"},
+		{"empty a file while proposal deletes it", before, absent, empty, empty, true, "restored_empty_file"},
+		{"add an empty file while proposal adds text", absent, edited, empty, empty, true, "empty_file"},
+		{"add different text at the same path", absent, before, edited, edited, true, "replaced_file"},
+		{"fast forward from untouched empty file", empty, empty, absent, absent, false, ""},
+		{"keep an empty proposal when update makes no edit", before, empty, before, empty, false, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			starting, overlap, err := reconcileDesignFile(t.Context(), tc.base, tc.current, tc.incoming)
+			require.NoError(t, err)
+			assert.Equal(t, tc.starting, starting)
+			assert.Equal(t, tc.overlap, overlap)
+			if overlap {
+				files := designOverlaps{files: []designOverlap{{
+					path: "design/flows.go", base: tc.base, current: tc.current,
+					incoming: tc.incoming, starting: starting,
+				}}}
+				review, unavailable := files.review(strings.Repeat("a", 64))
+				require.Nil(t, unavailable)
+				require.Len(t, review.Files, 1)
+				assert.Equal(t, tc.effect, review.Files[0].StartingResult)
+			}
+		})
+	}
+}
+
+// TestDesignOverlapPagesLargeText proves that inline omission leaves every
+// byte readable through scoped continuations, including a split UTF-8 rune.
+func TestDesignOverlapPagesLargeText(t *testing.T) {
+	t.Parallel()
+	file := designFile{
+		present: true, text: "a" + strings.Repeat("界", browserFileTextLimit) + "\n",
+	}
+	assert.Equal(t, genhighbay.FileTextOmission("too_large"), file.browserVersion().omitted)
+	var complete strings.Builder
+	var cursor *string
+	for {
+		page, err := pageOverlapText(file, cursor, "original")
+		require.NoError(t, err)
+		text, ok := page.Content.Content.AsText()
+		require.True(t, ok)
+		require.LessOrEqual(t, len(text), designEvidencePageBytes)
+		require.Equal(t, len(file.text), page.TotalBytes)
+		complete.WriteString(string(text))
+		cursor = page.NextCursor
+		if cursor == nil {
+			break
+		}
+		_, err = pageOverlapText(file, cursor, "different-assignment")
+		assertRefused(t, err, "conflict")
+	}
+	assert.Equal(t, file.text, complete.String())
+}
+
+// TestLegacyOverlapWaitPreservesItsStop shows that an old one-file review
+// remains readable and stoppable without yielding a complete review approval.
+func TestLegacyOverlapWaitPreservesItsStop(t *testing.T) {
+	t.Parallel()
+	revision := strings.Repeat("a", 64)
+	const legacy = `{"resolve_against":%q,"item":{"Status":{"state":"needs_attention","Attention":{"kind":"conflict","Path":"go.mod","BaseText":"base","UserText":"project","ArchitectText":"proposal"}}}}`
+	var update savedDesignUpdate
+	require.NoError(t, json.Unmarshal([]byte(fmt.Sprintf(legacy, revision)), &update))
+	require.Nil(t, update.ApprovedOverlap)
+	require.Nil(t, update.waitingOverlap())
+	waiting, ok := update.Item.Status.AsNeedsAttention()
+	require.True(t, ok)
+	unavailable, ok := waiting.Attention.AsConflictUnavailable()
+	require.True(t, ok)
+	require.NotNil(t, unavailable.Path)
+	assert.Equal(t, "go.mod", *unavailable.Path)
+	assert.True(t, update.canStopOverlap(revision))
+}
+
+// TestUndoReviewsEveryOverlap proves that an older one-file consent cannot
+// cover the second file affected by a saved undo.
+func TestUndoReviewsEveryOverlap(t *testing.T) {
+	t.Parallel()
+	cp := newBuildControlPlane(t, Options{})
+	const alpha, beta = "docs/design/alpha.md", "docs/design/beta.md"
+	before, after, current := strings.Repeat("a", 64), strings.Repeat("b", 64), strings.Repeat("c", 64)
+	record := storedChangeCard{
+		card:         &genhighbay.ChangeCard{RequestRevision: current},
+		designCommit: saveDesignFixture(t, cp, map[string]string{alpha: "current alpha\n", beta: "current beta\n"}),
+		designHistory: map[string]savedHistoricalDesign{
+			before: {Revision: &proposedFile{DesignCommit: saveDesignFixture(t, cp, map[string]string{alpha: "initial alpha\n", beta: "initial beta\n"})}},
+			after:  {Revision: &proposedFile{DesignCommit: saveDesignFixture(t, cp, map[string]string{alpha: "updated alpha\n", beta: "updated beta\n"})}},
+		},
+		designUpdates: []savedDesignUpdate{{
+			AppliedFrom: before,
+			Item: genhighbay.DesignUpdate{
+				UpdateID: "previous-edit",
+				Status: genhighbay.NewDesignUpdateStateApplied(
+					&genhighbay.DesignUpdateStateBranchApplied{RequestRevision: after},
+				),
+			},
+		}},
+	}
+	update := savedDesignUpdate{
+		LegacyResolveAgainst: current,
+		Item: genhighbay.DesignUpdate{
+			Input: genhighbay.NewDesignUpdateEditUndo(&genhighbay.DesignUpdateEditBranchUndo{
+				TargetUpdateID: "previous-edit",
+			}),
+		},
+	}
+	var overlaps designOverlaps
+	files, _, attention, err := cp.prepareDesignUpdateSource(t.Context(), record, update, &overlaps)
+	require.NoError(t, err)
+	require.Nil(t, attention)
+	review, unavailable := overlaps.review(current)
+	require.Nil(t, unavailable)
+	require.NotNil(t, review)
+	assert.Equal(t, []*genhighbay.DesignOverlapFile{
+		{Path: alpha, StartingResult: "file"}, {Path: beta, StartingResult: "file"},
+	}, review.Files)
+	assert.Nil(t, update.ApprovedOverlap)
+	assert.Equal(t, "initial alpha\n", files[alpha])
+	assert.Equal(t, "initial beta\n", files[beta])
+}
+
+// TestProposalRefreshReviewsEveryOverlap proves that the person sees both
+// overlapping inputs before approval and the Architect can combine both
+// behaviors using the originals exposed by the assigned read.
+func TestProposalRefreshReviewsEveryOverlap(t *testing.T) {
+	t.Parallel()
+	const (
+		story = "design/stories/flows.go"
+		base  = "exclude example.com/overlap v1.0.0"
+		first = "exclude example.com/overlap v1.0.1"
+		later = "exclude example.com/overlap v1.0.2"
+	)
+	repo, _, cp := newStudioBuildHarness(t)
+	files := studioTwoServiceModule(t)
+	starter := strings.TrimRight(files["go.mod"], "\n") + "\n\n" + base + "\n"
+	writeWorkspaceFiles(t, repo, map[string]string{"go.mod": starter})
+	productionBuildGit(t, repo, "add", "--", "go.mod")
+	productionBuildGit(t, repo, "commit", "-m", "Record the initial manifest")
+	recordProposalRefreshWorkspace(t, cp, repo)
+	owner, guide := asCaller(cp.team.Owner, CallerUser), asCaller(cp.team.Owner, CallerGuide)
+
+	seed := files[story]
+	draft := filepath.Join(repo, draftFolderName)
+	readDraftForTest(t, cp)
+	files["go.mod"] = strings.Replace(starter, base, later, 1)
+	files[story] = strings.TrimSuffix(seed, "})\n") + `
+	Flow("review_receipt", "Review the receipt", func() {
+		Trigger("load_receipt", "caller", "The caller asks for a receipt", func() {
+			InArea("area_alpha")
+			Calls("alpha", "ping")
+		})
+		Happens("receipt_shown", "The receipt is shown", func() {
+			After("load_receipt")
+			InArea("area_alpha")
+			AsOutcome()
+		})
+		Example("retained_receipt", "Keep the receipt", func() {
+			Input("receipt")
+			Expect("The receipt is shown.")
+			Kind("deterministic")
+		})
+	})
+})
+`
+	writeWorkspaceFiles(t, draft, files)
+	card := mustProposeFromRefresh(t, cp, guide, "review-receipt", "Keep a receipt available.", studioCP1Analysis())
+
+	landed := studioTwoServiceFiles()
+	landed[story] = strings.Replace(seed, "Alpha recorded item", "Alpha recorded the accepted ping", 1)
+	landed["go.mod"] = strings.Replace(starter, base, first, 1)
+	writeWorkspaceFiles(t, repo, landed)
+	productionBuildGit(t, repo, "add", "--", "design", "diagram", "docs/design", "services", "go.mod")
+	productionBuildGit(t, repo, "commit", "-m", "Record the first project's design")
+	projectCommit := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	update, err := cp.RequestProposalRefresh(owner, &genhighbay.RequestProposalRefreshPayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, IdempotencyKey: "exact-overlap",
+		Source: &genhighbay.ProposalSource{ProjectCommit: genhighbay.RepositoryCommit(projectCommit), EarlierRevisions: []*genhighbay.ChangeRevision{}},
+	})
+	require.NoError(t, err)
+	take := &genhighbay.TakeDesignUpdatePayload{ChangeID: card.ChangeID}
+	work, err := cp.TakeDesignUpdate(guide, take)
+	require.NoError(t, err)
+	require.Equal(t, genhighbay.DesignUpdateWorkKindWaiting, work.Work.Kind())
+	waiting, err := cp.GetChange(owner, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	require.Len(t, waiting.DesignUpdates.Items, 1)
+	attention, ok := waiting.DesignUpdates.Items[0].Status.AsNeedsAttention()
+	require.True(t, ok)
+	review, ok := attention.Attention.AsConflict()
+	require.True(t, ok)
+	assert.Equal(t, card.RequestRevision, review.RequestRevision)
+	require.Equal(t, []*genhighbay.DesignOverlapFile{
+		{Path: story, StartingResult: "replaced_file"}, {Path: "go.mod", StartingResult: "file"},
+	}, review.Files)
+
+	detail, err := cp.GetDesignUpdateConflictFile(owner, &genhighbay.GetDesignUpdateConflictFilePayload{
+		ChangeID: card.ChangeID, UpdateID: update.UpdateID, RequestRevision: card.RequestRevision, Path: "go.mod",
+	})
+	require.NoError(t, err)
+	preview, ok := detail.StartingResult.Content.AsText()
+	require.True(t, ok)
+	require.Equal(t, landed["go.mod"], string(preview))
+	proceed := &genhighbay.ResolveDesignUpdatePayload{
+		ChangeID: card.ChangeID, UpdateID: update.UpdateID, RequestRevision: card.RequestRevision,
+		Resolution: "proceed",
+	}
+	stale := *proceed
+	stale.RequestRevision = strings.Repeat("0", 64)
+	_, err = cp.ResolveDesignUpdate(owner, &stale)
+	assertRefused(t, err, "conflict")
+	_, err = cp.ResolveDesignUpdate(owner, proceed)
+	require.NoError(t, err)
+	stop := *proceed
+	stop.Resolution = "stop"
+	_, err = cp.ResolveDesignUpdate(owner, &stop)
+	assertRefused(t, err, "conflict")
+	work, err = cp.TakeDesignUpdate(guide, take)
+	require.NoError(t, err)
+	assignment, ok := work.Work.AsApplying()
+	require.True(t, ok)
+	require.Equal(t, []string{story, "go.mod"}, assignment.ResolvedConflicts)
+	preparedMod, err := os.ReadFile(filepath.Join(assignment.InputDirectory, "go.mod"))
+	require.NoError(t, err)
+	require.Equal(t, string(preview), string(preparedMod))
+	read := &genhighbay.ReadAssignedOverlapInputPayload{
+		ChangeID: card.ChangeID, UpdateID: update.UpdateID, RequestRevision: card.RequestRevision, Path: "go.mod",
+	}
+	_, err = cp.ReadAssignedOverlapInput(asCaller(cp.team.Owner, CallerBuilder), read)
+	assertRefused(t, err, "forbidden")
+	oldModule, err := cp.ReadAssignedOverlapInput(guide, read)
+	require.NoError(t, err)
+	moduleText, ok := oldModule.Content.Content.AsText()
+	require.True(t, ok)
+	require.Contains(t, string(moduleText), later)
+	read.Path = story
+	oldStory, err := cp.ReadAssignedOverlapInput(guide, read)
+	require.NoError(t, err)
+	storyText, ok := oldStory.Content.Content.AsText()
+	require.True(t, ok)
+	preparedStory, err := os.ReadFile(filepath.Join(assignment.InputDirectory, story))
+	require.NoError(t, err)
+	_, receipt, found := strings.Cut(string(storyText), "\tFlow(\"review_receipt\"")
+	require.True(t, found)
+	combined := strings.TrimSuffix(string(preparedStory), "})\n") + "\tFlow(\"review_receipt\"" + receipt
+	_, excluded, found := strings.Cut(string(moduleText), "\nexclude ")
+	require.True(t, found)
+	writeWorkspaceFiles(t, assignment.InputDirectory, map[string]string{
+		story: combined, "go.mod": string(preparedMod) + "\nexclude " + excluded,
+	})
+	refresh := &genhighbay.RefreshDesignUpdatePayload{
+		ChangeID: card.ChangeID, UpdateID: update.UpdateID, RequestRevision: card.RequestRevision,
+	}
+	_, err = cp.RefreshDesignUpdate(guide, refresh)
+	require.NoError(t, err)
+	cp.work.wait(storyRefreshWork)
+	evaluated, err := cp.RefreshDesignUpdate(guide, refresh)
+	require.NoError(t, err)
+	require.Equal(t, storyRefreshStateSucceeded, evaluated.State, "%v", evaluated.Diagnostic)
+	_, err = cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
+		RevisionNote:   "Keep the accepted ping and the receipt.",
+		DesignUpdateID: &update.UpdateID, StoryRefreshOpID: evaluated.OpID,
+		Analysis: studioCP1RevisionAnalysis(card.Examples),
+	})
+	require.NoError(t, err)
+	published := loadMetadataRecord(t, cp, card.ChangeID).latest()
+	saved := readDesignFixture(t, cp, published.designCommit)
+	assert.Contains(t, saved[story], "Alpha recorded the accepted ping")
+	assert.Contains(t, saved[story], "The receipt is shown.")
+	assert.Contains(t, saved["go.mod"], first)
+	assert.Contains(t, saved["go.mod"], later)
+	_, err = cp.ReadAssignedOverlapInput(guide, read)
+	assertRefused(t, err, "conflict")
+}

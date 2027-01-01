@@ -73,6 +73,7 @@ func (c *ControlPlane) assignedStorySource(
 	current := record.latest()
 	update := record.firstUnfinishedDesignUpdate()
 	if update == nil || update.Item.UpdateID != target.updateID ||
+		update.legacyOverlapApplying() ||
 		designUpdateApplyWith(record, *update, drawingReview) != designUpdateAssignedRefresh ||
 		update.Item.Status.Kind() != genhighbay.DesignUpdateStateKindApplying ||
 		update.AppliedFrom != target.revision || current.card.RequestRevision != target.revision {

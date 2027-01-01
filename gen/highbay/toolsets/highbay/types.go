@@ -3030,7 +3030,9 @@ type (
 	DesignOverlapFile = struct {
 		// Exact repository-relative path of the file.
 		Path string
-		// Whether the reviewed starting file has text, is empty, or is deleted.
+		// The visible effect of starting from the reviewed file: updated text, an
+		// empty file, whole-file replacement, restoration with text, restoration
+		// empty, or deletion.
 		StartingResult string
 	}
 	// DesignOverlapReview is a nested type used by the generated JSON contract.

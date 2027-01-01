@@ -207,6 +207,10 @@ var operationRoles = map[string][]CallerKind{
 	"record_dissent_response":   {CallerGuide},
 	"save_diagram_layout":       {CallerUser}, "save_current_design_layout": {CallerUser},
 
+	"get_design_update_conflict_file": {CallerUser},
+	"get_design_update_conflict_text": {CallerUser},
+	"read_assigned_overlap_input":     {CallerGuide},
+
 	"get_revision_repository_document": {CallerUser},
 	"list_proposal_import_files":       {CallerUser},
 	"get_proposal_import_file":         {CallerUser},
@@ -448,6 +452,9 @@ func applyOperationPolicy(
 	e.OpenDesignDocument = wrap("open_design_document", e.OpenDesignDocument)
 	e.CancelDesignUpdate = wrap("cancel_design_update", e.CancelDesignUpdate)
 	e.ResolveDesignUpdate = wrap("resolve_design_update", e.ResolveDesignUpdate)
+	e.GetDesignUpdateConflictFile = wrap("get_design_update_conflict_file", e.GetDesignUpdateConflictFile)
+	e.GetDesignUpdateConflictText = wrap("get_design_update_conflict_text", e.GetDesignUpdateConflictText)
+	e.ReadAssignedOverlapInput = wrap("read_assigned_overlap_input", e.ReadAssignedOverlapInput)
 	e.UndoDesignUpdate = wrap("undo_design_update", e.UndoDesignUpdate)
 	e.RestoreDesignRevision = wrap("restore_design_revision", e.RestoreDesignRevision)
 	e.TakeDesignUpdate = wrap("take_design_update", e.TakeDesignUpdate)

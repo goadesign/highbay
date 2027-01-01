@@ -3700,7 +3700,9 @@ type DesignOverlapDetail struct {
 type DesignOverlapFile struct {
 	// Exact repository-relative path of the file.
 	Path string
-	// Whether the reviewed starting file has text, is empty, or is deleted.
+	// The visible effect of starting from the reviewed file: updated text, an
+	// empty file, whole-file replacement, restoration with text, restoration
+	// empty, or deletion.
 	StartingResult string
 }
 
@@ -19532,7 +19534,9 @@ func validatejsonDesignOverlapDetailTransport(value *jsonDesignOverlapDetailTran
 type jsonDesignOverlapFileTransport struct {
 	// Exact repository-relative path of the file.
 	Path *string `json:"path"`
-	// Whether the reviewed starting file has text, is empty, or is deleted.
+	// The visible effect of starting from the reviewed file: updated text, an
+	// empty file, whole-file replacement, restoration with text, restoration
+	// empty, or deletion.
 	StartingResult *string `json:"starting_result"`
 }
 
@@ -19553,8 +19557,8 @@ func validatejsonDesignOverlapFileTransport(value *jsonDesignOverlapFileTranspor
 		}
 	}
 	if value.StartingResult != nil {
-		if !(*value.StartingResult == "file" || *value.StartingResult == "empty_file" || *value.StartingResult == "deleted") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *value.StartingResult, []any{"file", "empty_file", "deleted"}))
+		if !(*value.StartingResult == "file" || *value.StartingResult == "empty_file" || *value.StartingResult == "replaced_file" || *value.StartingResult == "restored_file" || *value.StartingResult == "restored_empty_file" || *value.StartingResult == "deleted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *value.StartingResult, []any{"file", "empty_file", "replaced_file", "restored_file", "restored_empty_file", "deleted"}))
 		}
 	}
 	return err
@@ -46981,8 +46985,8 @@ func validateDesignOverlapFileOriginal(value *DesignOverlapFile) (err error) {
 	if utf8.RuneCountInString(value.Path) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.path", value.Path, utf8.RuneCountInString(value.Path), 1, true))
 	}
-	if !(value.StartingResult == "file" || value.StartingResult == "empty_file" || value.StartingResult == "deleted") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.starting_result", value.StartingResult, []any{"file", "empty_file", "deleted"}))
+	if !(value.StartingResult == "file" || value.StartingResult == "empty_file" || value.StartingResult == "replaced_file" || value.StartingResult == "restored_file" || value.StartingResult == "restored_empty_file" || value.StartingResult == "deleted") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.starting_result", value.StartingResult, []any{"file", "empty_file", "replaced_file", "restored_file", "restored_empty_file", "deleted"}))
 	}
 	return err
 }
@@ -188817,7 +188821,7 @@ func validateChangeCardJSONValue53(path string, value any, description string) e
 		case "starting_result":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether the reviewed starting file has text, is empty, or is deleted.",
+				typed[key], "The visible effect of starting from the reviewed file: updated text, an empty file, whole-file replacement, restoration with text, restoration empty, or deletion.",
 			); err != nil {
 				return err
 			}

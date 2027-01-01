@@ -1735,7 +1735,9 @@ func ValidateApproveMergeResultDesignChangeTargetStepTransport(value *ApproveMer
 type ApproveMergeResultDesignOverlapFileTransport struct {
 	// Exact repository-relative path of the file.
 	Path *string `json:"path"`
-	// Whether the reviewed starting file has text, is empty, or is deleted.
+	// The visible effect of starting from the reviewed file: updated text, an
+	// empty file, whole-file replacement, restoration with text, restoration
+	// empty, or deletion.
 	StartingResult *string `json:"starting_result"`
 }
 
@@ -1756,8 +1758,8 @@ func ValidateApproveMergeResultDesignOverlapFileTransport(value *ApproveMergeRes
 		}
 	}
 	if value.StartingResult != nil {
-		if !(*value.StartingResult == "file" || *value.StartingResult == "empty_file" || *value.StartingResult == "deleted") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *value.StartingResult, []any{"file", "empty_file", "deleted"}))
+		if !(*value.StartingResult == "file" || *value.StartingResult == "empty_file" || *value.StartingResult == "replaced_file" || *value.StartingResult == "restored_file" || *value.StartingResult == "restored_empty_file" || *value.StartingResult == "deleted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *value.StartingResult, []any{"file", "empty_file", "replaced_file", "restored_file", "restored_empty_file", "deleted"}))
 		}
 	}
 	return err
@@ -9557,7 +9559,9 @@ func ValidateConfirmIntentResultDesignChangeTargetStepTransport(value *ConfirmIn
 type ConfirmIntentResultDesignOverlapFileTransport struct {
 	// Exact repository-relative path of the file.
 	Path *string `json:"path"`
-	// Whether the reviewed starting file has text, is empty, or is deleted.
+	// The visible effect of starting from the reviewed file: updated text, an
+	// empty file, whole-file replacement, restoration with text, restoration
+	// empty, or deletion.
 	StartingResult *string `json:"starting_result"`
 }
 
@@ -9578,8 +9582,8 @@ func ValidateConfirmIntentResultDesignOverlapFileTransport(value *ConfirmIntentR
 		}
 	}
 	if value.StartingResult != nil {
-		if !(*value.StartingResult == "file" || *value.StartingResult == "empty_file" || *value.StartingResult == "deleted") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *value.StartingResult, []any{"file", "empty_file", "deleted"}))
+		if !(*value.StartingResult == "file" || *value.StartingResult == "empty_file" || *value.StartingResult == "replaced_file" || *value.StartingResult == "restored_file" || *value.StartingResult == "restored_empty_file" || *value.StartingResult == "deleted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *value.StartingResult, []any{"file", "empty_file", "replaced_file", "restored_file", "restored_empty_file", "deleted"}))
 		}
 	}
 	return err
@@ -12558,7 +12562,9 @@ func ValidateDeclineRevisionResultDesignChangeTargetStepTransport(value *Decline
 type DeclineRevisionResultDesignOverlapFileTransport struct {
 	// Exact repository-relative path of the file.
 	Path *string `json:"path"`
-	// Whether the reviewed starting file has text, is empty, or is deleted.
+	// The visible effect of starting from the reviewed file: updated text, an
+	// empty file, whole-file replacement, restoration with text, restoration
+	// empty, or deletion.
 	StartingResult *string `json:"starting_result"`
 }
 
@@ -12579,8 +12585,8 @@ func ValidateDeclineRevisionResultDesignOverlapFileTransport(value *DeclineRevis
 		}
 	}
 	if value.StartingResult != nil {
-		if !(*value.StartingResult == "file" || *value.StartingResult == "empty_file" || *value.StartingResult == "deleted") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *value.StartingResult, []any{"file", "empty_file", "deleted"}))
+		if !(*value.StartingResult == "file" || *value.StartingResult == "empty_file" || *value.StartingResult == "replaced_file" || *value.StartingResult == "restored_file" || *value.StartingResult == "restored_empty_file" || *value.StartingResult == "deleted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *value.StartingResult, []any{"file", "empty_file", "replaced_file", "restored_file", "restored_empty_file", "deleted"}))
 		}
 	}
 	return err
@@ -22596,7 +22602,9 @@ func ValidateGetChangeResultDesignChangeTargetStepTransport(value *GetChangeResu
 type GetChangeResultDesignOverlapFileTransport struct {
 	// Exact repository-relative path of the file.
 	Path *string `json:"path"`
-	// Whether the reviewed starting file has text, is empty, or is deleted.
+	// The visible effect of starting from the reviewed file: updated text, an
+	// empty file, whole-file replacement, restoration with text, restoration
+	// empty, or deletion.
 	StartingResult *string `json:"starting_result"`
 }
 
@@ -22617,8 +22625,8 @@ func ValidateGetChangeResultDesignOverlapFileTransport(value *GetChangeResultDes
 		}
 	}
 	if value.StartingResult != nil {
-		if !(*value.StartingResult == "file" || *value.StartingResult == "empty_file" || *value.StartingResult == "deleted") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *value.StartingResult, []any{"file", "empty_file", "deleted"}))
+		if !(*value.StartingResult == "file" || *value.StartingResult == "empty_file" || *value.StartingResult == "replaced_file" || *value.StartingResult == "restored_file" || *value.StartingResult == "restored_empty_file" || *value.StartingResult == "deleted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *value.StartingResult, []any{"file", "empty_file", "replaced_file", "restored_file", "restored_empty_file", "deleted"}))
 		}
 	}
 	return err
@@ -32112,7 +32120,9 @@ func ValidateProposeChangeResultDesignChangeTargetStepTransport(value *ProposeCh
 type ProposeChangeResultDesignOverlapFileTransport struct {
 	// Exact repository-relative path of the file.
 	Path *string `json:"path"`
-	// Whether the reviewed starting file has text, is empty, or is deleted.
+	// The visible effect of starting from the reviewed file: updated text, an
+	// empty file, whole-file replacement, restoration with text, restoration
+	// empty, or deletion.
 	StartingResult *string `json:"starting_result"`
 }
 
@@ -32133,8 +32143,8 @@ func ValidateProposeChangeResultDesignOverlapFileTransport(value *ProposeChangeR
 		}
 	}
 	if value.StartingResult != nil {
-		if !(*value.StartingResult == "file" || *value.StartingResult == "empty_file" || *value.StartingResult == "deleted") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *value.StartingResult, []any{"file", "empty_file", "deleted"}))
+		if !(*value.StartingResult == "file" || *value.StartingResult == "empty_file" || *value.StartingResult == "replaced_file" || *value.StartingResult == "restored_file" || *value.StartingResult == "restored_empty_file" || *value.StartingResult == "deleted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *value.StartingResult, []any{"file", "empty_file", "replaced_file", "restored_file", "restored_empty_file", "deleted"}))
 		}
 	}
 	return err
@@ -44257,7 +44267,9 @@ func ValidateReviseChangeResultDesignChangeTargetStepTransport(value *ReviseChan
 type ReviseChangeResultDesignOverlapFileTransport struct {
 	// Exact repository-relative path of the file.
 	Path *string `json:"path"`
-	// Whether the reviewed starting file has text, is empty, or is deleted.
+	// The visible effect of starting from the reviewed file: updated text, an
+	// empty file, whole-file replacement, restoration with text, restoration
+	// empty, or deletion.
 	StartingResult *string `json:"starting_result"`
 }
 
@@ -44278,8 +44290,8 @@ func ValidateReviseChangeResultDesignOverlapFileTransport(value *ReviseChangeRes
 		}
 	}
 	if value.StartingResult != nil {
-		if !(*value.StartingResult == "file" || *value.StartingResult == "empty_file" || *value.StartingResult == "deleted") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *value.StartingResult, []any{"file", "empty_file", "deleted"}))
+		if !(*value.StartingResult == "file" || *value.StartingResult == "empty_file" || *value.StartingResult == "replaced_file" || *value.StartingResult == "restored_file" || *value.StartingResult == "restored_empty_file" || *value.StartingResult == "deleted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *value.StartingResult, []any{"file", "empty_file", "replaced_file", "restored_file", "restored_empty_file", "deleted"}))
 		}
 	}
 	return err

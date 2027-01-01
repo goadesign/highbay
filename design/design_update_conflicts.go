@@ -11,8 +11,8 @@ import (
 var DesignOverlapFile = Type("DesignOverlapFile", func() {
 	Description("One path whose overlapping changes the person needs to review before the update can proceed.")
 	Attribute("path", String, "Exact repository-relative path of the file.", func() { MinLength(1) })
-	Attribute("starting_result", String, "Whether the reviewed starting file has text, is empty, or is deleted.", func() {
-		Enum("file", "empty_file", "deleted")
+	Attribute("starting_result", String, "The visible effect of starting from the reviewed file: updated text, an empty file, whole-file replacement, restoration with text, restoration empty, or deletion.", func() {
+		Enum("file", "empty_file", "replaced_file", "restored_file", "restored_empty_file", "deleted")
 	})
 	Required("path", "starting_result")
 })

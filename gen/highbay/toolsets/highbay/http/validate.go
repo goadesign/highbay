@@ -6323,8 +6323,8 @@ func ValidateDesignOverlapFileTransport(body *DesignOverlapFileTransport) (err e
 		}
 	}
 	if body.StartingResult != nil {
-		if !(*body.StartingResult == "file" || *body.StartingResult == "empty_file" || *body.StartingResult == "deleted") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *body.StartingResult, []any{"file", "empty_file", "deleted"}))
+		if !(*body.StartingResult == "file" || *body.StartingResult == "empty_file" || *body.StartingResult == "replaced_file" || *body.StartingResult == "restored_file" || *body.StartingResult == "restored_empty_file" || *body.StartingResult == "deleted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *body.StartingResult, []any{"file", "empty_file", "replaced_file", "restored_file", "restored_empty_file", "deleted"}))
 		}
 	}
 	return

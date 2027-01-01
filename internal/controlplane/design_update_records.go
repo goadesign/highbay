@@ -2,11 +2,44 @@
 package controlplane
 
 import (
+	"encoding/json"
 	"errors"
+	"io/fs"
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
+
+// UnmarshalJSON keeps old one-file waits readable without treating their
+// incomplete choice as an approval of the complete set.
+func (u *savedDesignUpdate) UnmarshalJSON(data []byte) error {
+	type savedUpdate savedDesignUpdate
+	if err := json.Unmarshal(data, (*savedUpdate)(u)); err != nil {
+		return err
+	}
+	review := u.waitingOverlap()
+	if review == nil || review.RequestRevision != "" || !cardFileDigestPattern.MatchString(u.LegacyResolveAgainst) {
+		return nil
+	}
+	var legacy struct {
+		Item struct {
+			Status struct {
+				Attention struct {
+					Path *string
+				}
+			}
+		}
+	}
+	if err := json.Unmarshal(data, &legacy); err != nil {
+		return err
+	}
+	u.Item.Status = unavailableDesignOverlap(
+		u.LegacyResolveAgainst, legacy.Item.Status.Attention.Path,
+		"This update was paused on an older one-file review. Stop it to keep the current proposal, then request the update again to review all affected files.",
+	)
+	u.LegacyResolveAgainst = ""
+	return nil
+}
 
 // validateSavedDesignUpdates checks the historical identity and typed inputs
 // before callers use them to open a document or update.
@@ -23,6 +56,14 @@ func validateSavedDesignUpdates(file cardFile) error {
 		if update.Item.UpdateID == "" || update.RetryKey == "" || update.Item.Base == nil ||
 			update.Item.Base.From.Validate() != nil || update.Item.Input.Validate() != nil || update.Item.Status.Validate() != nil {
 			return errors.New("a saved Design update has an invalid identity, input or state")
+		}
+		if overlap := update.ApprovedOverlap; overlap != nil && !validOverlapReview(overlap) {
+			return errors.New("a saved Design update has an invalid overlap approval")
+		}
+		if waiting, ok := update.Item.Status.AsNeedsAttention(); ok {
+			if overlap, ok := waiting.Attention.AsConflict(); ok && !validOverlapReview(overlap) {
+				return errors.New("a saved Design update has an invalid overlap review")
+			}
 		}
 		if retries[update.RetryKey] {
 			return errors.New("saved Design updates reuse a retry key")
@@ -87,4 +128,25 @@ func validateSavedDesignUpdates(file cardFile) error {
 		}
 	}
 	return nil
+}
+
+// validOverlapReview checks the exact revision and sorted, unique paths in
+// the stored review before any caller can use it to select a Git file.
+func validOverlapReview(review *genhighbay.DesignOverlapReview) bool {
+	if !cardFileDigestPattern.MatchString(review.RequestRevision) || len(review.Files) == 0 {
+		return false
+	}
+	last := ""
+	for _, file := range review.Files {
+		if file == nil || file.Path <= last || file.Path == "." || !fs.ValidPath(file.Path) {
+			return false
+		}
+		switch file.StartingResult {
+		case "file", "empty_file", "replaced_file", "restored_file", "restored_empty_file", "deleted":
+		default:
+			return false
+		}
+		last = file.Path
+	}
+	return true
 }

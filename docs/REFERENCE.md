@@ -3954,6 +3954,32 @@ evidence remains valid when the new proposal preserves the agreed request,
 earlier commitments, authored design, test scenarios, and evaluated behavior.
 Any Skeptic review or waiver applies to the new proposal's review ID.
 
+#### Review overlapping files in a Design update
+
+When a proposal refresh, saved document edit, or undo overlaps the current
+proposal, History lists all affected files for the exact proposal revision.
+The project owner opens one listed path with
+`GET /changes/{change_id}/design-updates/{update_id}/conflict-file` and supplies
+the review's `request_revision` and `path`. Highbay returns the current
+proposal, the common base, the incoming version, the proposed starting file,
+and the change from the current proposal to that starting file. A deleted
+file is absent. An empty file has present text of zero bytes.
+The review also identifies paths where both sides added a file and the
+starting result replaces the current file in full.
+
+When a version does not fit inline, the owner reads it through
+`GET /changes/{change_id}/design-updates/{update_id}/conflict-text`. Supply the
+same revision and path and select `base`, `current`, `incoming`, or
+`starting_result`. Follow `next_cursor` with the same selection until there
+are no more pages. If a patch does not fit, the versions are still available.
+
+The owner sends `proceed` or `stop` with the same `request_revision` to
+`POST /changes/{change_id}/design-updates/{update_id}/resolve`. Proceed uses
+the reviewed files to start the Architect's work. Stop ends the update and
+keeps the current proposal. A replaced review or repeated decision returns
+`conflict`. If History shows an older incomplete review, stop it and request
+the change again. The saved edit or refresh instructions remain in History.
+
 #### `list_proposal_import_files`
 
 The project owner sends `GET /changes/{change_id}/studio/proposal-imports/files`
@@ -4098,6 +4124,14 @@ blocks the edit, `report_design_update_attention` keeps that update at the
 head of the queue until the person responds or cancels it, storing the
 decision's `question_id` and plain-English `prompt` (or the constraint's
 `reason`) on the saved update row.
+
+For an approved overlap review, the assignment also lists the affected
+`resolved_conflicts` paths. The assigned Architect uses
+`read_assigned_overlap_input` with the same change, update, revision and one
+listed path to read the original proposal's file, including its `go.mod` if
+that file overlapped. Each page continues the same active assignment and file.
+The tool returns exact text or absence, and refuses the read once the
+assignment ends or changes.
 
 If the person picked an exploratory option and the evaluated design still
 offers that same exploratory choice, `revise_change` identifies the choices

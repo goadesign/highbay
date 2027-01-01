@@ -503,6 +503,10 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"save_diagram_layout":            {CallerUser},
 		"save_current_design_layout":     {CallerUser},
 
+		"get_design_update_conflict_file": {CallerUser},
+		"get_design_update_conflict_text": {CallerUser},
+		"read_assigned_overlap_input":     {CallerGuide},
+
 		"get_revision_repository_document":   {CallerUser},
 		"list_proposal_import_files":         {CallerUser},
 		"get_proposal_import_file":           {CallerUser},

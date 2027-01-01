@@ -351,6 +351,7 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 		"get_studio_source_index", "get_repository_document", "get_revision_repository_document",
 		"list_proposal_import_files", "get_proposal_import_file",
 		"list_proposal_command_files", "get_proposal_command_file", "get_proposal_dependency_file",
+		"get_design_update_conflict_file", "get_design_update_conflict_text",
 	}
 
 	// Catalogs and direct MCP policy use the same table, including management denial.
@@ -887,7 +888,9 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"request_proposal_refresh", "POST", "/changes/change/proposal-refreshes", fmt.Sprintf(`{"request_revision":%q,"source":{"project_commit":%q,"earlier_revisions":[]},"instructions":"","idempotency_key":"refresh"}`, revision, strings.Repeat("a", 40))},
 		{"open_design_document", "POST", "/changes/change/design-document/open", fmt.Sprintf(`{"request_revision":%q,"path":"docs/design/shop.md"}`, revision)},
 		{"cancel_design_update", "POST", "/changes/change/design-updates/update-1/cancel", ""},
-		{"resolve_design_update", "POST", "/changes/change/design-updates/update-1/resolve", `{"resolution":"use_user_edit"}`},
+		{"get_design_update_conflict_file", http.MethodGet, "/changes/change/design-updates/update-1/conflict-file?request_revision=" + revision + "&path=go.mod", ""},
+		{"get_design_update_conflict_text", http.MethodGet, "/changes/change/design-updates/update-1/conflict-text?request_revision=" + revision + "&path=go.mod&version=current", ""},
+		{"resolve_design_update", "POST", "/changes/change/design-updates/update-1/resolve", fmt.Sprintf(`{"resolution":"proceed","request_revision":%q}`, revision)},
 		{"undo_design_update", "POST", "/changes/change/design-updates/update-1/undo", `{"idempotency_key":"undo"}`},
 		{"restore_design_revision", "POST", "/changes/change/design-updates/restore", fmt.Sprintf(`{"base_revision":%q,"target_revision":"prior","idempotency_key":"restore"}`, revision)},
 		{"take_design_update", "POST", "/changes/change/design-updates/take", ""},

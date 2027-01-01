@@ -24374,16 +24374,19 @@ definitions:
                 minLength: 1
             starting_result:
                 type: string
-                description: Whether the reviewed starting file has text, is empty, or is deleted.
-                example: deleted
+                description: 'The visible effect of starting from the reviewed file: updated text, an empty file, whole-file replacement, restoration with text, restoration empty, or deletion.'
+                example: replaced_file
                 enum:
                     - file
                     - empty_file
+                    - replaced_file
+                    - restored_file
+                    - restored_empty_file
                     - deleted
         description: One path whose overlapping changes the person needs to review before the update can proceed.
         example:
             path: r3
-            starting_result: deleted
+            starting_result: replaced_file
         required:
             - path
             - starting_result
@@ -24825,9 +24828,9 @@ definitions:
                                         description: All overlapping files, in repository path order.
                                         example:
                                             - path: r3
-                                              starting_result: deleted
+                                              starting_result: replaced_file
                                             - path: r3
-                                              starting_result: deleted
+                                              starting_result: replaced_file
                                         minItems: 1
                                     kind:
                                         type: string

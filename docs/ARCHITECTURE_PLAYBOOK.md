@@ -1144,12 +1144,23 @@ arrangement remains in `diagram/layout.json`.
 flowchart LR
   Edit["Accepted document edit or Decision answer"] --> Card["Change Card and ordered updates"]
   Refresh["Owner selects a commit for a new proposal"] --> Card
+  Card --> Review["Owner reviews every overlapping file"]
+  Repo --> Review
+  Review --> Card
   Card --> Draft["Architect evaluates the next update"]
   Draft --> Repo["Private Git revision"]
   Card --> Snapshot["Agreed design and saved layout"]
   Repo --> Snapshot
   Snapshot --> Render["Model SVG renderer"]
 ```
+
+The control plane derives overlapping paths and their proposed starting
+versions from the pinned Change Card and Git objects before the owner can
+proceed. The card holds the exact proposal revision, path descriptors and the
+owner's decision. File reads return bounded text from the original inputs.
+Before preparing the Architect's assignment, the control plane checks the
+complete overlap set against the accepted review. An active assignment can
+read the exact original proposal version of each affected path.
 
 The owner confirms a proposal, then chooses which ready agreements to add to a
 build. Each design refresh records the earlier exact revisions that its draft

@@ -10,9 +10,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	"github.com/goadesign/highbay/internal/designversion"
 	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/renameat"
 	"go.opentelemetry.io/otel/codes"
@@ -115,16 +115,45 @@ func (c *ControlPlane) takeDesignUpdate(
 		}
 	}
 	if update.Item.Status.Kind() == genhighbay.DesignUpdateStateKindApplying {
+		if update.legacyOverlapApplying() {
+			return waitingDesignUpdate(update.Item.UpdateID), nil
+		}
 		if update.AppliedFrom != revision {
 			return nil, genhighbay.MakeConflict(errors.New("the proposal changed after this Design update was taken; reopen the update"))
 		}
-		return assignedDesignUpdate(update.Item.UpdateID, revision, applyWith, directory, projectRefresh), nil
+		return assignedDesignUpdate(update, revision, applyWith, directory, projectRefresh), nil
 	}
 	var files map[string]string
+	var refresh *proposalRefreshSource
 	if attention == nil {
-		files, attention, err = c.prepareDesignUpdate(ctx, record, *update)
+		var overlaps designOverlaps
+		files, refresh, attention, err = c.prepareDesignUpdateSource(ctx, record, *update, &overlaps)
 		if err != nil {
 			return nil, err
+		}
+		if attention == nil {
+			review, unreadable := overlaps.review(revision)
+			approved := update.ApprovedOverlap
+			if approved != nil && approved.RequestRevision != revision {
+				approved = nil
+			}
+			switch {
+			case unreadable != nil:
+				attention = unreadable
+			case approved != nil && !reflect.DeepEqual(review, approved):
+				// Never reuse the same update and revision for a different
+				// review. An older browser tab could still present that identity.
+				obstacle := genhighbay.NewDesignUpdateObstacleConflictUnavailable(
+					&genhighbay.DesignOverlapUnavailable{
+						RequestRevision: revision,
+						Reason:          "The overlap no longer matches the review. Stop this update and request it again against the current proposal.",
+					},
+				)
+				attention = &obstacle
+			case review != nil && approved == nil:
+				obstacle := genhighbay.NewDesignUpdateObstacleConflict(review)
+				attention = &obstacle
+			}
 		}
 	}
 	var prepared string
@@ -133,17 +162,8 @@ func (c *ControlPlane) takeDesignUpdate(
 		if restore, ok := update.Item.Input.AsRestore(); ok {
 			commit = record.designAtRevision(restore.TargetRevision)
 		}
-		var refresh *proposalRefreshSource
-		if projectRefresh != nil {
-			refresh, attention, err = c.prepareProposalRefresh(
-				ctx, record.latest(), files, string(projectRefresh.Source.ProjectCommit), update.ResolveAgainst == revision,
-			)
-			if err != nil {
-				return nil, err
-			}
-			if attention == nil {
-				refresh.earlier = predecessors.edits
-			}
+		if refresh != nil {
+			refresh.earlier = predecessors.edits
 		}
 		if attention == nil {
 			prepared, err = c.cards.stageDesignUpdateInputs(
@@ -195,9 +215,7 @@ func (c *ControlPlane) takeDesignUpdate(
 		}
 	}
 	if attention != nil {
-		if _, ok := attention.AsConflict(); ok {
-			first.ResolveAgainst = revision
-		}
+		first.ApprovedOverlap, first.LegacyResolveAgainst = nil, ""
 		first.Item.Status = genhighbay.NewDesignUpdateStateNeedsAttention(&genhighbay.DesignUpdateAttention{
 			Attention: *attention,
 		})
@@ -216,12 +234,35 @@ func (c *ControlPlane) takeDesignUpdate(
 		return nil, err
 	}
 	first.AppliedFrom = revision
+	first.LegacyResolveAgainst = ""
+	if first.ApprovedOverlap != nil && first.ApprovedOverlap.RequestRevision != revision {
+		first.ApprovedOverlap = nil
+	}
 	first.Item.Status = genhighbay.NewDesignUpdateStateApplying(&genhighbay.DesignUpdateApplying{})
 	if err := c.cards.save(current); err != nil {
 		return nil, err
 	}
 	notifyAssignmentsChanged(c.cards.assignmentsChanged)
-	return assignedDesignUpdate(first.Item.UpdateID, revision, applyWith, directory, projectRefresh), nil
+	return assignedDesignUpdate(first, revision, applyWith, directory, projectRefresh), nil
+}
+
+// prepareDesignUpdateSource derives the candidate and overlap evidence from
+// one pinned update. The caller decides whether to review or stage the files.
+func (c *ControlPlane) prepareDesignUpdateSource(
+	ctx context.Context, record storedChangeCard, update savedDesignUpdate, overlaps *designOverlaps,
+) (map[string]string, *proposalRefreshSource, *genhighbay.DesignUpdateObstacle, error) {
+	files, attention, err := c.prepareDesignUpdate(ctx, record, update, overlaps)
+	if err != nil || attention != nil {
+		return files, nil, attention, err
+	}
+	projectRefresh, ok := update.Item.Input.AsProjectRefresh()
+	if !ok {
+		return files, nil, nil, nil
+	}
+	refresh, attention, err := c.prepareProposalRefresh(
+		ctx, record.latest(), files, string(projectRefresh.Source.ProjectCommit), overlaps,
+	)
+	return files, refresh, attention, err
 }
 
 // ReportDesignUpdateAttention records why the assigned update cannot advance.
@@ -233,6 +274,9 @@ func (c *ControlPlane) ReportDesignUpdateAttention(
 	}
 	update, err := c.transitionDesignUpdate(ctx, p.ChangeID, p.UpdateID, func(update *savedDesignUpdate, record storedChangeCard) (bool, error) {
 		revision := record.latest()
+		if update.legacyOverlapApplying() {
+			return false, genhighbay.MakeConflict(errors.New("this assignment is held for a complete overlap review"))
+		}
 		if revision.card.RequestRevision != p.RequestRevision || update.AppliedFrom != p.RequestRevision ||
 			update.Item.Status.Kind() != genhighbay.DesignUpdateStateKindApplying {
 			return false, genhighbay.MakeConflict(errors.New("this Design update is not assigned against that revision"))
@@ -269,7 +313,7 @@ func (c *ControlPlane) ReportDesignUpdateAttention(
 // semantics. Overlapping edits and restores against an older proposal need
 // the person. Outside edits to generated blocks leave those blocks intact.
 func (c *ControlPlane) prepareDesignUpdate(
-	ctx context.Context, record storedChangeCard, update savedDesignUpdate,
+	ctx context.Context, record storedChangeCard, update savedDesignUpdate, overlaps *designOverlaps,
 ) (map[string]string, *genhighbay.DesignUpdateObstacle, error) {
 	latest := record.latest()
 	_, refresh := update.Item.Input.AsProjectRefresh()
@@ -310,7 +354,7 @@ func (c *ControlPlane) prepareDesignUpdate(
 		files, _, err := c.cards.readDesignCommit(ctx, record.designAtRevision(restore.TargetRevision))
 		return files, nil, err
 	}
-	files, _, err := c.cards.readDesignCommit(ctx, latest.designCommit)
+	files, err := c.cards.readOverlapSnapshot(ctx, latest.designCommit, overlaps)
 	if refresh && errors.Is(err, gitread.ErrMissingObject) {
 		recordProposalComparisonError(ctx, err, "read the saved proposal for an accepted update")
 		return nil, proposalRefreshAttention(
@@ -321,100 +365,46 @@ func (c *ControlPlane) prepareDesignUpdate(
 		return nil, nil, err
 	}
 	if edit, ok := update.Item.Input.AsDocumentEdit(); ok {
-		_, conflict, err := c.prepareDesignDocument(ctx, record, update, edit, files, latest.card.RequestRevision)
-		if err != nil {
-			return nil, nil, err
-		}
-		if conflict != nil {
-			attention := genhighbay.NewDesignUpdateObstacleConflict(conflict)
-			return nil, &attention, nil
-		}
-		return files, nil, nil
+		_, err := c.prepareDesignDocument(ctx, record, update, edit, files, overlaps)
+		return files, nil, err
 	}
-	useEdit := update.ResolveAgainst == latest.card.RequestRevision
 	if undo, ok := update.Item.Input.AsUndo(); ok {
 		item := record.designUpdate(undo.TargetUpdateID)
 		applied, _ := item.Item.Status.AsApplied()
-		before, _, err := c.cards.readDesignCommit(ctx, record.designAtRevision(item.AppliedFrom))
+		before, err := c.cards.readOverlapSnapshot(ctx, record.designAtRevision(item.AppliedFrom), overlaps)
 		if err != nil {
 			return nil, nil, err
 		}
-		after, _, err := c.cards.readDesignCommit(ctx, record.designAtRevision(applied.RequestRevision))
+		after, err := c.cards.readOverlapSnapshot(ctx, record.designAtRevision(applied.RequestRevision), overlaps)
 		if err != nil {
 			return nil, nil, err
 		}
 		for _, path := range designPaths(nil, before, after) {
-			previous, hadPrevious := before[path]
-			base, hadBase := after[path]
-			if hadPrevious == hadBase && previous == base {
-				continue
-			}
-			current, exists := files[path]
-			conflict, err := applyDesignTextChange(ctx, files, path, base, previous, hadPrevious, current, exists, useEdit)
-			if err != nil {
+			if err := overlaps.apply(ctx, files, path, designFileAt(after, path), designFileAt(before, path)); err != nil {
 				return nil, nil, err
-			}
-			if conflict != nil {
-				attention := genhighbay.NewDesignUpdateObstacleConflict(conflict)
-				return nil, &attention, nil
 			}
 		}
 	}
 	return files, nil, nil
 }
 
-// prepareDesignDocument applies the edit to the proposal's authored files.
-// An outside save that touches generated sections needs the Architect to
-// interpret the accepted input, so it has no prepared wording to compare.
+// prepareDesignDocument reconciles the person's accepted text with the saved
+// proposal. An outside change to generated blocks still needs interpretation.
 func (c *ControlPlane) prepareDesignDocument(
 	ctx context.Context, record storedChangeCard, update savedDesignUpdate,
-	edit *genhighbay.DesignUpdateEditBranchDocumentEdit, files map[string]string, revision string,
-) (bool, *genhighbay.DesignUpdateObstacleBranchConflict, error) {
+	edit *genhighbay.DesignUpdateEditBranchDocumentEdit, files map[string]string,
+	overlaps *designOverlaps,
+) (bool, error) {
 	base, err := c.designUpdateMarkdown(ctx, record, update.Item.Base, edit.Path)
 	if err != nil {
-		return false, nil, err
+		return false, err
 	}
 	if update.Item.Source == "outside_file" && !generatedBlocksMatch(base, edit.Markdown) {
-		return false, nil, nil
+		return false, nil
 	}
-	current, exists := files[edit.Path]
-	useEdit := update.ResolveAgainst == revision
-	conflict, err := applyDesignTextChange(ctx, files, edit.Path, base, edit.Markdown, true, current, exists, useEdit)
-	return conflict == nil && err == nil, conflict, err
-}
-
-// applyDesignTextChange applies one text edit and leaves overlaps for the owner.
-func applyDesignTextChange(
-	ctx context.Context, files map[string]string, path, base, edit string, keepEdit bool,
-	current string, exists, useEdit bool,
-) (*genhighbay.DesignUpdateObstacleBranchConflict, error) {
-	if current == base || current == edit || useEdit && (!exists || !keepEdit) {
-		if keepEdit {
-			files[path] = edit
-		} else {
-			delete(files, path)
-		}
-		return nil, nil
-	}
-	if exists && keepEdit {
-		if useEdit {
-			merged, err := designversion.MergeFileKeepingDraft(ctx, edit, base, current)
-			if err != nil {
-				return nil, err
-			}
-			files[path] = merged
-			return nil, nil
-		}
-		merged, conflict, err := designversion.MergeFile(ctx, edit, base, current)
-		if err != nil {
-			return nil, err
-		}
-		if !conflict {
-			files[path] = merged
-			return nil, nil
-		}
-	}
-	return &genhighbay.DesignUpdateObstacleBranchConflict{Path: path, BaseText: base, UserText: edit, ArchitectText: current}, nil
+	err = overlaps.apply(ctx, files, edit.Path,
+		designFile{text: base, present: true}, designFile{text: edit.Markdown, present: true})
+	return err == nil, err
 }
 
 // designUpdateInputPath identifies one update prepared against one proposal.
@@ -666,6 +656,12 @@ func (s *cardStore) recoverDesignUpdateInputs() (retErr error) {
 				}
 			}
 		}
+		for _, update := range record.designUpdates {
+			if update.keepLegacyOverlapInputs() {
+				path := s.designUpdateInputPath(record.card.ChangeID, update.Item.UpdateID, update.AppliedFrom)
+				active[filepath.Base(path)] = true
+			}
+		}
 		update := record.firstUnfinishedDesignUpdate()
 		if update != nil && update.Item.Status.Kind() == genhighbay.DesignUpdateStateKindApplying {
 			path := s.designUpdateInputPath(record.card.ChangeID, update.Item.UpdateID, update.AppliedFrom)
@@ -738,11 +734,18 @@ func designUpdateApplyWith(record storedChangeCard, update savedDesignUpdate, dr
 
 // assignedDesignUpdate tells the Architect where to read the prepared source and request.
 func assignedDesignUpdate(
-	updateID, revision, applyWith, directory string, refresh *genhighbay.DesignUpdateEditBranchProjectRefresh,
+	update *savedDesignUpdate, revision, applyWith, directory string,
+	refresh *genhighbay.DesignUpdateEditBranchProjectRefresh,
 ) *genhighbay.DesignUpdateAssignment {
 	work := &genhighbay.DesignUpdateWorkBranchApplying{
-		UpdateID: updateID, RequestRevision: revision, ApplyWith: applyWith,
+		UpdateID: update.Item.UpdateID, RequestRevision: revision, ApplyWith: applyWith,
 		InputDirectory: filepath.Join(directory, "source"), AcceptedInputPath: filepath.Join(directory, "update.json"),
+		ResolvedConflicts: []string{},
+	}
+	if review := update.ApprovedOverlap; review != nil {
+		for _, file := range review.Files {
+			work.ResolvedConflicts = append(work.ResolvedConflicts, file.Path)
+		}
 	}
 	if refresh != nil {
 		work.TargetCommit = &refresh.Source.ProjectCommit
