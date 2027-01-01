@@ -17407,7 +17407,7 @@ test("a flow title starts the reader at that flow's heading and All flows return
   try {
     const { ProposalFlows } = bundleChannelModule("src/features/proposal/proposal-preview.tsx", new Map(), runtime);
     const { flowTitleQualifiers } = bundleChannelModule("src/domain/flow-titles.ts", new Map(), runtime);
-    const step = (key, summary) => ({ key, kind: "happens", summary, is_outcome: false, requires_confirmation: false,
+    const step = (key, summary) => ({ key, kind: "happens", summary, is_outcome: false, uses_tools: [], requires_confirmation: false,
       after: [], assumptions: [], calls: [], dispatches: [], processes: [], publishes: [] });
     // Fifteen flows, the last of them fifteen steps long, reach well past one
     // screen. The last two read alike: flow 14's own title is "Review · Returns",
@@ -22284,8 +22284,8 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
       branches: [],
       examples: [],
       steps: [
-        { key: "s-start", kind: "trigger", summary: "Shopper submits checkout", actor_key: "shopper", area_key: "area-orders", after: [], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [], is_outcome: false, requires_confirmation: false },
-        { key: "s-auth", kind: "happens", summary: "Authorize payment", area_key: "area-orders", after: ["s-start"], assumptions: [], calls: [{ service_key: "billing", operation: "authorize" }], publishes: [{ stream_key: "order_events", topic: "order.created" }], dispatches: [], processes: [], is_outcome: false, requires_confirmation: false },
+        { key: "s-start", kind: "trigger", summary: "Shopper submits checkout", actor_key: "shopper", area_key: "area-orders", after: [], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [], is_outcome: false, uses_tools: [], requires_confirmation: false },
+        { key: "s-auth", kind: "happens", summary: "Authorize payment", area_key: "area-orders", after: ["s-start"], assumptions: [], calls: [{ service_key: "billing", operation: "authorize" }], publishes: [{ stream_key: "order_events", topic: "order.created" }], dispatches: [], processes: [], is_outcome: false, uses_tools: [], requires_confirmation: false },
       ],
     }, {
       key: "resolve_short_payment",
@@ -22297,8 +22297,8 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
       branches: [],
       examples: [],
       steps: [
-        { key: "r-start", kind: "trigger", summary: "Billing flags short payment", actor_key: "billing", after: [], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [], is_outcome: false, requires_confirmation: false },
-        { key: "r-confirm", kind: "happens", summary: "Shopper confirms replacement card", actor_key: "shopper", after: ["r-start"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [], is_outcome: true, requires_confirmation: false },
+        { key: "r-start", kind: "trigger", summary: "Billing flags short payment", actor_key: "billing", after: [], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [], is_outcome: false, uses_tools: [], requires_confirmation: false },
+        { key: "r-confirm", kind: "happens", summary: "Shopper confirms replacement card", actor_key: "shopper", after: ["r-start"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [], is_outcome: true, uses_tools: [], requires_confirmation: false },
       ],
     }],
     trace_ticks: [{
@@ -22855,8 +22855,8 @@ test("Incidents diagram arrows isolate sibling calls, Pulse events/jobs, and der
       complete: true,
       decisions: [], branches: [], examples: [],
       steps: [
-        { key: "agent_triages", kind: "reaction", summary: "Incident Commander inspects bounded error spans and proposes rollback", area_key: "autonomous_mitigation", after: [], assumptions: [], calls: [{ service_key: "intake", operation: "read_error_spans" }], publishes: [], dispatches: [], processes: [], is_outcome: false, requires_confirmation: false },
-        { key: "execute_rollback", kind: "reaction", summary: "Deploy controller rolls back suspect canary after responder confirmation", area_key: "autonomous_mitigation", after: ["agent_triages"], assumptions: [], calls: [], publishes: [{ stream_key: "incident_events", topic: "mitigation.completed" }], dispatches: [], processes: [], is_outcome: true, requires_confirmation: true },
+        { key: "agent_triages", kind: "reaction", summary: "Incident Commander inspects bounded error spans and proposes rollback", area_key: "autonomous_mitigation", after: [], assumptions: [], calls: [{ service_key: "intake", operation: "read_error_spans" }], publishes: [], dispatches: [], processes: [], is_outcome: false, uses_tools: [], requires_confirmation: false },
+        { key: "execute_rollback", kind: "reaction", summary: "Deploy controller rolls back suspect canary after responder confirmation", area_key: "autonomous_mitigation", after: ["agent_triages"], assumptions: [], calls: [], publishes: [{ stream_key: "incident_events", topic: "mitigation.completed" }], dispatches: [], processes: [], is_outcome: true, uses_tools: ["commander-mitigations.execute_canary_rollback"], requires_confirmation: true },
       ],
     }],
     trace_ticks: [
@@ -25770,8 +25770,8 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     complete: true,
     decisions: [],
     steps: [
-      { key: "s1", branch_label: "payment_declined", kind: "trigger", summary: "Retry payment", is_outcome: false, requires_confirmation: false, after: [], assumptions: [], calls: [], dispatches: [], processes: [], publishes: [] },
-      { key: "s2", branch_label: "payment_declined", kind: "happens", summary: "Notify buyer", is_outcome: true, requires_confirmation: false, after: ["s1"], assumptions: [], calls: [], dispatches: [], processes: [], publishes: [] },
+      { key: "s1", branch_label: "payment_declined", kind: "trigger", summary: "Retry payment", is_outcome: false, uses_tools: [], requires_confirmation: false, after: [], assumptions: [], calls: [], dispatches: [], processes: [], publishes: [] },
+      { key: "s2", branch_label: "payment_declined", kind: "happens", summary: "Notify buyer", is_outcome: true, uses_tools: [], requires_confirmation: false, after: ["s1"], assumptions: [], calls: [], dispatches: [], processes: [], publishes: [] },
     ],
     branches: [{ label: "payment_declined", step_keys: ["s1", "s2"] }],
     examples: [{ key: "ex1", title: "Card fails once", input: "Declined card", expect: "Buyer notified", branch_label: "payment_declined", verification_kind: "deterministic", step_values: {} }],
@@ -30897,9 +30897,9 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
       complete: true,
       diagram_view_key: "single-svc",
       steps: [
-        { key: "s1", actor_key: "library_member", kind: "trigger", summary: "Search catalog", is_outcome: false, requires_confirmation: false, after: [], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
-        { key: "s2", kind: "happens", summary: "See results", is_outcome: true, requires_confirmation: false, after: ["s1"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
-        { key: "b1", branch_label: "record_is_missing", kind: "happens", summary: "Show empty note", is_outcome: true, requires_confirmation: false, after: ["s1"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
+        { key: "s1", actor_key: "library_member", kind: "trigger", summary: "Search catalog", is_outcome: false, uses_tools: [], requires_confirmation: false, after: [], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
+        { key: "s2", kind: "happens", summary: "See results", is_outcome: true, uses_tools: [], requires_confirmation: false, after: ["s1"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
+        { key: "b1", branch_label: "record_is_missing", kind: "happens", summary: "Show empty note", is_outcome: true, uses_tools: [], requires_confirmation: false, after: ["s1"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
       ],
       branches: [{ label: "record_is_missing", diagram_view_key: "single-note", step_keys: ["b1"] }],
       examples: [{ key: "ex1", title: "Happy search", input: "Query", expect: "Results", verification_kind: "deterministic", step_values: {} }],
@@ -30912,8 +30912,8 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
       complete: true,
       diagram_view_key: "multi-svc",
       steps: [
-        { key: "m1", kind: "trigger", summary: "Ask status", is_outcome: false, requires_confirmation: false, after: [], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
-        { key: "m2", kind: "happens", summary: "Confirm pickup", is_outcome: true, requires_confirmation: false, after: ["m1"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
+        { key: "m1", kind: "trigger", summary: "Ask status", is_outcome: false, uses_tools: [], requires_confirmation: false, after: [], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
+        { key: "m2", kind: "happens", summary: "Confirm pickup", is_outcome: true, uses_tools: [], requires_confirmation: false, after: ["m1"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
       ],
       branches: [],
       examples: [],
@@ -31148,7 +31148,7 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
       story: "Member loans",
       steps: [
         ...flowsFixture[1].steps,
-        { key: "mb1", branch_label: "record_is_missing", kind: "happens", summary: "Show missing pickup note", is_outcome: true, requires_confirmation: false, after: ["m1"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
+        { key: "mb1", branch_label: "record_is_missing", kind: "happens", summary: "Show missing pickup note", is_outcome: true, uses_tools: [], requires_confirmation: false, after: ["m1"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
       ],
       branches: [{ label: "record_is_missing", step_keys: ["mb1"] }],
     },
@@ -31158,8 +31158,8 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
       story: "Catalog discovery",
       complete: true,
       steps: [
-        { key: "e1", kind: "trigger", summary: "Open editions", is_outcome: false, requires_confirmation: false, after: [], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
-        { key: "e2", kind: "happens", summary: "List editions", is_outcome: true, requires_confirmation: false, after: ["e1"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
+        { key: "e1", kind: "trigger", summary: "Open editions", is_outcome: false, uses_tools: [], requires_confirmation: false, after: [], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
+        { key: "e2", kind: "happens", summary: "List editions", is_outcome: true, uses_tools: [], requires_confirmation: false, after: ["e1"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
       ],
       branches: [],
       examples: [],

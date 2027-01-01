@@ -39658,6 +39658,11 @@ var getStoryRefreshResultFields = []tools.FieldMetadata{
 		Description: "Enclosing Story Flow key when the diagnostic belongs to a Flow step or flow-scoped binding.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("step_key")},
+		JSONType:    "string",
+		Description: "Key of the specific step within the diagnostic's Flow, when the issue belongs to that step.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
 		Description: "Referenced element, relationship, service, decision, or @symbol key.",
@@ -53086,6 +53091,11 @@ var refreshDesignUpdateResultFields = []tools.FieldMetadata{
 		Description: "Enclosing Story Flow key when the diagnostic belongs to a Flow step or flow-scoped binding.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("step_key")},
+		JSONType:    "string",
+		Description: "Key of the specific step within the diagnostic's Flow, when the issue belongs to that step.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
 		Description: "Referenced element, relationship, service, decision, or @symbol key.",
@@ -54087,6 +54097,11 @@ var refreshDrawingReviewResultFields = []tools.FieldMetadata{
 		Description: "Enclosing Story Flow key when the diagnostic belongs to a Flow step or flow-scoped binding.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("step_key")},
+		JSONType:    "string",
+		Description: "Key of the specific step within the diagnostic's Flow, when the issue belongs to that step.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("target_key")},
 		JSONType:    "string",
 		Description: "Referenced element, relationship, service, decision, or @symbol key.",
@@ -55081,6 +55096,11 @@ var refreshStoryResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("flow_key")},
 		JSONType:    "string",
 		Description: "Enclosing Story Flow key when the diagnostic belongs to a Flow step or flow-scoped binding.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("step_key")},
+		JSONType:    "string",
+		Description: "Key of the specific step within the diagnostic's Flow, when the issue belongs to that step.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("target_key")},
@@ -91384,6 +91404,13 @@ func validateRefreshStoryResultStudioDesignDiagnosticTransportJSONValue(path str
 			); err != nil {
 				return err
 			}
+		case "step_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Key of the specific step within the diagnostic's Flow, when the issue belongs to that step.",
+			); err != nil {
+				return err
+			}
 		case "target_key":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -91400,6 +91427,7 @@ func validateRefreshStoryResultStudioDesignDiagnosticTransportJSONValue(path str
 				"flow_key",
 				"line",
 				"message",
+				"step_key",
 				"target_key",
 			})
 		}
@@ -113369,6 +113397,7 @@ func decodeStudioDesignDiagnosticTransportToStudioDesignDiagnostic(v *toolhttp.S
 		File:       v.File,
 		Line:       v.Line,
 		FlowKey:    v.FlowKey,
+		StepKey:    v.StepKey,
 		TargetKey:  v.TargetKey,
 		CommandDir: v.CommandDir,
 		Message:    *v.Message,
@@ -113508,6 +113537,7 @@ func encodeStudioDesignDiagnosticToStudioDesignDiagnosticTransport(v *StudioDesi
 		File:       v.File,
 		Line:       v.Line,
 		FlowKey:    v.FlowKey,
+		StepKey:    v.StepKey,
 		TargetKey:  v.TargetKey,
 		CommandDir: v.CommandDir,
 		Message:    &v.Message,

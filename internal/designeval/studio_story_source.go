@@ -42,7 +42,7 @@ type (
 		ActorKey, AreaKey, Chapter, Description, Sees, When, ByAgent, BranchLabel *string
 		RequiresConfirmation, IsOutcome bool
 		After []string
-		Assumptions []string
+		Assumptions, UsesTools []string
 		Calls []studioCall
 		Publishes []studioEvent
 		Dispatches, Processes []studioJob
@@ -209,6 +209,7 @@ func (flow *studioFlow) addStep(step *storyexpr.StepExpr, branch string) error {
 		When: studioText(step.WhenKey), ByAgent: studioText(step.AgentKey), BranchLabel: studioText(branch),
 		RequiresConfirmation: step.RequiresConfirmation, IsOutcome: step.ResolvesOutcome(),
 		Assumptions: append([]string{}, step.Assumptions...),
+		UsesTools: append([]string{}, step.ToolIDs...),
 		After: append([]string{}, step.AfterKeys...), Calls: []studioCall{}, Publishes: []studioEvent{},
 		Dispatches: []studioJob{}, Processes: []studioJob{},
 	}

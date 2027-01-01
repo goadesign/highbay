@@ -1,5 +1,5 @@
-// This file verifies that evaluating multi-Story designs preserves each Area's
-// and Flow's enclosing Story name on StudioArea and StudioFlow records.
+// This file verifies Story's Studio rows and how Highbay resolves claims
+// about the tools and service operations that belong to each step.
 package designeval
 
 import (
@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/testmodule"
 )
 
@@ -195,4 +196,134 @@ var _ = Story("   ", func() {
 		require.Error(t, err)
 		assert.ErrorContains(t, err, "Story name must not be empty")
 	})
+}
+
+// TestStoryStepTools checks the named agent's exact tool catalog and each
+// way a step can report an approval inconsistent with that catalog.
+func TestStoryStepTools(t *testing.T) {
+	const (
+		lookup   = "ops.lookup"
+		rollback = "ops.rollback"
+		undo     = "ops.undo"
+	)
+	service := &genhighbay.StudioServiceContract{
+		ServiceKey: "intake",
+		Agents: []*genhighbay.AgentPolicy{
+			{AgentID: "agent:intake.triage"}, {AgentID: "agent:intake.reporter"},
+		},
+		AgentTools: []*genhighbay.ToolContract{
+			{ID: "intake.triage/" + undo, RequiresConfirmation: true},
+			{ID: "intake.triage/" + lookup},
+			{ID: "intake.triage/" + rollback, RequiresConfirmation: true},
+			{ID: "intake.reporter/" + lookup},
+		},
+	}
+	otherService := &genhighbay.StudioServiceContract{
+		ServiceKey: "admin",
+		Agents:     []*genhighbay.AgentPolicy{{AgentID: "agent:admin.operator"}},
+		AgentTools: []*genhighbay.ToolContract{{ID: "admin.operator/" + undo, RequiresConfirmation: true}},
+	}
+	tests := []struct {
+		name, agent string
+		tools       []string
+		approval    bool
+		want        string
+	}{
+		{name: "ordinary step", agent: "triage", tools: []string{lookup}},
+		{name: "one approval tool", agent: "intake.triage", tools: []string{rollback}, approval: true},
+		{name: "judgment step", agent: "triage"},
+		{name: "exact ID required", agent: "triage", tools: []string{"lookup"}, want: "Check the tool ID (without the agent prefix)"},
+		{name: "one other agent", agent: "reporter", tools: []string{rollback}, want: `Agent "intake.triage" can call it.`},
+		{name: "two other agents", agent: "reporter", tools: []string{undo}, want: `Agents "admin.operator", "intake.triage" can call it.`},
+		{name: "no tool and several choices", agent: "triage", approval: true, want: `UsesTool("ops.rollback"), UsesTool("ops.undo")`},
+		{name: "no tool and no choice", agent: "reporter", approval: true, want: `agent "reporter" has no tool with Confirmation(). Add Confirmation()`},
+		{name: "no tool and one choice", agent: "operator", approval: true, want: `Declare it with UsesTool("ops.undo").`},
+		{name: "too many tools", agent: "triage", tools: []string{lookup, rollback}, approval: true, want: "it names 2"},
+		{name: "wrong tool with choices", agent: "triage", tools: []string{lookup}, approval: true, want: `Use a tool of agent "triage" that asks for approval (UsesTool("ops.rollback"), UsesTool("ops.undo"))`},
+		{name: "wrong tool without choices", agent: "reporter", tools: []string{lookup}, approval: true, want: `Add Confirmation() to "ops.lookup".`},
+		{name: "hidden approval", agent: "triage", tools: []string{rollback}, want: "Add RequiresConfirmation() to this step."},
+		{name: "hidden approval alongside another tool", agent: "triage", tools: []string{lookup, rollback}, want: `Move "ops.rollback" to its own step with RequiresConfirmation().`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			out := &SystemEvaluation{ServiceContracts: []*genhighbay.StudioServiceContract{service, otherService}}
+			compiler := studioCompiler{out: out}
+			step := &genhighbay.StudioFlowStep{
+				Key: "mitigate", ByAgent: &tt.agent, UsesTools: tt.tools, RequiresConfirmation: tt.approval,
+			}
+			owner := service
+			if tt.agent == "operator" {
+				owner = otherService
+			}
+			compiler.checkStepAgent("response", step, owner)
+			if tt.want == "" {
+				assert.Empty(t, out.Diagnostics)
+				return
+			}
+			require.Len(t, out.Diagnostics, 1)
+			diagnostic := out.Diagnostics[0]
+			assert.Equal(t, "unresolved_key", diagnostic.Code)
+			assert.Equal(t, new("response"), diagnostic.FlowKey)
+			assert.Equal(t, new("mitigate"), diagnostic.StepKey)
+			assert.Contains(t, diagnostic.Message, `Step "mitigate" in flow "response"`)
+			assert.Contains(t, diagnostic.Message, tt.want)
+		})
+	}
+}
+
+// TestStoryActorCallBindings checks that a step and its animated path agree
+// about which Model relationship connects the actor to the service call.
+func TestStoryActorCallBindings(t *testing.T) {
+	tests := []struct {
+		name, kind, areaContainer string
+		actorEdge, areaEdge       bool
+		operation                 string
+		wantCode                  string
+		wantEdges                 []string
+	}{
+		{name: "trigger can use area edge", kind: "trigger", areaContainer: "gateway", areaEdge: true, operation: "assign", wantEdges: []string{"area-edge"}},
+		{name: "trigger can show both edges", kind: "trigger", areaContainer: "gateway", actorEdge: true, areaEdge: true, operation: "assign", wantEdges: []string{"actor-edge", "area-edge"}},
+		{name: "actor needs its own remote edge", kind: "reaction", areaContainer: "gateway", areaEdge: true, operation: "assign", wantCode: "missing_c4_edge"},
+		{name: "actor needs its own local edge", kind: "reaction", areaContainer: "intake-node", operation: "assign", wantCode: "missing_c4_edge"},
+		{name: "actor uses only its edge", kind: "reaction", areaContainer: "gateway", actorEdge: true, areaEdge: true, operation: "assign", wantEdges: []string{"actor-edge"}},
+		{name: "actor cannot call unknown operation", kind: "reaction", areaContainer: "gateway", operation: "unknown", wantCode: "unresolved_key"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			out := &SystemEvaluation{Bindings: CrossLayerBindings{
+				AreaContainers:    map[string]string{"response": tt.areaContainer},
+				ServiceContainers: map[string]string{"intake": "intake-node"},
+				Containers:        map[string]bool{"gateway": true, "intake-node": true},
+				EdgeKeys:          map[string][]string{},
+				Operations:        map[string]bool{contractOperationKey("call", "intake", "assign"): true},
+			}}
+			if tt.areaEdge {
+				out.Bindings.EdgeKeys[CallEdgeLookupKey(tt.areaContainer, "intake-node", "assign")] = []string{"area-edge"}
+			}
+			if tt.actorEdge {
+				out.Bindings.EdgeKeys[CallEdgeLookupKey("engineer", "intake-node", "assign")] = []string{"actor-edge"}
+			}
+			compiler := studioCompiler{out: out}
+			step := compiler.compileStep("triage", &genhighbay.StudioFlowStep{
+				Key: "route", Kind: tt.kind, AreaKey: new("response"), ActorKey: new("engineer"),
+				Calls: []*genhighbay.StudioFlowCall{{ServiceKey: "intake", Operation: tt.operation}},
+			}, nil)
+			cue := buildStepCue(step, out.Bindings, nil)
+			assert.Equal(t, tt.wantEdges, cue.C4EdgeKeys)
+			assert.Equal(t, tt.wantCode != "", cue.Unbound)
+			if tt.wantCode == "" {
+				assert.Empty(t, out.Diagnostics)
+				return
+			}
+			require.Len(t, out.Diagnostics, 1)
+			diagnostic := out.Diagnostics[0]
+			assert.Equal(t, tt.wantCode, diagnostic.Code)
+			assert.Equal(t, new("triage"), diagnostic.FlowKey)
+			assert.Equal(t, new("route"), diagnostic.StepKey)
+			assert.Contains(t, diagnostic.Message, `"intake.`+tt.operation+`"`)
+			if tt.wantCode == "missing_c4_edge" {
+				assert.Contains(t, diagnostic.Message, `Add a Model relationship from "engineer" to "intake" for "assign".`)
+			}
+		})
+	}
 }

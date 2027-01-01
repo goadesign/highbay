@@ -1951,6 +1951,7 @@ export interface StudioDesignDiagnostic {
   flow_key?: string;
   line?: number;
   message: string;
+  step_key?: string;
   target_key?: string;
 }
 
@@ -2030,6 +2031,7 @@ export interface StudioFlowStep {
   requires_confirmation: boolean;
   sees?: string;
   summary: string;
+  uses_tools: string[];
   when?: string;
 }
 
@@ -16794,6 +16796,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "message": {
         "type": "string"
       },
+      "step_key": {
+        "type": "string"
+      },
       "target_key": {
         "type": "string"
       }
@@ -17050,6 +17055,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "kind",
       "summary",
       "assumptions",
+      "uses_tools",
       "requires_confirmation",
       "is_outcome",
       "after",
@@ -17135,6 +17141,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "summary": {
         "type": "string"
+      },
+      "uses_tools": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
       },
       "when": {
         "type": "string"

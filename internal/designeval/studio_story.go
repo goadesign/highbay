@@ -142,22 +142,26 @@ func (c *studioCompiler) compileStep(
 		if areaKey != "" {
 			message = fmt.Sprintf("Step %q in flow %q needs a declared Model Container for Area %q.", step.Key, flow, areaKey)
 		}
-		c.flowDiagnostic("unresolved_key", flow, message)
+		c.stepDiagnostic("unresolved_key", flow, step.Key, message)
 	}
 	for _, call := range step.Calls {
 		item.Calls = append(item.Calls, TraceCallRef{ServiceKey: call.ServiceKey, OperationKey: call.Operation})
-		target := c.out.Bindings.resolveServiceContainer(call.ServiceKey)
-		binding := ""
-		if container != "" && target != "" && target != container {
-			binding = CallEdgeLookupKey(container, target, call.Operation)
-			if item.InitiatesFlow() && item.ActorKey != "" {
-				actorBinding := CallEdgeLookupKey(item.ActorKey, target, call.Operation)
-				if len(c.out.Bindings.EdgeKeys[actorBinding]) > 0 {
-					binding = actorBinding
-				}
-			}
+		if !c.checkStepBinding(flow, step.Key, "call", call.ServiceKey, call.Operation, "") {
+			continue
 		}
-		c.checkStepBinding(flow, step.Key, "call", call.ServiceKey, call.Operation, binding)
+		target := c.out.Bindings.resolveServiceContainer(call.ServiceKey)
+		if target == "" {
+			continue // Model validation reports the missing service container.
+		}
+		if _, _, missing := c.out.Bindings.stepCallEdges(item, container, target, call.Operation); missing {
+			ref := call.ServiceKey + "." + call.Operation
+			message := fmt.Sprintf("Step %q in flow %q needs a Model relationship for %q.", step.Key, flow, ref)
+			if item.ActorKey != "" && !item.InitiatesFlow() {
+				message = fmt.Sprintf("Step %q in flow %q says actor %q calls %q. Add a Model relationship from %q to %q for %q.",
+					step.Key, flow, item.ActorKey, ref, item.ActorKey, call.ServiceKey, call.Operation)
+			}
+			c.stepDiagnostic("missing_c4_edge", flow, step.Key, message)
+		}
 	}
 	for _, event := range step.Publishes {
 		item.Publications = append(item.Publications, TraceStreamRef{StreamKey: event.StreamKey, Topic: event.Topic})
@@ -192,15 +196,19 @@ func (c *studioCompiler) compileStep(
 	return item
 }
 
-// checkStepBinding distinguishes a missing contract from an existing contract
-// with no authored relationship for the step's caller.
-func (c *studioCompiler) checkStepBinding(flow, step, kind, owner, operation, edge string) {
+// checkStepBinding reports unresolved operations. When an edge key is given,
+// it also requires that relationship for the step to be bound.
+func (c *studioCompiler) checkStepBinding(flow, step, kind, owner, operation, edge string) bool {
 	ref := owner + "." + operation
 	if !c.out.Bindings.Operations[contractOperationKey(kind, owner, operation)] {
-		c.flowDiagnostic("unresolved_key", flow, fmt.Sprintf("Step %q in flow %q refers to undeclared %s %q.", step, flow, kind, ref))
-	} else if edge != "" && len(c.out.Bindings.EdgeKeys[edge]) == 0 {
-		c.flowDiagnostic("missing_c4_edge", flow, fmt.Sprintf("Step %q in flow %q needs a Model relationship for %q.", step, flow, ref))
+		c.stepDiagnostic("unresolved_key", flow, step, fmt.Sprintf("Step %q in flow %q refers to undeclared %s %q.", step, flow, kind, ref))
+		return false
 	}
+	if edge != "" && len(c.out.Bindings.EdgeKeys[edge]) == 0 {
+		c.stepDiagnostic("missing_c4_edge", flow, step, fmt.Sprintf("Step %q in flow %q needs a Model relationship for %q.", step, flow, ref))
+		return false
+	}
+	return true
 }
 
 // checkStepAgent binds the named agent inside the Area's service. Agent
@@ -215,18 +223,113 @@ func (c *studioCompiler) checkStepAgent(
 			if name != authoredName && name != service.ServiceKey+"."+authoredName {
 				continue
 			}
-			catalogID := naming.Identifier(service.ServiceKey, authoredName)
-			if step.RequiresConfirmation && !slices.ContainsFunc(service.AgentTools, func(tool *genhighbay.ToolContract) bool {
-				return tool.RequiresConfirmation && strings.HasPrefix(tool.ID, catalogID+"/")
-			}) {
-				c.flowDiagnostic("unresolved_key", flow,
-					fmt.Sprintf("Step %q in flow %q requires confirmation, but agent %q selects no tool with Confirmation().", step.Key, flow, name))
-			}
+			c.checkStepTools(flow, step, service, naming.Identifier(service.ServiceKey, authoredName))
 			return
 		}
 	}
-	c.flowDiagnostic("unresolved_key", flow,
+	c.stepDiagnostic("unresolved_key", flow, step.Key,
 		fmt.Sprintf("Step %q in flow %q refers to agent %q. Declare the agent in the service that owns the Area.", step.Key, flow, name))
+}
+
+// checkStepTools checks the exact catalog IDs that the selected agent can
+// call. Approval describes a pause at the one tool declared for the step.
+func (c *studioCompiler) checkStepTools(
+	flow string, step *genhighbay.StudioFlowStep, service *genhighbay.StudioServiceContract, catalogID string,
+) {
+	if len(step.UsesTools) == 0 && !step.RequiresConfirmation {
+		return
+	}
+	selected := make(map[string]*genhighbay.ToolContract)
+	var approvalTools []string
+	for _, tool := range service.AgentTools {
+		if id, owns := strings.CutPrefix(tool.ID, catalogID+"/"); owns {
+			selected[id] = tool
+			if tool.RequiresConfirmation {
+				approvalTools = append(approvalTools, fmt.Sprintf("UsesTool(%q)", id))
+			}
+		}
+	}
+	subject := fmt.Sprintf("Step %q in flow %q", step.Key, flow)
+	name := *step.ByAgent
+	slices.Sort(approvalTools)
+	for _, id := range step.UsesTools {
+		tool := selected[id]
+		var message string
+		switch {
+		case tool == nil:
+			message = c.unknownStepTool(subject, name, id)
+		case tool.RequiresConfirmation && !step.RequiresConfirmation:
+			message = fmt.Sprintf("%s uses tool %q, which asks for approval. Add RequiresConfirmation() to this step.", subject, id)
+			if len(step.UsesTools) > 1 {
+				message = fmt.Sprintf("%s uses tool %q, which asks for approval, alongside other tools. Move %q to its own step with RequiresConfirmation().", subject, id, id)
+			}
+		case !tool.RequiresConfirmation && step.RequiresConfirmation && len(step.UsesTools) == 1:
+			message = fmt.Sprintf("%s requires approval, but tool %q does not ask for it", subject, id)
+			if len(approvalTools) == 0 {
+				message += fmt.Sprintf(" and agent %q has no tool with Confirmation(). Add Confirmation() to %q.", name, id)
+			} else {
+				message += fmt.Sprintf(". Use a tool of agent %q that asks for approval (%s), or add Confirmation() to %q.", name, strings.Join(approvalTools, ", "), id)
+			}
+		}
+		if message != "" {
+			c.stepDiagnostic("unresolved_key", flow, step.Key, message)
+		}
+	}
+	if step.RequiresConfirmation && len(step.UsesTools) != 1 {
+		message := approvalStepToolCount(subject, name, len(step.UsesTools), approvalTools)
+		c.stepDiagnostic("unresolved_key", flow, step.Key, message)
+	}
+}
+
+// approvalStepToolCount explains how to name one approval tool when the step
+// names none or several, using the tools the chosen agent actually can call.
+func approvalStepToolCount(subject, name string, count int, approvalTools []string) string {
+	if count > 1 {
+		return fmt.Sprintf("%s requires approval, so it can name only one tool with UsesTool(...) (it names %d). Keep the tool that asks for approval on this step and move the others to separate steps.", subject, count)
+	}
+	message := subject + " requires approval, so it must name one tool with UsesTool(...)"
+	switch len(approvalTools) {
+	case 0:
+		return message + fmt.Sprintf(", but agent %q has no tool with Confirmation(). Add Confirmation() to the tool and name it with UsesTool(...).", name)
+	case 1:
+		return message + fmt.Sprintf(". Agent %q has one tool that asks for approval. Declare it with %s.", name, approvalTools[0])
+	default:
+		return message + fmt.Sprintf(". Declare one of the tools of agent %q that ask for approval using %s.", name, strings.Join(approvalTools, ", "))
+	}
+}
+
+// unknownStepTool explains whether a different agent can call the ID or the
+// design supplies no such tool to any agent.
+func (c *studioCompiler) unknownStepTool(subject, name, id string) string {
+	base := fmt.Sprintf("%s uses tool %q, which", subject, id)
+	agents := c.agentsWithTool(id)
+	if len(agents) == 0 {
+		return base + fmt.Sprintf(" no agent in this design can call. Check the tool ID (without the agent prefix) and choose a tool %q can call.", name)
+	}
+	base += fmt.Sprintf(" agent %q cannot call.", name)
+	if len(agents) == 1 {
+		return base + fmt.Sprintf(" Agent %s can call it. Move this step to that agent or choose a tool %q can call.", agents[0], name)
+	}
+	return base + fmt.Sprintf(" Agents %s can call it. Move this step to one of them or choose a tool %q can call.", strings.Join(agents, ", "), name)
+}
+
+// agentsWithTool finds other agents that can call the same exact tool ID,
+// using the ownership already resolved for each service's catalog.
+func (c *studioCompiler) agentsWithTool(id string) []string {
+	var agents []string
+	for _, service := range c.out.ServiceContracts {
+		for _, agent := range service.Agents {
+			name := strings.TrimPrefix(agent.AgentID, "agent:"+service.ServiceKey+".")
+			qualifiedID := naming.Identifier(service.ServiceKey, name) + "/" + id
+			if slices.ContainsFunc(service.AgentTools, func(tool *genhighbay.ToolContract) bool {
+				return tool.ID == qualifiedID
+			}) {
+				agents = append(agents, fmt.Sprintf("%q", service.ServiceKey+"."+name))
+			}
+		}
+	}
+	slices.Sort(agents)
+	return agents
 }
 
 // addTrace publishes decoded cues for a plain flow or one concrete example.
@@ -259,6 +362,14 @@ func (c *studioCompiler) addTrace(flow TraceFlowSpec, example *TraceExampleSpec)
 
 // flowDiagnostic identifies the enclosing Flow explicitly so an unfinished
 // draft cannot hide a service or Model error with a coincidentally equal key.
-func (c *studioCompiler) flowDiagnostic(code, flowKey, message string) {
-	c.diagnostic(code, flowKey, message).FlowKey = &flowKey
+func (c *studioCompiler) flowDiagnostic(code, flowKey, message string) *genhighbay.StudioDesignDiagnostic {
+	issue := c.diagnostic(code, flowKey, message)
+	issue.FlowKey = &flowKey
+	return issue
+}
+
+// stepDiagnostic also identifies the specific step so the caller can show the
+// issue beside that step without matching the wording of the message.
+func (c *studioCompiler) stepDiagnostic(code, flowKey, stepKey, message string) {
+	c.flowDiagnostic(code, flowKey, message).StepKey = &stepKey
 }

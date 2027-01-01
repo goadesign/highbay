@@ -138,7 +138,8 @@ Reaction("execute_rollback", "Deploy controller rolls back suspect canary after 
 	InArea("autonomous_mitigation")
 	ByAgent("incident-commander")
 
-	// 2. Mark this step as requiring a responder's confirmation.
+	// 2. Name the tool and show where the responder confirms the rollback.
+	UsesTool("commander-mitigations.execute_canary_rollback")
 	RequiresConfirmation()
 	Calls("commander", "confirm_mitigation")
 	Publishes("incident_events", "mitigation.completed")

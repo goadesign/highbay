@@ -44,7 +44,7 @@ func TestIncidentsV2SeedEvaluatesEndToEnd(t *testing.T) {
 	// Check the saved pins independently of the evaluator's minimums so
 	// raising one would catch a compatibility regression after update.
 	const (
-		storyVersion = "v0.0.0-20261206235228-f92b7124876d"
+		storyVersion = "v0.0.0-20270101175728-39c2827c8a22"
 		goaVersion   = "v3.35.1-0.20261103205041-35e789e8f9b1"
 		goaAIVersion = "v0.91.0"
 		modelVersion = "v1.16.12-0.20261202183701-121f780f5bae"
@@ -142,6 +142,11 @@ func TestIncidentsV2SeedEvaluatesEndToEnd(t *testing.T) {
 	assert.True(t, sysEval.Flows[0].Complete)
 	assumptions := make(map[string][]string)
 	for _, step := range sysEval.Flows[0].Steps {
+		if step.Key == "execute_rollback" {
+			assert.Equal(t, []string{"commander-mitigations.execute_canary_rollback"}, step.UsesTools)
+		} else {
+			assert.Equal(t, []string{}, step.UsesTools, "step %s declares no tool", step.Key)
+		}
 		if step.Key == "execute_rollback" || step.Key == "rollback_rejected" {
 			assumptions[step.Key] = step.Assumptions
 		} else {
@@ -530,7 +535,7 @@ var _ = Story("A handoff in progress", func() {
 			}), "diagnostic for %s", key)
 		}
 	})
-	t.Run("retired step kind cannot enter the Studio graph", func(t *testing.T) {
+	t.Run("retired Story commands cannot enter the Studio graph", func(t *testing.T) {
 		draft := map[string]string{
 			"design/design.go": `package design
 import . "github.com/goadesign/highbay/story/dsl"
@@ -545,7 +550,8 @@ var _ = Story("Handoff", func() {
 `,
 		}
 		_, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: draft, Manifests: manifests})
-		require.ErrorContains(t, err, `flow "handoff" uses retired Story step kind "start" at "open"`)
+		require.ErrorContains(t, err, "undefined: StartsWith")
+		assert.ErrorContains(t, err, "undefined: Outcome")
 	})
 }
 

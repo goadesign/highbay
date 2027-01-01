@@ -75,7 +75,7 @@ const (
 	// contracts the evaluator and generator read from Model designs.
 	minimumModelVersion = "v1.16.12-0.20261202183701-121f780f5bae"
 	// minimumStoryVersion provides the causal expressions read by the evaluator.
-	minimumStoryVersion = "v0.0.0-20261206235228-f92b7124876d"
+	minimumStoryVersion = "v0.0.0-20270101175728-39c2827c8a22"
 )
 
 // systemModuleMinimums are the dependencies whose selected versions the

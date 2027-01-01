@@ -19292,6 +19292,9 @@ type StudioDesignDiagnosticResponseBody struct {
 	// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
 	// flow-scoped binding.
 	FlowKey *string `form:"flow_key,omitempty" json:"flow_key,omitempty" xml:"flow_key,omitempty"`
+	// Key of the specific step within the diagnostic's Flow, when the issue
+	// belongs to that step.
+	StepKey *string `form:"step_key,omitempty" json:"step_key,omitempty" xml:"step_key,omitempty"`
 	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string `form:"target_key,omitempty" json:"target_key,omitempty" xml:"target_key,omitempty"`
 	// Structured naming failure; present exactly when code is client_package_name.
@@ -23157,7 +23160,7 @@ type StudioFlowStepResponseBody struct {
 	Key string `form:"key" json:"key" xml:"key"`
 	// Causal step role.
 	Kind string `form:"kind" json:"kind" xml:"kind"`
-	// Actor key initiating a Trigger step.
+	// Actor who initiates a Trigger or performs a later step.
 	ActorKey *string `form:"actor_key,omitempty" json:"actor_key,omitempty" xml:"actor_key,omitempty"`
 	// Area key hosting this step when assigned.
 	AreaKey *string `form:"area_key,omitempty" json:"area_key,omitempty" xml:"area_key,omitempty"`
@@ -23176,8 +23179,11 @@ type StudioFlowStepResponseBody struct {
 	After []string `form:"after" json:"after" xml:"after"`
 	// Preceding step key that triggers a Reaction.
 	When *string `form:"when,omitempty" json:"when,omitempty" xml:"when,omitempty"`
-	// Goa-AI durable Agent key executing this Reaction when agent-driven.
+	// Goa-AI Agent key when an agent performs this step.
 	ByAgent *string `form:"by_agent,omitempty" json:"by_agent,omitempty" xml:"by_agent,omitempty"`
+	// Tool IDs declared for the agent performing this step, in declaration order.
+	// Empty when the step declares no tools.
+	UsesTools []string `form:"uses_tools" json:"uses_tools" xml:"uses_tools"`
 	// True when this step gates side effects behind human Confirmation.
 	RequiresConfirmation bool `form:"requires_confirmation" json:"requires_confirmation" xml:"requires_confirmation"`
 	// True when this step marks a terminal Flow or Branch outcome.

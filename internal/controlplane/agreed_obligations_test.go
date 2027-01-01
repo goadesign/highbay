@@ -424,6 +424,11 @@ func TestSavedStudioProposalKeepsAgreementReadersConsistent(t *testing.T) {
 
 	evaluation := baseStudioSystemEval()
 	evaluation.Decisions = nil
+	for _, flow := range evaluation.Flows {
+		for _, step := range flow.Steps {
+			step.UsesTools = []string{}
+		}
+	}
 	refresh := seedStudioRefreshOp(t, cp, agreedOwner, "efab0123efab0123efab0123efab0123", "studio-obligations", evaluation)
 	revision := obligationsRevision(
 		agreed.RequestRevision, []*genhighbay.CP1RevisionAnalysisExample{}, []string{"check_01", "check_02"}, nil,
@@ -445,6 +450,10 @@ func TestSavedStudioProposalKeepsAgreementReadersConsistent(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, status.Attention)
 	detail := readDecisionSnapshot(t, cp, agreedUser, card.ChangeID, requestRevision)
+	require.Len(t, detail.Flows, len(evaluation.Flows))
+	for i, flow := range detail.Flows {
+		assert.True(t, sameFinishedFlowStructure(evaluation.Flows[i], flow), "reopening preserves the shape and empty tool lists of %s", flow.Key)
+	}
 	require.NotNil(t, detail.Agreement)
 	require.Equal(t, "skeptic_running", detail.Agreement.State, "%+v", detail.Agreement.Blockers)
 	guideView, err := cp.GetChange(agreedGuide, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})

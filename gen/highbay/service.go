@@ -8887,6 +8887,9 @@ type StudioDesignDiagnostic struct {
 	// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
 	// flow-scoped binding.
 	FlowKey *string
+	// Key of the specific step within the diagnostic's Flow, when the issue
+	// belongs to that step.
+	StepKey *string
 	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string
 	// Structured naming failure; present exactly when code is client_package_name.
@@ -9014,7 +9017,7 @@ type StudioFlowStep struct {
 	Key string
 	// Causal step role.
 	Kind string
-	// Actor key initiating a Trigger step.
+	// Actor who initiates a Trigger or performs a later step.
 	ActorKey *string
 	// Area key hosting this step when assigned.
 	AreaKey *string
@@ -9033,8 +9036,11 @@ type StudioFlowStep struct {
 	After []string
 	// Preceding step key that triggers a Reaction.
 	When *string
-	// Goa-AI durable Agent key executing this Reaction when agent-driven.
+	// Goa-AI Agent key when an agent performs this step.
 	ByAgent *string
+	// Tool IDs declared for the agent performing this step, in declaration order.
+	// Empty when the step declares no tools.
+	UsesTools []string
 	// True when this step gates side effects behind human Confirmation.
 	RequiresConfirmation bool
 	// True when this step marks a terminal Flow or Branch outcome.
@@ -32736,6 +32742,9 @@ type jsonStudioDesignDiagnosticTransport struct {
 	// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
 	// flow-scoped binding.
 	FlowKey *string `json:"flow_key,omitempty"`
+	// Key of the specific step within the diagnostic's Flow, when the issue
+	// belongs to that step.
+	StepKey *string `json:"step_key,omitempty"`
 	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string `json:"target_key,omitempty"`
 	// Structured naming failure; present exactly when code is client_package_name.
@@ -32771,6 +32780,11 @@ func validatejsonStudioDesignDiagnosticTransport(value *jsonStudioDesignDiagnost
 	if value.FlowKey != nil {
 		if utf8.RuneCountInString(*value.FlowKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.StepKey != nil {
+		if utf8.RuneCountInString(*value.StepKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step_key", *value.StepKey, utf8.RuneCountInString(*value.StepKey), 1, true))
 		}
 	}
 	if value.ClientPackage != nil {
@@ -33069,7 +33083,7 @@ type jsonStudioFlowStepTransport struct {
 	Key *string `json:"key"`
 	// Causal step role.
 	Kind *string `json:"kind"`
-	// Actor key initiating a Trigger step.
+	// Actor who initiates a Trigger or performs a later step.
 	ActorKey *string `json:"actor_key,omitempty"`
 	// Area key hosting this step when assigned.
 	AreaKey *string `json:"area_key,omitempty"`
@@ -33088,8 +33102,11 @@ type jsonStudioFlowStepTransport struct {
 	After []string `json:"after"`
 	// Preceding step key that triggers a Reaction.
 	When *string `json:"when,omitempty"`
-	// Goa-AI durable Agent key executing this Reaction when agent-driven.
+	// Goa-AI Agent key when an agent performs this step.
 	ByAgent *string `json:"by_agent,omitempty"`
+	// Tool IDs declared for the agent performing this step, in declaration order.
+	// Empty when the step declares no tools.
+	UsesTools []string `json:"uses_tools"`
 	// True when this step gates side effects behind human Confirmation.
 	RequiresConfirmation *bool `json:"requires_confirmation"`
 	// True when this step marks a terminal Flow or Branch outcome.
@@ -33122,6 +33139,9 @@ func validatejsonStudioFlowStepTransport(value *jsonStudioFlowStepTransport) (er
 	}
 	if value.Assumptions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("assumptions", "body"))
+	}
+	if value.UsesTools == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("uses_tools", "body"))
 	}
 	if value.RequiresConfirmation == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("requires_confirmation", "body"))
@@ -51114,6 +51134,11 @@ func validateStudioDesignDiagnosticOriginal(value *StudioDesignDiagnostic) (err 
 			err = goa.MergeErrors(err, goa.InvalidLengthError("value.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
 		}
 	}
+	if value.StepKey != nil {
+		if utf8.RuneCountInString(*value.StepKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.step_key", *value.StepKey, utf8.RuneCountInString(*value.StepKey), 1, true))
+		}
+	}
 	if value.ClientPackage != nil {
 		if err2 := validateClientPackageNamingOriginal(value.ClientPackage); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -51455,6 +51480,9 @@ func validateStudioFlowOriginal(value *StudioFlow) (err error) {
 func validateStudioFlowStepOriginal(value *StudioFlowStep) (err error) {
 	if value.Assumptions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("assumptions", "value"))
+	}
+	if value.UsesTools == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("uses_tools", "value"))
 	}
 	if value.After == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("after", "value"))
@@ -127465,6 +127493,7 @@ func EncodeStudioDesignDiagnostic(in *StudioDesignDiagnostic) ([]byte, error) {
 			Code:       &in.Code,
 			File:       in.File,
 			FlowKey:    in.FlowKey,
+			StepKey:    in.StepKey,
 			TargetKey:  in.TargetKey,
 			CommandDir: in.CommandDir,
 			Message:    &in.Message,
@@ -127508,6 +127537,7 @@ func ValidateStudioDesignDiagnosticValue(in *StudioDesignDiagnostic) error {
 			Code:       &in.Code,
 			File:       in.File,
 			FlowKey:    in.FlowKey,
+			StepKey:    in.StepKey,
 			TargetKey:  in.TargetKey,
 			CommandDir: in.CommandDir,
 			Message:    &in.Message,
@@ -127555,6 +127585,7 @@ func DecodeStudioDesignDiagnostic(data []byte) (out *StudioDesignDiagnostic, err
 			Code:       *body.Code,
 			File:       body.File,
 			FlowKey:    body.FlowKey,
+			StepKey:    body.StepKey,
 			TargetKey:  body.TargetKey,
 			CommandDir: body.CommandDir,
 			Message:    *body.Message,
@@ -128116,7 +128147,7 @@ func DecodeStudioFlowBranch(data []byte) (out *StudioFlowBranch, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode StudioFlowBranch JSON: %w", err)
 	}
-	if err := validateStudioFlowJSONValue12("", root, ""); err != nil {
+	if err := validateStudioFlowJSONValue13("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StudioFlowBranch JSON: %w", err)
 	}
 	var body *jsonStudioFlowBranchTransport
@@ -128314,7 +128345,7 @@ func DecodeStudioFlowExample(data []byte) (out *StudioFlowExample, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode StudioFlowExample JSON: %w", err)
 	}
-	if err := validateStudioFlowJSONValue16("", root, ""); err != nil {
+	if err := validateStudioFlowJSONValue17("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StudioFlowExample JSON: %w", err)
 	}
 	var body *jsonStudioFlowExampleTransport
@@ -128471,6 +128502,10 @@ func EncodeStudioFlowStep(in *StudioFlowStep) ([]byte, error) {
 		for i, val := range in.After {
 			body.After[i] = val
 		}
+		body.UsesTools = make([]string, len(in.UsesTools))
+		for i, val := range in.UsesTools {
+			body.UsesTools[i] = val
+		}
 		body.Calls = make([]*jsonStudioFlowCallTransport, len(in.Calls))
 		for i, val := range in.Calls {
 			if val == nil {
@@ -128554,6 +128589,10 @@ func ValidateStudioFlowStepValue(in *StudioFlowStep) error {
 		for i, val := range in.After {
 			body.After[i] = val
 		}
+		body.UsesTools = make([]string, len(in.UsesTools))
+		for i, val := range in.UsesTools {
+			body.UsesTools[i] = val
+		}
 		body.Calls = make([]*jsonStudioFlowCallTransport, len(in.Calls))
 		for i, val := range in.Calls {
 			if val == nil {
@@ -128599,7 +128638,7 @@ func DecodeStudioFlowStep(data []byte) (out *StudioFlowStep, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode StudioFlowStep JSON: %w", err)
 	}
-	if err := validateStudioFlowJSONValue19("", root, ""); err != nil {
+	if err := validateStudioFlowJSONValue20("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StudioFlowStep JSON: %w", err)
 	}
 	var body *jsonStudioFlowStepTransport
@@ -128640,6 +128679,10 @@ func DecodeStudioFlowStep(data []byte) (out *StudioFlowStep, err error) {
 		out.After = make([]string, len(body.After))
 		for i, val := range body.After {
 			out.After[i] = val
+		}
+		out.UsesTools = make([]string, len(body.UsesTools))
+		for i, val := range body.UsesTools {
+			out.UsesTools[i] = val
 		}
 		out.Calls = make([]*StudioFlowCall, len(body.Calls))
 		for i, val := range body.Calls {
@@ -155123,6 +155166,7 @@ func decodeStudioDesignDiagnosticTransportToStudioDesignDiagnostic(v *jsonStudio
 		Code:       *v.Code,
 		File:       v.File,
 		FlowKey:    v.FlowKey,
+		StepKey:    v.StepKey,
 		TargetKey:  v.TargetKey,
 		CommandDir: v.CommandDir,
 		Message:    *v.Message,
@@ -155267,6 +155311,10 @@ func decodeStudioFlowStepTransportToStudioFlowStep(v *jsonStudioFlowStepTranspor
 	res.After = make([]string, len(v.After))
 	for i, val := range v.After {
 		res.After[i] = val
+	}
+	res.UsesTools = make([]string, len(v.UsesTools))
+	for i, val := range v.UsesTools {
+		res.UsesTools[i] = val
 	}
 	res.Calls = make([]*StudioFlowCall, len(v.Calls))
 	for i, val := range v.Calls {
@@ -167656,6 +167704,7 @@ func encodeStudioDesignDiagnosticToStudioDesignDiagnosticTransport(v *StudioDesi
 		Code:       &v.Code,
 		File:       v.File,
 		FlowKey:    v.FlowKey,
+		StepKey:    v.StepKey,
 		TargetKey:  v.TargetKey,
 		CommandDir: v.CommandDir,
 		Message:    &v.Message,
@@ -167801,6 +167850,10 @@ func encodeStudioFlowStepToStudioFlowStepTransport(v *StudioFlowStep) *jsonStudi
 	res.After = make([]string, len(v.After))
 	for i, val := range v.After {
 		res.After[i] = val
+	}
+	res.UsesTools = make([]string, len(v.UsesTools))
+	for i, val := range v.UsesTools {
+		res.UsesTools[i] = val
 	}
 	res.Calls = make([]*jsonStudioFlowCallTransport, len(v.Calls))
 	for i, val := range v.Calls {
@@ -206010,6 +206063,13 @@ func validateStoryRefreshJSONValue5(path string, value any, description string) 
 			); err != nil {
 				return err
 			}
+		case "step_key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Key of the specific step within the diagnostic's Flow, when the issue belongs to that step.",
+			); err != nil {
+				return err
+			}
 		case "target_key":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -206026,6 +206086,7 @@ func validateStoryRefreshJSONValue5(path string, value any, description string) 
 				"flow_key",
 				"line",
 				"message",
+				"step_key",
 				"target_key",
 			})
 		}
@@ -207740,7 +207801,7 @@ func validateStudioFlowJSONValue(path string, value any, description string) err
 				return err
 			}
 		case "decisions":
-			if err := validateStudioFlowJSONValue14(
+			if err := validateStudioFlowJSONValue15(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Flow- and step-anchored Decisions.",
 			); err != nil {
@@ -207761,7 +207822,7 @@ func validateStudioFlowJSONValue(path string, value any, description string) err
 				return err
 			}
 		case "examples":
-			if err := validateStudioFlowJSONValue15(
+			if err := validateStudioFlowJSONValue16(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Concrete per-flow Examples.",
 			); err != nil {
@@ -207775,7 +207836,7 @@ func validateStudioFlowJSONValue(path string, value any, description string) err
 				return err
 			}
 		case "steps":
-			if err := validateStudioFlowJSONValue18(
+			if err := validateStudioFlowJSONValue19(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "All trunk and branch steps in declaration order.",
 			); err != nil {
@@ -207830,7 +207891,7 @@ func validateStudioFlowJSONValue2(path string, value any, description string) er
 		if item == nil {
 			continue
 		}
-		if err := validateStudioFlowJSONValue12(
+		if err := validateStudioFlowJSONValue13(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -207840,8 +207901,8 @@ func validateStudioFlowJSONValue2(path string, value any, description string) er
 	return nil
 }
 
-// validateStudioFlowJSONValue12 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioFlowJSONValue12(path string, value any, description string) error {
+// validateStudioFlowJSONValue13 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioFlowJSONValue13(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -207875,7 +207936,7 @@ func validateStudioFlowJSONValue12(path string, value any, description string) e
 				return err
 			}
 		case "step_keys":
-			if err := validateStudioFlowJSONValue13(
+			if err := validateStudioFlowJSONValue14(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Ordered step keys declared inside this branch.",
 			); err != nil {
@@ -207887,30 +207948,6 @@ func validateStudioFlowJSONValue12(path string, value any, description string) e
 				"label",
 				"step_keys",
 			})
-		}
-	}
-	return nil
-}
-
-// validateStudioFlowJSONValue13 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioFlowJSONValue13(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if err := validateAcceptanceExampleJSONValue2(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
 		}
 	}
 	return nil
@@ -207930,10 +207967,7 @@ func validateStudioFlowJSONValue14(path string, value any, description string) e
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateStudioDecisionJSONValue(
+		if err := validateAcceptanceExampleJSONValue2(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -207960,7 +207994,7 @@ func validateStudioFlowJSONValue15(path string, value any, description string) e
 		if item == nil {
 			continue
 		}
-		if err := validateStudioFlowJSONValue16(
+		if err := validateStudioDecisionJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -207972,6 +208006,33 @@ func validateStudioFlowJSONValue15(path string, value any, description string) e
 
 // validateStudioFlowJSONValue16 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateStudioFlowJSONValue16(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateStudioFlowJSONValue17(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioFlowJSONValue17 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioFlowJSONValue17(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -208026,7 +208087,7 @@ func validateStudioFlowJSONValue16(path string, value any, description string) e
 				return err
 			}
 		case "step_values":
-			if err := validateStudioFlowJSONValue17(
+			if err := validateStudioFlowJSONValue18(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Concrete intermediate payloads or observations keyed by step_key.",
 			); err != nil {
@@ -208062,8 +208123,8 @@ func validateStudioFlowJSONValue16(path string, value any, description string) e
 	return nil
 }
 
-// validateStudioFlowJSONValue17 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioFlowJSONValue17(path string, value any, description string) error {
+// validateStudioFlowJSONValue18 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioFlowJSONValue18(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -208091,8 +208152,8 @@ func validateStudioFlowJSONValue17(path string, value any, description string) e
 	return nil
 }
 
-// validateStudioFlowJSONValue18 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioFlowJSONValue18(path string, value any, description string) error {
+// validateStudioFlowJSONValue19 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioFlowJSONValue19(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -208108,7 +208169,7 @@ func validateStudioFlowJSONValue18(path string, value any, description string) e
 		if item == nil {
 			continue
 		}
-		if err := validateStudioFlowJSONValue19(
+		if err := validateStudioFlowJSONValue20(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -208118,8 +208179,8 @@ func validateStudioFlowJSONValue18(path string, value any, description string) e
 	return nil
 }
 
-// validateStudioFlowJSONValue19 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioFlowJSONValue19(path string, value any, description string) error {
+// validateStudioFlowJSONValue20 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioFlowJSONValue20(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -208141,7 +208202,7 @@ func validateStudioFlowJSONValue19(path string, value any, description string) e
 		case "actor_key":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Actor key initiating a Trigger step.",
+				typed[key], "Actor who initiates a Trigger or performs a later step.",
 			); err != nil {
 				return err
 			}
@@ -208176,7 +208237,7 @@ func validateStudioFlowJSONValue19(path string, value any, description string) e
 		case "by_agent":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Goa-AI durable Agent key executing this Reaction when agent-driven.",
+				typed[key], "Goa-AI Agent key when an agent performs this step.",
 			); err != nil {
 				return err
 			}
@@ -208264,6 +208325,13 @@ func validateStudioFlowJSONValue19(path string, value any, description string) e
 			); err != nil {
 				return err
 			}
+		case "uses_tools":
+			if err := validateStudioFlowJSONValue12(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Tool IDs declared for the agent performing this step, in declaration order. Empty when the step declares no tools.",
+			); err != nil {
+				return err
+			}
 		case "when":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -208291,6 +208359,7 @@ func validateStudioFlowJSONValue19(path string, value any, description string) e
 				"requires_confirmation",
 				"sees",
 				"summary",
+				"uses_tools",
 				"when",
 			})
 		}
@@ -208581,6 +208650,30 @@ func validateStudioFlowJSONValue11(path string, value any, description string) e
 				"stream_key",
 				"topic",
 			})
+		}
+	}
+	return nil
+}
+
+// validateStudioFlowJSONValue12 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioFlowJSONValue12(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -239374,6 +239467,11 @@ func checkStoryRefreshStudioDesignDiagnosticValue(in *StudioDesignDiagnostic, ac
 				return generatedJSONChildPath("", "flow_key", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
+		if in.StepKey != nil {
+			if !utf8.ValidString(string(*in.StepKey)) {
+				return generatedJSONChildPath("", "step_key", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
 		if in.TargetKey != nil {
 			if !utf8.ValidString(string(*in.TargetKey)) {
 				return generatedJSONChildPath("", "target_key", false), fmt.Errorf("invalid UTF-8")
@@ -240383,6 +240481,13 @@ func checkStudioFlowStudioFlowStepValue(in *StudioFlowStep, active map[any]bool)
 		if in.ByAgent != nil {
 			if !utf8.ValidString(string(*in.ByAgent)) {
 				return generatedJSONChildPath("", "by_agent", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+		for index1, item1 := range in.UsesTools {
+			_ = index1
+			_ = item1
+			if !utf8.ValidString(string(item1)) {
+				return generatedJSONChildPath(generatedJSONChildPath("", "uses_tools", false), strconv.Itoa(index1), true), fmt.Errorf("invalid UTF-8")
 			}
 		}
 		if in.BranchLabel != nil {

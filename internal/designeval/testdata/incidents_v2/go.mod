@@ -3,7 +3,7 @@ module example.com/incidents
 go 1.27.3
 
 require (
-	github.com/goadesign/highbay/story v0.0.0-20261206235228-f92b7124876d
+	github.com/goadesign/highbay/story v0.0.0-20270101175728-39c2827c8a22
 	goa.design/goa-ai v0.91.0
 	goa.design/goa/v3 v3.35.1-0.20261103205041-35e789e8f9b1
 	goa.design/model v1.16.12-0.20261202183701-121f780f5bae

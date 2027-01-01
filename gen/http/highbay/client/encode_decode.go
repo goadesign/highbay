@@ -28368,6 +28368,7 @@ func unmarshalStudioDesignDiagnosticResponseBodyToHighbayStudioDesignDiagnostic(
 		File:       v.File,
 		Line:       v.Line,
 		FlowKey:    v.FlowKey,
+		StepKey:    v.StepKey,
 		TargetKey:  v.TargetKey,
 		CommandDir: v.CommandDir,
 		Message:    *v.Message,
@@ -36490,6 +36491,10 @@ func unmarshalStudioFlowStepResponseBodyToHighbayStudioFlowStep(v *StudioFlowSte
 	res.After = make([]string, len(v.After))
 	for i, val := range v.After {
 		res.After[i] = val
+	}
+	res.UsesTools = make([]string, len(v.UsesTools))
+	for i, val := range v.UsesTools {
+		res.UsesTools[i] = val
 	}
 	res.Calls = make([]*highbay.StudioFlowCall, len(v.Calls))
 	for i, val := range v.Calls {

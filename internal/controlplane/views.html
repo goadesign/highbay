@@ -109877,6 +109877,9 @@ minimum: 1
 message: {
 type: "string"
 },
+step_key: {
+type: "string"
+},
 target_key: {
 type: "string"
 }
@@ -110133,6 +110136,7 @@ required: [
 "kind",
 "summary",
 "assumptions",
+"uses_tools",
 "requires_confirmation",
 "is_outcome",
 "after",
@@ -110218,6 +110222,12 @@ type: "string"
 },
 summary: {
 type: "string"
+},
+uses_tools: {
+type: "array",
+items: {
+type: "string"
+}
 },
 when: {
 type: "string"

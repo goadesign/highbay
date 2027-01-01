@@ -21580,6 +21580,7 @@ func marshalHighbayStudioDesignDiagnosticToStudioDesignDiagnosticResponseBody(v 
 		File:       v.File,
 		Line:       v.Line,
 		FlowKey:    v.FlowKey,
+		StepKey:    v.StepKey,
 		TargetKey:  v.TargetKey,
 		CommandDir: v.CommandDir,
 		Message:    v.Message,
@@ -29456,6 +29457,14 @@ func marshalHighbayStudioFlowStepToStudioFlowStepResponseBody(v *highbay.StudioF
 		}
 	} else {
 		res.After = []string{}
+	}
+	if v.UsesTools != nil {
+		res.UsesTools = make([]string, len(v.UsesTools))
+		for i, val := range v.UsesTools {
+			res.UsesTools[i] = val
+		}
+	} else {
+		res.UsesTools = []string{}
 	}
 	if v.Calls != nil {
 		res.Calls = make([]*StudioFlowCallResponseBody, len(v.Calls))
