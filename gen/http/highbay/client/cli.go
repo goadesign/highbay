@@ -2326,6 +2326,43 @@ func BuildGetServiceImportFilePayload(highbayGetServiceImportFileOpID *string, h
 	return v, nil
 }
 
+// BuildReopenDiscardedRepairPayload builds the payload for the highbay
+// reopen_discarded_repair endpoint from CLI flags.
+func BuildReopenDiscardedRepairPayload(highbayReopenDiscardedRepairBody *string, highbayReopenDiscardedRepairID *string) (*highbay.ReopenDiscardedRepairPayload, error) {
+	var err error
+	var body ReopenDiscardedRepairRequestBody
+	{
+		if highbayReopenDiscardedRepairBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayReopenDiscardedRepairBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"retention_id\": \"33a0f90b20d0df532b45019a8a50802b\"\n   }'")
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.retention_id", body.RetentionID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var id string
+	{
+		if highbayReopenDiscardedRepairID == nil {
+			return nil, fmt.Errorf("missing required flag --id")
+		}
+		id = *highbayReopenDiscardedRepairID
+		err = goa.MergeErrors(err, goa.ValidatePattern("id", id, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.ReopenDiscardedRepairPayload{
+		RetentionID: body.RetentionID,
+	}
+	v.ID = id
+
+	return v, nil
+}
+
 // BuildGetWorkingCopyUpdatePayload builds the payload for the highbay
 // get_working_copy_update endpoint from CLI flags.
 func BuildGetWorkingCopyUpdatePayload(highbayGetWorkingCopyUpdateUpdateID *string, highbayGetWorkingCopyUpdatePage *string, highbayGetWorkingCopyUpdateStagedPage *string) (*highbay.GetWorkingCopyUpdatePayload, error) {
@@ -3579,7 +3616,7 @@ func BuildApproveLegacyCleanupPayload(highbayApproveLegacyCleanupBody *string, h
 
 // BuildDiscardLegacyCleanupPayload builds the payload for the highbay
 // discard_legacy_cleanup endpoint from CLI flags.
-func BuildDiscardLegacyCleanupPayload(highbayDiscardLegacyCleanupCleanupID *string) (*highbay.DiscardLegacyCleanupPayload, error) {
+func BuildDiscardLegacyCleanupPayload(highbayDiscardLegacyCleanupCleanupID *string, highbayDiscardLegacyCleanupReopenedFrom *string) (*highbay.DiscardLegacyCleanupPayload, error) {
 	var err error
 	var cleanupID string
 	{
@@ -3592,8 +3629,19 @@ func BuildDiscardLegacyCleanupPayload(highbayDiscardLegacyCleanupCleanupID *stri
 			return nil, err
 		}
 	}
+	var reopenedFrom *string
+	{
+		if highbayDiscardLegacyCleanupReopenedFrom != nil {
+			reopenedFrom = highbayDiscardLegacyCleanupReopenedFrom
+			err = goa.MergeErrors(err, goa.ValidatePattern("reopened_from", *highbayDiscardLegacyCleanupReopenedFrom, "^[0-9a-f]{32}$"))
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
 	v := &highbay.DiscardLegacyCleanupPayload{}
 	v.CleanupID = highbay.LegacyCleanupID(cleanupID)
+	v.ReopenedFrom = reopenedFrom
 
 	return v, nil
 }
@@ -3810,7 +3858,7 @@ func BuildRecoverRepositoryDiffPayload(highbayRecoverRepositoryDiffBody *string)
 
 // BuildDiscardTestRepairPayload builds the payload for the highbay
 // discard_test_repair endpoint from CLI flags.
-func BuildDiscardTestRepairPayload(highbayDiscardTestRepairRepairID *string) (*highbay.DiscardTestRepairPayload, error) {
+func BuildDiscardTestRepairPayload(highbayDiscardTestRepairRepairID *string, highbayDiscardTestRepairReopenedFrom *string) (*highbay.DiscardTestRepairPayload, error) {
 	var err error
 	var repairID string
 	{
@@ -3823,8 +3871,19 @@ func BuildDiscardTestRepairPayload(highbayDiscardTestRepairRepairID *string) (*h
 			return nil, err
 		}
 	}
+	var reopenedFrom *string
+	{
+		if highbayDiscardTestRepairReopenedFrom != nil {
+			reopenedFrom = highbayDiscardTestRepairReopenedFrom
+			err = goa.MergeErrors(err, goa.ValidatePattern("reopened_from", *highbayDiscardTestRepairReopenedFrom, "^[0-9a-f]{32}$"))
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
 	v := &highbay.DiscardTestRepairPayload{}
 	v.RepairID = highbay.TestRepairID(repairID)
+	v.ReopenedFrom = reopenedFrom
 
 	return v, nil
 }

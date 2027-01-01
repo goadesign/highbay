@@ -23,13 +23,19 @@ import (
 // TestLegacyCleanupDiscardRetainsDetachedWorktree checks that discard saves
 // the retained path and that only the original folder can settle the cleanup.
 func TestLegacyCleanupDiscardRetainsDetachedWorktree(t *testing.T) {
-	t.Run("with feature", func(t *testing.T) { checkDiscardedCleanupAfterCheckoutReplacement(t, true) })
-	t.Run("standalone", func(t *testing.T) { checkDiscardedCleanupAfterCheckoutReplacement(t, false) })
+	t.Run("with feature", func(t *testing.T) { checkDiscardedCleanup(t, true, true) })
+	t.Run("standalone", func(t *testing.T) { checkDiscardedCleanup(t, false, true) })
 }
 
-// checkDiscardedCleanupAfterCheckoutReplacement uses real linked worktrees
-// for both owners of the cleanup authorization.
-func checkDiscardedCleanupAfterCheckoutReplacement(t *testing.T, withFeature bool) {
+// TestDiscardedCleanupRemainsReviewableAfterSkip checks the owner's later
+// settlement is kept when they try to reopen the original cleanup.
+func TestDiscardedCleanupRemainsReviewableAfterSkip(t *testing.T) {
+	checkDiscardedCleanup(t, false, false)
+}
+
+// checkDiscardedCleanup uses real linked worktrees for both owners of the
+// cleanup authorization.
+func checkDiscardedCleanup(t *testing.T, withFeature, replaceCheckout bool) {
 	t.Helper()
 	parent := realTempDir(t)
 	repo := filepath.Join(parent, "checkout")
@@ -105,6 +111,28 @@ func checkDiscardedCleanupAfterCheckoutReplacement(t *testing.T, withFeature boo
 	require.NoError(t, checkout.create(user, string(target.Commit)))
 	notes := filepath.Join(checkout.Directory, "worker-notes.txt")
 	require.NoError(t, os.WriteFile(notes, []byte("cleanup notes"), 0o600))
+	if !replaceCheckout {
+		_, err := cp.DiscardLegacyCleanup(user, &genhighbay.DiscardLegacyCleanupPayload{CleanupID: cleanup.ID})
+		require.NoError(t, err)
+		view, err := cp.GetWorkspace(user)
+		require.NoError(t, err)
+		require.Len(t, view.DiscardedRepairs, 1)
+		kept := view.DiscardedRepairs[0]
+		assert.True(t, kept.CopyAvailable)
+		assert.Nil(t, kept.ReopenBlocker)
+		_, err = cp.SkipLegacyCleanup(user, &genhighbay.SkipLegacyCleanupPayload{MigrationChangeID: migrationID})
+		require.NoError(t, err)
+		view, err = cp.GetWorkspace(user)
+		require.NoError(t, err)
+		require.Len(t, view.DiscardedRepairs, 1)
+		assert.True(t, view.DiscardedRepairs[0].CopyAvailable)
+		require.NotNil(t, view.DiscardedRepairs[0].ReopenBlocker)
+		assert.Contains(t, *view.DiscardedRepairs[0].ReopenBlocker, "skipped")
+		err = cp.ReopenDiscardedRepair(user, &genhighbay.ReopenDiscardedRepairPayload{ID: kept.ID, RetentionID: kept.RetentionID})
+		assertServiceError(t, err, "conflict")
+		assert.FileExists(t, notes)
+		return
+	}
 	require.NoError(t, os.Rename(repo, original))
 	adoptionTestGit(t, parent, "clone", "--quiet", "--no-local", "--", original, repo)
 	require.Error(t, checkout.inspect(user))
@@ -610,6 +638,46 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	// keeps the copy and its branch for the owner. The merge still lands.
 	cleanupCopy := filepath.Join(cp.cards.dir, legacyCleanupFolderPrefix+string(started.CleanupID))
 	cleanupBranch := "highbay/cleanup-" + string(started.CleanupID)
+	adoptionTestGit(t, repo, "switch", "-c", "newer-cleanup-tip")
+	adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Advance the migration")
+	newerTip := adoptionTestGit(t, repo, "rev-parse", "HEAD")
+	_, err = cp.ApproveLegacyCleanup(user, approval)
+	require.ErrorContains(t, err, "Expected commit "+branchBefore)
+	require.ErrorContains(t, err, "Found commit "+newerTip)
+	adoptionTestGit(t, repo, "switch", "main")
+
+	_, err = cp.DiscardLegacyCleanup(user, &genhighbay.DiscardLegacyCleanupPayload{CleanupID: approval.CleanupID})
+	require.NoError(t, err)
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Len(t, workspace.DiscardedRepairs, 1)
+	kept := workspace.DiscardedRepairs[0]
+	require.NoError(t, cp.ReopenDiscardedRepair(user, &genhighbay.ReopenDiscardedRepairPayload{ID: kept.ID, RetentionID: kept.RetentionID}))
+	originalCopy := cleanupCopy + "-original"
+	require.NoError(t, os.Rename(cleanupCopy, originalCopy))
+	require.NoError(t, os.CopyFS(cleanupCopy, os.DirFS(originalCopy)))
+	require.NoError(t, saved.binding.Cleanup.checkout(cp.cards.dir, *saved.binding).inspect(user))
+	_, err = cp.ApproveLegacyCleanup(user, approval)
+	require.ErrorContains(t, err, "original repair copy")
+	assert.Equal(t, branchBefore, adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
+	require.NoError(t, os.Rename(filepath.Join(cleanupCopy, ".git"), filepath.Join(cleanupCopy, "saved-git-link")))
+	discardedAgain, err := cp.DiscardLegacyCleanup(user, &genhighbay.DiscardLegacyCleanupPayload{
+		CleanupID: approval.CleanupID, ReopenedFrom: &kept.RetentionID,
+	})
+	require.NoError(t, err)
+	assert.EqualValues(t, "discarded", discardedAgain.State)
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Len(t, workspace.DiscardedRepairs, 1)
+	second := workspace.DiscardedRepairs[0]
+	assert.False(t, second.CopyAvailable)
+	assertServiceError(t, cp.ReopenDiscardedRepair(user, &genhighbay.ReopenDiscardedRepairPayload{
+		ID: second.ID, RetentionID: second.RetentionID,
+	}), "conflict")
+	require.NoError(t, os.Rename(cleanupCopy, cleanupCopy+"-replacement"))
+	require.NoError(t, os.Rename(originalCopy, cleanupCopy))
+	require.NoError(t, cp.ReopenDiscardedRepair(user, &genhighbay.ReopenDiscardedRepairPayload{ID: second.ID, RetentionID: second.RetentionID}))
+
 	exclude := filepath.Join(adoptionTestGit(t, repo, "rev-parse", "--path-format=absolute", "--git-common-dir"), "info", "exclude")
 	require.NoError(t, os.WriteFile(exclude, []byte("*.log\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(cleanupCopy, "build.log"), []byte("local output"), 0o600))

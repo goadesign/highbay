@@ -52,58 +52,21 @@ type (
 	}
 )
 
-// discardRepositoryCheckout removes the saved attempt's verified linked
-// worktree. Without a verified link, a changed workspace ends the attempt
-// without removing files or refs. Inspection failures in an unchanged
-// workspace leave the discard pending for retry.
-func (c *ControlPlane) discardRepositoryCheckout(
-	ctx context.Context, checkout isolatedWorktree, target adoptionTarget,
-) (string, error) {
-	present, linkErr := checkout.inspectLink(ctx)
-	if linkErr != nil && !present {
-		return "", linkErr
-	}
-	if !present || linkErr != nil {
-		root, err := c.openBoundAdoptionRoot(target)
-		if errors.Is(err, ErrWorkspaceReplaced) || (!present && errors.Is(err, fs.ErrNotExist)) {
-			if err := ctx.Err(); err != nil {
-				return "", err
-			}
-			if present {
-				return fmt.Sprintf("Discard finished. The checkout changed, so Highbay kept this folder for recovery.\n%s", checkout.Directory), nil
-			}
-			return checkout.retainedBranchNotice(ctx)
-		}
-		if err != nil {
-			return "", err
-		}
-		if err := errors.Join(linkErr, root.Close()); err != nil {
-			return "", err
-		}
-	}
-	tip, err := checkout.branchTip(ctx)
-	if err != nil {
-		return "", err
-	}
-	if present {
-		if _, err := runMergeGit(ctx, checkout.Repo, os.DevNull, "", "worktree", "remove", "--force", "--", checkout.Directory); err != nil {
-			return "", err
-		}
-	}
-	return "", checkout.deleteBranch(ctx, tip)
-}
-
 // cleanUpMergedCheckout removes the private working copy and branch of a
 // candidate that landed as commit, when that loses nothing, and returns the
 // notice the merged record saves: "" when it kept nothing. The merge has
 // succeeded either way. The span records the outcome and a failed step, never
 // a path, a file name or Git output.
 func (c *ControlPlane) cleanUpMergedCheckout(
-	ctx context.Context, checkout isolatedWorktree, commit genhighbay.RepositoryCommit,
+	ctx context.Context, id string, checkout isolatedWorktree, commit genhighbay.RepositoryCommit,
 ) string {
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.clean_up_merged_checkout")
 	defer span.End()
-	result, err := checkout.removeMerged(ctx, string(commit))
+	result, err := checkout.removeMerged(ctx, string(commit), func() error {
+		c.mu.RLock()
+		defer c.mu.RUnlock()
+		return c.verifyReopenedRepairCopy(id, checkout)
+	})
 	span.SetAttributes(attribute.String("highbay.merged_checkout.outcome", result.outcome))
 	if err != nil {
 		span.RecordError(err)
@@ -129,7 +92,7 @@ func (w isolatedWorktree) retainedBranchNotice(ctx context.Context) (string, err
 	if tip == "" || err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("Highbay left branch %s in the checkout because it could not verify the original workspace.", w.Branch), nil
+	return fmt.Sprintf("Highbay kept branch %s because the original working copy is unavailable.", w.Branch), nil
 }
 
 // create checks out the starting commit in a separate linked
@@ -224,7 +187,9 @@ func (w isolatedWorktree) inspect(ctx context.Context) error {
 // kept working copy is an expected result: err reports only a failed check or
 // Git command, and its message holds no path or Git output. The caller has
 // already stopped the worker and applied the candidate.
-func (w isolatedWorktree) removeMerged(ctx context.Context, expected string) (mergedCheckout, error) {
+func (w isolatedWorktree) removeMerged(
+	ctx context.Context, expected string, verifyCopy func() error,
+) (mergedCheckout, error) {
 	present, err := w.inspectLink(ctx)
 	if err != nil {
 		return w.unconfirmed(present), &checkoutStepError{step: "verify the working copy's Git link", cause: err}
@@ -268,6 +233,9 @@ func (w isolatedWorktree) removeMerged(ctx context.Context, expected string) (me
 	}
 	if removal.Loss != WorktreeLosesNothing {
 		return w.keptFor(removal.Loss), nil
+	}
+	if err := verifyCopy(); err != nil {
+		return w.unconfirmed(true), &checkoutStepError{step: "verify the original working copy", cause: err}
 	}
 	// Without --force, Git checks the copy again just before it deletes
 	// it and refuses uncommitted or untracked files; the setting makes it

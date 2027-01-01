@@ -25,6 +25,23 @@ func (c *ControlPlane) resumeLegacyCleanup() {
 		return
 	}
 	cleanup := start.binding.Cleanup
+	pending, err := c.discardPending(string(cleanup.ID))
+	if err != nil {
+		otel.Handle(err)
+		return
+	}
+	if pending {
+		cleanup.State = "discarding"
+	}
+	if cleanup.State != "discarding" && cleanup.State != "merging" {
+		if err := c.verifyReopenedRepairCopy(string(cleanup.ID), cleanup.checkout(c.cards.dir, *start.binding)); err != nil {
+			cleanup.State, cleanup.Message = "setup_failed", err.Error()
+			if err := start.save(c.cards); err != nil {
+				otel.Handle(err)
+			}
+			return
+		}
+	}
 	switch cleanup.State {
 	case "preparing", "working":
 		if c.repositoryWork != nil {
@@ -53,7 +70,14 @@ func (c *ControlPlane) resumeLegacyCleanup() {
 // suspendInterruptedCleanupCheck preserves accepted Story runs and otherwise
 // lets the worker check the same candidate again.
 func (c *ControlPlane) suspendInterruptedCleanupCheck(start migrationAuthorization) {
-	cleanup := start.binding.Cleanup
+	c.interruptLegacyCleanupCheck(start.binding.Cleanup)
+	if err := start.save(c.cards); err != nil {
+		otel.Handle(err)
+	}
+}
+
+// interruptLegacyCleanupCheck keeps the candidate's accepted Story run.
+func (c *ControlPlane) interruptLegacyCleanupCheck(cleanup *legacyCleanupRecord) {
 	cleanup.State = "interrupted"
 	if cleanup.Candidate != nil && cleanup.Candidate.StoryRunID != nil {
 		if _, _, err := verifyrun.Read(c.runsDir, *cleanup.Candidate.StoryRunID); err == nil {
@@ -66,9 +90,6 @@ func (c *ControlPlane) suspendInterruptedCleanupCheck(start migrationAuthorizati
 			cleanup.Candidate.ModuleCheck.State = "interrupted"
 			cleanup.Candidate.ModuleCheck.Message = &cleanup.Message
 		}
-	}
-	if err := start.save(c.cards); err != nil {
-		otel.Handle(err)
 	}
 }
 
@@ -84,6 +105,18 @@ func (c *ControlPlane) reconcileLegacyCleanupWrite(expected migrationAuthorizati
 		return
 	}
 	want, cleanup := expected.binding.Cleanup, current.binding.Cleanup
+	if cleanup != nil && want.State == "discarding" && !cleanup.settled() && cleanup.State != "discarded" {
+		c.mu.RLock()
+		pending, err := c.discardPending(string(cleanup.ID))
+		c.mu.RUnlock()
+		if err != nil {
+			otel.Handle(err)
+			return
+		}
+		if pending {
+			cleanup.State = "discarding"
+		}
+	}
 	if cleanup == nil || cleanup.ID != want.ID || cleanup.State != want.State {
 		return
 	}

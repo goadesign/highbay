@@ -101,11 +101,6 @@ func TestRepairRecoversAcceptedWork(t *testing.T) {
 				adoptionTestGit(t, parent, "clone", "--quiet", "--no-local", "--", original, repo)
 				adoptionTestGit(t, repo, "branch", "--", repair.branch(), string(target.Commit))
 				require.Error(t, repair.checkout(cp.cards.dir).inspect(user), "the existing folder points at the old Git administrative directory")
-				canceled, cancel := context.WithCancel(user)
-				cancel()
-				message, err := cp.discardRepositoryCheckout(canceled, repair.checkout(cp.cards.dir), target)
-				require.ErrorIs(t, err, context.Canceled)
-				assert.Empty(t, message)
 			}
 			discard := &genhighbay.DiscardTestRepairPayload{RepairID: repair.ID}
 			staging := filepath.Join(options.CardsDir, testRepairFile+".tmp")
@@ -252,11 +247,8 @@ func TestRepairRecoversAcceptedWork(t *testing.T) {
 					return
 				}
 				assert.Nil(t, view.TestRepair.Message)
-				_, err := os.Stat(worktree)
-				assert.ErrorIs(t, err, os.ErrNotExist)
-				ref, err := runGitRead(user, repo, "for-each-ref", "--format=%(refname)", "refs/heads/"+repair.branch())
-				require.NoError(t, err)
-				assert.Empty(t, ref)
+				assert.FileExists(t, notes)
+				assert.NotEmpty(t, adoptionTestGit(t, repo, "branch", "--list", repair.branch()))
 			}
 		})
 	}

@@ -19,10 +19,34 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 )
 
+// TestCleanUpMergedCheckoutKeepsReplacement verifies that copying the Git
+// link and all files into another folder does not authorize removal.
+func TestCleanUpMergedCheckoutKeepsReplacement(t *testing.T) {
+	checkout, _, commit := mergedTestCheckout(t)
+	cp := newControlPlane(t, Options{})
+	copy, err := checkout.captureDiscardedCopy(t.Context())
+	require.NoError(t, err)
+	require.NotNil(t, copy)
+	repair := testRepairRecord{ID: genhighbay.TestRepairID(newOperationID())}
+	require.NoError(t, cp.cards.saveDiscardedRepair(discardedRepair{
+		Phase: reopenedDiscard, RetentionID: newOperationID(), Repair: &repair, Checkout: checkout, Copy: copy,
+	}))
+	original := checkout.Directory + "-original"
+	require.NoError(t, os.Rename(checkout.Directory, original))
+	require.NoError(t, os.CopyFS(checkout.Directory, os.DirFS(original)))
+	require.NoError(t, checkout.inspect(t.Context()))
+
+	notice := cp.cleanUpMergedCheckout(t.Context(), string(repair.ID), checkout, commit)
+	assert.Contains(t, notice, "kept this working copy and branch")
+	assert.DirExists(t, original)
+	assert.FileExists(t, filepath.Join(checkout.Directory, ".git"))
+	assert.Equal(t, string(commit), adoptionTestGit(t, checkout.Repo, "rev-parse", "refs/heads/"+checkout.Branch))
+	assert.NoError(t, copy.Registration.verify())
+}
+
 // TestCleanUpMergedCheckoutKeepsWhatRemovalWouldLose checks that the cleanup
-// after a merge removes the working copy and branch only when that loses
-// nothing, tells the owner what it kept and why without naming a file, and
-// records on its span only the outcome and a path-free failed step.
+// after a merge removes the copy and branch only when that loses nothing,
+// reports what it kept, and records a path-free failed step on its span.
 func TestCleanUpMergedCheckoutKeepsWhatRemovalWouldLose(t *testing.T) {
 	t.Parallel()
 	const (
@@ -305,9 +329,9 @@ func TestCleanUpMergedCheckoutKeepsWhatRemovalWouldLose(t *testing.T) {
 			recorder := tracetest.NewSpanRecorder()
 			provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
 			t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
-			cp := &ControlPlane{traceProvider: provider}
+			cp := newControlPlane(t, Options{TracerProvider: provider})
 
-			notice := cp.cleanUpMergedCheckout(t.Context(), checkout, commit)
+			notice := cp.cleanUpMergedCheckout(t.Context(), newOperationID(), checkout, commit)
 
 			switch {
 			case tc.notice == "":

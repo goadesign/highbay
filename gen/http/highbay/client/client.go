@@ -288,6 +288,10 @@ type Client struct {
 	// get_service_import_file endpoint.
 	GetServiceImportFileDoer goahttp.Doer
 
+	// ReopenDiscardedRepair Doer is the HTTP client used to make requests to the
+	// reopen_discarded_repair endpoint.
+	ReopenDiscardedRepairDoer goahttp.Doer
+
 	// GetWorkspace Doer is the HTTP client used to make requests to the
 	// get_workspace endpoint.
 	GetWorkspaceDoer goahttp.Doer
@@ -798,6 +802,7 @@ func NewClient(
 		GetRepositoryFindingFileDoer:        doer,
 		ListServiceImportFilesDoer:          doer,
 		GetServiceImportFileDoer:            doer,
+		ReopenDiscardedRepairDoer:           doer,
 		GetWorkspaceDoer:                    doer,
 		GetWorkingCopyUpdateDoer:            doer,
 		GetWorkingCopyUpdateFileDoer:        doer,
@@ -2429,6 +2434,30 @@ func (c *Client) GetServiceImportFile() goa.Endpoint {
 	}
 }
 
+// ReopenDiscardedRepair returns an endpoint that makes HTTP requests to the
+// highbay service reopen_discarded_repair server.
+func (c *Client) ReopenDiscardedRepair() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeReopenDiscardedRepairRequest(c.encoder)
+		decodeResponse = DecodeReopenDiscardedRepairResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildReopenDiscardedRepairRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ReopenDiscardedRepairDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "reopen_discarded_repair", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
 // GetWorkspace returns an endpoint that makes HTTP requests to the highbay
 // service get_workspace server.
 func (c *Client) GetWorkspace() goa.Endpoint {
@@ -3055,10 +3084,15 @@ func (c *Client) ApproveLegacyCleanup() goa.Endpoint {
 // highbay service discard_legacy_cleanup server.
 func (c *Client) DiscardLegacyCleanup() goa.Endpoint {
 	var (
+		encodeRequest  = EncodeDiscardLegacyCleanupRequest(c.encoder)
 		decodeResponse = DecodeDiscardLegacyCleanupResponse(c.decoder, c.RestoreResponseBody)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildDiscardLegacyCleanupRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
 		if err != nil {
 			return nil, err
 		}
@@ -3232,10 +3266,15 @@ func (c *Client) RecoverRepositoryDiff() goa.Endpoint {
 // highbay service discard_test_repair server.
 func (c *Client) DiscardTestRepair() goa.Endpoint {
 	var (
+		encodeRequest  = EncodeDiscardTestRepairRequest(c.encoder)
 		decodeResponse = DecodeDiscardTestRepairResponse(c.decoder, c.RestoreResponseBody)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildDiscardTestRepairRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
 		if err != nil {
 			return nil, err
 		}

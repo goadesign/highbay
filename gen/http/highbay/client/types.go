@@ -449,6 +449,13 @@ type RerunBaselineCheckRequestBody struct {
 	OpID string `form:"op_id" json:"op_id" xml:"op_id"`
 }
 
+// ReopenDiscardedRepairRequestBody is the type of the "highbay" service
+// "reopen_discarded_repair" endpoint HTTP request body.
+type ReopenDiscardedRepairRequestBody struct {
+	// The exact discard shown when the owner opened the retained attempt.
+	RetentionID string `form:"retention_id" json:"retention_id" xml:"retention_id"`
+}
+
 // RestoreMissingWorkingCopyRequestBody is the type of the "highbay" service
 // "restore_missing_working_copy" endpoint HTTP request body.
 type RestoreMissingWorkingCopyRequestBody struct {
@@ -2366,6 +2373,9 @@ type GetWorkspaceResponseBody struct {
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
 	// Saved baseline test repair when the owner has started one.
 	TestRepair *TestRepairResponseBody `form:"test_repair,omitempty" json:"test_repair,omitempty" xml:"test_repair,omitempty"`
+	// Discarded repairs and legacy cleanups retained for this owner. Empty when
+	// there are no retained attempts.
+	DiscardedRepairs []*DiscardedRepairResponseBody `form:"discarded_repairs,omitempty" json:"discarded_repairs,omitempty" xml:"discarded_repairs,omitempty"`
 	// The acceptance-test check awaiting the owner's confirmation. It can outlive
 	// the Build that started it.
 	TesterCheckRecovery *TesterCheckRecoveryResponseBody `form:"tester_check_recovery,omitempty" json:"tester_check_recovery,omitempty" xml:"tester_check_recovery,omitempty"`
@@ -2967,6 +2977,9 @@ type SkipLegacyCleanupResponseBody struct {
 type StartLegacyCleanupResponseBody struct {
 	// The attempt the owner inspects, applies, or discards.
 	CleanupID *string `form:"cleanup_id,omitempty" json:"cleanup_id,omitempty" xml:"cleanup_id,omitempty"`
+	// The discard this active cleanup was reopened from, present only for a
+	// reopened cleanup.
+	ReopenedFrom *string `form:"reopened_from,omitempty" json:"reopened_from,omitempty" xml:"reopened_from,omitempty"`
 	// Current progress of the isolated cleanup.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 	// Verified migration commit from which this cleanup started.
@@ -2991,6 +3004,9 @@ type StartLegacyCleanupResponseBody struct {
 type ApproveLegacyCleanupResponseBody struct {
 	// The attempt the owner inspects, applies, or discards.
 	CleanupID *string `form:"cleanup_id,omitempty" json:"cleanup_id,omitempty" xml:"cleanup_id,omitempty"`
+	// The discard this active cleanup was reopened from, present only for a
+	// reopened cleanup.
+	ReopenedFrom *string `form:"reopened_from,omitempty" json:"reopened_from,omitempty" xml:"reopened_from,omitempty"`
 	// Current progress of the isolated cleanup.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 	// Verified migration commit from which this cleanup started.
@@ -3015,6 +3031,9 @@ type ApproveLegacyCleanupResponseBody struct {
 type DiscardLegacyCleanupResponseBody struct {
 	// The attempt the owner inspects, applies, or discards.
 	CleanupID *string `form:"cleanup_id,omitempty" json:"cleanup_id,omitempty" xml:"cleanup_id,omitempty"`
+	// The discard this active cleanup was reopened from, present only for a
+	// reopened cleanup.
+	ReopenedFrom *string `form:"reopened_from,omitempty" json:"reopened_from,omitempty" xml:"reopened_from,omitempty"`
 	// Current progress of the isolated cleanup.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 	// Verified migration commit from which this cleanup started.
@@ -3107,6 +3126,9 @@ type CheckLegacyCleanupResponseBody struct {
 type StartTestRepairResponseBody struct {
 	// Identifier for reading the diff, approving, or discarding this repair.
 	RepairID *string `form:"repair_id,omitempty" json:"repair_id,omitempty" xml:"repair_id,omitempty"`
+	// The discard this active repair was reopened from, present only for a
+	// reopened repair.
+	ReopenedFrom *string `form:"reopened_from,omitempty" json:"reopened_from,omitempty" xml:"reopened_from,omitempty"`
 	// Starting commit on which Highbay observed the repair reason.
 	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
 	// Local branch checked out when the owner started the repair.
@@ -3138,6 +3160,9 @@ type StartTestRepairResponseBody struct {
 type ApproveTestRepairResponseBody struct {
 	// Identifier for reading the diff, approving, or discarding this repair.
 	RepairID *string `form:"repair_id,omitempty" json:"repair_id,omitempty" xml:"repair_id,omitempty"`
+	// The discard this active repair was reopened from, present only for a
+	// reopened repair.
+	ReopenedFrom *string `form:"reopened_from,omitempty" json:"reopened_from,omitempty" xml:"reopened_from,omitempty"`
 	// Starting commit on which Highbay observed the repair reason.
 	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
 	// Local branch checked out when the owner started the repair.
@@ -3169,6 +3194,9 @@ type ApproveTestRepairResponseBody struct {
 type DiscardTestRepairResponseBody struct {
 	// Identifier for reading the diff, approving, or discarding this repair.
 	RepairID *string `form:"repair_id,omitempty" json:"repair_id,omitempty" xml:"repair_id,omitempty"`
+	// The discard this active repair was reopened from, present only for a
+	// reopened repair.
+	ReopenedFrom *string `form:"reopened_from,omitempty" json:"reopened_from,omitempty" xml:"reopened_from,omitempty"`
 	// Starting commit on which Highbay observed the repair reason.
 	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
 	// Local branch checked out when the owner started the repair.
@@ -10006,6 +10034,63 @@ type GetServiceImportFileUnavailableResponseBody struct {
 // service "get_service_import_file" endpoint HTTP response body for the
 // "forbidden" error.
 type GetServiceImportFileForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ReopenDiscardedRepairForbiddenResponseBody is the type of the "highbay"
+// service "reopen_discarded_repair" endpoint HTTP response body for the
+// "forbidden" error.
+type ReopenDiscardedRepairForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ReopenDiscardedRepairNotFoundResponseBody is the type of the "highbay"
+// service "reopen_discarded_repair" endpoint HTTP response body for the
+// "not_found" error.
+type ReopenDiscardedRepairNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ReopenDiscardedRepairConflictResponseBody is the type of the "highbay"
+// service "reopen_discarded_repair" endpoint HTTP response body for the
+// "conflict" error.
+type ReopenDiscardedRepairConflictResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -21606,6 +21691,9 @@ type ReadingSavedRepositoryCheckResponseBody struct {
 type TestRepairResponseBody struct {
 	// Identifier for reading the diff, approving, or discarding this repair.
 	RepairID *string `form:"repair_id,omitempty" json:"repair_id,omitempty" xml:"repair_id,omitempty"`
+	// The discard this active repair was reopened from, present only for a
+	// reopened repair.
+	ReopenedFrom *string `form:"reopened_from,omitempty" json:"reopened_from,omitempty" xml:"reopened_from,omitempty"`
 	// Starting commit on which Highbay observed the repair reason.
 	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
 	// Local branch checked out when the owner started the repair.
@@ -21716,6 +21804,26 @@ type RepairApprovalAvailableResponseBody struct {
 type RepairApprovalUnavailableResponseBody struct {
 	// What the owner can do before approving or starting a different repair.
 	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// DiscardedRepairResponseBody is used to define fields on response body types.
+type DiscardedRepairResponseBody struct {
+	// The original repair or cleanup attempt ID.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// The discard the owner is reviewing. A new discard of a reopened repair has a
+	// different ID.
+	RetentionID *string `form:"retention_id,omitempty" json:"retention_id,omitempty" xml:"retention_id,omitempty"`
+	// The kind of work the attempt performed.
+	Kind *string `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
+	// The recorded path of the working copy.
+	Folder *string `form:"folder,omitempty" json:"folder,omitempty" xml:"folder,omitempty"`
+	// The original private Git branch name.
+	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
+	// Whether the saved folder and its original Git registration are still
+	// verifiable.
+	CopyAvailable *bool `form:"copy_available,omitempty" json:"copy_available,omitempty" xml:"copy_available,omitempty"`
+	// Why the copy cannot be reopened. Omitted when the owner can reopen it.
+	ReopenBlocker *string `form:"reopen_blocker,omitempty" json:"reopen_blocker,omitempty" xml:"reopen_blocker,omitempty"`
 }
 
 // TesterCheckRecoveryResponseBody is used to define fields on response body
@@ -21857,6 +21965,9 @@ type RepositoryMigrationResponseBody struct {
 type LegacyCleanupResponseBody struct {
 	// The attempt the owner inspects, applies, or discards.
 	CleanupID *string `form:"cleanup_id,omitempty" json:"cleanup_id,omitempty" xml:"cleanup_id,omitempty"`
+	// The discard this active cleanup was reopened from, present only for a
+	// reopened cleanup.
+	ReopenedFrom *string `form:"reopened_from,omitempty" json:"reopened_from,omitempty" xml:"reopened_from,omitempty"`
 	// Current progress of the isolated cleanup.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 	// Verified migration commit from which this cleanup started.
@@ -49565,6 +49676,15 @@ func NewRerunBaselineCheckRequestBody(p *highbay.RerunBaselineCheckPayload) *Rer
 	return body
 }
 
+// NewReopenDiscardedRepairRequestBody builds the HTTP request body from the
+// payload of the "reopen_discarded_repair" endpoint of the "highbay" service.
+func NewReopenDiscardedRepairRequestBody(p *highbay.ReopenDiscardedRepairPayload) *ReopenDiscardedRepairRequestBody {
+	body := &ReopenDiscardedRepairRequestBody{
+		RetentionID: p.RetentionID,
+	}
+	return body
+}
+
 // NewRestoreMissingWorkingCopyRequestBody builds the HTTP request body from
 // the payload of the "restore_missing_working_copy" endpoint of the "highbay"
 // service.
@@ -56936,6 +57056,51 @@ func NewGetServiceImportFileForbidden(body *GetServiceImportFileForbiddenRespons
 	return v
 }
 
+// NewReopenDiscardedRepairForbidden builds a highbay service
+// reopen_discarded_repair endpoint forbidden error.
+func NewReopenDiscardedRepairForbidden(body *ReopenDiscardedRepairForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewReopenDiscardedRepairNotFound builds a highbay service
+// reopen_discarded_repair endpoint not_found error.
+func NewReopenDiscardedRepairNotFound(body *ReopenDiscardedRepairNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewReopenDiscardedRepairConflict builds a highbay service
+// reopen_discarded_repair endpoint conflict error.
+func NewReopenDiscardedRepairConflict(body *ReopenDiscardedRepairConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewGetWorkspaceWorkspaceOverviewOK builds a "highbay" service
 // "get_workspace" endpoint result from a HTTP "OK" response.
 func NewGetWorkspaceWorkspaceOverviewOK(body *GetWorkspaceResponseBody) *highbay.WorkspaceOverview {
@@ -57058,6 +57223,14 @@ func NewGetWorkspaceWorkspaceOverviewOK(body *GetWorkspaceResponseBody) *highbay
 	}
 	if body.TestRepair != nil {
 		v.TestRepair = unmarshalTestRepairResponseBodyToHighbayTestRepair(body.TestRepair)
+	}
+	v.DiscardedRepairs = make([]*highbay.DiscardedRepair, len(body.DiscardedRepairs))
+	for i, val := range body.DiscardedRepairs {
+		if val == nil {
+			v.DiscardedRepairs[i] = nil
+			continue
+		}
+		v.DiscardedRepairs[i] = unmarshalDiscardedRepairResponseBodyToHighbayDiscardedRepair(val)
 	}
 	if body.TesterCheckRecovery != nil {
 		v.TesterCheckRecovery = unmarshalTesterCheckRecoveryResponseBodyToHighbayTesterCheckRecovery(body.TesterCheckRecovery)
@@ -59089,6 +59262,7 @@ func NewSkipLegacyCleanupForbidden(body *SkipLegacyCleanupForbiddenResponseBody)
 func NewStartLegacyCleanupLegacyCleanupAccepted(body *StartLegacyCleanupResponseBody) *highbay.LegacyCleanup {
 	v := &highbay.LegacyCleanup{
 		CleanupID:     highbay.LegacyCleanupID(*body.CleanupID),
+		ReopenedFrom:  body.ReopenedFrom,
 		State:         highbay.LegacyCleanupState(*body.State),
 		BaseCommit:    highbay.RepositoryCommit(*body.BaseCommit),
 		WorkerAction:  highbay.RepairWorkerAction(*body.WorkerAction),
@@ -59187,6 +59361,7 @@ func NewStartLegacyCleanupForbidden(body *StartLegacyCleanupForbiddenResponseBod
 func NewApproveLegacyCleanupLegacyCleanupOK(body *ApproveLegacyCleanupResponseBody) *highbay.LegacyCleanup {
 	v := &highbay.LegacyCleanup{
 		CleanupID:     highbay.LegacyCleanupID(*body.CleanupID),
+		ReopenedFrom:  body.ReopenedFrom,
 		State:         highbay.LegacyCleanupState(*body.State),
 		BaseCommit:    highbay.RepositoryCommit(*body.BaseCommit),
 		WorkerAction:  highbay.RepairWorkerAction(*body.WorkerAction),
@@ -59300,6 +59475,7 @@ func NewApproveLegacyCleanupForbidden(body *ApproveLegacyCleanupForbiddenRespons
 func NewDiscardLegacyCleanupLegacyCleanupOK(body *DiscardLegacyCleanupResponseBody) *highbay.LegacyCleanup {
 	v := &highbay.LegacyCleanup{
 		CleanupID:     highbay.LegacyCleanupID(*body.CleanupID),
+		ReopenedFrom:  body.ReopenedFrom,
 		State:         highbay.LegacyCleanupState(*body.State),
 		BaseCommit:    highbay.RepositoryCommit(*body.BaseCommit),
 		WorkerAction:  highbay.RepairWorkerAction(*body.WorkerAction),
@@ -59685,6 +59861,7 @@ func NewCheckLegacyCleanupForbidden(body *CheckLegacyCleanupForbiddenResponseBod
 func NewStartTestRepairTestRepairAccepted(body *StartTestRepairResponseBody) *highbay.TestRepair {
 	v := &highbay.TestRepair{
 		RepairID:      highbay.TestRepairID(*body.RepairID),
+		ReopenedFrom:  body.ReopenedFrom,
 		BaseCommit:    highbay.RepositoryCommit(*body.BaseCommit),
 		TargetBranch:  *body.TargetBranch,
 		State:         highbay.TestRepairState(*body.State),
@@ -59822,6 +59999,7 @@ func NewStartTestRepairForbidden(body *StartTestRepairForbiddenResponseBody) *go
 func NewApproveTestRepairTestRepairOK(body *ApproveTestRepairResponseBody) *highbay.TestRepair {
 	v := &highbay.TestRepair{
 		RepairID:      highbay.TestRepairID(*body.RepairID),
+		ReopenedFrom:  body.ReopenedFrom,
 		BaseCommit:    highbay.RepositoryCommit(*body.BaseCommit),
 		TargetBranch:  *body.TargetBranch,
 		State:         highbay.TestRepairState(*body.State),
@@ -60034,6 +60212,7 @@ func NewRecoverRepositoryDiffForbidden(body *RecoverRepositoryDiffForbiddenRespo
 func NewDiscardTestRepairTestRepairOK(body *DiscardTestRepairResponseBody) *highbay.TestRepair {
 	v := &highbay.TestRepair{
 		RepairID:      highbay.TestRepairID(*body.RepairID),
+		ReopenedFrom:  body.ReopenedFrom,
 		BaseCommit:    highbay.RepositoryCommit(*body.BaseCommit),
 		TargetBranch:  *body.TargetBranch,
 		State:         highbay.TestRepairState(*body.State),
@@ -70501,6 +70680,9 @@ func ValidateGetWorkspaceResponseBody(body *GetWorkspaceResponseBody) (err error
 	if body.WorkingCopyUpdates == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("working_copy_updates", "body"))
 	}
+	if body.DiscardedRepairs == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("discarded_repairs", "body"))
+	}
 	if body.Team != nil {
 		if err2 := validateTeamSnapshotResponseBody(body.Team, "body.team"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -70614,6 +70796,13 @@ func ValidateGetWorkspaceResponseBody(body *GetWorkspaceResponseBody) (err error
 	if body.TestRepair != nil {
 		if err2 := validateTestRepairResponseBody(body.TestRepair, "body.test_repair"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.DiscardedRepairs {
+		if e != nil {
+			if err2 := validateDiscardedRepairResponseBody(e, "body.discarded_repairs[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	if body.TesterCheckRecovery != nil {
@@ -71660,6 +71849,9 @@ func ValidateStartLegacyCleanupResponseBody(body *StartLegacyCleanupResponseBody
 	if body.CleanupID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.cleanup_id", *body.CleanupID, "^[0-9a-f]{32}$"))
 	}
+	if body.ReopenedFrom != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reopened_from", *body.ReopenedFrom, "^[0-9a-f]{32}$"))
+	}
 	if body.State != nil {
 		if !(*body.State == "preparing" || *body.State == "working" || *body.State == "checking" || *body.State == "verifying_story" || *body.State == "ready_for_approval" || *body.State == "setup_failed" || *body.State == "interrupted" || *body.State == "merging" || *body.State == "merged" || *body.State == "discarding" || *body.State == "discarded") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"preparing", "working", "checking", "verifying_story", "ready_for_approval", "setup_failed", "interrupted", "merging", "merged", "discarding", "discarded"}))
@@ -71722,6 +71914,9 @@ func ValidateApproveLegacyCleanupResponseBody(body *ApproveLegacyCleanupResponse
 	if body.CleanupID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.cleanup_id", *body.CleanupID, "^[0-9a-f]{32}$"))
 	}
+	if body.ReopenedFrom != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reopened_from", *body.ReopenedFrom, "^[0-9a-f]{32}$"))
+	}
 	if body.State != nil {
 		if !(*body.State == "preparing" || *body.State == "working" || *body.State == "checking" || *body.State == "verifying_story" || *body.State == "ready_for_approval" || *body.State == "setup_failed" || *body.State == "interrupted" || *body.State == "merging" || *body.State == "merged" || *body.State == "discarding" || *body.State == "discarded") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"preparing", "working", "checking", "verifying_story", "ready_for_approval", "setup_failed", "interrupted", "merging", "merged", "discarding", "discarded"}))
@@ -71783,6 +71978,9 @@ func ValidateDiscardLegacyCleanupResponseBody(body *DiscardLegacyCleanupResponse
 	}
 	if body.CleanupID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.cleanup_id", *body.CleanupID, "^[0-9a-f]{32}$"))
+	}
+	if body.ReopenedFrom != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reopened_from", *body.ReopenedFrom, "^[0-9a-f]{32}$"))
 	}
 	if body.State != nil {
 		if !(*body.State == "preparing" || *body.State == "working" || *body.State == "checking" || *body.State == "verifying_story" || *body.State == "ready_for_approval" || *body.State == "setup_failed" || *body.State == "interrupted" || *body.State == "merging" || *body.State == "merged" || *body.State == "discarding" || *body.State == "discarded") {
@@ -71996,6 +72194,9 @@ func ValidateStartTestRepairResponseBody(body *StartTestRepairResponseBody) (err
 	if body.RepairID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.repair_id", *body.RepairID, "^[0-9a-f]{32}$"))
 	}
+	if body.ReopenedFrom != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reopened_from", *body.ReopenedFrom, "^[0-9a-f]{32}$"))
+	}
 	if body.BaseCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.base_commit", *body.BaseCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
@@ -72093,6 +72294,9 @@ func ValidateApproveTestRepairResponseBody(body *ApproveTestRepairResponseBody) 
 	if body.RepairID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.repair_id", *body.RepairID, "^[0-9a-f]{32}$"))
 	}
+	if body.ReopenedFrom != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reopened_from", *body.ReopenedFrom, "^[0-9a-f]{32}$"))
+	}
 	if body.BaseCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.base_commit", *body.BaseCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
@@ -72189,6 +72393,9 @@ func ValidateDiscardTestRepairResponseBody(body *DiscardTestRepairResponseBody) 
 	}
 	if body.RepairID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.repair_id", *body.RepairID, "^[0-9a-f]{32}$"))
+	}
+	if body.ReopenedFrom != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reopened_from", *body.ReopenedFrom, "^[0-9a-f]{32}$"))
 	}
 	if body.BaseCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.base_commit", *body.BaseCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
@@ -83450,6 +83657,78 @@ func ValidateGetServiceImportFileUnavailableResponseBody(body *GetServiceImportF
 // ValidateGetServiceImportFileForbiddenResponseBody runs the validations
 // defined on GetServiceImportFileForbiddenResponseBody
 func ValidateGetServiceImportFileForbiddenResponseBody(body *GetServiceImportFileForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateReopenDiscardedRepairForbiddenResponseBody runs the validations
+// defined on ReopenDiscardedRepairForbiddenResponseBody
+func ValidateReopenDiscardedRepairForbiddenResponseBody(body *ReopenDiscardedRepairForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateReopenDiscardedRepairNotFoundResponseBody runs the validations
+// defined on ReopenDiscardedRepairNotFoundResponseBody
+func ValidateReopenDiscardedRepairNotFoundResponseBody(body *ReopenDiscardedRepairNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateReopenDiscardedRepairConflictResponseBody runs the validations
+// defined on ReopenDiscardedRepairConflictResponseBody
+func ValidateReopenDiscardedRepairConflictResponseBody(body *ReopenDiscardedRepairConflictResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -108952,6 +109231,9 @@ func ValidateTestRepairResponseBody(body *TestRepairResponseBody) (err error) {
 	if body.RepairID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.repair_id", *body.RepairID, "^[0-9a-f]{32}$"))
 	}
+	if body.ReopenedFrom != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reopened_from", *body.ReopenedFrom, "^[0-9a-f]{32}$"))
+	}
 	if body.BaseCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.base_commit", *body.BaseCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
@@ -109048,6 +109330,9 @@ func validateTestRepairResponseBody(body *TestRepairResponseBody, path string) (
 	}
 	if body.RepairID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".repair_id", *body.RepairID, "^[0-9a-f]{32}$"))
+	}
+	if body.ReopenedFrom != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".reopened_from", *body.ReopenedFrom, "^[0-9a-f]{32}$"))
 	}
 	if body.BaseCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".base_commit", *body.BaseCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
@@ -109514,6 +109799,76 @@ func validateRepairApprovalUnavailableResponseBody(body *RepairApprovalUnavailab
 	return
 }
 
+// ValidateDiscardedRepairResponseBody runs the validations defined on
+// DiscardedRepair
+func ValidateDiscardedRepairResponseBody(body *DiscardedRepairResponseBody) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.RetentionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("retention_id", "body"))
+	}
+	if body.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if body.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if body.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if body.CopyAvailable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("copy_available", "body"))
+	}
+	if body.ID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.id", *body.ID, "^[0-9a-f]{32}$"))
+	}
+	if body.RetentionID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.retention_id", *body.RetentionID, "^[0-9a-f]{32}$"))
+	}
+	if body.Kind != nil {
+		if !(*body.Kind == "test_repair" || *body.Kind == "legacy_cleanup") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"test_repair", "legacy_cleanup"}))
+		}
+	}
+	return
+}
+
+// validateDiscardedRepairResponseBody checks DiscardedRepair and reports
+// errors using the path supplied by its caller
+func validateDiscardedRepairResponseBody(body *DiscardedRepairResponseBody, path string) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", path))
+	}
+	if body.RetentionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("retention_id", path))
+	}
+	if body.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", path))
+	}
+	if body.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", path))
+	}
+	if body.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", path))
+	}
+	if body.CopyAvailable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("copy_available", path))
+	}
+	if body.ID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".id", *body.ID, "^[0-9a-f]{32}$"))
+	}
+	if body.RetentionID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".retention_id", *body.RetentionID, "^[0-9a-f]{32}$"))
+	}
+	if body.Kind != nil {
+		if !(*body.Kind == "test_repair" || *body.Kind == "legacy_cleanup") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"test_repair", "legacy_cleanup"}))
+		}
+	}
+	return
+}
+
 // ValidateTesterCheckRecoveryResponseBody runs the validations defined on
 // TesterCheckRecovery
 func ValidateTesterCheckRecoveryResponseBody(body *TesterCheckRecoveryResponseBody) (err error) {
@@ -109956,6 +110311,9 @@ func ValidateLegacyCleanupResponseBody(body *LegacyCleanupResponseBody) (err err
 	if body.CleanupID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.cleanup_id", *body.CleanupID, "^[0-9a-f]{32}$"))
 	}
+	if body.ReopenedFrom != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reopened_from", *body.ReopenedFrom, "^[0-9a-f]{32}$"))
+	}
 	if body.State != nil {
 		if !(*body.State == "preparing" || *body.State == "working" || *body.State == "checking" || *body.State == "verifying_story" || *body.State == "ready_for_approval" || *body.State == "setup_failed" || *body.State == "interrupted" || *body.State == "merging" || *body.State == "merged" || *body.State == "discarding" || *body.State == "discarded") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"preparing", "working", "checking", "verifying_story", "ready_for_approval", "setup_failed", "interrupted", "merging", "merged", "discarding", "discarded"}))
@@ -110017,6 +110375,9 @@ func validateLegacyCleanupResponseBody(body *LegacyCleanupResponseBody, path str
 	}
 	if body.CleanupID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".cleanup_id", *body.CleanupID, "^[0-9a-f]{32}$"))
+	}
+	if body.ReopenedFrom != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".reopened_from", *body.ReopenedFrom, "^[0-9a-f]{32}$"))
 	}
 	if body.State != nil {
 		if !(*body.State == "preparing" || *body.State == "working" || *body.State == "checking" || *body.State == "verifying_story" || *body.State == "ready_for_approval" || *body.State == "setup_failed" || *body.State == "interrupted" || *body.State == "merging" || *body.State == "merged" || *body.State == "discarding" || *body.State == "discarded") {

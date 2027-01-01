@@ -32648,6 +32648,7 @@ paths:
                                 cleanup_id: 358c772fba4fc858d00f5adc045b9885
                                 diff_available: false
                                 message: Explicabo soluta.
+                                reopened_from: ea0e3290b6c25438ecffa12c9dbe35d6
                                 state: preparing
                                 worker_action: resume
                 "403":
@@ -32813,9 +32814,19 @@ paths:
             tags:
                 - highbay
             summary: discard_legacy_cleanup highbay
-            description: Stop the cleanup worker and discard the attempt. If a checkout replacement prevents verification of the isolated copy, the result reports where Highbay left its files. The migration stays in place and the feature waits for a cleanup decision.
+            description: Stop the cleanup worker and keep its folder and branch in Discarded repairs. The migration stays in place and the feature waits for a cleanup decision.
             operationId: highbay#discard_legacy_cleanup
             parameters:
+                - name: reopened_from
+                  in: query
+                  description: The value shown on the active cleanup if it was reopened.
+                  allowEmptyValue: true
+                  schema:
+                    type: string
+                    description: The value shown on the active cleanup if it was reopened.
+                    example: 04e688e90e9f6a1b65b9c757542b092b
+                    pattern: ^[0-9a-f]{32}$
+                  example: 04e688e90e9f6a1b65b9c757542b092b
                 - name: cleanup_id
                   in: path
                   description: The attempt the owner wants to discard.
@@ -32865,6 +32876,7 @@ paths:
                                 cleanup_id: 358c772fba4fc858d00f5adc045b9885
                                 diff_available: true
                                 message: Voluptatem eos velit excepturi aut consectetur.
+                                reopened_from: aaab6af6e2d7480e0d15abf9888f2c54
                                 state: preparing
                                 worker_action: resume
                 "403":
@@ -33089,6 +33101,7 @@ paths:
                                     cleanup_id: 358c772fba4fc858d00f5adc045b9885
                                     diff_available: false
                                     message: Harum aut nobis cumque expedita non.
+                                    reopened_from: 6fda28a0b3ee01aae5c2a81a5bc23e18
                                     state: preparing
                                     worker_action: resume
                                 feature_change_id: Laborum et.
@@ -33334,6 +33347,7 @@ paths:
                                     cleanup_id: 358c772fba4fc858d00f5adc045b9885
                                     diff_available: false
                                     message: Harum aut nobis cumque expedita non.
+                                    reopened_from: 6fda28a0b3ee01aae5c2a81a5bc23e18
                                     state: preparing
                                     worker_action: resume
                                 feature_change_id: Sequi totam magni et magni voluptas.
@@ -33650,6 +33664,7 @@ paths:
                                 cleanup_id: 358c772fba4fc858d00f5adc045b9885
                                 diff_available: true
                                 message: Delectus est ab laborum ea.
+                                reopened_from: e5a263991c8976207babcf9b980ee341
                                 state: preparing
                                 worker_action: resume
                 "403":
@@ -33764,6 +33779,7 @@ paths:
                                     cleanup_id: 358c772fba4fc858d00f5adc045b9885
                                     diff_available: false
                                     message: Harum aut nobis cumque expedita non.
+                                    reopened_from: 6fda28a0b3ee01aae5c2a81a5bc23e18
                                     state: preparing
                                     worker_action: resume
                                 feature_change_id: Autem voluptatum exercitationem aliquid est numquam eum.
@@ -34190,6 +34206,7 @@ paths:
                                             - floor: cs1
                                               module: "35"
                                               resolved_version: o
+                                reopened_from: 996a263ab0366d4fd1d0cc7c687146e6
                                 repair_id: 7704542efcce2b9fb23190347d0a500a
                                 running_check:
                                     last_completed:
@@ -34389,6 +34406,7 @@ paths:
                                             - floor: cs1
                                               module: "35"
                                               resolved_version: o
+                                reopened_from: 1b49485f624b141377f276fc5099822b
                                 repair_id: 7704542efcce2b9fb23190347d0a500a
                                 running_check:
                                     last_completed:
@@ -34564,9 +34582,19 @@ paths:
             tags:
                 - highbay
             summary: discard_test_repair highbay
-            description: Stop the repair worker and discard the attempt. If a checkout replacement prevents verification of the isolated copy, the result reports where Highbay left its files. The project branch and any saved feature request are preserved.
+            description: Stop the repair worker and keep its folder and branch in Discarded repairs. The project branch and saved feature requests are preserved.
             operationId: highbay#discard_test_repair
             parameters:
+                - name: reopened_from
+                  in: query
+                  description: The value shown on the active repair if it was reopened.
+                  allowEmptyValue: true
+                  schema:
+                    type: string
+                    description: The value shown on the active repair if it was reopened.
+                    example: 2f8a0c81e3dd1d2c681fa04b19fc6b5e
+                    pattern: ^[0-9a-f]{32}$
+                  example: 2f8a0c81e3dd1d2c681fa04b19fc6b5e
                 - name: repair_id
                   in: path
                   description: The owner's attempt to discard.
@@ -34668,6 +34696,7 @@ paths:
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: running
                                         verdict: tests_failed
+                                reopened_from: d2ae433c903a38bdbab182f8228e1e60
                                 repair_id: 7704542efcce2b9fb23190347d0a500a
                                 running_check:
                                     last_completed:
@@ -35944,6 +35973,75 @@ paths:
                                 name: unavailable
                                 temporary: false
                                 timeout: false
+    /workspace/discarded-repairs/{id}/reopen:
+        post:
+            tags:
+                - highbay
+            summary: reopen_discarded_repair highbay
+            description: Restore the exact discarded attempt the project owner reviewed. It can only use the original working copy. Work shows whether a later decision or active attempt prevents reopening.
+            operationId: highbay#reopen_discarded_repair
+            parameters:
+                - name: id
+                  in: path
+                  description: The repair or cleanup in Discarded repairs.
+                  required: true
+                  schema:
+                    type: string
+                    description: The repair or cleanup in Discarded repairs.
+                    example: d9339da77cf0d05ce4e158f6c9a079eb
+                    pattern: ^[0-9a-f]{32}$
+                  example: d9339da77cf0d05ce4e158f6c9a079eb
+            requestBody:
+                description: Request body for reopen_discarded_repair.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ReopenDiscardedRepairRequestBody'
+                        example:
+                            retention_id: 33a0f90b20d0df532b45019a8a50802b
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: There is no retained repair with this ID.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The copy changed, a later decision settled the work, or another operation holds its slot.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
     /workspace/draft/update:
         post:
             tags:
@@ -36525,6 +36623,21 @@ paths:
                                             starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                       state: proposal
                                       summary: Nesciunt odit rerum molestias quos temporibus.
+                                discarded_repairs:
+                                    - branch: Eos aut numquam.
+                                      copy_available: false
+                                      folder: Pariatur dolor ipsa itaque et quia facilis.
+                                      id: fb129a104623926379519d079cca5877
+                                      kind: legacy_cleanup
+                                      reopen_blocker: Sint eos consequatur facere.
+                                      retention_id: daf41366d22f89d563a3fe053e44c625
+                                    - branch: Eos aut numquam.
+                                      copy_available: false
+                                      folder: Pariatur dolor ipsa itaque et quia facilis.
+                                      id: fb129a104623926379519d079cca5877
+                                      kind: legacy_cleanup
+                                      reopen_blocker: Sint eos consequatur facere.
+                                      retention_id: daf41366d22f89d563a3fe053e44c625
                                 has_current_design: true
                                 initializing_phase: Suscipit odit dicta repellendus laborum.
                                 merged:
@@ -36587,6 +36700,7 @@ paths:
                                         cleanup_id: 358c772fba4fc858d00f5adc045b9885
                                         diff_available: false
                                         message: Harum aut nobis cumque expedita non.
+                                        reopened_from: 6fda28a0b3ee01aae5c2a81a5bc23e18
                                         state: preparing
                                         worker_action: resume
                                     feature_change_id: Et dolorem.
@@ -37272,6 +37386,7 @@ paths:
                                                 - floor: cs1
                                                   module: "35"
                                                   resolved_version: o
+                                    reopened_from: d59e89512b1b1379f42fc453ee0c2860
                                     repair_id: 7704542efcce2b9fb23190347d0a500a
                                     running_check:
                                         last_completed:
@@ -54788,6 +54903,58 @@ components:
                 - modified_declarations
                 - version_deltas
                 - summary
+        DiscardedRepair:
+            type: object
+            properties:
+                branch:
+                    type: string
+                    description: The original private Git branch name.
+                    example: Eos aut numquam.
+                copy_available:
+                    type: boolean
+                    description: Whether the saved folder and its original Git registration are still verifiable.
+                    example: false
+                folder:
+                    type: string
+                    description: The recorded path of the working copy.
+                    example: Pariatur dolor ipsa itaque et quia facilis.
+                id:
+                    type: string
+                    description: The original repair or cleanup attempt ID.
+                    example: fb129a104623926379519d079cca5877
+                    pattern: ^[0-9a-f]{32}$
+                kind:
+                    type: string
+                    description: The kind of work the attempt performed.
+                    example: legacy_cleanup
+                    enum:
+                        - test_repair
+                        - legacy_cleanup
+                reopen_blocker:
+                    type: string
+                    description: Why the copy cannot be reopened. Omitted when the owner can reopen it.
+                    example: Sint eos consequatur facere.
+                retention_id:
+                    type: string
+                    description: The discard the owner is reviewing. A new discard of a reopened repair has a different ID.
+                    example: daf41366d22f89d563a3fe053e44c625
+                    pattern: ^[0-9a-f]{32}$
+            description: A repair or legacy cleanup the project owner discarded. Its saved branch and folder can be inspected from Work.
+            example:
+                branch: Eos aut numquam.
+                copy_available: false
+                folder: Pariatur dolor ipsa itaque et quia facilis.
+                id: fb129a104623926379519d079cca5877
+                kind: legacy_cleanup
+                reopen_blocker: Sint eos consequatur facere.
+                retention_id: daf41366d22f89d563a3fe053e44c625
+            required:
+                - id
+                - retention_id
+                - kind
+                - folder
+                - branch
+                - copy_available
         DismissTeamNoticeRequestBody:
             type: object
             properties:
@@ -56783,6 +56950,11 @@ components:
                     type: string
                     description: 'Actionable detail for the owner: why the current operation cannot continue, where a discard left files, or which working copy or branch Highbay kept after the merge and why.'
                     example: Harum aut nobis cumque expedita non.
+                reopened_from:
+                    type: string
+                    description: The discard this active cleanup was reopened from, present only for a reopened cleanup.
+                    example: 6fda28a0b3ee01aae5c2a81a5bc23e18
+                    pattern: ^[0-9a-f]{32}$
                 state:
                     type: string
                     description: Current progress of the isolated cleanup.
@@ -56840,6 +57012,7 @@ components:
                 cleanup_id: 358c772fba4fc858d00f5adc045b9885
                 diff_available: false
                 message: Harum aut nobis cumque expedita non.
+                reopened_from: 6fda28a0b3ee01aae5c2a81a5bc23e18
                 state: preparing
                 worker_action: resume
             required:
@@ -63976,6 +64149,19 @@ components:
             type: object
             description: The Architect removed the outcome the person asked to change.
             example: {}
+        ReopenDiscardedRepairRequestBody:
+            type: object
+            properties:
+                retention_id:
+                    type: string
+                    description: The exact discard shown when the owner opened the retained attempt.
+                    example: 33a0f90b20d0df532b45019a8a50802b
+                    pattern: ^[0-9a-f]{32}$
+            description: Request body for reopen_discarded_repair.
+            example:
+                retention_id: 33a0f90b20d0df532b45019a8a50802b
+            required:
+                - retention_id
         RepairApprovalAvailable:
             type: object
             description: Highbay can apply this candidate to the original local branch if the owner approves it now.
@@ -65738,6 +65924,7 @@ components:
                     cleanup_id: 358c772fba4fc858d00f5adc045b9885
                     diff_available: false
                     message: Harum aut nobis cumque expedita non.
+                    reopened_from: 6fda28a0b3ee01aae5c2a81a5bc23e18
                     state: preparing
                     worker_action: resume
                 feature_change_id: Et dolorem.
@@ -90204,6 +90391,11 @@ components:
                           required:
                             - type
                             - value
+                reopened_from:
+                    type: string
+                    description: The discard this active repair was reopened from, present only for a reopened repair.
+                    example: d59e89512b1b1379f42fc453ee0c2860
+                    pattern: ^[0-9a-f]{32}$
                 repair_id:
                     type: string
                     description: Identifier for reading the diff, approving, or discarding this repair.
@@ -90326,6 +90518,7 @@ components:
                             - floor: cs1
                               module: "35"
                               resolved_version: o
+                reopened_from: d59e89512b1b1379f42fc453ee0c2860
                 repair_id: 7704542efcce2b9fb23190347d0a500a
                 running_check:
                     last_completed:
@@ -101877,6 +102070,26 @@ components:
                                 starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                           state: proposal
                           summary: Nesciunt odit rerum molestias quos temporibus.
+                discarded_repairs:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/DiscardedRepair'
+                    description: Discarded repairs and legacy cleanups retained for this owner. Empty when there are no retained attempts.
+                    example:
+                        - branch: Eos aut numquam.
+                          copy_available: false
+                          folder: Pariatur dolor ipsa itaque et quia facilis.
+                          id: fb129a104623926379519d079cca5877
+                          kind: legacy_cleanup
+                          reopen_blocker: Sint eos consequatur facere.
+                          retention_id: daf41366d22f89d563a3fe053e44c625
+                        - branch: Eos aut numquam.
+                          copy_available: false
+                          folder: Pariatur dolor ipsa itaque et quia facilis.
+                          id: fb129a104623926379519d079cca5877
+                          kind: legacy_cleanup
+                          reopen_blocker: Sint eos consequatur facere.
+                          retention_id: daf41366d22f89d563a3fe053e44c625
                 has_current_design:
                     type: boolean
                     description: Offers Current design after the first merge or when a committed Golden Path design already declares services.
@@ -102326,6 +102539,21 @@ components:
                             starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                       state: proposal
                       summary: Nesciunt odit rerum molestias quos temporibus.
+                discarded_repairs:
+                    - branch: Eos aut numquam.
+                      copy_available: false
+                      folder: Pariatur dolor ipsa itaque et quia facilis.
+                      id: fb129a104623926379519d079cca5877
+                      kind: legacy_cleanup
+                      reopen_blocker: Sint eos consequatur facere.
+                      retention_id: daf41366d22f89d563a3fe053e44c625
+                    - branch: Eos aut numquam.
+                      copy_available: false
+                      folder: Pariatur dolor ipsa itaque et quia facilis.
+                      id: fb129a104623926379519d079cca5877
+                      kind: legacy_cleanup
+                      reopen_blocker: Sint eos consequatur facere.
+                      retention_id: daf41366d22f89d563a3fe053e44c625
                 has_current_design: true
                 initializing_phase: Suscipit odit dicta repellendus laborum.
                 merged:
@@ -102388,6 +102616,7 @@ components:
                         cleanup_id: 358c772fba4fc858d00f5adc045b9885
                         diff_available: false
                         message: Harum aut nobis cumque expedita non.
+                        reopened_from: 6fda28a0b3ee01aae5c2a81a5bc23e18
                         state: preparing
                         worker_action: resume
                     feature_change_id: Et dolorem.
@@ -103073,6 +103302,7 @@ components:
                                 - floor: cs1
                                   module: "35"
                                   resolved_version: o
+                    reopened_from: d59e89512b1b1379f42fc453ee0c2860
                     repair_id: 7704542efcce2b9fb23190347d0a500a
                     running_check:
                         last_completed:
@@ -103180,6 +103410,7 @@ components:
                 - waiting
                 - unreadable
                 - working_copy_updates
+                - discarded_repairs
         WorkspaceProposal:
             type: object
             properties:

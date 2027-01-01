@@ -12,12 +12,14 @@ import {
 } from "./domain/test-repair";
 import type { ServiceFilesSource } from "./features/build/build-model";
 import type { Failure, Outcome } from "./transport";
+import type { WorkspaceAddress } from "./domain/journey";
 import type {
   BaselineTestFailure, GetLegacyCleanupFileSourceRequest,
   GetTestRepairFileRequest, LegacyCleanup, Operations, TesterCheckRecovery, TestRepair, WorkspaceAdoption,
   WorkspaceOpenBuild, WorkspaceOverview,
 } from "./types";
 import { changedCheckStatus, createCheckActions, type CheckActionsHost, type CheckSubject } from "./workspace-check-actions";
+import { createDiscardedRepairActions } from "./workspace-discarded-repair-actions";
 import { createReviewDiffController } from "./workspace-review-diff-controller";
 
 export interface AdoptionControllerHost extends CheckActionsHost {
@@ -28,6 +30,7 @@ export interface AdoptionControllerHost extends CheckActionsHost {
   // session ended.
   rereadAfterAction: () => Promise<boolean | "outdated">;
   acceptDiscard: (attempt: TestRepair | LegacyCleanup) => void;
+  repositoryWork: { workspace: () => WorkspaceOverview | null; navigate: (target: WorkspaceAddress) => void };
   // closeReference closes the Reference pane, which shares the side place
   // with check output and review files; only one of them is open at a time.
   closeReference: () => void;
@@ -114,6 +117,9 @@ function emptyStoryReport(): CleanupStoryReportState {
 }
 
 export function createAdoptionController(host: AdoptionControllerHost) {
+  const retained = createDiscardedRepairActions({
+    ...host, ...host.repositoryWork, clearCandidateReview, action: (kind) => state[kind],
+  });
   const reviewDiff = createReviewDiffController({
     ...host,
     canRestore: (kind) => state[kind].pending === null,
@@ -133,6 +139,8 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     repair: actionState<"start" | "approve" | "discard">(),
     confirmedRepairKey: null as string | null,
     cleanup: actionState<"start" | "skip" | "approve" | "discard">(),
+    get discarded() { return retained.state.discarded; },
+    get repairFocus() { return retained.state.repairFocus; },
     confirmedCleanupKey: null as string | null,
     evidence: null as Evidence | null,
     get diff(): RepairDiffState { return reviewDiff.diff; },
@@ -155,6 +163,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     state.repair = actionState();
     state.confirmedRepairKey = null;
     state.cleanup = actionState();
+    retained.reset();
     state.confirmedCleanupKey = null;
     state.storyReport = emptyStoryReport();
   }
@@ -760,15 +769,6 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     await readEvidence(result);
   }
 
-  function discardTestRepair(repairID: string) {
-    return runAction("repair", "discard", () => host.request("discard_test_repair", { repair_id: repairID }), (repair) => {
-      clearCandidateReview("repair", repairID);
-      host.acceptDiscard(repair);
-      const status = repair.reason.type === "failed_baseline" ? "Baseline test repair discarded." : "Update discarded.";
-      return repair.message === undefined ? status : `${status} ${repair.message}`;
-    });
-  }
-
   function setRepairConfirmed(key: string, checked: boolean) {
     state.confirmedRepairKey = checked ? key : null;
     host.render();
@@ -822,15 +822,6 @@ export function createAdoptionController(host: AdoptionControllerHost) {
         cleanup.candidate.module_check.op_id === checkOpID && cleanup.message === failure.message ? null : failure.message;
     });
     await readEvidence(result);
-  }
-
-  function discardLegacyCleanup(cleanupID: string) {
-    return runAction("cleanup", "discard", () => host.request("discard_legacy_cleanup", { cleanup_id: cleanupID }), (cleanup) => {
-      clearCandidateReview("cleanup", cleanupID);
-      host.acceptDiscard(cleanup);
-      const status = "Legacy cleanup discarded.";
-      return cleanup.message === undefined ? status : `${status} ${cleanup.message}`;
-    });
   }
 
   function clearCandidateReview(kind: "repair" | "cleanup", subjectID: string) {
@@ -921,12 +912,17 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     loadMoreOutput,
     startTestRepair,
     approveTestRepair,
-    discardTestRepair,
+    discardTestRepair: retained.discardTestRepair,
     setRepairConfirmed,
     startLegacyCleanup,
     skipLegacyCleanup,
     approveLegacyCleanup,
-    discardLegacyCleanup,
+    discardLegacyCleanup: retained.discardLegacyCleanup,
+    reopenDiscardedRepair: retained.reopenDiscardedRepair,
+    checkReopenedRepair: retained.checkReopenedRepair,
+    discardNotice: retained.discardNotice,
+    openDiscardedRepairs: retained.openDiscardedRepairs,
+    focusRepairTarget: retained.focusRepairTarget,
     setCleanupConfirmed,
     openCleanupStoryReport,
     retryCleanupStoryReport,

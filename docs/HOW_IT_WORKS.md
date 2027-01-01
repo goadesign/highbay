@@ -323,9 +323,10 @@ observed repository class, module path, commit, and any readiness findings:
   page explain that the code changed and the Architect needs to check your plan
   again before design starts); Highbay waits until the Architect confirms or
   updates the scope and outcomes on the new commit before drafting continues.
-  Discarding the repair removes its separate working
-  copy, including any uncommitted or ignored files in it, and keeps the
-  request saved on your current branch.
+  **Discard** stops the agent and keeps its working copy, branch, and any
+  uncommitted or ignored files. Open **Discarded repairs** in **Work** to find
+  the folder or reopen the same attempt. This also applies to **Discard cleanup**.
+  You can still inspect a cleanup you later skipped or merged.
   If a repair check stops during testing, Discover shows the package failures
   Go confirmed and keeps the saved output. Approval stays unavailable until
   both checks finish.
