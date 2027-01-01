@@ -85,6 +85,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     openDesignUpdates: null as OpenDesignUpdates | null,
     designUpdatePending: false,
     designUpdateRefreshing: false,
+    designUpdateNeedsRefresh: false,
     designUpdateError: null as string | null,
     designUpdateFocus: null as DesignUpdateFocusTarget | null,
     settledDesignConflict: null as SettledDesignConflict | null,

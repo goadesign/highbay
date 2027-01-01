@@ -187,7 +187,12 @@ export function useDesignUpdateConflict({
   availability?: ActionAvailability;
   actionBusy: boolean;
   refreshing?: boolean;
-  onResolve: (updateID: string, requestRevision: string, resolution: ConflictChoice) => void;
+  onResolve: (
+    updateID: string,
+    requestRevision: string,
+    resolution: ConflictChoice,
+    conflictKind: DesignUpdateConflictAttention["kind"],
+  ) => void;
   onRefresh?: () => Promise<boolean> | void;
   onOpenHistory?: () => void;
 }): OverlapReviewPresentation | null {
@@ -352,7 +357,7 @@ export function useDesignUpdateConflict({
             variant="secondary"
             availability={availability}
             disabled={actionBusy}
-            onClick={() => onResolve(updateID, revision, "stop")}
+            onClick={() => onResolve(updateID, revision, "stop", "conflict_unavailable")}
           >
             {copy.stopLabel}
           </WorkspaceWriteButton>
@@ -599,7 +604,7 @@ export function useDesignUpdateConflict({
           variant="secondary"
           availability={availability}
           disabled={actionBusy || proceedHeldReason !== null}
-          onClick={() => onResolve(updateID, revision, "proceed")}
+          onClick={() => onResolve(updateID, revision, "proceed", "conflict")}
         >
           {copy.proceedLabel}
         </WorkspaceWriteButton>
@@ -607,7 +612,7 @@ export function useDesignUpdateConflict({
           variant="ghost"
           availability={availability}
           disabled={actionBusy}
-          onClick={() => onResolve(updateID, revision, "stop")}
+          onClick={() => onResolve(updateID, revision, "stop", "conflict")}
         >
           {copy.stopLabel}
         </WorkspaceWriteButton>

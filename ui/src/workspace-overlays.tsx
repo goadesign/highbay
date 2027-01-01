@@ -498,6 +498,7 @@ export function WorkspaceOverlays({
           availability={actionAvailability}
           pending={companionState.designUpdatePending}
           refreshing={companionState.designUpdateRefreshing}
+          needsRefresh={companionState.designUpdateNeedsRefresh}
           error={companionState.designUpdateError}
           focusRequest={companionState.designUpdateFocus}
           settledConflict={companionState.settledDesignConflict}
@@ -527,9 +528,9 @@ export function WorkspaceOverlays({
           onCancel={(updateID) => void companion.changeDesignUpdate("cancel_design_update", {
             change_id: card.change_id, update_id: updateID,
           })}
-          onResolve={(updateID, requestRevision, resolution) => void companion.changeDesignUpdate("resolve_design_update", {
+          onResolve={(updateID, requestRevision, resolution, conflictKind) => void companion.changeDesignUpdate("resolve_design_update", {
             change_id: card.change_id, update_id: updateID, request_revision: requestRevision, resolution,
-          })}
+          }, undefined, conflictKind)}
           onUndo={(id) => companion.requestDesignAction(card.change_id, latestRevision, "undo", id)}
           onRestore={(revision) => companion.requestDesignAction(card.change_id, latestRevision, "restore", revision)}
         />

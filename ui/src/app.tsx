@@ -288,7 +288,7 @@ function openWorkspace(
 
     const openBuild = latest.open_build;
     const showsBuild = showsOpenBuild(current, openBuild);
-    let refreshedCardID: string | undefined;
+    let refreshedCard = false;
     if (showsBuild && openBuild !== undefined) {
       const loaded = await readOpenBuild(openBuild, buildDesign, controller.signal, request);
       if (loaded.aborted) return false;
@@ -330,7 +330,7 @@ function openWorkspace(
           return false;
         }
         announceProposalUpdate(selected, read.selected);
-        if (read.selected !== undefined) { selected = read.selected; refreshedCardID = read.selected.card?.change_id; }
+        if (read.selected !== undefined) { selected = read.selected; refreshedCard = read.selected.card !== undefined; }
         subjectError = read.subjectError;
         if (read.followAddress !== undefined) {
           address = read.followAddress;
@@ -348,7 +348,7 @@ function openWorkspace(
     adoption.reconcileWorkspace(activeRepositoryChecks(latest), latest.test_repair, latest.migration?.cleanup, latest.tester_check_recovery);
     adoption.reconcileOpenBuild(latest.open_build);
     agents.reconcileRoles(latest.team.roles, latest.waiting);
-    if (refreshedCardID !== undefined) companion.reconcileDesignUpdates(refreshedCardID);
+    if (refreshedCard && selected?.card?.design_updates !== undefined) companion.reconcileDesignUpdates(selected.card.change_id, selected.card.design_updates.items);
     reconnecting = false;
     confirmServerContact(latest);
     readError = null;

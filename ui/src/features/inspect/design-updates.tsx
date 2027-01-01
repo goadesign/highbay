@@ -11,8 +11,8 @@ import type { DesignConflictView } from "../../workspace-design-updates";
 import type { WorkspaceRequest } from "../../workspace-route";
 import { shortCommit } from "../../domain/adoption";
 import {
-  designUpdateConflictAttention, settledConflictRefreshMessage,
-  type DesignUpdateFocusTarget, type SettledDesignConflict,
+  canCancelDesignUpdate, designUpdateConflictAttention, settledConflictRefreshMessage,
+  type DesignUpdateConflictAttention, type DesignUpdateFocusTarget, type SettledDesignConflict,
 } from "../../domain/design-note";
 import { designChangePosition } from "../../domain/design-path";
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
@@ -47,6 +47,7 @@ interface DesignUpdatesProps {
   availability?: ActionAvailability;
   pending?: boolean;
   refreshing?: boolean;
+  needsRefresh?: boolean;
   disabled?: boolean;
   error: string | null;
   focusRequest?: DesignUpdateFocusTarget | null;
@@ -67,7 +68,12 @@ interface DesignUpdatesProps {
   request?: WorkspaceRequest;
   onRefresh?: () => Promise<boolean> | void;
   onCancel: (updateID: string) => void;
-  onResolve: (updateID: string, requestRevision: string, resolution: ConflictChoice) => void;
+  onResolve: (
+    updateID: string,
+    requestRevision: string,
+    resolution: ConflictChoice,
+    conflictKind: DesignUpdateConflictAttention["kind"],
+  ) => void;
   onUndo: (updateID: string) => void;
   onRestore: (revision: string) => void;
 }
@@ -303,6 +309,14 @@ export function DesignUpdates(props: DesignUpdatesProps) {
       onClose={props.onClose}
     >
       {props.error === null ? null : <p className="dp-lead" role="alert">{props.error}</p>}
+      {!props.needsRefresh || props.onRefresh === undefined ? null : (
+        <div className="request-actions">
+          <Button variant="secondary" disabled={props.availability === "unavailable"} busy={props.refreshing}
+            onClick={() => void props.onRefresh?.()}>
+            Refresh History
+          </Button>
+        </div>
+      )}
       {props.selected !== undefined && !props.updates.items.some(({ update_id }) => update_id === props.selected) ?
         <p className="dp-lead">This update is unavailable.</p> : current.length === 0 && history.length === 0 ? <p className="dp-lead">No design updates yet.</p> : null}
       {current.every((item) => item.input.kind === "change_request" || item.input.kind === "project_refresh") ? null : <p className="dp-lead">
@@ -384,7 +398,7 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: UpdateRow
   const { input, source, status, update_id: id } = item;
   const current = isCurrentUpdate(item);
   const pill = statusPill(item);
-  const actionBusy = Boolean(controls.pending || controls.disabled);
+  const actionBusy = Boolean(controls.pending || controls.disabled || controls.needsRefresh);
   const canReviewAnswers = controls.shownReceipt !== id && controls.decisions !== undefined &&
     reviewableUpdateAnswers(item, controls.decisions).size > 0;
   const conflictAttention = designUpdateConflictAttention(item);
@@ -411,8 +425,7 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: UpdateRow
   const request = input.kind === "change_request" ? input : undefined;
   const projectRefresh = input.kind === "project_refresh" ? input : undefined;
   const withdrawableRequest = request !== undefined || projectRefresh !== undefined;
-  const canCancel = status.state === "pending" || (withdrawableRequest && status.state === "applying") ||
-    (status.state === "needs_attention" && conflictAttention === undefined);
+  const canCancel = canCancelDesignUpdate(item);
   const path = input.kind === "document_edit" ? input.path : undefined;
   const title = path !== undefined ? formatUpdatePath(path)
     : input.kind === "resolve_removal" || input.kind === "resolve_question_answer" ? "Earlier choice"

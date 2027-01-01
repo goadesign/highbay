@@ -32,14 +32,14 @@ export type DesignUpdateConflictAttention = Extract<
   { kind: "conflict" | "conflict_unavailable" }
 >;
 
-// SettledDesignConflict remembers a submitted or rejected overlap resolution
-// whose follow-up workspace refresh failed, preventing duplicate submissions
-// while offering a safe read-only Refresh action.
+// SettledDesignConflict remembers a submitted, rejected, or unconfirmed
+// overlap resolution whose follow-up workspace refresh has not committed yet,
+// preventing duplicate submissions while offering a safe read-only Refresh action.
 export interface SettledDesignConflict {
   readonly changeID: string;
   readonly updateID: string;
   readonly revision: string;
-  readonly outcome: "saved" | "stale";
+  readonly outcome: "saved" | "stale" | "unconfirmed";
   readonly serverMessage?: string;
 }
 
@@ -62,13 +62,31 @@ export function designUpdateConflictAttention(
   return attention.kind === "conflict" || attention.kind === "conflict_unavailable" ? attention : undefined;
 }
 
+// canCancelDesignUpdate is the single cancellation eligibility predicate
+// shared by History controls and unconfirmed-cancellation reconciliation,
+// matching CancelDesignUpdate on the server (applying is withdrawable only
+// for change_request and project_refresh).
+export function canCancelDesignUpdate(update: DesignUpdate | undefined): boolean {
+  if (update === undefined) return false;
+  const { input, status } = update;
+  const withdrawableRequest = input.kind === "change_request" || input.kind === "project_refresh";
+  return status.state === "pending" ||
+    (withdrawableRequest && status.state === "applying") ||
+    (status.state === "needs_attention" && designUpdateConflictAttention(update) === undefined);
+}
+
 // settledConflictRefreshMessage is the single status line shared by History
 // rows and the side overlap footer when a choice settled on the server (saved
-// or refused with 409) but the follow-up workspace refresh failed.
+// or refused with 409) or had an unconfirmed reply before History refreshed.
 export function settledConflictRefreshMessage(outcome: SettledDesignConflict["outcome"]): string {
-  return outcome === "saved"
-    ? "Your choice was saved, but History couldn’t refresh yet."
-    : "Your choice wasn’t applied, and History couldn’t refresh yet.";
+  switch (outcome) {
+    case "saved":
+      return "Your choice was saved, but History couldn’t refresh yet.";
+    case "stale":
+      return "Your choice wasn’t applied, and History couldn’t refresh yet.";
+    case "unconfirmed":
+      return "We couldn’t confirm your choice. Refresh History to see what happened.";
+  }
 }
 
 // designNoteRequiresWords reports whether operation requires non-empty words.

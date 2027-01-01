@@ -117740,8 +117740,20 @@ if (update?.status.state !== "needs_attention") return;
 let { attention } = update.status;
 return attention.kind === "conflict" || attention.kind === "conflict_unavailable" ? attention : void 0;
 }
+function canCancelDesignUpdate(update) {
+if (update === void 0) return !1;
+let { input: input2, status } = update, withdrawableRequest = input2.kind === "change_request" || input2.kind === "project_refresh";
+return status.state === "pending" || withdrawableRequest && status.state === "applying" || status.state === "needs_attention" && designUpdateConflictAttention(update) === void 0;
+}
 function settledConflictRefreshMessage(outcome) {
-return outcome === "saved" ? "Your choice was saved, but History couldn\u2019t refresh yet." : "Your choice wasn\u2019t applied, and History couldn\u2019t refresh yet.";
+switch (outcome) {
+case "saved":
+return "Your choice was saved, but History couldn\u2019t refresh yet.";
+case "stale":
+return "Your choice wasn\u2019t applied, and History couldn\u2019t refresh yet.";
+case "unconfirmed":
+return "We couldn\u2019t confirm your choice. Refresh History to see what happened.";
+}
 }
 function designNoteRequiresWords(operation) {
 return operation !== "proposal_refresh";
@@ -137219,8 +137231,20 @@ return null;
 }
 }
 
+function unrefreshedActionMessage(pending) {
+switch (pending.outcome) {
+case "saved":
+return "Your choice was saved, but Highbay couldn\u2019t refresh History yet.";
+case "stale":
+return "".concat(pending.serverMessage, " Highbay couldn\u2019t refresh History yet.");
+case "unconfirmed": {
+let detail = pending.operation === "cancel_design_update" ? "We couldn\u2019t confirm that cancellation. Refresh History to see what happened." : "We couldn\u2019t confirm that request. Refresh History to see what happened.";
+return pending.serverMessage === void 0 ? detail : "".concat(pending.serverMessage, " ").concat(detail);
+}
+}
+}
 function createDesignUpdatesActions(state, host) {
-let focusSeq = 0, pendingRefresh = null;
+let focusSeq = 0, activeMutation = null, pendingRefresh = null;
 function activeFocusInPane() {
 if (typeof document > "u") return !1;
 let pane = document.querySelector("[data-detail-pane]"), active = document.activeElement;
@@ -137229,13 +137253,44 @@ return pane !== null && active !== null && pane.contains(active);
 function clearConflictView(changeID) {
 return state.openDesignUpdates?.changeID !== changeID || state.openDesignUpdates.conflict === void 0 ? !1 : (state.openDesignUpdates = { ...state.openDesignUpdates, conflict: void 0 }, !0);
 }
-function resetDesignUpdates() {
-pendingRefresh = null, state.settledDesignConflict = null, state.designUpdateFocus = null;
+function clearErrorIfSettled(changeID) {
+if (!(state.designUpdateNeedsRefresh && pendingRefresh?.changeID === changeID)) {
+if (state.settledDesignConflict?.changeID === changeID) {
+state.designUpdateError = state.settledDesignConflict.serverMessage ?? null;
+return;
 }
-function reconcileDesignUpdates(changeID) {
+state.designUpdateError = null;
+}
+}
+function resetDesignUpdates() {
+pendingRefresh = null, state.designUpdateNeedsRefresh = !1, state.settledDesignConflict = null, state.designUpdateFocus = null;
+}
+function reconcileDesignUpdates(changeID, updates) {
 let pending = pendingRefresh;
 if (pending === null || pending.changeID !== changeID) return;
-pendingRefresh = null, state.settledDesignConflict = null, clearConflictView(changeID), state.designUpdateError = pending.outcome === "stale" ? pending.serverMessage ?? null : null, state.openDesignUpdates?.changeID === changeID && (activeFocusInPane() || pending.startedInPane && typeof document < "u" && document.activeElement === document.body) && pending.updateID !== void 0 && (state.designUpdateFocus = { changeID, updateID: pending.updateID, seq: ++focusSeq });
+pendingRefresh = null, activeMutation === pending.mutation && (activeMutation = null, state.designUpdatePending = !1), state.designUpdateNeedsRefresh = !1, state.settledDesignConflict = null;
+let focusOwned = state.openDesignUpdates?.changeID === changeID && (activeFocusInPane() || pending.startedInPane && typeof document < "u" && document.activeElement === document.body), focusRow = () => {
+focusOwned && pending.updateID !== void 0 && (state.designUpdateFocus = { changeID, updateID: pending.updateID, seq: ++focusSeq });
+};
+if (pending.outcome !== "unconfirmed") {
+clearConflictView(changeID), state.designUpdateError = pending.outcome === "stale" ? pending.serverMessage ?? null : null, focusRow();
+return;
+}
+if (pending.operation === "resolve_design_update" && pending.conflictRevision !== void 0 && pending.updateID !== void 0) {
+let item = updates.find((entry) => entry.update_id === pending.updateID), attention = designUpdateConflictAttention(item);
+if (attention !== void 0 && attention.request_revision === pending.conflictRevision && attention.kind === (pending.conflictKind ?? "conflict")) {
+state.designUpdateError = pending.serverMessage ?? "We couldn\u2019t confirm your earlier choice. This overlap is still open.", state.openDesignUpdates?.conflict === void 0 && focusRow();
+return;
+}
+clearConflictView(changeID), state.designUpdateError = pending.serverMessage ?? null, focusRow();
+return;
+}
+if (pending.operation === "cancel_design_update" && pending.updateID !== void 0) {
+let item = updates.find((entry) => entry.update_id === pending.updateID);
+state.designUpdateError = canCancelDesignUpdate(item) ? pending.serverMessage ?? "We couldn\u2019t confirm that cancellation. This update is still active in History." : pending.serverMessage ?? null, focusRow();
+return;
+}
+state.designUpdateError = pending.serverMessage ?? "We couldn\u2019t confirm that request. Check History before trying again.";
 }
 function showDesignUpdates(changeID, updateID, options) {
 state.openDesignUpdates = {
@@ -137244,7 +137299,7 @@ updateID,
 conflict: options?.reviewConflict && updateID !== void 0 ? { updateID, fromHistory: !1 } : void 0,
 returnTo: options?.returnTo,
 opener: options?.opener
-}, state.designUpdateError = null, host.render();
+}, clearErrorIfSettled(changeID), host.render();
 }
 function openDesignConflict(changeID, updateID) {
 let current = state.openDesignUpdates?.changeID === changeID ? state.openDesignUpdates : null;
@@ -137254,13 +137309,13 @@ updateID: current?.updateID,
 conflict: { updateID, fromHistory: !0 },
 returnTo: current?.returnTo,
 opener: current?.opener
-}, state.designUpdateError = null, host.render();
+}, clearErrorIfSettled(changeID), host.render();
 }
 function exitDesignConflict(changeID) {
 clearConflictView(changeID) && host.render();
 }
 function toggleDesignUpdates(changeID, opener) {
-state.openDesignUpdates = state.openDesignUpdates?.changeID === changeID ? null : { changeID, opener }, state.designUpdateError = null, host.render();
+state.openDesignUpdates = state.openDesignUpdates?.changeID === changeID ? null : { changeID, opener }, clearErrorIfSettled(changeID), host.render();
 }
 async function refreshDesignUpdates() {
 if (state.designUpdateRefreshing) return !1;
@@ -137268,29 +137323,33 @@ state.designUpdateRefreshing = !0, host.render();
 let refreshed = await host.refresh();
 return state.designUpdateRefreshing = !1, host.render(), refreshed;
 }
-async function changeDesignUpdate(operation, payload, retryKey) {
+async function changeDesignUpdate(operation, payload, retryKey, conflictKind) {
 if (state.designUpdatePending || !host.canAct()) return;
-let updateID = "update_id" in payload ? payload.update_id : void 0, conflictRevision = operation === "resolve_design_update" && "request_revision" in payload ? payload.request_revision : void 0, startedInPane = activeFocusInPane();
-state.designUpdatePending = !0, state.designUpdateError = null, host.render();
-let outcome = await host.request(operation, payload);
-if (state.designUpdatePending = !1, outcome.ok || (operation === "cancel_design_update" || operation === "resolve_design_update") && outcome.status === 409) {
+let mutation = Symbol(operation), updateID = "update_id" in payload ? payload.update_id : void 0, conflictRevision = operation === "resolve_design_update" && "request_revision" in payload ? payload.request_revision : void 0, startedInPane = activeFocusInPane();
+activeMutation = mutation, state.designUpdatePending = !0, state.designUpdateError = null, host.render();
+let outcome = await host.request(operation, payload), isServerConflict = !outcome.ok && outcome.kind === "server" && outcome.status === 409 && (operation === "cancel_design_update" || operation === "resolve_design_update"), isUnconfirmed = !outcome.ok && replyUnconfirmed(outcome);
+if (outcome.ok || isServerConflict || isUnconfirmed) {
 outcome.ok && retryKey !== void 0 && saveStoredValue(retryKey, null);
 let pending = {
+mutation,
+operation,
 changeID: payload.change_id,
 updateID,
-outcome: outcome.ok ? "saved" : "stale",
-serverMessage: outcome.ok ? void 0 : outcome.message,
+conflictRevision,
+conflictKind,
+outcome: outcome.ok ? "saved" : isServerConflict ? "stale" : "unconfirmed",
+serverMessage: outcome.ok ? void 0 : isServerConflict ? outcome.message : outcome.body === void 0 ? void 0 : outcome.message,
 startedInPane
 };
-pendingRefresh = pending, await host.refresh(), pendingRefresh === pending && (conflictRevision !== void 0 && updateID !== void 0 ? (state.settledDesignConflict = {
+pendingRefresh = pending, await host.refresh(), activeMutation === mutation && (activeMutation = null, state.designUpdatePending = !1), pendingRefresh === pending && (conflictRevision !== void 0 && updateID !== void 0 ? (state.settledDesignConflict = {
 changeID: payload.change_id,
 updateID,
 revision: conflictRevision,
 outcome: pending.outcome,
 ...pending.serverMessage === void 0 ? {} : { serverMessage: pending.serverMessage }
-}, state.designUpdateError = pending.outcome === "stale" ? pending.serverMessage ?? null : null) : state.designUpdateError = pending.outcome === "saved" ? "Your choice was saved, but Highbay couldn\u2019t refresh History yet." : "".concat(pending.serverMessage, " Highbay couldn\u2019t refresh History yet."));
+}, state.designUpdateNeedsRefresh = !1, state.designUpdateError = pending.serverMessage ?? null) : (state.designUpdateNeedsRefresh = !0, state.designUpdateError = unrefreshedActionMessage(pending)));
 } else
-state.designUpdateError = outcome.message;
+activeMutation === mutation && (activeMutation = null, state.designUpdatePending = !1), state.designUpdateError = outcome.message;
 host.render();
 }
 return {
@@ -137330,6 +137389,7 @@ proposalRefreshNotice: null,
 openDesignUpdates: null,
 designUpdatePending: !1,
 designUpdateRefreshing: !1,
+designUpdateNeedsRefresh: !1,
 designUpdateError: null,
 designUpdateFocus: null,
 settledDesignConflict: null,
@@ -143396,7 +143456,7 @@ WorkspaceWriteButton,
 variant: "secondary",
 availability,
 disabled: actionBusy,
-onClick: () => onResolve(updateID, revision, "stop"),
+onClick: () => onResolve(updateID, revision, "stop", "conflict_unavailable"),
 children: copy.stopLabel
 }
 ) }),
@@ -143585,7 +143645,7 @@ WorkspaceWriteButton,
 variant: "secondary",
 availability,
 disabled: actionBusy || proceedHeldReason !== null,
-onClick: () => onResolve(updateID, revision, "proceed"),
+onClick: () => onResolve(updateID, revision, "proceed", "conflict"),
 children: copy.proceedLabel
 }
 ),
@@ -143595,7 +143655,7 @@ WorkspaceWriteButton,
 variant: "ghost",
 availability,
 disabled: actionBusy,
-onClick: () => onResolve(updateID, revision, "stop"),
+onClick: () => onResolve(updateID, revision, "stop", "conflict"),
 children: copy.stopLabel
 }
 )
@@ -143771,6 +143831,16 @@ bodyRef,
 onClose: props.onClose,
 children: [
 props.error === null ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { className: "dp-lead", role: "alert", children: props.error }),
+!props.needsRefresh || props.onRefresh === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("div", { className: "request-actions", children: /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
+Button,
+{
+variant: "secondary",
+disabled: props.availability === "unavailable",
+busy: props.refreshing,
+onClick: () => void props.onRefresh?.(),
+children: "Refresh History"
+}
+) }),
 props.selected !== void 0 && !props.updates.items.some(({ update_id }) => update_id === props.selected) ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { className: "dp-lead", children: "This update is unavailable." }) : current.length === 0 && history.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { className: "dp-lead", children: "No design updates yet." }) : null,
 current.every((item) => item.input.kind === "change_request" || item.input.kind === "project_refresh") ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { className: "dp-lead", children: "Pending updates must be resolved before you can agree." }),
 rows
@@ -143830,14 +143900,14 @@ return { kind: "flow", flowKey: target.flow_key, stepKey: target.step_key };
 }
 }
 function UpdateRow({ item, controls }) {
-let [readText, setReadText] = (0, import_react76.useState)(!1), heading = (0, import_react76.useRef)(null), focusedControl = (0, import_react76.useRef)(null), withdrawing = (0, import_react76.useRef)(null), { input: input2, source, status, update_id: id } = item, current = isCurrentUpdate(item), pill = statusPill(item), actionBusy = !!(controls.pending || controls.disabled), canReviewAnswers = controls.shownReceipt !== id && controls.decisions !== void 0 && reviewableUpdateAnswers(item, controls.decisions).size > 0, conflictAttention = designUpdateConflictAttention(item), settledMatch = conflictAttention !== void 0 && controls.settledConflict?.updateID === id && controls.settledConflict.revision === conflictAttention.request_revision ? controls.settledConflict : void 0;
+let [readText, setReadText] = (0, import_react76.useState)(!1), heading = (0, import_react76.useRef)(null), focusedControl = (0, import_react76.useRef)(null), withdrawing = (0, import_react76.useRef)(null), { input: input2, source, status, update_id: id } = item, current = isCurrentUpdate(item), pill = statusPill(item), actionBusy = !!(controls.pending || controls.disabled || controls.needsRefresh), canReviewAnswers = controls.shownReceipt !== id && controls.decisions !== void 0 && reviewableUpdateAnswers(item, controls.decisions).size > 0, conflictAttention = designUpdateConflictAttention(item), settledMatch = conflictAttention !== void 0 && controls.settledConflict?.updateID === id && controls.settledConflict.revision === conflictAttention.request_revision ? controls.settledConflict : void 0;
 (0, import_react76.useLayoutEffect)(() => {
 let withdrawal = withdrawing.current;
 withdrawal !== null && !actionBusy && (withdrawing.current = null, document.activeElement === document.body && (withdrawal.isConnected ? withdrawal : heading.current)?.focus());
 let focused = focusedControl.current;
 focused === null || document.activeElement !== document.body || (focused.isConnected ? focused : heading.current)?.focus({ preventScroll: !0 });
 }, [actionBusy, current, status.state, canReviewAnswers]);
-let request = input2.kind === "change_request" ? input2 : void 0, projectRefresh = input2.kind === "project_refresh" ? input2 : void 0, withdrawableRequest = request !== void 0 || projectRefresh !== void 0, canCancel = status.state === "pending" || withdrawableRequest && status.state === "applying" || status.state === "needs_attention" && conflictAttention === void 0, path = input2.kind === "document_edit" ? input2.path : void 0, title = path !== void 0 ? formatUpdatePath(path) : input2.kind === "resolve_removal" || input2.kind === "resolve_question_answer" ? "Earlier choice" : input2.kind === "resolve_example_review" ? "Earlier example" : input2.kind === "resolve_preserved_review" ? "Earlier preserved behavior" : input2.kind === "answer" ? "Changed answer" : input2.kind === "restore" ? "Restore a design" : projectRefresh !== void 0 ? "Request to update proposal" : request !== void 0 ? request.subject_title : "Undo an update", original = !withdrawableRequest || item.base.from.kind !== "revision" ? void 0 : item.base.from.request_revision, subjectWalk = request === void 0 ? void 0 : requestWalk(request.subject.target), originalAddress = original === void 0 ? void 0 : {
+let request = input2.kind === "change_request" ? input2 : void 0, projectRefresh = input2.kind === "project_refresh" ? input2 : void 0, withdrawableRequest = request !== void 0 || projectRefresh !== void 0, canCancel = canCancelDesignUpdate(item), path = input2.kind === "document_edit" ? input2.path : void 0, title = path !== void 0 ? formatUpdatePath(path) : input2.kind === "resolve_removal" || input2.kind === "resolve_question_answer" ? "Earlier choice" : input2.kind === "resolve_example_review" ? "Earlier example" : input2.kind === "resolve_preserved_review" ? "Earlier preserved behavior" : input2.kind === "answer" ? "Changed answer" : input2.kind === "restore" ? "Restore a design" : projectRefresh !== void 0 ? "Request to update proposal" : request !== void 0 ? request.subject_title : "Undo an update", original = !withdrawableRequest || item.base.from.kind !== "revision" ? void 0 : item.base.from.request_revision, subjectWalk = request === void 0 ? void 0 : requestWalk(request.subject.target), originalAddress = original === void 0 ? void 0 : {
 kind: "change",
 id: controls.changeID,
 proposal: subjectWalk === void 0 ? { revision: original, saved: !0, design: { kind: "overview" } } : { revision: original, saved: !0, walk: subjectWalk }
@@ -145885,6 +145955,7 @@ returnFocusTo: openedUpdates?.opener,
 availability: actionAvailability,
 pending: companionState.designUpdatePending,
 refreshing: companionState.designUpdateRefreshing,
+needsRefresh: companionState.designUpdateNeedsRefresh,
 error: companionState.designUpdateError,
 focusRequest: companionState.designUpdateFocus,
 settledConflict: companionState.settledDesignConflict,
@@ -145916,12 +145987,12 @@ onCancel: (updateID) => void companion.changeDesignUpdate("cancel_design_update"
 change_id: card.change_id,
 update_id: updateID
 }),
-onResolve: (updateID, requestRevision, resolution) => void companion.changeDesignUpdate("resolve_design_update", {
+onResolve: (updateID, requestRevision, resolution, conflictKind) => void companion.changeDesignUpdate("resolve_design_update", {
 change_id: card.change_id,
 update_id: updateID,
 request_revision: requestRevision,
 resolution
-}),
+}, void 0, conflictKind),
 onUndo: (id) => companion.requestDesignAction(card.change_id, latestRevision, "undo", id),
 onRestore: (revision) => companion.requestDesignAction(card.change_id, latestRevision, "restore", revision)
 },
@@ -158166,7 +158237,7 @@ let latest = overview.result;
 noteServerAnswer(), sessionCtrl.observeWorkspace(latest.version), setAsides.observe(latest), current.kind === "project-design" && (companion.followCommit(latest.current_design_source?.commit), currentDesign.observe(latest.current_design_source), workspace === null && (workspace = latest, render()));
 let activity = latest.conversation_activity;
 if (!await agents.refreshConversationIfNeeded(latest.team, latest.waiting, controller.signal, activity, current)) return !1;
-let openBuild = latest.open_build, showsBuild = showsOpenBuild(current, openBuild), refreshedCardID;
+let openBuild = latest.open_build, showsBuild = showsOpenBuild(current, openBuild), refreshedCard = !1;
 if (showsBuild && openBuild !== void 0) {
 let loaded = await readOpenBuild(openBuild, buildDesign, controller.signal, request);
 if (loaded.aborted) return !1;
@@ -158196,10 +158267,10 @@ if (read.kind === "retry")
 return reconnect({ message: read.message }), render(), !1;
 if (read.kind === "verdict")
 return workspace = latest, navigate({ kind: "verdict", id: read.changeID, runID: read.runID }), !1;
-announceProposalUpdate(selected, read.selected), read.selected !== void 0 && (selected = read.selected, refreshedCardID = read.selected.card?.change_id), subjectError = read.subjectError, read.followAddress !== void 0 && (address = read.followAddress, refreshRequest?.controller === controller && (refreshRequest.address = address), replaceFollowedProposalAddress(address));
+announceProposalUpdate(selected, read.selected), read.selected !== void 0 && (selected = read.selected, refreshedCard = read.selected.card !== void 0), subjectError = read.subjectError, read.followAddress !== void 0 && (address = read.followAddress, refreshRequest?.controller === controller && (refreshRequest.address = address), replaceFollowedProposalAddress(address));
 }
 }
-return controller.signal.aborted ? !1 : (workspace = latest, placement.observe(latest), buildPress = keptPressNotice(buildPress, latest, buildDetails), buildAdmission !== void 0 && pendingBuild?.payload !== buildAdmission.request && visibleAddition(buildAdmission.request, latest.open_build, void 0) && (buildAdmission = void 0), adoption.reconcileWorkspace(activeRepositoryChecks(latest), latest.test_repair, latest.migration?.cleanup, latest.tester_check_recovery), adoption.reconcileOpenBuild(latest.open_build), agents.reconcileRoles(latest.team.roles, latest.waiting), refreshedCardID !== void 0 && companion.reconcileDesignUpdates(refreshedCardID), reconnecting = !1, confirmServerContact(latest), readError = null, documentDrafts.resume(), render(preserveStage || address !== current), agents.state.waitingForInstalledChoices && (current.kind === "project" || canOfferAgreementAction(selected?.design?.snapshot.agreement)) && agents.refreshInstalledChoices(), !0);
+return controller.signal.aborted ? !1 : (workspace = latest, placement.observe(latest), buildPress = keptPressNotice(buildPress, latest, buildDetails), buildAdmission !== void 0 && pendingBuild?.payload !== buildAdmission.request && visibleAddition(buildAdmission.request, latest.open_build, void 0) && (buildAdmission = void 0), adoption.reconcileWorkspace(activeRepositoryChecks(latest), latest.test_repair, latest.migration?.cleanup, latest.tester_check_recovery), adoption.reconcileOpenBuild(latest.open_build), agents.reconcileRoles(latest.team.roles, latest.waiting), refreshedCard && selected?.card?.design_updates !== void 0 && companion.reconcileDesignUpdates(selected.card.change_id, selected.card.design_updates.items), reconnecting = !1, confirmServerContact(latest), readError = null, documentDrafts.resume(), render(preserveStage || address !== current), agents.state.waitingForInstalledChoices && (current.kind === "project" || canOfferAgreementAction(selected?.design?.snapshot.agreement)) && agents.refreshInstalledChoices(), !0);
 }
 async function updateBuild(action, startedAt = visit2) {
 if (pendingBuild !== void 0 || !sessionCtrl.isActive() || sessionCtrl.state.buildChanged || reconnecting && agreementAction === void 0) return;
