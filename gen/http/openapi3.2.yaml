@@ -459,7 +459,7 @@ paths:
             tags:
                 - highbay
             summary: set_aside_change highbay
-            description: Keep the agreement and take it out of build work. Highbay checks that it still waits or belongs to the target the person saw. Dependent designs return to the Architect for reconciliation. Setting aside the last agreement ends the build and keeps its working copies and commits.
+            description: Take the agreement out of build work. Highbay keeps a request's current agreement set aside so it can be restored. An older agreement only leaves the build, and the newer one stays where the person left it. Highbay checks that it still waits or belongs to the target the person saw. Dependent designs return to the Architect for reconciliation. Setting aside the last agreement ends the build and keeps its working copies and commits.
             operationId: highbay#set_aside_change
             requestBody:
                 description: Request body for set_aside_change.
@@ -603,7 +603,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "409":
-                    description: 'conflict: The named agreement is no longer set aside.'
+                    description: 'conflict: The named agreement is no longer set aside, or a newer agreement replaced it.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -91527,7 +91527,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/BuildAgreement'
-                    description: Agreements set aside by the owner, including the revisions to name to restore them.
+                    description: Current agreements set aside by the owner, at most one per request, including the revisions to name to restore them.
                     example:
                         - change_id: "0"
                           request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba

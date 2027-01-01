@@ -140398,7 +140398,7 @@ return () => window.clearInterval(timer);
 var import_react62 = __toESM(require_react(), 1);
 var import_jsx_runtime86 = __toESM(require_jsx_runtime(), 1);
 function SetAsideDialog({ selection, outcome, rows, availability, home, onClose }) {
-let pending = outcome?.kind === "pending", problem = outcome?.kind === "refused" || outcome?.kind === "unconfirmed" ? outcome : void 0, offered = selection !== void 0 && rows.some(({ setAside: setAside2 }) => setAside2 !== void 0 && sameSetAside(setAside2, selection)), unconfirmed = problem?.kind === "unconfirmed", closeOnly = selection !== void 0 && !pending && (unconfirmed || !offered || problem?.kind === "refused" && !problem.reread), keep = pending || closeOnly ? void 0 : selection?.kind === "waiting" ? "Keep waiting" : selection?.endsBuild ? "Cancel" : "Keep in build", notice = problem === void 0 ? void 0 : problem.kind === "refused" ? problem.message : "The change may still go through. Before trying again, check in ".concat(home, " whether this request is ") + "".concat(selection?.kind === "waiting" ? "under Waiting requests" : "in the build", " or under Set aside."), title = closeOnly ? unconfirmed ? "No confirmation received" : problem?.kind === "refused" ? "Request not set aside" : "This option is no longer available" : "Set this request aside?";
+let pending = outcome?.kind === "pending", problem = outcome?.kind === "refused" || outcome?.kind === "unconfirmed" ? outcome : void 0, offered = selection !== void 0 && rows.some(({ setAside: setAside2 }) => setAside2 !== void 0 && sameSetAside(setAside2, selection)), unconfirmed = problem?.kind === "unconfirmed", closeOnly = selection !== void 0 && !pending && (unconfirmed || !offered || problem?.kind === "refused" && !problem.reread), keep = pending || closeOnly ? void 0 : selection?.kind === "waiting" ? "Keep waiting" : selection?.endsBuild ? "Cancel" : "Keep in build", notice = problem === void 0 ? void 0 : problem.kind === "refused" ? problem.message : "The change may still go through. Before trying again, check in ".concat(home, " whether this request is ") + "".concat(selection?.kind === "waiting" ? "under Set aside" : "still in the build", "."), title = closeOnly ? unconfirmed ? "No confirmation received" : problem?.kind === "refused" ? "Request not set aside" : "This option is no longer available" : "Set this request aside?";
 (0, import_react62.useLayoutEffect)(() => {
 closeOnly && focusLeftPage() && document.getElementById("build-set-aside-close")?.focus();
 }, [closeOnly]);
@@ -140579,8 +140579,8 @@ let build = notice.build === "ended" ? " The build ended." : notice.build === "s
 return "".concat(request, " was set aside").concat(back ? "" : " from ".concat(sourceNames[notice.from]), ".").concat(build).concat(place);
 }
 if (notice.kind === "refused") return "Couldn\u2019t set ".concat(request, " aside from ").concat(sourceNames[notice.from], ". ").concat(notice.message);
-let check2 = " Before trying again, check".concat(onHome ? "" : " in ".concat(home), " whether it is ").concat(placeNames[notice.from]) + " or under Set aside.";
-return "Highbay couldn\u2019t confirm whether ".concat(request, " was set aside.").concat(notice.place === "unread" ? place + check2 : place || check2);
+let unsure = "Highbay couldn\u2019t confirm whether ".concat(request, " was set aside.");
+return notice.place === void 0 ? "".concat(unsure, " That version is no longer ").concat(placeNames[notice.from], ".").concat(onHome ? "" : " Check ".concat(home, " for its current state.")) : notice.place !== "unread" ? unsure + place : "".concat(unsure).concat(place, " Before trying again, check").concat(onHome ? "" : " in ".concat(home), " whether it is ") + (notice.from === "build" ? "still in the build." : "".concat(placeNames[notice.from], " or under Set aside."));
 }
 
 var import_react66 = __toESM(require_react(), 1);
