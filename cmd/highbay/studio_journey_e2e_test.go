@@ -449,8 +449,9 @@ func (j *wholeJourney) verifyAndMergeStudioJourney(t *testing.T, testsCommit, sc
 	assert.Empty(t, runTestGit(t, j.dir, "status", "--porcelain", "--untracked-files=all"))
 }
 
-// tryStudioJourneyLive starts the accepted suite through the Builder tool,
-// sends a ticket to the running candidate, and stops it through the owner API.
+// tryStudioJourneyLive starts the accepted suite through the Builder tool and
+// sends a ticket to the running candidate. Then the user stops it as Try it
+// live does, with the changed prompt wording that page listed.
 func (j *wholeJourney) tryStudioJourneyLive(t *testing.T, candidate string) {
 	t.Helper()
 	args, err := genhighbay.EncodeStartLiveTargetPayload(&genhighbay.StartLiveTargetPayload{
@@ -469,6 +470,7 @@ func (j *wholeJourney) tryStudioJourneyLive(t *testing.T, candidate string) {
 	require.NotNil(t, running.ActiveModel)
 	assert.Equal(t, genhighbay.ModelEndpointKindNone, running.ActiveModel.Connection.Kind())
 	assert.Equal(t, candidate, running.CandidateCommit)
+	require.Empty(t, running.Prompts, "these services have no prompts to reword")
 
 	var intakeURL string
 	for _, service := range running.Services {
@@ -488,8 +490,8 @@ func (j *wholeJourney) tryStudioJourneyLive(t *testing.T, candidate string) {
 	require.NoError(t, json.NewDecoder(res.Body).Decode(&receipt))
 	assert.Equal(t, "routed/queued/recorded", receipt)
 
-	stopped, err := j.user.StopLiveTarget(stepContext(t, journeyOwnerWait), &genhighbay.StopLiveTargetPayload{
-		CandidateCommit: candidate,
+	stopped, err := j.user.StopResult(stepContext(t, journeyOwnerWait), &genhighbay.StopResultPayload{
+		CandidateCommit: candidate, DiscardPrompts: []*genhighbay.PromptVersion{},
 	})
 	require.NoError(t, err)
 	assert.True(t, stopped.Stopped)

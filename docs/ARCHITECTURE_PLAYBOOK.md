@@ -1104,9 +1104,12 @@ Architect saves a proposal evaluated on its commit.
 
 ### Change Cards and builds
 
-The control plane keeps Change Cards in the Change Card folder, under the
-folder lock the running server holds. It saves the authored design and module
-manifests in a private Git repository under that folder. The card, its
+The control plane keeps Change Cards in its cards directory. Its internal
+[records package](../internal/controlplane/internal/records) owns the directory’s
+writer lock and lets a replacement server inherit it. The control plane uses
+one write lock within the running server to keep an operation’s reads, checks,
+and save together. It saves the authored design and module manifests in a
+private Git repository under that folder. The card, its
 archives, and the open build name the commit they read. An agreed revision
 stays in force while the Architect works on a new proposal, until the user
 adopts or declines it.
