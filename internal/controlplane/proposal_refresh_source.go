@@ -151,9 +151,10 @@ func reconcileProposalRefreshDependencies(
 	if overlaps.path != "" && overlaps.path != "go.mod" {
 		return nil, nil
 	}
+	moduleBase := designFileAt(files, "go.mod")
 	projectMod := designFileAt(manifests, "go.mod")
 	var required []genhighbay.DependencyFile
-	if designFileAt(files, "go.mod") != projectMod && prior.mayChangeDependencyFile("go.mod") {
+	if moduleBase != projectMod && prior.mayChangeDependencyFile("go.mod") {
 		required = append(required, "go.mod")
 	}
 	if overlaps.path == "" && newChecksumLines(manifests["go.sum"], files["go.sum"]) != "" &&
@@ -165,16 +166,16 @@ func reconcileProposalRefreshDependencies(
 		return attention, err
 	}
 
+	// When the saved proposal made no manifest edit, its file is the
+	// project-before version. Record the project edit before applying earlier
+	// requests so a later overlap still compares against the saved proposal.
 	if slices.Contains(required, "go.mod") {
-		if err := overlaps.apply(ctx, files, "go.mod", proposalProjectSourceName(current.commit),
-			designFileAt(previous, "go.mod"), projectMod, [2]string{},
-		); err != nil {
-			return nil, err
-		}
-	} else if projectMod.present {
-		files["go.mod"] = projectMod.text
-	} else {
-		delete(files, "go.mod")
+		moduleBase = designFileAt(previous, "go.mod")
+	}
+	if err := overlaps.apply(ctx, files, "go.mod", proposalProjectSourceName(current.commit),
+		moduleBase, projectMod, [2]string{},
+	); err != nil {
+		return nil, err
 	}
 	if overlaps.path != "" {
 		return nil, nil

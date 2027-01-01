@@ -544,13 +544,14 @@ If a saved edit, undo, or request to update the proposal overlaps with changes
 in the current proposal, choose **Review conflicting files** (from the proposal
 or **History**) to open the side review pane. It lists every overlapping file
 together with whether its starting copy updates, replaces, adds, leaves empty,
-or deletes the file. Select each file to inspect the changes from the current
-current proposal first, or switch the **View** selector to the starting file,
-the current proposal, or the **Before** and **After** versions of each source
-that changed that file; large files open in pages so you can read the full
-text. For a proposal refresh with earlier requests, incoming edits replace yours on
-conflicting lines (Highbay applies project changes first, then changes from
-earlier requests in order). Continue with those starting files—and before
+or deletes the file. Select a file to inspect **Changes from current proposal**,
+comparing your current proposal with the **Starting file** the Architect will
+receive. Use **View** to open **Starting file**, **Current proposal**, or the
+**Before** and **After** versions of each source that changed the file. Large
+files open in pages so you can read the full text. For a proposal refresh with
+earlier requests, incoming edits replace yours on conflicting lines (Highbay
+applies project changes first, then changes from earlier requests in order).
+Continue with those starting files—and before
 agreeing, check that the new proposal keeps the edits you want or select
 **Request a change**—or stop the request to record it as **Not applied** in
 History and keep the current proposal unchanged.
