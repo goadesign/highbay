@@ -292,6 +292,14 @@ type Client struct {
 	// reopen_discarded_repair endpoint.
 	ReopenDiscardedRepairDoer goahttp.Doer
 
+	// TrashDiscardedRepair Doer is the HTTP client used to make requests to the
+	// trash_discarded_repair endpoint.
+	TrashDiscardedRepairDoer goahttp.Doer
+
+	// RemoveDiscardedRepairFromList Doer is the HTTP client used to make requests
+	// to the remove_discarded_repair_from_list endpoint.
+	RemoveDiscardedRepairFromListDoer goahttp.Doer
+
 	// GetWorkspace Doer is the HTTP client used to make requests to the
 	// get_workspace endpoint.
 	GetWorkspaceDoer goahttp.Doer
@@ -814,6 +822,8 @@ func NewClient(
 		ListServiceImportFilesDoer:          doer,
 		GetServiceImportFileDoer:            doer,
 		ReopenDiscardedRepairDoer:           doer,
+		TrashDiscardedRepairDoer:            doer,
+		RemoveDiscardedRepairFromListDoer:   doer,
 		GetWorkspaceDoer:                    doer,
 		GetWorkingCopyUpdateDoer:            doer,
 		GetWorkingCopyUpdateFileDoer:        doer,
@@ -2464,6 +2474,54 @@ func (c *Client) ReopenDiscardedRepair() goa.Endpoint {
 		resp, err := c.ReopenDiscardedRepairDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "reopen_discarded_repair", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// TrashDiscardedRepair returns an endpoint that makes HTTP requests to the
+// highbay service trash_discarded_repair server.
+func (c *Client) TrashDiscardedRepair() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeTrashDiscardedRepairRequest(c.encoder)
+		decodeResponse = decodeTrashDiscardedRepairResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildTrashDiscardedRepairRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.TrashDiscardedRepairDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "trash_discarded_repair", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// RemoveDiscardedRepairFromList returns an endpoint that makes HTTP requests
+// to the highbay service remove_discarded_repair_from_list server.
+func (c *Client) RemoveDiscardedRepairFromList() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeRemoveDiscardedRepairFromListRequest(c.encoder)
+		decodeResponse = decodeRemoveDiscardedRepairFromListResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildRemoveDiscardedRepairFromListRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.RemoveDiscardedRepairFromListDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "remove_discarded_repair_from_list", err)
 		}
 		return decodeResponse(resp)
 	}

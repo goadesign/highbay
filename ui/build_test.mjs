@@ -3871,7 +3871,7 @@ test("Discover views derive manual actions strictly from server brief.actions an
     adoption: {
       state: {
         baseline: { pending: null, error: null },
-        repair: { pending: null, error: null }, discarded: { pending: null, error: null },
+        repair: { pending: null, error: null }, discarded: { pending: null, error: null, dialog: null },
         confirmedRepairKey: null,
         cleanup: { pending: null, error: null },
         confirmedCleanupKey: null,
@@ -3881,7 +3881,7 @@ test("Discover views derive manual actions strictly from server brief.actions an
       },
       checkChangeFor: () => undefined,
       checkNotice: () => null,
-      discardNotice: () => null,
+      discardNotice: () => null, discardRemovalNotice: () => null,
       focusRepairTarget: noop,
       runBaseline: noop,
       openOutput: noop,
@@ -11192,7 +11192,7 @@ test("Check again and Validate's next steps follow the current build's latest at
       verdictError: null, verdictPending: false, onSelectSetAside: noop, onCheckTargetAgain: noop,
       request: async (op) => { throw new Error(`unexpected request ${op}`); },
       onNavigate: noop, onRefresh: noop, onUpdateBuild: noop, composer: () => null,
-      adoption: { checkNotice: () => null, discardNotice: () => null }, agents: { state: { open: false, tab: "channel" } },
+      adoption: { checkNotice: () => null, discardNotice: () => null, discardRemovalNotice: () => null }, agents: { state: { open: false, tab: "channel" } },
       companion: { state: {}, trialDraftFor: () => ({ serviceKey: "", words: "", modelDraft: null }), setTrialDraft: noop },
     }));
   };
@@ -11329,7 +11329,7 @@ test("a failed verdict keeps Set aside, named by its run, while a request title 
     onSelectSetAside: (selection, place) => { selected = selection; selectedPlace = place; },
     request: async (op) => { throw new Error(`unexpected request ${op}`); },
     onNavigate: noop, onRefresh: noop, onUpdateBuild: noop, composer: () => null,
-    adoption: { state: { discarded: { pending: null, error: null } }, checkNotice: () => null, discardNotice: () => null },
+    adoption: { state: { discarded: { pending: null, error: null, dialog: null } }, checkNotice: () => null, discardNotice: () => null, discardRemovalNotice: () => null },
     agents: { state: { open: false, tab: "channel" } }, companion: { state: {} },
     ...session,
   })));
@@ -13788,6 +13788,71 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
   assert.equal(agentsCtrl.state.channelDraft.recipient.to, "team",
     "Opening an unreplyable peer DM must not preselect Architect");
   assert.equal(agentsCtrl.state.channelDraft.replyTo, undefined);
+});
+
+test("discard removal sends the confirmed action once and checks a lost reply by reading", async () => {
+  const { createDiscardedRepairActions } = bundleChannelModule("src/workspace-discarded-repair-actions.ts");
+  const row = { id: "attempt", retention_id: "discard", branch: "repairs/attempt", folder: "/project/repair", removal: "trash" };
+  let workspace = { discarded_repairs: [row] };
+  let reply = { ok: false, kind: "network", status: 0, message: "The server did not answer." };
+  let read = Promise.withResolvers();
+  let reads = 0;
+  const writes = [];
+  const removal = createDiscardedRepairActions({
+    canAct: () => true, visit: () => 1, render() {}, workspace: () => workspace,
+    request: async (op, payload) => { writes.push([op, payload.id, payload.retention_id]); return reply; },
+    rereadAfterAction: async () => { reads++; return read.promise; },
+    acceptDiscardRemoval: (id) => {
+      workspace = { discarded_repairs: workspace.discarded_repairs.filter((copy) => copy.retention_id !== id) };
+    },
+  });
+  removal.openDiscardRemoval(row);
+  await Promise.all([removal.confirmDiscardRemoval(), removal.confirmDiscardRemoval()]);
+  assert.deepEqual(writes, [["trash_discarded_repair", "attempt", "discard"]]);
+  assert.equal(reads, 0);
+  assert.equal(removal.state.discarded.dialog, null);
+  assert.match(removal.discardRemovalNotice().message, /may already have moved/);
+  const checking = removal.checkDiscardRemoval();
+  await removal.checkDiscardRemoval();
+  assert.equal(reads, 1);
+  read.resolve(true);
+  await checking;
+  assert.equal(removal.discardRemovalNotice(), null, "a successful read clears the old notice when the row remains");
+  assert.equal(writes.length, 1, "checking the result never retries the move");
+
+  const missing = { ...row, removal: "remove_missing" };
+  workspace = { discarded_repairs: [missing] };
+  removal.openDiscardRemoval(missing);
+  workspace = { discarded_repairs: [row] };
+  reply = { ok: false, kind: "server", status: 409, message: "The checkout changed." };
+  await removal.confirmDiscardRemoval();
+  assert.deepEqual(writes[1], ["remove_discarded_repair_from_list", "attempt", "discard"]);
+  assert.equal(removal.state.discarded.dialog.error, "The checkout changed.");
+  removal.closeDiscardRemoval();
+
+  const reopenError = { retentionID: row.retention_id, unconfirmed: true, message: "Couldn’t confirm Reopen." };
+  removal.state.discarded.error = reopenError;
+  removal.openDiscardRemoval(row);
+  reply = { ok: true, result: undefined };
+  await removal.confirmDiscardRemoval();
+  assert.equal(workspace.discarded_repairs.length, 0);
+  assert.equal(reads, 3, "a confirmed removal replaces the overview after the write");
+  assert.equal(removal.state.discarded.error, null, "confirmed removal clears the same row's Reopen error");
+  assert.equal(removal.discardRemovalNotice().message, "Moved folder to Trash. Branch repairs/attempt stays in your repository.");
+
+  for (const retentionID of [row.retention_id, "another-discard"]) {
+    workspace = { discarded_repairs: [row] };
+    const previous = { ...reopenError, retentionID };
+    removal.state.discarded.error = previous;
+    removal.openDiscardRemoval(row);
+    reply = { ok: false, kind: "network", status: 0, message: "The server did not answer." };
+    await removal.confirmDiscardRemoval();
+    assert.equal(removal.state.discarded.error, previous, "a lost reply does not settle the old error");
+    workspace = { discarded_repairs: [] };
+    await removal.checkDiscardRemoval();
+    assert.equal(removal.state.discarded.error, retentionID === row.retention_id ? null : previous,
+      "the fresh read clears only the error for the removed row");
+  }
 });
 
 test("repository writes stay pending until the workspace read settles", async () => {
@@ -22551,14 +22616,14 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     adoption: {
       state: {
         baseline: { pending: null, error: null },
-        repair: { pending: null, error: null }, discarded: { pending: null, error: null }, confirmedRepairKey: null,
+        repair: { pending: null, error: null }, discarded: { pending: null, error: null, dialog: null }, confirmedRepairKey: null,
         cleanup: { pending: null, error: null }, confirmedCleanupKey: null,
         evidence: null,
         diff: { open: false, kind: "repair", subjectID: null, candidateCommit: null, checkOpID: null, moduleDirectory: null, files: [], source: null, loading: false, text: "", nextCursor: undefined, error: null, staleCandidate: false },
         storyReport: { open: false, runID: null, loading: false, run: null, error: null },
       },
       checkChangeFor: () => undefined,
-      checkNotice: () => null, discardNotice: () => null,
+      checkNotice: () => null, discardNotice: () => null, discardRemovalNotice: () => null,
       runBaseline: noop, openOutput: noop, closeEvidence: noop, loadMoreOutput: noop,
       isOutputOpen: () => false, openImportFile: noop, openImportPath: () => undefined,
       startTestRepair: noop, approveTestRepair: noop, discardTestRepair: noop, setRepairConfirmed: noop,
@@ -24865,7 +24930,7 @@ test("the Build tests row names who acts next on a stopped check once", async ()
       openCopyReview() {},
       onNavigate() {},
       onRefresh() {},
-      adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null, confirmationFor: () => undefined, isCheckGuideOpen: () => false, openCheckGuide() {}, closeEvidence() {}, confirmCheckStopped() {}, openServiceFiles() {} },
+      adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null, discardRemovalNotice: () => null, confirmationFor: () => undefined, isCheckGuideOpen: () => false, openCheckGuide() {}, closeEvidence() {}, confirmCheckStopped() {}, openServiceFiles() {} },
       request: async () => ({ ok: true }),
       onUpdateBuild: (op) => stageActions.push(op),
       onSetAside() {},
@@ -26731,7 +26796,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   const adoptionStub = {
     state: { repair: { pending: null, error: null }, diff: { open: false } },
     checkChangeFor: () => undefined,
-    checkNotice: () => null, discardNotice: () => null,
+    checkNotice: () => null, discardNotice: () => null, discardRemovalNotice: () => null,
     candidateDiffProblem: () => undefined,
     canOpenCandidateDiff: () => false,
     runBaseline: async () => {},
@@ -27236,7 +27301,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   // WorkspaceBuildStage renders blocked service and Tester detail cards with attention (not Being built / Waiting for the Tester).
   const { WorkspaceBuildStage } = bundleModule("src/workspace-build-stage.tsx");
   const blockedBuildHtml = renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
-    adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null },
+    adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null, discardRemovalNotice: () => null },
     heading: "Building the service",
     buildAddress: { kind: "change", id: "chg-orders" },
     buildVerdict: undefined,
@@ -27293,7 +27358,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   const mixedStage = (tests) => {
     const saved = { ...savedBuildFixture, slices: [{ ...savedBuildFixture.slices[0], state: "checked" }], test_writer: { read: true, report: 1, tests } };
     return renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
-      adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null },
+      adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null, discardRemovalNotice: () => null },
       heading: "Verification failed", buildAddress: { kind: "change", id: "chg-orders" }, buildVerdict: undefined,
       missingAgreementTitle: false,
       agreementRow: () => ({ id: "k1", title: "Checkout order", address: { kind: "change", id: "chg-orders" } }),
@@ -27945,7 +28010,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
       waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
     },
     heading: buildModel.buildHeading(openBuild, failedAutoVerifyTarget),
-    adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null },
+    adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null, discardRemovalNotice: () => null },
     buildAddress: { kind: "change", id: "chg-orders" },
     missingAgreementTitle: false,
     agreementRow: (a) => ({ id: a.change_id, title: "Orders", address: { kind: "change", id: a.change_id } }),
@@ -28999,7 +29064,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
           waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
         },
         heading: buildModel.buildHeading(openBuild, failedAutoVerifyTarget),
-        adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null },
+        adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null, discardRemovalNotice: () => null },
         buildAddress: { kind: "change", id: "chg-orders" },
         missingAgreementTitle: false,
         agreementRow: (a) => ({ id: a.change_id, title: "Orders", address: { kind: "change", id: a.change_id } }),
@@ -33975,7 +34040,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     // workspace does: the work comes from buildStageWork.
     const renderBuildStage = (target, saved, roles, activity) => React.act(() => {
       root.render(React.createElement(WorkspaceBuildStage, {
-        adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null }, heading: "Repairing",
+        adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null, discardRemovalNotice: () => null }, heading: "Repairing",
         buildAddress: { kind: "change", id: "chg-lib" }, missingAgreementTitle: false,
         agreementRow: () => sharedAgreement, included: [sharedAgreement], waitingAgreements: [],
         work: buildStageWork(target, saved, roles, activity),
@@ -35396,7 +35461,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
   const renderBuildStage = ({ buildDetails, workspace, ...props }) =>
     renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
       ...props,
-      adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null },
+      adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null, discardRemovalNotice: () => null },
       workspace,
       work: buildStageWork(workspace.open_build?.target_progress, buildDetails, workspace.team.roles, workspace.activity ?? []),
     }));
@@ -40954,7 +41019,7 @@ export { WorkspaceReloadContext } from "./src/ui";`,
       evidence = { kind: "service_files", selection, build, opener: opener ?? (active instanceof dom.window.HTMLElement ? active : undefined) };
     },
     closeEvidence: () => { evidence = null; },
-    checkNotice: () => null, discardNotice: () => null,
+    checkNotice: () => null, discardNotice: () => null, discardRemovalNotice: () => null,
   };
   const stageCalls = [];
   const agents = {
@@ -41628,7 +41693,7 @@ test("working copy recovery uses tagged roles, names the first exit request when
           heading: "Building", buildAddress: { kind: "build" }, missingAgreementTitle, ...lists,
           onSelectSetAside: selectSetAside, openCopyReview,
           request, onNavigate: noop, onRefresh: noop, onUpdateBuild: noop, composer: () => null,
-          adoption: { state: { discarded: { pending: null, error: null } }, checkNotice: () => null, discardNotice: () => null },
+          adoption: { state: { discarded: { pending: null, error: null, dialog: null } }, checkNotice: () => null, discardNotice: () => null, discardRemovalNotice: () => null },
           agents: { state: { open: false, tab: "channel" } }, companion: { state: {} },
         })),
       ));
@@ -42507,12 +42572,12 @@ test("first-use and saved requests offer Start designing, Plan change and a plan
       ...host.adoption,
       state: {
         baseline: { pending: null, error: null },
-        repair: { pending: null, error: null }, discarded: { pending: null, error: null },
+        repair: { pending: null, error: null }, discarded: { pending: null, error: null, dialog: null },
         migration: { pending: null, error: null },
         cleanup: { pending: null, error: null },
         diff: { open: false },
       },
-      checkNotice: () => null, discardNotice: () => null,
+      checkNotice: () => null, discardNotice: () => null, discardRemovalNotice: () => null,
       confirmationFor: () => undefined,
       checkChangeFor: () => undefined,
       isOutputOpen: () => false,
@@ -47532,4 +47597,39 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       await h.cleanup();
     }
   });
+});
+
+test("browser harness lists a request once its address arrives, even when headers came first", () => {
+  const { observe } = requirePageTestDependency("./testing/browser_harness.cjs");
+  const tab = { requests: [], byId: new Map(), console: [], frames: [], contexts: [], session: null };
+  // Chrome can send the extra-info (headers) event before requestWillBeSent
+  // sets the url. The entry must not appear in tab.requests with an empty
+  // url: consumers call new URL(entry.url) on every listed request.
+  observe(tab, {
+    method: "Network.requestWillBeSentExtraInfo",
+    params: { requestId: "r1", headers: { "X-Test": "yes" } },
+  });
+  assert.equal(tab.requests.length, 0);
+  observe(tab, {
+    method: "Network.requestWillBeSent",
+    params: {
+      requestId: "r1",
+      type: "Fetch",
+      request: { method: "GET", url: "http://127.0.0.1/change", headers: {} },
+    },
+  });
+  assert.equal(tab.requests.length, 1);
+  assert.equal(tab.requests[0].url, "http://127.0.0.1/change");
+  assert.equal(tab.requests[0].sent_headers["x-test"], "yes");
+  // A redirect sends requestWillBeSent again for the same request: still once.
+  observe(tab, {
+    method: "Network.requestWillBeSent",
+    params: {
+      requestId: "r1",
+      type: "Fetch",
+      request: { method: "GET", url: "http://127.0.0.1/redirected", headers: {} },
+    },
+  });
+  assert.equal(tab.requests.length, 1);
+  assert.equal(tab.requests[0].url, "http://127.0.0.1/redirected");
 });

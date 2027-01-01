@@ -82,21 +82,20 @@ func TestVerificationReplyUsesSavedCheckAndAssignment(t *testing.T) {
 	assert.Equal(t, "A private acceptance test did not pass.", reasons[2].Reason)
 	assert.Nil(t, reasons[2].Check)
 
-	c := &ControlPlane{}
 	for i, reason := range reasons[:2] {
-		builder, err := c.verificationRepairBuilder(build, &record, run, reason.Check.ScenarioID)
+		builder, err := verificationRepairBuilder(build, record.owner, record.systemEval, run, reason.Check.ScenarioID)
 		require.NoError(t, err)
 		require.NotNil(t, builder)
 		assert.Equal(t, build.Slices[i].WorkerHandle, builder.Handle)
 	}
 	build.Slices[0].State = "queued"
-	builder, err := c.verificationRepairBuilder(build, &record, run, "show_catalog")
+	builder, err := verificationRepairBuilder(build, record.owner, record.systemEval, run, "show_catalog")
 	require.NoError(t, err)
 	assert.Nil(t, builder)
 
 	build.Slices[0].State = "active"
 	build.LastRepairedRunID = "run-2"
-	builder, err = c.verificationRepairBuilder(build, &record, run, "show_catalog")
+	builder, err = verificationRepairBuilder(build, record.owner, record.systemEval, run, "show_catalog")
 	require.NoError(t, err)
 	assert.Nil(t, builder, "a later repair cannot receive a reply for a superseded assignment")
 }

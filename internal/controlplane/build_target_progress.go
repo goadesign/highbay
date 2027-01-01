@@ -66,11 +66,15 @@ func (c *ControlPlane) targetProgress(
 			return nil, err
 		}
 		if causedRepair && !reviewReady {
+			design, err := c.buildDesign(build, record)
+			if err != nil {
+				return nil, err
+			}
 			for _, failure := range attempt.FailureReasons {
 				if failure.Check == nil {
 					continue
 				}
-				builder, err := c.verificationRepairBuilder(build, &record, run, failure.Check.ScenarioID)
+				builder, err := verificationRepairBuilder(build, record.owner, design, run, failure.Check.ScenarioID)
 				if err != nil {
 					return nil, err
 				}

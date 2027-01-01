@@ -263,6 +263,19 @@ func TestListChangesDegradesHeldBuildDamagePerChange(t *testing.T) {
 	require.NotNil(t, reapproved.Approval)
 	assert.Equal(t, newRun.RunID, reapproved.Approval.RunID)
 	assert.Equal(t, "verified", readBuild().Approval)
+
+	// The open build keeps its own version's approval after a newer agreement.
+	agreeNewerFixture(t, f.cp, buildAgreement{ChangeID: f.card.ChangeID, RequestRevision: f.card.RequestRevision})
+	assert.Equal(t, "verified", readBuild().Approval, "the newer agreement has no approval of its own")
+	lastRun := writeTargetVerificationFixture(t, f.cp, mustOpenBuildFile(t, f.cp), f.report)
+	request.RunID = lastRun.RunID
+	reapproved, err = f.cp.ApproveMerge(user, request)
+	require.NoError(t, err)
+	require.NotNil(t, reapproved.Approval)
+	assert.Equal(t, lastRun.RunID, reapproved.Approval.RunID)
+	assert.Equal(t, "verified", readBuild().Approval)
+	require.NoError(t, os.WriteFile(filepath.Join(f.cfg.RunsDir, lastRun.RunID, "result.json"), []byte("{"), 0o600))
+	assert.Equal(t, "evidence_unreadable", readBuild().Approval)
 }
 
 // TestOpenBuildRemainsVisibleWhenRunsCannotBeListed uses a file where the
