@@ -1124,13 +1124,16 @@ func (c *ControlPlane) GetChange(
 	var builds projectBuilds
 	var build buildFile
 	var active bool
+	var verificationErr error
 	var staleOverlap string
 	if err == nil {
 		builds, err = c.cards.loadProjectBuilds()
 	}
 	if err == nil && principal.Kind != CallerUser && builds.Current != nil && c.runsDir != "" {
 		build = *builds.Current
-		active, err = c.activeBuildFound(build, true)
+		// Read the build and its history together. Only verification needs to
+		// know whether this build was dropped.
+		active, verificationErr = c.activeBuildFound(build, true)
 	}
 	if err == nil && principal.Kind == CallerUser {
 		var sourceErr error
@@ -1153,7 +1156,7 @@ func (c *ControlPlane) GetChange(
 	if principal.Kind == CallerUser {
 		result.DesignUpdates = record.designUpdateView(staleOverlap)
 	} else {
-		detail.Verification = c.changeVerification(ctx, principal.Kind, record, build, active)
+		detail.Verification = c.changeVerification(ctx, principal.Kind, record, build, active, verificationErr)
 	}
 	return detail, nil
 }

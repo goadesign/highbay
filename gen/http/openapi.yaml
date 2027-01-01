@@ -24975,7 +24975,7 @@ definitions:
                 example: Nemo esse exercitationem non.
             verification_unreadable:
                 type: boolean
-                description: True when Highbay cannot read this change's latest run or verification history. An older run cannot replace it. False when the latest run is readable or no run was started.
+                description: True when Highbay cannot read the verification history or the build records needed to check the latest run's inputs. An older run cannot replace it.
                 example: false
         description: One saved Change Card of the project as list_changes reports it.
         example:
@@ -25023,7 +25023,7 @@ definitions:
                 $ref: '#/definitions/VerificationRunSummary'
             verification_unreadable:
                 type: boolean
-                description: True when Highbay cannot read this change's latest run or verification history. An older run cannot replace it. False when the latest run is readable or no run was started.
+                description: True when Highbay cannot read the verification history or the build records needed to check the latest run's inputs. An older run cannot replace it.
                 example: false
         description: The most recently accepted verification for one change.
         example:

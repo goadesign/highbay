@@ -812,7 +812,8 @@ func firstChangeDraftState(storyState string, hasDraft, initCompleted bool) *str
 // changeVerification keeps a failed history read distinct from a change
 // without any runs. The card remains available in both cases.
 func (c *ControlPlane) changeVerification(
-	ctx context.Context, kind CallerKind, record storedChangeCard, build buildFile, active bool,
+	ctx context.Context, kind CallerKind, record storedChangeCard,
+	build buildFile, active bool, buildErr error,
 ) *genhighbay.ChangeVerification {
 	result := &genhighbay.ChangeVerification{}
 	if c.runsDir == "" {
@@ -821,6 +822,12 @@ func (c *ControlPlane) changeVerification(
 	_, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.change_verification",
 		trace.WithAttributes(attribute.String("highbay.change_id", record.card.ChangeID)))
 	defer span.End()
+	if buildErr != nil {
+		span.RecordError(buildErr)
+		span.SetStatus(codes.Error, "read the active build's verification inputs")
+		result.VerificationUnreadable = true
+		return result
+	}
 	run, found, err := verifyrun.LatestForChange(c.runsDir, record.owner, record.card.ChangeID)
 	if err != nil {
 		span.RecordError(err)

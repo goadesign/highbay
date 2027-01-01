@@ -61,7 +61,7 @@ var VerificationRunSummary = Type("VerificationRunSummary", func() {
 var ChangeVerification = Type("ChangeVerification", func() {
 	Description("The most recently accepted verification for one change.")
 	Attribute("latest_verification", VerificationRunSummary, "The latest run, absent if none was started or the latest run could not be read.")
-	Attribute("verification_unreadable", Boolean, "True when Highbay cannot read this change's latest run or verification history. An older run cannot replace it. False when the latest run is readable or no run was started.")
+	Attribute("verification_unreadable", Boolean, "True when Highbay cannot read the verification history or the build records needed to check the latest run's inputs. An older run cannot replace it.")
 	Required("verification_unreadable")
 })
 

@@ -3115,9 +3115,8 @@ type ChangeSummary struct {
 	// The latest run, absent if none was started or the latest run could not be
 	// read.
 	LatestVerification *VerificationRunSummary
-	// True when Highbay cannot read this change's latest run or verification
-	// history. An older run cannot replace it. False when the latest run is
-	// readable or no run was started.
+	// True when Highbay cannot read the verification history or the build records
+	// needed to check the latest run's inputs. An older run cannot replace it.
 	VerificationUnreadable bool
 }
 
@@ -3126,9 +3125,8 @@ type ChangeVerification struct {
 	// The latest run, absent if none was started or the latest run could not be
 	// read.
 	LatestVerification *VerificationRunSummary
-	// True when Highbay cannot read this change's latest run or verification
-	// history. An older run cannot replace it. False when the latest run is
-	// readable or no run was started.
+	// True when Highbay cannot read the verification history or the build records
+	// needed to check the latest run's inputs. An older run cannot replace it.
 	VerificationUnreadable bool
 }
 
@@ -18000,9 +17998,8 @@ type jsonChangeSummaryTransport struct {
 	// The latest run, absent if none was started or the latest run could not be
 	// read.
 	LatestVerification *jsonVerificationRunSummaryTransport `json:"latest_verification,omitempty"`
-	// True when Highbay cannot read this change's latest run or verification
-	// history. An older run cannot replace it. False when the latest run is
-	// readable or no run was started.
+	// True when Highbay cannot read the verification history or the build records
+	// needed to check the latest run's inputs. An older run cannot replace it.
 	VerificationUnreadable *bool `json:"verification_unreadable"`
 }
 
@@ -18060,9 +18057,8 @@ type jsonChangeVerificationTransport struct {
 	// The latest run, absent if none was started or the latest run could not be
 	// read.
 	LatestVerification *jsonVerificationRunSummaryTransport `json:"latest_verification,omitempty"`
-	// True when Highbay cannot read this change's latest run or verification
-	// history. An older run cannot replace it. False when the latest run is
-	// readable or no run was started.
+	// True when Highbay cannot read the verification history or the build records
+	// needed to check the latest run's inputs. An older run cannot replace it.
 	VerificationUnreadable *bool `json:"verification_unreadable"`
 }
 
@@ -195624,7 +195620,7 @@ func validateChangeDetailJSONValue2(path string, value any, description string) 
 		case "verification_unreadable":
 			if err := validateAgentPolicyJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "True when Highbay cannot read this change's latest run or verification history. An older run cannot replace it. False when the latest run is readable or no run was started.",
+				typed[key], "True when Highbay cannot read the verification history or the build records needed to check the latest run's inputs. An older run cannot replace it.",
 			); err != nil {
 				return err
 			}
@@ -195935,7 +195931,7 @@ func validateChangeListJSONValue3(path string, value any, description string) er
 		case "verification_unreadable":
 			if err := validateAgentPolicyJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "True when Highbay cannot read this change's latest run or verification history. An older run cannot replace it. False when the latest run is readable or no run was started.",
+				typed[key], "True when Highbay cannot read the verification history or the build records needed to check the latest run's inputs. An older run cannot replace it.",
 			); err != nil {
 				return err
 			}

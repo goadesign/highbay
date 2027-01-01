@@ -910,8 +910,9 @@ need specifications. The original branch and reviewed commit must be
 checked out before Agreement counts those import repairs as work or accepts
 existing finished Flows as their evidence.
 
-The Architect uses the saved revision identifier returned by `propose_change`
-or `revise_change` to open `get_studio_snapshot`. The Architect and Skeptic
+The Architect receives the overview of the saved revision from
+`propose_change` or `revise_change`. If only the card opens, the reply gives
+the exact `get_studio_snapshot` arguments. The Architect and Skeptic
 read the scoped findings through the overview and `read_design_detail`.
 The [Agreement gate](../internal/controlplane/studio_agreement.go) supplies
 the browser's blockers and the overview's `agreement_state`. Work checks

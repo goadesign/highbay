@@ -42011,7 +42011,7 @@ var getChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("verification"), tools.FixedField("verification_unreadable")},
 		JSONType:    "boolean",
-		Description: "True when Highbay cannot read this change's latest run or verification history. An older run cannot replace it. False when the latest run is readable or no run was started.",
+		Description: "True when Highbay cannot read the verification history or the build records needed to check the latest run's inputs. An older run cannot replace it.",
 	},
 }
 var getLegacyCleanupAssignmentPayloadFields = []tools.FieldMetadata{
@@ -48738,7 +48738,7 @@ var listChangesResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("verification_unreadable")},
 		JSONType:    "boolean",
-		Description: "True when Highbay cannot read this change's latest run or verification history. An older run cannot replace it. False when the latest run is readable or no run was started.",
+		Description: "True when Highbay cannot read the verification history or the build records needed to check the latest run's inputs. An older run cannot replace it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("designing")},
@@ -111175,7 +111175,7 @@ func validateGetChangeResultChangeVerificationTransportJSONValue(path string, va
 		case "verification_unreadable":
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "True when Highbay cannot read this change's latest run or verification history. An older run cannot replace it. False when the latest run is readable or no run was started.",
+				typed[key], "True when Highbay cannot read the verification history or the build records needed to check the latest run's inputs. An older run cannot replace it.",
 			); err != nil {
 				return err
 			}
@@ -116302,7 +116302,7 @@ func validateListChangesResultChangeSummaryTransportJSONValue(path string, value
 		case "verification_unreadable":
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "True when Highbay cannot read this change's latest run or verification history. An older run cannot replace it. False when the latest run is readable or no run was started.",
+				typed[key], "True when Highbay cannot read the verification history or the build records needed to check the latest run's inputs. An older run cannot replace it.",
 			); err != nil {
 				return err
 			}

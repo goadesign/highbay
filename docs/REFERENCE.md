@@ -3245,7 +3245,9 @@ Change Card. For coding agents, `verification` also reports
 `latest_verification` and `verification_unreadable` as in [`list_changes`](#list_changes).
 For example, a failed run with `inputs_current: false` does not establish
 that the current design fails. A Skeptic sees the outcome but receives no
-call to open the run.
+call to open the run. If Highbay cannot tell whether the open build was
+discarded, it still returns the readable card and sets
+`verification_unreadable` to true.
 
 Reads one Change Card and changes nothing. The card's fields describe the
 agreed revision, or the only revision while none is confirmed; `answers`
@@ -3783,9 +3785,11 @@ If evaluation of the checked-out commit times out, the method returns
 | `sections` | How many entries each design section holds, so the reader can choose what to open next with [`read_design_detail`](#read_design_detail). |
 | `evidence` | The first review references. Each Flow reference reports its declared `example_count` and whether Story test generation includes it (`included`), excludes it as `unfinished`, cannot generate the plan (`generation_blocked`), or produces no scenario for it (`not_generated`). Open `verification_plan` to see exact scenario and Example keys. |
 
-After saving a proposal, the Architect calls `get_studio_snapshot` with the
-returned `change_id` and `request_revision`. If a revision waits beside an
-agreed card, use `proposed_revision.request_revision`. Open the
+The Architect receives the overview when `propose_change` or `revise_change`
+opens the saved design. For `card_only`, use `design.value.get_studio_snapshot`.
+To reopen it later, pass the change ID and the revision from `get_change`.
+Use `card.proposed_revision.request_revision` for a waiting proposal and
+`card.request_revision` for the revision in force. Open the
 `agreement_blockers` catalog with [`read_design_detail`](#read_design_detail)
 to see which required specifications are missing from that revision.
 
