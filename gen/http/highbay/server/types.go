@@ -136,8 +136,8 @@ type DeclineRevisionRequestBody struct {
 type PreviewArchitectureRequestBody struct {
 	// Change Card identifier.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
-	// request_revision of the revision to show: the revision in force, confirmed
-	// or awaiting confirmation, or the revision proposed beside a confirmed card.
+	// request_revision of the saved revision to show: the one in force, a
+	// proposal, or an earlier one, such as the one an open build was started from.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
 }
 
@@ -186,8 +186,6 @@ type StopResultRequestBody struct {
 // VerifyChangeRequestBody is the type of the "highbay" service "verify_change"
 // endpoint HTTP request body.
 type VerifyChangeRequestBody struct {
-	// Current request_revision of the confirmed Change Card.
-	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
 	// Full commit ID of the candidate to build and verify (40 or 64 lowercase hex
 	// characters).
 	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
@@ -1245,8 +1243,13 @@ type PreviewArchitectureResponseBody struct {
 type DraftOverrideResponseBody struct {
 	// Version of the accepted prompt text, as the live target returned it.
 	PromptVersion string `form:"prompt_version" json:"prompt_version" xml:"prompt_version"`
-	// Operator-facing status explanation.
+	// Names the accepted draft, the commit the app runs, and the Builder's next
+	// step.
 	Message string `form:"message" json:"message" xml:"message"`
+	// Contains get_builder_assignment so the Builder can read its current work.
+	// Empty when its working copy is held for review and the Builder must wait for
+	// an assignment notice.
+	NextActions []string `form:"next_actions" json:"next_actions" xml:"next_actions"`
 }
 
 // StartLiveTargetResponseBody is the type of the "highbay" service
@@ -22967,14 +22970,15 @@ type BuilderAssignedResponseBody struct {
 type BuilderAssignmentResponseBody struct {
 	// Change Card to build; get_change takes it.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
-	// Change Card revision to build; verify_change takes it.
+	// Change Card revision to build. It stays this one while the build is open,
+	// until the user updates or replaces the build.
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
 	// True when request_revision is the change's agreed revision, the one in
 	// force, as get_build reports it. It stays true while a proposed revision
 	// waits and when a refreshed draft is adopted without changing
 	// request_revision. If adoption or confirmation changes the agreed
-	// request_revision, it becomes false; verify_change refuses this earlier
-	// revision, and the assignment stays as it is until the user builds again.
+	// request_revision, it becomes false; the assignment and every call you make
+	// for it stay on this revision until the user updates or replaces the build.
 	InForce bool `form:"in_force" json:"in_force" xml:"in_force"`
 	// True once you read this assignment in full with get_builder_assignment.
 	Read bool `form:"read" json:"read" xml:"read"`
@@ -49601,6 +49605,14 @@ func NewDraftOverrideResponseBody(res *highbay.DraftOverrideResult) *DraftOverri
 		PromptVersion: res.PromptVersion,
 		Message:       res.Message,
 	}
+	if res.NextActions != nil {
+		body.NextActions = make([]string, len(res.NextActions))
+		for i, val := range res.NextActions {
+			body.NextActions[i] = string(val)
+		}
+	} else {
+		body.NextActions = []string{}
+	}
 	return body
 }
 
@@ -67361,7 +67373,6 @@ func NewStopResultPayload(body *StopResultRequestBody) *highbay.StopResultPayloa
 // payload.
 func NewVerifyChangePayload(body *VerifyChangeRequestBody, changeID string) *highbay.VerifyChangePayload {
 	v := &highbay.VerifyChangePayload{
-		RequestRevision: *body.RequestRevision,
 		CandidateCommit: *body.CandidateCommit,
 	}
 	v.ChangeID = changeID
@@ -69558,9 +69569,6 @@ func ValidateStopResultRequestBody(body *StopResultRequestBody) (err error) {
 // ValidateVerifyChangeRequestBody runs the validations defined on
 // VerifyChangeRequestBody
 func ValidateVerifyChangeRequestBody(body *VerifyChangeRequestBody) (err error) {
-	if body.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
-	}
 	if body.CandidateCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
 	}

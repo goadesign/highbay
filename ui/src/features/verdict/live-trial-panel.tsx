@@ -4,7 +4,7 @@
 import React from "react";
 import type { LiveTargetStatus, ModelConnection, Operations } from "../../types";
 import {
-  Alert, Button, LinkButton, ModalDialog, PillSwitch, ProjectChannelAudience, Select, Textarea, TextInput,
+  Alert, Button, LinkButton, MessageReplyUnconfirmed, ModalDialog, PillSwitch, ProjectChannelAudience, Select, Textarea, TextInput,
   WorkspaceReloadContext, WorkspaceWriteButton,
 } from "../../ui";
 import { formatVerificationEnvironment } from "./verification-model";
@@ -29,6 +29,7 @@ export interface LiveTrialDraft {
   serviceKey: string;
   words: string;
   modelDraft: TrialModelDraft | null;
+  modelWarning?: string;
 }
 
 // LiveTrialOperation is the tab action, other than Start, whose reply is due.
@@ -86,9 +87,11 @@ export interface LiveTrialPanelProps {
   operation?: LiveTrialOperation;
   error?: string;
   notice?: string;
+  messageUnconfirmed?: boolean;
   draft: LiveTrialDraft;
   onChangeDraft: (patch: Partial<LiveTrialDraft>) => void;
   onOpenChannel?: () => void;
+  onRecoverMessage?: (opener: HTMLButtonElement) => void;
   onAsk: (text: string, service?: string) => Promise<boolean>;
   onStart: () => void;
   // onCheckAgain reads the live target again when the page could not tell
@@ -147,7 +150,8 @@ const QUESTION = {
 // button the person pressed stays put, with its focus, while the app starts and runs.
 export function LiveTrialPanel({
   appID, live, nextModel, start, question, wordingUnread = false, version, newest, operatorTests = false,
-  builderServices = [], checking, verified, pending, operation, error, notice, draft, onChangeDraft, onOpenChannel,
+  builderServices = [], checking, verified, pending, operation, error, notice, messageUnconfirmed, draft, onChangeDraft,
+  onOpenChannel, onRecoverMessage,
   onAsk, onStart, onCheckAgain, onStop, onAnswer, onCloseQuestion, onConfigure,
 }: LiveTrialPanelProps) {
   const askAudienceID = React.useId();
@@ -343,14 +347,16 @@ export function LiveTrialPanel({
                       if (event.nativeEvent.isComposing) return;
                       if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && canAsk) {
                         event.preventDefault();
-                        void onAsk(words, requestedSubject);
+                        if (!messageUnconfirmed) void onAsk(words, requestedSubject);
                       }
                     }}
                   />
                 </label>
                 <ProjectChannelAudience id={askAudienceID} notify={`${trialBuilder(requestedSubject)} and anyone you @mention`} />
+                {messageUnconfirmed && operation !== "send_team_message" && onRecoverMessage !== undefined
+                  ? <MessageReplyUnconfirmed action="open-channel" onAction={onRecoverMessage} /> : null}
                 <WorkspaceWriteButton type="submit" variant="secondary" disabled={!canAsk}>
-                  {operation === "send_team_message" ? "Sending…" : "Ask Builder"}
+                  {operation === "send_team_message" ? "Sending…" : messageUnconfirmed ? "Send again" : "Ask Builder"}
                 </WorkspaceWriteButton>
               </form>
             )}
@@ -364,6 +370,7 @@ export function LiveTrialPanel({
             pending={pending}
             saving={operation === "configure_model"}
             draft={modelDraft}
+            warning={draft.modelWarning}
             onChangeDraft={setModelDraft}
             onConfigure={(model) => {
               // A start that waited only for the model continues once it is saved.
@@ -446,7 +453,7 @@ function trialBuilder(service: string | undefined): string {
 
 // TrialModel names the model in use and the one chosen for the next start. The
 // form opens for a start that needs a model, or when the person changes the choice.
-function TrialModel({ model, active, required, pending, saving, draft, onChangeDraft, onConfigure }: {
+function TrialModel({ model, active, required, pending, saving, draft, warning, onChangeDraft, onConfigure }: {
   model: ModelConnection;
   active?: ModelConnection;
   // required means the last start was refused because no model is chosen.
@@ -454,6 +461,7 @@ function TrialModel({ model, active, required, pending, saving, draft, onChangeD
   pending: boolean;
   saving: boolean;
   draft: TrialModelDraft | null;
+  warning?: string;
   onChangeDraft: (next: TrialModelDraft | null) => void;
   onConfigure: (model: Operations["configure_model"]["request"]) => void;
 }) {
@@ -571,6 +579,7 @@ function TrialModel({ model, active, required, pending, saving, draft, onChangeD
               </label>
             </>
           )}
+          {warning === undefined ? null : <Alert variant="warning" role="status">{warning}</Alert>}
           <div className="trial-model-actions">
             <WorkspaceWriteButton type="submit" variant={required ? "primary" : "secondary"} disabled={!canSave}>
               {saving ? "Saving…" : required ? "Use this model and start" : "Use for next start"}

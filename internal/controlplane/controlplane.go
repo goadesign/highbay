@@ -1162,13 +1162,13 @@ func (c *ControlPlane) GetChange(
 }
 
 // PreviewArchitecture returns the evaluated architecture saved with the
-// revision the caller names: the revision in force, confirmed or awaiting
-// confirmation, or the revision proposed beside a confirmed card. The user
-// reads it before agreeing, because agreeing queues the change to build. It
-// reads no workspace and runs no evaluation, so a later draft or project edit
-// cannot change a saved revision's preview, and a digest that names neither
-// saved revision, such as a proposal another proposal replaced, is refused
-// with conflict. An intent has no preview until it adopts an evaluated draft.
+// revision the caller names, which can be any the change has saved: the one in
+// force, a proposal, or an earlier one, such as the revision an open build was
+// started from. The user reads it before agreeing, because agreeing queues the
+// change to build. It reads no workspace and runs no evaluation, so a later
+// draft or project edit cannot change a saved revision's preview. An ID that
+// names no saved revision is refused with conflict. An intent has no preview
+// until it adopts an evaluated draft.
 func (c *ControlPlane) PreviewArchitecture(ctx context.Context, p *genhighbay.PreviewArchitecturePayload) (*genhighbay.ArchitecturePreviewResult, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
@@ -1184,22 +1184,14 @@ func (c *ControlPlane) PreviewArchitecture(ctx context.Context, p *genhighbay.Pr
 	if err != nil {
 		return nil, err
 	}
-	var selected storedRevision
-	switch {
-	case record.card.RequestRevision == p.RequestRevision:
-		selected = record.revisionInForce()
-	case record.proposed != nil && record.proposed.card.RequestRevision == p.RequestRevision:
-		selected = *record.proposed
-	default:
-		return nil, genhighbay.MakeConflict(fmt.Errorf(
-			"request_revision %q of %q is neither the revision in force nor the proposed revision; read the change again with get_change",
-			p.RequestRevision, p.ChangeID,
-		))
-	}
-	if err := c.cards.readRevisionDetail(&selected); err != nil {
+	selected, err := studioRevisionAt(&record, &p.RequestRevision)
+	if err != nil {
 		return nil, err
 	}
-	architecture := selected.architecture
+	if err := c.cards.readRevisionDetail(&selected.revision); err != nil {
+		return nil, err
+	}
+	architecture := selected.revision.architecture
 
 	if architecture == nil {
 		if principal.Kind == CallerUser {
@@ -1235,24 +1227,6 @@ func (c *ControlPlane) PreviewArchitecture(ctx context.Context, p *genhighbay.Pr
 		Tools:           evaluated.Tools,
 		Banner:          banner,
 	}, nil
-}
-
-// DraftOverride replaces a prompt template on the live target Highbay started
-// and returns the accepted version. A caller without a running target receives
-// no_live_target, with the step to start one.
-func (c *ControlPlane) DraftOverride(ctx context.Context, p *genhighbay.DraftOverridePayload) (*genhighbay.DraftOverrideResult, error) {
-	if _, ok := PrincipalFromContext(ctx); !ok {
-		return nil, errors.New("authenticated principal is required")
-	}
-	serviceKey := ""
-	if p.ServiceKey != nil {
-		serviceKey = strings.TrimSpace(*p.ServiceKey)
-	}
-	lt, err := c.boundLive()
-	if err != nil {
-		return nil, err
-	}
-	return c.draftLive(ctx, lt, serviceKey, strings.TrimSpace(p.PromptID), p.NewContent)
 }
 
 // Diff compares two Goa design sources and go.mod snapshots and returns the

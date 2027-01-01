@@ -23945,7 +23945,7 @@ var draftOverridePayloadFields = []tools.FieldMetadata{
 var draftOverrideResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "The live target's confirmation that it saved the prompt draft.",
+		Description: "The prompt version the running app accepted and what the Builder can do next. The draft applies only to that app.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("prompt_version")},
@@ -23955,7 +23955,17 @@ var draftOverrideResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("message")},
 		JSONType:    "string",
-		Description: "Operator-facing status explanation.",
+		Description: "Names the accepted draft, the commit the app runs, and the Builder's next step.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_actions")},
+		JSONType:    "array",
+		Description: "Contains get_builder_assignment so the Builder can read its current work. Empty when its working copy is held for review and the Builder must wait for an assignment notice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_actions"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Contains get_builder_assignment so the Builder can read its current work. Empty when its working copy is held for review and the Builder must wait for an assignment notice.",
 	},
 }
 var generateCodePayloadFields = []tools.FieldMetadata{
@@ -36852,7 +36862,7 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("request_revision")},
 		JSONType:    "string",
-		Description: "Change Card revision to build; verify_change takes it.",
+		Description: "Change Card revision to build. It stays this one while the build is open, until the user updates or replaces the build.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -36863,7 +36873,7 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("in_force")},
 		JSONType:    "boolean",
-		Description: "True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; verify_change refuses this earlier revision, and the assignment stays as it is until the user builds again.",
+		Description: "True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; the assignment and every call you make for it stay on this revision until the user updates or replaces the build.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -37452,7 +37462,7 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("request_revision")},
 		JSONType:    "string",
-		Description: "Change Card revision to build; verify_change takes it.",
+		Description: "Change Card revision to build. It stays this one while the build is open, until the user updates or replaces the build.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -37463,7 +37473,7 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("in_force")},
 		JSONType:    "boolean",
-		Description: "True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; verify_change refuses this earlier revision, and the assignment stays as it is until the user builds again.",
+		Description: "True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; the assignment and every call you make for it stay on this revision until the user updates or replaces the build.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -49822,7 +49832,7 @@ var previewArchitecturePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("request_revision")},
 		JSONType:    "string",
-		Description: "request_revision of the revision to show: the revision in force, confirmed or awaiting confirmation, or the revision proposed beside a confirmed card.",
+		Description: "request_revision of the saved revision to show: the one in force, a proposal, or an earlier one, such as the one an open build was started from.",
 	},
 }
 var previewArchitectureResultFields = []tools.FieldMetadata{
@@ -90023,17 +90033,12 @@ var updateDraftResultFields = []tools.FieldMetadata{
 var verifyChangePayloadFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "Names the confirmed Change Card revision and the candidate commit to verify. What is built and which tests run come from the project, never from the caller: the candidate commit's programs and the tests Highbay accepted for the user's build of the revision or, with stored verification settings, the programs and evaluator suite those settings name.",
+		Description: "Names the Change Card whose open build to verify and the build's candidate commit. What is built and which tests run come from the project, never from the caller: the candidate commit's programs and the tests Highbay accepted for the open build or, with stored verification settings, the programs and evaluator suite those settings name.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
 		JSONType:    "string",
 		Description: "Confirmed Change Card identifier.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("request_revision")},
-		JSONType:    "string",
-		Description: "Current request_revision of the confirmed Change Card.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("candidate_commit")},
@@ -98133,6 +98138,12 @@ func MarshalDraftOverrideResult(v *DraftOverrideResult) ([]byte, error) {
 		PromptVersion: &in.PromptVersion,
 		Message:       &in.Message,
 	}
+	out.NextActions = make([]*toolhttp.BuilderNextActionTransport, len(in.NextActions))
+	for i, val := range in.NextActions {
+		var transformed toolhttp.BuilderNextActionTransport
+		transformed = toolhttp.BuilderNextActionTransport(val)
+		out.NextActions[i] = &transformed
+	}
 	return json.Marshal(out)
 }
 
@@ -98159,6 +98170,10 @@ func UnmarshalDraftOverrideResult(data []byte) (*DraftOverrideResult, error) {
 	out = &DraftOverrideResult{
 		PromptVersion: *in.PromptVersion,
 		Message:       *in.Message,
+	}
+	out.NextActions = make([]BuilderNextAction, len(in.NextActions))
+	for i, val := range in.NextActions {
+		out.NextActions[i] = BuilderNextAction(*val)
 	}
 	return out, nil
 }
@@ -103970,7 +103985,6 @@ func MarshalVerifyChangePayload(v *VerifyChangePayload) ([]byte, error) {
 	var out *toolhttp.VerifyChangePayloadTransport
 	out = &toolhttp.VerifyChangePayloadTransport{
 		ChangeID:        &in.ChangeID,
-		RequestRevision: &in.RequestRevision,
 		CandidateCommit: &in.CandidateCommit,
 	}
 	return json.Marshal(out)
@@ -103998,7 +104012,6 @@ func UnmarshalVerifyChangePayload(data []byte) (*VerifyChangePayload, error) {
 	var out *VerifyChangePayload
 	out = &VerifyChangePayload{
 		ChangeID:        *in.ChangeID,
-		RequestRevision: *in.RequestRevision,
 		CandidateCommit: *in.CandidateCommit,
 	}
 	return out, nil
@@ -111598,7 +111611,14 @@ func validateDraftOverrideResultJSONValue(path string, value any, description st
 		case "message":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Operator-facing status explanation.",
+				typed[key], "Names the accepted draft, the commit the app runs, and the Builder's next step.",
+			); err != nil {
+				return err
+			}
+		case "next_actions":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Contains get_builder_assignment so the Builder can read its current work. Empty when its working copy is held for review and the Builder must wait for an assignment notice.",
 			); err != nil {
 				return err
 			}
@@ -111612,6 +111632,7 @@ func validateDraftOverrideResultJSONValue(path string, value any, description st
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"message",
+				"next_actions",
 				"prompt_version",
 			})
 		}
@@ -112551,18 +112572,10 @@ func validateVerifyChangePayloadJSONValue(path string, value any, description st
 			); err != nil {
 				return err
 			}
-		case "request_revision":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Current request_revision of the confirmed Change Card.",
-			); err != nil {
-				return err
-			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"candidate_commit",
 				"change_id",
-				"request_revision",
 			})
 		}
 	}
@@ -124972,7 +124985,7 @@ func validateGetBuilderAssignmentResultBuilderAssignmentTransportJSONValue(path 
 		case "in_force":
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; verify_change refuses this earlier revision, and the assignment stays as it is until the user builds again.",
+				typed[key], "True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; the assignment and every call you make for it stay on this revision until the user updates or replaces the build.",
 			); err != nil {
 				return err
 			}
@@ -125000,7 +125013,7 @@ func validateGetBuilderAssignmentResultBuilderAssignmentTransportJSONValue(path 
 		case "request_revision":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Change Card revision to build; verify_change takes it.",
+				typed[key], "Change Card revision to build. It stays this one while the build is open, until the user updates or replaces the build.",
 			); err != nil {
 				return err
 			}
@@ -127814,7 +127827,7 @@ func validatePreviewArchitecturePayloadJSONValue(path string, value any, descrip
 		case "request_revision":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "request_revision of the revision to show: the revision in force, confirmed or awaiting confirmation, or the revision proposed beside a confirmed card.",
+				typed[key], "request_revision of the saved revision to show: the one in force, a proposal, or an earlier one, such as the one an open build was started from.",
 			); err != nil {
 				return err
 			}

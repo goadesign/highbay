@@ -4,11 +4,12 @@ import { draftKey, saveStoredValue, storedValue } from "../../browser-storage";
 import { decodeRecipient, encodeRecipient, type ChannelRecipientTarget } from "../../domain/conversation";
 import type { TeamMessageRef } from "../../types";
 
-// ChannelDraft holds the fields restored from this workspace's browser storage.
+// ChannelDraft keeps the current message and whether its send lost a reply.
 interface ChannelDraft {
   words: string;
   recipient: ChannelRecipientTarget;
   replyTo: number | undefined;
+  unconfirmed?: boolean;
 }
 
 // ChannelReply identifies the destination of a person's Reply action.
@@ -27,6 +28,9 @@ export type ChannelReplyChoice =
 
 // ChannelDraftNotice tells the composer why a shortcut left the draft intact.
 export type ChannelDraftNotice = "existing_draft" | "other_tab" | "sending";
+
+// ChannelSendResult records what the browser learned from the send.
+export type ChannelSendResult = "posted" | "unconfirmed" | "refused";
 
 const emptyDraft: ChannelDraft = { words: "", recipient: { to: "team" }, replyTo: undefined };
 
@@ -110,6 +114,14 @@ export function createChannelDraft(scope: string) {
     if (state.sendingMessage) return;
     clearChoice();
     state.channelFiles = files;
+    clearUnconfirmedIfEmpty();
+  }
+
+  function clearUnconfirmedIfEmpty() {
+    const draft = state.channelDraft;
+    if (draft.unconfirmed && draft.words.trim() === "" && state.channelFiles.length === 0) {
+      state.channelDraft = { ...draft, unconfirmed: undefined };
+    }
   }
 
   function clearChoice() {
@@ -124,11 +136,15 @@ export function createChannelDraft(scope: string) {
 
   // finishSend leaves a failed send open for correction. A confirmed send
   // clears only what was submitted and opens any selected next reply empty.
-  function finishSend(posted: boolean) {
+  function finishSend(delivery?: ChannelSendResult) {
     const choice = state.channelReplyChoice;
     state.sendingMessage = false;
     clearChoice();
-    if (!posted) return;
+    if (delivery === undefined) return;
+    if (delivery !== "posted") {
+      state.channelDraft = { ...state.channelDraft, unconfirmed: delivery === "unconfirmed" };
+      return;
+    }
     state.channelFiles = [];
     if (choice?.kind === "next") {
       const { recipient, replyTo } = choice.reply;
@@ -170,6 +186,7 @@ export function createChannelDraft(scope: string) {
   function write(draft: ChannelDraft) {
     const canSave = !anotherTabHasDraft();
     state.channelDraft = draft;
+    clearUnconfirmedIfEmpty();
     if (!canSave) return;
     saveStoredValue(wordsKey, draft.words === "" ? null : draft.words);
     saveStoredValue(replyKey, draft.replyTo === undefined ? null : String(draft.replyTo));

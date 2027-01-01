@@ -66,6 +66,14 @@ func EncodeExecuteRollbackRequest(encoder func(*http.Request) goahttp.Encoder) f
 //   - "conflict" (type *goa.ServiceError): http.StatusConflict
 //   - error: internal error
 func DecodeExecuteRollbackResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return decodeExecuteRollbackResponse(decoder, restoreBody, nil)
+}
+
+// decodeExecuteRollbackResponse decodes a response like
+// DecodeExecuteRollbackResponse and calls responseErrorDecoder for a response
+// no generated case recognizes. A nil responseErrorDecoder, or one that
+// returns a nil error, keeps the invalid response fallback.
+func decodeExecuteRollbackResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool, responseErrorDecoder func(*http.Response) error) func(*http.Response) (any, error) {
 	return func(resp *http.Response) (result any, decodeErr error) {
 		responseBody := resp.Body
 		if restoreBody {
@@ -120,6 +128,13 @@ func DecodeExecuteRollbackResponse(decoder func(*http.Response) goahttp.Decoder,
 			if err != nil {
 				return nil, goahttp.ErrDecodingError("deploy_controller", "execute_rollback", err)
 			}
+			if responseErrorDecoder != nil {
+				errResp := *resp
+				errResp.Body = io.NopCloser(bytes.NewReader(body))
+				if err := responseErrorDecoder(&errResp); err != nil {
+					return nil, err
+				}
+			}
 			return nil, goahttp.ErrInvalidResponse("deploy_controller", "execute_rollback", resp.StatusCode, string(body))
 		}
 	}
@@ -171,6 +186,14 @@ func EncodePinFeatureFlagRequest(encoder func(*http.Request) goahttp.Encoder) fu
 //   - "conflict" (type *goa.ServiceError): http.StatusConflict
 //   - error: internal error
 func DecodePinFeatureFlagResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return decodePinFeatureFlagResponse(decoder, restoreBody, nil)
+}
+
+// decodePinFeatureFlagResponse decodes a response like
+// DecodePinFeatureFlagResponse and calls responseErrorDecoder for a response
+// no generated case recognizes. A nil responseErrorDecoder, or one that
+// returns a nil error, keeps the invalid response fallback.
+func decodePinFeatureFlagResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool, responseErrorDecoder func(*http.Response) error) func(*http.Response) (any, error) {
 	return func(resp *http.Response) (result any, decodeErr error) {
 		responseBody := resp.Body
 		if restoreBody {
@@ -224,6 +247,13 @@ func DecodePinFeatureFlagResponse(decoder func(*http.Response) goahttp.Decoder, 
 			body, err := io.ReadAll(resp.Body)
 			if err != nil {
 				return nil, goahttp.ErrDecodingError("deploy_controller", "pin_feature_flag", err)
+			}
+			if responseErrorDecoder != nil {
+				errResp := *resp
+				errResp.Body = io.NopCloser(bytes.NewReader(body))
+				if err := responseErrorDecoder(&errResp); err != nil {
+					return nil, err
+				}
 			}
 			return nil, goahttp.ErrInvalidResponse("deploy_controller", "pin_feature_flag", resp.StatusCode, string(body))
 		}

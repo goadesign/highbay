@@ -485,7 +485,7 @@ func (c *Client) DeclineRevision(ctx context.Context, p *DeclineRevisionPayload)
 // "highbay" service.
 // PreviewArchitecture may return the following errors:
 //   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id.
-//   - "conflict" (type *goa.ServiceError): request_revision names neither the revision in force nor the proposed revision, for example a proposal that another proposal replaced; read the current revisions with get_change.
+//   - "conflict" (type *goa.ServiceError): request_revision names no saved revision of this change; read the current revisions with get_change.
 //   - "unprocessable" (type *goa.ServiceError): The request or evaluated design did not meet Checkpoint 2 requirements, or the revision records no architecture to show; the message states which check failed.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
@@ -522,7 +522,7 @@ func (c *Client) DraftOverride(ctx context.Context, p *DraftOverridePayload) (re
 // StartLiveTarget may return the following errors:
 //   - "not_found" (type *goa.ServiceError): No owned Change Card exists with this change_id.
 //   - "conflict" (type *goa.ServiceError): The change is not confirmed, a required commit is unavailable, the project folder was replaced, or the candidate changes hand-written test-module files or shares no history with the accepted tests.
-//   - "no_build" (type *goa.ServiceError): The current change revision has no usable build.
+//   - "no_build" (type *goa.ServiceError): The change has no usable build.
 //   - "tests_not_accepted" (type *goa.ServiceError): The current build has no accepted tests; the message names who acts next.
 //   - "no_test_layout" (type *goa.ServiceError): The candidate or accepted tests lacks the required test layout.
 //   - "live_model_required" (type *goa.ServiceError): The accepted test program needs a model and none is chosen. Nothing changed. Choose one with configure_model, then start the target again.
@@ -606,8 +606,8 @@ func (c *Client) GetLiveTarget(ctx context.Context) (res *LiveTargetStatus, err 
 // VerifyChange calls the "verify_change" endpoint of the "highbay" service.
 // VerifyChange may return the following errors:
 //   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id.
-//   - "conflict" (type *goa.ServiceError): The Change Card is not confirmed or its request_revision does not match, the candidate commit is not in the project's repository or is not the current assembled_commit after all slices pass check_project, the project folder was replaced after the server started, the candidate's authored design files differ from the build's design source, or (without stored verification settings) the candidate changes hand-written files in the test module.
-//   - "no_build" (type *goa.ServiceError): No build of this change is open (the user built another change or none), the user dropped it, or the open build is for another revision of the change. The message names what Highbay found and the user's step.
+//   - "conflict" (type *goa.ServiceError): The Change Card is not confirmed, the candidate commit is not in the project's repository or is not the current assembled_commit after all slices pass check_project, the project folder was replaced after the server started, the candidate's authored design files differ from the build's design source, or (without stored verification settings) the candidate changes hand-written files in the test module.
+//   - "no_build" (type *goa.ServiceError): No build of this change is open (the user built another change or none), or the user dropped it. The message names what Highbay found and the user's step.
 //   - "tests_not_accepted" (type *goa.ServiceError): Without stored verification settings: Highbay has not accepted the tests of the change's build. The message names the test writer's state and who acts, and ends with the step.
 //   - "no_test_layout" (type *goa.ServiceError): Without stored verification settings: a commit lacks the test layout highbay init makes, the accepted tests' commit is no longer in the project's repository, or the project folder is not in a git repository. The message names the commit or folder and what is missing, and ends with the step.
 //   - "not_implemented" (type *goa.ServiceError): This server has no verification configuration, so it cannot run Checkpoint 4 verifications.
@@ -663,7 +663,7 @@ func (c *Client) ListVerifications(ctx context.Context, p *ListVerificationsPayl
 // ApproveMerge may return the following errors:
 //   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id.
 //   - "conflict" (type *goa.ServiceError): The Change Card is not confirmed, its request_revision does not match, or the accepted tests changed while approving; confirm the card, read the current revision with get_change, or approve again.
-//   - "no_build" (type *goa.ServiceError): Without stored verification settings: the user has not built the change's revision in force with a test writer, so no tests are accepted for it. The message names the revision built, if any, and ends with the user's step.
+//   - "no_build" (type *goa.ServiceError): Without stored verification settings: the change has no build with a test writer, so no tests are accepted for it. The message ends with the user's step.
 //   - "tests_not_accepted" (type *goa.ServiceError): Without stored verification settings: Highbay has not accepted the tests of the change's build. The message names the test writer's state and who acts, and ends with the step.
 //   - "unprocessable" (type *goa.ServiceError): The verification report did not pass or does not match the Change Card, the chosen tests' commit, or (when promotion settings are configured) the promotion target's staged binary digests.
 //   - "not_implemented" (type *goa.ServiceError): This control plane has no verification configuration bound to it.
@@ -760,7 +760,7 @@ func (c *Client) InitProject(ctx context.Context, p *InitProjectPayload) (res *I
 //   - "assignment_unread" (type *goa.ServiceError): A build started after your last assignment read. Stop your current work and call get_builder_assignment without arguments.
 //   - "copy_off_branch" (type *CopyOffBranch): Git state prevents using the Builder's copy. The message gives the condition and who can act.
 //   - "working_folder_missing" (type *goa.ServiceError): Your working folder is missing; ask the user to build this change again on the views page.
-//   - "conflict" (type *goa.ServiceError): The open build is for an earlier agreed revision or the caller has no active service slice at the current build base.
+//   - "conflict" (type *goa.ServiceError): The caller has no active service slice at the current build base.
 //   - "unprocessable" (type *goa.ServiceError): The assigned working copy or one of its external-client interfaces cannot be read or used to generate a mock.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
@@ -1227,7 +1227,7 @@ func (c *Client) MergeChange(ctx context.Context, p *MergeChangePayload) (res *M
 // ApproveAndMerge may return the following errors:
 //   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id.
 //   - "conflict" (type *goa.ServiceError): The Change Card is not confirmed, its request_revision does not match, or the accepted tests changed while approving; read the current revision with get_change.
-//   - "no_build" (type *goa.ServiceError): Without stored verification settings: the change's revision in force was not built with a test writer, so no tests are accepted for it.
+//   - "no_build" (type *goa.ServiceError): Without stored verification settings: the change has no build with a test writer, so no tests are accepted for it.
 //   - "tests_not_accepted" (type *goa.ServiceError): Without stored verification settings: Highbay has not accepted the tests of the change's build. The message names the test writer's state and who acts.
 //   - "unprocessable" (type *goa.ServiceError): The verification report did not pass or does not match the Change Card, the chosen tests' commit, or (when promotion settings are configured) the promotion target's staged binary digests.
 //   - "not_implemented" (type *goa.ServiceError): This control plane has no verification configuration bound to it.
@@ -3037,7 +3037,7 @@ func (c *Client) GetDesignOverview(ctx context.Context, p *GetDesignOverviewPayl
 // the "highbay" service.
 // GetArchitectureOverview may return the following errors:
 //   - "not_found" (type *goa.ServiceError): The Change Card does not exist.
-//   - "conflict" (type *goa.ServiceError): The revision is neither in force nor proposed.
+//   - "conflict" (type *goa.ServiceError): request_revision names no saved revision of this change.
 //   - "unprocessable" (type *goa.ServiceError): The saved architecture or request fails a Checkpoint 2 prerequisite.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error

@@ -58,7 +58,7 @@ func agentWorkflowMethods() {
 		Result(MergedBranch)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
 		Error("conflict", ErrorResult, "The Change Card is not confirmed, its request_revision does not match, or the accepted tests changed while approving; read the current revision with get_change.")
-		Error("no_build", ErrorResult, "Without stored verification settings: the change's revision in force was not built with a test writer, so no tests are accepted for it.")
+		Error("no_build", ErrorResult, "Without stored verification settings: the change has no build with a test writer, so no tests are accepted for it.")
 		Error("tests_not_accepted", ErrorResult, "Without stored verification settings: Highbay has not accepted the tests of the change's build. The message names the test writer's state and who acts.")
 		Error("unprocessable", ErrorResult, "The verification report did not pass or does not match the Change Card, the chosen tests' commit, or (when promotion settings are configured) the promotion target's staged binary digests.")
 		Error("not_implemented", ErrorResult, "This control plane has no verification configuration bound to it.")

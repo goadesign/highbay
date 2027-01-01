@@ -33,6 +33,7 @@ import (
 	genmcpadapter "github.com/goadesign/highbay/gen/mcp_highbay"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
+	"github.com/goadesign/highbay/verify/suite"
 	"goa.design/goa-ai/eval"
 )
 
@@ -609,9 +610,10 @@ func TestApproveMergeWithoutVerification(t *testing.T) {
 // TestApproveMergeChecksTheChosenTestsCommit verifies Proof clause 1 across
 // HTTP (POST /changes/approve) and the MCP tool (approve_merge) as the user:
 // only a report that ran the chooser's tests commit is approved; a report at
-// another commit is refused as unprocessable with the recovery step; and a
+// another commit is refused as unprocessable with the recovery step; a
 // written-tests change with no build or whose tests are not accepted is
-// refused with no_build or tests_not_accepted.
+// refused with no_build or tests_not_accepted; and a run from before the user
+// approved another service startup is refused with conflict.
 func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
 	t.Parallel()
 	const (
@@ -625,6 +627,7 @@ func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
 		stored         bool
 		startBuild     bool
 		tw             *testWriterAssignment
+		startupChanged bool
 		reportCommit   string
 		wantRefusal    string
 		wantHTTPStatus int
@@ -650,12 +653,24 @@ func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
 			},
 		},
 		{
+			name:           "service startup approved after the run is refused",
+			startBuild:     true,
+			tw:             &testWriterAssignment{State: testsAccepted, Read: true, Findings: []string{}, Commit: commitT, CheckedAt: time.Now()},
+			startupChanged: true,
+			reportCommit:   commitT,
+			wantRefusal:    "conflict",
+			wantHTTPStatus: http.StatusConflict,
+			wantStep: func(string) string {
+				return "The approved service startup changed after this verification run. Run a new check of the current build before approving it."
+			},
+		},
+		{
 			name:           "written tests without a build is refused",
 			reportCommit:   commitT,
 			wantRefusal:    "no_build",
 			wantHTTPStatus: http.StatusConflict,
-			wantStep: func(revision string) string {
-				return `change "chg" has no build with a test writer, so no tests are accepted for revision ` + revision + `: the user starts a build on the views page`
+			wantStep: func(string) string {
+				return `change "chg" has no build with a test writer, so no tests are accepted: the user starts a build on the views page`
 			},
 		},
 		{
@@ -665,7 +680,7 @@ func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
 			wantRefusal:    "tests_not_accepted",
 			wantHTTPStatus: http.StatusConflict,
 			wantStep: func(string) string {
-				return "the tests of this build are not accepted; their state is assigned: the test writer writes the required tests and reports them finished; Highbay starts verification automatically when the build is ready"
+				return "This build's tests aren't accepted yet. The Tester writes the required tests and reports them finished. Highbay starts verification automatically when the build is ready."
 			},
 		},
 		{
@@ -676,7 +691,7 @@ func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
 			wantRefusal:    "tests_not_accepted",
 			wantHTTPStatus: http.StatusConflict,
 			wantStep: func(string) string {
-				return "the tests of this build are not accepted; their state is reported: Highbay is checking the test writer's report; Highbay starts verification automatically when the build is ready"
+				return "This build's tests aren't accepted yet. Highbay is checking the Tester's report. Highbay starts verification automatically when the build is ready."
 			},
 		},
 		{
@@ -687,7 +702,7 @@ func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
 			wantRefusal:    "tests_not_accepted",
 			wantHTTPStatus: http.StatusConflict,
 			wantStep: func(string) string {
-				return "the tests of this build are not accepted; their state is needs changes: the test writer fixes Highbay's findings and reports again; Highbay starts verification automatically when the build is ready"
+				return "This build's tests aren't accepted yet. The Tester fixes Highbay's findings and reports again. Highbay starts verification automatically when the build is ready."
 			},
 		},
 		{
@@ -701,7 +716,7 @@ func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
 			wantRefusal:    "tests_not_accepted",
 			wantHTTPStatus: http.StatusConflict,
 			wantStep: func(string) string {
-				return "the tests of this build are not accepted; their state is could not run: Highbay's check could not run (git could not write the tests branch); Build shows who acts next"
+				return "This build's tests aren't accepted yet. Highbay's check could not run (git could not write the tests branch). Build shows who acts next."
 			},
 		},
 		{
@@ -779,6 +794,21 @@ func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
 				}
 				if tc.stored || tc.startBuild {
 					payload = approveTargetFixture(t, cp, target.report)
+				}
+				if tc.startupChanged {
+					require.NoError(t, cp.cards.saveServiceStartup(serviceStartupRecord{Approved: &startupApproval{
+						startupProposal: startupProposal{TargetID: string(payload.TargetID), Setup: verify.ServiceStartup{
+							ID: strings.Repeat("2", 32), SourceCommit: candidate,
+							SourceBlobs: map[string]string{"shop.env": strings.Repeat("2", 40)},
+							Commands:    map[string]string{"shop": "cmd/shop"},
+							Launch: suite.LaunchSetup{Services: map[string]suite.ServiceLaunch{"shop": {
+								Listeners: []suite.ListenerKind{suite.HTTPListener},
+								Readiness: suite.LaunchReadiness{Listener: suite.HTTPListener, Probe: suite.ProbeTCP},
+								Sources:   []suite.StartupCitation{{File: "shop.env", Section: "development"}},
+							}}},
+						}},
+						ApprovedAt: time.Now().UTC(),
+					}}))
 				}
 				args, err := genhighbay.EncodeApproveMergePayload(payload)
 				require.NoError(t, err)

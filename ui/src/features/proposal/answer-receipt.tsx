@@ -4,19 +4,20 @@ import { designChangePosition, formatChangedDocTitle } from "../../domain/design
 import type { AnswerReceiptAddress, WorkspaceAddress } from "../../domain/journey";
 import {
   carryProposalAnswer, discardProposalAnswer, editProposalAnswer, hasProposalAnswerDraft, proposalAnswerEditTarget, proposalAnswerSource,
-  proposalAnswerDiscardChanged, proposalAnswerSaveNotice, proposalDecisionStorageKey, readProposalAnswer, saveProposalAnswerComparison,
+  proposalAnswerDiscardChanged, proposalAnswerSaveNotice, proposalDecisionStorageKey, readProposalAnswer, saveProposalAnswerOutcome,
   type StoredProposalAnswer, type SubmittedAnswerDraft,
 } from "../../domain/proposal-answer-storage";
 import { designReadFailure, designReloadNotice, type SubjectReadError } from "../../domain/subject-read";
-import type { Outcome } from "../../transport";
+import { replyUnconfirmed, type Outcome } from "../../transport";
 import { isAnswerChangeConflict } from "../../types";
 import type { AcceptedDecisionAnswer, AnswerChangeConflict, AnswerDecisionsResponseBody, DecisionSubmission, DesignUpdate, StudioChange, StudioSnapshot } from "../../types";
 import {
-  Button, Icon, ModalDialog, Popover, TechnicalDetails, Textarea, WorkspaceLink, WorkspaceReloadContext, WorkspaceWriteButton,
+  Alert, Button, Icon, ModalDialog, Popover, TechnicalDetails, Textarea, WorkspaceLink, WorkspaceReloadContext, WorkspaceWriteButton,
   renderMessageMarkdown, type ActionAvailability,
 } from "../../ui";
 import { decisionRemovalLabel, exampleReviewLabel, preservedReviewLabel, submittedAnswerLabel } from "../../review-labels";
 import { reviewableUpdateAnswers, savedUpdateAnswers } from "../../workspace-route";
+import type { SavedAnswerReply } from "./saved-answer-reply";
 
 export interface ReceiptChoice {
   key: string;
@@ -130,7 +131,7 @@ export function ReceiptEditorActions({ save, cancel, discard, saveDisabled, take
   taken: boolean; replacing: boolean; pending: boolean;
 }) {
   return <div className="workspace-actions">
-    {pending ? null : <Button variant="primary" disabled={saveDisabled} onClick={save}>
+    {pending ? null : <Button data-save-answer variant="primary" disabled={saveDisabled} onClick={save}>
       {taken ? "Send as a new answer" : replacing ? "Replace with your answer" : "Save answer"}
     </Button>}
     <Button variant="secondary" onClick={cancel}>
@@ -188,6 +189,7 @@ export interface ReceiptDraftActions {
   availability: ActionAvailability;
   readCurrent: () => Promise<Outcome<StudioSnapshot>>;
   send: (revision: string, answer: DecisionSubmission, draft: SubmittedAnswerDraft) => Promise<Outcome<AnswerDecisionsResponseBody> | undefined>;
+  checkSaved: (revision: string, answer: DecisionSubmission, draft: SubmittedAnswerDraft) => Promise<SavedAnswerReply>;
 }
 
 // DraftProposalCheck records whether the current proposal still asks the saved question.
@@ -206,6 +208,8 @@ interface OpenReceiptDraft {
   check: DraftProposalCheck;
   sending: boolean;
   error?: string;
+  status?: string;
+  review?: AnswerReceiptAddress;
 }
 
 // savedReceiptChoices reads accepted words and labels without substituting a
@@ -306,6 +310,7 @@ export function AnswerReceipt({
   const draftDialogID = "workspace-receipt-unsent-change";
   const [changesOpen, setChangesOpen] = useState(false);
   const [draft, setDraft] = useState<OpenReceiptDraft>();
+  const checkedDraftFocus = useRef<{ dialog: HTMLDialogElement; opener: HTMLButtonElement } | null>(null);
   const [keptNewerDraft, setKeptNewerDraft] = useState<string>();
   const attemptedAnswer = draft?.value.attempt?.answer;
   const shownChoice = attemptedAnswer?.type === "custom_answer" ? undefined : attemptedAnswer;
@@ -339,8 +344,22 @@ export function AnswerReceipt({
     revealAnswerEditor(opened, target);
   }, [editing]);
 
-  async function openDraft(choice: ReceiptChoice, storage: string, saved: StoredProposalAnswer) {
+  useLayoutEffect(() => {
+    if (draft?.sending || draft?.check.state === "checking") return;
+    const focus = checkedDraftFocus.current;
+    checkedDraftFocus.current = null;
+    if (draft !== undefined && focus?.dialog.open &&
+        (document.activeElement === focus.opener || document.activeElement === document.body)) {
+      focus.dialog.querySelector<HTMLElement>("[data-receipt-draft-action]:not(:disabled)")?.focus({ preventScroll: true });
+    }
+  }, [draft]);
+
+  async function openDraft(choice: ReceiptChoice, storage: string, saved: StoredProposalAnswer, status?: string) {
     setKeptNewerDraft(undefined);
+    if (saved.unconfirmed === "answer" && saved.attemptRevision !== undefined) {
+      setDraft({ choice, storage, value: saved, check: { state: "current", revision: saved.attemptRevision }, sending: false });
+      return;
+    }
     if (draftActions === undefined || draftAvailability === "unavailable") {
       setDraft({ choice, storage, value: saved, check: { state: "unavailable" }, sending: false });
       return;
@@ -350,39 +369,80 @@ export function AnswerReceipt({
       return;
     }
     const opened: OpenReceiptDraft = { choice, storage, value: saved,
-      check: { state: "checking" }, sending: false };
+      check: { state: "checking" }, sending: false, status };
     setDraft(opened);
-    const current = await draftActions.readCurrent();
+    await readDraftProposal(opened, draftActions);
+  }
+
+  async function readDraftProposal(opened: OpenReceiptDraft, actions: ReceiptDraftActions) {
+    const current = await actions.readCurrent();
     if (!current.ok) {
       const error = designReadFailure(current);
       setDraft((value) => value === opened ? { ...value, check: { state: "failed", error } } : value);
       return;
     }
     const { request_revision: revision, decisions } = current.result;
-    const question = decisions.find((decision) => decision.key === choice.key);
+    const question = decisions.find((decision) => decision.key === opened.choice.key);
     const check: DraftProposalCheck = revision === undefined
       ? { state: "failed", error: { message: "Highbay couldn’t identify the current proposal." } }
-      : question !== undefined && question.prompt === choice.question ? { state: "current", revision } : { state: "changed" };
+      : question !== undefined && question.prompt === opened.choice.question ? { state: "current", revision } : { state: "changed" };
     setDraft((value) => value === opened ? { ...value, check } : value);
   }
 
   async function sendDraft() {
-    if (draftAvailability !== "available" || draft?.check.state !== "current" || draftActions === undefined || draft.sending) return;
+    if (draftAvailability !== "available" || draft?.check.state !== "current" || draftActions === undefined || draft.sending ||
+        draft.value.unconfirmed !== undefined || draft.review !== undefined) return;
     const answer: DecisionSubmission["answer"] | undefined = draft.value.attempt?.answer ?? (draft.value.words.trim() === "" ? undefined
       : { type: "custom_answer", value: draft.value.words });
     if (answer === undefined) return;
-    const sending = { ...draft, sending: true, error: undefined };
-    setDraft(sending);
     const attempt = { decision_key: draft.choice.key, answer };
-    const result = await draftActions.send(draft.check.revision, attempt, proposalAnswerSource(draft.storage, draft.value));
+    const revision = draft.check.revision;
+    const saved = editProposalAnswer(proposalAnswerEditTarget(draft.storage, draft.value),
+      { ...draft.value, attempt, unconfirmed: "answer", attemptRevision: revision }, draft.choice.question);
+    const sending = { ...draft, sending: true, error: undefined, status: undefined, value: saved };
+    setDraft(sending);
+    const result = await draftActions.send(revision, attempt, proposalAnswerSource(draft.storage, saved));
     if (result?.ok) {
       setDraft((value) => value === sending ? undefined : value);
     } else if (result !== undefined && isAnswerChangeConflict(result.body)) {
-      const refusal = saveProposalAnswerComparison(draft.storage, { ...draft.value, attempt }, result.body);
+      const refusal = saveProposalAnswerOutcome(draft.storage, saved, { conflict: result.body });
       setDraft((value) => value === sending ? { ...value, sending: false, value: refusal } : value);
+    } else if (result !== undefined && replyUnconfirmed(result)) {
+      setDraft((value) => value === sending ? { ...value, sending: false } : value);
     } else {
-      setDraft((value) => value === sending ? { ...value, sending: false, error: result?.message } : value);
+      const editable = saveProposalAnswerOutcome(draft.storage, saved, {});
+      setDraft((value) => value === sending ? { ...value, value: editable, sending: false, error: result?.message } : value);
     }
+  }
+
+  async function checkSavedDraft(opener: HTMLButtonElement) {
+    if (draftAvailability !== "available" || draftActions === undefined || draft?.check.state !== "current" ||
+        draft.value.attempt === undefined || draft.sending) return;
+    const checking = { ...draft, sending: true, status: undefined };
+    setDraft(checking);
+    const revision = draft.check.revision;
+    const result = await draftActions.checkSaved(revision, draft.value.attempt, proposalAnswerSource(draft.storage, draft.value));
+    if (result.kind === "saved") {
+      setDraft((current) => current === checking ? undefined : current);
+      return;
+    }
+    if (result.kind === "unreadable") {
+      setDraft((current) => current === checking ? { ...current, sending: false,
+        status: "Still couldn’t check whether this answer was saved." } : current);
+      return;
+    }
+    const value = saveProposalAnswerOutcome(draft.storage, draft.value, result.kind === "changed" ? { conflict: result.conflict } : {});
+    const settled: OpenReceiptDraft = {
+      ...checking, value, sending: false,
+      review: result.kind === "recorded_differently" ? result.receipt : undefined,
+      check: result.kind === "missing" ? { state: "checking" } : checking.check,
+      status: result.kind === "missing" ? "No saved answer found. Your draft is still here."
+        : result.kind === "recorded_differently" ? "A different answer was saved." : undefined,
+    };
+    const dialog = opener.closest("dialog");
+    if (dialog !== null) checkedDraftFocus.current = { dialog, opener };
+    setDraft((current) => current === checking ? settled : current);
+    if (result.kind === "missing") await readDraftProposal(settled, draftActions);
   }
 
   function reviewDraftConflict() {
@@ -519,14 +579,23 @@ export function AnswerReceipt({
         returnFocusTo={() => receiptHeading.current ?? receiptRef.current}
         footer={draft === undefined ? undefined : <>
           {(draft.check.state === "unchecked" || draft.check.state === "failed") && designReload === undefined ? (
-            <Button variant="primary" availability={draftAvailability} onClick={(event) => {
+            <Button variant="primary" availability={draftAvailability} data-receipt-draft-action onClick={(event) => {
               event.currentTarget.closest("dialog")?.querySelector<HTMLElement>(`#${draftDialogID}-close`)?.focus({ preventScroll: true });
-              void openDraft(draft.choice, draft.storage, draft.value);
+              void openDraft(draft.choice, draft.storage, draft.value, draft.status);
             }}>Check proposal</Button>
           ) : draft.check.state !== "current" ? null : draft.value.conflict !== undefined ? (
-            <Button variant="primary" onClick={reviewDraftConflict}>Review saved answer</Button>
+            <Button variant="primary" data-receipt-draft-action onClick={reviewDraftConflict}>Review saved answer</Button>
+          ) : draft.review !== undefined ? (
+            <Button variant="secondary" data-receipt-draft-action onClick={() => {
+              if (draft.check.state !== "current") return;
+              setDraft(undefined);
+              onNavigate({ kind: "change", id: changeID, proposal: { revision: draft.check.revision, receipt: draft.review } });
+            }}>Review saved answer</Button>
+          ) : draft.value.unconfirmed === "answer" ? (
+            <Button variant="primary" availability={draftAvailability} busy={draft.sending} busyLabel="Checking…" data-receipt-draft-action
+              onClick={(event) => void checkSavedDraft(event.currentTarget)}>Check saved answer</Button>
           ) : (
-            <WorkspaceWriteButton variant="primary" availability={draftAvailability} busy={draft.sending}
+            <WorkspaceWriteButton variant="primary" availability={draftAvailability} busy={draft.sending} data-receipt-draft-action
               disabled={draft.value.words.trim() === "" && draft.value.attempt === undefined}
               onClick={() => void sendDraft()}>
               {draft.sending ? "Sending…" : "Send as a new answer"}
@@ -541,7 +610,8 @@ export function AnswerReceipt({
           {shownChoice !== undefined
             ? <p>{submittedAnswerLabel(shownChoice)}</p>
             : <Textarea aria-label="Unsent answer" value={draft.value.words} rows={3}
-            readOnly={draft.sending || (draft.check.state !== "current" && draft.check.state !== "unchecked" && draft.check.state !== "failed")}
+            readOnly={draft.sending || draft.value.unconfirmed !== undefined || draft.review !== undefined ||
+              (draft.check.state !== "current" && draft.check.state !== "unchecked" && draft.check.state !== "failed")}
             aria-describedby={hasNotice ? `${questionID}-draft-save` : undefined}
             onChange={(event) => {
               const words = event.currentTarget.value;
@@ -550,6 +620,9 @@ export function AnswerReceipt({
               setDraft({ ...draft, value });
             }} />}
           {draft.value.conflict === undefined ? null : <AnswerConflictNotice title="This question was already answered" current={draft.value.conflict.current_answer} />}
+          {draft.value.unconfirmed === "answer" ? <Alert variant="warning">
+            <p role="status">{draft.status ?? "Highbay didn’t get a reply. Your answer may already be saved."}</p>
+          </Alert> : draft.status === undefined ? null : <p role="status">{draft.status}</p>}
           {!hasNotice ? null : (
             <div id={`${questionID}-draft-save`} className="workspace-error" role="alert">
               {readError === undefined ? null : <p>{designReload?.message ?? readError.message}</p>}
@@ -561,7 +634,8 @@ export function AnswerReceipt({
           {draft.check.state === "checking" ? <p role="status">Checking the current proposal…</p>
             : draft.check.state === "unchecked" ? <p>Check the current proposal before sending.</p>
               : draft.check.state === "changed" ? <p>The current proposal has changed this question.</p>
-                : draft.check.state === "current" && draft.value.conflict === undefined && (hasVisibleWords || attemptedAnswer !== undefined)
+                : draft.check.state === "current" && draft.value.conflict === undefined && draft.value.unconfirmed === undefined &&
+                  draft.review === undefined && (hasVisibleWords || attemptedAnswer !== undefined)
                   ? <p>Sending starts a new design update on the current proposal.</p> : null}
         </div>}
       </ModalDialog>

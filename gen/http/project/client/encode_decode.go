@@ -47,6 +47,14 @@ func (c *Client) BuildIdentityRequest(ctx context.Context, v any) (*http.Request
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - error: internal error
 func DecodeIdentityResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return decodeIdentityResponse(decoder, restoreBody, nil)
+}
+
+// decodeIdentityResponse decodes a response like DecodeIdentityResponse and
+// calls responseErrorDecoder for a response no generated case recognizes. A
+// nil responseErrorDecoder, or one that returns a nil error, keeps the invalid
+// response fallback.
+func decodeIdentityResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool, responseErrorDecoder func(*http.Response) error) func(*http.Response) (any, error) {
 	return func(resp *http.Response) (result any, decodeErr error) {
 		responseBody := resp.Body
 		if restoreBody {
@@ -115,6 +123,13 @@ func DecodeIdentityResponse(decoder func(*http.Response) goahttp.Decoder, restor
 			if err != nil {
 				return nil, goahttp.ErrDecodingError("project", "identity", err)
 			}
+			if responseErrorDecoder != nil {
+				errResp := *resp
+				errResp.Body = io.NopCloser(bytes.NewReader(body))
+				if err := responseErrorDecoder(&errResp); err != nil {
+					return nil, err
+				}
+			}
 			return nil, goahttp.ErrInvalidResponse("project", "identity", resp.StatusCode, string(body))
 		}
 	}
@@ -146,6 +161,14 @@ func (c *Client) BuildEnsureTeamRequest(ctx context.Context, v any) (*http.Reque
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - error: internal error
 func DecodeEnsureTeamResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return decodeEnsureTeamResponse(decoder, restoreBody, nil)
+}
+
+// decodeEnsureTeamResponse decodes a response like DecodeEnsureTeamResponse
+// and calls responseErrorDecoder for a response no generated case recognizes.
+// A nil responseErrorDecoder, or one that returns a nil error, keeps the
+// invalid response fallback.
+func decodeEnsureTeamResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool, responseErrorDecoder func(*http.Response) error) func(*http.Response) (any, error) {
 	return func(resp *http.Response) (result any, decodeErr error) {
 		responseBody := resp.Body
 		if restoreBody {
@@ -214,6 +237,13 @@ func DecodeEnsureTeamResponse(decoder func(*http.Response) goahttp.Decoder, rest
 			if err != nil {
 				return nil, goahttp.ErrDecodingError("project", "ensure_team", err)
 			}
+			if responseErrorDecoder != nil {
+				errResp := *resp
+				errResp.Body = io.NopCloser(bytes.NewReader(body))
+				if err := responseErrorDecoder(&errResp); err != nil {
+					return nil, err
+				}
+			}
 			return nil, goahttp.ErrInvalidResponse("project", "ensure_team", resp.StatusCode, string(body))
 		}
 	}
@@ -263,6 +293,14 @@ func EncodeAttachGuideRequest(encoder func(*http.Request) goahttp.Encoder) func(
 //   - "team_unavailable" (type *project.TeamUnavailable): http.StatusServiceUnavailable
 //   - error: internal error
 func DecodeAttachGuideResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return decodeAttachGuideResponse(decoder, restoreBody, nil)
+}
+
+// decodeAttachGuideResponse decodes a response like DecodeAttachGuideResponse
+// and calls responseErrorDecoder for a response no generated case recognizes.
+// A nil responseErrorDecoder, or one that returns a nil error, keeps the
+// invalid response fallback.
+func decodeAttachGuideResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool, responseErrorDecoder func(*http.Response) error) func(*http.Response) (any, error) {
 	return func(resp *http.Response) (result any, decodeErr error) {
 		responseBody := resp.Body
 		if restoreBody {
@@ -359,6 +397,13 @@ func DecodeAttachGuideResponse(decoder func(*http.Response) goahttp.Decoder, res
 			if err != nil {
 				return nil, goahttp.ErrDecodingError("project", "attach_guide", err)
 			}
+			if responseErrorDecoder != nil {
+				errResp := *resp
+				errResp.Body = io.NopCloser(bytes.NewReader(body))
+				if err := responseErrorDecoder(&errResp); err != nil {
+					return nil, err
+				}
+			}
 			return nil, goahttp.ErrInvalidResponse("project", "attach_guide", resp.StatusCode, string(body))
 		}
 	}
@@ -390,6 +435,14 @@ func (c *Client) BuildStatusRequest(ctx context.Context, v any) (*http.Request, 
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - error: internal error
 func DecodeStatusResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return decodeStatusResponse(decoder, restoreBody, nil)
+}
+
+// decodeStatusResponse decodes a response like DecodeStatusResponse and calls
+// responseErrorDecoder for a response no generated case recognizes. A nil
+// responseErrorDecoder, or one that returns a nil error, keeps the invalid
+// response fallback.
+func decodeStatusResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool, responseErrorDecoder func(*http.Response) error) func(*http.Response) (any, error) {
 	return func(resp *http.Response) (result any, decodeErr error) {
 		responseBody := resp.Body
 		if restoreBody {
@@ -458,6 +511,13 @@ func DecodeStatusResponse(decoder func(*http.Response) goahttp.Decoder, restoreB
 			if err != nil {
 				return nil, goahttp.ErrDecodingError("project", "status", err)
 			}
+			if responseErrorDecoder != nil {
+				errResp := *resp
+				errResp.Body = io.NopCloser(bytes.NewReader(body))
+				if err := responseErrorDecoder(&errResp); err != nil {
+					return nil, err
+				}
+			}
 			return nil, goahttp.ErrInvalidResponse("project", "status", resp.StatusCode, string(body))
 		}
 	}
@@ -489,6 +549,14 @@ func (c *Client) BuildStopRequest(ctx context.Context, v any) (*http.Request, er
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - error: internal error
 func DecodeStopResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return decodeStopResponse(decoder, restoreBody, nil)
+}
+
+// decodeStopResponse decodes a response like DecodeStopResponse and calls
+// responseErrorDecoder for a response no generated case recognizes. A nil
+// responseErrorDecoder, or one that returns a nil error, keeps the invalid
+// response fallback.
+func decodeStopResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool, responseErrorDecoder func(*http.Response) error) func(*http.Response) (any, error) {
 	return func(resp *http.Response) (result any, decodeErr error) {
 		responseBody := resp.Body
 		if restoreBody {
@@ -544,6 +612,13 @@ func DecodeStopResponse(decoder func(*http.Response) goahttp.Decoder, restoreBod
 			if err != nil {
 				return nil, goahttp.ErrDecodingError("project", "stop", err)
 			}
+			if responseErrorDecoder != nil {
+				errResp := *resp
+				errResp.Body = io.NopCloser(bytes.NewReader(body))
+				if err := responseErrorDecoder(&errResp); err != nil {
+					return nil, err
+				}
+			}
 			return nil, goahttp.ErrInvalidResponse("project", "stop", resp.StatusCode, string(body))
 		}
 	}
@@ -592,6 +667,14 @@ func EncodeReplaceBuildRequest(encoder func(*http.Request) goahttp.Encoder) func
 //   - "replacement_refused" (type *project.BuildReplacementRefusal): http.StatusConflict
 //   - error: internal error
 func DecodeReplaceBuildResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return decodeReplaceBuildResponse(decoder, restoreBody, nil)
+}
+
+// decodeReplaceBuildResponse decodes a response like
+// DecodeReplaceBuildResponse and calls responseErrorDecoder for a response no
+// generated case recognizes. A nil responseErrorDecoder, or one that returns a
+// nil error, keeps the invalid response fallback.
+func decodeReplaceBuildResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool, responseErrorDecoder func(*http.Response) error) func(*http.Response) (any, error) {
 	return func(resp *http.Response) (result any, decodeErr error) {
 		responseBody := resp.Body
 		if restoreBody {
@@ -661,6 +744,13 @@ func DecodeReplaceBuildResponse(decoder func(*http.Response) goahttp.Decoder, re
 			if err != nil {
 				return nil, goahttp.ErrDecodingError("project", "replace_build", err)
 			}
+			if responseErrorDecoder != nil {
+				errResp := *resp
+				errResp.Body = io.NopCloser(bytes.NewReader(body))
+				if err := responseErrorDecoder(&errResp); err != nil {
+					return nil, err
+				}
+			}
 			return nil, goahttp.ErrInvalidResponse("project", "replace_build", resp.StatusCode, string(body))
 		}
 	}
@@ -692,6 +782,14 @@ func (c *Client) BuildBrowserLinkRequest(ctx context.Context, v any) (*http.Requ
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - error: internal error
 func DecodeBrowserLinkResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return decodeBrowserLinkResponse(decoder, restoreBody, nil)
+}
+
+// decodeBrowserLinkResponse decodes a response like DecodeBrowserLinkResponse
+// and calls responseErrorDecoder for a response no generated case recognizes.
+// A nil responseErrorDecoder, or one that returns a nil error, keeps the
+// invalid response fallback.
+func decodeBrowserLinkResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool, responseErrorDecoder func(*http.Response) error) func(*http.Response) (any, error) {
 	return func(resp *http.Response) (result any, decodeErr error) {
 		responseBody := resp.Body
 		if restoreBody {
@@ -760,6 +858,13 @@ func DecodeBrowserLinkResponse(decoder func(*http.Response) goahttp.Decoder, res
 			if err != nil {
 				return nil, goahttp.ErrDecodingError("project", "browser_link", err)
 			}
+			if responseErrorDecoder != nil {
+				errResp := *resp
+				errResp.Body = io.NopCloser(bytes.NewReader(body))
+				if err := responseErrorDecoder(&errResp); err != nil {
+					return nil, err
+				}
+			}
 			return nil, goahttp.ErrInvalidResponse("project", "browser_link", resp.StatusCode, string(body))
 		}
 	}
@@ -808,6 +913,14 @@ func EncodeExchangeBrowserLinkRequest(encoder func(*http.Request) goahttp.Encode
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - error: internal error
 func DecodeExchangeBrowserLinkResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return decodeExchangeBrowserLinkResponse(decoder, restoreBody, nil)
+}
+
+// decodeExchangeBrowserLinkResponse decodes a response like
+// DecodeExchangeBrowserLinkResponse and calls responseErrorDecoder for a
+// response no generated case recognizes. A nil responseErrorDecoder, or one
+// that returns a nil error, keeps the invalid response fallback.
+func decodeExchangeBrowserLinkResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool, responseErrorDecoder func(*http.Response) error) func(*http.Response) (any, error) {
 	return func(resp *http.Response) (result any, decodeErr error) {
 		responseBody := resp.Body
 		if restoreBody {
@@ -888,6 +1001,13 @@ func DecodeExchangeBrowserLinkResponse(decoder func(*http.Response) goahttp.Deco
 			if err != nil {
 				return nil, goahttp.ErrDecodingError("project", "exchange_browser_link", err)
 			}
+			if responseErrorDecoder != nil {
+				errResp := *resp
+				errResp.Body = io.NopCloser(bytes.NewReader(body))
+				if err := responseErrorDecoder(&errResp); err != nil {
+					return nil, err
+				}
+			}
 			return nil, goahttp.ErrInvalidResponse("project", "exchange_browser_link", resp.StatusCode, string(body))
 		}
 	}
@@ -920,6 +1040,14 @@ func (c *Client) BuildGetBrowserSessionRequest(ctx context.Context, v any) (*htt
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - error: internal error
 func DecodeGetBrowserSessionResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return decodeGetBrowserSessionResponse(decoder, restoreBody, nil)
+}
+
+// decodeGetBrowserSessionResponse decodes a response like
+// DecodeGetBrowserSessionResponse and calls responseErrorDecoder for a
+// response no generated case recognizes. A nil responseErrorDecoder, or one
+// that returns a nil error, keeps the invalid response fallback.
+func decodeGetBrowserSessionResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool, responseErrorDecoder func(*http.Response) error) func(*http.Response) (any, error) {
 	return func(resp *http.Response) (result any, decodeErr error) {
 		responseBody := resp.Body
 		if restoreBody {
@@ -1014,6 +1142,13 @@ func DecodeGetBrowserSessionResponse(decoder func(*http.Response) goahttp.Decode
 			if err != nil {
 				return nil, goahttp.ErrDecodingError("project", "get_browser_session", err)
 			}
+			if responseErrorDecoder != nil {
+				errResp := *resp
+				errResp.Body = io.NopCloser(bytes.NewReader(body))
+				if err := responseErrorDecoder(&errResp); err != nil {
+					return nil, err
+				}
+			}
 			return nil, goahttp.ErrInvalidResponse("project", "get_browser_session", resp.StatusCode, string(body))
 		}
 	}
@@ -1046,6 +1181,14 @@ func (c *Client) BuildGetUpdateStatusRequest(ctx context.Context, v any) (*http.
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - error: internal error
 func DecodeGetUpdateStatusResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return decodeGetUpdateStatusResponse(decoder, restoreBody, nil)
+}
+
+// decodeGetUpdateStatusResponse decodes a response like
+// DecodeGetUpdateStatusResponse and calls responseErrorDecoder for a response
+// no generated case recognizes. A nil responseErrorDecoder, or one that
+// returns a nil error, keeps the invalid response fallback.
+func decodeGetUpdateStatusResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool, responseErrorDecoder func(*http.Response) error) func(*http.Response) (any, error) {
 	return func(resp *http.Response) (result any, decodeErr error) {
 		responseBody := resp.Body
 		if restoreBody {
@@ -1128,6 +1271,13 @@ func DecodeGetUpdateStatusResponse(decoder func(*http.Response) goahttp.Decoder,
 			if err != nil {
 				return nil, goahttp.ErrDecodingError("project", "get_update_status", err)
 			}
+			if responseErrorDecoder != nil {
+				errResp := *resp
+				errResp.Body = io.NopCloser(bytes.NewReader(body))
+				if err := responseErrorDecoder(&errResp); err != nil {
+					return nil, err
+				}
+			}
 			return nil, goahttp.ErrInvalidResponse("project", "get_update_status", resp.StatusCode, string(body))
 		}
 	}
@@ -1177,6 +1327,14 @@ func EncodeApplyUpdateRequest(encoder func(*http.Request) goahttp.Encoder) func(
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - error: internal error
 func DecodeApplyUpdateResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return decodeApplyUpdateResponse(decoder, restoreBody, nil)
+}
+
+// decodeApplyUpdateResponse decodes a response like DecodeApplyUpdateResponse
+// and calls responseErrorDecoder for a response no generated case recognizes.
+// A nil responseErrorDecoder, or one that returns a nil error, keeps the
+// invalid response fallback.
+func decodeApplyUpdateResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool, responseErrorDecoder func(*http.Response) error) func(*http.Response) (any, error) {
 	return func(resp *http.Response) (result any, decodeErr error) {
 		responseBody := resp.Body
 		if restoreBody {
@@ -1272,6 +1430,13 @@ func DecodeApplyUpdateResponse(decoder func(*http.Response) goahttp.Decoder, res
 			body, err := io.ReadAll(resp.Body)
 			if err != nil {
 				return nil, goahttp.ErrDecodingError("project", "apply_update", err)
+			}
+			if responseErrorDecoder != nil {
+				errResp := *resp
+				errResp.Body = io.NopCloser(bytes.NewReader(body))
+				if err := responseErrorDecoder(&errResp); err != nil {
+					return nil, err
+				}
 			}
 			return nil, goahttp.ErrInvalidResponse("project", "apply_update", resp.StatusCode, string(body))
 		}

@@ -11390,6 +11390,126 @@ test("Work's build band keeps Start build and Set aside through a reconnect and 
   }
 });
 
+test("lost merge and verification replies settle through exact saved results without posting again", async () => {
+  const { createVerdictActions } = bundleForTest("src/workspace-verdict-actions.ts");
+  const before = { kind: "verdict", id: "change-a", runID: "run-1" };
+  const first = { change_id: "change-a", target_id: "target-a", run_id: "run-1", accepted_at: "2026-12-01T10:00:00Z" };
+  const newer = { ...first, run_id: "run-2", accepted_at: "2026-12-01T10:01:00Z" };
+  const restored = { ...first, run_id: "restored", accepted_at: "2026-12-01T10:00:30Z" };
+  const otherTarget = { ...newer, run_id: "run-other", target_id: "target-b" };
+  const landing = {
+    ...first, branch: "main", head_commit: "abc123", design_doc_path: "docs/design.md",
+    merged_agreements: [{ change_id: "change-a", summary: "Change A" }],
+  };
+  const sent = [];
+  const notices = [];
+  let visible = before;
+  let passes = 0;
+  let readable = true;
+  let verdict = { history: { runs: [first] } };
+  let afterRead = verdict;
+  const actions = createVerdictActions({
+    request: async (operation, payload) => {
+      sent.push({ operation, payload });
+      return { ok: false, status: 502, kind: "server", message: "Bad gateway" };
+    },
+    refresh: async () => { passes++; if (readable) verdict = afterRead; return readable; },
+    getAddress: () => visible,
+    getWorkspace: () => null,
+    getVerdict: () => verdict,
+    navigate: (next) => { visible = next; },
+    showMerged: (notice) => notices.push(notice),
+    render: () => {},
+    canAct: () => true,
+  });
+  afterRead = { history: { merged_branch: landing, runs: [first] } };
+  await actions.merge("approve_and_merge", { change_id: before.id, run_id: before.runID, review_id: "review-a" }, before);
+  assert.equal(visible.kind, "project");
+  assert.equal(notices[0]?.commit, landing.head_commit);
+  assert.equal(actions.state.error, undefined);
+  assert.equal(passes, 1);
+  assert.deepEqual(sent.map(({ operation }) => operation), ["approve_and_merge"]);
+
+  visible = before;
+  actions.clear();
+  readable = false;
+  const approve = () => actions.merge("approve_and_merge", { change_id: before.id, run_id: before.runID, review_id: "review-a" }, before);
+  await approve();
+  await approve();
+  assert.equal(sent.length, 2, "the original merge cannot repeat while its reply needs a check");
+  actions.recoveryNotice().check();
+  await nextTurn();
+  assert.equal(actions.recoveryNotice()?.phase, "unreadable");
+  assert.equal(actions.recoveryNotice()?.message, "Still couldn’t check whether this change merged.");
+  readable = true;
+  afterRead = { history: { runs: [first] } };
+  actions.recoveryNotice().check();
+  await nextTurn();
+  assert.equal(actions.recoveryNotice()?.phase, "missing");
+  assert.equal(actions.recoveryNotice()?.message, "This change hasn’t merged yet.");
+  assert.equal(sent.length, 2, "both explicit checks read without resending the merge");
+
+  verdict = { history: { runs: [first], unreadable_runs: [{ run_id: restored.run_id }] } };
+  afterRead = { history: { runs: [otherTarget, restored, first], unreadable_runs: [{ run_id: newer.run_id }] } };
+  await actions.checkTargetAgain("target-a", before);
+  assert.equal(visible, before, "neither a restored run nor a new run for another target settles this request");
+  assert.equal(actions.recoveryNotice()?.kind, "verify");
+  readable = false;
+  actions.recoveryNotice().check();
+  await nextTurn();
+  assert.equal(actions.recoveryNotice()?.phase, "unreadable");
+  assert.equal(actions.recoveryNotice()?.message, "Still couldn’t check whether verification started.");
+  readable = true;
+  actions.recoveryNotice().check();
+  await nextTurn();
+  assert.equal(actions.recoveryNotice()?.phase, "unreadable", "a newly unreadable run prevents a conclusive empty check");
+  afterRead = { history: { runs: [newer, otherTarget, restored, first], unreadable_runs: [{ run_id: "another-new-run" }] } };
+  actions.recoveryNotice().check();
+  await nextTurn();
+  assert.equal(visible, before, "a readable run and a newly unreadable run cannot identify a unique result");
+  afterRead = { history: { runs: [newer, otherTarget, restored, first], unreadable_runs: [] } };
+  actions.recoveryNotice().check();
+  await nextTurn();
+  assert.equal(visible.runID, "run-2");
+  assert.equal(actions.state.error, undefined);
+  assert.deepEqual(sent.map(({ operation }) => operation), ["approve_and_merge", "approve_and_merge", "verify_build_target"]);
+});
+
+test("a lost model configuration reply checks the saved connection without configuring it twice", async () => {
+  const { createLiveTrialActions, emptyLiveTrial } = bundleForTest("src/workspace-live-trial.ts");
+  const payload = { provider: "openai", model_name: "test-model" };
+  for (const savedModel of ["another-model", payload.model_name]) {
+    const calls = [];
+    const state = emptyLiveTrial();
+    const result = { run_id: "checked-run", app_id: "checked-app" };
+    state.trialDraftResult = result.app_id;
+    state.trialModel = { connection: { kind: "direct", provider: payload.provider, model_name: "another-model" } };
+    const draft = { kind: "direct", provider: payload.provider, model: payload.model_name };
+    state.trialDraft.modelDraft = draft;
+
+    const actions = createLiveTrialActions(state, {
+      request: async (operation) => {
+        calls.push(operation);
+        if (operation === "configure_model") return { ok: false, kind: "server", status: 502, message: "Bad gateway" };
+        return { ok: true, result: { connection: { kind: "direct", provider: payload.provider, model_name: savedModel } } };
+      },
+      refresh: async () => true,
+      canAct: () => true,
+      render: () => {},
+    });
+    const matches = savedModel === payload.model_name;
+    assert.equal(await actions.updateLiveTrial(result, "configure_model", payload, "Model saved."), matches);
+    assert.deepEqual(calls, ["configure_model", "get_model_connection"]);
+    assert.equal(state.trialModel.connection.model_name, savedModel);
+    assert.equal(state.trialDraft.modelDraft, matches ? null : draft);
+    assert.equal(state.trialActionError, undefined);
+    assert.equal(state.trialDraft.modelWarning, matches ? undefined
+      : "Highbay didn’t get a reply, and the saved model hasn’t changed yet. Your draft is still here.");
+    actions.setTrialDraft(result, { modelDraft: { ...draft, model: "different-choice" } });
+    assert.equal(state.trialDraft.modelWarning, undefined);
+  }
+});
+
 test("a verdict's merge decisions, Check again and Set aside keep focus through a reconnect and run once after a fresh read", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
@@ -13635,6 +13755,7 @@ test("repository writes stay pending until the workspace read settles", async ()
       const reading = Promise.withResolvers();
       const controller = createAdoptionController({
         closeReference: () => {},
+        getAdoption: () => undefined,
         getCheckedReviews: () => ({
           repair: { repair_id: "repair", reason: { type: "failed_baseline" },
             candidate: { commit: "candidate", candidate_check: { op_id: "new-check" } } },
@@ -14946,7 +15067,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   assert.equal(firstAttempt.key, firstAnswerKey);
   assert.equal(draftValues.get(firstAttempt.key), firstAttempt.stored, "save before the request leaves");
   assert.deepEqual(JSON.parse(firstAttempt.stored), {
-    ...draftAnswer, question: "First question?", attempt: { decision_key: "q1", answer: { type: "selected_option", value: "Yes" } },
+    ...draftAnswer, question: "First question?", attempt: { decision_key: "q1", answer: { type: "selected_option", value: "Yes" } }, unconfirmed: "answer",
   });
 
   capturedQuestionCards.length = 0;
@@ -16512,6 +16633,9 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   ]) {
     assert.deepEqual([name, held.run_id, trialTab(trialState, undefined).liveTrial[name] !== undefined], [name, held.run_id, held !== other]);
   }
+  assert.equal(trialTab({ trialMessageUnconfirmed: trialApp }, undefined).liveTrial.messageUnconfirmed, true);
+  assert.equal(trialTab({ trialMessageUnconfirmed: other.app_id }, undefined).liveTrial.messageUnconfirmed, false,
+    "a lost Ask Builder reply for another startup of the same code is specific to that app");
 
   await t.test("Activity reads the channel transcript and keeps the exact parent and words of an unsent reply", async () => {
     const storage = new Map();
@@ -16539,6 +16663,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
         }
         assert.equal(op, "send_team_message");
         sends.push(payload);
+        if (sends.length === 3) return { ok: false, kind: "network", message: "Lost reply" };
         return sends.length === 1 ? { ok: false, message: "Project channel disconnected" }
           : { ok: true, result: post(9, "you") };
       },
@@ -16582,7 +16707,71 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     })));
     assert.equal(controller.state.agentMessageDrafts.has(role.handle), false);
     assert.equal(controller.state.channelDraft.words, "Unsent channel note");
+
+    controller.openAgentMessage(updated, role);
+    controller.setAgentMessageWords(role.handle, "Check the refund limit.");
+    await controller.sendAgentMessage(role);
+    assert.equal(controller.state.agentMessageDrafts.get(role.handle).unconfirmed, true);
+    controller.setAgentMessageWords(role.handle, "Check the retry limit too.");
+    assert.equal(controller.state.agentMessageDrafts.get(role.handle).unconfirmed, true);
+    controller.setAgentMessageWords(role.handle, "");
+    controller.setAgentMessageWords(role.handle, "How should errors be reported?");
+    assert.equal(controller.state.agentMessageDrafts.get(role.handle).unconfirmed, undefined);
   });
+});
+
+test("checking a lost answer reply uses the saved choices on the exact revision or edited update", () => {
+  const { savedAnswerReply } = bundleForTest("src/features/proposal/saved-answer-reply.ts");
+  const answer = { decision_key: "refund-window", answer: { type: "custom_answer", value: "Thirty calendar days" } };
+  const update = (update_id, seen_revision, words) => ({
+    update_id, base: { from: { kind: "revision", request_revision: seen_revision } },
+    input: { kind: "answer", choices: [{ decision_key: answer.decision_key,
+      selection: "custom_answer", seen_revision, answer: words }] },
+  });
+  const saved = update("original", "revision-a", answer.answer.value);
+  const different = update("different", "revision-a", "Fourteen days");
+  const successor = update("successor", "revision-b", answer.answer.value);
+  const card = (items) => ({ design_updates: { items } });
+  const snapshot = { decision_answers: [] };
+
+  assert.equal(savedAnswerReply(card([successor]), snapshot, "revision-a", answer).kind, "missing");
+  const match = savedAnswerReply(card([saved, successor]), snapshot, "revision-a", answer);
+  assert.equal(match.kind, "saved");
+  assert.equal(match.receipt.updateID, "original");
+
+  const replied = { ...different, reply: saved.input.choices[0] };
+  assert.equal(savedAnswerReply(card([replied]), snapshot, "revision-a", answer, replied.update_id).kind, "saved",
+    "the receipt's accepted reply takes precedence over its first choice");
+  const revisedReply = { ...replied, reply: { ...replied.reply, seen_revision: "revision-b" } };
+  const oldChoice = { ...answer, answer: { ...answer.answer, value: "Fourteen days" } };
+  assert.equal(savedAnswerReply(card([revisedReply]), snapshot, "revision-a", oldChoice, replied.update_id).kind, "missing",
+    "a reply on a different revision cannot restore its earlier input");
+
+  const conflict = savedAnswerReply(card([saved, different]), snapshot, "revision-a", answer);
+  assert.equal(conflict.kind, "changed");
+  assert.equal(conflict.conflict.update_id, "different");
+  assert.equal(conflict.conflict.current_answer.choice.value, "Fourteen days");
+  assert.equal(savedAnswerReply(card([saved, different]), snapshot, "revision-a", answer, "original").kind, "saved");
+  assert.equal(savedAnswerReply(card([different]), snapshot, "revision-a", answer, "different", conflict.conflict.current_answer).kind, "missing");
+});
+
+test("a retained answer remembers the revision it was sent to after reopening its earlier receipt", () => {
+  const stored = new Map();
+  const { proposalDecisionStorageKey, readProposalAnswer, editProposalAnswer, saveProposalAnswerOutcome } =
+    bundleChannelModule("src/domain/proposal-answer-storage.ts", stored);
+  const key = proposalDecisionStorageKey("project", "change", "earlier", "refund-window", "update");
+  const words = "Thirty calendar days";
+  editProposalAnswer({ key }, { choice: "custom", words, unconfirmed: "answer", attemptRevision: "current",
+    attempt: { decision_key: "refund-window", answer: { type: "custom_answer", value: words } } });
+  const reopened = readProposalAnswer(key);
+  assert.equal(reopened.unconfirmed, "answer");
+  assert.equal(reopened.attemptRevision, "current");
+
+  saveProposalAnswerOutcome(key, reopened, {});
+  const editable = readProposalAnswer(key);
+  assert.equal(editable.unconfirmed, undefined);
+  assert.equal(editable.attemptRevision, undefined);
+  assert.equal(editable.words, words);
 });
 
 test("answer draft writes preserve another tab's newer value", () => {
@@ -16614,7 +16803,7 @@ test("answer draft writes preserve another tab's newer value", () => {
 
 test("a deliberate answer edit can fill an emptied slot, but a late refusal cannot", () => {
   const stored = new Map();
-  const { editProposalAnswer, readProposalAnswer, saveProposalAnswerComparison, proposalAnswerSaveNotice } =
+  const { editProposalAnswer, readProposalAnswer, saveProposalAnswerOutcome, proposalAnswerSaveNotice } =
     bundleChannelModule("src/domain/proposal-answer-storage.ts", stored);
   const key = "proposal-answer";
   const seen = { key, stored: undefined };
@@ -16632,17 +16821,17 @@ test("a deliberate answer edit can fill an emptied slot, but a late refusal cann
   assert.equal(blocked.stored, undefined);
   assert.match(proposalAnswerSaveNotice(blocked, "page", false), /Your choice resets if you leave/);
   editProposalAnswer({ key, stored: sibling.stored }, { choice: "", words: "" });
-  assert.equal(saveProposalAnswerComparison(key, blocked, conflict).saveProblem, "changed");
+  assert.equal(saveProposalAnswerOutcome(key, blocked, { conflict }).saveProblem, "changed");
   assert.equal(stored.has(key), false, "an unrecorded attempt cannot recreate a draft on refusal");
 
   const deliberate = editProposalAnswer(shown, selected, question);
   assert.equal(deliberate.saveProblem, undefined);
   assert.equal(readProposalAnswer(key).attempt.answer.value, "The next business day");
-  const compared = saveProposalAnswerComparison(key, deliberate, conflict);
+  const compared = saveProposalAnswerOutcome(key, deliberate, { conflict });
   assert.equal(compared.saveProblem, undefined);
   assert.equal(readProposalAnswer(key).conflict.current_answer.choice.value, "Immediately");
   editProposalAnswer({ key, stored: compared.stored }, { choice: "", words: "" });
-  assert.equal(saveProposalAnswerComparison(key, compared, conflict).saveProblem, "changed");
+  assert.equal(saveProposalAnswerOutcome(key, compared, { conflict }).saveProblem, "changed");
   assert.equal(stored.has(key), false, "a late refusal cannot restore a discarded recorded comparison");
 });
 
@@ -16998,7 +17187,7 @@ test("the proposal editor settles only the observed draft when a write is refuse
 
 test("a storage refusal keeps the last observed draft for an explicit retry only", () => {
   const stored = new Map();
-  const { editProposalAnswer, proposalAnswerEditTarget, saveProposalAnswerComparison } =
+  const { editProposalAnswer, proposalAnswerEditTarget, saveProposalAnswerOutcome } =
     bundleChannelModule("src/domain/proposal-answer-storage.ts", stored);
   const key = "proposal-answer";
   const original = editProposalAnswer({ key }, { choice: "custom", words: "At noon." });
@@ -17008,7 +17197,7 @@ test("a storage refusal keeps the last observed draft for an explicit retry only
   assert.equal(denied.saveProblem, "storage");
   assert.equal(denied.stored, undefined);
   stored.set = Map.prototype.set;
-  assert.equal(saveProposalAnswerComparison(key, denied, undefined).saveProblem, "storage");
+  assert.equal(saveProposalAnswerOutcome(key, denied, {}).saveProblem, "storage");
   assert.equal(stored.get(key), original.stored);
   const retried = editProposalAnswer(proposalAnswerEditTarget(key, denied), { choice: "custom", words: "Tomorrow at noon." });
   assert.equal(retried.saveProblem, undefined);
@@ -17140,6 +17329,23 @@ test("Project channel shortcuts preserve the draft until the person chooses wher
       assert.deepEqual([...storage], saved, "send settlement preserves the other tab's saved draft");
     });
   }
+
+  await t.test("emptying the channel composer ends its lost-reply warning", async () => {
+    const { open } = fixture(async () => ({ ok: false, kind: "network", message: "Lost reply" }));
+    const controller = open();
+    controller.setChannelWords("Check the refund limit.");
+    await controller.sendChannelMessage();
+    assert.equal(controller.state.channelDraft.unconfirmed, true);
+    controller.setChannelWords("Check the retry limit too.");
+    assert.equal(controller.state.channelDraft.unconfirmed, true);
+    controller.setChannelFiles([new File(["example"], "limit.txt")]);
+    controller.setChannelWords("");
+    assert.equal(controller.state.channelDraft.unconfirmed, true, "the attachment is still part of the current draft");
+    controller.setChannelFiles([]);
+    controller.setChannelWords("How should errors be reported?");
+    controller.openQuickMessage();
+    assert.equal(controller.state.channelDraft.unconfirmed, undefined, "both composers now hold a fresh message");
+  });
 
   await t.test("a shortcut in one tab cannot write over another tab's saved draft", () => {
     const { open, storage } = fixture();
@@ -18133,6 +18339,7 @@ test("proposal feedback keeps exact question threads and retries a change reques
   const { earlierCorrectionFilter, earlierCorrectionKeys } = bundleChannelModule("src/domain/corrections.ts", storage);
   let nextID = 0;
   let failFirstRequest = true;
+  let loseQuestionReply = false;
   const { createCompanionController } = bundleChannelModule("src/workspace-companion-controller.ts", storage, {
     crypto: { randomUUID: () => "request-" + ++nextID },
   });
@@ -18158,6 +18365,7 @@ test("proposal feedback keeps exact question threads and retries a change reques
           return { ok: true, result: { update_id: "accepted-" + sent.length, input: { kind: "change_request" }, status: { state: "pending" } } };
         }
         assert.equal(op, "send_team_message");
+        if (loseQuestionReply) return { ok: false, kind: "network", status: 0, message: "Lost reply." };
         const seq = sent.length * 10;
         return { ok: true, result: {
           id: team.channel + ":" + seq, target: team.channel, seq, sender_role: "you",
@@ -18255,6 +18463,17 @@ test("proposal feedback keeps exact question threads and retries a change reques
   const earlier = [...earlierCorrectionKeys(earlierCorrectionFilter("original", "orders", { kind: "proposal", revision }))]
     .map((key) => storage.get(key)).sort();
   assert.deepEqual(earlier, ["Check the delivery address.", "Unsent Walk correction."]);
+
+  loseQuestionReply = true;
+  ask.openDesignNote("orders", "Notify customers", { ...context, mode: "ask", location: location(path), team });
+  ask.draftDesignNote("How long can delivery take?");
+  await ask.sendDesignNote();
+  assert.equal(ask.state.designNote.messageUnconfirmed, true);
+  ask.draftDesignNote("How long can delivery take on Sunday?");
+  assert.equal(ask.state.designNote.messageUnconfirmed, true);
+  ask.draftDesignNote("");
+  ask.draftDesignNote("When do we send the receipt?");
+  assert.equal(ask.state.designNote.messageUnconfirmed, undefined);
 });
 
 test("design-note draft safety across tabs, storage failures, replays, and legacy entries", async (t) => {
@@ -32810,7 +33029,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
             overviewAddress: { kind: "change", id: "chg-decline", proposal: { revision: "rev-1" } },
             onNavigate: () => {}, onDecision: () => {}, reviewOpen: false, onToggleReview: () => {}, onCloseReview: () => {},
             onAnswer: () => {}, onChangeAnswer: () => {}, replacingBuild: extra.replacingBuild ?? false,
-            onDecline: () => { declines++; }, onCorrect: () => {}, onDraftNote: () => {}, onCancelNote: () => {}, onSendNote: () => {},
+            decline: { next: { kind: "project" }, run: async () => { declines++; }, check: async () => "waiting" },
+            onCorrect: () => {}, onDraftNote: () => {}, onCancelNote: () => {}, onSendNote: () => {},
           })));
           await renderDecline("available");
           const openDeclineBtn = btnNamed(modalHost, "Decline proposal");
@@ -33388,11 +33608,14 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
             'export { AnswerReceipt } from "./src/features/proposal/answer-receipt.tsx";',
             'export { WorkspaceReloadContext } from "./src/ui/workspace-recovery.tsx";',
           ].join("\n") }, new Map(), dialogRuntime);
-          const { proposalDecisionStorageKey, editProposalAnswer } = bundleChannelModule("src/domain/proposal-answer-storage.ts", new Map(), dialogRuntime);
+          const { proposalDecisionStorageKey, editProposalAnswer, clearProposalAnswer } =
+            bundleChannelModule("src/domain/proposal-answer-storage.ts", new Map(), dialogRuntime);
           const receiptKey = proposalDecisionStorageKey("orders", "chg-r", "rev-1", "q1", "upd-1");
           const seedDraft = () => editProposalAnswer({ key: receiptKey }, { choice: "", words: "Use 30 seconds" }, "Which timeout?");
           seedDraft();
           let receiptReads = 0, receiptSends = 0, lastSentWords = "";
+          let loseReceiptReply = false;
+          const answerChecks = [];
           const receiptBase = {
             draftScope: "orders", changeID: "chg-r",
             update: { update_id: "upd-1", accepted_at: "2026-12-09T12:00:00Z", status: { state: "applied", proposal_outcome: "waiting", request_revision: "rev-2", changes: [], reworded: false } },
@@ -33410,10 +33633,16 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
               if (readFailure !== undefined) return { ok: false, kind: "server", ...readFailure };
               return { ok: true, result: { request_revision: "rev-2", decisions: [{ key: "q1", prompt: "Which timeout?" }] } };
             },
-            send: async (_rev, attempt) => {
+            send: async (_rev, attempt, submitted) => {
               receiptSends++;
               lastSentWords = attempt.answer.value;
+              if (loseReceiptReply) return { ok: false, kind: "server", status: 502, message: "Bad gateway" };
+              clearProposalAnswer(submitted);
               return { ok: true, result: {} };
+            },
+            checkSaved: async (revision, attempt) => {
+              answerChecks.push({ revision, attempt });
+              return { kind: "missing" };
             },
           });
           const renderReceipt = (availability, readFailure, reload) => React.act(() => modalRoot.render(
@@ -33569,6 +33798,26 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           });
           assert.equal(receiptSends, 2);
           assert.equal(lastSentWords, "Use 45 seconds");
+
+          loseReceiptReply = true;
+          seedDraft();
+          await renderReceipt("available");
+          await React.act(async () => modalHost.querySelector('button[data-answer-key="q1"]').click());
+          await React.act(async () => btnNamed(unsentDlg, "Send as a new answer").click());
+          assert.match(unsentDlg.textContent, /Your answer may already be saved/);
+          assert.equal(unsentDlg.querySelector("textarea")?.value, "Use 30 seconds");
+          assert.equal(btnNamed(unsentDlg, "Send as a new answer"), undefined);
+          await React.act(() => unsentDlg.querySelector(`button[aria-label="Close Unsent change"]`).click());
+          await React.act(() => modalHost.querySelector('button[data-answer-key="q1"]').click());
+          assert.equal(answerChecks.length, 0, "reopening leaves the uncertain draft in place without a read or resend");
+          await React.act(async () => btnNamed(unsentDlg, "Check saved answer").click());
+          assert.equal(answerChecks.length, 1);
+          assert.equal(answerChecks[0].revision, "rev-2", "check the revision the answer was sent to, not its earlier receipt");
+          assert.equal(answerChecks[0].attempt.answer.value, "Use 30 seconds");
+          assert.equal(receiptSends, 3, "Check again rereads the proposal and does not send another answer");
+          assert.match(unsentDlg.textContent, /No saved answer found\. Your draft is still here\./);
+          assert.equal(btnNamed(unsentDlg, "Send as a new answer").disabled, false);
+          assert.equal(unsentDlg.querySelector("textarea")?.readOnly, false);
           dom.window.localStorage.removeItem(receiptKey);
 
           // 8. CheckedFileSourceContent consumes availability directly without
@@ -34434,7 +34683,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   let resolveConfig;
   const inflightCompanion = createCompanionController({
     request: (op) => new Promise((resolve) => {
-      if (op === "send_team_message") resolveSend = () => resolve({ ok: true, result: {} });
+      if (op === "send_team_message") resolveSend = (reply = { ok: true, result: {} }) => resolve(reply);
       else if (op === "configure_model") resolveConfig = () => resolve({ ok: true, result: {} });
       else resolve({ ok: true, result: {} });
     }),
@@ -34463,6 +34712,24 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   await clearSendPromise;
   assert.equal(inflightCompanion.trialDraftFor(result).words, "",
     "unedited Ask a Builder draft clears cleanly when send succeeds");
+
+  const lostMessageReply = { ok: false, kind: "network", status: 0, message: "Lost reply." };
+  inflightCompanion.setTrialDraft(result, { words: "Try ordering a book." });
+  let sending = inflightCompanion.updateLiveTrial(result, "send_team_message", { to: "builder", text: "Try ordering a book." });
+  resolveSend(lostMessageReply);
+  await sending;
+  assert.equal(inflightCompanion.state.trialMessageUnconfirmed, result.app_id);
+  inflightCompanion.setTrialDraft(result, { words: "Try returning the book." });
+  assert.equal(inflightCompanion.state.trialMessageUnconfirmed, result.app_id);
+  inflightCompanion.setTrialDraft(result, { words: "" });
+  inflightCompanion.setTrialDraft(result, { words: "Try ordering two books." });
+  assert.equal(inflightCompanion.state.trialMessageUnconfirmed, undefined);
+  sending = inflightCompanion.updateLiveTrial(result, "send_team_message", { to: "builder", text: "Try ordering two books." });
+  inflightCompanion.setTrialDraft(result, { words: "" });
+  inflightCompanion.setTrialDraft(result, { words: "Try ordering two books." });
+  resolveSend(lostMessageReply);
+  await sending;
+  assert.equal(inflightCompanion.state.trialMessageUnconfirmed, undefined, "a late reply belongs to the draft that was cleared");
 
   const configPromise = inflightCompanion.updateLiveTrial(result, "configure_model", { provider: "anthropic", model_name: "claude-sonnet-4-5" });
   inflightCompanion.setTrialDraft(result, { modelDraft: { kind: "direct", provider: "openai", model: "gpt-5" } });
@@ -39174,7 +39441,7 @@ test("agreed diagrams in flows and documents keep their arrangement and download
   const props = (position) => ({
     exportAgreed: async (input) => {
       requests.push({ ...input });
-      return { ok: false, kind: "unavailable", status: 503, message: refusal };
+      return { ok: false, kind: "unavailable", status: 503, message: refusal, body: { name: "unavailable", message: refusal } };
     },
     snapshot, position, request: {}, onRefresh: noopNavigate, onNavigate: noopNavigate,
     subject: { title: "Pickup", changeID: "pickup", revision, saved: true },

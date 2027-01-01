@@ -24,11 +24,13 @@ import {
   type AnswerReceiptAddress, type WorkspaceAddress,
 } from "./domain/journey";
 import type { ChangeBuild, Operations, StudioSnapshot, TestFindings, WorkspaceOverview } from "./types";
+import { replyUnconfirmed } from "./transport";
 import { createAdoptionController, workspaceAfterDiscard } from "./workspace-adoption-controller";
 import { createAgentsController } from "./workspace-agents-controller";
 import { createSetAsideController } from "./workspace-set-aside-controller";
 import { createBriefController } from "./workspace-brief-controller";
 import { createProposalAgreement } from "./workspace-agreement-review";
+import { createProposalReplyChecks } from "./workspace-proposal-replies";
 import { admissionNotice, buildErrorNotice, designBuildRecovery, visibleAddition, type BuildAdmissionNotice, type BuildErrorNotice, type ProposalActionNotice } from "./workspace-build-admission";
 import { keptPressNotice, placePressNotice, pressNotice, pressNoticeText, settlesFromRead, supersededPrepareConflict, type BuildPressNotice } from "./workspace-build-unconfirmed";
 import { buildWorkspaceAgreementLists, checksBuild, hasMissingAgreementTitle, setAsideOffers } from "./workspace-build-agreements";
@@ -150,7 +152,11 @@ function openWorkspace(
   });
   const companion = createCompanionController({
     draftScope, request, refresh,
-    refreshDesign: () => refresh().then(async (updated) => { await currentDesign.settled(); return updated; }),
+    refreshDesign: async () => {
+      const updated = await refresh();
+      await currentDesign.settled();
+      return updated ? currentDesign.state.snapshot : null;
+    },
     render, canAct: canSendChanges, readError: () => readError?.message ?? null,
     announceStatus: (text) => { status.textContent = text; },
     address: () => address,
@@ -204,7 +210,7 @@ function openWorkspace(
     clearMergeNotice: () => { mergeNotice = undefined; },
     clearNavigationErrors: () => {
       verdictError = null;
-      verdictActions.state.error = undefined;
+      verdictActions.clear();
       subjectError = null;
       proposalError = null;
       buildError = undefined;
@@ -218,6 +224,8 @@ function openWorkspace(
   });
   const verdictActions = createVerdictActions({
     request, refresh: () => refresh(), render, canAct: canSendChanges, getAddress: () => address, navigate,
+    getVerdict: () => verdictError === null ? verdictRead : null,
+    getWorkspace: () => workspace,
     showMerged: (notice) => { mergeNotice = notice; },
   });
   const proposalAgreement = createProposalAgreement({
@@ -243,6 +251,16 @@ function openWorkspace(
     add: (payload, at) => updateBuild({ operation: "add_to_build", payload }, at),
     navigate: (next, arrival) => navigate(next, null, { arrival }),
     showError: (notice) => { proposalError = notice; },
+  });
+  const proposalReplies = createProposalReplyChecks({
+    request, current: () => ({ address, selected, openBuild: workspace?.open_build }), refresh: () => refresh(true),
+    stagePosition: () => view.querySelector(".stage-lead")?.getBoundingClientRect(),
+    navigate: (next, arrival) => navigate(next, null, { arrival }),
+    acceptAnswer: async (changeID, revision, receipt, draft) => {
+      const cleared = clearProposalAnswer(draft);
+      if (answerDraft?.key === draft.key && (cleared === "cleared" || answerDraft.value.stored === draft.stored)) answerDraft = null;
+      await openAnswerReceipt(changeID, revision, receipt, undefined, receipt.kind === "update" ? receipt.updateID : undefined);
+    },
   });
   // refresh answers whether the page now shows a new read (readPage).
   async function refresh(preserveStage = false, scope: "address" | "workspace" = "address"): Promise<boolean> {
@@ -475,6 +493,10 @@ function openWorkspace(
       render();
       return result;
     }
+    if (!result.ok && replyUnconfirmed(result)) {
+      render();
+      return result;
+    }
     if (result.ok && "receipts" in result.result && before.kind === "change" &&
         next.kind === "change" && next.proposal !== undefined) {
       const [accepted] = result.result.receipts;
@@ -483,17 +505,8 @@ function openWorkspace(
         const receipt: AnswerReceiptAddress = accepted.destination.kind === "queued"
           ? { kind: "update", updateID: accepted.destination.update_id }
           : previous?.kind === "update" ? previous : { kind: "recorded", decisionKey: accepted.decision_key };
-        answerHandoff = {
-          changeID: before.id,
-          updateID: accepted.destination.kind === "queued" ? accepted.destination.update_id : undefined,
-        };
-        address = { kind: "change", id: before.id, proposal: {
-          revision: next.proposal.revision,
-          decision: before.proposal?.decision,
-          receipt,
-        } };
-        window.history.replaceState(null, "", workspaceURL(address));
-        await refresh(true);
+        await openAnswerReceipt(before.id, next.proposal.revision, receipt, before.proposal?.decision,
+          accepted.destination.kind === "queued" ? accepted.destination.update_id : undefined);
         return result;
       }
     }
@@ -511,6 +524,13 @@ function openWorkspace(
       render();
     }
     return result;
+  }
+
+  async function openAnswerReceipt(changeID: string, revision: string, receipt: AnswerReceiptAddress, decision?: string, updateID?: string) {
+    answerHandoff = { changeID, updateID };
+    address = { kind: "change", id: changeID, proposal: { revision, decision, receipt } };
+    window.history.replaceState(null, "", workspaceURL(address));
+    await refresh(true);
   }
 
   async function follow() {
@@ -830,6 +850,7 @@ function openWorkspace(
           verdict={verdict}
           verdictError={verdictError}
           verdictActionError={verdictActions.state.error}
+          verdictReplyRecovery={verdictActions.recoveryNotice()}
           verdictPending={verdictActions.state.pending}
           onSelectSetAside={setAsides.open}
           onMergeVerdict={verdictActions.merge}
@@ -860,6 +881,7 @@ function openWorkspace(
           }}
           onAgreeProposal={(options, addTo, approved, subject) => void proposalAgreement.agree(options, addTo, approved, subject)}
           onUpdateProposal={updateProposal}
+          proposalReplies={proposalReplies}
           onDeferProposal={(revision, next) => {
             if (proposalActionPending() || !canSendChanges()) return;
             proposalError = null;

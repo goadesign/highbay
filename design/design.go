@@ -368,7 +368,7 @@ var DesignSnapshot = Type("DesignSnapshot", func() {
 var PreviewArchitecturePayload = Type("PreviewArchitecturePayload", func() {
 	Description("Request for the Checkpoint 2 C4 topology and guardrails of one saved Change Card revision, from the architecture saved with it.")
 	Attribute("change_id", String, "Change Card identifier.")
-	Attribute("request_revision", String, "request_revision of the revision to show: the revision in force, confirmed or awaiting confirmation, or the revision proposed beside a confirmed card.")
+	Attribute("request_revision", String, "request_revision of the saved revision to show: the one in force, a proposal, or an earlier one, such as the one an open build was started from.")
 	Required("change_id", "request_revision")
 })
 
@@ -475,13 +475,12 @@ var DiffResult = Type("DiffResult", func() {
 
 // VerifyChangePayload starts Checkpoint 4 verification of one candidate commit.
 var VerifyChangePayload = Type("VerifyChangePayload", func() {
-	Description("Names the confirmed Change Card revision and the candidate commit to verify. What is built and which tests run come from the project, never from the caller: the candidate commit's programs and the tests Highbay accepted for the user's build of the revision or, with stored verification settings, the programs and evaluator suite those settings name.")
+	Description("Names the Change Card whose open build to verify and the build's candidate commit. What is built and which tests run come from the project, never from the caller: the candidate commit's programs and the tests Highbay accepted for the open build or, with stored verification settings, the programs and evaluator suite those settings name.")
 	Attribute("change_id", String, "Confirmed Change Card identifier.")
-	Attribute("request_revision", String, "Current request_revision of the confirmed Change Card.")
 	Attribute("candidate_commit", String, "Full commit ID of the candidate to build and verify (40 or 64 lowercase hex characters).", func() {
 		Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$")
 	})
-	Required("change_id", "request_revision", "candidate_commit")
+	Required("change_id", "candidate_commit")
 })
 
 // GetVerificationPayload names one verification run.
@@ -754,11 +753,11 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("preview_architecture", func() {
-		Description("Return the Checkpoint 2 C4 container topology, tool contracts, and Goa-AI guardrails of one saved Change Card revision, from the architecture its refresh evaluated and the revision saved; it reads and evaluates no file. The revision is the one in force, confirmed or awaiting confirmation, or the one proposed beside a confirmed card, so the user reviews the architecture before confirming: confirming queues the change to build. It refuses a design with no Goa API or Service container and an agent without positive TimeBudget and DefaultCaps(MaxToolCalls). The result reports what the design declares; it does not compare the design with the Change Card's requirements. The guide sees the architecture of an unsaved draft with highbay preview -dir <draft_folder>.")
+		Description("Return the Checkpoint 2 C4 container topology, tool contracts, and Goa-AI guardrails of one saved Change Card revision, from the architecture its refresh evaluated and the revision saved; it reads and evaluates no file. The revision can be any the change has saved: the one in force, a proposal, or an earlier one, such as the one an open build was started from. The user reviews a proposal's architecture before confirming it, because confirming queues the change to build. It refuses a design with no Goa API or Service container and an agent without positive TimeBudget and DefaultCaps(MaxToolCalls). The result reports what the design declares; it does not compare the design with the Change Card's requirements. The guide sees the architecture of an unsaved draft with highbay preview -dir <draft_folder>.")
 		Payload(PreviewArchitecturePayload)
 		Result(ArchitecturePreviewResult)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
-		Error("conflict", ErrorResult, "request_revision names neither the revision in force nor the proposed revision, for example a proposal that another proposal replaced; read the current revisions with get_change.")
+		Error("conflict", ErrorResult, "request_revision names no saved revision of this change; read the current revisions with get_change.")
 		Error("unprocessable", ErrorResult, "The request or evaluated design did not meet Checkpoint 2 requirements, or the revision records no architecture to show; the message states which check failed.")
 		HTTP(func() {
 			POST("/changes/preview")
@@ -770,7 +769,7 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("draft_override", func() {
-		Description("Replace a prompt template on the live target started by start_live_target and return the version that target accepted. A rejected update leaves the target's text unchanged. An update_not_confirmed error means the target may or may not have applied the draft.")
+		Description("Replace a prompt template on the running app and return the version it accepted and the Builder's next step. The draft only changes that app. A rejected update leaves the app's text unchanged. An update_not_confirmed error means the app may or may not have applied the draft.")
 		Payload(DraftOverridePayload)
 		Result(DraftOverrideResult)
 		Error("no_live_target", ErrorResult, "No live target is running, so nothing changed. Call start_live_target with an owned confirmed change_id and a candidate commit first.")
@@ -779,7 +778,7 @@ var _ = Service("highbay", func() {
 		Error("live_target_ended", ErrorResult, "The live target stopped or was replaced, so the text is not in force. Call get_live_target before sending it again.")
 		Error("target_rejected_credential", ErrorResult, "The live target rejected this server's key; nothing changed. Start the target again with start_live_target.")
 		Error("update_not_confirmed", ErrorResult, "The live target did not confirm the update, so it may or may not have applied it. Keep the draft and send it again.")
-		Tool("draft_override", "Replace a registered prompt template on the live target. Use the prompt ID from the target's prompt list and include service_key when the same ID is registered by multiple live services. Returns the version the target accepted.")
+		Tool("draft_override", "Replace a registered prompt template on the running app. Use the prompt ID from its prompt list and include service_key when several services register that ID. Returns the accepted version and your next step. The draft applies only to that app.")
 		HTTP(func() {
 			POST("/sandbox/draft")
 			Response(StatusOK)
@@ -793,16 +792,16 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("start_live_target", func() {
-		Description("Build the candidate commit for the owner's confirmed change and bind draft_override to this server's one live target. The Builder starts it with its tool, and the user starts a result with start_result. Stored verification settings use the operator's evaluator and need no build. Otherwise the change's current revision must have a build with accepted tests. The candidate programs come from candidate_commit and the test program from the accepted tests commit. When the generated test program declares no model gateway, the target starts without a model connection. Other written test programs require a chosen model. With a direct provider the executor serves the model through a loopback gateway and passes no provider settings to the program. Any local process can use that gateway while the target runs without receiving the provider key. Card, tests, model and plan refusals preserve the running target. After those checks a replacement stops the old target and discards its drafts, even if the new startup fails. An unexpected exit, and an accepted start that fails, are reported by get_live_target after confirmed cleanup. A server restart leaves no live target.")
+		Description("Build the candidate commit for the owner's confirmed change and bind draft_override to this server's one live target. The Builder starts it with its tool, and the user starts a result with start_result. Stored verification settings use the operator's evaluator and need no build. Otherwise the change must have an open build with accepted tests. An open build runs at its own request_revision, also after the user agrees to a newer one. The candidate programs come from candidate_commit and the test program from the accepted tests commit. When the generated test program declares no model gateway, the target starts without a model connection. Other written test programs require a chosen model. With a direct provider the executor serves the model through a loopback gateway and passes no provider settings to the program. Any local process can use that gateway while the target runs without receiving the provider key. Card, tests, model and plan refusals preserve the running target. After those checks a replacement stops the old target and discards its drafts, even if the new startup fails. An unexpected exit, and an accepted start that fails, are reported by get_live_target after confirmed cleanup. A server restart leaves no live target.")
 		Payload(StartLiveTargetPayload)
 		Result(LiveTargetRecord)
 		Error("not_found", ErrorResult, "No owned Change Card exists with this change_id.")
 		Error("conflict", ErrorResult, "The change is not confirmed, a required commit is unavailable, the project folder was replaced, or the candidate changes hand-written test-module files or shares no history with the accepted tests.")
-		Error("no_build", ErrorResult, "The current change revision has no usable build.")
+		Error("no_build", ErrorResult, "The change has no usable build.")
 		Error("tests_not_accepted", ErrorResult, "The current build has no accepted tests; the message names who acts next.")
 		Error("no_test_layout", ErrorResult, "The candidate or accepted tests lacks the required test layout.")
 		liveStartErrors()
-		Tool("start_live_target", "Start the local application for your confirmed change_id at candidate_commit. If it has editable prompts, draft_override can try new wording. Without stored verification settings, the current build's accepted tests start the target. They require a chosen model unless their generated command declares that it can start without one. Tell the user when a refusal names their next step. A refusal preserves a running target. An accepted replacement discards its prompt drafts even if the new start fails. Commit prompt text to preserve it.")
+		Tool("start_live_target", "Start the local application for your confirmed change_id at candidate_commit. If it has editable prompts, draft_override can try new wording. Without stored verification settings, the current build's accepted tests start the target. They require a chosen model unless their generated command declares that it can start without one. Tell the user when a refusal names their next step. A refusal preserves a running target. An accepted replacement discards its prompt drafts even if the new start fails.")
 		HTTP(func() {
 			POST("/live-target")
 			Response(StatusOK)
@@ -881,12 +880,12 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("verify_change", func() {
-		Description("Start Checkpoint 4 verification of a candidate commit for the owner's confirmed Change Card revision and return its run_id at once. The change's build must be the project's open build, not dropped, and the builder's working copy must have joined it. Every service slice must be checked at the current base_generation and candidate_commit must equal assembled_commit on highbay/build-<n>. Before any run Highbay checks, with git in the project's repository: the candidate is on highbay/build-<n>, descends from the build's base and is not that base (except Tester-only Flow/Example builds), and holds no commit of another build's branch that the base lacks; its authored design files across design/, services/*/design/, diagram/, and docs/design/ match the build's agreed design source version for version; and every design version at its merge base with the project's commit is one the revision was made from. With verification settings stored with highbay verification set, the run uses the operator's evaluator. Otherwise Highbay must have accepted the build's tests: the run builds the candidate's service binaries from the candidate commit and runs the generated entry point of the tests at the accepted commit. The server builds the commit and runs the tests in a separate process that keeps running when the caller disconnects or the server restarts; the builds, the tests and the programs they start run as ordinary processes with the user's file and network access. get_verification reads its state. Only the builder view of the report is ever returned, with where its tests came from. A candidate the user already merged still verifies.")
+		Description("Start Checkpoint 4 verification of a candidate commit for the change's open build and return its run_id at once. The run is for the request_revision that build was started from, also after the user agrees to a newer one. The change's build must be the project's open build, not dropped, and the builder's working copy must have joined it. Every service slice must be checked at the current base_generation and candidate_commit must equal assembled_commit on highbay/build-<n>. Before any run Highbay checks, with git in the project's repository: the candidate is on highbay/build-<n>, descends from the build's base and is not that base (except Tester-only Flow/Example builds), and holds no commit of another build's branch that the base lacks; its authored design files across design/, services/*/design/, diagram/, and docs/design/ match the build's agreed design source version for version; and every design version at its merge base with the project's commit is one the revision was made from. With verification settings stored with highbay verification set, the run uses the operator's evaluator. Otherwise Highbay must have accepted the build's tests: the run builds the candidate's service binaries from the candidate commit and runs the generated entry point of the tests at the accepted commit. The server builds the commit and runs the tests in a separate process that keeps running when the caller disconnects or the server restarts; the builds, the tests and the programs they start run as ordinary processes with the user's file and network access. get_verification reads its state. Only the builder view of the report is ever returned, with where its tests came from. A candidate the user already merged still verifies.")
 		Payload(VerifyChangePayload)
 		Result(VerificationRun)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
-		Error("conflict", ErrorResult, "The Change Card is not confirmed or its request_revision does not match, the candidate commit is not in the project's repository or is not the current assembled_commit after all slices pass check_project, the project folder was replaced after the server started, the candidate's authored design files differ from the build's design source, or (without stored verification settings) the candidate changes hand-written files in the test module.")
-		Error("no_build", ErrorResult, "No build of this change is open (the user built another change or none), the user dropped it, or the open build is for another revision of the change. The message names what Highbay found and the user's step.")
+		Error("conflict", ErrorResult, "The Change Card is not confirmed, the candidate commit is not in the project's repository or is not the current assembled_commit after all slices pass check_project, the project folder was replaced after the server started, the candidate's authored design files differ from the build's design source, or (without stored verification settings) the candidate changes hand-written files in the test module.")
+		Error("no_build", ErrorResult, "No build of this change is open (the user built another change or none), or the user dropped it. The message names what Highbay found and the user's step.")
 		Error("tests_not_accepted", ErrorResult, "Without stored verification settings: Highbay has not accepted the tests of the change's build. The message names the test writer's state and who acts, and ends with the step.")
 		Error("no_test_layout", ErrorResult, "Without stored verification settings: a commit lacks the test layout highbay init makes, the accepted tests' commit is no longer in the project's repository, or the project folder is not in a git repository. The message names the commit or folder and what is missing, and ends with the step.")
 		Error("not_implemented", ErrorResult, "This server has no verification configuration, so it cannot run Checkpoint 4 verifications.")
@@ -895,7 +894,7 @@ var _ = Service("highbay", func() {
 		Error("working_folder_missing", ErrorResult, "Your working folder is missing; ask the user to build this change again on the views page.")
 		Error("build_branch_mismatch", ErrorResult, "The candidate is not on your build's branch, does not descend from the build's base, is the base itself, or holds a commit of another build's branch that the base lacks. The message names the commit and, for another build's work, its branch and the files it changed, and states the goal: your branch and working copy hold none of that work.")
 		Error("design_changed_outside", ErrorResult, "A design file at the candidate's merge base with the project's commit is not a version the revision was made from: it was changed outside Highbay. The message names the file and the commit. When the change is uncommitted, the user commits the design change in the project folder, then asks the guide to call update_draft, refresh_story and revise_change.")
-		Tool("verify_change", "Start verification for the assembled_commit from get_build at its agreed revision. Highbay ordinarily starts verification once the slices pass and the tests are ready. Read the returned run_id with get_verification.")
+		Tool("verify_change", "Start verification for the assembled_commit from get_build. Highbay ordinarily starts verification once the slices pass and the tests are ready. Read the returned run_id with get_verification.")
 		HTTP(func() {
 			POST("/changes/{change_id}/verifications")
 			Response(StatusOK)
@@ -949,7 +948,7 @@ var _ = Service("highbay", func() {
 		Result(ChangeCard)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
 		Error("conflict", ErrorResult, "The Change Card is not confirmed, its request_revision does not match, or the accepted tests changed while approving; confirm the card, read the current revision with get_change, or approve again.")
-		Error("no_build", ErrorResult, "Without stored verification settings: the user has not built the change's revision in force with a test writer, so no tests are accepted for it. The message names the revision built, if any, and ends with the user's step.")
+		Error("no_build", ErrorResult, "Without stored verification settings: the change has no build with a test writer, so no tests are accepted for it. The message ends with the user's step.")
 		Error("tests_not_accepted", ErrorResult, "Without stored verification settings: Highbay has not accepted the tests of the change's build. The message names the test writer's state and who acts, and ends with the step.")
 		Error("unprocessable", ErrorResult, "The verification report did not pass or does not match the Change Card, the chosen tests' commit, or (when promotion settings are configured) the promotion target's staged binary digests.")
 		Error("not_implemented", ErrorResult, "This control plane has no verification configuration bound to it.")
@@ -1039,7 +1038,7 @@ var _ = Service("highbay", func() {
 		Payload(GenerateCodePayload)
 		Result(GenerateCodeResult)
 		builderCopyRefusals()
-		Error("conflict", ErrorResult, "The open build is for an earlier agreed revision or the caller has no active service slice at the current build base.")
+		Error("conflict", ErrorResult, "The caller has no active service slice at the current build base.")
 		Error("unprocessable", ErrorResult, "The assigned working copy or one of its external-client interfaces cannot be read or used to generate a mock.")
 		Tool("generate_code", "Refresh the generated external-client mocks for your assigned service slice after changing an external-client interface. Use the returned file paths to see which mocks were written.")
 		HTTP(func() {

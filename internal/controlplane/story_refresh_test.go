@@ -532,7 +532,6 @@ func TestSlowStoryRefreshDoesNotBlockGetChangeVerifyChangeOrProposeChange(t *tes
 		gotCard, getErr = cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: existing.ChangeID})
 		_, verErr = cp.VerifyChange(alice, &genhighbay.VerifyChangePayload{
 			ChangeID:        existing.ChangeID,
-			RequestRevision: existing.RequestRevision,
 			CandidateCommit: strings.Repeat("a", 40),
 		})
 	}()

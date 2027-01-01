@@ -188,7 +188,9 @@ func agreeNewerFixture(t *testing.T, cp *ControlPlane, older buildAgreement) bui
 	card.Summary = "Review larger refunds"
 	card.Approval = nil
 	var err error
-	card.RequestRevision, err = computeCanonicalRevision(&card, record.owner, record.designCommit)
+	card.RequestRevision, err = record.confirmedRevisionIdentity(
+		&card, &prior, prior.decisionAnswers, prior.decisionChanges, false,
+	)
 	require.NoError(t, err)
 	require.NotEqual(t, older.RequestRevision, card.RequestRevision)
 	record.card = &card

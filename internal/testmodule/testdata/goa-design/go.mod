@@ -2,7 +2,7 @@ module example.com/design
 
 go 1.27.3
 
-require goa.design/goa/v3 v3.38.0
+require goa.design/goa/v3 v3.39.0
 
 require (
 	github.com/dimfeld/httppath v0.0.0-20170720192232-ee938bf73598 // indirect

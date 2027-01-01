@@ -63,6 +63,14 @@ func EncodeIngestAlertRequest(encoder func(*http.Request) goahttp.Encoder) func(
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
 //   - error: internal error
 func DecodeIngestAlertResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return decodeIngestAlertResponse(decoder, restoreBody, nil)
+}
+
+// decodeIngestAlertResponse decodes a response like DecodeIngestAlertResponse
+// and calls responseErrorDecoder for a response no generated case recognizes.
+// A nil responseErrorDecoder, or one that returns a nil error, keeps the
+// invalid response fallback.
+func decodeIngestAlertResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool, responseErrorDecoder func(*http.Response) error) func(*http.Response) (any, error) {
 	return func(resp *http.Response) (result any, decodeErr error) {
 		responseBody := resp.Body
 		if restoreBody {
@@ -131,6 +139,13 @@ func DecodeIngestAlertResponse(decoder func(*http.Response) goahttp.Decoder, res
 			if err != nil {
 				return nil, goahttp.ErrDecodingError("intake", "ingest_alert", err)
 			}
+			if responseErrorDecoder != nil {
+				errResp := *resp
+				errResp.Body = io.NopCloser(bytes.NewReader(body))
+				if err := responseErrorDecoder(&errResp); err != nil {
+					return nil, err
+				}
+			}
 			return nil, goahttp.ErrInvalidResponse("intake", "ingest_alert", resp.StatusCode, string(body))
 		}
 	}
@@ -174,6 +189,14 @@ func (c *Client) BuildStreamTimelineRequest(ctx context.Context, v any) (*http.R
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
 //   - error: internal error
 func DecodeStreamTimelineResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return decodeStreamTimelineResponse(decoder, restoreBody, nil)
+}
+
+// decodeStreamTimelineResponse decodes a response like
+// DecodeStreamTimelineResponse and calls responseErrorDecoder for a response
+// no generated case recognizes. A nil responseErrorDecoder, or one that
+// returns a nil error, keeps the invalid response fallback.
+func decodeStreamTimelineResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool, responseErrorDecoder func(*http.Response) error) func(*http.Response) (any, error) {
 	return func(resp *http.Response) (result any, decodeErr error) {
 		responseBody := resp.Body
 		if restoreBody {
@@ -227,6 +250,13 @@ func DecodeStreamTimelineResponse(decoder func(*http.Response) goahttp.Decoder, 
 			body, err := io.ReadAll(resp.Body)
 			if err != nil {
 				return nil, goahttp.ErrDecodingError("intake", "stream_timeline", err)
+			}
+			if responseErrorDecoder != nil {
+				errResp := *resp
+				errResp.Body = io.NopCloser(bytes.NewReader(body))
+				if err := responseErrorDecoder(&errResp); err != nil {
+					return nil, err
+				}
 			}
 			return nil, goahttp.ErrInvalidResponse("intake", "stream_timeline", resp.StatusCode, string(body))
 		}

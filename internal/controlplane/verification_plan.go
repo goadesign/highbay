@@ -225,13 +225,12 @@ func (r testsNotAccepted) Error() string {
 // verificationPlan returns the configuration of a verification run of
 // candidateCommit for the change changeID at revision, which its caller has
 // already authorized: it owns the change, the change is confirmed and
-// revision is its revision in force. It chooses the tests through
-// testsChoice:
+// revision is its open build's. It chooses the tests through testsChoice:
 //
 //   - With the stored evaluator, the operator's plan, as stored; it needs no
 //     build.
-//   - Otherwise the change's build must be at revision and its tests
-//     accepted. The candidate's programs come from candidateCommit's layout,
+//   - Otherwise Highbay must have accepted the tests of the change's build.
+//     The candidate's programs come from candidateCommit's layout,
 //     the tests from the accepted commit's, and the test command is that
 //     commit's generated evaluator command.
 //
@@ -249,7 +248,7 @@ func (c *ControlPlane) verificationPlan(
 	changeID, revision, candidateCommit string,
 ) (VerificationConfig, *verifyrun.TestCoverageSnapshot, error) {
 	c.mu.RLock()
-	selection, err := c.testsChoice(principal, changeID, revision)
+	selection, err := c.testsChoice(principal, changeID)
 	c.mu.RUnlock()
 	cfg, err := c.verificationPlanForTests(
 		ctx, candidateCommit, revision, selection.commit, selection.build.testsBaseCommit(), err,
@@ -266,11 +265,10 @@ func (c *ControlPlane) verificationPlan(
 
 // verificationBuild requires the current owned, undropped build at the entry
 // to verification or approval, including stored-evaluator projects. Callers
-// hold c.mu. Missing verification configuration is refused before classifying
-// build roles; historical reads and live starts keep their own selection rules.
-func (c *ControlPlane) verificationBuild(
-	principal Principal, changeID, revision string,
-) (heldBuild, error) {
+// verify the build's own version (see heldBuild). Callers hold c.mu. Missing
+// verification configuration is refused before classifying build roles;
+// historical reads and live starts keep their own selection rules.
+func (c *ControlPlane) verificationBuild(principal Principal, changeID string) (heldBuild, error) {
 	if _, none := c.verifier.(noVerification); none {
 		return heldBuild{}, genhighbay.MakeNotImplemented(errVerificationUnavailable)
 	}
@@ -279,16 +277,12 @@ func (c *ControlPlane) verificationBuild(
 	if errors.As(err, &missing) && missing.Name == "not_found" {
 		if c.storedEvaluator() {
 			return heldBuild{}, genhighbay.MakeNoBuild(fmt.Errorf(
-				"change %q has no build for revision %s: the user starts a build on the views page",
-				changeID, revision))
+				"change %q has no build: the user starts a build on the views page", changeID))
 		}
-		return heldBuild{}, refuseNoBuild(changeID, revision)
+		return heldBuild{}, refuseNoBuild(changeID)
 	}
 	if err != nil {
 		return heldBuild{}, err
-	}
-	if held.file.RequestRevision != revision {
-		return heldBuild{}, refuseEarlierBuild()
 	}
 	return held, nil
 }
@@ -458,27 +452,24 @@ func (c *ControlPlane) verificationPlanForTests(
 }
 
 // testsChoice selects the tests that judge changeID, keeping a written-test
-// commit together with the accepted report that supplied it. It selects tests
-// at revision for principal, which its caller has already authorized as the
-// change's owner. It is the only function that chooses which tests a
-// verification or live target uses, which tests approve_merge requires a report to have
-// run, and which tests a saved approval must still match on read. Callers hold
-// c.mu (for reading or writing); it takes no lock.
+// commit together with the accepted report that supplied it. Its caller has
+// already authorized principal as the change's owner. The returned build names
+// the version those tests are for. It is the only function that chooses which
+// tests a verification or live target uses, which tests approve_merge requires
+// a report to have run, and which tests a saved approval must still match on
+// read. Callers hold c.mu (for reading or writing); it takes no lock.
 //
 //   - With the stored evaluator, it returns the stored plan's SuiteCommit and
 //     verify.TestsEvaluator, and needs no build.
 //   - With written-test runs, the change's build (read through ownedBuild, so
-//     an unusable build is no build) must be at revision with its existing suite
-//     or accepted tests. It returns the selected commit and verify.TestsWritten, or
+//     an unusable build is no build) must have its existing suite or accepted
+//     tests. It returns the selected commit and verify.TestsWritten, or
 //     refuses with no_build, or returns testsNotAccepted. verificationPlan
 //     and ApproveMerge word that refusal for their readers; ApproveMerge's
 //     second check under the lock and the saved approval's read only test
 //     for an error.
 //   - Without verification configured, it refuses with not_implemented.
-func (c *ControlPlane) testsChoice(
-	principal Principal,
-	changeID, revision string,
-) (testSelection, error) {
+func (c *ControlPlane) testsChoice(principal Principal, changeID string) (testSelection, error) {
 	switch v := c.verifier.(type) {
 	case storedVerification:
 		return testSelection{commit: v.cfg.Plan.SuiteCommit, source: verify.TestsEvaluator}, nil
@@ -488,14 +479,11 @@ func (c *ControlPlane) testsChoice(
 		switch {
 		case errors.As(err, &missing) && missing.Name == "not_found":
 			// The caller checked the change, so what is missing is its build.
-			return testSelection{}, refuseNoBuild(changeID, revision)
+			return testSelection{}, refuseNoBuild(changeID)
 		case err != nil:
 			return testSelection{}, err
 		}
 		build := held.file
-		if build.RequestRevision != revision {
-			return testSelection{}, refuseEarlierBuild()
-		}
 		commit := build.writtenSuiteCommit()
 		if commit == "" {
 			return testSelection{}, testsNotAccepted{saved: build.TestWriter}
@@ -747,65 +735,50 @@ func verifierRuns(v verifier) *VerificationConfig {
 	}
 }
 
-// refuseNoBuild is testsChoice's no_build refusal of changeID at revision:
-// ownedBuild found no build with a test writer (none was started, or the one
-// started while the project verified with stored settings has none). It ends
-// with the user's step.
-func refuseNoBuild(changeID, revision string) error {
+// refuseNoBuild is the no_build refusal of changeID without a build that has a
+// test writer: none was started, or the one started while the project verified
+// with stored settings has none. It ends with the user's step.
+func refuseNoBuild(changeID string) error {
 	return genhighbay.MakeNoBuild(fmt.Errorf(
-		"change %q has no build with a test writer, so no tests are accepted for revision %s: the user starts a build on the views page",
-		changeID, revision))
+		"change %q has no build with a test writer, so no tests are accepted: the user starts a build on the views page",
+		changeID))
 }
 
-// refuseEarlierBuild is the no_build refusal of a build made from an earlier
-// revision than the one agreed now. The user can read it on Try it live while
-// an update they agreed to waits for the next build.
-func refuseEarlierBuild() error {
-	return genhighbay.MakeNoBuild(errors.New(
-		"This build is from an earlier version of this request, and a newer version has since been agreed. To try the newer version, the user starts a build for it from Work."))
-}
-
-// refuseTestsNotAccepted names the Tester state and who acts next when
-// verify_change or start_live_target is called before tests are accepted.
+// refuseTestsNotAccepted refuses verify_change or start_live_target before
+// tests are accepted, and ends with the Builder's own step.
 func refuseTestsNotAccepted(saved testWriterAssignment) error {
-	var state, who string
+	return genhighbay.MakeTestsNotAccepted(errors.New(testsNotAcceptedState(saved) + " " + testsNotAcceptedBuilderStep))
+}
+
+// refuseApprovalTestsNotAccepted refuses approve_merge before tests are
+// accepted. The user reads it on the views page, so it ends with what Highbay
+// does next, or with where Build shows the next step of a stopped check.
+func refuseApprovalTestsNotAccepted(saved testWriterAssignment) error {
+	message := testsNotAcceptedState(saved)
+	if saved.verdictState() != testsCouldNotRun {
+		message += " Highbay starts verification automatically when the build is ready."
+	}
+	return genhighbay.MakeTestsNotAccepted(errors.New(message))
+}
+
+// testsNotAcceptedState says what is happening to a build's tests and who acts
+// next, for every refusal of a build whose tests are not accepted.
+func testsNotAcceptedState(saved testWriterAssignment) string {
+	var next string
 	switch saved.verdictState() {
 	case testsAssigned:
-		state, who = "assigned", "The Tester writes the required tests and reports them finished."
+		next = "The Tester writes the required tests and reports them finished."
 	case testsReported:
-		state, who = "reported", "Highbay is checking the Tester's report."
+		next = "Highbay is checking the Tester's report."
 	case testsNeedChanges:
-		state, who = "needs changes", "The Tester fixes Highbay's findings and reports again."
+		next = "The Tester fixes Highbay's findings and reports again."
 	case testsCouldNotRun:
 		// Who acts next on a stopped check depends on the saved operation's
 		// current state, which this refusal does not read. It is never the
 		// Builder, and Build shows it to the user.
-		state, who = "could not run", "Highbay's check could not run ("+saved.Reason+"). Build shows who acts next."
+		next = "Highbay's check could not run (" + saved.Reason + "). Build shows who acts next."
 	}
-	return genhighbay.MakeTestsNotAccepted(fmt.Errorf("The tests of this build are not accepted (%s). %s %s", state, who, testsNotAcceptedBuilderStep))
-}
-
-// refuseApprovalTestsNotAccepted is approve_merge's tests_not_accepted refusal
-// of a build whose tests are not accepted, worded for the user who reads it on
-// the views page: it names the test writer's state in the state's own words,
-// then who acts, and ends with the step, naming Highbay's automatic
-// verification or where Build shows a stopped check's next step rather than
-// instructing an agent.
-func refuseApprovalTestsNotAccepted(saved testWriterAssignment) error {
-	var state, step string
-	switch saved.verdictState() {
-	case testsAssigned:
-		state, step = "assigned", "the test writer writes the required tests and reports them finished; Highbay starts verification automatically when the build is ready"
-	case testsReported:
-		state, step = "reported", "Highbay is checking the test writer's report; Highbay starts verification automatically when the build is ready"
-	case testsNeedChanges:
-		state, step = "needs changes", "the test writer fixes Highbay's findings and reports again; Highbay starts verification automatically when the build is ready"
-	case testsCouldNotRun:
-		// The Build page shows who acts next on a stopped check, beside the
-		// paused check notice when one applies.
-		state, step = "could not run", "Highbay's check could not run ("+saved.Reason+"); Build shows who acts next"
-	}
-	return genhighbay.MakeTestsNotAccepted(fmt.Errorf("the tests of this build are not accepted; their state is %s: %s", state, step))
+	return "This build's tests aren't accepted yet. " + next
 }
 
 // refuseNoTestLayout is verify_change's no_test_layout refusal of a commit
