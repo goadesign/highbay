@@ -3974,7 +3974,8 @@ file is absent. An empty file has present text of zero bytes.
 The review also identifies paths where both sides added a file and the
 starting result replaces the current file in full.
 
-Each file's `sources` list names the changes in application order. To see
+Each file's `sources` list names the changes in application order. Earlier
+request numbers follow the order shown before requesting the refresh. To see
 what one source changed, pass its `before` or `after` selector to
 `GET /changes/{change_id}/design-updates/{update_id}/conflict-text`. Supply the
 same revision and path. Use `current` or `starting_result` to read a version

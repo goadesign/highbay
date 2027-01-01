@@ -122,6 +122,10 @@ func (c *ControlPlane) takeDesignUpdate(
 	}
 	var files map[string]string
 	var refresh *proposalRefreshSource
+	approved := update.ApprovedOverlap
+	if approved != nil && approved.RequestRevision != revision {
+		approved = nil
+	}
 	if attention == nil {
 		var overlaps designOverlaps
 		files, refresh, attention, err = c.prepareDesignUpdateSource(ctx, record, *update, predecessors.edits, &overlaps)
@@ -130,10 +134,6 @@ func (c *ControlPlane) takeDesignUpdate(
 		}
 		if attention == nil {
 			review, unreadable := overlaps.review(revision)
-			approved := update.ApprovedOverlap
-			if approved != nil && approved.RequestRevision != revision {
-				approved = nil
-			}
 			switch {
 			case unreadable != nil:
 				attention = unreadable
@@ -160,7 +160,7 @@ func (c *ControlPlane) takeDesignUpdate(
 			commit = record.designAtRevision(restore.TargetRevision)
 		}
 		prepared, err = c.cards.stageDesignUpdateInputs(
-			ctx, *update, files, commit, applyWith == designUpdateAssignedRefresh, refresh,
+			ctx, update.Item, approved, files, commit, applyWith == designUpdateAssignedRefresh, refresh,
 		)
 		var conflict *proposalRefreshEmbeddedConflict
 		var earlierConflict *proposalEarlierAssetConflict
@@ -226,9 +226,7 @@ func (c *ControlPlane) takeDesignUpdate(
 		return nil, err
 	}
 	first.AppliedFrom = revision
-	if first.ApprovedOverlap != nil && first.ApprovedOverlap.RequestRevision != revision {
-		first.ApprovedOverlap = nil
-	}
+	first.ApprovedOverlap = approved
 	first.Item.Status = genhighbay.NewDesignUpdateStateApplying(&genhighbay.DesignUpdateApplying{})
 	if err := c.cards.save(current); err != nil {
 		return nil, err
@@ -252,7 +250,7 @@ func (c *ControlPlane) prepareDesignUpdateSource(
 		return files, nil, nil, nil
 	}
 	refresh, attention, err := c.prepareProposalRefresh(
-		ctx, record.latest(), files, string(projectRefresh.Source.ProjectCommit), earlier, overlaps,
+		ctx, record.latest(), files, projectRefresh.Source, earlier, overlaps,
 	)
 	return files, refresh, attention, err
 }
@@ -411,7 +409,8 @@ func (s *cardStore) designUpdateInputPath(changeID, updateID, revision string) s
 
 // stageDesignUpdateInputs builds a complete source tree before it becomes visible.
 func (s *cardStore) stageDesignUpdateInputs(
-	ctx context.Context, update savedDesignUpdate, files map[string]string, sourceCommit string,
+	ctx context.Context, update genhighbay.DesignUpdate, approved *genhighbay.DesignOverlapReview,
+	files map[string]string, sourceCommit string,
 	includeSuite bool, refresh *proposalRefreshSource,
 ) (_ string, retErr error) {
 	directory, err := os.MkdirTemp(s.dir, ".design-update-*")
@@ -423,7 +422,7 @@ func (s *cardStore) stageDesignUpdateInputs(
 			retErr = errors.Join(retErr, os.RemoveAll(directory))
 		}
 	}()
-	input, err := architectUpdateInput(update)
+	input, err := architectUpdateInput(update, approved)
 	if err != nil {
 		return "", err
 	}
@@ -517,8 +516,7 @@ type architectAnswer struct {
 
 // architectUpdateInput writes accepted words and approved file selectors for
 // the assignment. The server authorizes reads from the saved approval.
-func architectUpdateInput(saved savedDesignUpdate) ([]byte, error) {
-	update := saved.Item
+func architectUpdateInput(update genhighbay.DesignUpdate, approved *genhighbay.DesignOverlapReview) ([]byte, error) {
 	var input json.RawMessage
 	var err error
 	if answers, ok := update.Input.AsAnswer(); ok {
@@ -541,8 +539,8 @@ func architectUpdateInput(saved savedDesignUpdate) ([]byte, error) {
 		reply = &architectAnswer{answer.DecisionKey, answer.Answer, answer.Selection}
 	}
 	resolved := []*genhighbay.DesignOverlapFile{}
-	if saved.ApprovedOverlap != nil {
-		resolved = saved.ApprovedOverlap.Files
+	if approved != nil {
+		resolved = approved.Files
 	}
 	return json.MarshalIndent(struct {
 		genhighbay.DesignUpdate

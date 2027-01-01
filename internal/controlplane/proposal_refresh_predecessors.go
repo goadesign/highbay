@@ -23,7 +23,8 @@ type proposalPredecessors struct {
 // proposalPredecessorEdit names the immutable before and after designs of
 // one earlier request whose current revision replaces the original one.
 type proposalPredecessorEdit struct {
-	name, from, to string
+	request           changeRevision
+	summary, from, to string
 }
 
 // proposalRefreshPredecessors replaces revised earlier requests in their
@@ -161,10 +162,11 @@ func (c *ControlPlane) savedProposalPredecessorEdits(
 	return edits, nil
 }
 
-// earlierProposalEdit describes one delta with the name of its saved request.
+// earlierProposalEdit identifies one delta and the saved request that supplies it.
 func earlierProposalEdit(from, to storedRevision) proposalPredecessorEdit {
 	return proposalPredecessorEdit{
-		name: fmt.Sprintf("Earlier request “%s” (%s)", to.card.Summary, to.card.ChangeID), from: from.designCommit, to: to.designCommit,
+		request: changeRevision{ChangeID: to.card.ChangeID, RequestRevision: to.card.RequestRevision},
+		summary: to.card.Summary, from: from.designCommit, to: to.designCommit,
 	}
 }
 
@@ -190,7 +192,7 @@ func (c *ControlPlane) overlapSourceChange(record storedChangeCard, update *save
 	if predecessors.require(refresh.Source) == nil {
 		return "", nil
 	}
-	const next = " Stop this update and request it again against the current earlier designs."
+	const next = " Stop this refresh and request it again to use the current earlier designs."
 	if predecessors.blocked != "" {
 		return predecessors.blocked + next, nil
 	}
@@ -205,10 +207,10 @@ func (c *ControlPlane) overlapSourceChange(record storedChangeCard, update *save
 			return "", err
 		}
 		if found && earlier.owner == record.owner {
-			return fmt.Sprintf("The earlier request “%s” changed after this overlap review opened.%s", earlier.latest().card.Summary, next), nil
+			return fmt.Sprintf("The earlier request “%s” changed after this conflict review opened.%s", earlier.latest().card.Summary, next), nil
 		}
 	}
-	return "The earlier requests changed after this overlap review opened." + next, nil
+	return "The earlier requests changed after this conflict review opened." + next, nil
 }
 
 // includeProposalPrerequisites places the replacement's exact earlier designs

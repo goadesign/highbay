@@ -43,9 +43,10 @@ func (conflict *proposalRefreshEmbeddedConflict) Error() string {
 // prepareProposalRefresh reconciles an isolated copy of the proposal with the
 // selected commit. The earlier evaluated design and workspace remain readable.
 func (c *ControlPlane) prepareProposalRefresh(
-	ctx context.Context, prior storedRevision, files map[string]string, commit string,
+	ctx context.Context, prior storedRevision, files map[string]string, source *genhighbay.ProposalSource,
 	earlier []proposalPredecessorEdit, overlaps *designOverlaps,
 ) (*proposalRefreshSource, *genhighbay.DesignUpdateObstacle, error) {
+	commit := string(source.ProjectCommit)
 	workspace := c.currentWorkspaceDir()
 	project := draftWorkspace{directory: workspace, started: commit}
 	if overlaps.path == "go.mod" {
@@ -61,7 +62,7 @@ func (c *ControlPlane) prepareProposalRefresh(
 		if attention != nil || err != nil {
 			return nil, attention, err
 		}
-		_, err = c.cards.prepareEarlierProposalEdits(ctx, files, "", earlier, overlaps)
+		_, err = c.cards.prepareEarlierProposalEdits(ctx, files, "", source.EarlierRevisions, earlier, overlaps)
 		return nil, nil, err
 	}
 	current, entry, authored, err := project.committedDesign(ctx)
@@ -131,13 +132,13 @@ func (c *ControlPlane) prepareProposalRefresh(
 	if attention, err := reconcileProposalRefreshDependencies(ctx, prior, current, files, manifests, overlaps); err != nil || attention != nil {
 		return nil, attention, err
 	}
-	assets, err := c.cards.prepareEarlierProposalEdits(ctx, files, priorEntry, earlier, overlaps)
+	assets, err := c.cards.prepareEarlierProposalEdits(ctx, files, priorEntry, source.EarlierRevisions, earlier, overlaps)
 	return &proposalRefreshSource{project: current, authored: authored, embedded: embedded, assets: assets}, nil, err
 }
 
 // proposalProjectSourceName labels the exact project revision in a file review.
 func proposalProjectSourceName(commit string) string {
-	return "Project commit " + commit[:min(12, len(commit))]
+	return "Project commit " + commit[:min(7, len(commit))]
 }
 
 // reconcileProposalRefreshDependencies carries only changes made in the
@@ -242,15 +243,25 @@ func (refresh *proposalRefreshSource) writeEmbedded(
 	return nil
 }
 
-// prepareEarlierProposalEdits applies earlier text edits before the complete
-// review opens. Unmergeable inputs still go through the asset staging checks.
+// prepareEarlierProposalEdits applies earlier text edits before the review.
+// Source numbers match the owner's ordered selection, including prerequisites
+// already incorporated by a replacement. Opaque edits still use the asset checks.
 func (s *cardStore) prepareEarlierProposalEdits(
 	ctx context.Context, files map[string]string, entryDir string,
-	revisions []proposalPredecessorEdit, overlaps *designOverlaps,
+	selected []*genhighbay.ChangeRevision, revisions []proposalPredecessorEdit, overlaps *designOverlaps,
 ) ([]earlierProposalAssetEdit, error) {
 	repo := filepath.Join(s.dir, designRepoName)
+	order := make(map[changeRevision]int, len(selected))
+	for i, ref := range selected {
+		order[changeRevision{ChangeID: ref.ChangeID, RequestRevision: ref.RequestRevision}] = i + 1
+	}
 	var assets []earlierProposalAssetEdit
 	for _, revision := range revisions {
+		position := order[revision.request]
+		if position == 0 {
+			return nil, errors.New("an earlier design edit is missing from the selected source")
+		}
+		label := fmt.Sprintf("Request %d “%s”", position, revision.summary)
 		paths, err := requestDraftEditPaths(ctx, repo, revision.from, revision.to, overlaps.path)
 		if err != nil {
 			return nil, err
@@ -266,7 +277,7 @@ func (s *cardStore) prepareEarlierProposalEdits(
 			if name == "go.mod" || validScopedProvenancePath(name, entryDir) {
 				// Preserve generated sections already supplied by the project.
 				generated := [2]string{after.text, files[name]}
-				if err := overlaps.apply(ctx, files, name, revision.name,
+				if err := overlaps.apply(ctx, files, name, label,
 					designFile{text: before.text, present: before.found},
 					designFile{text: after.text, present: after.found}, generated,
 				); err != nil {

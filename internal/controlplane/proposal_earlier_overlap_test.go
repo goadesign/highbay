@@ -3,6 +3,7 @@ package controlplane
 
 import (
 	"encoding/json"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -18,6 +19,8 @@ import (
 func TestProposalRefreshReviewsEarlierEdits(t *testing.T) {
 	const path = "docs/design/retry.md"
 	const backoff = "docs/design/backoff.md"
+	const prerequisitePath = "docs/design/retry-approval.md"
+	const prerequisiteText = "# Retry approval\n\nReview the rule before building.\n"
 	const stable = "\n## Ownership\n\nOrders remain recorded.\nThe customer can read them.\nThe receipt remains available.\n"
 	const projectBefore = "# Retry\n\nRetry once.\n" + stable
 	const projectAfter = "# Retry\n\nRetry six times.\n" + stable
@@ -47,11 +50,16 @@ func TestProposalRefreshReviewsEarlierEdits(t *testing.T) {
 	}
 	first := propose("earlier-retry", map[string]string{path: earlierBefore})
 	second := propose("earlier-backoff", map[string]string{path: earlierBefore, backoff: "Wait 10 seconds.\n"})
+	require.Equal(t, first.Summary, second.Summary, "identical titles still need distinct source labels")
 	later := propose("later-policy", map[string]string{path: current, backoff: "Wait 30 seconds.\n"})
 	require.Equal(t, []*genhighbay.ChangeRevision{cardReference(first), cardReference(second)}, later.BasedOn)
-	first = reviseOverlapDocuments(t, cp, first, map[string]string{path: earlierAfter}, first.BasedOn)
-	second = reviseOverlapDocuments(t, cp, second, map[string]string{path: final, backoff: "Wait 20 seconds.\n"},
-		[]*genhighbay.ChangeRevision{cardReference(first)})
+	prerequisite := propose("retry-approval", map[string]string{prerequisitePath: prerequisiteText})
+	prerequisite = reviseOverlapDocuments(t, cp, prerequisite, nil, nil)
+	first = reviseOverlapDocuments(t, cp, first, map[string]string{path: earlierAfter, prerequisitePath: prerequisiteText},
+		[]*genhighbay.ChangeRevision{cardReference(prerequisite)})
+	second = reviseOverlapDocuments(t, cp, second, map[string]string{
+		path: final, backoff: "Wait 20 seconds.\n", prerequisitePath: prerequisiteText,
+	}, []*genhighbay.ChangeRevision{cardReference(prerequisite), cardReference(first)})
 	writeWorkspaceFiles(t, repo, map[string]string{path: projectAfter})
 	productionBuildGit(t, repo, "commit", "-m", "Update the project retry rule", "--", path)
 	commit := productionBuildGit(t, repo, "rev-parse", "HEAD")
@@ -61,7 +69,9 @@ func TestProposalRefreshReviewsEarlierEdits(t *testing.T) {
 	recovery, ok := view.ProposalRecovery.AsRequestUpdatedProposal()
 	require.True(t, ok)
 	require.EqualValues(t, commit, recovery.Source.ProjectCommit)
-	require.Equal(t, []*genhighbay.ChangeRevision{cardReference(first), cardReference(second)}, recovery.Source.EarlierRevisions)
+	require.Equal(t, []*genhighbay.ChangeRevision{
+		cardReference(prerequisite), cardReference(first), cardReference(second),
+	}, recovery.Source.EarlierRevisions)
 	request := &genhighbay.RequestProposalRefreshPayload{
 		ChangeID: later.ChangeID, RequestRevision: later.RequestRevision, Source: recovery.Source, IdempotencyKey: "refresh-policy",
 	}
@@ -83,9 +93,11 @@ func TestProposalRefreshReviewsEarlierEdits(t *testing.T) {
 	require.Equal(t, path, review.Files[1].Path)
 	sources := review.Files[1].Sources
 	require.Len(t, sources, 3)
-	assert.Contains(t, sources[0].Name, commit[:12])
-	assert.Contains(t, sources[1].Name, first.ChangeID)
-	assert.Contains(t, sources[2].Name, second.ChangeID)
+	assert.Equal(t, "Project commit "+commit[:7], sources[0].Name)
+	assert.Equal(t, fmt.Sprintf("Request 2 “%s”", first.Summary), sources[1].Name)
+	assert.Equal(t, fmt.Sprintf("Request 3 “%s”", second.Summary), sources[2].Name)
+	require.Len(t, review.Files[0].Sources, 1)
+	assert.Equal(t, sources[2].Name, review.Files[0].Sources[0].Name)
 	file, err := cp.GetDesignUpdateConflictFile(owner, &genhighbay.GetDesignUpdateConflictFilePayload{
 		ChangeID: later.ChangeID, UpdateID: update.UpdateID, RequestRevision: later.RequestRevision, Path: path,
 	})
@@ -124,6 +136,9 @@ func TestProposalRefreshReviewsEarlierEdits(t *testing.T) {
 	prepared, err = os.ReadFile(filepath.Join(assignment.InputDirectory, backoff))
 	require.NoError(t, err)
 	assert.Equal(t, "Wait 20 seconds.\n", string(prepared))
+	prepared, err = os.ReadFile(filepath.Join(assignment.InputDirectory, prerequisitePath))
+	require.NoError(t, err)
+	assert.Equal(t, prerequisiteText, string(prepared))
 	require.NoError(t, cp.Close())
 	reopened, err := newControlPlaneFixture(options)
 	require.NoError(t, err)
@@ -169,7 +184,7 @@ func TestProposalRefreshReviewsEarlierEdits(t *testing.T) {
 	require.True(t, ok)
 	stale, ok := attention.Attention.AsConflictUnavailable()
 	require.True(t, ok)
-	assert.Contains(t, stale.Reason, "Stop this update and request it again")
+	assert.Contains(t, stale.Reason, "Stop this refresh and request it again")
 	assert.Equal(t, later.RequestRevision, stale.RequestRevision)
 	choice := &genhighbay.ResolveDesignUpdatePayload{
 		ChangeID: later.ChangeID, UpdateID: staleUpdate.UpdateID, RequestRevision: later.RequestRevision, Resolution: "proceed",

@@ -192,6 +192,88 @@ func TestUnreadableOverlapCanStopAfterRestart(t *testing.T) {
 	assert.Equal(t, currentText, readDesignUpdateDocument(t, reopened, card.ChangeID, current.RequestRevision, document))
 }
 
+// TestDesignUpdateDropsSupersededOverlapFromAssignment verifies that a newer
+// proposal containing the edit cannot advertise source versions from an older review.
+func TestDesignUpdateDropsSupersededOverlapFromAssignment(t *testing.T) {
+	t.Parallel()
+	const path = "docs/design/retry.md"
+	const original = "# Retry\n\nRetry once.\n"
+	const changed = "# Retry\n\nRetry twice.\n"
+	const accepted = "# Retry\n\nRetry three times.\n"
+	var options Options
+	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) { options = *opts })
+	files, evaluation, dependencies, module := studioTwoServiceDesign(t)
+	files[path] = original
+	agreed := confirmStudioChange(t, cp, "retry-policy", productionBuildGit(t, repo, "rev-parse", "HEAD"), files, module, dependencies, evaluation)
+	owner, guide := asCaller(studioOwner, CallerUser), asCaller(studioOwner, CallerGuide)
+	draft := filepath.Join(repo, draftFolderName)
+	readDraftForTest(t, cp)
+	writeWorkspaceFiles(t, draft, studioTwoServiceModule(t))
+	propose := func(previous, text string) string {
+		t.Helper()
+		writeWorkspaceFiles(t, draft, map[string]string{path: text})
+		checked := mustRefreshStory(t, cp, guide)
+		result, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+			ChangeID: agreed.ChangeID, RequestRevision: previous, Prompt: agreed.Prompt,
+			RevisionNote: "Update the retry rule.", StoryRefreshOpID: checked.OpID,
+			Analysis: studioCP1RevisionAnalysis(agreed.Examples),
+		})
+		require.NoError(t, err)
+		require.NotNil(t, result.ProposedRevision)
+		return result.ProposedRevision.RequestRevision
+	}
+	first := propose(agreed.RequestRevision, changed)
+	update, err := cp.SubmitDesignUpdate(owner, &genhighbay.SubmitDesignUpdatePayload{
+		ChangeID: agreed.ChangeID, Base: designRevisionBase(agreed.RequestRevision), Path: path,
+		Markdown: accepted, IdempotencyKey: "choose-three-retries",
+	})
+	require.NoError(t, err)
+	take := &genhighbay.TakeDesignUpdatePayload{ChangeID: agreed.ChangeID}
+	work, err := cp.TakeDesignUpdate(guide, take)
+	require.NoError(t, err)
+	require.Equal(t, genhighbay.DesignUpdateWorkKindWaiting, work.Work.Kind())
+	_, err = cp.ResolveDesignUpdate(owner, &genhighbay.ResolveDesignUpdatePayload{
+		ChangeID: agreed.ChangeID, UpdateID: update.UpdateID, RequestRevision: first, Resolution: "proceed",
+	})
+	require.NoError(t, err)
+	approved := loadMetadataRecord(t, cp, agreed.ChangeID).designUpdate(update.UpdateID).ApprovedOverlap
+	require.NotNil(t, approved)
+	require.Equal(t, first, approved.RequestRevision)
+	require.Len(t, approved.Files, 1)
+	selector := approved.Files[0].Sources[0].After
+
+	second := propose(first, accepted)
+	require.NotEqual(t, first, second)
+	work, err = cp.TakeDesignUpdate(guide, take)
+	require.NoError(t, err)
+	assignment, ok := work.Work.AsApplying()
+	require.True(t, ok)
+	assert.Equal(t, update.UpdateID, assignment.UpdateID)
+	assert.Equal(t, second, assignment.RequestRevision)
+	prepared, err := os.ReadFile(filepath.Join(assignment.InputDirectory, path))
+	require.NoError(t, err)
+	assert.Equal(t, accepted, string(prepared))
+	assert.Equal(t, []*genhighbay.DesignOverlapFile{}, readAssignedOverlapFiles(t, assignment))
+	assert.Nil(t, loadMetadataRecord(t, cp, agreed.ChangeID).designUpdate(update.UpdateID).ApprovedOverlap)
+	read := &genhighbay.ReadAssignedOverlapInputPayload{
+		ChangeID: agreed.ChangeID, UpdateID: update.UpdateID, RequestRevision: second, Path: path, Version: selector,
+	}
+	_, err = cp.ReadAssignedOverlapInput(guide, read)
+	assertRefused(t, err, "conflict")
+	require.NoError(t, cp.Close())
+	reopened, err := newControlPlaneFixture(options)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, reopened.Close()) })
+	work, err = reopened.TakeDesignUpdate(guide, take)
+	require.NoError(t, err)
+	resumed, ok := work.Work.AsApplying()
+	require.True(t, ok)
+	assert.Equal(t, assignment, resumed)
+	assert.Equal(t, []*genhighbay.DesignOverlapFile{}, readAssignedOverlapFiles(t, resumed))
+	_, err = reopened.ReadAssignedOverlapInput(guide, read)
+	assertRefused(t, err, "conflict")
+}
+
 // TestUndoReviewsEveryOverlap checks that undo reviews both edited files
 // and keeps the current generated verification section.
 func TestUndoReviewsEveryOverlap(t *testing.T) {
@@ -344,7 +426,7 @@ func TestProposalRefreshReviewsEveryOverlap(t *testing.T) {
 	review, ok := attention.Attention.AsConflict()
 	require.True(t, ok)
 	assert.Equal(t, card.RequestRevision, review.RequestRevision)
-	project := []*genhighbay.DesignOverlapSource{{Name: "Project commit " + projectCommit[:12], Before: "source_0_before", After: "source_0_after"}}
+	project := []*genhighbay.DesignOverlapSource{{Name: "Project commit " + projectCommit[:7], Before: "source_0_before", After: "source_0_after"}}
 	require.Equal(t, []*genhighbay.DesignOverlapFile{
 		{Path: story, StartingResult: "replaced_file", Sources: project}, {Path: "go.mod", StartingResult: "file", Sources: project},
 	}, review.Files)
