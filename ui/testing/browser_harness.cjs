@@ -3853,7 +3853,7 @@ async function runWorkingCopyReviewScenario(dt, input) {
   // the request may still arrive, so the confirmation claims nothing, says
   // where to check and leaves only Close, which takes Set aside's focus.
   const unconfirmed = "The change may still go through. Before trying again, check in " + home +
-    " whether this request is in the build or under Set aside.";
+    " whether this request is still in the build.";
   await wait(`${dialogAlert} === ${JSON.stringify(unconfirmed)} && ${dialogButtons} === 'Close' && ${dialogHeading} === 'No confirmation received' &&
     !${dialogChanged} && document.activeElement?.id === 'build-set-aside-close' && location.search === '?view=build' &&
     ${included("Hold refunds for returns")}`,

@@ -81,6 +81,11 @@ func (c *ControlPlane) projectAgreements(
 	setAside := make(map[buildAgreement]struct{}, len(state.SetAside))
 	for _, agreement := range state.SetAside {
 		setAside[agreement] = struct{}{}
+		// A newer agreement replaced this one and has its own place. Without the
+		// Change Card nothing shows that, so the entry stays listed untitled.
+		if record, found := cards[agreement.ChangeID]; found && record.agreedRevision() != agreement.RequestRevision {
+			continue
+		}
 		brief, _, err := c.cards.loadBrief(agreement.ChangeID)
 		if err != nil {
 			return agreementPlacements{}, err

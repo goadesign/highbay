@@ -9,9 +9,11 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
-// SetAsideChange retains the exact agreed revision while removing it from
-// the waiting design order or the build that includes it. It returns what
-// that save did to the build and reads nothing afterward. A declared refusal
+// SetAsideChange removes the exact agreed revision from the waiting design
+// order or the build that includes it. Set aside keeps a request's current
+// agreement, so the owner can resume it. An older agreement only leaves the
+// build: the newer one already has its own place. It returns what that save
+// did to the build and reads nothing afterward. A declared refusal
 // (not_found, target_changed, conflict, unavailable) saved nothing. Any other
 // error can follow a save that published the new record: when savePublished
 // accepts it, that save's follow-up work still runs before the error returns,
@@ -49,7 +51,8 @@ func (c *ControlPlane) SetAsideChange(
 }
 
 // RestoreSetAsideChange returns the exact saved agreement to the design list.
-// Its earlier agreements must still match before it can enter a build.
+// Its earlier agreements must still match before it can enter a build. A
+// request whose agreement was replaced resumes only from the newer one.
 func (c *ControlPlane) RestoreSetAsideChange(
 	ctx context.Context, p *genhighbay.BuildAgreement,
 ) error {
@@ -82,8 +85,9 @@ func (c *ControlPlane) setAsideAgreement(
 	if err != nil {
 		return "", false, nil, err
 	}
+	current := record.agreedRevision() == agreement.RequestRevision
 	// A repeated request finds its earlier write and claims no build effect.
-	if slices.Contains(state.SetAside, agreement) {
+	if current && slices.Contains(state.SetAside, agreement) {
 		return "unchanged", false, nil, nil
 	}
 	if _, exists := record.agreementSummary(agreement.RequestRevision); !exists {
@@ -137,11 +141,15 @@ func (c *ControlPlane) setAsideAgreement(
 			}) {
 			return "", false, nil, genhighbay.MakeConflict(errors.New("This request revision has already merged."))
 		}
-		if record.agreedRevision() != agreement.RequestRevision {
+		if !current {
 			return "", false, nil, genhighbay.MakeConflict(errors.New("Review the current agreement before setting it aside."))
 		}
 	}
-	state.SetAside = append(state.SetAside, agreement)
+	if current {
+		state.SetAside = append(slices.DeleteFunc(state.SetAside, func(older buildAgreement) bool {
+			return older.ChangeID == agreement.ChangeID
+		}), agreement)
+	}
 	return build, prepare, ended, c.cards.saveProjectBuilds(state)
 }
 
@@ -149,7 +157,8 @@ func (c *ControlPlane) setAsideAgreement(
 func (c *ControlPlane) restoreAgreement(principal Principal, agreement buildAgreement) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if _, err := c.ownedCard(principal, agreement.ChangeID); err != nil {
+	record, err := c.ownedCard(principal, agreement.ChangeID)
+	if err != nil {
 		return err
 	}
 	brief, _, err := c.cards.loadBrief(agreement.ChangeID)
@@ -162,6 +171,9 @@ func (c *ControlPlane) restoreAgreement(principal Principal, agreement buildAgre
 	state, err := c.cards.loadProjectBuilds()
 	if err != nil {
 		return err
+	}
+	if record.agreedRevision() != agreement.RequestRevision {
+		return genhighbay.MakeConflict(errors.New("You agreed to a newer version of this request. Review that version in Work instead."))
 	}
 	index := slices.Index(state.SetAside, agreement)
 	if index < 0 {

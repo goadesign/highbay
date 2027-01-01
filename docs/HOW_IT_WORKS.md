@@ -1071,6 +1071,10 @@ fix, choose **Set aside** beside the fix.
 Any other required fixes still need a decision. To bring a request back,
 choose **Resume** under **Set aside** in **Work**.
 
+If you agreed to an update for after the build, setting aside the version in
+the build leaves the update under **Waiting requests**. Setting aside both
+leaves one entry under **Set aside**, for the update.
+
 When the merge finishes, Highbay returns to **Work** on the project page with a
 merge confirmation banner naming the branch, summary, and short commit, and
 linking directly to **Read merged design doc** to inspect the recorded
