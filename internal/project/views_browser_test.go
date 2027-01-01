@@ -152,6 +152,11 @@ type (
 		ApproveGated          bool                   `json:"approve_gated"`
 		ApprovedAndPassed     bool                   `json:"approved_and_passed"`
 		CandidateCommit       string                 `json:"candidate_commit"`
+		RetentionSeconds      float64                `json:"retention_seconds"`
+		KeptRepairFolder      string                 `json:"kept_repair_folder"`
+		KeptRepairBranch      string                 `json:"kept_repair_branch"`
+		DeletedRepairFolder   string                 `json:"deleted_repair_folder"`
+		DeletedRepairBranch   string                 `json:"deleted_repair_branch"`
 		Violations            []violation            `json:"violations"`
 		Responsive            []responsiveWidthFacts `json:"responsive"`
 	}

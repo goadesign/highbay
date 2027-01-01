@@ -216,8 +216,8 @@ function RepairDiscardFeedback({ message, error, onOpenWork }: {
   const notice = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { notice.current?.focus(); }, [message, error]);
   return <div className="repair-copy repair-discard-notice" ref={notice} tabIndex={-1} role={error ? "alert" : "status"}>
-    <p>{message}{error ? null : <> Find its folder and branch details in{" "}
-      <WorkspaceLink address={{ kind: "project" }} onNavigate={onOpenWork}>Discarded repairs in Work</WorkspaceLink>.</>}</p>
+    <p>{message}{error ? null : <> Kept in{" "}
+      <WorkspaceLink variant="accent" address={{ kind: "project" }} onNavigate={onOpenWork}>Discarded repairs</WorkspaceLink>.</>}</p>
   </div>;
 }
 

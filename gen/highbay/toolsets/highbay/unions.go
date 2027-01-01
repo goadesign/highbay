@@ -6277,6 +6277,7 @@ type LiveTargetLifecycle struct {
 	running             *RunningLiveTarget
 	notConfirmedStopped *LiveTargetNotConfirmedStopped
 	ended               *LiveTargetEnded
+	startFailed         *LiveTargetStartFailure
 }
 
 // LiveTargetLifecycleKind records which LiveTargetLifecycle branch is selected.
@@ -6293,6 +6294,8 @@ const (
 	LiveTargetLifecycleKindNotConfirmedStopped LiveTargetLifecycleKind = "not_confirmed_stopped"
 	// LiveTargetLifecycleKindEnded identifies the ended branch.
 	LiveTargetLifecycleKindEnded LiveTargetLifecycleKind = "ended"
+	// LiveTargetLifecycleKindStartFailed identifies the start_failed branch.
+	LiveTargetLifecycleKindStartFailed LiveTargetLifecycleKind = "start_failed"
 )
 
 // Kind returns the selected branch.
@@ -6420,6 +6423,30 @@ func (u *LiveTargetLifecycle) SetEnded(v *LiveTargetEnded) {
 	}
 }
 
+// NewLiveTargetLifecycleStartFailed constructs LiveTargetLifecycle with the start_failed branch set.
+func NewLiveTargetLifecycleStartFailed(v *LiveTargetStartFailure) LiveTargetLifecycle {
+	return LiveTargetLifecycle{
+		kind:        LiveTargetLifecycleKindStartFailed,
+		startFailed: v,
+	}
+}
+
+// AsStartFailed returns the value when the start_failed branch is selected.
+func (u LiveTargetLifecycle) AsStartFailed() (_ *LiveTargetStartFailure, ok bool) {
+	if u.kind != LiveTargetLifecycleKindStartFailed {
+		return
+	}
+	return u.startFailed, true
+}
+
+// SetStartFailed selects the start_failed branch and stores v.
+func (u *LiveTargetLifecycle) SetStartFailed(v *LiveTargetStartFailure) {
+	*u = LiveTargetLifecycle{
+		kind:        LiveTargetLifecycleKindStartFailed,
+		startFailed: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u LiveTargetLifecycle) Validate() error {
 	_, err := u.Value()
@@ -6437,6 +6464,7 @@ func (u LiveTargetLifecycle) Value() (any, error) {
 			string(LiveTargetLifecycleKindRunning),
 			string(LiveTargetLifecycleKindNotConfirmedStopped),
 			string(LiveTargetLifecycleKindEnded),
+			string(LiveTargetLifecycleKindStartFailed),
 		})
 	case LiveTargetLifecycleKindNone:
 		if u.none == nil {
@@ -6463,6 +6491,11 @@ func (u LiveTargetLifecycle) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "LiveTargetLifecycle")
 		}
 		return u.ended, nil
+	case LiveTargetLifecycleKindStartFailed:
+		if u.startFailed == nil {
+			return nil, goa.MissingFieldError("value", "LiveTargetLifecycle")
+		}
+		return u.startFailed, nil
 	default:
 		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
 			string(LiveTargetLifecycleKindNone),
@@ -6470,6 +6503,7 @@ func (u LiveTargetLifecycle) Value() (any, error) {
 			string(LiveTargetLifecycleKindRunning),
 			string(LiveTargetLifecycleKindNotConfirmedStopped),
 			string(LiveTargetLifecycleKindEnded),
+			string(LiveTargetLifecycleKindStartFailed),
 		})
 	}
 }
@@ -6559,6 +6593,12 @@ func (u *LiveTargetLifecycle) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetEnded(v)
+	case string(LiveTargetLifecycleKindStartFailed):
+		var v *LiveTargetStartFailure
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetStartFailed(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("state", "LiveTargetLifecycle")
@@ -6569,6 +6609,7 @@ func (u *LiveTargetLifecycle) UnmarshalJSON(data []byte) error {
 			string(LiveTargetLifecycleKindRunning),
 			string(LiveTargetLifecycleKindNotConfirmedStopped),
 			string(LiveTargetLifecycleKindEnded),
+			string(LiveTargetLifecycleKindStartFailed),
 		})
 	}
 	return nil

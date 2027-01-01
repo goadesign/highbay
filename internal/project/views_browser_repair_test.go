@@ -161,15 +161,7 @@ var additionalTotals = [][3]int{
 		CheckHelper:      func() *exec.Cmd { return exec.Command(node, helperScript, checkRelease) },
 		CheckTimeout:     time.Minute,
 	})
-	core, err := vp.server.Load().team.dependencies.DialTerminals(t.Context())
-	require.NoError(t, err)
-	terminalCore, ok := core.(*fakeCore)
-	require.True(t, ok, "the browser fixture must use a fake Herdr core")
-	terminalCore.mu.Lock()
-	// The project observes a fresh launch until the repair program reports its status.
-	terminalCore.now = time.Now
-	terminalCore.mu.Unlock()
-	installWorkerSubmitRepairRoute(t, vp, terminalCore, checkRelease, func(folder string) error {
+	applyEdits := func(folder string) error {
 		// Edit production code, test, fixture, and manifest inside the isolated
 		// worktree. The module's own orders folder makes Git name
 		// orders/orders/price.go beside the module's root price.go, and the
@@ -201,8 +193,32 @@ var additionalTotals = [][3]int{
 			}
 		}
 		return nil
-	})
-	installRepairDiffRecoveryRoute(t, vp)
+	}
+	var installRoutes func() error
+	installRoutes = func() error {
+		core, err := vp.server.Load().team.dependencies.DialTerminals(t.Context())
+		if err != nil {
+			return err
+		}
+		terminalCore, ok := core.(*fakeCore)
+		if !ok {
+			return fmt.Errorf("the browser fixture requires the fake Herdr core")
+		}
+		terminalCore.mu.Lock()
+		// The project observes a fresh launch until the fixture reports completion.
+		terminalCore.now = time.Now
+		terminalCore.mu.Unlock()
+		installWorkerSubmitRepairRoute(t, vp, terminalCore, checkRelease, applyEdits)
+		installRepairDiffRecoveryRoute(t, vp)
+		installRepairRetentionRoutes(t, vp, func() error {
+			if err := vp.restart(); err != nil {
+				return err
+			}
+			return installRoutes()
+		})
+		return nil
+	}
+	require.NoError(t, installRoutes())
 
 	link, err := vp.link()
 	require.NoError(t, err)
@@ -224,6 +240,23 @@ var additionalTotals = [][3]int{
 	assert.True(t, facts.TestRepair.ApproveGated, "Approve and merge fix was not gated behind the deliberate confirmation checkbox")
 	assert.True(t, facts.TestRepair.ApprovedAndPassed, "approving the fix did not settle the repair and report Passed baseline tests")
 	assert.Empty(t, facts.TestRepair.Violations, "baseline test repair flow triggered CSP violations")
+	require.NotEmpty(t, facts.TestRepair.DeletedRepairFolder)
+	require.NotEmpty(t, facts.TestRepair.KeptRepairFolder)
+	_, err = os.Lstat(facts.TestRepair.DeletedRepairFolder)
+	assert.ErrorIs(t, err, os.ErrNotExist)
+	deletedRef := exec.CommandContext(t.Context(), "git", "-C", repo,
+		"show-ref", "--verify", "--quiet", "refs/heads/"+facts.TestRepair.DeletedRepairBranch)
+	var missingRef *exec.ExitError
+	require.ErrorAs(t, deletedRef.Run(), &missingRef)
+	assert.Equal(t, 1, missingRef.ExitCode())
+	runBrowserGit(t, repo, "show-ref", "--verify", "refs/heads/"+facts.TestRepair.KeptRepairBranch)
+	keptEdit, err := os.ReadFile(filepath.Join(facts.TestRepair.KeptRepairFolder+"-original", "retained-edit.txt"))
+	require.NoError(t, err)
+	assert.Equal(t, "Retain the unfinished repair.\n", string(keptEdit))
+	replacementEdit, err := os.ReadFile(filepath.Join(facts.TestRepair.KeptRepairFolder, "replacement-edit.txt"))
+	require.NoError(t, err)
+	assert.Equal(t, "Leave the replacement alone.\n", string(replacementEdit))
+	t.Logf("discard, reopen, restart and delete browser steps took %.2fs", facts.TestRepair.RetentionSeconds)
 	for _, r := range facts.TestRepair.Responsive {
 		assert.LessOrEqual(t, r.DocumentScrollWidth, r.ViewportWidth, "horizontal overflow at %dpx", r.Width)
 	}
@@ -238,6 +271,79 @@ var additionalTotals = [][3]int{
 	require.NoError(t, err, string(statusOut))
 	assert.Empty(t, strings.TrimSpace(string(statusOut)), "project worktree must stay clean after repair merge")
 	browser.StopAndCheck(t)
+}
+
+// installRepairRetentionRoutes edits only the browser fixture's active linked
+// folder. The browser uses the real owner routes to retain and delete copies.
+func installRepairRetentionRoutes(t *testing.T, vp *viewsProject, restart func() error) {
+	t.Helper()
+	upstream := *vp.handler.Load()
+	var routed http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			upstream.ServeHTTP(w, r)
+			return
+		}
+		switch r.URL.Path {
+		case "/__test/restart-retained-repair":
+			if err := restart(); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+		case "/__test/edit-retained-repair", "/__test/replace-retained-repair":
+			owner := controlplane.WithPrincipal(r.Context(), controlplane.Principal{
+				ID: vp.state.Record.Owner, Kind: controlplane.CallerUser,
+			})
+			view, err := vp.cp.Load().GetWorkspace(owner)
+			if err != nil || view.TestRepair == nil || view.TestRepair.State != "working" {
+				http.Error(w, "the fixture has no active repair", http.StatusConflict)
+				return
+			}
+			folder := filepath.Join(vp.state.CardsDir(), ".highbay-test-repair-"+string(view.TestRepair.RepairID))
+			if r.URL.Path == "/__test/edit-retained-repair" {
+				err = os.WriteFile(filepath.Join(folder, "retained-edit.txt"), []byte("Retain the unfinished repair.\n"), 0o600)
+			} else {
+				err = replaceRetainedRepairFixture(folder)
+			}
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{
+				"folder": folder, "branch": "highbay/fix-" + string(view.TestRepair.RepairID),
+			}))
+		default:
+			upstream.ServeHTTP(w, r)
+		}
+	})
+	vp.handler.Store(&routed)
+}
+
+// replaceRetainedRepairFixture verifies the reopened edit before moving the
+// original aside and placing a different physical folder at the same path.
+func replaceRetainedRepairFixture(folder string) error {
+	edit, err := os.ReadFile(filepath.Join(folder, "retained-edit.txt"))
+	if err != nil {
+		return err
+	}
+	if string(edit) != "Retain the unfinished repair.\n" {
+		return fmt.Errorf("reopen did not preserve the fixture's edit")
+	}
+	link, err := os.ReadFile(filepath.Join(folder, ".git"))
+	if err != nil {
+		return err
+	}
+	if err := os.Rename(folder, folder+"-original"); err != nil {
+		return err
+	}
+	if err := os.Mkdir(folder, 0o700); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(folder, ".git"), link, 0o600); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(folder, "replacement-edit.txt"), []byte("Leave the replacement alone.\n"), 0o600)
 }
 
 // installRepairDiffRecoveryRoute removes only the settled fixture's saved patch.

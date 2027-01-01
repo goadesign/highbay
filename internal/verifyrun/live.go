@@ -127,6 +127,8 @@ type (
 		Services map[string]suite.LiveService `json:"services,omitempty"`
 		// Error is why the target could not start.
 		Error string `json:"error,omitempty"`
+		// FailedStep is the step Error describes, set exactly when Error is.
+		FailedStep LiveStartStep `json:"failed_step,omitempty"`
 	}
 )
 
@@ -159,6 +161,20 @@ const (
 // ErrLiveEnded reports a live target whose processes ended before Stop.
 var ErrLiveEnded = errors.New("live target ended")
 
+// LiveStartStep is the step of a live start that failed.
+type LiveStartStep string
+
+const (
+	// LiveStepPrepare obtains the candidate, the accepted tests and their
+	// dependencies.
+	LiveStepPrepare LiveStartStep = "prepare"
+	// LiveStepBuild compiles the candidate's services and the test program.
+	LiveStepBuild LiveStartStep = "build"
+	// LiveStepStart covers everything else, from launching the executor to the
+	// running program's ready line.
+	LiveStepStart LiveStartStep = "start"
+)
+
 // LiveStartError is why a launched live target did not become ready. Summary
 // is safe to show builders. Detail is the end of the executor's log, read
 // while the live directory still existed; it may quote command output, paths
@@ -169,6 +185,8 @@ var ErrLiveEnded = errors.New("live target ended")
 type LiveStartError struct {
 	// Summary describes the failure in one sentence.
 	Summary string
+	// Step is the step that failed.
+	Step LiveStartStep
 	// Detail is the protected tail of executor.log, bounded to maxLiveDetail
 	// bytes after modelsettings.ProtectExcerpt replaces held settings. A
 	// character cut at either edge is left out, so exporters receive UTF-8.
@@ -365,19 +383,19 @@ func Live(
 
 	input, err := readLiveSettings(os.Stdin)
 	if err != nil {
-		return reportLive(out, errLog, "The live target's model settings could not be read; restart Highbay.", err)
+		return reportLive(out, errLog, LiveStepStart, "The live target's model settings could not be read; restart Highbay.", err)
 	}
 	providers, err := takeProviderFamilies()
 	if err != nil {
-		return reportLive(out, errLog, summaryLiveSuite, err)
+		return reportLive(out, errLog, LiveStepStart, summaryLiveSuite, err)
 	}
 	var req LiveRequest
 	if err := decodeLiveRequest(dir, &req); err != nil {
-		return reportLive(out, errLog, "The live target request could not be read.", err)
+		return reportLive(out, errLog, LiveStepStart, "The live target request could not be read.", err)
 	}
 	values, err := readDevelopmentValues(req.Plan)
 	if err != nil {
-		return reportLive(out, errLog, "The selected development values could not be read.", err)
+		return reportLive(out, errLog, LiveStepStart, "The selected development values could not be read.", err)
 	}
 	prep, err := prepare(ctx, req.Plan, runExecutorDownload)
 	if err != nil {
@@ -386,10 +404,11 @@ func Live(
 		if errors.As(err, &stage) {
 			summary = stage.Summary
 		}
+		step := livePreparationStep(stage)
 		if req.Plan.Tests == verify.TestsWritten {
-			summary = writtenLivePreparationSummary(stage)
+			summary = writtenLivePreparationSummary(step)
 		}
-		return reportLive(out, errLog, summary, err)
+		return reportLive(out, errLog, step, summary, err)
 	}
 	programEnv := append(os.Environ(), providers...)
 	if req.Plan.Tests == verify.TestsWritten {
@@ -398,24 +417,24 @@ func Live(
 				for _, entry := range held.Environ() {
 					name, value, _ := strings.Cut(entry, "=")
 					if err := os.Setenv(name, value); err != nil {
-						return reportLive(out, errLog, liveSettingsSummary(provider), err)
+						return reportLive(out, errLog, LiveStepStart, liveSettingsSummary(provider), err)
 					}
 				}
 			}
 			p, err := newProvider(provider, os.Getenv(verify.LiveModelNameEnv), input)
 			if err != nil {
-				return reportLive(out, errLog, liveSettingsSummary(provider), err)
+				return reportLive(out, errLog, LiveStepStart, liveSettingsSummary(provider), err)
 			}
 			address, err := serveLiveModel(p, provider)
 			if err != nil {
-				return reportLive(out, errLog, liveSettingsSummary(provider), err)
+				return reportLive(out, errLog, LiveStepStart, liveSettingsSummary(provider), err)
 			}
 			programEnv = append(programEnv, verify.LiveModelGatewayEnv+"="+address)
 		}
 	}
 	suiteOut, suiteOutW, err := os.Pipe()
 	if err != nil {
-		return reportLive(out, errLog, liveSuiteSummary(req.Plan), err)
+		return reportLive(out, errLog, LiveStepStart, liveSuiteSummary(req.Plan), err)
 	}
 	wait, err := verify.StartLiveSuite(ctx, req.Plan, prep, programEnv, values, suiteOutW, errLog)
 	if err != nil {
@@ -424,7 +443,7 @@ func Live(
 		if errors.As(err, &stage) && stage.Startup != nil {
 			summary = stage.Summary
 		}
-		return errors.Join(reportLive(out, errLog, summary, err), suiteOutW.Close(), suiteOut.Close())
+		return errors.Join(reportLive(out, errLog, LiveStepStart, summary, err), suiteOutW.Close(), suiteOut.Close())
 	}
 	suiteOutW.Close()
 	first := make(chan liveLine, 1)
@@ -440,7 +459,7 @@ func Live(
 	select {
 	case line := <-first:
 		if line.URL == "" {
-			return reportLive(out, errLog, liveSuiteSummary(req.Plan), errors.New("suite printed no valid ready line"))
+			return reportLive(out, errLog, LiveStepStart, liveSuiteSummary(req.Plan), errors.New("suite printed no valid ready line"))
 		}
 		if err := json.NewEncoder(out).Encode(line); err != nil {
 			fmt.Fprintln(errLog, err)
@@ -449,7 +468,7 @@ func Live(
 		fmt.Fprintln(errLog, "suite exited:", <-exited)
 		return endGroup()
 	case err := <-exited:
-		return reportLive(out, errLog, liveSuiteSummary(req.Plan), fmt.Errorf("suite exited before it was ready: %v", err))
+		return reportLive(out, errLog, LiveStepStart, liveSuiteSummary(req.Plan), fmt.Errorf("suite exited before it was ready: %v", err))
 	}
 }
 
@@ -465,16 +484,16 @@ func (p *LiveProcess) AwaitReady(ctx context.Context) error {
 	case line := <-p.lines:
 		switch {
 		case line.Error != "":
-			return p.startError(line.Error, nil)
+			return p.startError(line.FailedStep, line.Error, nil)
 		case line.URL == "":
-			return p.startError(p.summary, fmt.Errorf("%w before it was ready", ErrLiveEnded))
+			return p.startError(LiveStepStart, p.summary, fmt.Errorf("%w before it was ready", ErrLiveEnded))
 		}
 		p.URL = line.URL
 		p.Environment = line.Environment
 		p.Services = line.Services
 		return nil
 	case <-ctx.Done():
-		return p.startError(p.summary, ctx.Err())
+		return p.startError(LiveStepStart, p.summary, ctx.Err())
 	}
 }
 
@@ -484,7 +503,7 @@ func (p *LiveProcess) AwaitReady(ctx context.Context) error {
 // wrote the line, including one the tail's start cuts or the log's end
 // leaves unfinished. The log itself is the suite's own output and stays as
 // written.
-func (p *LiveProcess) startError(summary string, cause error) *LiveStartError {
+func (p *LiveProcess) startError(step LiveStartStep, summary string, cause error) *LiveStartError {
 	text, start := logTail(filepath.Join(p.dir, "executor.log"), maxLiveDetail, modelsettings.ExcerptContext)
 	detail := modelsettings.ProtectExcerpt(text, start, p.settings...)
 	if len(detail) > maxLiveDetail {
@@ -494,7 +513,7 @@ func (p *LiveProcess) startError(summary string, cause error) *LiveStartError {
 		}
 		detail = detail[start:]
 	}
-	return &LiveStartError{Summary: summary, Detail: detail, Err: cause}
+	return &LiveStartError{Summary: summary, Step: step, Detail: detail, Err: cause}
 }
 
 // Dir returns the live directory, which Stop removes.
@@ -564,11 +583,12 @@ func (p *LiveProcess) stopPreparing() {
 	}
 }
 
-// reportLive prints summary as the executor's one line, writes the full error
-// to errLog and ends the group, so nothing the failed step started remains.
-func reportLive(out, errLog io.Writer, summary string, err error) error {
+// reportLive prints the failed step and its summary as the executor's one line,
+// writes the full error to errLog and ends the group, so nothing the failed
+// step started remains.
+func reportLive(out, errLog io.Writer, step LiveStartStep, summary string, err error) error {
 	fmt.Fprintln(errLog, err)
-	if err := json.NewEncoder(out).Encode(liveLine{Error: summary}); err != nil {
+	if err := json.NewEncoder(out).Encode(liveLine{Error: summary, FailedStep: step}); err != nil {
 		fmt.Fprintln(errLog, err)
 	}
 	return endGroup()
@@ -653,6 +673,9 @@ func decodeLiveLine(text string) (liveLine, error) {
 	if line.Error != "" {
 		if line.URL != "" || line.Environment != "" || line.Services != nil {
 			return liveLine{}, errors.New("decode live line: error line must not carry readiness fields")
+		}
+		if line.FailedStep == "" {
+			return liveLine{}, errors.New("decode live line: error line must name the failed step")
 		}
 		return line, nil
 	}

@@ -3,8 +3,8 @@
 // gen-prefixed aliases for generated packages, generated clients instead of
 // handwritten HTTP requests in domain packages, single-owner role attention,
 // assignment delivery and landed-change reads in internal/controlplane,
-// person-answer delivery, browser-only tests that a CI job runs, and the
-// 1,000-line ceiling on handwritten Go files.
+// person-answer delivery, saved-record dependency direction, browser-only
+// tests that a CI job runs, and the 1,000-line limit on handwritten Go files.
 package main
 
 import (
@@ -28,7 +28,7 @@ const maxHandwrittenGoLines = 1000
 // so they can only shrink as responsibilities are extracted, never grow.
 var legacyLineCeilings = map[string]int{
 	"cmd/highbay/setup.go":                  1025,
-	"design/design.go":                      1255,
+	"design/design.go":                      1150,
 	"internal/controlplane/controlplane.go": 1510,
 	"internal/controlplane/init_project.go": 1200,
 	"internal/controlplane/merge.go":        1080,
@@ -121,6 +121,9 @@ func checkDir(root string) error {
 		if !isTest {
 			checkLineBudget(rel, raw, &findings)
 			checkNoUXPlayerImports(rel, fset, file, &findings)
+			if strings.HasPrefix(rel, "internal/controlplane/internal/records/") {
+				checkRecordImports(fset, file, &findings)
+			}
 			if strings.HasPrefix(rel, "design/") {
 				collectGoaMethodPrefixes(file, methodPrefixes)
 				designFiles = append(designFiles, designUnit{fset: fset, file: file})
@@ -473,6 +476,25 @@ func checkNoUXPlayerImports(rel string, fset *token.FileSet, file *ast.File, fin
 			*findings = append(*findings, fmt.Errorf(
 				"%s:%d: production code must not import development harness %q",
 				pos.Filename, pos.Line, importPath,
+			))
+		}
+	}
+}
+
+// checkRecordImports keeps filesystem operations independent of the
+// control-plane operations that decide what to save.
+func checkRecordImports(fset *token.FileSet, file *ast.File, findings *[]error) {
+	const parent = "github.com/goadesign/highbay/internal/controlplane"
+	for _, spec := range file.Imports {
+		path, err := strconv.Unquote(spec.Path.Value)
+		if err != nil {
+			continue
+		}
+		if path == parent || strings.HasPrefix(path, parent+"/") {
+			pos := fset.Position(spec.Pos())
+			*findings = append(*findings, fmt.Errorf(
+				"%s:%d: saved records must not depend on control-plane operations in %q",
+				pos.Filename, pos.Line, path,
 			))
 		}
 	}

@@ -335,7 +335,7 @@ export function cleanupStatusSummary(
       return {
         badgeVariant: "outline",
         badgeLabel: "Discarding",
-        detail: "Stopping the legacy cleanup worker and removing its isolated worktree without modifying your landed migration.",
+        detail: "Stopping the legacy cleanup worker and keeping its folder and branch in Discarded repairs without modifying your landed migration.",
       };
     case "interrupted":
       return {

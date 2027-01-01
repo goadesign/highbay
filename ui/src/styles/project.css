@@ -196,6 +196,20 @@ main[data-view="project"] > .ui-button[aria-disabled="true"]:not(:disabled, [ari
   gap: 2px 8px;
 }
 
+@media (min-width: 481px) {
+  .discarded-repair dl {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 2px 8px;
+  }
+
+  .discarded-repair dl > div {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+}
+
 .discarded-repair dd {
   min-width: 0;
   margin: 0;

@@ -27,12 +27,15 @@ export function DiscardedRepairs({
 }: DiscardedRepairsProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   const status = useRef<HTMLParagraphElement>(null);
+  const alert = useRef<HTMLDivElement>(null);
   const [deletion, setDeletion] = useState<{ copy: DiscardedRepair; opener: HTMLButtonElement }>();
   const [deleted, setDeleted] = useState<{ retentionID: string; message: string }>();
   const listed = copies.filter((copy) => copy.retention_id !== deleted?.retentionID);
-  const { pending, error } = listed.length === 0 ? { pending: null, error: null } : reopenState();
+  const { pending, error } = reopenState();
+  const listError = error !== null && !listed.some((copy) => copy.retention_id === error.retentionID) ? error : null;
+  useLayoutEffect(() => { alert.current?.focus(); }, [listError]);
   useLayoutEffect(() => {
-    if (deleted !== undefined) (heading.current ?? status.current)?.focus();
+    if (deleted !== undefined) (listed.length === 0 ? status.current : heading.current)?.focus();
   }, [deleted]);
 
   function acceptedDeletion(copy: DiscardedRepair, preview: DiscardedRepairDeletion) {
@@ -48,9 +51,12 @@ export function DiscardedRepairs({
     {deleted === undefined ? null : <p className="repair-copy repair-discard-notice" role="status" ref={status} tabIndex={-1}>
       {deleted.message}
     </p>}
-    {listed.length === 0 ? null : <section className="project-band" aria-label="Discarded repairs">
+    {listed.length === 0 && listError === null ? null : <section className="project-band" aria-label="Discarded repairs">
       <h2 ref={(node) => { heading.current = node; onHeading(node); }} tabIndex={-1}>Discarded repairs</h2>
-      <ul className="workspace-rows">
+      {listError === null ? null : (
+        <Alert ref={alert} tabIndex={-1} role="alert" variant="warning">{listError.message}</Alert>
+      )}
+      {listed.length === 0 ? null : <ul className="workspace-rows">
         {listed.map((copy) => (
           <li className="discarded-repair" key={copy.retention_id}>
             <div>
@@ -70,8 +76,9 @@ export function DiscardedRepairs({
             </div>
             <div className="workspace-actions">
               {copy.deletion_interrupted ? null : error?.retentionID === copy.retention_id && error.unconfirmed ? (
-                <WorkspaceWriteButton variant="secondary" disabled={disabled || pending !== null} onClick={() => onCheckAgain(copy)}>
-                  Check again
+                <WorkspaceWriteButton variant="secondary" busy={pending === copy.retention_id}
+                  disabled={disabled || pending !== null} onClick={() => onCheckAgain(copy)}>
+                  {pending === copy.retention_id ? "Checking…" : "Check again"}
                 </WorkspaceWriteButton>
               ) : copy.reopen_blocker === undefined ? (
                 <WorkspaceWriteButton variant="secondary" busy={pending === copy.retention_id}
@@ -86,7 +93,7 @@ export function DiscardedRepairs({
             </div>
           </li>
         ))}
-      </ul>
+      </ul>}
     </section>}
     {deletion === undefined ? null : <DiscardedRepairDeletionDialog
       copy={deletion.copy} opener={deletion.opener}

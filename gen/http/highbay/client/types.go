@@ -163,6 +163,29 @@ type StartLiveTargetRequestBody struct {
 	CandidateCommit string `form:"candidate_commit" json:"candidate_commit" xml:"candidate_commit"`
 }
 
+// StartResultRequestBody is the type of the "highbay" service "start_result"
+// endpoint HTTP request body.
+type StartResultRequestBody struct {
+	// Owned, confirmed change of the open build, from the workspace overview.
+	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// Full candidate commit of the result, in the candidate repository's object
+	// format.
+	CandidateCommit string `form:"candidate_commit" json:"candidate_commit" xml:"candidate_commit"`
+	// Every changed prompt the user saw in the running app and agreed to lose, at
+	// the version shown; empty when none was shown.
+	DiscardPrompts []*PromptVersionRequestBody `form:"discard_prompts" json:"discard_prompts" xml:"discard_prompts"`
+}
+
+// StopResultRequestBody is the type of the "highbay" service "stop_result"
+// endpoint HTTP request body.
+type StopResultRequestBody struct {
+	// Full candidate commit of the running result, from get_live_target.
+	CandidateCommit string `form:"candidate_commit" json:"candidate_commit" xml:"candidate_commit"`
+	// Every changed prompt the user saw in the running app and agreed to lose, at
+	// the version shown; empty when none was shown.
+	DiscardPrompts []*PromptVersionRequestBody `form:"discard_prompts" json:"discard_prompts" xml:"discard_prompts"`
+}
+
 // VerifyChangeRequestBody is the type of the "highbay" service "verify_change"
 // endpoint HTTP request body.
 type VerifyChangeRequestBody struct {
@@ -1571,9 +1594,31 @@ type StartLiveTargetResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// StartResultResponseBody is the type of the "highbay" service "start_result"
+// endpoint HTTP response body.
+type StartResultResponseBody struct {
+	// The commit the live target was built from.
+	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
+	// Loopback origin of the running candidate, for trying requests such as its
+	// own API directly.
+	URL *string `form:"url,omitempty" json:"url,omitempty" xml:"url,omitempty"`
+	// Operator-facing status explanation.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // StopLiveTargetResponseBody is the type of the "highbay" service
 // "stop_live_target" endpoint HTTP response body.
 type StopLiveTargetResponseBody struct {
+	// True when a live target was running and is now stopped; false when none was
+	// running.
+	Stopped *bool `form:"stopped,omitempty" json:"stopped,omitempty" xml:"stopped,omitempty"`
+	// Operator-facing status explanation.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// StopResultResponseBody is the type of the "highbay" service "stop_result"
+// endpoint HTTP response body.
+type StopResultResponseBody struct {
 	// True when a live target was running and is now stopped; false when none was
 	// running.
 	Stopped *bool `form:"stopped,omitempty" json:"stopped,omitempty" xml:"stopped,omitempty"`
@@ -1588,7 +1633,8 @@ type GetLiveTargetResponseBody struct {
 	// running with its commit, address, start time and the prompts whose drafts
 	// are in force; not_confirmed_stopped when its processes could not be
 	// confirmed stopped; ended when a ready target ended unexpectedly and cleanup
-	// is confirmed.
+	// is confirmed; start_failed when the last accepted start did not produce a
+	// running target and cleanup is confirmed.
 	LiveTarget *LiveTargetLifecycleResponseBody `form:"live_target,omitempty" json:"live_target,omitempty" xml:"live_target,omitempty"`
 }
 
@@ -5465,6 +5511,25 @@ type StartLiveTargetNoTestLayoutResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// StartLiveTargetLiveModelRequiredResponseBody is the type of the "highbay"
+// service "start_live_target" endpoint HTTP response body for the
+// "live_model_required" error.
+type StartLiveTargetLiveModelRequiredResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // StartLiveTargetLiveTargetUnavailableResponseBody is the type of the
 // "highbay" service "start_live_target" endpoint HTTP response body for the
 // "live_target_unavailable" error.
@@ -5521,6 +5586,191 @@ type StartLiveTargetForbiddenResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// StartResultNotFoundResponseBody is the type of the "highbay" service
+// "start_result" endpoint HTTP response body for the "not_found" error.
+type StartResultNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartResultConflictResponseBody is the type of the "highbay" service
+// "start_result" endpoint HTTP response body for the "conflict" error.
+type StartResultConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartResultNoBuildResponseBody is the type of the "highbay" service
+// "start_result" endpoint HTTP response body for the "no_build" error.
+type StartResultNoBuildResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartResultTestsNotAcceptedResponseBody is the type of the "highbay" service
+// "start_result" endpoint HTTP response body for the "tests_not_accepted"
+// error.
+type StartResultTestsNotAcceptedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartResultNoTestLayoutResponseBody is the type of the "highbay" service
+// "start_result" endpoint HTTP response body for the "no_test_layout" error.
+type StartResultNoTestLayoutResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartResultLiveModelRequiredResponseBody is the type of the "highbay"
+// service "start_result" endpoint HTTP response body for the
+// "live_model_required" error.
+type StartResultLiveModelRequiredResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartResultPromptWordingChangedResponseBody is the type of the "highbay"
+// service "start_result" endpoint HTTP response body for the
+// "prompt_wording_changed" error.
+type StartResultPromptWordingChangedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartResultLiveTargetUnavailableResponseBody is the type of the "highbay"
+// service "start_result" endpoint HTTP response body for the
+// "live_target_unavailable" error.
+type StartResultLiveTargetUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartResultLiveTargetFailedResponseBody is the type of the "highbay" service
+// "start_result" endpoint HTTP response body for the "live_target_failed"
+// error.
+type StartResultLiveTargetFailedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartResultForbiddenResponseBody is the type of the "highbay" service
+// "start_result" endpoint HTTP response body for the "forbidden" error.
+type StartResultForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // StopLiveTargetConflictResponseBody is the type of the "highbay" service
 // "stop_live_target" endpoint HTTP response body for the "conflict" error.
 type StopLiveTargetConflictResponseBody struct {
@@ -5561,6 +5811,80 @@ type StopLiveTargetLiveTargetStopFailedResponseBody struct {
 // StopLiveTargetForbiddenResponseBody is the type of the "highbay" service
 // "stop_live_target" endpoint HTTP response body for the "forbidden" error.
 type StopLiveTargetForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StopResultConflictResponseBody is the type of the "highbay" service
+// "stop_result" endpoint HTTP response body for the "conflict" error.
+type StopResultConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StopResultPromptWordingChangedResponseBody is the type of the "highbay"
+// service "stop_result" endpoint HTTP response body for the
+// "prompt_wording_changed" error.
+type StopResultPromptWordingChangedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StopResultLiveTargetStopFailedResponseBody is the type of the "highbay"
+// service "stop_result" endpoint HTTP response body for the
+// "live_target_stop_failed" error.
+type StopResultLiveTargetStopFailedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StopResultForbiddenResponseBody is the type of the "highbay" service
+// "stop_result" endpoint HTTP response body for the "forbidden" error.
+type StopResultForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -19241,8 +19565,8 @@ type RunningLiveTargetResponseBody struct {
 	URL *string `form:"url,omitempty" json:"url,omitempty" xml:"url,omitempty"`
 	// When it became ready.
 	StartedAt *string `form:"started_at,omitempty" json:"started_at,omitempty" xml:"started_at,omitempty"`
-	// One entry per prompt whose draft it accepted, sorted by service_key and
-	// prompt_id; empty when none.
+	// One entry per prompt with a draft, sorted by service_key and prompt_id;
+	// empty when none.
 	Prompts []*LivePromptResponseBody `form:"prompts,omitempty" json:"prompts,omitempty" xml:"prompts,omitempty"`
 	// Per-service loopback origins and discovered prompt registries for
 	// multi-service live targets.
@@ -19258,16 +19582,18 @@ type RunningLiveTargetResponseBody struct {
 
 // LivePromptResponseBody is used to define fields on response body types.
 type LivePromptResponseBody struct {
+	// When this version was sent. Sending the same text again keeps this time.
+	SentAt *string `form:"sent_at,omitempty" json:"sent_at,omitempty" xml:"sent_at,omitempty"`
+	// Whether the live target accepted this version. It is false while the update
+	// is under way and after its answer was lost: the target may use this version,
+	// or still the wording before it.
+	Confirmed *bool `form:"confirmed,omitempty" json:"confirmed,omitempty" xml:"confirmed,omitempty"`
 	// Service key owning this prompt in a multi-service live target.
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
 	// Registered prompt identifier.
 	PromptID *string `form:"prompt_id,omitempty" json:"prompt_id,omitempty" xml:"prompt_id,omitempty"`
-	// Version of the text in force, as the live target returned it.
+	// Version of the wording, as get_live_target reports it.
 	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
-	// When the live target first accepted the version in force. A later draft that
-	// the target answers with the same version, such as the same text sent again,
-	// keeps this time.
-	AcceptedAt *string `form:"accepted_at,omitempty" json:"accepted_at,omitempty" xml:"accepted_at,omitempty"`
 }
 
 // LiveServiceTargetResponseBody is used to define fields on response body
@@ -19324,6 +19650,22 @@ type LiveTargetEndedResponseBody struct {
 	// When the server observed that target ending.
 	EndedAt *string `form:"ended_at,omitempty" json:"ended_at,omitempty" xml:"ended_at,omitempty"`
 	// Fixed explanation of what is known and the builder's next step.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// LiveTargetStartFailureResponseBody is used to define fields on response body
+// types.
+type LiveTargetStartFailureResponseBody struct {
+	// The commit that did not start.
+	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
+	// When the server observed the failure.
+	FailedAt *string `form:"failed_at,omitempty" json:"failed_at,omitempty" xml:"failed_at,omitempty"`
+	// Which step failed: prepare obtains the candidate, the accepted tests and
+	// their dependencies; build compiles them; start covers launching the program
+	// and waiting until it is ready.
+	FailedStep *string `form:"failed_step,omitempty" json:"failed_step,omitempty" xml:"failed_step,omitempty"`
+	// What failed and what to do next. After a failed prepare or build it names
+	// the builder's own tool, so a page words those two steps itself.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
@@ -24725,6 +25067,16 @@ type AcceptanceExampleRequestBody struct {
 // KeepProposalArchitectureRequestBody is used to define fields on request body
 // types.
 type KeepProposalArchitectureRequestBody struct {
+}
+
+// PromptVersionRequestBody is used to define fields on request body types.
+type PromptVersionRequestBody struct {
+	// Service key owning this prompt in a multi-service live target.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+	// Registered prompt identifier.
+	PromptID string `form:"prompt_id" json:"prompt_id" xml:"prompt_id"`
+	// Version of the wording, as get_live_target reports it.
+	Version string `form:"version" json:"version" xml:"version"`
 }
 
 // DesignSnapshotRequestBody is used to define fields on request body types.
@@ -35702,6 +36054,7 @@ type LiveTargetLifecycleResponseBody struct {
 	running             *RunningLiveTargetResponseBody
 	notConfirmedStopped *LiveTargetNotConfirmedStoppedResponseBody
 	ended               *LiveTargetEndedResponseBody
+	startFailed         *LiveTargetStartFailureResponseBody
 }
 
 // LiveTargetLifecycleResponseBodyKind records which LiveTargetLifecycleResponseBody branch is selected.
@@ -35718,6 +36071,8 @@ const (
 	LiveTargetLifecycleResponseBodyKindNotConfirmedStopped LiveTargetLifecycleResponseBodyKind = "not_confirmed_stopped"
 	// LiveTargetLifecycleResponseBodyKindEnded identifies the ended branch.
 	LiveTargetLifecycleResponseBodyKindEnded LiveTargetLifecycleResponseBodyKind = "ended"
+	// LiveTargetLifecycleResponseBodyKindStartFailed identifies the start_failed branch.
+	LiveTargetLifecycleResponseBodyKindStartFailed LiveTargetLifecycleResponseBodyKind = "start_failed"
 )
 
 // Kind returns the selected branch.
@@ -35845,6 +36200,30 @@ func (u *LiveTargetLifecycleResponseBody) SetEnded(v *LiveTargetEndedResponseBod
 	}
 }
 
+// NewLiveTargetLifecycleResponseBodyStartFailed constructs LiveTargetLifecycleResponseBody with the start_failed branch set.
+func NewLiveTargetLifecycleResponseBodyStartFailed(v *LiveTargetStartFailureResponseBody) LiveTargetLifecycleResponseBody {
+	return LiveTargetLifecycleResponseBody{
+		kind:        LiveTargetLifecycleResponseBodyKindStartFailed,
+		startFailed: v,
+	}
+}
+
+// AsStartFailed returns the value when the start_failed branch is selected.
+func (u LiveTargetLifecycleResponseBody) AsStartFailed() (_ *LiveTargetStartFailureResponseBody, ok bool) {
+	if u.kind != LiveTargetLifecycleResponseBodyKindStartFailed {
+		return
+	}
+	return u.startFailed, true
+}
+
+// SetStartFailed selects the start_failed branch and stores v.
+func (u *LiveTargetLifecycleResponseBody) SetStartFailed(v *LiveTargetStartFailureResponseBody) {
+	*u = LiveTargetLifecycleResponseBody{
+		kind:        LiveTargetLifecycleResponseBodyKindStartFailed,
+		startFailed: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u LiveTargetLifecycleResponseBody) Validate() error {
 	_, err := u.Value()
@@ -35862,6 +36241,7 @@ func (u LiveTargetLifecycleResponseBody) Value() (any, error) {
 			string(LiveTargetLifecycleResponseBodyKindRunning),
 			string(LiveTargetLifecycleResponseBodyKindNotConfirmedStopped),
 			string(LiveTargetLifecycleResponseBodyKindEnded),
+			string(LiveTargetLifecycleResponseBodyKindStartFailed),
 		})
 	case LiveTargetLifecycleResponseBodyKindNone:
 		if u.none == nil {
@@ -35888,6 +36268,11 @@ func (u LiveTargetLifecycleResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "LiveTargetLifecycleResponseBody")
 		}
 		return u.ended, nil
+	case LiveTargetLifecycleResponseBodyKindStartFailed:
+		if u.startFailed == nil {
+			return nil, goa.MissingFieldError("value", "LiveTargetLifecycleResponseBody")
+		}
+		return u.startFailed, nil
 	default:
 		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
 			string(LiveTargetLifecycleResponseBodyKindNone),
@@ -35895,6 +36280,7 @@ func (u LiveTargetLifecycleResponseBody) Value() (any, error) {
 			string(LiveTargetLifecycleResponseBodyKindRunning),
 			string(LiveTargetLifecycleResponseBodyKindNotConfirmedStopped),
 			string(LiveTargetLifecycleResponseBodyKindEnded),
+			string(LiveTargetLifecycleResponseBodyKindStartFailed),
 		})
 	}
 }
@@ -35984,6 +36370,12 @@ func (u *LiveTargetLifecycleResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetEnded(v)
+	case string(LiveTargetLifecycleResponseBodyKindStartFailed):
+		var v *LiveTargetStartFailureResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetStartFailed(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("state", "LiveTargetLifecycleResponseBody")
@@ -35994,6 +36386,7 @@ func (u *LiveTargetLifecycleResponseBody) UnmarshalJSON(data []byte) error {
 			string(LiveTargetLifecycleResponseBodyKindRunning),
 			string(LiveTargetLifecycleResponseBodyKindNotConfirmedStopped),
 			string(LiveTargetLifecycleResponseBodyKindEnded),
+			string(LiveTargetLifecycleResponseBodyKindStartFailed),
 		})
 	}
 	return nil
@@ -48713,6 +49106,49 @@ func NewStartLiveTargetRequestBody(p *highbay.StartLiveTargetPayload) *StartLive
 	return body
 }
 
+// NewStartResultRequestBody builds the HTTP request body from the payload of
+// the "start_result" endpoint of the "highbay" service.
+func NewStartResultRequestBody(p *highbay.StartResultPayload) *StartResultRequestBody {
+	body := &StartResultRequestBody{
+		ChangeID:        p.ChangeID,
+		CandidateCommit: p.CandidateCommit,
+	}
+	if p.DiscardPrompts != nil {
+		body.DiscardPrompts = make([]*PromptVersionRequestBody, len(p.DiscardPrompts))
+		for i, val := range p.DiscardPrompts {
+			if val == nil {
+				body.DiscardPrompts[i] = nil
+				continue
+			}
+			body.DiscardPrompts[i] = marshalHighbayPromptVersionToPromptVersionRequestBody(val)
+		}
+	} else {
+		body.DiscardPrompts = []*PromptVersionRequestBody{}
+	}
+	return body
+}
+
+// NewStopResultRequestBody builds the HTTP request body from the payload of
+// the "stop_result" endpoint of the "highbay" service.
+func NewStopResultRequestBody(p *highbay.StopResultPayload) *StopResultRequestBody {
+	body := &StopResultRequestBody{
+		CandidateCommit: p.CandidateCommit,
+	}
+	if p.DiscardPrompts != nil {
+		body.DiscardPrompts = make([]*PromptVersionRequestBody, len(p.DiscardPrompts))
+		for i, val := range p.DiscardPrompts {
+			if val == nil {
+				body.DiscardPrompts[i] = nil
+				continue
+			}
+			body.DiscardPrompts[i] = marshalHighbayPromptVersionToPromptVersionRequestBody(val)
+		}
+	} else {
+		body.DiscardPrompts = []*PromptVersionRequestBody{}
+	}
+	return body
+}
+
 // NewVerifyChangeRequestBody builds the HTTP request body from the payload of
 // the "verify_change" endpoint of the "highbay" service.
 func NewVerifyChangeRequestBody(p *highbay.VerifyChangePayload) *VerifyChangeRequestBody {
@@ -51327,6 +51763,21 @@ func NewStartLiveTargetNoTestLayout(body *StartLiveTargetNoTestLayoutResponseBod
 	return v
 }
 
+// NewStartLiveTargetLiveModelRequired builds a highbay service
+// start_live_target endpoint live_model_required error.
+func NewStartLiveTargetLiveModelRequired(body *StartLiveTargetLiveModelRequiredResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewStartLiveTargetLiveTargetUnavailable builds a highbay service
 // start_live_target endpoint live_target_unavailable error.
 func NewStartLiveTargetLiveTargetUnavailable(body *StartLiveTargetLiveTargetUnavailableResponseBody) *goa.ServiceError {
@@ -51360,6 +51811,168 @@ func NewStartLiveTargetLiveTargetFailed(body *StartLiveTargetLiveTargetFailedRes
 // NewStartLiveTargetForbidden builds a highbay service start_live_target
 // endpoint forbidden error.
 func NewStartLiveTargetForbidden(body *StartLiveTargetForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartResultLiveTargetRecordOK builds a "highbay" service "start_result"
+// endpoint result from a HTTP "OK" response.
+func NewStartResultLiveTargetRecordOK(body *StartResultResponseBody) *highbay.LiveTargetRecord {
+	v := &highbay.LiveTargetRecord{
+		CandidateCommit: *body.CandidateCommit,
+		URL:             *body.URL,
+		Message:         *body.Message,
+	}
+
+	return v
+}
+
+// NewStartResultNotFound builds a highbay service start_result endpoint
+// not_found error.
+func NewStartResultNotFound(body *StartResultNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartResultConflict builds a highbay service start_result endpoint
+// conflict error.
+func NewStartResultConflict(body *StartResultConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartResultNoBuild builds a highbay service start_result endpoint
+// no_build error.
+func NewStartResultNoBuild(body *StartResultNoBuildResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartResultTestsNotAccepted builds a highbay service start_result
+// endpoint tests_not_accepted error.
+func NewStartResultTestsNotAccepted(body *StartResultTestsNotAcceptedResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartResultNoTestLayout builds a highbay service start_result endpoint
+// no_test_layout error.
+func NewStartResultNoTestLayout(body *StartResultNoTestLayoutResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartResultLiveModelRequired builds a highbay service start_result
+// endpoint live_model_required error.
+func NewStartResultLiveModelRequired(body *StartResultLiveModelRequiredResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartResultPromptWordingChanged builds a highbay service start_result
+// endpoint prompt_wording_changed error.
+func NewStartResultPromptWordingChanged(body *StartResultPromptWordingChangedResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartResultLiveTargetUnavailable builds a highbay service start_result
+// endpoint live_target_unavailable error.
+func NewStartResultLiveTargetUnavailable(body *StartResultLiveTargetUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartResultLiveTargetFailed builds a highbay service start_result
+// endpoint live_target_failed error.
+func NewStartResultLiveTargetFailed(body *StartResultLiveTargetFailedResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartResultForbidden builds a highbay service start_result endpoint
+// forbidden error.
+func NewStartResultForbidden(body *StartResultForbiddenResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -51428,6 +52041,77 @@ func NewStopLiveTargetForbidden(body *StopLiveTargetForbiddenResponseBody) *goa.
 	return v
 }
 
+// NewStopResultStopLiveTargetResultOK builds a "highbay" service "stop_result"
+// endpoint result from a HTTP "OK" response.
+func NewStopResultStopLiveTargetResultOK(body *StopResultResponseBody) *highbay.StopLiveTargetResult {
+	v := &highbay.StopLiveTargetResult{
+		Stopped: *body.Stopped,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewStopResultConflict builds a highbay service stop_result endpoint conflict
+// error.
+func NewStopResultConflict(body *StopResultConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStopResultPromptWordingChanged builds a highbay service stop_result
+// endpoint prompt_wording_changed error.
+func NewStopResultPromptWordingChanged(body *StopResultPromptWordingChangedResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStopResultLiveTargetStopFailed builds a highbay service stop_result
+// endpoint live_target_stop_failed error.
+func NewStopResultLiveTargetStopFailed(body *StopResultLiveTargetStopFailedResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStopResultForbidden builds a highbay service stop_result endpoint
+// forbidden error.
+func NewStopResultForbidden(body *StopResultForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewGetLiveTargetLiveTargetStatusOK builds a "highbay" service
 // "get_live_target" endpoint result from a HTTP "OK" response.
 func NewGetLiveTargetLiveTargetStatusOK(body *GetLiveTargetResponseBody) *highbay.LiveTargetStatus {
@@ -51477,6 +52161,15 @@ func NewGetLiveTargetLiveTargetStatusOK(body *GetLiveTargetResponseBody) *highba
 		}
 		u := v.LiveTarget
 		u.SetEnded((*highbay.LiveTargetEnded)(obj))
+		v.LiveTarget = u
+	case "start_failed":
+		actual, _ := body.LiveTarget.AsStartFailed()
+		var obj *highbay.LiveTargetStartFailure
+		if actual != nil {
+			obj = unmarshalLiveTargetStartFailureResponseBodyToHighbayLiveTargetStartFailure(actual)
+		}
+		u := v.LiveTarget
+		u.SetStartFailed((*highbay.LiveTargetStartFailure)(obj))
 		v.LiveTarget = u
 	}
 
@@ -68528,9 +69221,36 @@ func ValidateStartLiveTargetResponseBody(body *StartLiveTargetResponseBody) (err
 	return
 }
 
+// ValidateStartResultResponseBody runs the validations defined on
+// StartResultResponseBody
+func ValidateStartResultResponseBody(body *StartResultResponseBody) (err error) {
+	if body.CandidateCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
+	}
+	if body.URL == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("url", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
 // ValidateStopLiveTargetResponseBody runs the validations defined on
 // StopLiveTargetResponseBody
 func ValidateStopLiveTargetResponseBody(body *StopLiveTargetResponseBody) (err error) {
+	if body.Stopped == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stopped", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateStopResultResponseBody runs the validations defined on
+// StopResultResponseBody
+func ValidateStopResultResponseBody(body *StopResultResponseBody) (err error) {
 	if body.Stopped == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("stopped", "body"))
 	}
@@ -68577,6 +69297,13 @@ func ValidateGetLiveTargetResponseBody(body *GetLiveTargetResponseBody) (err err
 				actual, _ := body.LiveTarget.AsEnded()
 				if actual != nil {
 					if err2 := validateLiveTargetEndedResponseBody(actual, "body.live_target.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "start_failed":
+				actual, _ := body.LiveTarget.AsStartFailed()
+				if actual != nil {
+					if err2 := validateLiveTargetStartFailureResponseBody(actual, "body.live_target.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -77305,6 +78032,30 @@ func ValidateStartLiveTargetNoTestLayoutResponseBody(body *StartLiveTargetNoTest
 	return
 }
 
+// ValidateStartLiveTargetLiveModelRequiredResponseBody runs the validations
+// defined on StartLiveTargetLiveModelRequiredResponseBody
+func ValidateStartLiveTargetLiveModelRequiredResponseBody(body *StartLiveTargetLiveModelRequiredResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateStartLiveTargetLiveTargetUnavailableResponseBody runs the
 // validations defined on StartLiveTargetLiveTargetUnavailableResponseBody
 func ValidateStartLiveTargetLiveTargetUnavailableResponseBody(body *StartLiveTargetLiveTargetUnavailableResponseBody) (err error) {
@@ -77377,6 +78128,246 @@ func ValidateStartLiveTargetForbiddenResponseBody(body *StartLiveTargetForbidden
 	return
 }
 
+// ValidateStartResultNotFoundResponseBody runs the validations defined on
+// StartResultNotFoundResponseBody
+func ValidateStartResultNotFoundResponseBody(body *StartResultNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartResultConflictResponseBody runs the validations defined on
+// StartResultConflictResponseBody
+func ValidateStartResultConflictResponseBody(body *StartResultConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartResultNoBuildResponseBody runs the validations defined on
+// StartResultNoBuildResponseBody
+func ValidateStartResultNoBuildResponseBody(body *StartResultNoBuildResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartResultTestsNotAcceptedResponseBody runs the validations defined
+// on StartResultTestsNotAcceptedResponseBody
+func ValidateStartResultTestsNotAcceptedResponseBody(body *StartResultTestsNotAcceptedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartResultNoTestLayoutResponseBody runs the validations defined on
+// StartResultNoTestLayoutResponseBody
+func ValidateStartResultNoTestLayoutResponseBody(body *StartResultNoTestLayoutResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartResultLiveModelRequiredResponseBody runs the validations
+// defined on StartResultLiveModelRequiredResponseBody
+func ValidateStartResultLiveModelRequiredResponseBody(body *StartResultLiveModelRequiredResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartResultPromptWordingChangedResponseBody runs the validations
+// defined on StartResultPromptWordingChangedResponseBody
+func ValidateStartResultPromptWordingChangedResponseBody(body *StartResultPromptWordingChangedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartResultLiveTargetUnavailableResponseBody runs the validations
+// defined on StartResultLiveTargetUnavailableResponseBody
+func ValidateStartResultLiveTargetUnavailableResponseBody(body *StartResultLiveTargetUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartResultLiveTargetFailedResponseBody runs the validations defined
+// on StartResultLiveTargetFailedResponseBody
+func ValidateStartResultLiveTargetFailedResponseBody(body *StartResultLiveTargetFailedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartResultForbiddenResponseBody runs the validations defined on
+// StartResultForbiddenResponseBody
+func ValidateStartResultForbiddenResponseBody(body *StartResultForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateStopLiveTargetConflictResponseBody runs the validations defined on
 // StopLiveTargetConflictResponseBody
 func ValidateStopLiveTargetConflictResponseBody(body *StopLiveTargetConflictResponseBody) (err error) {
@@ -77428,6 +78419,102 @@ func ValidateStopLiveTargetLiveTargetStopFailedResponseBody(body *StopLiveTarget
 // ValidateStopLiveTargetForbiddenResponseBody runs the validations defined on
 // StopLiveTargetForbiddenResponseBody
 func ValidateStopLiveTargetForbiddenResponseBody(body *StopLiveTargetForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStopResultConflictResponseBody runs the validations defined on
+// StopResultConflictResponseBody
+func ValidateStopResultConflictResponseBody(body *StopResultConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStopResultPromptWordingChangedResponseBody runs the validations
+// defined on StopResultPromptWordingChangedResponseBody
+func ValidateStopResultPromptWordingChangedResponseBody(body *StopResultPromptWordingChangedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStopResultLiveTargetStopFailedResponseBody runs the validations
+// defined on StopResultLiveTargetStopFailedResponseBody
+func ValidateStopResultLiveTargetStopFailedResponseBody(body *StopResultLiveTargetStopFailedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStopResultForbiddenResponseBody runs the validations defined on
+// StopResultForbiddenResponseBody
+func ValidateStopResultForbiddenResponseBody(body *StopResultForbiddenResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -97792,22 +98879,25 @@ func validateRunningLiveTargetResponseBody(body *RunningLiveTargetResponseBody, 
 
 // ValidateLivePromptResponseBody runs the validations defined on LivePrompt
 func ValidateLivePromptResponseBody(body *LivePromptResponseBody) (err error) {
+	if body.SentAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at", "body"))
+	}
+	if body.Confirmed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("confirmed", "body"))
+	}
 	if body.PromptID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("prompt_id", "body"))
 	}
 	if body.Version == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
 	}
-	if body.AcceptedAt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
+	if body.SentAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.sent_at", *body.SentAt, goa.FormatDateTime))
 	}
 	if body.ServiceKey != nil {
 		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
 		}
-	}
-	if body.AcceptedAt != nil {
-		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *body.AcceptedAt, goa.FormatDateTime))
 	}
 	return
 }
@@ -97815,22 +98905,25 @@ func ValidateLivePromptResponseBody(body *LivePromptResponseBody) (err error) {
 // validateLivePromptResponseBody checks LivePrompt and reports errors using
 // the path supplied by its caller
 func validateLivePromptResponseBody(body *LivePromptResponseBody, path string) (err error) {
+	if body.SentAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at", path))
+	}
+	if body.Confirmed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("confirmed", path))
+	}
 	if body.PromptID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("prompt_id", path))
 	}
 	if body.Version == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("version", path))
 	}
-	if body.AcceptedAt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", path))
+	if body.SentAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".sent_at", *body.SentAt, goa.FormatDateTime))
 	}
 	if body.ServiceKey != nil {
 		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
 		}
-	}
-	if body.AcceptedAt != nil {
-		err = goa.MergeErrors(err, goa.ValidateFormat(path+".accepted_at", *body.AcceptedAt, goa.FormatDateTime))
 	}
 	return
 }
@@ -98080,6 +99173,58 @@ func validateLiveTargetEndedResponseBody(body *LiveTargetEndedResponseBody, path
 	}
 	if body.EndedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".ended_at", *body.EndedAt, goa.FormatDateTime))
+	}
+	return
+}
+
+// ValidateLiveTargetStartFailureResponseBody runs the validations defined on
+// LiveTargetStartFailure
+func ValidateLiveTargetStartFailureResponseBody(body *LiveTargetStartFailureResponseBody) (err error) {
+	if body.CandidateCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
+	}
+	if body.FailedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_at", "body"))
+	}
+	if body.FailedStep == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_step", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.FailedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.failed_at", *body.FailedAt, goa.FormatDateTime))
+	}
+	if body.FailedStep != nil {
+		if !(*body.FailedStep == "prepare" || *body.FailedStep == "build" || *body.FailedStep == "start") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failed_step", *body.FailedStep, []any{"prepare", "build", "start"}))
+		}
+	}
+	return
+}
+
+// validateLiveTargetStartFailureResponseBody checks LiveTargetStartFailure and
+// reports errors using the path supplied by its caller
+func validateLiveTargetStartFailureResponseBody(body *LiveTargetStartFailureResponseBody, path string) (err error) {
+	if body.CandidateCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", path))
+	}
+	if body.FailedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_at", path))
+	}
+	if body.FailedStep == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_step", path))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", path))
+	}
+	if body.FailedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".failed_at", *body.FailedAt, goa.FormatDateTime))
+	}
+	if body.FailedStep != nil {
+		if !(*body.FailedStep == "prepare" || *body.FailedStep == "build" || *body.FailedStep == "start") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".failed_step", *body.FailedStep, []any{"prepare", "build", "start"}))
+		}
 	}
 	return
 }
@@ -120925,6 +122070,28 @@ func ValidateAcceptanceExampleRequestBody(body *AcceptanceExampleRequestBody) (e
 func validateAcceptanceExampleRequestBody(body *AcceptanceExampleRequestBody, path string) (err error) {
 	if !(body.VerificationKind == "deterministic" || body.VerificationKind == "model_judged") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".verification_kind", body.VerificationKind, []any{"deterministic", "model_judged"}))
+	}
+	return
+}
+
+// ValidatePromptVersionRequestBody runs the validations defined on
+// PromptVersion
+func ValidatePromptVersionRequestBody(body *PromptVersionRequestBody) (err error) {
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	return
+}
+
+// validatePromptVersionRequestBody checks PromptVersion and reports errors
+// using the path supplied by its caller
+func validatePromptVersionRequestBody(body *PromptVersionRequestBody, path string) (err error) {
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
 	}
 	return
 }

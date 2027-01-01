@@ -151,33 +151,52 @@ type Service interface {
 	// or may not have applied the draft.
 	DraftOverride(context.Context, *DraftOverridePayload) (res *DraftOverrideResult, err error)
 	// Build the candidate commit for the owner's confirmed change and bind
-	// draft_override to this server's one live target. Stored verification
-	// settings use the operator's evaluator and need no build. Otherwise the
-	// change's current revision must have a build with accepted tests. The
-	// candidate programs come from candidate_commit and the test program from the
-	// accepted tests commit. When the generated test program declares no model
-	// gateway, the target starts without a model connection. Other written test
-	// programs require a chosen model. With a direct provider the executor serves
-	// the model through a loopback gateway and passes no provider settings to the
-	// program. Any local process can use that gateway while the target runs
-	// without receiving the provider key. Card, tests, model and plan refusals
-	// preserve the running target. After those checks a replacement stops the old
-	// target and discards its drafts, even if the new startup fails. An unexpected
-	// exit is reported after confirmed cleanup. A server restart leaves no live
-	// target.
+	// draft_override to this server's one live target. The Builder starts it with
+	// its tool, and the user starts a result with start_result. Stored
+	// verification settings use the operator's evaluator and need no build.
+	// Otherwise the change's current revision must have a build with accepted
+	// tests. The candidate programs come from candidate_commit and the test
+	// program from the accepted tests commit. When the generated test program
+	// declares no model gateway, the target starts without a model connection.
+	// Other written test programs require a chosen model. With a direct provider
+	// the executor serves the model through a loopback gateway and passes no
+	// provider settings to the program. Any local process can use that gateway
+	// while the target runs without receiving the provider key. Card, tests, model
+	// and plan refusals preserve the running target. After those checks a
+	// replacement stops the old target and discards its drafts, even if the new
+	// startup fails. An unexpected exit, and an accepted start that fails, are
+	// reported by get_live_target after confirmed cleanup. A server restart leaves
+	// no live target.
 	StartLiveTarget(context.Context, *StartLiveTargetPayload) (res *LiveTargetRecord, err error)
+	// Run the open build's current result on the user's computer from Try it live
+	// on the views page. It starts the same one live target as start_live_target,
+	// from the same accepted tests and model. Starting it stops the app that runs
+	// now and discards that app's changed prompt wording. A candidate_commit that
+	// is not the assembled commit of the open build is refused as a conflict. When
+	// the running app has wording that discard_prompts does not list at its newest
+	// version, such as a draft a Builder sent since the page read it, the start is
+	// refused too. Every refusal leaves the app and all its wording in place.
+	StartResult(context.Context, *StartResultPayload) (res *LiveTargetRecord, err error)
 	// Stop the running candidate named in the request and unbind its prompt
 	// drafts. Refuse if the running candidate has changed. If none runs, report
 	// that and clear an ended notice for this commit.
 	StopLiveTarget(context.Context, *StopLiveTargetPayload) (res *StopLiveTargetResult, err error)
+	// Stop the running result from Try it live on the views page and discard its
+	// changed prompt wording. When the app has wording that discard_prompts does
+	// not list at its newest version, the stop is refused, and the app and all its
+	// wording stay. If nothing runs, report that and clear an ended notice for
+	// this commit.
+	StopResult(context.Context, *StopResultPayload) (res *StopLiveTargetResult, err error)
 	// Report this server's live target: none; starting, with the commit being
 	// built; running, with its commit, its address, when it became ready and, for
-	// each prompt whose draft it accepted, the prompt identifier, the version in
-	// force and when it was accepted; ended after an unexpected ending with
-	// confirmed cleanup, or not confirmed stopped, with what to do next. Prompt
-	// text is never returned. It changes nothing and saves nothing: an ended
-	// observation lasts until explicit stop, an accepted replacement, or server
-	// restart.
+	// each prompt with a draft, the prompt identifier, the newest version sent,
+	// when it was sent and whether the target confirmed it; ended after an
+	// unexpected ending with confirmed cleanup; start_failed after an accepted
+	// start that did not produce a running target, with what failed; or not
+	// confirmed stopped, with what to do next. Prompt text is never returned. It
+	// changes nothing and saves nothing: an ended observation lasts until explicit
+	// stop, an accepted replacement, or server restart, and a failed start until
+	// the next accepted start or server restart.
 	GetLiveTarget(context.Context) (res *LiveTargetStatus, err error)
 	// Start Checkpoint 4 verification of a candidate commit for the owner's
 	// confirmed Change Card revision and return its run_id at once. The change's
@@ -1179,7 +1198,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [175]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "refresh_drawing_review", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "retry_check_cleanup", "confirm_check_stopped", "stop_repository_check", "retry_repository_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "reopen_discarded_repair", "preview_discarded_repair_deletion", "delete_discarded_repair", "get_workspace", "get_working_copy_update", "get_working_copy_update_file", "restore_missing_working_copy", "resolve_working_copy_update", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "continue_repository_design", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "start_repository_migration", "stop_repository_migration", "resume_repository_migration", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "recover_repository_diff", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_ignored_collision_paths", "list_build_working_copy_files", "get_build_working_copy_file", "list_service_commit_files", "get_service_commit_file", "set_aside_change", "restore_set_aside_change", "verify_build_target", "list_target_verifications", "run_checks_again", "prepare_tests_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "list_proposal_command_files", "get_proposal_command_file", "get_proposal_dependency_file", "start_architecture_repair", "abandon_architecture_repair", "continue_after_architecture_repair", "list_proposal_import_files", "get_proposal_import_file", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "retry_design_review", "submit_design_review", "record_dissent_response", "save_diagram_layout", "save_current_design_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "get_design_update_conflict_file", "get_design_update_conflict_text", "read_assigned_overlap_input", "submit_design_change_request", "request_proposal_refresh", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [177]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "start_result", "stop_live_target", "stop_result", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "refresh_drawing_review", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "retry_check_cleanup", "confirm_check_stopped", "stop_repository_check", "retry_repository_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "reopen_discarded_repair", "preview_discarded_repair_deletion", "delete_discarded_repair", "get_workspace", "get_working_copy_update", "get_working_copy_update_file", "restore_missing_working_copy", "resolve_working_copy_update", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "continue_repository_design", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "start_repository_migration", "stop_repository_migration", "resume_repository_migration", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "recover_repository_diff", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_ignored_collision_paths", "list_build_working_copy_files", "get_build_working_copy_file", "list_service_commit_files", "get_service_commit_file", "set_aside_change", "restore_set_aside_change", "verify_build_target", "list_target_verifications", "run_checks_again", "prepare_tests_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "list_proposal_command_files", "get_proposal_command_file", "get_proposal_dependency_file", "start_architecture_repair", "abandon_architecture_repair", "continue_after_architecture_repair", "list_proposal_import_files", "get_proposal_import_file", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "retry_design_review", "submit_design_review", "record_dissent_response", "save_diagram_layout", "save_current_design_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "get_design_update_conflict_file", "get_design_update_conflict_text", "read_assigned_overlap_input", "submit_design_change_request", "request_proposal_refresh", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -5475,21 +5494,23 @@ type ListVerificationsPayload struct {
 	ChangeID string
 }
 
-// A prompt whose text the live target replaced with an accepted draft, and the
-// version now in force. There is one entry per (service_key, prompt_id): a
-// later draft of the same prompt replaces it. The text itself is never
-// returned.
+// A prompt with a draft, and the newest version sent to the live target. There
+// is one entry per (service_key, prompt_id): a later draft of the same prompt
+// replaces it, and a draft the target refuses changes nothing. The text itself
+// is never returned.
 type LivePrompt struct {
+	// When this version was sent. Sending the same text again keeps this time.
+	SentAt string
+	// Whether the live target accepted this version. It is false while the update
+	// is under way and after its answer was lost: the target may use this version,
+	// or still the wording before it.
+	Confirmed bool
 	// Service key owning this prompt in a multi-service live target.
 	ServiceKey *string
 	// Registered prompt identifier.
 	PromptID string
-	// Version of the text in force, as the live target returned it.
+	// Version of the wording, as get_live_target reports it.
 	Version string
-	// When the live target first accepted the version in force. A later draft that
-	// the target answers with the same version, such as the same text sent again,
-	// keeps this time.
-	AcceptedAt string
 }
 
 // Loopback endpoint and discovered prompt IDs of one running service inside a
@@ -5543,6 +5564,24 @@ type LiveTargetRecord struct {
 	Message string
 }
 
+// The last accepted start failed and its processes are confirmed stopped. This
+// in-memory observation lasts until the next accepted start or a server
+// restart. A start refused before it was accepted is never recorded here. It
+// contains no address, credential, provider detail or program output.
+type LiveTargetStartFailure struct {
+	// The commit that did not start.
+	CandidateCommit string
+	// When the server observed the failure.
+	FailedAt string
+	// Which step failed: prepare obtains the candidate, the accepted tests and
+	// their dependencies; build compiles them; start covers launching the program
+	// and waiting until it is ready.
+	FailedStep string
+	// What failed and what to do next. After a failed prepare or build it names
+	// the builder's own tool, so a page words those two steps itself.
+	Message string
+}
+
 // A live target is being built from a commit and started. It cannot be stopped
 // until the start finishes.
 type LiveTargetStarting struct {
@@ -5559,7 +5598,8 @@ type LiveTargetStatus struct {
 	// running with its commit, address, start time and the prompts whose drafts
 	// are in force; not_confirmed_stopped when its processes could not be
 	// confirmed stopped; ended when a ready target ended unexpectedly and cleanup
-	// is confirmed.
+	// is confirmed; start_failed when the last accepted start did not produce a
+	// running target and cleanup is confirmed.
 	LiveTarget LiveTargetLifecycle
 }
 
@@ -6213,6 +6253,16 @@ type PromotionApproval struct {
 	// Where the verification tests came from: evaluator when using the operator's
 	// stored evaluator, or written_tests with their commit and a notice.
 	TestSource VerificationTestSource
+}
+
+// One prompt of a live target and the version of its wording, never the text.
+type PromptVersion struct {
+	// Service key owning this prompt in a multi-service live target.
+	ServiceKey *string
+	// Registered prompt identifier.
+	PromptID string
+	// Version of the wording, as get_live_target reports it.
+	Version string
 }
 
 // Evidence for the active proposal's architecture decision, saved with the
@@ -7690,8 +7740,8 @@ type RunningLiveTarget struct {
 	URL string
 	// When it became ready.
 	StartedAt string
-	// One entry per prompt whose draft it accepted, sorted by service_key and
-	// prompt_id; empty when none.
+	// One entry per prompt with a draft, sorted by service_key and prompt_id;
+	// empty when none.
 	Prompts []*LivePrompt
 	// Per-service loopback origins and discovered prompt registries for
 	// multi-service live targets.
@@ -8459,6 +8509,19 @@ type StartRepositoryMigrationPayload struct {
 type StartRequest struct {
 }
 
+// StartResultPayload is the payload type of the highbay service start_result
+// method.
+type StartResultPayload struct {
+	// Owned, confirmed change of the open build, from the workspace overview.
+	ChangeID string
+	// Full candidate commit of the result, in the candidate repository's object
+	// format.
+	CandidateCommit string
+	// Every changed prompt the user saw in the running app and agreed to lose, at
+	// the version shown; empty when none was shown.
+	DiscardPrompts []*PromptVersion
+}
+
 // StartSavedRepositoryBriefPayload is the payload type of the highbay service
 // start_saved_repository_brief method.
 type StartSavedRepositoryBriefPayload struct {
@@ -8670,6 +8733,16 @@ type StopRepositoryCheckPayload struct {
 type StopRepositoryMigrationPayload struct {
 	// Identity of the standalone migration to stop.
 	ChangeID string
+}
+
+// StopResultPayload is the payload type of the highbay service stop_result
+// method.
+type StopResultPayload struct {
+	// Full candidate commit of the running result, from get_live_target.
+	CandidateCommit string
+	// Every changed prompt the user saw in the running app and agreed to lose, at
+	// the version shown; empty when none was shown.
+	DiscardPrompts []*PromptVersion
 }
 
 // A stopped role and the last report Highbay accepted from it, if one exists.
@@ -11994,6 +12067,11 @@ func MakeNoTestLayout(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "no_test_layout", false, false, false)
 }
 
+// MakeLiveModelRequired builds a goa.ServiceError from an error.
+func MakeLiveModelRequired(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "live_model_required", false, false, false)
+}
+
 // MakeLiveTargetUnavailable builds a goa.ServiceError from an error.
 func MakeLiveTargetUnavailable(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "live_target_unavailable", false, false, false)
@@ -12002,6 +12080,11 @@ func MakeLiveTargetUnavailable(err error) *goa.ServiceError {
 // MakeLiveTargetFailed builds a goa.ServiceError from an error.
 func MakeLiveTargetFailed(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "live_target_failed", false, false, false)
+}
+
+// MakePromptWordingChanged builds a goa.ServiceError from an error.
+func MakePromptWordingChanged(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "prompt_wording_changed", false, false, false)
 }
 
 // MakeLiveTargetStopFailed builds a goa.ServiceError from an error.
@@ -23749,16 +23832,18 @@ func validatejsonListVerificationsPayloadTransport(value *jsonListVerificationsP
 
 // jsonLivePromptTransport stores JSON fields until they have been validated.
 type jsonLivePromptTransport struct {
+	// When this version was sent. Sending the same text again keeps this time.
+	SentAt *string `json:"sent_at"`
+	// Whether the live target accepted this version. It is false while the update
+	// is under way and after its answer was lost: the target may use this version,
+	// or still the wording before it.
+	Confirmed *bool `json:"confirmed"`
 	// Service key owning this prompt in a multi-service live target.
 	ServiceKey *string `json:"service_key,omitempty"`
 	// Registered prompt identifier.
 	PromptID *string `json:"prompt_id"`
-	// Version of the text in force, as the live target returned it.
+	// Version of the wording, as get_live_target reports it.
 	Version *string `json:"version"`
-	// When the live target first accepted the version in force. A later draft that
-	// the target answers with the same version, such as the same text sent again,
-	// keeps this time.
-	AcceptedAt *string `json:"accepted_at"`
 }
 
 // validatejsonLivePromptTransport checks decoded JSON before it becomes a service value.
@@ -23766,22 +23851,25 @@ func validatejsonLivePromptTransport(value *jsonLivePromptTransport) (err error)
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
+	if value.SentAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at", "body"))
+	}
+	if value.Confirmed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("confirmed", "body"))
+	}
 	if value.PromptID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("prompt_id", "body"))
 	}
 	if value.Version == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
 	}
-	if value.AcceptedAt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
+	if value.SentAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.sent_at", *value.SentAt, goa.FormatDateTime))
 	}
 	if value.ServiceKey != nil {
 		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
 		}
-	}
-	if value.AcceptedAt != nil {
-		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
 	}
 	return err
 }
@@ -23919,6 +24007,49 @@ func validatejsonLiveTargetRecordTransport(value *jsonLiveTargetRecordTransport)
 	return err
 }
 
+// jsonLiveTargetStartFailureTransport stores JSON fields until they have been validated.
+type jsonLiveTargetStartFailureTransport struct {
+	// The commit that did not start.
+	CandidateCommit *string `json:"candidate_commit"`
+	// When the server observed the failure.
+	FailedAt *string `json:"failed_at"`
+	// Which step failed: prepare obtains the candidate, the accepted tests and
+	// their dependencies; build compiles them; start covers launching the program
+	// and waiting until it is ready.
+	FailedStep *string `json:"failed_step"`
+	// What failed and what to do next. After a failed prepare or build it names
+	// the builder's own tool, so a page words those two steps itself.
+	Message *string `json:"message"`
+}
+
+// validatejsonLiveTargetStartFailureTransport checks decoded JSON before it becomes a service value.
+func validatejsonLiveTargetStartFailureTransport(value *jsonLiveTargetStartFailureTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.CandidateCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
+	}
+	if value.FailedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_at", "body"))
+	}
+	if value.FailedStep == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_step", "body"))
+	}
+	if value.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if value.FailedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.failed_at", *value.FailedAt, goa.FormatDateTime))
+	}
+	if value.FailedStep != nil {
+		if !(*value.FailedStep == "prepare" || *value.FailedStep == "build" || *value.FailedStep == "start") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failed_step", *value.FailedStep, []any{"prepare", "build", "start"}))
+		}
+	}
+	return err
+}
+
 // jsonLiveTargetStartingTransport stores JSON fields until they have been validated.
 type jsonLiveTargetStartingTransport struct {
 	// The commit being built.
@@ -23950,7 +24081,8 @@ type jsonLiveTargetStatusTransport struct {
 	// running with its commit, address, start time and the prompts whose drafts
 	// are in force; not_confirmed_stopped when its processes could not be
 	// confirmed stopped; ended when a ready target ended unexpectedly and cleanup
-	// is confirmed.
+	// is confirmed; start_failed when the last accepted start did not produce a
+	// running target and cleanup is confirmed.
 	LiveTarget *jsonLiveTargetLifecycleTransport `json:"live_target"`
 }
 
@@ -23993,6 +24125,13 @@ func validatejsonLiveTargetStatusTransport(value *jsonLiveTargetStatusTransport)
 				actual, _ := value.LiveTarget.AsEnded()
 				if actual != nil {
 					if err2 := validatejsonLiveTargetEndedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "start_failed":
+				actual, _ := value.LiveTarget.AsStartFailed()
+				if actual != nil {
+					if err2 := validatejsonLiveTargetStartFailureTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -25944,6 +26083,35 @@ func validatejsonPromotionApprovalTransport(value *jsonPromotionApprovalTranspor
 			}
 		}
 
+	}
+	return err
+}
+
+// jsonPromptVersionTransport stores JSON fields until they have been validated.
+type jsonPromptVersionTransport struct {
+	// Service key owning this prompt in a multi-service live target.
+	ServiceKey *string `json:"service_key,omitempty"`
+	// Registered prompt identifier.
+	PromptID *string `json:"prompt_id"`
+	// Version of the wording, as get_live_target reports it.
+	Version *string `json:"version"`
+}
+
+// validatejsonPromptVersionTransport checks decoded JSON before it becomes a service value.
+func validatejsonPromptVersionTransport(value *jsonPromptVersionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.PromptID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt_id", "body"))
+	}
+	if value.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
+	}
+	if value.ServiceKey != nil {
+		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
+		}
 	}
 	return err
 }
@@ -29559,8 +29727,8 @@ type jsonRunningLiveTargetTransport struct {
 	URL *string `json:"url"`
 	// When it became ready.
 	StartedAt *string `json:"started_at"`
-	// One entry per prompt whose draft it accepted, sorted by service_key and
-	// prompt_id; empty when none.
+	// One entry per prompt with a draft, sorted by service_key and prompt_id;
+	// empty when none.
 	Prompts []*jsonLivePromptTransport `json:"prompts"`
 	// Per-service loopback origins and discovered prompt registries for
 	// multi-service live targets.
@@ -31776,6 +31944,50 @@ func validatejsonStartRequestTransport(value *jsonStartRequestTransport) (err er
 	return err
 }
 
+// jsonStartResultPayloadTransport stores JSON fields until they have been validated.
+type jsonStartResultPayloadTransport struct {
+	// Owned, confirmed change of the open build, from the workspace overview.
+	ChangeID *string `json:"change_id"`
+	// Full candidate commit of the result, in the candidate repository's object
+	// format.
+	CandidateCommit *string `json:"candidate_commit"`
+	// Every changed prompt the user saw in the running app and agreed to lose, at
+	// the version shown; empty when none was shown.
+	DiscardPrompts []*jsonPromptVersionTransport `json:"discard_prompts"`
+}
+
+// validatejsonStartResultPayloadTransport checks decoded JSON before it becomes a service value.
+func validatejsonStartResultPayloadTransport(value *jsonStartResultPayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.CandidateCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
+	}
+	if value.DiscardPrompts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("discard_prompts", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	if value.CandidateCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", *value.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range value.DiscardPrompts {
+		if e != nil {
+			if err2 := validatejsonPromptVersionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // jsonStartedBuildTransport stores JSON fields until they have been validated.
 type jsonStartedBuildTransport struct {
 	// Accepted target membership, saved setup state, and whether its build work is
@@ -32272,6 +32484,39 @@ func validatejsonStopLiveTargetResultTransport(value *jsonStopLiveTargetResultTr
 	}
 	if value.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return err
+}
+
+// jsonStopResultPayloadTransport stores JSON fields until they have been validated.
+type jsonStopResultPayloadTransport struct {
+	// Full candidate commit of the running result, from get_live_target.
+	CandidateCommit *string `json:"candidate_commit"`
+	// Every changed prompt the user saw in the running app and agreed to lose, at
+	// the version shown; empty when none was shown.
+	DiscardPrompts []*jsonPromptVersionTransport `json:"discard_prompts"`
+}
+
+// validatejsonStopResultPayloadTransport checks decoded JSON before it becomes a service value.
+func validatejsonStopResultPayloadTransport(value *jsonStopResultPayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.CandidateCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
+	}
+	if value.DiscardPrompts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("discard_prompts", "body"))
+	}
+	if value.CandidateCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", *value.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range value.DiscardPrompts {
+		if e != nil {
+			if err2 := validatejsonPromptVersionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return err
 }
@@ -49776,12 +50021,12 @@ func validateListVerificationsPayloadOriginal(value *ListVerificationsPayload) (
 
 // validateLivePromptOriginal checks the original typed value before JSON conversion.
 func validateLivePromptOriginal(value *LivePrompt) (err error) {
+	err = goa.MergeErrors(err, goa.ValidateFormat("value.sent_at", value.SentAt, goa.FormatDateTime))
 	if value.ServiceKey != nil {
 		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("value.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
 		}
 	}
-	err = goa.MergeErrors(err, goa.ValidateFormat("value.accepted_at", value.AcceptedAt, goa.FormatDateTime))
 	return err
 }
 
@@ -49800,6 +50045,15 @@ func validateLiveServiceTargetOriginal(value *LiveServiceTarget) (err error) {
 func validateLiveTargetEndedOriginal(value *LiveTargetEnded) (err error) {
 	err = goa.MergeErrors(err, goa.ValidateFormat("value.started_at", value.StartedAt, goa.FormatDateTime))
 	err = goa.MergeErrors(err, goa.ValidateFormat("value.ended_at", value.EndedAt, goa.FormatDateTime))
+	return err
+}
+
+// validateLiveTargetStartFailureOriginal checks the original typed value before JSON conversion.
+func validateLiveTargetStartFailureOriginal(value *LiveTargetStartFailure) (err error) {
+	err = goa.MergeErrors(err, goa.ValidateFormat("value.failed_at", value.FailedAt, goa.FormatDateTime))
+	if !(value.FailedStep == "prepare" || value.FailedStep == "build" || value.FailedStep == "start") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.failed_step", value.FailedStep, []any{"prepare", "build", "start"}))
+	}
 	return err
 }
 
@@ -49837,6 +50091,13 @@ func validateLiveTargetStatusOriginal(value *LiveTargetStatus) (err error) {
 			actual, _ := value.LiveTarget.AsEnded()
 			if actual != nil {
 				if err2 := validateLiveTargetEndedOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "start_failed":
+			actual, _ := value.LiveTarget.AsStartFailed()
+			if actual != nil {
+				if err2 := validateLiveTargetStartFailureOriginal(actual); err2 != nil {
 					err = goa.MergeErrors(err, err2)
 				}
 			}
@@ -50301,6 +50562,16 @@ func validateProjectTeamOriginal(value *ProjectTeam) (err error) {
 func validateProjectTeamRoleOriginal(value *ProjectTeamRole) (err error) {
 	if !(value.Role == "guide" || value.Role == "skeptic" || value.Role == "builder" || value.Role == "test_writer" || value.Role == "test_repair" || value.Role == "legacy_cleanup") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.role", value.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"}))
+	}
+	return err
+}
+
+// validatePromptVersionOriginal checks the original typed value before JSON conversion.
+func validatePromptVersionOriginal(value *PromptVersion) (err error) {
+	if value.ServiceKey != nil {
+		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
+		}
 	}
 	return err
 }
@@ -51864,6 +52135,25 @@ func validateStartLiveTargetPayloadOriginal(value *StartLiveTargetPayload) (err 
 	return err
 }
 
+// validateStartResultPayloadOriginal checks the original typed value before JSON conversion.
+func validateStartResultPayloadOriginal(value *StartResultPayload) (err error) {
+	if value.DiscardPrompts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("discard_prompts", "value"))
+	}
+	if utf8.RuneCountInString(value.ChangeID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.change_id", value.ChangeID, utf8.RuneCountInString(value.ChangeID), 1, true))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.candidate_commit", value.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	for _, e := range value.DiscardPrompts {
+		if e != nil {
+			if err2 := validatePromptVersionOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // validateStartupAddressFormatOriginal checks the original typed value before JSON conversion.
 func validateStartupAddressFormatOriginal(value StartupAddressFormat) (err error) {
 	if !(string(value) == "address" || string(value) == "host" || string(value) == "port") {
@@ -51876,6 +52166,22 @@ func validateStartupAddressFormatOriginal(value StartupAddressFormat) (err error
 func validateStartupListenerOriginal(value StartupListener) (err error) {
 	if !(string(value) == "http" || string(value) == "grpc") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"http", "grpc"}))
+	}
+	return err
+}
+
+// validateStopResultPayloadOriginal checks the original typed value before JSON conversion.
+func validateStopResultPayloadOriginal(value *StopResultPayload) (err error) {
+	if value.DiscardPrompts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("discard_prompts", "value"))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.candidate_commit", value.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	for _, e := range value.DiscardPrompts {
+		if e != nil {
+			if err2 := validatePromptVersionOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return err
 }
@@ -63769,6 +64075,7 @@ type jsonLiveTargetLifecycleTransport struct {
 	Running             *jsonRunningLiveTargetTransport
 	NotConfirmedStopped *jsonLiveTargetNotConfirmedStoppedTransport
 	Ended               *jsonLiveTargetEndedTransport
+	StartFailed         *jsonLiveTargetStartFailureTransport
 }
 
 // jsonLiveTargetLifecycleTransportKind identifies the selected branch of jsonLiveTargetLifecycleTransport.
@@ -63780,6 +64087,7 @@ const (
 	jsonLiveTargetLifecycleTransportKindRunning             jsonLiveTargetLifecycleTransportKind = "running"
 	jsonLiveTargetLifecycleTransportKindNotConfirmedStopped jsonLiveTargetLifecycleTransportKind = "not_confirmed_stopped"
 	jsonLiveTargetLifecycleTransportKindEnded               jsonLiveTargetLifecycleTransportKind = "ended"
+	jsonLiveTargetLifecycleTransportKindStartFailed         jsonLiveTargetLifecycleTransportKind = "start_failed"
 )
 
 // Kind returns the selected branch.
@@ -63882,6 +64190,25 @@ func (u *jsonLiveTargetLifecycleTransport) SetEnded(value *jsonLiveTargetEndedTr
 	u.Ended = value
 }
 
+// newjsonLiveTargetLifecycleTransportStartFailed creates jsonLiveTargetLifecycleTransport with its start_failed branch selected.
+func newjsonLiveTargetLifecycleTransportStartFailed(value *jsonLiveTargetStartFailureTransport) jsonLiveTargetLifecycleTransport {
+	return jsonLiveTargetLifecycleTransport{kind: jsonLiveTargetLifecycleTransportKindStartFailed, StartFailed: value}
+}
+
+// AsStartFailed returns the start_failed branch when it is selected.
+func (u jsonLiveTargetLifecycleTransport) AsStartFailed() (_ *jsonLiveTargetStartFailureTransport, ok bool) {
+	if u.kind != jsonLiveTargetLifecycleTransportKindStartFailed {
+		return
+	}
+	return u.StartFailed, true
+}
+
+// SetStartFailed selects the start_failed branch.
+func (u *jsonLiveTargetLifecycleTransport) SetStartFailed(value *jsonLiveTargetStartFailureTransport) {
+	u.kind = jsonLiveTargetLifecycleTransportKindStartFailed
+	u.StartFailed = value
+}
+
 // Validate checks that one complete branch is selected.
 func (u jsonLiveTargetLifecycleTransport) Validate() error {
 	switch u.kind {
@@ -63910,10 +64237,15 @@ func (u jsonLiveTargetLifecycleTransport) Validate() error {
 			return goa.MissingFieldError("value", "jsonLiveTargetLifecycleTransport")
 		}
 		return nil
+	case jsonLiveTargetLifecycleTransportKindStartFailed:
+		if u.StartFailed == nil {
+			return goa.MissingFieldError("value", "jsonLiveTargetLifecycleTransport")
+		}
+		return nil
 	case "":
 		return goa.MissingFieldError("state", "jsonLiveTargetLifecycleTransport")
 	default:
-		return goa.InvalidEnumValueError("state", u.kind, []any{string(jsonLiveTargetLifecycleTransportKindNone), string(jsonLiveTargetLifecycleTransportKindStarting), string(jsonLiveTargetLifecycleTransportKindRunning), string(jsonLiveTargetLifecycleTransportKindNotConfirmedStopped), string(jsonLiveTargetLifecycleTransportKindEnded)})
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(jsonLiveTargetLifecycleTransportKindNone), string(jsonLiveTargetLifecycleTransportKindStarting), string(jsonLiveTargetLifecycleTransportKindRunning), string(jsonLiveTargetLifecycleTransportKindNotConfirmedStopped), string(jsonLiveTargetLifecycleTransportKindEnded), string(jsonLiveTargetLifecycleTransportKindStartFailed)})
 	}
 }
 
@@ -63934,6 +64266,8 @@ func (u jsonLiveTargetLifecycleTransport) MarshalJSON() ([]byte, error) {
 		value = u.NotConfirmedStopped
 	case jsonLiveTargetLifecycleTransportKindEnded:
 		value = u.Ended
+	case jsonLiveTargetLifecycleTransportKindStartFailed:
+		value = u.StartFailed
 	default:
 		return nil, fmt.Errorf("unexpected jsonLiveTargetLifecycleTransport branch %q", u.kind)
 	}
@@ -64031,8 +64365,17 @@ func (u *jsonLiveTargetLifecycleTransport) UnmarshalJSON(data []byte) error {
 		}
 		u.kind = jsonLiveTargetLifecycleTransportKindEnded
 		u.Ended = value
+	case string(jsonLiveTargetLifecycleTransportKindStartFailed):
+		var value *jsonLiveTargetStartFailureTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonLiveTargetLifecycleTransportKindStartFailed
+		u.StartFailed = value
 	default:
-		return goa.InvalidEnumValueError("state", raw.Type, []any{string(jsonLiveTargetLifecycleTransportKindNone), string(jsonLiveTargetLifecycleTransportKindStarting), string(jsonLiveTargetLifecycleTransportKindRunning), string(jsonLiveTargetLifecycleTransportKindNotConfirmedStopped), string(jsonLiveTargetLifecycleTransportKindEnded)})
+		return goa.InvalidEnumValueError("state", raw.Type, []any{string(jsonLiveTargetLifecycleTransportKindNone), string(jsonLiveTargetLifecycleTransportKindStarting), string(jsonLiveTargetLifecycleTransportKindRunning), string(jsonLiveTargetLifecycleTransportKindNotConfirmedStopped), string(jsonLiveTargetLifecycleTransportKindEnded), string(jsonLiveTargetLifecycleTransportKindStartFailed)})
 	}
 	return u.Validate()
 }
@@ -102805,10 +103148,11 @@ func EncodeLivePrompt(in *LivePrompt) ([]byte, error) {
 	var body *jsonLivePromptTransport
 	{
 		body = &jsonLivePromptTransport{
+			SentAt:     &in.SentAt,
+			Confirmed:  &in.Confirmed,
 			ServiceKey: in.ServiceKey,
 			PromptID:   &in.PromptID,
 			Version:    &in.Version,
-			AcceptedAt: &in.AcceptedAt,
 		}
 	}
 	if err := validatejsonLivePromptTransport(body); err != nil {
@@ -102839,10 +103183,11 @@ func ValidateLivePromptValue(in *LivePrompt) error {
 	var body *jsonLivePromptTransport
 	{
 		body = &jsonLivePromptTransport{
+			SentAt:     &in.SentAt,
+			Confirmed:  &in.Confirmed,
 			ServiceKey: in.ServiceKey,
 			PromptID:   &in.PromptID,
 			Version:    &in.Version,
-			AcceptedAt: &in.AcceptedAt,
 		}
 	}
 	if err := validatejsonLivePromptTransport(body); err != nil {
@@ -102877,10 +103222,11 @@ func DecodeLivePrompt(data []byte) (out *LivePrompt, err error) {
 	}
 	{
 		out = &LivePrompt{
+			SentAt:     *body.SentAt,
+			Confirmed:  *body.Confirmed,
 			ServiceKey: body.ServiceKey,
 			PromptID:   *body.PromptID,
 			Version:    *body.Version,
-			AcceptedAt: *body.AcceptedAt,
 		}
 	}
 	return out, nil
@@ -103310,6 +103656,98 @@ func DecodeLiveTargetRecord(data []byte) (out *LiveTargetRecord, err error) {
 	return out, nil
 }
 
+// EncodeLiveTargetStartFailure turns a service value into JSON using the field names in the Goa design.
+func EncodeLiveTargetStartFailure(in *LiveTargetStartFailure) ([]byte, error) {
+	if err := checkLiveTargetStartFailureValue(in); err != nil {
+		return nil, fmt.Errorf("encode LiveTargetStartFailure JSON: %w", err)
+	}
+	if err := validateLiveTargetStartFailureOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate LiveTargetStartFailure value: %w", err)
+	}
+	var body *jsonLiveTargetStartFailureTransport
+	{
+		body = &jsonLiveTargetStartFailureTransport{
+			CandidateCommit: &in.CandidateCommit,
+			FailedAt:        &in.FailedAt,
+			FailedStep:      &in.FailedStep,
+			Message:         &in.Message,
+		}
+	}
+	if err := validatejsonLiveTargetStartFailureTransport(body); err != nil {
+		return nil, fmt.Errorf("validate LiveTargetStartFailure JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode LiveTargetStartFailure JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateLiveTargetStartFailureValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateLiveTargetStartFailureValue(in *LiveTargetStartFailure) error {
+	if err := checkLiveTargetStartFailureValue(in); err != nil {
+		return fmt.Errorf("validate LiveTargetStartFailure value: %w", err)
+	}
+	if err := validateLiveTargetStartFailureOriginal(in); err != nil {
+		return fmt.Errorf("validate LiveTargetStartFailure value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "LiveTargetStartFailure")
+	}
+
+	var body *jsonLiveTargetStartFailureTransport
+	{
+		body = &jsonLiveTargetStartFailureTransport{
+			CandidateCommit: &in.CandidateCommit,
+			FailedAt:        &in.FailedAt,
+			FailedStep:      &in.FailedStep,
+			Message:         &in.Message,
+		}
+	}
+	if err := validatejsonLiveTargetStartFailureTransport(body); err != nil {
+		return fmt.Errorf("validate LiveTargetStartFailure value: %w", err)
+	}
+	return nil
+}
+
+// DecodeLiveTargetStartFailure checks JSON field names from the Goa design and returns a service value.
+func DecodeLiveTargetStartFailure(data []byte) (out *LiveTargetStartFailure, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode LiveTargetStartFailure JSON: %w", err)
+	}
+	if err := validateLiveTargetStartFailureJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode LiveTargetStartFailure JSON: %w", err)
+	}
+	var body *jsonLiveTargetStartFailureTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode LiveTargetStartFailure JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode LiveTargetStartFailure JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode LiveTargetStartFailure JSON after first value: %w", err)
+	}
+	if err := validatejsonLiveTargetStartFailureTransport(body); err != nil {
+		return out, fmt.Errorf("validate LiveTargetStartFailure JSON: %w", err)
+	}
+	{
+		out = &LiveTargetStartFailure{
+			CandidateCommit: *body.CandidateCommit,
+			FailedAt:        *body.FailedAt,
+			FailedStep:      *body.FailedStep,
+			Message:         *body.Message,
+		}
+	}
+	return out, nil
+}
+
 // EncodeLiveTargetStarting turns a service value into JSON using the field names in the Goa design.
 func EncodeLiveTargetStarting(in *LiveTargetStarting) ([]byte, error) {
 	if err := checkLiveTargetStartingValue(in); err != nil {
@@ -103454,6 +103892,15 @@ func EncodeLiveTargetStatus(in *LiveTargetStatus) ([]byte, error) {
 			u := liveTargetValue
 			u.SetEnded((*jsonLiveTargetEndedTransport)(obj))
 			liveTargetValue = u
+		case "start_failed":
+			actual, _ := in.LiveTarget.AsStartFailed()
+			var obj *jsonLiveTargetStartFailureTransport
+			if actual != nil {
+				obj = encodeLiveTargetStartFailureToLiveTargetStartFailureTransport(actual)
+			}
+			u := liveTargetValue
+			u.SetStartFailed((*jsonLiveTargetStartFailureTransport)(obj))
+			liveTargetValue = u
 		}
 		body.LiveTarget = &liveTargetValue
 	}
@@ -103531,6 +103978,15 @@ func ValidateLiveTargetStatusValue(in *LiveTargetStatus) error {
 			}
 			u := liveTargetValue
 			u.SetEnded((*jsonLiveTargetEndedTransport)(obj))
+			liveTargetValue = u
+		case "start_failed":
+			actual, _ := in.LiveTarget.AsStartFailed()
+			var obj *jsonLiveTargetStartFailureTransport
+			if actual != nil {
+				obj = encodeLiveTargetStartFailureToLiveTargetStartFailureTransport(actual)
+			}
+			u := liveTargetValue
+			u.SetStartFailed((*jsonLiveTargetStartFailureTransport)(obj))
 			liveTargetValue = u
 		}
 		body.LiveTarget = &liveTargetValue
@@ -103612,6 +104068,15 @@ func DecodeLiveTargetStatus(data []byte) (out *LiveTargetStatus, err error) {
 			}
 			u := out.LiveTarget
 			u.SetEnded((*LiveTargetEnded)(obj))
+			out.LiveTarget = u
+		case "start_failed":
+			actual, _ := body.LiveTarget.AsStartFailed()
+			var obj *LiveTargetStartFailure
+			if actual != nil {
+				obj = decodeLiveTargetStartFailureTransportToLiveTargetStartFailure(actual)
+			}
+			u := out.LiveTarget
+			u.SetStartFailed((*LiveTargetStartFailure)(obj))
 			out.LiveTarget = u
 		}
 	}
@@ -109327,6 +109792,95 @@ func DecodePromotionApproval(data []byte) (out *PromotionApproval, err error) {
 			u := out.TestSource
 			u.SetWrittenTests((*AgentWrittenTests)(obj))
 			out.TestSource = u
+		}
+	}
+	return out, nil
+}
+
+// EncodePromptVersion turns a service value into JSON using the field names in the Goa design.
+func EncodePromptVersion(in *PromptVersion) ([]byte, error) {
+	if err := checkPromptVersionValue(in); err != nil {
+		return nil, fmt.Errorf("encode PromptVersion JSON: %w", err)
+	}
+	if err := validatePromptVersionOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate PromptVersion value: %w", err)
+	}
+	var body *jsonPromptVersionTransport
+	{
+		body = &jsonPromptVersionTransport{
+			ServiceKey: in.ServiceKey,
+			PromptID:   &in.PromptID,
+			Version:    &in.Version,
+		}
+	}
+	if err := validatejsonPromptVersionTransport(body); err != nil {
+		return nil, fmt.Errorf("validate PromptVersion JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode PromptVersion JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidatePromptVersionValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidatePromptVersionValue(in *PromptVersion) error {
+	if err := checkPromptVersionValue(in); err != nil {
+		return fmt.Errorf("validate PromptVersion value: %w", err)
+	}
+	if err := validatePromptVersionOriginal(in); err != nil {
+		return fmt.Errorf("validate PromptVersion value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "PromptVersion")
+	}
+
+	var body *jsonPromptVersionTransport
+	{
+		body = &jsonPromptVersionTransport{
+			ServiceKey: in.ServiceKey,
+			PromptID:   &in.PromptID,
+			Version:    &in.Version,
+		}
+	}
+	if err := validatejsonPromptVersionTransport(body); err != nil {
+		return fmt.Errorf("validate PromptVersion value: %w", err)
+	}
+	return nil
+}
+
+// DecodePromptVersion checks JSON field names from the Goa design and returns a service value.
+func DecodePromptVersion(data []byte) (out *PromptVersion, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode PromptVersion JSON: %w", err)
+	}
+	if err := validatePromptVersionJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode PromptVersion JSON: %w", err)
+	}
+	var body *jsonPromptVersionTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode PromptVersion JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode PromptVersion JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode PromptVersion JSON after first value: %w", err)
+	}
+	if err := validatejsonPromptVersionTransport(body); err != nil {
+		return out, fmt.Errorf("validate PromptVersion JSON: %w", err)
+	}
+	{
+		out = &PromptVersion{
+			ServiceKey: body.ServiceKey,
+			PromptID:   *body.PromptID,
+			Version:    *body.Version,
 		}
 	}
 	return out, nil
@@ -125044,6 +125598,116 @@ func DecodeStartRequest(data []byte) (out *StartRequest, err error) {
 	return out, nil
 }
 
+// EncodeStartResultPayload turns a service value into JSON using the field names in the Goa design.
+func EncodeStartResultPayload(in *StartResultPayload) ([]byte, error) {
+	if err := checkStartResultPayloadValue(in); err != nil {
+		return nil, fmt.Errorf("encode StartResultPayload JSON: %w", err)
+	}
+	if err := validateStartResultPayloadOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate StartResultPayload value: %w", err)
+	}
+	var body *jsonStartResultPayloadTransport
+	{
+		body = &jsonStartResultPayloadTransport{
+			ChangeID:        &in.ChangeID,
+			CandidateCommit: &in.CandidateCommit,
+		}
+		body.DiscardPrompts = make([]*jsonPromptVersionTransport, len(in.DiscardPrompts))
+		for i, val := range in.DiscardPrompts {
+			if val == nil {
+				body.DiscardPrompts[i] = nil
+				continue
+			}
+			body.DiscardPrompts[i] = encodePromptVersionToPromptVersionTransport(val)
+		}
+	}
+	if err := validatejsonStartResultPayloadTransport(body); err != nil {
+		return nil, fmt.Errorf("validate StartResultPayload JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode StartResultPayload JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateStartResultPayloadValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateStartResultPayloadValue(in *StartResultPayload) error {
+	if err := checkStartResultPayloadValue(in); err != nil {
+		return fmt.Errorf("validate StartResultPayload value: %w", err)
+	}
+	if err := validateStartResultPayloadOriginal(in); err != nil {
+		return fmt.Errorf("validate StartResultPayload value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "StartResultPayload")
+	}
+
+	var body *jsonStartResultPayloadTransport
+	{
+		body = &jsonStartResultPayloadTransport{
+			ChangeID:        &in.ChangeID,
+			CandidateCommit: &in.CandidateCommit,
+		}
+		body.DiscardPrompts = make([]*jsonPromptVersionTransport, len(in.DiscardPrompts))
+		for i, val := range in.DiscardPrompts {
+			if val == nil {
+				body.DiscardPrompts[i] = nil
+				continue
+			}
+			body.DiscardPrompts[i] = encodePromptVersionToPromptVersionTransport(val)
+		}
+	}
+	if err := validatejsonStartResultPayloadTransport(body); err != nil {
+		return fmt.Errorf("validate StartResultPayload value: %w", err)
+	}
+	return nil
+}
+
+// DecodeStartResultPayload checks JSON field names from the Goa design and returns a service value.
+func DecodeStartResultPayload(data []byte) (out *StartResultPayload, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode StartResultPayload JSON: %w", err)
+	}
+	if err := validateStartResultPayloadJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode StartResultPayload JSON: %w", err)
+	}
+	var body *jsonStartResultPayloadTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode StartResultPayload JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode StartResultPayload JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode StartResultPayload JSON after first value: %w", err)
+	}
+	if err := validatejsonStartResultPayloadTransport(body); err != nil {
+		return out, fmt.Errorf("validate StartResultPayload JSON: %w", err)
+	}
+	{
+		out = &StartResultPayload{
+			ChangeID:        *body.ChangeID,
+			CandidateCommit: *body.CandidateCommit,
+		}
+		out.DiscardPrompts = make([]*PromptVersion, len(body.DiscardPrompts))
+		for i, val := range body.DiscardPrompts {
+			if val == nil {
+				out.DiscardPrompts[i] = nil
+				continue
+			}
+			out.DiscardPrompts[i] = decodePromptVersionTransportToPromptVersion(val)
+		}
+	}
+	return out, nil
+}
+
 // EncodeStartedBuild turns a service value into JSON using the field names in the Goa design.
 func EncodeStartedBuild(in *StartedBuild) ([]byte, error) {
 	if err := checkStartedBuildValue(in); err != nil {
@@ -126446,6 +127110,113 @@ func DecodeStopLiveTargetResult(data []byte) (out *StopLiveTargetResult, err err
 		out = &StopLiveTargetResult{
 			Stopped: *body.Stopped,
 			Message: *body.Message,
+		}
+	}
+	return out, nil
+}
+
+// EncodeStopResultPayload turns a service value into JSON using the field names in the Goa design.
+func EncodeStopResultPayload(in *StopResultPayload) ([]byte, error) {
+	if err := checkStopResultPayloadValue(in); err != nil {
+		return nil, fmt.Errorf("encode StopResultPayload JSON: %w", err)
+	}
+	if err := validateStopResultPayloadOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate StopResultPayload value: %w", err)
+	}
+	var body *jsonStopResultPayloadTransport
+	{
+		body = &jsonStopResultPayloadTransport{
+			CandidateCommit: &in.CandidateCommit,
+		}
+		body.DiscardPrompts = make([]*jsonPromptVersionTransport, len(in.DiscardPrompts))
+		for i, val := range in.DiscardPrompts {
+			if val == nil {
+				body.DiscardPrompts[i] = nil
+				continue
+			}
+			body.DiscardPrompts[i] = encodePromptVersionToPromptVersionTransport(val)
+		}
+	}
+	if err := validatejsonStopResultPayloadTransport(body); err != nil {
+		return nil, fmt.Errorf("validate StopResultPayload JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode StopResultPayload JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateStopResultPayloadValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateStopResultPayloadValue(in *StopResultPayload) error {
+	if err := checkStopResultPayloadValue(in); err != nil {
+		return fmt.Errorf("validate StopResultPayload value: %w", err)
+	}
+	if err := validateStopResultPayloadOriginal(in); err != nil {
+		return fmt.Errorf("validate StopResultPayload value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "StopResultPayload")
+	}
+
+	var body *jsonStopResultPayloadTransport
+	{
+		body = &jsonStopResultPayloadTransport{
+			CandidateCommit: &in.CandidateCommit,
+		}
+		body.DiscardPrompts = make([]*jsonPromptVersionTransport, len(in.DiscardPrompts))
+		for i, val := range in.DiscardPrompts {
+			if val == nil {
+				body.DiscardPrompts[i] = nil
+				continue
+			}
+			body.DiscardPrompts[i] = encodePromptVersionToPromptVersionTransport(val)
+		}
+	}
+	if err := validatejsonStopResultPayloadTransport(body); err != nil {
+		return fmt.Errorf("validate StopResultPayload value: %w", err)
+	}
+	return nil
+}
+
+// DecodeStopResultPayload checks JSON field names from the Goa design and returns a service value.
+func DecodeStopResultPayload(data []byte) (out *StopResultPayload, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode StopResultPayload JSON: %w", err)
+	}
+	if err := validateStopResultPayloadJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode StopResultPayload JSON: %w", err)
+	}
+	var body *jsonStopResultPayloadTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode StopResultPayload JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode StopResultPayload JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode StopResultPayload JSON after first value: %w", err)
+	}
+	if err := validatejsonStopResultPayloadTransport(body); err != nil {
+		return out, fmt.Errorf("validate StopResultPayload JSON: %w", err)
+	}
+	{
+		out = &StopResultPayload{
+			CandidateCommit: *body.CandidateCommit,
+		}
+		out.DiscardPrompts = make([]*PromptVersion, len(body.DiscardPrompts))
+		for i, val := range body.DiscardPrompts {
+			if val == nil {
+				out.DiscardPrompts[i] = nil
+				continue
+			}
+			out.DiscardPrompts[i] = decodePromptVersionTransportToPromptVersion(val)
 		}
 	}
 	return out, nil
@@ -153910,10 +154681,11 @@ func decodeLegacyCleanupTransportToLegacyCleanup(v *jsonLegacyCleanupTransport) 
 
 func decodeLivePromptTransportToLivePrompt(v *jsonLivePromptTransport) *LivePrompt {
 	res := &LivePrompt{
+		SentAt:     *v.SentAt,
+		Confirmed:  *v.Confirmed,
 		ServiceKey: v.ServiceKey,
 		PromptID:   *v.PromptID,
 		Version:    *v.Version,
-		AcceptedAt: *v.AcceptedAt,
 	}
 
 	return res
@@ -153952,6 +154724,17 @@ func decodeLiveTargetNoneTransportToLiveTargetNone(v *jsonLiveTargetNoneTranspor
 func decodeLiveTargetNotConfirmedStoppedTransportToLiveTargetNotConfirmedStopped(v *jsonLiveTargetNotConfirmedStoppedTransport) *LiveTargetNotConfirmedStopped {
 	res := &LiveTargetNotConfirmedStopped{
 		CandidateCommit: *v.CandidateCommit,
+		Message:         *v.Message,
+	}
+
+	return res
+}
+
+func decodeLiveTargetStartFailureTransportToLiveTargetStartFailure(v *jsonLiveTargetStartFailureTransport) *LiveTargetStartFailure {
+	res := &LiveTargetStartFailure{
+		CandidateCommit: *v.CandidateCommit,
+		FailedAt:        *v.FailedAt,
+		FailedStep:      *v.FailedStep,
 		Message:         *v.Message,
 	}
 
@@ -154531,6 +155314,16 @@ func decodePromotionApprovalTransportToPromotionApproval(v *jsonPromotionApprova
 		u := res.TestSource
 		u.SetWrittenTests((*AgentWrittenTests)(obj))
 		res.TestSource = u
+	}
+
+	return res
+}
+
+func decodePromptVersionTransportToPromptVersion(v *jsonPromptVersionTransport) *PromptVersion {
+	res := &PromptVersion{
+		ServiceKey: v.ServiceKey,
+		PromptID:   *v.PromptID,
+		Version:    *v.Version,
 	}
 
 	return res
@@ -164955,10 +165748,11 @@ func encodeLegacyCleanupToLegacyCleanupTransport(v *LegacyCleanup) *jsonLegacyCl
 
 func encodeLivePromptToLivePromptTransport(v *LivePrompt) *jsonLivePromptTransport {
 	res := &jsonLivePromptTransport{
+		SentAt:     &v.SentAt,
+		Confirmed:  &v.Confirmed,
 		ServiceKey: v.ServiceKey,
 		PromptID:   &v.PromptID,
 		Version:    &v.Version,
-		AcceptedAt: &v.AcceptedAt,
 	}
 
 	return res
@@ -164997,6 +165791,17 @@ func encodeLiveTargetNoneToLiveTargetNoneTransport(v *LiveTargetNone) *jsonLiveT
 func encodeLiveTargetNotConfirmedStoppedToLiveTargetNotConfirmedStoppedTransport(v *LiveTargetNotConfirmedStopped) *jsonLiveTargetNotConfirmedStoppedTransport {
 	res := &jsonLiveTargetNotConfirmedStoppedTransport{
 		CandidateCommit: &v.CandidateCommit,
+		Message:         &v.Message,
+	}
+
+	return res
+}
+
+func encodeLiveTargetStartFailureToLiveTargetStartFailureTransport(v *LiveTargetStartFailure) *jsonLiveTargetStartFailureTransport {
+	res := &jsonLiveTargetStartFailureTransport{
+		CandidateCommit: &v.CandidateCommit,
+		FailedAt:        &v.FailedAt,
+		FailedStep:      &v.FailedStep,
 		Message:         &v.Message,
 	}
 
@@ -165845,6 +166650,16 @@ func encodePromotionApprovalToPromotionApprovalTransport4(v *PromotionApproval) 
 		testSourceValue = u
 	}
 	res.TestSource = &testSourceValue
+
+	return res
+}
+
+func encodePromptVersionToPromptVersionTransport(v *PromptVersion) *jsonPromptVersionTransport {
+	res := &jsonPromptVersionTransport{
+		ServiceKey: v.ServiceKey,
+		PromptID:   &v.PromptID,
+		Version:    &v.Version,
+	}
 
 	return res
 }
@@ -201139,10 +201954,10 @@ func validateLivePromptJSONValue(path string, value any, description string) err
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "accepted_at":
-			if err := validateAcceptanceExampleJSONValue2(
+		case "confirmed":
+			if err := validateAgentPolicyJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "When the live target first accepted the version in force. A later draft that the target answers with the same version, such as the same text sent again, keeps this time.",
+				typed[key], "Whether the live target accepted this version. It is false while the update is under way and after its answer was lost: the target may use this version, or still the wording before it.",
 			); err != nil {
 				return err
 			}
@@ -201150,6 +201965,13 @@ func validateLivePromptJSONValue(path string, value any, description string) err
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Registered prompt identifier.",
+			); err != nil {
+				return err
+			}
+		case "sent_at":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When this version was sent. Sending the same text again keeps this time.",
 			); err != nil {
 				return err
 			}
@@ -201163,14 +201985,15 @@ func validateLivePromptJSONValue(path string, value any, description string) err
 		case "version":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Version of the text in force, as the live target returned it.",
+				typed[key], "Version of the wording, as get_live_target reports it.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
-				"accepted_at",
+				"confirmed",
 				"prompt_id",
+				"sent_at",
 				"service_key",
 				"version",
 			})
@@ -201438,6 +202261,66 @@ func validateLiveTargetRecordJSONValue(path string, value any, description strin
 	return nil
 }
 
+// validateLiveTargetStartFailureJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateLiveTargetStartFailureJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "candidate_commit":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The commit that did not start.",
+			); err != nil {
+				return err
+			}
+		case "failed_at":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When the server observed the failure.",
+			); err != nil {
+				return err
+			}
+		case "failed_step":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Which step failed: prepare obtains the candidate, the accepted tests and their dependencies; build compiles them; start covers launching the program and waiting until it is ready.",
+			); err != nil {
+				return err
+			}
+		case "message":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What failed and what to do next. After a failed prepare or build it names the builder's own tool, so a page words those two steps itself.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"candidate_commit",
+				"failed_at",
+				"failed_step",
+				"message",
+			})
+		}
+	}
+	return nil
+}
+
 // validateLiveTargetStartingJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateLiveTargetStartingJSONValue(path string, value any, description string) error {
 	field := path
@@ -201505,7 +202388,7 @@ func validateLiveTargetStatusJSONValue(path string, value any, description strin
 		case "live_target":
 			if err := validateLiveTargetStatusJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "none when no live target runs; starting while one is built and started; running with its commit, address, start time and the prompts whose drafts are in force; not_confirmed_stopped when its processes could not be confirmed stopped; ended when a ready target ended unexpectedly and cleanup is confirmed.",
+				typed[key], "none when no live target runs; starting while one is built and started; running with its commit, address, start time and the prompts whose drafts are in force; not_confirmed_stopped when its processes could not be confirmed stopped; ended when a ready target ended unexpectedly and cleanup is confirmed; start_failed when the last accepted start did not produce a running target and cleanup is confirmed.",
 			); err != nil {
 				return err
 			}
@@ -201552,6 +202435,8 @@ func validateLiveTargetStatusJSONValue2(path string, value any, description stri
 		return validateLiveTargetNotConfirmedStoppedJSONValue(path, branch, "")
 	case "ended":
 		return validateLiveTargetEndedJSONValue(path, branch, "")
+	case "start_failed":
+		return validateLiveTargetStartFailureJSONValue(path, branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
@@ -201601,7 +202486,7 @@ func validateLiveTargetStatusJSONValue3(path string, value any, description stri
 		case "prompts":
 			if err := validateLiveTargetStatusJSONValue9(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "One entry per prompt whose draft it accepted, sorted by service_key and prompt_id; empty when none.",
+				typed[key], "One entry per prompt with a draft, sorted by service_key and prompt_id; empty when none.",
 			); err != nil {
 				return err
 			}
@@ -203412,6 +204297,58 @@ func validateProjectTeamJSONValue3(path string, value any, description string) e
 				"role",
 				"running",
 				"service_key",
+			})
+		}
+	}
+	return nil
+}
+
+// validatePromptVersionJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validatePromptVersionJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "prompt_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Registered prompt identifier.",
+			); err != nil {
+				return err
+			}
+		case "service_key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Service key owning this prompt in a multi-service live target.",
+			); err != nil {
+				return err
+			}
+		case "version":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Version of the wording, as get_live_target reports it.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"prompt_id",
+				"service_key",
+				"version",
 			})
 		}
 	}
@@ -208664,6 +209601,85 @@ func validateStartLiveTargetPayloadJSONValue(path string, value any, description
 	return nil
 }
 
+// validateStartResultPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStartResultPayloadJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "candidate_commit":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Full candidate commit of the result, in the candidate repository's object format.",
+			); err != nil {
+				return err
+			}
+		case "change_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Owned, confirmed change of the open build, from the workspace overview.",
+			); err != nil {
+				return err
+			}
+		case "discard_prompts":
+			if err := validateStartResultPayloadJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Every changed prompt the user saw in the running app and agreed to lose, at the version shown; empty when none was shown.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"candidate_commit",
+				"change_id",
+				"discard_prompts",
+			})
+		}
+	}
+	return nil
+}
+
+// validateStartResultPayloadJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStartResultPayloadJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validatePromptVersionJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // validateStopLiveTargetResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateStopLiveTargetResultJSONValue(path string, value any, description string) error {
 	field := path
@@ -208703,6 +209719,77 @@ func validateStopLiveTargetResultJSONValue(path string, value any, description s
 				"message",
 				"stopped",
 			})
+		}
+	}
+	return nil
+}
+
+// validateStopResultPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStopResultPayloadJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "candidate_commit":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Full candidate commit of the running result, from get_live_target.",
+			); err != nil {
+				return err
+			}
+		case "discard_prompts":
+			if err := validateStopResultPayloadJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Every changed prompt the user saw in the running app and agreed to lose, at the version shown; empty when none was shown.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"candidate_commit",
+				"discard_prompts",
+			})
+		}
+	}
+	return nil
+}
+
+// validateStopResultPayloadJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStopResultPayloadJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validatePromptVersionJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -236704,6 +237791,9 @@ func checkLivePromptLivePromptValue(in *LivePrompt, active map[any]bool) (string
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
+		if !utf8.ValidString(string(in.SentAt)) {
+			return generatedJSONChildPath("", "sent_at", false), fmt.Errorf("invalid UTF-8")
+		}
 		if in.ServiceKey != nil {
 			if !utf8.ValidString(string(*in.ServiceKey)) {
 				return generatedJSONChildPath("", "service_key", false), fmt.Errorf("invalid UTF-8")
@@ -236714,9 +237804,6 @@ func checkLivePromptLivePromptValue(in *LivePrompt, active map[any]bool) (string
 		}
 		if !utf8.ValidString(string(in.Version)) {
 			return generatedJSONChildPath("", "version", false), fmt.Errorf("invalid UTF-8")
-		}
-		if !utf8.ValidString(string(in.AcceptedAt)) {
-			return generatedJSONChildPath("", "accepted_at", false), fmt.Errorf("invalid UTF-8")
 		}
 	}
 	return "", nil
@@ -236897,6 +237984,45 @@ func checkLiveTargetRecordLiveTargetRecordValue(in *LiveTargetRecord, active map
 	return "", nil
 }
 
+// checkLiveTargetStartFailureValue checks text and cycles before conversion.
+func checkLiveTargetStartFailureValue(in *LiveTargetStartFailure) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkLiveTargetStartFailureLiveTargetStartFailureValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkLiveTargetStartFailureLiveTargetStartFailureValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkLiveTargetStartFailureLiveTargetStartFailureValue(in *LiveTargetStartFailure, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.CandidateCommit)) {
+			return generatedJSONChildPath("", "candidate_commit", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.FailedAt)) {
+			return generatedJSONChildPath("", "failed_at", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.FailedStep)) {
+			return generatedJSONChildPath("", "failed_step", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Message)) {
+			return generatedJSONChildPath("", "message", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
 // checkLiveTargetStartingValue checks text and cycles before conversion.
 func checkLiveTargetStartingValue(in *LiveTargetStarting) error {
 	if in == nil {
@@ -236990,6 +238116,14 @@ func checkLiveTargetStatusLiveTargetStatusValue(in *LiveTargetStatus, active map
 			if branch1 != nil {
 			}
 			if suffix, err := checkLiveTargetEndedLiveTargetEndedValue(branch1, active); err != nil {
+				return generatedJSONChildPath("", "live_target", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.LiveTarget.AsStartFailed(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if suffix, err := checkLiveTargetStartFailureLiveTargetStartFailureValue(branch1, active); err != nil {
 				return generatedJSONChildPath("", "live_target", false) + suffix, err
 			}
 		}
@@ -238589,6 +239723,44 @@ func checkPromotionApprovalValue(in *PromotionApproval) error {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
+}
+
+// checkPromptVersionValue checks text and cycles before conversion.
+func checkPromptVersionValue(in *PromptVersion) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkPromptVersionPromptVersionValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkPromptVersionPromptVersionValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkPromptVersionPromptVersionValue(in *PromptVersion, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if in.ServiceKey != nil {
+			if !utf8.ValidString(string(*in.ServiceKey)) {
+				return generatedJSONChildPath("", "service_key", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+		if !utf8.ValidString(string(in.PromptID)) {
+			return generatedJSONChildPath("", "prompt_id", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Version)) {
+			return generatedJSONChildPath("", "version", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
 }
 
 // checkProposalArchitectureValue checks text and cycles before conversion.
@@ -242496,6 +243668,46 @@ func checkStartRequestValue(in *StartRequest) error {
 	return nil
 }
 
+// checkStartResultPayloadValue checks text and cycles before conversion.
+func checkStartResultPayloadValue(in *StartResultPayload) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkStartResultPayloadStartResultPayloadValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkStartResultPayloadStartResultPayloadValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkStartResultPayloadStartResultPayloadValue(in *StartResultPayload, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.ChangeID)) {
+			return generatedJSONChildPath("", "change_id", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.CandidateCommit)) {
+			return generatedJSONChildPath("", "candidate_commit", false), fmt.Errorf("invalid UTF-8")
+		}
+		for index1, item1 := range in.DiscardPrompts {
+			_ = index1
+			_ = item1
+			if suffix, err := checkPromptVersionPromptVersionValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "discard_prompts", false), strconv.Itoa(index1), true) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
 // checkStartedBuildValue checks text and cycles before conversion.
 func checkStartedBuildValue(in *StartedBuild) error {
 	if in == nil {
@@ -242635,6 +243847,43 @@ func checkStopLiveTargetResultStopLiveTargetResultValue(in *StopLiveTargetResult
 	if in != nil {
 		if !utf8.ValidString(string(in.Message)) {
 			return generatedJSONChildPath("", "message", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkStopResultPayloadValue checks text and cycles before conversion.
+func checkStopResultPayloadValue(in *StopResultPayload) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkStopResultPayloadStopResultPayloadValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkStopResultPayloadStopResultPayloadValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkStopResultPayloadStopResultPayloadValue(in *StopResultPayload, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.CandidateCommit)) {
+			return generatedJSONChildPath("", "candidate_commit", false), fmt.Errorf("invalid UTF-8")
+		}
+		for index1, item1 := range in.DiscardPrompts {
+			_ = index1
+			_ = item1
+			if suffix, err := checkPromptVersionPromptVersionValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "discard_prompts", false), strconv.Itoa(index1), true) + suffix, err
+			}
 		}
 	}
 	return "", nil

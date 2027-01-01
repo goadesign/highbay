@@ -127,10 +127,10 @@ func TestWrittenLiveStartNeedsAModelBeforeLaunching(t *testing.T) {
 	_, err = cp.StartLiveTarget(asCaller("alice@example.com", CallerBuilder), &genhighbay.StartLiveTargetPayload{
 		ChangeID: "chg", CandidateCommit: repo.candidate,
 	})
-	assert.Equal(t, "live_target_unavailable", goaErrorName(err))
-	assert.ErrorContains(t, err, "model")
-	assert.ErrorContains(t, err, "run Highbay from a shell with")
-	assert.ErrorContains(t, err, "POST /cp1/model (configure_model)")
+	assert.Equal(t, "live_model_required", goaErrorName(err))
+	assert.EqualError(t, err, msgLiveModelRequired)
+	assert.Equal(t, genhighbay.LiveTargetLifecycleKindNone, cp.liveTargetState().Kind(),
+		"a start refused before it was accepted is not shown as a failed start")
 	dirs, err := verifyrun.LeftoverLiveDirs(cp.liveRoot)
 	require.NoError(t, err)
 	assert.Empty(t, dirs)
@@ -353,7 +353,7 @@ func checkQueuedLiveStart(t *testing.T, requirement designeval.SuiteModelGateway
 				ChangeID: "chg", CandidateCommit: repo.candidate,
 			})
 			assert.Equal(t, "tests_not_accepted", goaErrorName(err))
-			assert.ErrorContains(t, err, "their state is "+transition.state)
+			assert.ErrorContains(t, err, "The tests of this build are not accepted ("+transition.state+").")
 			assert.Same(t, owned, boundTargetForTest(cp), "leaving Accepted does not stop an existing target")
 			assert.Equal(t, running, readRunning(t, cp))
 		})
@@ -555,7 +555,8 @@ func TestEndedPublicationNeverLooksLikeNoTarget(t *testing.T) {
 }
 
 // TestAcceptedReplacementDoesNotReviveTheOlderEnd verifies an accepted new
-// attempt owns its failure, even when the executor cannot be launched.
+// attempt owns its failure, even when the executor cannot be launched, and that
+// the failure is gone once a later start is accepted.
 func TestAcceptedReplacementDoesNotReviveTheOlderEnd(t *testing.T) {
 	t.Parallel()
 	cp, _ := newLiveControlPlane(t, "serve")
@@ -570,15 +571,31 @@ func TestAcceptedReplacementDoesNotReviveTheOlderEnd(t *testing.T) {
 	require.Eventually(t, func() bool { return cp.liveTargetState().Kind() == genhighbay.LiveTargetLifecycleKindEnded },
 		30*time.Second, 20*time.Millisecond)
 	cp.liveMu.Lock()
+	working := cp.liveCommand
 	cp.liveCommand = []string{filepath.Join(t.TempDir(), "missing-executor")}
 	cp.liveMu.Unlock()
 	_, err = cp.StartLiveTarget(builder, &genhighbay.StartLiveTargetPayload{
 		ChangeID: liveTestChangeID, CandidateCommit: strings.Repeat("b", 40),
 	})
 	assert.Equal(t, "live_target_failed", goaErrorName(err))
-	assert.Equal(t, genhighbay.LiveTargetLifecycleKindNone, cp.liveTargetState().Kind(), "an older end cannot describe the new failed launch")
+	failed, ok := cp.liveTargetState().AsStartFailed()
+	require.True(t, ok, "an older end cannot describe the new failed launch")
+	assert.Equal(t, strings.Repeat("b", 40), failed.CandidateCommit)
+	assert.Equal(t, err.Error(), failed.Message)
 	_, err = draft(builder, cp, fakePromptID, "After a refused launch.")
 	assert.Equal(t, "no_live_target", goaErrorName(err))
+
+	cp.liveMu.Lock()
+	cp.liveCommand = working
+	cp.liveMu.Unlock()
+	_, err = cp.StartLiveTarget(builder, &genhighbay.StartLiveTargetPayload{
+		ChangeID: liveTestChangeID, CandidateCommit: strings.Repeat("b", 40),
+	})
+	require.NoError(t, err)
+	_, err = cp.StopLiveTarget(builder, &genhighbay.StopLiveTargetPayload{CandidateCommit: strings.Repeat("b", 40)})
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.LiveTargetLifecycleKindNone, cp.liveTargetState().Kind(),
+		"a failed start that a later start replaced never returns")
 }
 
 // TestLiveWithoutVerificationKeepsItsUnavailableRefusal covers an embedding

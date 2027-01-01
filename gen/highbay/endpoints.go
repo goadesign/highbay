@@ -25,7 +25,9 @@ type Endpoints struct {
 	PreviewArchitecture             goa.Endpoint
 	DraftOverride                   goa.Endpoint
 	StartLiveTarget                 goa.Endpoint
+	StartResult                     goa.Endpoint
 	StopLiveTarget                  goa.Endpoint
+	StopResult                      goa.Endpoint
 	GetLiveTarget                   goa.Endpoint
 	VerifyChange                    goa.Endpoint
 	GetVerification                 goa.Endpoint
@@ -215,7 +217,9 @@ func NewEndpoints(s Service) *Endpoints {
 		PreviewArchitecture:             NewPreviewArchitectureEndpoint(s),
 		DraftOverride:                   NewDraftOverrideEndpoint(s),
 		StartLiveTarget:                 NewStartLiveTargetEndpoint(s),
+		StartResult:                     NewStartResultEndpoint(s),
 		StopLiveTarget:                  NewStopLiveTargetEndpoint(s),
+		StopResult:                      NewStopResultEndpoint(s),
 		GetLiveTarget:                   NewGetLiveTargetEndpoint(s),
 		VerifyChange:                    NewVerifyChangeEndpoint(s),
 		GetVerification:                 NewGetVerificationEndpoint(s),
@@ -395,7 +399,9 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.PreviewArchitecture = m(e.PreviewArchitecture)
 	e.DraftOverride = m(e.DraftOverride)
 	e.StartLiveTarget = m(e.StartLiveTarget)
+	e.StartResult = m(e.StartResult)
 	e.StopLiveTarget = m(e.StopLiveTarget)
+	e.StopResult = m(e.StopResult)
 	e.GetLiveTarget = m(e.GetLiveTarget)
 	e.VerifyChange = m(e.VerifyChange)
 	e.GetVerification = m(e.GetVerification)
@@ -650,12 +656,30 @@ func NewStartLiveTargetEndpoint(s Service) goa.Endpoint {
 	}
 }
 
+// NewStartResultEndpoint returns an endpoint function that calls the method
+// "start_result" of service "highbay".
+func NewStartResultEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*StartResultPayload)
+		return s.StartResult(ctx, p)
+	}
+}
+
 // NewStopLiveTargetEndpoint returns an endpoint function that calls the method
 // "stop_live_target" of service "highbay".
 func NewStopLiveTargetEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*StopLiveTargetPayload)
 		return s.StopLiveTarget(ctx, p)
+	}
+}
+
+// NewStopResultEndpoint returns an endpoint function that calls the method
+// "stop_result" of service "highbay".
+func NewStopResultEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*StopResultPayload)
+		return s.StopResult(ctx, p)
 	}
 }
 

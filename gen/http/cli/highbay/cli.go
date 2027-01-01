@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|replace-build|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|refresh-drawing-review|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|prepare-merge-review|list-merge-review-files|get-merge-review-file|run-baseline-check|rerun-baseline-check|retry-check-cleanup|confirm-check-stopped|stop-repository-check|retry-repository-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|reopen-discarded-repair|preview-discarded-repair-deletion|delete-discarded-repair|get-workspace|get-working-copy-update|get-working-copy-update-file|restore-missing-working-copy|resolve-working-copy-update|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|continue-repository-design|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|start-repository-migration|stop-repository-migration|resume-repository-migration|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|recover-repository-diff|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-ignored-collision-paths|list-build-working-copy-files|get-build-working-copy-file|list-service-commit-files|get-service-commit-file|set-aside-change|restore-set-aside-change|verify-build-target|list-target-verifications|run-checks-again|prepare-tests-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|list-proposal-command-files|get-proposal-command-file|get-proposal-dependency-file|start-architecture-repair|abandon-architecture-repair|continue-after-architecture-repair|list-proposal-import-files|get-proposal-import-file|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|retry-design-review|submit-design-review|record-dissent-response|save-diagram-layout|save-current-design-layout|get-design-update-conflict-file|get-design-update-conflict-text|submit-design-change-request|request-proposal-refresh|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|start-result|stop-live-target|stop-result|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|refresh-drawing-review|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|prepare-merge-review|list-merge-review-files|get-merge-review-file|run-baseline-check|rerun-baseline-check|retry-check-cleanup|confirm-check-stopped|stop-repository-check|retry-repository-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|reopen-discarded-repair|preview-discarded-repair-deletion|delete-discarded-repair|get-workspace|get-working-copy-update|get-working-copy-update-file|restore-missing-working-copy|resolve-working-copy-update|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|continue-repository-design|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|start-repository-migration|stop-repository-migration|resume-repository-migration|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|recover-repository-diff|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-ignored-collision-paths|list-build-working-copy-files|get-build-working-copy-file|list-service-commit-files|get-service-commit-file|set-aside-change|restore-set-aside-change|verify-build-target|list-target-verifications|run-checks-again|prepare-tests-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|list-proposal-command-files|get-proposal-command-file|get-proposal-dependency-file|start-architecture-repair|abandon-architecture-repair|continue-after-architecture-repair|list-proposal-import-files|get-proposal-import-file|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|retry-design-review|submit-design-review|record-dissent-response|save-diagram-layout|save-current-design-layout|get-design-update-conflict-file|get-design-update-conflict-text|submit-design-change-request|request-proposal-refresh|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -125,8 +125,14 @@ func ParseEndpoint(
 		highbayStartLiveTargetFlags    = flag.NewFlagSet("start-live-target", flag.ExitOnError)
 		highbayStartLiveTargetBodyFlag = new(cliStringFlag)
 
+		highbayStartResultFlags    = flag.NewFlagSet("start-result", flag.ExitOnError)
+		highbayStartResultBodyFlag = new(cliStringFlag)
+
 		highbayStopLiveTargetFlags               = flag.NewFlagSet("stop-live-target", flag.ExitOnError)
 		highbayStopLiveTargetCandidateCommitFlag = new(cliStringFlag)
+
+		highbayStopResultFlags    = flag.NewFlagSet("stop-result", flag.ExitOnError)
+		highbayStopResultBodyFlag = new(cliStringFlag)
 
 		highbayGetLiveTargetFlags = flag.NewFlagSet("get-live-target", flag.ExitOnError)
 
@@ -737,7 +743,9 @@ func ParseEndpoint(
 	highbayPreviewArchitectureFlags.Var(highbayPreviewArchitectureBodyFlag, "body", "")
 	highbayDraftOverrideFlags.Var(highbayDraftOverrideBodyFlag, "body", "")
 	highbayStartLiveTargetFlags.Var(highbayStartLiveTargetBodyFlag, "body", "")
+	highbayStartResultFlags.Var(highbayStartResultBodyFlag, "body", "")
 	highbayStopLiveTargetFlags.Var(highbayStopLiveTargetCandidateCommitFlag, "candidate-commit", "")
+	highbayStopResultFlags.Var(highbayStopResultBodyFlag, "body", "")
 	highbayVerifyChangeFlags.Var(highbayVerifyChangeBodyFlag, "body", "")
 	highbayVerifyChangeFlags.Var(highbayVerifyChangeChangeIDFlag, "change-id", "Confirmed Change Card identifier.")
 	highbayGetVerificationFlags.Var(highbayGetVerificationRunIDFlag, "run-id", "Verification run identifier returned by verify_change.")
@@ -1034,7 +1042,9 @@ func ParseEndpoint(
 	highbayPreviewArchitectureFlags.Usage = highbayPreviewArchitectureUsage
 	highbayDraftOverrideFlags.Usage = highbayDraftOverrideUsage
 	highbayStartLiveTargetFlags.Usage = highbayStartLiveTargetUsage
+	highbayStartResultFlags.Usage = highbayStartResultUsage
 	highbayStopLiveTargetFlags.Usage = highbayStopLiveTargetUsage
+	highbayStopResultFlags.Usage = highbayStopResultUsage
 	highbayGetLiveTargetFlags.Usage = highbayGetLiveTargetUsage
 	highbayVerifyChangeFlags.Usage = highbayVerifyChangeUsage
 	highbayGetVerificationFlags.Usage = highbayGetVerificationUsage
@@ -1299,8 +1309,14 @@ func ParseEndpoint(
 			case "start-live-target":
 				epf = highbayStartLiveTargetFlags
 
+			case "start-result":
+				epf = highbayStartResultFlags
+
 			case "stop-live-target":
 				epf = highbayStopLiveTargetFlags
+
+			case "stop-result":
+				epf = highbayStopResultFlags
 
 			case "get-live-target":
 				epf = highbayGetLiveTargetFlags
@@ -1865,9 +1881,15 @@ func ParseEndpoint(
 			case "start-live-target":
 				endpoint = c.StartLiveTarget()
 				data, err = highbayc.BuildStartLiveTargetPayload(highbayStartLiveTargetBodyFlag.value)
+			case "start-result":
+				endpoint = c.StartResult()
+				data, err = highbayc.BuildStartResultPayload(highbayStartResultBodyFlag.value)
 			case "stop-live-target":
 				endpoint = c.StopLiveTarget()
 				data, err = highbayc.BuildStopLiveTargetPayload(highbayStopLiveTargetCandidateCommitFlag.value)
+			case "stop-result":
+				endpoint = c.StopResult()
+				data, err = highbayc.BuildStopResultPayload(highbayStopResultBodyFlag.value)
 			case "get-live-target":
 				endpoint = c.GetLiveTarget()
 			case "verify-change":
@@ -2555,9 +2577,11 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    decline-revision: Decline the revision the guide proposed beside a confirmed Checkpoint 1 Change Card. The proposal is removed and the confirmed revision in force stays exactly as it was, with its answers, confirmation, approval, Stories and design source. Unfinished Design updates based on proposals newer than the confirmed revision end; change requests and updates based on the confirmed revision stay open. Only the user may decline; the guide replaces a proposal by revising again. The result is the change as get_change returns it.`)
 	fmt.Fprintln(os.Stderr, `    preview-architecture: Return the Checkpoint 2 C4 container topology, tool contracts, and Goa-AI guardrails of one saved Change Card revision, from the architecture its refresh evaluated and the revision saved; it reads and evaluates no file. The revision is the one in force, confirmed or awaiting confirmation, or the one proposed beside a confirmed card, so the user reviews the architecture before confirming: confirming queues the change to build. It refuses a design with no Goa API or Service container and an agent without positive TimeBudget and DefaultCaps(MaxToolCalls). The result reports what the design declares; it does not compare the design with the Change Card's requirements. The guide sees the architecture of an unsaved draft with highbay preview -dir <draft_folder>.`)
 	fmt.Fprintln(os.Stderr, `    draft-override: Replace a prompt template on the live target started by start_live_target and return the version that target accepted. A rejected update leaves the target's text unchanged. An update_not_confirmed error means the target may or may not have applied the draft.`)
-	fmt.Fprintln(os.Stderr, `    start-live-target: Build the candidate commit for the owner's confirmed change and bind draft_override to this server's one live target. Stored verification settings use the operator's evaluator and need no build. Otherwise the change's current revision must have a build with accepted tests. The candidate programs come from candidate_commit and the test program from the accepted tests commit. When the generated test program declares no model gateway, the target starts without a model connection. Other written test programs require a chosen model. With a direct provider the executor serves the model through a loopback gateway and passes no provider settings to the program. Any local process can use that gateway while the target runs without receiving the provider key. Card, tests, model and plan refusals preserve the running target. After those checks a replacement stops the old target and discards its drafts, even if the new startup fails. An unexpected exit is reported after confirmed cleanup. A server restart leaves no live target.`)
+	fmt.Fprintln(os.Stderr, `    start-live-target: Build the candidate commit for the owner's confirmed change and bind draft_override to this server's one live target. The Builder starts it with its tool, and the user starts a result with start_result. Stored verification settings use the operator's evaluator and need no build. Otherwise the change's current revision must have a build with accepted tests. The candidate programs come from candidate_commit and the test program from the accepted tests commit. When the generated test program declares no model gateway, the target starts without a model connection. Other written test programs require a chosen model. With a direct provider the executor serves the model through a loopback gateway and passes no provider settings to the program. Any local process can use that gateway while the target runs without receiving the provider key. Card, tests, model and plan refusals preserve the running target. After those checks a replacement stops the old target and discards its drafts, even if the new startup fails. An unexpected exit, and an accepted start that fails, are reported by get_live_target after confirmed cleanup. A server restart leaves no live target.`)
+	fmt.Fprintln(os.Stderr, `    start-result: Run the open build's current result on the user's computer from Try it live on the views page. It starts the same one live target as start_live_target, from the same accepted tests and model. Starting it stops the app that runs now and discards that app's changed prompt wording. A candidate_commit that is not the assembled commit of the open build is refused as a conflict. When the running app has wording that discard_prompts does not list at its newest version, such as a draft a Builder sent since the page read it, the start is refused too. Every refusal leaves the app and all its wording in place.`)
 	fmt.Fprintln(os.Stderr, `    stop-live-target: Stop the running candidate named in the request and unbind its prompt drafts. Refuse if the running candidate has changed. If none runs, report that and clear an ended notice for this commit.`)
-	fmt.Fprintln(os.Stderr, `    get-live-target: Report this server's live target: none; starting, with the commit being built; running, with its commit, its address, when it became ready and, for each prompt whose draft it accepted, the prompt identifier, the version in force and when it was accepted; ended after an unexpected ending with confirmed cleanup, or not confirmed stopped, with what to do next. Prompt text is never returned. It changes nothing and saves nothing: an ended observation lasts until explicit stop, an accepted replacement, or server restart.`)
+	fmt.Fprintln(os.Stderr, `    stop-result: Stop the running result from Try it live on the views page and discard its changed prompt wording. When the app has wording that discard_prompts does not list at its newest version, the stop is refused, and the app and all its wording stay. If nothing runs, report that and clear an ended notice for this commit.`)
+	fmt.Fprintln(os.Stderr, `    get-live-target: Report this server's live target: none; starting, with the commit being built; running, with its commit, its address, when it became ready and, for each prompt with a draft, the prompt identifier, the newest version sent, when it was sent and whether the target confirmed it; ended after an unexpected ending with confirmed cleanup; start_failed after an accepted start that did not produce a running target, with what failed; or not confirmed stopped, with what to do next. Prompt text is never returned. It changes nothing and saves nothing: an ended observation lasts until explicit stop, an accepted replacement, or server restart, and a failed start until the next accepted start or server restart.`)
 	fmt.Fprintln(os.Stderr, `    verify-change: Start Checkpoint 4 verification of a candidate commit for the owner's confirmed Change Card revision and return its run_id at once. The change's build must be the project's open build, not dropped, and the builder's working copy must have joined it. Every service slice must be checked at the current base_generation and candidate_commit must equal assembled_commit on highbay/build-<n>. Before any run Highbay checks, with git in the project's repository: the candidate is on highbay/build-<n>, descends from the build's base and is not that base (except Tester-only Flow/Example builds), and holds no commit of another build's branch that the base lacks; its authored design files across design/, services/*/design/, diagram/, and docs/design/ match the build's agreed design source version for version; and every design version at its merge base with the project's commit is one the revision was made from. With verification settings stored with highbay verification set, the run uses the operator's evaluator. Otherwise Highbay must have accepted the build's tests: the run builds the candidate's service binaries from the candidate commit and runs the generated entry point of the tests at the accepted commit. The server builds the commit and runs the tests in a separate process that keeps running when the caller disconnects or the server restarts; the builds, the tests and the programs they start run as ordinary processes with the user's file and network access. get_verification reads its state. Only the builder view of the report is ever returned, with where its tests came from. A candidate the user already merged still verifies.`)
 	fmt.Fprintln(os.Stderr, `    get-verification: Return the current state of a verification run to the owner who started it: running, completed with the builder view of its report, or not completed with where it stopped, and where its tests came from. A run keeps the Change Card revision it was started for. The test writer reads only the runs of a change it has an assignment for.`)
 	fmt.Fprintln(os.Stderr, `    list-verifications: Return all Checkpoint 4 verification runs started by the owner for a Change Card, ordered newest first by accepted_at (tie-broken by run_id), with each run's current state, the Change Card revision it was started for and where its tests came from. Works whether the Change Card is currently confirmed or in needs_confirmation after a later revision. The test writer lists only the runs of a change it has an assignment for.`)
@@ -2887,7 +2911,7 @@ func highbayStartLiveTargetUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Build the candidate commit for the owner's confirmed change and bind draft_override to this server's one live target. Stored verification settings use the operator's evaluator and need no build. Otherwise the change's current revision must have a build with accepted tests. The candidate programs come from candidate_commit and the test program from the accepted tests commit. When the generated test program declares no model gateway, the target starts without a model connection. Other written test programs require a chosen model. With a direct provider the executor serves the model through a loopback gateway and passes no provider settings to the program. Any local process can use that gateway while the target runs without receiving the provider key. Card, tests, model and plan refusals preserve the running target. After those checks a replacement stops the old target and discards its drafts, even if the new startup fails. An unexpected exit is reported after confirmed cleanup. A server restart leaves no live target.`)
+	fmt.Fprintln(os.Stderr, `Build the candidate commit for the owner's confirmed change and bind draft_override to this server's one live target. The Builder starts it with its tool, and the user starts a result with start_result. Stored verification settings use the operator's evaluator and need no build. Otherwise the change's current revision must have a build with accepted tests. The candidate programs come from candidate_commit and the test program from the accepted tests commit. When the generated test program declares no model gateway, the target starts without a model connection. Other written test programs require a chosen model. With a direct provider the executor serves the model through a loopback gateway and passes no provider settings to the program. Any local process can use that gateway while the target runs without receiving the provider key. Card, tests, model and plan refusals preserve the running target. After those checks a replacement stops the old target and discards its drafts, even if the new startup fails. An unexpected exit, and an accepted start that fails, are reported by get_live_target after confirmed cleanup. A server restart leaves no live target.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
@@ -2895,6 +2919,24 @@ func highbayStartLiveTargetUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay start-live-target --body '{\n      \"candidate_commit\": \"4f0b3c1d2e5a6978877665544332211009988776\",\n      \"change_id\": \"3e\"\n   }'")
+}
+
+func highbayStartResultUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay start-result", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Run the open build's current result on the user's computer from Try it live on the views page. It starts the same one live target as start_live_target, from the same accepted tests and model. Starting it stops the app that runs now and discards that app's changed prompt wording. A candidate_commit that is not the assembled commit of the open build is refused as a conflict. When the running app has wording that discard_prompts does not list at its newest version, such as a draft a Builder sent since the page read it, the start is refused too. Every refusal leaves the app and all its wording in place.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay start-result --body '{\n      \"candidate_commit\": \"4f0b3c1d2e5a6978877665544332211009988776\",\n      \"change_id\": \"cw\",\n      \"discard_prompts\": [\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         },\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         },\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         }\n      ]\n   }'")
 }
 
 func highbayStopLiveTargetUsage() {
@@ -2915,6 +2957,24 @@ func highbayStopLiveTargetUsage() {
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay stop-live-target --candidate-commit \"6b6d54359ab564e9e5c5e7d091ff455bdd75fa57\"")
 }
 
+func highbayStopResultUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay stop-result", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Stop the running result from Try it live on the views page and discard its changed prompt wording. When the app has wording that discard_prompts does not list at its newest version, the stop is refused, and the app and all its wording stay. If nothing runs, report that and clear an ended notice for this commit.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay stop-result --body '{\n      \"candidate_commit\": \"435796f2b253b3fa96e6e7cbb1c1cd11fe3f09c8\",\n      \"discard_prompts\": [\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         },\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         },\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         },\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         }\n      ]\n   }'")
+}
+
 func highbayGetLiveTargetUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-live-target", os.Args[0])
@@ -2922,7 +2982,7 @@ func highbayGetLiveTargetUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Report this server's live target: none; starting, with the commit being built; running, with its commit, its address, when it became ready and, for each prompt whose draft it accepted, the prompt identifier, the version in force and when it was accepted; ended after an unexpected ending with confirmed cleanup, or not confirmed stopped, with what to do next. Prompt text is never returned. It changes nothing and saves nothing: an ended observation lasts until explicit stop, an accepted replacement, or server restart.`)
+	fmt.Fprintln(os.Stderr, `Report this server's live target: none; starting, with the commit being built; running, with its commit, its address, when it became ready and, for each prompt with a draft, the prompt identifier, the newest version sent, when it was sent and whether the target confirmed it; ended after an unexpected ending with confirmed cleanup; start_failed after an accepted start that did not produce a running target, with what failed; or not confirmed stopped, with what to do next. Prompt text is never returned. It changes nothing and saves nothing: an ended observation lasts until explicit stop, an accepted replacement, or server restart, and a failed start until the next accepted start or server restart.`)
 
 	// Flags list
 

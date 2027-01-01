@@ -702,8 +702,8 @@ func TestLiveExecutorEndsItsWholeGroupOnATerminalEvent(t *testing.T) {
 		mode      string
 		wantLines []string
 	}{
-		{mode: "prepare-fails-child", wantLines: []string{`{"error":"The candidate did not build."}`}},
-		{mode: "suite-bad-line", wantLines: []string{`{"error":"` + summaryLiveSuite + `"}`}},
+		{mode: "prepare-fails-child", wantLines: []string{`{"error":"The candidate did not build.","failed_step":"build"}`}},
+		{mode: "suite-bad-line", wantLines: []string{`{"error":"` + summaryLiveSuite + `","failed_step":"start"}`}},
 		{mode: "target-ends", wantLines: []string{`{"url":"http://127.0.0.1:4100"}`}},
 	}
 	for _, tc := range cases {
@@ -780,13 +780,14 @@ func openDescriptors(t *testing.T) int {
 
 func TestLiveStartupKeepsTheSafeSummaryWhenTheOutputHasAlsoEnded(t *testing.T) {
 	cases := []struct {
-		name    string
-		line    liveLine
-		wantErr string
-		wantURL string
+		name     string
+		line     liveLine
+		wantErr  string
+		wantStep LiveStartStep
+		wantURL  string
 	}{
-		{name: "error line", line: liveLine{Error: "The candidate did not build."}, wantErr: "The candidate did not build."},
-		{name: "no line", line: liveLine{}, wantErr: summaryLiveSuite},
+		{name: "error line", line: liveLine{Error: "The candidate did not build.", FailedStep: LiveStepBuild}, wantErr: "The candidate did not build.", wantStep: LiveStepBuild},
+		{name: "no line", line: liveLine{}, wantErr: summaryLiveSuite, wantStep: LiveStepStart},
 		{name: "ready line", line: liveLine{URL: "http://127.0.0.1:4100"}, wantURL: "http://127.0.0.1:4100"},
 	}
 	for _, tc := range cases {
@@ -803,8 +804,10 @@ func TestLiveStartupKeepsTheSafeSummaryWhenTheOutputHasAlsoEnded(t *testing.T) {
 					assert.Equal(t, tc.wantURL, p.URL)
 					continue
 				}
-				require.Error(t, err)
+				var start *LiveStartError
+				require.ErrorAs(t, err, &start)
 				assert.Contains(t, err.Error(), tc.wantErr)
+				assert.Equal(t, tc.wantStep, start.Step)
 			}
 		})
 	}
@@ -887,8 +890,10 @@ func TestLiveProcessRelaysAndValidatesMultiServiceRegistry(t *testing.T) {
 	})
 
 	t.Run("decodeLiveLine validates contract strictly", func(t *testing.T) {
-		_, err := decodeLiveLine(`{"error":"boom","url":"http://127.0.0.1:4100"}`)
+		_, err := decodeLiveLine(`{"error":"boom","failed_step":"start","url":"http://127.0.0.1:4100"}`)
 		require.Error(t, err)
+		_, err = decodeLiveLine(`{"error":"boom"}`)
+		require.Error(t, err, "a failure names its step")
 		_, err = decodeLiveLine(`{"url":"http://127.0.0.1:4100","services":{"a":{"url":"http://127.0.0.1:4101","prompt_ids":[]}}}`)
 		require.Error(t, err, "entry URL must match a declared service")
 		_, err = decodeLiveLine(`{"url":"http://127.0.0.1:4100","services":{"a":{"url":"http://127.0.0.1:4100","prompt_ids":["p","p"]}}}`)

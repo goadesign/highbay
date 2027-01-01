@@ -10450,6 +10450,9 @@ async function runTestRepairScenario(dt, input, facts) {
   await captureBriefScreens(tab, input.capture_directory, "repair-underway-saved");
   await setViewport(tab, 1440, 900);
 
+  const editStarted = performance.now();
+  const retained = await postRepairFixture(input, "edit-retained-repair");
+  const editSeconds = (performance.now() - editStarted) / 1000;
   await evaluate(tab, `Array.from(document.querySelectorAll('.repair-card button'))
     .find((button) => button.textContent.trim() === 'Discard repair')?.click()`);
   const discarded = `document.querySelector('main h1')?.textContent === 'Existing tests failed' &&
@@ -10458,8 +10461,10 @@ async function runTestRepairScenario(dt, input, facts) {
   if ((await until(tab, discarded)).timed_out) {
     throw new Error("Discard did not return to the saved request: " + await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
-  await reload(tab);
-  if ((await until(tab, discarded)).timed_out) throw new Error("Reloading lost the discarded repair outcome");
+  const retentionStarted = performance.now();
+  const removed = await checkRetainedRepairInBrowser(tab, input, { retained, savedAddress, fixing, saved });
+  const retentionSeconds = editSeconds + (performance.now() - retentionStarted) / 1000;
+  if ((await until(tab, discarded)).timed_out) throw new Error("Returning to the saved request lost the discarded repair outcome");
   await captureBriefScreens(tab, input.capture_directory, "repair-discarded-saved");
   await setViewport(tab, 1440, 900);
   await evaluate(tab, `Array.from(document.querySelectorAll('.adoption-actions button'))
@@ -10788,10 +10793,84 @@ async function runTestRepairScenario(dt, input, facts) {
     approve_gated: approveGated,
     approved_and_passed: !approvedAndPassed.timed_out,
     candidate_commit: candidateCommit,
+    retention_seconds: retentionSeconds,
+    kept_repair_folder: retained.folder,
+    kept_repair_branch: retained.branch,
+    deleted_repair_folder: removed.folder,
+    deleted_repair_branch: removed.branch,
     violations,
     responsive,
   };
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
+}
+
+// postRepairFixture prepares a Git directory or restarts the real test server.
+// All discard, reopen, and delete operations go through the browser controls.
+async function postRepairFixture(input, action) {
+  const reply = await fetch(input.origin + "/__test/" + action, { method: "POST" });
+  if (!reply.ok) throw new Error(`${action} failed: ${reply.status} ${await reply.text()}`);
+  return reply.status === 204 ? undefined : reply.json();
+}
+
+// checkRetainedRepairInBrowser extends the existing repair with a reopened
+// copy, a replacement folder, and a second retained copy that can be deleted.
+async function checkRetainedRepairInBrowser(tab, input, { retained, savedAddress, fixing, saved }) {
+  const row = (folder) => `Array.from(document.querySelectorAll('.discarded-repair')).find((row) =>
+    Array.from(row.querySelectorAll('dd code')).some((code) => code.textContent === ${JSON.stringify(folder)}))`;
+  const button = (scope, label) => `Array.from((${scope})?.querySelectorAll('button') ?? [])
+    .find((button) => button.textContent.trim() === ${JSON.stringify(label)})`;
+  const must = async (condition, message) => {
+    if ((await until(tab, condition)).timed_out) {
+      throw new Error(message + ": " + await evaluate(tab, "document.querySelector('main')?.innerText"));
+    }
+  };
+  const press = async (control, message) => {
+    await must(`(${control})?.disabled === false`, message);
+    await evaluate(tab, `(${control}).click()`);
+  };
+  const openWork = async () => {
+    const link = `Array.from(document.querySelectorAll('.repair-discard-notice a'))
+      .find((link) => link.textContent.trim() === 'Discarded repairs')`;
+    await must(`Boolean(${link})`, "Discard did not link to its saved copy");
+    await evaluate(tab, `(${link}).click()`);
+    await must(`document.activeElement?.textContent === 'Discarded repairs'`, "Work did not focus the discarded list");
+  };
+  const rowShows = (copy) => `(${row(copy.folder)})?.textContent.includes(${JSON.stringify(copy.branch)})`;
+
+  await openWork();
+  await must(rowShows(retained), "Work omitted the retained folder or branch");
+  await press(button(row(retained.folder), "Reopen repair"), "The original copy could not reopen");
+  await must(`(${fixing}) && Boolean(document.activeElement?.closest('.repair-card'))`, "Reopen did not focus the restored repair");
+  await postRepairFixture(input, "replace-retained-repair");
+  await press(button("document.querySelector('.repair-card')", "Discard repair"), "The reopened repair could not be discarded again");
+  await openWork();
+  const blocked = `(${rowShows(retained)}) && (${row(retained.folder)})?.textContent.includes('could not verify the original working copy') &&
+    !(${button(row(retained.folder), "Reopen repair")})`;
+  await must(blocked, "Work did not explain why the replacement cannot reopen");
+
+  await navigate(tab, savedAddress);
+  await press(button("document.querySelector('.adoption-actions')", "Prepare a fix"), "The discarded replacement still held the active slot");
+  await must(saved, "A different repair did not start on the saved request");
+  const removed = await postRepairFixture(input, "edit-retained-repair");
+  if (removed.folder === retained.folder || removed.branch === retained.branch) throw new Error("Start reused the discarded attempt");
+  await press(button("document.querySelector('.repair-card')", "Discard repair"), "The new repair could not be discarded");
+  await openWork();
+  const bothCopies = `document.querySelectorAll('.discarded-repair').length === 2 && (${blocked}) && (${rowShows(removed)})`;
+  await must(bothCopies, "Work did not list both discarded copies before restart");
+
+  await postRepairFixture(input, "restart-retained-repair");
+  const link = await fetch(input.origin + "/__test/link", { method: "POST" }).then((reply) => reply.text());
+  await navigate(tab, input.origin + "/views#link=" + link);
+  await must(bothCopies, "Restart changed the discarded list");
+  await press(button(row(removed.folder), "Delete copy permanently"), "The separately retained copy could not be deleted");
+  const dialog = "document.querySelector('[role=dialog]')";
+  await must(`(${dialog})?.textContent.includes(${JSON.stringify(removed.branch)})`, "The delete preview did not name the reviewed branch");
+  await press(button(dialog, "Delete copy permanently"), "The delete preview did not offer confirmation");
+  await must(`!(${dialog}) && document.querySelectorAll('.discarded-repair').length === 1 && (${blocked}) &&
+    Array.from(document.querySelectorAll('[role=status]')).some((status) => status.textContent.includes(${JSON.stringify("Deleted " + removed.branch)}))`,
+  "Deleting one copy did not leave the other and a visible confirmation");
+  await navigate(tab, savedAddress);
+  return removed;
 }
 
 // captureRepairDiff waits for the sheet's finite transitions at each viewport.

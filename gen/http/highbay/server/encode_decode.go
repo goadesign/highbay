@@ -1015,6 +1015,19 @@ func EncodeStartLiveTargetError(encoder func(context.Context, http.ResponseWrite
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusConflict)
 			return enc.Encode(body)
+		case "live_model_required":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStartLiveTargetLiveModelRequiredResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
 		case "live_target_unavailable":
 			var res *goa.ServiceError
 			errors.As(v, &res)
@@ -1050,6 +1063,194 @@ func EncodeStartLiveTargetError(encoder func(context.Context, http.ResponseWrite
 				body = formatter(ctx, res)
 			} else {
 				body = NewStartLiveTargetForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeStartResultResponse returns an encoder for responses returned by the
+// highbay start_result endpoint.
+func EncodeStartResultResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.LiveTargetRecord)
+		enc := encoder(ctx, w)
+		body := NewStartResultResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeStartResultRequest returns a decoder for requests sent to the highbay
+// start_result endpoint.
+func DecodeStartResultRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.StartResultPayload, error) {
+	return func(r *http.Request) (*highbay.StartResultPayload, error) {
+		var payload *highbay.StartResultPayload
+		var (
+			body StartResultRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateStartResultRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+		payload = NewStartResultPayload(&body)
+
+		return payload, nil
+	}
+}
+
+// EncodeStartResultError returns an encoder for errors returned by the
+// start_result highbay endpoint.
+func EncodeStartResultError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStartResultNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStartResultConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "no_build":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStartResultNoBuildResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "tests_not_accepted":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStartResultTestsNotAcceptedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "no_test_layout":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStartResultNoTestLayoutResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "live_model_required":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStartResultLiveModelRequiredResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "prompt_wording_changed":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStartResultPromptWordingChangedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "live_target_unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStartResultLiveTargetUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotImplemented)
+			return enc.Encode(body)
+		case "live_target_failed":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStartResultLiveTargetFailedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStartResultForbiddenResponseBody(res)
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusForbidden)
@@ -1140,6 +1341,116 @@ func EncodeStopLiveTargetError(encoder func(context.Context, http.ResponseWriter
 				body = formatter(ctx, res)
 			} else {
 				body = NewStopLiveTargetForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeStopResultResponse returns an encoder for responses returned by the
+// highbay stop_result endpoint.
+func EncodeStopResultResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.StopLiveTargetResult)
+		enc := encoder(ctx, w)
+		body := NewStopResultResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeStopResultRequest returns a decoder for requests sent to the highbay
+// stop_result endpoint.
+func DecodeStopResultRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.StopResultPayload, error) {
+	return func(r *http.Request) (*highbay.StopResultPayload, error) {
+		var payload *highbay.StopResultPayload
+		var (
+			body StopResultRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateStopResultRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+		payload = NewStopResultPayload(&body)
+
+		return payload, nil
+	}
+}
+
+// EncodeStopResultError returns an encoder for errors returned by the
+// stop_result highbay endpoint.
+func EncodeStopResultError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStopResultConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "prompt_wording_changed":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStopResultPromptWordingChangedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "live_target_stop_failed":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStopResultLiveTargetStopFailedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusInternalServerError)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStopResultForbiddenResponseBody(res)
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusForbidden)
@@ -21383,6 +21694,18 @@ func marshalHighbayToolInputBindingToToolInputBindingResponseBody(v *highbay.Too
 	return res
 }
 
+// unmarshalPromptVersionRequestBodyToHighbayPromptVersion builds a value of
+// type *highbay.PromptVersion from a value of type *PromptVersionRequestBody.
+func unmarshalPromptVersionRequestBodyToHighbayPromptVersion(v *PromptVersionRequestBody) *highbay.PromptVersion {
+	res := &highbay.PromptVersion{
+		ServiceKey: v.ServiceKey,
+		PromptID:   *v.PromptID,
+		Version:    *v.Version,
+	}
+
+	return res
+}
+
 // marshalHighbayLiveTargetNoneToLiveTargetNoneResponseBody builds a value of
 // type *LiveTargetNoneResponseBody from a value of type
 // *highbay.LiveTargetNone.
@@ -21451,10 +21774,11 @@ func marshalHighbayRunningLiveTargetToRunningLiveTargetResponseBody(v *highbay.R
 // *LivePromptResponseBody from a value of type *highbay.LivePrompt.
 func marshalHighbayLivePromptToLivePromptResponseBody(v *highbay.LivePrompt) *LivePromptResponseBody {
 	res := &LivePromptResponseBody{
+		SentAt:     v.SentAt,
+		Confirmed:  v.Confirmed,
 		ServiceKey: v.ServiceKey,
 		PromptID:   v.PromptID,
 		Version:    v.Version,
-		AcceptedAt: v.AcceptedAt,
 	}
 
 	return res
@@ -21569,6 +21893,20 @@ func marshalHighbayLiveTargetEndedToLiveTargetEndedResponseBody(v *highbay.LiveT
 		CandidateCommit: v.CandidateCommit,
 		StartedAt:       v.StartedAt,
 		EndedAt:         v.EndedAt,
+		Message:         v.Message,
+	}
+
+	return res
+}
+
+// marshalHighbayLiveTargetStartFailureToLiveTargetStartFailureResponseBody
+// builds a value of type *LiveTargetStartFailureResponseBody from a value of
+// type *highbay.LiveTargetStartFailure.
+func marshalHighbayLiveTargetStartFailureToLiveTargetStartFailureResponseBody(v *highbay.LiveTargetStartFailure) *LiveTargetStartFailureResponseBody {
+	res := &LiveTargetStartFailureResponseBody{
+		CandidateCommit: v.CandidateCommit,
+		FailedAt:        v.FailedAt,
+		FailedStep:      v.FailedStep,
 		Message:         v.Message,
 	}
 

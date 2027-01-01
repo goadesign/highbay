@@ -1013,13 +1013,25 @@ for input in its terminal).
 
 ## Trying prompt wording on a live target
 
-Open the **Try it live** tab in **Validate** to see whether that candidate is
-running. The panel shows its services, environment, prompts, and the model
-chosen when it started. If a different candidate is running, ask a Builder to
-start or try the one you selected. Choose a service to send the request to its
-Builder. Everyone in Project channel can read the request. Changes to the
-app's model settings apply on its next start. A generated test program that
-starts without a model gateway runs locally without choosing a model.
+Open the **Try it live** tab in **Validate** and press **Start locally** to run
+that result on your computer. Building and starting it can take a few minutes,
+and it continues if you leave the tab. Once it runs, the tab lists each
+service's address, the environment, and the prompts and model in use. **Stop**
+ends it. If it couldn't start, the tab says why until the next start.
+
+Highbay runs one result at a time, so starting another one stops the first. If
+the running app has changed prompt wording, Highbay lists it and asks before you
+stop that app or start another result, because wording that isn't committed is
+lost. Wording marked **may not be in use yet** was sent to the app, but the app
+hasn't confirmed it. Only the current version of an open build can be started.
+
+If the app has agents, choose their model when the tab asks for one. A later
+change to the model applies on the next start. An app whose tests run without a
+model starts without that step.
+
+To have a Builder try something for you, describe it in the form on the same
+tab and choose the service whose Builder should do it. Everyone in Project
+channel can read the request.
 
 The Builder can try a prompt draft in the running candidate. Commit the prompt
 change and check again to include it in the verified result.

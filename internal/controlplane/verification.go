@@ -409,7 +409,8 @@ func (c *ControlPlane) confirmedCard(principal Principal, changeID string) (stor
 		return storedChangeCard{}, err
 	}
 	if record.card.Status != StatusConfirmed {
-		return storedChangeCard{}, genhighbay.MakeConflict(fmt.Errorf("change_id %q must be confirmed before verification or a live target (status %q)", changeID, record.card.Status))
+		return storedChangeCard{}, genhighbay.MakeConflict(errors.New(
+			"The current version of this request is not agreed yet, so its results can't be verified or started. The user agrees to it in Design."))
 	}
 	return record, nil
 }

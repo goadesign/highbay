@@ -398,141 +398,6 @@ var ArchitecturePreviewResult = Type("ArchitecturePreviewResult", func() {
 	)
 })
 
-// DraftOverridePayload is the input to the CP3 Fast Draft Mode tool.
-var DraftOverridePayload = Type("DraftOverridePayload", func() {
-	Description("Replace a registered prompt template on the live target started by start_live_target.")
-	Attribute("service_key", String, "Service that owns the prompt, required when more than one live service registers the same prompt ID.", func() {
-		Pattern(nonBlank)
-	})
-	Attribute("prompt_id", String, "Identifier of the registered prompt to update.", func() {
-		Pattern(nonBlank)
-	})
-	Attribute("new_content", String, "Replacement text for the prompt template.", func() {
-		Pattern(nonBlank)
-	})
-	Required("prompt_id", "new_content")
-})
-
-// DraftOverrideResult reports the prompt version accepted by the live target.
-var DraftOverrideResult = Type("DraftOverrideResult", func() {
-	Description("The live target's confirmation that it saved the prompt draft.")
-	Attribute("prompt_version", String, "Version of the accepted prompt text, as the live target returned it.")
-	Attribute("message", String, "Operator-facing status explanation.")
-	Required("prompt_version", "message")
-})
-
-// StartLiveTargetPayload names the candidate commit a CP3 live target runs.
-var StartLiveTargetPayload = Type("StartLiveTargetPayload", func() {
-	Description("Owned, confirmed change and candidate commit to build and run as this server's live CP3 target.")
-	Attribute("change_id", String, "Owned, confirmed change from get_builder_assignment.", func() { MinLength(1) })
-	Attribute("candidate_commit", String, "Full commit ID to build, in the candidate repository's object format.", func() {
-		Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$")
-		Example("4f0b3c1d2e5a6978877665544332211009988776")
-	})
-	Required("change_id", "candidate_commit")
-})
-
-// LiveTargetRecord describes the live CP3 target a server now runs.
-var LiveTargetRecord = Type("LiveTargetRecord", func() {
-	Description("The live CP3 target this server runs and binds draft_override to.")
-	Attribute("candidate_commit", String, "The commit the live target was built from.")
-	Attribute("url", String, "Loopback origin of the running candidate, for trying requests such as its own API directly.")
-	Attribute("message", String, "Operator-facing status explanation.")
-	Required("candidate_commit", "url", "message")
-})
-
-// StopLiveTargetResult reports whether a live CP3 target was stopped.
-var StopLiveTargetResult = Type("StopLiveTargetResult", func() {
-	Description("Result of stopping this server's live CP3 target.")
-	Attribute("stopped", Boolean, "True when a live target was running and is now stopped; false when none was running.")
-	Attribute("message", String, "Operator-facing status explanation.")
-	Required("stopped", "message")
-})
-
-// LiveTargetNone is the live target state when none runs.
-var LiveTargetNone = Type("LiveTargetNone", func() {
-	Description("No live target is running.")
-})
-
-// LiveTargetStarting is a live target that is being built and started.
-var LiveTargetStarting = Type("LiveTargetStarting", func() {
-	Description("A live target is being built from a commit and started. It cannot be stopped until the start finishes.")
-	Attribute("candidate_commit", String, "The commit being built.")
-	Attribute("since", String, "When the start began.", func() { Format(FormatDateTime) })
-	Required("candidate_commit", "since")
-})
-
-// LivePrompt is one prompt whose draft a running live target accepted.
-var LivePrompt = Type("LivePrompt", func() {
-	Description("A prompt whose text the live target replaced with an accepted draft, and the version now in force. There is one entry per (service_key, prompt_id): a later draft of the same prompt replaces it. The text itself is never returned.")
-	Attribute("service_key", String, "Service key owning this prompt in a multi-service live target.", func() {
-		MinLength(1)
-	})
-	Attribute("prompt_id", String, "Registered prompt identifier.")
-	Attribute("version", String, "Version of the text in force, as the live target returned it.")
-	Attribute("accepted_at", String, "When the live target first accepted the version in force. A later draft that the target answers with the same version, such as the same text sent again, keeps this time.", func() { Format(FormatDateTime) })
-	Required("prompt_id", "version", "accepted_at")
-})
-
-// LiveServiceTarget describes one running service process inside a multi-binary live target.
-var LiveServiceTarget = Type("LiveServiceTarget", func() {
-	Description("Loopback endpoint and discovered prompt IDs of one running service inside a live target.")
-	Attribute("service_key", String, "Service key declared in the system design.", func() { MinLength(1) })
-	Attribute("url", String, "Loopback origin of this service.")
-	Attribute("available_prompts", ArrayOf(String), "Registered prompt IDs advertised by GET /prompts on this service.")
-	Required("service_key", "url", "available_prompts")
-})
-
-// RunningLiveTarget is a live target that is running.
-var RunningLiveTarget = Type("RunningLiveTarget", func() {
-	Description("A running live target.")
-	Attribute("candidate_commit", String, "The commit it was built from.")
-	Attribute("url", String, "The primary edge origin it listens on, as its evaluator suite reported it.")
-	Attribute("started_at", String, "When it became ready.", func() { Format(FormatDateTime) })
-	Attribute("prompts", ArrayOf(LivePrompt), "One entry per prompt whose draft it accepted, sorted by service_key and prompt_id; empty when none.")
-	Attribute("services", ArrayOf(LiveServiceTarget), "Per-service loopback origins and discovered prompt registries for multi-service live targets.")
-	Attribute("target_id", BuildTargetID, "Exact target selected at start. Absent only when a stored evaluator starts a confirmed change with no open build.")
-	Attribute("environment", String, "Dependency profile used for this start, when one was recorded.")
-	Attribute("active_model", ModelConnection, "Model connection supplied when this result started.")
-	Required("candidate_commit", "url", "started_at", "prompts", "active_model")
-})
-
-// LiveTargetNotConfirmedStopped is a live target whose processes could not
-// be confirmed stopped.
-var LiveTargetNotConfirmedStopped = Type("LiveTargetNotConfirmedStopped", func() {
-	Description("A live target whose processes could not be confirmed stopped. No other live target can start until they are.")
-	Attribute("candidate_commit", String, "The commit it was built from.")
-	Attribute("message", String, "What happened and what to do next.")
-	Required("candidate_commit", "message")
-})
-
-// LiveTargetEnded is the last ready target that ended unexpectedly after
-// the server confirmed that all its processes stopped.
-var LiveTargetEnded = Type("LiveTargetEnded", func() {
-	Description("The last ready target ended unexpectedly and its processes are confirmed stopped. This in-memory observation lasts until an explicit stop, an accepted replacement, or a server restart. It contains no address, prompt, credential or provider detail.")
-	Attribute("candidate_commit", String, "The commit the ended target ran.")
-	Attribute("started_at", String, "When that target became ready.", func() { Format(FormatDateTime) })
-	Attribute("ended_at", String, "When the server observed that target ending.", func() { Format(FormatDateTime) })
-	Attribute("message", String, "Fixed explanation of what is known and the builder's next step.")
-	Required("candidate_commit", "started_at", "ended_at", "message")
-})
-
-// LiveTargetStatus is this server's live target in exactly one state.
-var LiveTargetStatus = Type("LiveTargetStatus", func() {
-	Description("This server's live target, as get_live_target reports it.")
-	OneOf("live_target", "none when no live target runs; starting while one is built and started; running with its commit, address, start time and the prompts whose drafts are in force; not_confirmed_stopped when its processes could not be confirmed stopped; ended when a ready target ended unexpectedly and cleanup is confirmed.", func() {
-		TypeName("LiveTargetLifecycle")
-		Meta("oneof:json:flatten")
-		Meta("oneof:type:field", "state")
-		Attribute("none", LiveTargetNone)
-		Attribute("starting", LiveTargetStarting)
-		Attribute("running", RunningLiveTarget)
-		Attribute("not_confirmed_stopped", LiveTargetNotConfirmedStopped)
-		Attribute("ended", LiveTargetEnded)
-	})
-	Required("live_target")
-})
-
 // ModelNone is the model connection when no model is chosen.
 var ModelNone = Type("ModelNone", func() {
 	Description("No model is chosen. A written-tests live target requires a model choice; a target using stored verification settings may start without one.")
@@ -912,7 +777,7 @@ var _ = Service("highbay", func() {
 		Error("no_live_target", ErrorResult, "No live target is running, so nothing changed. Call start_live_target with an owned confirmed change_id and a candidate commit first.")
 		Error("prompt_not_found", ErrorResult, "The live target has no prompt with this ID; nothing changed.")
 		Error("invalid_prompt", ErrorResult, "The live target rejected the template because it does not render; nothing changed.")
-		Error("live_target_ended", ErrorResult, "The live target is no longer running; start it again with start_live_target.")
+		Error("live_target_ended", ErrorResult, "The live target stopped or was replaced, so the text is not in force. Call get_live_target before sending it again.")
 		Error("target_rejected_credential", ErrorResult, "The live target rejected this server's key; nothing changed. Start the target again with start_live_target.")
 		Error("update_not_confirmed", ErrorResult, "The live target did not confirm the update, so it may or may not have applied it. Keep the draft and send it again.")
 		Tool("draft_override", "Replace a registered prompt template on the live target. Use the prompt ID from the target's prompt list and include service_key when the same ID is registered by multiple live services. Returns the version the target accepted.")
@@ -929,27 +794,29 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("start_live_target", func() {
-		Description("Build the candidate commit for the owner's confirmed change and bind draft_override to this server's one live target. Stored verification settings use the operator's evaluator and need no build. Otherwise the change's current revision must have a build with accepted tests. The candidate programs come from candidate_commit and the test program from the accepted tests commit. When the generated test program declares no model gateway, the target starts without a model connection. Other written test programs require a chosen model. With a direct provider the executor serves the model through a loopback gateway and passes no provider settings to the program. Any local process can use that gateway while the target runs without receiving the provider key. Card, tests, model and plan refusals preserve the running target. After those checks a replacement stops the old target and discards its drafts, even if the new startup fails. An unexpected exit is reported after confirmed cleanup. A server restart leaves no live target.")
-		Error("not_found", ErrorResult, "No owned Change Card exists with this change_id.")
-		Error("conflict", ErrorResult, "The change is not confirmed, a required commit is unavailable, the project folder was replaced, or the candidate changes hand-written test-module files or shares no history with the accepted tests.")
-		Error("no_build", ErrorResult, "The current change revision has no usable build.")
-		Error("tests_not_accepted", ErrorResult, "The current build has no accepted tests; the message names who acts next.")
-		Error("no_test_layout", ErrorResult, "The candidate or accepted tests lacks the required test layout.")
+		Description("Build the candidate commit for the owner's confirmed change and bind draft_override to this server's one live target. The Builder starts it with its tool, and the user starts a result with start_result. Stored verification settings use the operator's evaluator and need no build. Otherwise the change's current revision must have a build with accepted tests. The candidate programs come from candidate_commit and the test program from the accepted tests commit. When the generated test program declares no model gateway, the target starts without a model connection. Other written test programs require a chosen model. With a direct provider the executor serves the model through a loopback gateway and passes no provider settings to the program. Any local process can use that gateway while the target runs without receiving the provider key. Card, tests, model and plan refusals preserve the running target. After those checks a replacement stops the old target and discards its drafts, even if the new startup fails. An unexpected exit, and an accepted start that fails, are reported by get_live_target after confirmed cleanup. A server restart leaves no live target.")
 		Payload(StartLiveTargetPayload)
 		Result(LiveTargetRecord)
-		Error("live_target_unavailable", ErrorResult, "The server cannot build or start the target. The message identifies unavailable verification, a missing model, or a test program whose declared requirements could not be verified.")
-		Error("live_target_failed", ErrorResult, "The live target could not be built or started; the message says which step failed.")
+		liveStartErrors()
 		Tool("start_live_target", "Start the local application for your confirmed change_id at candidate_commit. If it has editable prompts, draft_override can try new wording. Without stored verification settings, the current build's accepted tests start the target. They require a chosen model unless their generated command declares that it can start without one. Tell the user when a refusal names their next step. A refusal preserves a running target. An accepted replacement discards its prompt drafts even if the new start fails. Commit prompt text to preserve it.")
 		HTTP(func() {
 			POST("/live-target")
-			Response("not_found", StatusNotFound)
-			Response("conflict", StatusConflict)
-			Response("no_build", StatusConflict)
-			Response("tests_not_accepted", StatusConflict)
-			Response("no_test_layout", StatusConflict)
 			Response(StatusOK)
-			Response("live_target_unavailable", StatusNotImplemented)
-			Response("live_target_failed", StatusUnprocessableEntity)
+			liveStartResponses()
+		})
+	})
+
+	Method("start_result", func() {
+		Description("Run the open build's current result on the user's computer from Try it live on the views page. It starts the same one live target as start_live_target, from the same accepted tests and model. Starting it stops the app that runs now and discards that app's changed prompt wording. A candidate_commit that is not the assembled commit of the open build is refused as a conflict. When the running app has wording that discard_prompts does not list at its newest version, such as a draft a Builder sent since the page read it, the start is refused too. Every refusal leaves the app and all its wording in place.")
+		Payload(StartResultPayload)
+		Result(LiveTargetRecord)
+		liveStartErrors()
+		Error("prompt_wording_changed", ErrorResult, "The running app has changed prompt wording that discard_prompts does not list. Nothing was stopped. Show the user the current list from get_live_target and ask again.")
+		HTTP(func() {
+			POST("/live-target/result")
+			Response(StatusOK)
+			liveStartResponses()
+			Response("prompt_wording_changed", StatusConflict)
 		})
 	})
 
@@ -963,7 +830,7 @@ var _ = Service("highbay", func() {
 		})
 		Result(StopLiveTargetResult)
 		Error("conflict", ErrorResult, "A different candidate is running. Read the live target before stopping it.")
-		Error("live_target_stop_failed", ErrorResult, "The live target's processes could not be confirmed stopped; stop and start Highbay.")
+		Error("live_target_stop_failed", ErrorResult, "The live target's processes could not be confirmed stopped. Restarting Highbay clears it; another stop reports the same.")
 		Tool("stop_live_target", "Stop the candidate_commit returned by start_live_target or get_live_target. This discards every prompt draft applied to it. If a different candidate is now running, read get_live_target again.")
 		HTTP(func() {
 			DELETE("/live-target")
@@ -974,10 +841,26 @@ var _ = Service("highbay", func() {
 		})
 	})
 
+	Method("stop_result", func() {
+		Description("Stop the running result from Try it live on the views page and discard its changed prompt wording. When the app has wording that discard_prompts does not list at its newest version, the stop is refused, and the app and all its wording stay. If nothing runs, report that and clear an ended notice for this commit.")
+		Payload(StopResultPayload)
+		Result(StopLiveTargetResult)
+		Error("conflict", ErrorResult, "A different candidate is running. Read the live target before stopping it.")
+		Error("prompt_wording_changed", ErrorResult, "The running app has changed prompt wording that discard_prompts does not list. Nothing was stopped. Show the user the current list from get_live_target and ask again.")
+		Error("live_target_stop_failed", ErrorResult, "The live target's processes could not be confirmed stopped. Restarting Highbay clears it; another stop reports the same.")
+		HTTP(func() {
+			POST("/live-target/result/stop")
+			Response(StatusOK)
+			Response("conflict", StatusConflict)
+			Response("prompt_wording_changed", StatusConflict)
+			Response("live_target_stop_failed", StatusInternalServerError)
+		})
+	})
+
 	Method("get_live_target", func() {
-		Description("Report this server's live target: none; starting, with the commit being built; running, with its commit, its address, when it became ready and, for each prompt whose draft it accepted, the prompt identifier, the version in force and when it was accepted; ended after an unexpected ending with confirmed cleanup, or not confirmed stopped, with what to do next. Prompt text is never returned. It changes nothing and saves nothing: an ended observation lasts until explicit stop, an accepted replacement, or server restart.")
+		Description("Report this server's live target: none; starting, with the commit being built; running, with its commit, its address, when it became ready and, for each prompt with a draft, the prompt identifier, the newest version sent, when it was sent and whether the target confirmed it; ended after an unexpected ending with confirmed cleanup; start_failed after an accepted start that did not produce a running target, with what failed; or not confirmed stopped, with what to do next. Prompt text is never returned. It changes nothing and saves nothing: an ended observation lasts until explicit stop, an accepted replacement, or server restart, and a failed start until the next accepted start or server restart.")
 		Result(LiveTargetStatus)
-		Tool("get_live_target", "Report this server's live target. It changes nothing. It answers none; starting, with the commit being built; running, with its commit, its address, when it became ready and, for each prompt whose draft it accepted, the prompt identifier, the version in force and when it was accepted (never the text); ended with commit, start and observed end times and a safe next step, or not_confirmed_stopped, with what to do next.")
+		Tool("get_live_target", "Report this server's live target. It changes nothing. It answers none; starting, with the commit being built; running, with its commit, its address, when it became ready and, for each prompt with a draft, the prompt identifier, the newest version sent, when it was sent and whether the target confirmed it (never the text); ended with commit, start and observed end times and a safe next step; start_failed with the commit, when it failed and what failed; or not_confirmed_stopped, with what to do next.")
 		HTTP(func() {
 			GET("/live-target")
 			Response(StatusOK)

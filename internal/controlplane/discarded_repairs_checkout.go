@@ -14,24 +14,59 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// captureDiscardedCopy binds the physical folder and registration to the
-// already registered private branch. An absent copy is valid evidence.
+// discardedCopyMismatch means the observed metadata cannot identify the
+// original checkout. A failed read does not establish a mismatch.
+type discardedCopyMismatch string
+
+// captureDiscardedCopy returns nil evidence when the physical checkout can no
+// longer be verified. A failed read leaves the discard available to retry.
 func (w isolatedWorktree) captureDiscardedCopy(ctx context.Context) (*discardedRepairCopy, error) {
-	folder, err := discardedDirectoryAt(w.Directory)
-	if errors.Is(err, fs.ErrNotExist) {
+	copy, err := w.readDiscardedCopy()
+	if canceled := ctx.Err(); canceled != nil {
+		return nil, canceled
+	}
+	if err != nil {
+		var mismatch discardedCopyMismatch
+		if errors.As(err, &mismatch) || errors.Is(err, fs.ErrNotExist) ||
+			errors.Is(err, unix.ENOTDIR) || errors.Is(err, unix.ELOOP) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	common, err := runGitRead(ctx, w.Repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSuffix(string(common), "\n") != copy.Common.Path {
 		return nil, nil
 	}
+	checkout, err := runGitRead(ctx, w.Directory, "rev-parse", "--show-toplevel", "--show-prefix", "HEAD^{commit}")
 	if err != nil {
 		return nil, err
 	}
-	if err := w.inspect(ctx); err != nil {
-		return nil, err
+	lines := strings.Split(strings.TrimSuffix(string(checkout), "\n"), "\n")
+	if len(lines) != 3 {
+		return nil, errors.New("Git did not report the working copy's root, prefix, and commit")
 	}
-	raw, err := runGitRead(ctx, w.Directory, "rev-parse", "--absolute-git-dir")
+	if lines[0] != w.Directory || lines[1] != "" {
+		return nil, nil
+	}
+	return copy, nil
+}
+
+// readDiscardedCopy observes the linked folder and the same Git metadata that
+// Reopen and removal require. It cannot turn a Git command failure into a
+// positive claim that the checkout changed.
+func (w isolatedWorktree) readDiscardedCopy() (*discardedRepairCopy, error) {
+	folder, err := discardedDirectoryAt(w.Directory)
 	if err != nil {
 		return nil, err
 	}
-	registration, err := discardedDirectoryAt(strings.TrimSuffix(string(raw), "\n"))
+	registrationPath, err := readDiscardedGitLink(filepath.Join(w.Directory, ".git"), "gitdir: ")
+	if err != nil {
+		return nil, err
+	}
+	registration, err := discardedDirectoryAt(registrationPath)
 	if err != nil {
 		return nil, err
 	}
@@ -47,14 +82,17 @@ func (w isolatedWorktree) captureDiscardedCopy(ctx context.Context) (*discardedR
 	return copy, copy.verify(w)
 }
 
+// Error describes the observed checkout difference.
+func (err discardedCopyMismatch) Error() string { return string(err) }
+
 // verify checks both Git links and the branch against the saved directories.
 // It never looks for a replacement checkout elsewhere in the repository.
 func (copy *discardedRepairCopy) verify(checkout isolatedWorktree) error {
 	if copy == nil {
-		return errors.New("Highbay has no verified copy of this repair")
+		return discardedCopyMismatch("Highbay has no verified copy of this repair")
 	}
 	if copy.Directory.Path != checkout.Directory {
-		return errors.New("the saved repair folder has changed")
+		return discardedCopyMismatch("the saved repair folder has changed")
 	}
 	if err := copy.Directory.verify(); err != nil {
 		return fmt.Errorf("the original repair folder is missing or has changed: %w", err)
@@ -64,12 +102,18 @@ func (copy *discardedRepairCopy) verify(checkout isolatedWorktree) error {
 	}
 	dotGit := filepath.Join(copy.Directory.Path, ".git")
 	linkedTo, err := readDiscardedGitLink(dotGit, "gitdir: ")
-	if err != nil || linkedTo != copy.Registration.Path {
-		return errors.New("the repair folder no longer points to its original Git registration")
+	if err != nil {
+		return fmt.Errorf("read the repair folder's Git link: %w", err)
+	}
+	if linkedTo != copy.Registration.Path {
+		return discardedCopyMismatch("the repair folder no longer points to its original Git registration")
 	}
 	linkedFrom, err := readDiscardedGitLink(filepath.Join(copy.Registration.Path, "gitdir"), "")
-	if err != nil || linkedFrom != dotGit {
-		return errors.New("the original Git registration no longer points to the repair folder")
+	if err != nil {
+		return fmt.Errorf("read the Git registration's link to the repair folder: %w", err)
+	}
+	if linkedFrom != dotGit {
+		return discardedCopyMismatch("the original Git registration no longer points to the repair folder")
 	}
 	return nil
 }
@@ -84,12 +128,18 @@ func (copy *discardedRepairCopy) verifyRegistration(branch string) error {
 		return fmt.Errorf("the Git repository for this repair changed: %w", err)
 	}
 	common, err := readDiscardedGitLink(filepath.Join(copy.Registration.Path, "commondir"), "")
-	if err != nil || common != copy.Common.Path {
-		return errors.New("the repair's Git registration points to a different repository")
+	if err != nil {
+		return fmt.Errorf("read the Git registration's common directory: %w", err)
+	}
+	if common != copy.Common.Path {
+		return discardedCopyMismatch("the repair's Git registration points to a different repository")
 	}
 	head, err := readDiscardedGitFile(filepath.Join(copy.Registration.Path, "HEAD"))
-	if err != nil || strings.TrimRight(head, "\r\n") != "ref: refs/heads/"+branch {
-		return errors.New("the repair folder no longer has its original branch checked out")
+	if err != nil {
+		return fmt.Errorf("read the Git registration's HEAD: %w", err)
+	}
+	if strings.TrimRight(head, "\r\n") != "ref: refs/heads/"+branch {
+		return discardedCopyMismatch("the repair folder no longer has its original branch checked out")
 	}
 	return nil
 }
@@ -97,14 +147,14 @@ func (copy *discardedRepairCopy) verifyRegistration(branch string) error {
 // discardedDirectoryAt captures a directory itself rather than a symbolic link.
 func discardedDirectoryAt(path string) (discardedDirectory, error) {
 	if !filepath.IsAbs(path) {
-		return discardedDirectory{}, errors.New("Git did not provide an absolute directory")
+		return discardedDirectory{}, discardedCopyMismatch("Git did not provide an absolute directory")
 	}
 	var st unix.Stat_t
 	if err := unix.Lstat(path, &st); err != nil {
 		return discardedDirectory{}, err
 	}
 	if st.Mode&unix.S_IFMT != unix.S_IFDIR {
-		return discardedDirectory{}, errors.New("path is not a physical directory")
+		return discardedDirectory{}, discardedCopyMismatch("path is not a physical directory")
 	}
 	return discardedDirectory{Path: path, Device: uint64(st.Dev), Inode: st.Ino}, nil
 }
@@ -116,7 +166,7 @@ func (directory discardedDirectory) verify() error {
 		return err
 	}
 	if current != directory {
-		return errors.New("the directory has been replaced")
+		return discardedCopyMismatch("the directory has been replaced")
 	}
 	return nil
 }
@@ -130,7 +180,7 @@ func readDiscardedGitLink(path, prefix string) (string, error) {
 	}
 	link, ok := strings.CutPrefix(strings.TrimRight(raw, "\r\n"), prefix)
 	if !ok || link == "" {
-		return "", errors.New("invalid Git worktree link")
+		return "", discardedCopyMismatch("invalid Git worktree link")
 	}
 	if !filepath.IsAbs(link) {
 		link = filepath.Join(filepath.Dir(path), link)
@@ -152,14 +202,14 @@ func readDiscardedGitFile(path string) (string, error) {
 		return "", errors.Join(err, file.Close())
 	}
 	if !info.Mode().IsRegular() {
-		return "", errors.Join(errors.New("Git metadata is not a regular file"), file.Close())
+		return "", errors.Join(discardedCopyMismatch("Git metadata is not a regular file"), file.Close())
 	}
 	data, readErr := io.ReadAll(io.LimitReader(file, metadataLimit+1))
 	if err := errors.Join(readErr, file.Close()); err != nil {
 		return "", err
 	}
 	if len(data) > metadataLimit {
-		return "", errors.New("Git metadata file exceeds the worktree link limit")
+		return "", discardedCopyMismatch("Git metadata file exceeds the worktree link limit")
 	}
 	return string(data), nil
 }

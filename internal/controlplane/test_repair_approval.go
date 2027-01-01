@@ -172,7 +172,11 @@ func (c *ControlPlane) requireRepairApproval(ctx context.Context, repair testRep
 	if err := c.requireRepairProjectTip(ctx, repair, repair.Target.Commit); err != nil {
 		return err
 	}
-	if err := repair.checkout(c.cards.dir).inspect(ctx); err != nil {
+	checkout := repair.checkout(c.cards.dir)
+	if err := c.verifyReopenedRepairCopy(string(repair.ID), checkout); err != nil {
+		return err
+	}
+	if err := checkout.inspect(ctx); err != nil {
 		return genhighbay.MakeConflict(err)
 	}
 	worktree := repair.worktree(c.cards.dir)
@@ -362,10 +366,13 @@ func (c *ControlPlane) applyTestRepair(
 	// The working copy goes before the record says merged, so that save
 	// also says what Highbay kept. A restart in between finds the record
 	// still merging and repeats the cleanup for the same landed commit.
-	notice := c.cleanUpMergedCheckout(ctx, repair.checkout(c.cards.dir), commit)
+	notice := c.cleanUpMergedCheckout(ctx, string(repair.ID), repair.checkout(c.cards.dir), commit)
 	repair.State, repair.Message = "merged", notice
 	c.mu.Lock()
-	err = c.cards.saveTestRepair(repair)
+	err = c.supersedeDiscardedRepairs(repair)
+	if err == nil {
+		err = c.cards.saveTestRepair(repair)
+	}
 	c.mu.Unlock()
 	if err != nil {
 		return testRepairRecord{}, err
@@ -468,6 +475,12 @@ func (c *ControlPlane) fastForwardRepair(ctx context.Context, repair testRepairR
 	if err := c.requireRepairProjectTip(ctx, repair, repair.Target.Commit); err != nil {
 		return err
 	}
+	c.mu.RLock()
+	err = c.verifyReopenedRepairCopy(string(repair.ID), repair.checkout(c.cards.dir))
+	c.mu.RUnlock()
+	if err != nil {
+		return err
+	}
 	_, err = runMergeGit(ctx, repo, hooks, strings.TrimPrefix(repair.TargetRef, "refs/heads/"),
 		"merge", "--ff-only", "--no-overwrite-ignore", "--no-edit", "--", commit)
 	return err
@@ -501,7 +514,10 @@ func (c *ControlPlane) requireRepairCheckout(
 		return err
 	}
 	if repo != repair.Repo || strings.TrimSuffix(prefix, "/") != repair.Prefix || head != string(expected) {
-		return genhighbay.MakeConflict(errors.New("the project branch moved since this repair started; the checked repair is still available to inspect"))
+		return genhighbay.MakeConflict(fmt.Errorf(
+			"the project branch moved since this repair started; the checked repair is still available to inspect. Expected commit %s. Found commit %s.",
+			expected, head,
+		))
 	}
 	ref, err := existingStarterBranch(ctx, repo)
 	if err != nil {

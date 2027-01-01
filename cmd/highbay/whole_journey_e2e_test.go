@@ -601,8 +601,8 @@ func (j *wholeJourney) refuseUnacceptedVerification(t *testing.T) {
 	defer cancel()
 	refused := journeyRefusal(t, ctx, j.builder, "verify_change",
 		journeyVerifyArgs(t, j.changeID, j.confirmed, j.assembled))
-	assert.Contains(t, refused, "the tests of this build are not accepted; their state is assigned")
-	assert.Contains(t, refused, "the test writer writes the required tests and reports them finished")
+	assert.Contains(t, refused, "The tests of this build are not accepted (assigned). "+
+		"The Tester writes the required tests and reports them finished.")
 	assert.Empty(t, listRuns(t, ctx, j.builder, j.changeID), "a refused verification starts no run")
 }
 

@@ -25,7 +25,9 @@ type Client struct {
 	PreviewArchitectureEndpoint             goa.Endpoint
 	DraftOverrideEndpoint                   goa.Endpoint
 	StartLiveTargetEndpoint                 goa.Endpoint
+	StartResultEndpoint                     goa.Endpoint
 	StopLiveTargetEndpoint                  goa.Endpoint
+	StopResultEndpoint                      goa.Endpoint
 	GetLiveTargetEndpoint                   goa.Endpoint
 	VerifyChangeEndpoint                    goa.Endpoint
 	GetVerificationEndpoint                 goa.Endpoint
@@ -193,7 +195,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, refreshDesignUpdate, refreshDrawingReview, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamInstalledAgents, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, prepareMergeReview, listMergeReviewFiles, getMergeReviewFile, runBaselineCheck, rerunBaselineCheck, retryCheckCleanup, confirmCheckStopped, stopRepositoryCheck, retryRepositoryCheck, getBaselineTestFailures, getBaselineTestSource, listRepositoryFindingFiles, getRepositoryFindingFile, listServiceImportFiles, getServiceImportFile, reopenDiscardedRepair, previewDiscardedRepairDeletion, deleteDiscardedRepair, getWorkspace, getWorkingCopyUpdate, getWorkingCopyUpdateFile, restoreMissingWorkingCopy, resolveWorkingCopyUpdate, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, continueRepositoryDesign, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, recordBriefSourceReads, addressBriefCorrection, submitBriefCorrection, withdrawBriefCorrection, startRepositoryMigration, stopRepositoryMigration, resumeRepositoryMigration, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupFileSource, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, recoverRepositoryDiff, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairFileSource, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, listBuildIgnoredCollisionPaths, listBuildWorkingCopyFiles, getBuildWorkingCopyFile, listServiceCommitFiles, getServiceCommitFile, setAsideChange, restoreSetAsideChange, verifyBuildTarget, listTargetVerifications, runChecksAgain, prepareTestsAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getRevisionRepositoryDocument, listProposalCommandFiles, getProposalCommandFile, getProposalDependencyFile, startArchitectureRepair, abandonArchitectureRepair, continueAfterArchitectureRepair, listProposalImportFiles, getProposalImportFile, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, retryDesignReview, submitDesignReview, recordDissentResponse, saveDiagramLayout, saveCurrentDesignLayout, getDesignOverview, getArchitectureOverview, readDesignDetail, getDesignUpdateConflictFile, getDesignUpdateConflictText, readAssignedOverlapInput, submitDesignChangeRequest, requestProposalRefresh, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, startResult, stopLiveTarget, stopResult, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, refreshDesignUpdate, refreshDrawingReview, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamInstalledAgents, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, prepareMergeReview, listMergeReviewFiles, getMergeReviewFile, runBaselineCheck, rerunBaselineCheck, retryCheckCleanup, confirmCheckStopped, stopRepositoryCheck, retryRepositoryCheck, getBaselineTestFailures, getBaselineTestSource, listRepositoryFindingFiles, getRepositoryFindingFile, listServiceImportFiles, getServiceImportFile, reopenDiscardedRepair, previewDiscardedRepairDeletion, deleteDiscardedRepair, getWorkspace, getWorkingCopyUpdate, getWorkingCopyUpdateFile, restoreMissingWorkingCopy, resolveWorkingCopyUpdate, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, continueRepositoryDesign, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, recordBriefSourceReads, addressBriefCorrection, submitBriefCorrection, withdrawBriefCorrection, startRepositoryMigration, stopRepositoryMigration, resumeRepositoryMigration, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupFileSource, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, recoverRepositoryDiff, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairFileSource, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, listBuildIgnoredCollisionPaths, listBuildWorkingCopyFiles, getBuildWorkingCopyFile, listServiceCommitFiles, getServiceCommitFile, setAsideChange, restoreSetAsideChange, verifyBuildTarget, listTargetVerifications, runChecksAgain, prepareTestsAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getRevisionRepositoryDocument, listProposalCommandFiles, getProposalCommandFile, getProposalDependencyFile, startArchitectureRepair, abandonArchitectureRepair, continueAfterArchitectureRepair, listProposalImportFiles, getProposalImportFile, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, retryDesignReview, submitDesignReview, recordDissentResponse, saveDiagramLayout, saveCurrentDesignLayout, getDesignOverview, getArchitectureOverview, readDesignDetail, getDesignUpdateConflictFile, getDesignUpdateConflictText, readAssignedOverlapInput, submitDesignChangeRequest, requestProposalRefresh, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                      goldenPath,
 		ModelDiagramWritingEndpoint:             modelDiagramWriting,
@@ -205,7 +207,9 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		PreviewArchitectureEndpoint:             previewArchitecture,
 		DraftOverrideEndpoint:                   draftOverride,
 		StartLiveTargetEndpoint:                 startLiveTarget,
+		StartResultEndpoint:                     startResult,
 		StopLiveTargetEndpoint:                  stopLiveTarget,
+		StopResultEndpoint:                      stopResult,
 		GetLiveTargetEndpoint:                   getLiveTarget,
 		VerifyChangeEndpoint:                    verifyChange,
 		GetVerificationEndpoint:                 getVerification,
@@ -503,7 +507,7 @@ func (c *Client) PreviewArchitecture(ctx context.Context, p *PreviewArchitecture
 //   - "no_live_target" (type *goa.ServiceError): No live target is running, so nothing changed. Call start_live_target with an owned confirmed change_id and a candidate commit first.
 //   - "prompt_not_found" (type *goa.ServiceError): The live target has no prompt with this ID; nothing changed.
 //   - "invalid_prompt" (type *goa.ServiceError): The live target rejected the template because it does not render; nothing changed.
-//   - "live_target_ended" (type *goa.ServiceError): The live target is no longer running; start it again with start_live_target.
+//   - "live_target_ended" (type *goa.ServiceError): The live target stopped or was replaced, so the text is not in force. Call get_live_target before sending it again.
 //   - "target_rejected_credential" (type *goa.ServiceError): The live target rejected this server's key; nothing changed. Start the target again with start_live_target.
 //   - "update_not_confirmed" (type *goa.ServiceError): The live target did not confirm the update, so it may or may not have applied it. Keep the draft and send it again.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
@@ -525,7 +529,8 @@ func (c *Client) DraftOverride(ctx context.Context, p *DraftOverridePayload) (re
 //   - "no_build" (type *goa.ServiceError): The current change revision has no usable build.
 //   - "tests_not_accepted" (type *goa.ServiceError): The current build has no accepted tests; the message names who acts next.
 //   - "no_test_layout" (type *goa.ServiceError): The candidate or accepted tests lacks the required test layout.
-//   - "live_target_unavailable" (type *goa.ServiceError): The server cannot build or start the target. The message identifies unavailable verification, a missing model, or a test program whose declared requirements could not be verified.
+//   - "live_model_required" (type *goa.ServiceError): The accepted test program needs a model and none is chosen. Nothing changed. Choose one with configure_model, then start the target again.
+//   - "live_target_unavailable" (type *goa.ServiceError): The server cannot build or start the target. The message identifies unavailable verification or a test program whose declared requirements could not be verified.
 //   - "live_target_failed" (type *goa.ServiceError): The live target could not be built or started; the message says which step failed.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
@@ -538,16 +543,54 @@ func (c *Client) StartLiveTarget(ctx context.Context, p *StartLiveTargetPayload)
 	return ires.(*LiveTargetRecord), nil
 }
 
+// StartResult calls the "start_result" endpoint of the "highbay" service.
+// StartResult may return the following errors:
+//   - "not_found" (type *goa.ServiceError): No owned Change Card exists with this change_id.
+//   - "conflict" (type *goa.ServiceError): The change is not confirmed, a required commit is unavailable, the project folder was replaced, or the candidate changes hand-written test-module files or shares no history with the accepted tests.
+//   - "no_build" (type *goa.ServiceError): The current change revision has no usable build.
+//   - "tests_not_accepted" (type *goa.ServiceError): The current build has no accepted tests; the message names who acts next.
+//   - "no_test_layout" (type *goa.ServiceError): The candidate or accepted tests lacks the required test layout.
+//   - "live_model_required" (type *goa.ServiceError): The accepted test program needs a model and none is chosen. Nothing changed. Choose one with configure_model, then start the target again.
+//   - "live_target_unavailable" (type *goa.ServiceError): The server cannot build or start the target. The message identifies unavailable verification or a test program whose declared requirements could not be verified.
+//   - "live_target_failed" (type *goa.ServiceError): The live target could not be built or started; the message says which step failed.
+//   - "prompt_wording_changed" (type *goa.ServiceError): The running app has changed prompt wording that discard_prompts does not list. Nothing was stopped. Show the user the current list from get_live_target and ask again.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) StartResult(ctx context.Context, p *StartResultPayload) (res *LiveTargetRecord, err error) {
+	var ires any
+	ires, err = c.StartResultEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*LiveTargetRecord), nil
+}
+
 // StopLiveTarget calls the "stop_live_target" endpoint of the "highbay"
 // service.
 // StopLiveTarget may return the following errors:
 //   - "conflict" (type *goa.ServiceError): A different candidate is running. Read the live target before stopping it.
-//   - "live_target_stop_failed" (type *goa.ServiceError): The live target's processes could not be confirmed stopped; stop and start Highbay.
+//   - "live_target_stop_failed" (type *goa.ServiceError): The live target's processes could not be confirmed stopped. Restarting Highbay clears it; another stop reports the same.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) StopLiveTarget(ctx context.Context, p *StopLiveTargetPayload) (res *StopLiveTargetResult, err error) {
 	var ires any
 	ires, err = c.StopLiveTargetEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*StopLiveTargetResult), nil
+}
+
+// StopResult calls the "stop_result" endpoint of the "highbay" service.
+// StopResult may return the following errors:
+//   - "conflict" (type *goa.ServiceError): A different candidate is running. Read the live target before stopping it.
+//   - "prompt_wording_changed" (type *goa.ServiceError): The running app has changed prompt wording that discard_prompts does not list. Nothing was stopped. Show the user the current list from get_live_target and ask again.
+//   - "live_target_stop_failed" (type *goa.ServiceError): The live target's processes could not be confirmed stopped. Restarting Highbay clears it; another stop reports the same.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) StopResult(ctx context.Context, p *StopResultPayload) (res *StopLiveTargetResult, err error) {
+	var ires any
+	ires, err = c.StopResultEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
