@@ -5793,6 +5793,7 @@ async function checkCenteredModalSelectMotion(tab, dt, changeID) {
           dialog.style.marginTop = ${scenario.forceTopFlip ? "'auto'" : "''"};
           dialog.style.marginBottom = ${scenario.forceTopFlip ? "'24px'" : "''"};
           for (const animation of dialog.getAnimations({ subtree: true })) {
+            if (!Number.isFinite(animation.effect?.getComputedTiming().endTime)) continue;
             animation.pause();
             animation.currentTime = 165;
           }
@@ -5810,7 +5811,9 @@ async function checkCenteredModalSelectMotion(tab, dt, changeID) {
       assertAligned(`${scenario.label}:paused`, scenario.expectedSide, await measureMenu());
       await evaluate(tab, `(async () => {
         const dialog = document.querySelector('dialog[open]');
-        for (const animation of dialog?.getAnimations({ subtree: true }) ?? []) animation.finish();
+        for (const animation of dialog?.getAnimations({ subtree: true }) ?? []) {
+          if (Number.isFinite(animation.effect?.getComputedTiming().endTime)) animation.finish();
+        }
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         return true;
       })()`);
@@ -5830,7 +5833,9 @@ async function checkCenteredModalSelectMotion(tab, dt, changeID) {
       if ((await until(tab, `document.querySelector('dialog[open]') === null && document.activeElement === (${draftsButton})`)).timed_out) {
         throw new Error(`Outside click did not close the modal and restore focus to its opener (${scenario.label})`);
       }
-      await evaluate(tab, `for (const animation of document.getAnimations()) animation.finish(); true`);
+      await evaluate(tab, `for (const animation of document.getAnimations()) {
+        if (Number.isFinite(animation.effect?.getComputedTiming().endTime)) animation.finish();
+      } true`);
     }
   } finally {
     await dt.send("Emulation.setEmulatedMedia", {
