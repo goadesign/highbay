@@ -30,6 +30,23 @@ import (
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
 
+// TestVerificationInterruptedBeforeAReport distinguishes an interrupted run
+// from a running one without starting a verifier or waiting on its process.
+func TestVerificationInterruptedBeforeAReport(t *testing.T) {
+	t.Parallel()
+	cp := &ControlPlane{}
+	record := storedChangeCard{card: &genhighbay.ChangeCard{ChangeID: "chg"}}
+	run := verifyrun.Run{
+		Request: verifyrun.Request{ChangeID: record.card.ChangeID, RunID: strings.Repeat("1", 32)},
+		State:   verifyrun.State{Kind: verifyrun.StateRunning},
+	}
+	running := cp.latestVerification(CallerBuilder, record, buildFile{}, false, run)
+	assert.Nil(t, running.GetVerification)
+	run.State.Kind = verifyrun.StateNotCompleted
+	interrupted := cp.latestVerification(CallerBuilder, record, buildFile{}, false, run)
+	assert.Equal(t, &genhighbay.GetVerificationPayload{RunID: run.Request.RunID}, interrupted.GetVerification)
+}
+
 // TestListChangesKeepsBriefOrder lists only the owner's cards in original
 // submission order, including after the older card is saved again.
 func TestListChangesKeepsBriefOrder(t *testing.T) {
@@ -64,7 +81,34 @@ func TestListChangesKeepsBriefOrder(t *testing.T) {
 	assert.Nil(t, list.Changes[1].LatestVerification, "a card without runs reports none")
 	assert.NotEqual(t, empty.Version, list.Version)
 
+	// The Architect can open precisely the failure shown, from either reply.
+	get := &genhighbay.GetChangePayload{ChangeID: second.ChangeID}
+	detail, err := cp.GetChange(alice, get)
+	require.NoError(t, err)
+	require.NotNil(t, detail.Verification)
+	require.Equal(t, list.Changes[0].LatestVerification, detail.Verification.LatestVerification)
+	failed := detail.Verification.LatestVerification
+	require.NotNil(t, failed.GetVerification)
+	run, err := cp.GetVerification(alice, failed.GetVerification)
+	require.NoError(t, err)
+	assert.Equal(t, failed.RunID, run.RunID)
+
+	skeptic := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "skeptic", Kind: CallerSkeptic})
+	review, err := cp.GetChange(skeptic, get)
+	require.NoError(t, err)
+	require.NotNil(t, review.Verification)
+	require.NotNil(t, review.Verification.LatestVerification)
+	assert.Equal(t, failed.RunID, review.Verification.LatestVerification.RunID)
+	assert.Nil(t, review.Verification.LatestVerification.GetVerification)
+	reviewList, err := cp.ListChanges(skeptic)
+	require.NoError(t, err)
+	require.Len(t, reviewList.Changes, 2)
+	assert.Equal(t, review.Verification.LatestVerification, reviewList.Changes[0].LatestVerification)
+
 	user := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "user-1", Kind: CallerUser})
+	page, err := cp.GetChange(user, get)
+	require.NoError(t, err)
+	assert.Nil(t, page.Verification, "loading a card in the browser needs no run history")
 	workspace, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.Len(t, workspace.Designing, 2)
@@ -136,6 +180,14 @@ func TestListChangesRecordsWhyARunCouldNotBeRead(t *testing.T) {
 	require.Equal(t, "chg-a", marked.ChangeID)
 	assert.True(t, marked.VerificationUnreadable, "the damaged change is marked")
 	assert.Nil(t, marked.LatestVerification, "no latest run is claimed from a damaged record")
+	assert.Nil(t, healthy.LatestVerification.GetVerification, "a passing run needs no investigation")
+	for _, change := range list.Changes {
+		detail, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: change.ChangeID})
+		require.NoError(t, err)
+		require.NotNil(t, detail.Verification)
+		assert.Equal(t, change.VerificationUnreadable, detail.Verification.VerificationUnreadable)
+		assert.Equal(t, change.LatestVerification, detail.Verification.LatestVerification)
+	}
 
 	var listed []sdktrace.ReadOnlySpan
 	for _, span := range exporter.GetSpans().Snapshots() {

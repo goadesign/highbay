@@ -58,7 +58,7 @@ var SubmittedBrief = Type("SubmittedBrief", func() {
 	Attribute("brief", String, "The person's submitted words.")
 	Attribute("attachments", ArrayOf(BriefAttachmentInfo), "The files saved with these words, in attachment order.")
 	Attribute("submitted_at", String, "When Highbay first committed the brief.", func() { Format(FormatDateTime) })
-	Attribute("architect_read_at", String, "When the Architect first opened the brief at its current scope. Absent until that read succeeds.", func() { Format(FormatDateTime) })
+	Attribute("architect_read_at", String, "When the Architect first opened the request at its current scope with no step waiting on the person.", func() { Format(FormatDateTime) })
 	Attribute("state", ChangeStage, "Where the change stands, the same value its Work row shows.")
 	Attribute("outcomes", BriefOutcomes, "The Architect's saved direction, once it has reported what the proposed design should deliver.")
 	Attribute("feedback", BriefFeedback, "Saved corrections and their results when the browser requests correction_details.")
@@ -139,7 +139,7 @@ var DesigningChange = Type("DesigningChange", func() {
 	Attribute("change_id", String, "The change to open, or to name in get_brief before making its first proposal.")
 	Attribute("summary", String, "An excerpt of the submitted brief for choosing a change from the list.")
 	Attribute("submitted_at", String, "When Highbay first committed the brief.", func() { Format(FormatDateTime) })
-	Attribute("architect_read_at", String, "When the Architect first opened the brief at its current scope. Absent until that read succeeds.", func() { Format(FormatDateTime) })
+	Attribute("architect_read_at", String, "When the Architect first opened the request at its current scope with no step waiting on the person.", func() { Format(FormatDateTime) })
 	Attribute("delivery", BriefDelivery, "Notification state when design was requested after a repository baseline.")
 	Required("change_id", "summary", "submitted_at")
 })
@@ -195,13 +195,30 @@ var RepairDrawingEvidence = Type("RepairDrawingEvidence", func() {
 	Required("proposal", "gaps")
 })
 
-// BegunChange identifies the new change the Architect opened from the user's chat request.
-var BegunChange = Type("BegunChange", func() {
-	Description("The saved change and the current repository setup required before design can start.")
-	Attribute("change_id", String, "Server-issued identity to name in propose_change.")
-	Attribute("adoption", WorkspaceAdoption, "Current setup and next action for a first-use repository.")
-	Attribute("next_action", BriefNextActionOutcome, "Who acts next on this change and the exact step, derived like get_brief's: a repository setup step, the person's start of this same saved request, or the Architect's own step.")
+// GetBriefPayload identifies the saved request the Architect or Skeptic wants to open.
+var GetBriefPayload = Type("GetBriefPayload", func() {
+	Description("The saved request to open in this project.")
+	Attribute("change_id", String, "Server-issued change identifier from begin_change, list_changes, or a notice in the project channel.", func() { MinLength(1) })
 	Required("change_id")
+})
+
+// UnopenedBrief lets the Architect recover a successful save without starting over.
+var UnopenedBrief = Type("UnopenedBrief", func() {
+	Description("Highbay saved the request but could not open it. Use get_brief to open it without saving again.")
+	Attribute("revision", Int64, "Revision of the saved request.", func() { Minimum(0) })
+	Attribute("get_brief", GetBriefPayload, "Arguments to call get_brief with the saved change_id.")
+	Required("revision", "get_brief")
+})
+
+// BegunChange gives the Architect the saved request or the call that opens it.
+var BegunChange = Type("BegunChange", func() {
+	Description("Highbay saved the request. Follow the opened request's next action when present.")
+	OneOf("request", "The saved request or the call to open it if the read failed.", func() {
+		TypeName("RequestOpening")
+		Attribute("opened", ArchitectBrief, "The request as returned by get_brief.")
+		Attribute("saved_only", UnopenedBrief, "The request was saved but could not be opened.")
+	})
+	Required("request")
 })
 
 // briefMethods declares the browser and Architect inputs to the same change-start operation.
@@ -342,24 +359,21 @@ func briefMethods() {
 		})
 	})
 	Method("begin_change", func() {
-		Description("Save the user's request directly from an Architect coding session and return the state of first-use repository setup. Reusing the same words in the same session while that brief still has no proposal returns its identity.")
+		Description("Save and open the user's request from an Architect coding session. Reusing the same words in this session opens the same request until it has a proposal.")
 		Payload(func() {
 			Attribute("brief", String, "The person's exact words asking for a new change in this session.", func() { Pattern(nonBlank) })
 			Required("brief")
 		})
 		Result(BegunChange)
-		Tool("begin_change", "Save the user's request for a new change made in this coding session. Pass the user's own words. Return the saved change_id and, during repository setup, the current adoption state.")
+		Tool("begin_change", "Save and open a new request in this coding session. Pass the user's own words. Follow request.value.next_action when present. If request.type is saved_only, call get_brief with request.value.get_brief instead of saving again.")
 		HTTP(func() {
 			POST("/changes/begin")
 			Response(StatusCreated)
 		})
 	})
 	Method("get_brief", func() {
-		Description("Open the original brief and its local attachment paths for the project's Architect and Skeptic. An Architect's first read records delivery so the workspace can report it. A Skeptic read leaves delivery unchanged.")
-		Payload(func() {
-			Attribute("change_id", String, "Server-issued change identifier from begin_change, list_changes, or a notice in the project channel.", func() { MinLength(1) })
-			Required("change_id")
-		})
+		Description("Open the original request and its local attachment paths. An Architect read settles the first notice. Highbay records the read time only when the person has no step to take first. A Skeptic read leaves delivery unchanged.")
+		Payload(GetBriefPayload)
 		Result(ArchitectBrief)
 		Error("not_found", ErrorResult, "The caller has no saved brief with this change identifier.")
 		Error("conflict", ErrorResult, "The linked drawing review or checkout changed before Highbay could open its draft.")

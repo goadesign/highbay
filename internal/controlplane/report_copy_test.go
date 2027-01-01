@@ -111,8 +111,7 @@ func TestReplacedReportCopyVerdict(t *testing.T) {
 			cp := newBuildControlPlane(t, Options{})
 			user := asCaller("alice@example.com", CallerUser)
 			a := orderedAgreementFixture(t, cp, "a-refunds")
-			card, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: a.ChangeID})
-			require.NoError(t, err)
+			card := mustGetChange(t, cp, user, a.ChangeID)
 			saved := numberedTargetFixture(t, cp, card, 1)
 			saved.TestWriter.State, saved.ReportNumber = testsReported, 1
 			saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
@@ -121,7 +120,7 @@ func TestReplacedReportCopyVerdict(t *testing.T) {
 			}
 
 			cp.reportMu.Lock()
-			err = cp.refuseGoneReportCopy(t.Context(), reportIdentityOf(saved), selectedCopyReview{}, "Check again",
+			err := cp.refuseGoneReportCopy(t.Context(), reportIdentityOf(saved), selectedCopyReview{}, "Check again",
 				testwriter.ErrCopyReplaced)
 			cp.reportMu.Unlock()
 			assertRefusalSays(t, err, tc.refusal, "is no longer the folder this report was made in")

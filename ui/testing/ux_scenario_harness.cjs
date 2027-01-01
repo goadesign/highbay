@@ -8571,8 +8571,8 @@ async function checkLongAppliedDesignLinks(reader, captureDir) {
     const { requestId, responseStatusCode } = response.params;
     if (responseStatusCode !== 200) throw new Error("answer-receipt: the long result's Change Card request failed");
     const body = await send("Fetch.getResponseBody", { requestId });
-    const card = JSON.parse(Buffer.from(body.body, body.base64Encoded ? "base64" : "utf8").toString("utf8"));
-    const saved = card.design_updates.items.find(item => item.update_id === update);
+    const detail = JSON.parse(Buffer.from(body.body, body.base64Encoded ? "base64" : "utf8").toString("utf8"));
+    const saved = detail.card.design_updates.items.find(item => item.update_id === update);
     const designDoc = saved?.status.state === "applied"
       ? saved.status.changes.find(item => item.kind === "doc" && item.key === documentPath) : undefined;
     if (designDoc === undefined) throw new Error("answer-receipt: the long result has no saved reservation document");
@@ -8582,7 +8582,7 @@ async function checkLongAppliedDesignLinks(reader, captureDir) {
     saved.status.changes.push(...more);
     await send("Fetch.fulfillRequest", {
       requestId, responseCode: 200, responseHeaders: [{ name: "Content-Type", value: "application/json" }],
-      body: Buffer.from(JSON.stringify(card)).toString("base64"),
+      body: Buffer.from(JSON.stringify(detail)).toString("base64"),
     });
     await send("Fetch.disable", {});
     const trigger = 'document.querySelector(\'.answer-receipt-result[data-outcome="applied"] button\')';
@@ -8634,7 +8634,7 @@ async function readAnswerReceipts(tab) {
       headers: { authorization: "Bearer " + session },
     });
     if (!response.ok) throw new Error("Could not read the saved Change Card (HTTP " + response.status + ")");
-    const card = await response.json();
+    const { card } = await response.json();
     return { revision: card.request_revision, updates: card.design_updates.items };
   })()`);
 }

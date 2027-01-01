@@ -19,6 +19,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhighbayhttp "github.com/goadesign/highbay/gen/http/highbay/server"
 	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	goahttp "goa.design/goa/v3/http"
@@ -1140,10 +1141,10 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	changes, err := cp.ListChanges(guide)
 	require.NoError(t, err)
 	require.NotNil(t, changes.MigrationToFrame)
-	migration, err := cp.BeginMigrationChange(guide, &genhighbay.BeginMigrationChangePayload{
+	migration, err := testchange.OpenedRequest(cp.BeginMigrationChange(guide, &genhighbay.BeginMigrationChangePayload{
 		ChangeID: changes.MigrationToFrame.ChangeID, StartingCommit: changes.MigrationToFrame.StartingCommit,
 		Brief: "Move the existing service without changing its behavior.",
-	})
+	}))
 	require.NoError(t, err)
 	opened, err := cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: migration.ChangeID})
 	require.NoError(t, err)

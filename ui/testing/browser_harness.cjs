@@ -11518,7 +11518,9 @@ async function runMigrationScenario(dt, input, facts) {
       brief: "Preserve existing orders HTTP service behavior on the Golden Path." }),
   });
   if (!migResp.ok) throw new Error("begin_migration_change failed: " + migResp.status + " " + await migResp.text());
-  const { change_id: migrationChangeID } = await migResp.json();
+  const { request } = await migResp.json();
+  if (request.type !== "opened") throw new Error("The saved migration did not open.");
+  const migrationChangeID = request.value.change_id;
 
   const designingLinkShown = await until(tab, `(() => {
     const card = document.querySelector('.repair-card');

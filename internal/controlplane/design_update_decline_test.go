@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -247,11 +248,11 @@ func TestDeclineReleasesTheUpdateBeingApplied(t *testing.T) {
 			require.NoError(t, err)
 			secondOp := seedStudioAuthoredRefreshOp(t, cp, studioOwner, strings.Repeat("2", 32), "proposal",
 				evaluation, map[string]string{document: proposed})
-			revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+			revised, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 				ChangeID: card.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: agreed.Prompt,
 				RevisionNote: "Email the receipt.", StoryRefreshOpID: &secondOp,
 				Analysis: studioCP1RevisionAnalysis(agreed.Examples),
-			})
+			}))
 			require.NoError(t, err)
 			require.NotNil(t, revised.ProposedRevision)
 			proposal := revised.ProposedRevision.RequestRevision
@@ -286,8 +287,7 @@ func TestDeclineReleasesTheUpdateBeingApplied(t *testing.T) {
 			})
 			require.NoError(t, err)
 			assert.NoDirExists(t, old.InputDirectory)
-			declined, err := cp.GetChange(owner, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
-			require.NoError(t, err)
+			declined := mustGetChange(t, cp, owner, card.ChangeID)
 			states := map[string]genhighbay.DesignUpdateStateKind{}
 			for _, item := range declined.DesignUpdates.Items {
 				states[item.UpdateID] = item.Status.Kind()

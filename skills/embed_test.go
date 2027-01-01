@@ -19,7 +19,7 @@ func TestSkillAsksSystemChoicesAsDecisions(t *testing.T) {
 	assert.NotContains(t, md, "into the\n  analysis's `ambiguities` with concrete options")
 	assert.NotContains(t, md, "integration choice in `ambiguities`")
 	// Only Change Card questions use pending_answers and edit by saved ID.
-	assert.Contains(t, md, "`pending_answers` in `get_change` lists Change Card answers")
+	assert.Contains(t, md, "In `get_change`, read `pending_answers` on `card.proposed_revision`")
 	assert.Contains(t, md, "`question_edits`, name its saved question by ID and include the exact answer")
 	assert.Contains(t, md, "in `options` and as `draft_option`.")
 	// The skill settles Decision answers the way the Golden Path does.

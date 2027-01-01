@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
@@ -285,8 +286,7 @@ func TestApproveAndMerge(t *testing.T) {
 		require.Len(t, landing.MergedAgreements, 1)
 		assert.Equal(t, f.payload.RequestRevision, landing.MergedAgreements[0].RequestRevision)
 		assert.Equal(t, report.Digest, approved.Approval.ReportDigest)
-		current, err := f.cp.GetChange(f.ctx, &genhighbay.GetChangePayload{ChangeID: f.payload.ChangeID})
-		require.NoError(t, err)
+		current := mustGetChange(t, f.cp, f.ctx, f.payload.ChangeID)
 		assert.Equal(t, enhancement.RequestRevision, current.RequestRevision)
 		assert.Nil(t, current.Approval)
 		require.NotNil(t, current.LastMerge)
@@ -431,8 +431,7 @@ func TestApproveAndMerge(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, changes.Changes, 1)
 		assert.Equal(t, landed, changes.Changes[0].LastMerge)
-		card, err := f.cp.GetChange(f.ctx, &genhighbay.GetChangePayload{ChangeID: f.payload.ChangeID})
-		require.NoError(t, err)
+		card := mustGetChange(t, f.cp, f.ctx, f.payload.ChangeID)
 		assert.Equal(t, landed, card.LastMerge)
 		require.NotNil(t, card.LandedApproval)
 		assert.Equal(t, report.Digest, card.LandedApproval.ReportDigest)
@@ -518,8 +517,7 @@ func TestOpenBuildMergedInGit(t *testing.T) {
 	assert.Equal(t, observed.RunID, project.Merged[0].RunID)
 	assert.Nil(t, project.Merged[0].Landing)
 
-	change, err := f.cp.GetChange(f.ctx, &genhighbay.GetChangePayload{ChangeID: f.payload.ChangeID})
-	require.NoError(t, err)
+	change := mustGetChange(t, f.cp, f.ctx, f.payload.ChangeID)
 	assert.Nil(t, change.LastMerge)
 	assert.Nil(t, change.LandedApproval)
 	list, err := f.cp.ListChanges(f.ctx)
@@ -605,10 +603,10 @@ func TestAddingAnUnrelatedAgreementKeepsTheLateDefectVisible(t *testing.T) {
 		Scenario: "A second ping succeeds", InputSummary: "hello again",
 		ExpectedOutcome: "Alpha recorded the second item", VerificationKind: "deterministic",
 	})
-	revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	revised, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: first.ChangeID, RequestRevision: first.RequestRevision, Prompt: first.Prompt,
 		RevisionNote: analysis.Summary, StoryRefreshOpID: refresh.OpID, Analysis: analysis,
-	})
+	}))
 	require.NoError(t, err)
 	proposal := revised.ProposedRevision
 	require.NotNil(t, proposal)

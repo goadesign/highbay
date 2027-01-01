@@ -445,8 +445,7 @@ func TestStudioVerificationRunsPathRedactionOnRealOSError(t *testing.T) {
 	require.Error(t, approveErr)
 	assert.NotContains(t, approveErr.Error(), f.cfg.RunsDir, "ApproveMerge must not leak runsDir")
 
-	card, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: f.card.ChangeID})
-	require.NoError(t, err)
+	card := mustGetChange(t, cp, user, f.card.ChangeID)
 	assert.Nil(t, card.Approval)
 	require.NotNil(t, card.UnverifiedApproval)
 	assert.Equal(t, approval.RunID, card.UnverifiedApproval.Approval.RunID)

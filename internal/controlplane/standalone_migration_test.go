@@ -8,6 +8,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -112,9 +113,9 @@ func TestStandaloneMigrationStopsWithoutLosingEvidence(t *testing.T) {
 	assert.Equal(t, "conflict", goaErrorName(err), "the claimed notification won the race with Stop")
 	finishNotice()
 	cp.work.wait(checkWork)
-	framed, err := cp.BeginMigrationChange(guide, &genhighbay.BeginMigrationChangePayload{
+	framed, err := testchange.OpenedRequest(cp.BeginMigrationChange(guide, &genhighbay.BeginMigrationChangePayload{
 		ChangeID: task.ChangeID, StartingCommit: task.StartingCommit, Brief: "Preserve the existing program.",
-	})
+	}))
 	require.NoError(t, err)
 	assert.Equal(t, fresh.MigrationChangeID, framed.ChangeID)
 	workspace, err = cp.GetWorkspace(user)

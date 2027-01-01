@@ -311,9 +311,8 @@ func TestFirstMessagesNameOnlyAllowedOperations(t *testing.T) {
 			if role == "guide" && (operation == "draft_option" || operation == "draft_answers" ||
 				operation == "pending_answers" || operation == "worked_example" ||
 				operation == "change_id" || operation == "outcomes_revision" ||
-				operation == "proposed_revision" || operation == "request_revision" ||
 				operation == "previous_revision" ||
-				operation == "needs_decision" || operation == "last_merge" ||
+				operation == "needs_decision" ||
 				operation == "reply_to" || operation == "input_directory" ||
 				operation == "next_action" ||
 				operation == string(genhighbay.BriefNextActionKindAddressCorrection) ||
@@ -391,7 +390,7 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 		{"guide", []string{
 			"After opening the brief and before interpreting it, read highbay://golden-path",
 			"Load highbay://model-diagram-writing when you reach the step that authors a C4 design.",
-			"call begin_change with the person's exact words, then open its returned change with get_brief",
+			"call begin_change with the person's exact words.",
 			"call init_project to initialize the project folder in place. If the user gave a module path, pass the module path and set dir to \".\".",
 			"For ordinary design work, call update_draft before each new change and edit the draft folder it returns.",
 			"Edit that folder and call refresh_drawing_review with the drawing review's change ID.",
@@ -400,7 +399,7 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"Never edit the project folder or copy design files between it and the draft",
 			"When one is in the project folder, tell the person what to correct and wait",
 			"In a system design put Decisions in design/stories/ and send an empty analysis.ambiguities list on the first proposal.",
-			"Open the saved design with get_studio_snapshot using the change_id and the exact proposed_revision.request_revision or request_revision.",
+			"Open relevant Flows, affected operations and documents with read_design_detail using the returned revision.",
 		}},
 		{"skeptic", []string{
 			"You are the independent read-only Skeptic reviewing evaluated System Studio revisions",

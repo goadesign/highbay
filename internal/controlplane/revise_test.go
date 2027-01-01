@@ -23,6 +23,7 @@ import (
 	genhighbaytools "github.com/goadesign/highbay/gen/highbay/toolsets/highbay"
 	genmcpadapter "github.com/goadesign/highbay/gen/mcp_highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/testchange"
 )
 
 // TestReviseChangeOverHTTPAndMCP verifies revise_change over the Go service,
@@ -70,9 +71,9 @@ func TestReviseChangeOverHTTPAndMCP(t *testing.T) {
 		}
 	}
 	revise := func(ctx context.Context, changeID, rev string, analysis *genhighbay.CP1RevisionAnalysis) (*genhighbay.ChangeCard, error) {
-		return cp.ReviseChange(ctx, &genhighbay.ReviseChangePayload{
+		return testchange.OpenedDesignCard(cp.ReviseChange(ctx, &genhighbay.ReviseChangePayload{
 			ChangeID: changeID, RequestRevision: rev, Prompt: "Refunds up to $100 are instant.", RevisionNote: "Revise the change.", Analysis: analysis,
-		})
+		}))
 	}
 
 	_, err = revise(aliceCtx, "missing", r1.RequestRevision, revision("Refunds up to $100 are instant.", "check_01"))
@@ -129,16 +130,8 @@ func TestReviseChangeOverHTTPAndMCP(t *testing.T) {
 	})
 	status, body := postJSON(t, srv.URL+"/changes/revise", "alice-token", string(httpBody))
 	require.Equal(t, http.StatusOK, status, body)
-	type changeBody struct {
-		Status           string `json:"status"`
-		RequestRevision  string `json:"request_revision"`
-		ProposedRevision *struct {
-			Summary         string `json:"summary"`
-			RequestRevision string `json:"request_revision"`
-		} `json:"proposed_revision"`
-	}
-	var httpCard changeBody
-	require.NoError(t, json.Unmarshal([]byte(body), &httpCard))
+	httpCard, err := testchange.OpenedDesignCard(genhighbay.DecodeSavedDesign([]byte(body)))
+	require.NoError(t, err)
 	assert.Equal(t, StatusConfirmed, httpCard.Status, "the agreed revision stays in force")
 	assert.Equal(t, r1.RequestRevision, httpCard.RequestRevision)
 	require.NotNil(t, httpCard.ProposedRevision)
@@ -154,8 +147,8 @@ func TestReviseChangeOverHTTPAndMCP(t *testing.T) {
 	complete, ok = res.Outcome.AsComplete()
 	require.True(t, ok)
 	require.False(t, complete.IsError != nil && *complete.IsError)
-	var mcpCard changeBody
-	require.NoError(t, json.Unmarshal(complete.StructuredContent, &mcpCard))
+	mcpCard, err := testchange.OpenedDesignCard(genhighbay.DecodeSavedDesign(complete.StructuredContent))
+	require.NoError(t, err)
 	assert.Equal(t, StatusConfirmed, mcpCard.Status)
 	require.NotNil(t, mcpCard.ProposedRevision)
 	assert.Equal(t, "Refunds up to $150 are instant via MCP.", mcpCard.ProposedRevision.Summary)
@@ -182,7 +175,7 @@ func TestReviseChangeSavesARevisionThatOnlyItsContentDetermines(t *testing.T) {
 		Artifacts: map[string]string{"orders": strings.Repeat("e", 64)},
 	})
 	kept := approved.Examples[0].ID
-	revised, err := cp.ReviseChange(alice, &genhighbay.ReviseChangePayload{
+	revised, err := testchange.OpenedDesignCard(cp.ReviseChange(alice, &genhighbay.ReviseChangePayload{
 		ChangeID: "chg", RequestRevision: approved.RequestRevision, Prompt: "Refunds up to $60 are instant.",
 		RevisionNote: "Revise the change.",
 		Analysis: &genhighbay.CP1RevisionAnalysis{
@@ -195,7 +188,7 @@ func TestReviseChangeSavesARevisionThatOnlyItsContentDetermines(t *testing.T) {
 			RemovedExampleIds:  []string{},
 			PreservedBehaviors: []string{},
 		},
-	})
+	}))
 	require.NoError(t, err)
 	assert.Equal(t, StatusConfirmed, revised.Status, "the confirmed revision stays in force")
 	assert.Equal(t, approved.RequestRevision, revised.RequestRevision)
@@ -218,7 +211,7 @@ func TestReviseChangeSavesARevisionThatOnlyItsContentDetermines(t *testing.T) {
 	r1 = attachBuildSnapshot(t, cp, "rev")
 	require.Equal(t, StatusNeedsConfirmation, r1.Status)
 	check01 := "check_01"
-	r2, err := cp.ReviseChange(alice, &genhighbay.ReviseChangePayload{
+	r2, err := testchange.OpenedDesignCard(cp.ReviseChange(alice, &genhighbay.ReviseChangePayload{
 		ChangeID: "rev", RequestRevision: r1.RequestRevision, Prompt: "Refunds up to $50 are instant; shipping is open.",
 		RevisionNote: "Revise the change.",
 		Analysis: &genhighbay.CP1RevisionAnalysis{
@@ -233,14 +226,14 @@ func TestReviseChangeSavesARevisionThatOnlyItsContentDetermines(t *testing.T) {
 			RemovedExampleIds:  []string{},
 			PreservedBehaviors: []string{"Cross-tenant order lookups return 404 Not Found."},
 		},
-	})
+	}))
 	require.NoError(t, err)
 	require.Len(t, r2.Ambiguities, 1)
 	assert.Equal(t, r1.Ambiguities[0].ID, r2.Ambiguities[0].ID)
 	assert.Equal(t, "Does shipping count toward the limit?", r2.Ambiguities[0].Question)
 	assert.NotEqual(t, r1.RequestRevision, r2.RequestRevision)
 
-	r3, err := cp.ReviseChange(alice, &genhighbay.ReviseChangePayload{
+	r3, err := testchange.OpenedDesignCard(cp.ReviseChange(alice, &genhighbay.ReviseChangePayload{
 		ChangeID: "rev", RequestRevision: r2.RequestRevision, Prompt: r1.Prompt,
 		RevisionNote: "Revise the change.",
 		Analysis: &genhighbay.CP1RevisionAnalysis{
@@ -255,7 +248,7 @@ func TestReviseChangeSavesARevisionThatOnlyItsContentDetermines(t *testing.T) {
 			RemovedExampleIds:  []string{},
 			PreservedBehaviors: r1.PreservedBehaviors,
 		},
-	})
+	}))
 	require.NoError(t, err)
 	assert.Equal(t, r1.RequestRevision, r3.RequestRevision, "request_revision is a digest of the card's content alone, without the revision note")
 	require.NotNil(t, r3.RevisionNote, "the revision keeps the note it was sent with")
@@ -281,7 +274,7 @@ func TestReviseChangeConcurrentRevisionsSaveOnlyOne(t *testing.T) {
 		wg.Go(func() {
 			<-start
 			check01 := "check_01"
-			cards[i], results[i] = cp.ReviseChange(alice, &genhighbay.ReviseChangePayload{
+			cards[i], results[i] = testchange.OpenedDesignCard(cp.ReviseChange(alice, &genhighbay.ReviseChangePayload{
 				ChangeID: "chg", RequestRevision: r1.RequestRevision, Prompt: "Refunds up to $100 are instant.",
 				RevisionNote: "Revise the change.",
 				Analysis: &genhighbay.CP1RevisionAnalysis{
@@ -294,7 +287,7 @@ func TestReviseChangeConcurrentRevisionsSaveOnlyOne(t *testing.T) {
 					RemovedExampleIds:  []string{},
 					PreservedBehaviors: []string{},
 				},
-			})
+			}))
 		})
 	}
 	close(start)
@@ -310,8 +303,7 @@ func TestReviseChangeConcurrentRevisionsSaveOnlyOne(t *testing.T) {
 		assertServiceError(t, err, "conflict")
 	}
 	require.NotNil(t, saved)
-	current, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
+	current := mustGetChange(t, cp, alice, "chg")
 	assert.Equal(t, saved.RequestRevision, current.RequestRevision)
 }
 
@@ -361,8 +353,7 @@ func TestSavedStoriesStayPairedWithTheirSourceAcrossConfirmAndRevise(t *testing.
 	writeWorkspaceFiles(t, wsDir, validWorkspaceStub("package design // workspace moved on without refreshing\n"))
 	cp := newControlPlane(t, Options{CardsDir: cardsDir, WorkspaceDir: wsDir})
 
-	loaded, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg-story-saved"})
-	require.NoError(t, err)
+	loaded := mustGetChange(t, cp, alice, "chg-story-saved")
 	assert.Equal(t, proposed.RequestRevision, loaded.RequestRevision)
 	require.Len(t, loaded.Stories, 1)
 	assert.Equal(t, "Order Refunds", loaded.Stories[0].Name)
@@ -382,7 +373,7 @@ func TestSavedStoriesStayPairedWithTheirSourceAcrossConfirmAndRevise(t *testing.
 	assert.NotEqual(t, proposed.RequestRevision, confirmed.RequestRevision)
 
 	check01 := "check_01"
-	revised, err := cp.ReviseChange(alice, &genhighbay.ReviseChangePayload{
+	revised, err := testchange.OpenedDesignCard(cp.ReviseChange(alice, &genhighbay.ReviseChangePayload{
 		ChangeID:        "chg-story-saved",
 		RequestRevision: confirmed.RequestRevision,
 		Prompt:          "Refunds up to $60 are instant.",
@@ -400,7 +391,7 @@ func TestSavedStoriesStayPairedWithTheirSourceAcrossConfirmAndRevise(t *testing.
 			RemovedExampleIds:  []string{},
 			PreservedBehaviors: []string{"Cross-tenant order lookups return 404 Not Found."},
 		},
-	})
+	}))
 	require.NoError(t, err)
 	proposal := proposalCard(t, revised)
 	assert.Equal(t, loaded.Stories, proposal.Stories, "omitting story_refresh_op_id keeps the agreed Story")
@@ -444,19 +435,17 @@ func TestStoryWithActorsAndNoFlowsSurvivesReloadAndIdenticalRevision(t *testing.
 	require.Len(t, card.Stories, 1)
 	assert.Len(t, card.Stories[0].Actors, 2)
 	assert.Empty(t, card.Stories[0].Flows)
-	beforeClose, err := first.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
-	require.NoError(t, err)
+	beforeClose := mustGetChange(t, first, alice, card.ChangeID)
 	require.NoError(t, first.Close())
 
 	// A later workspace edit cannot change the adopted actor-only Story/source pair.
 	writeWorkspaceFiles(t, workspace, validWorkspaceStub("package design // later edit\n"))
 	reopened := newControlPlane(t, Options{CardsDir: cardsDir, WorkspaceDir: workspace})
-	loaded, err := reopened.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
-	require.NoError(t, err)
+	loaded := mustGetChange(t, reopened, alice, card.ChangeID)
 	assert.Equal(t, beforeClose, loaded)
 	priorID := loaded.Examples[0].ID
 	example := analysis.Examples[0]
-	revised, err := reopened.ReviseChange(alice, &genhighbay.ReviseChangePayload{
+	revised, err := testchange.OpenedDesignCard(reopened.ReviseChange(alice, &genhighbay.ReviseChangePayload{
 		ChangeID: card.ChangeID, RequestRevision: loaded.RequestRevision, Prompt: card.Prompt,
 		RevisionNote: "Revise the change.",
 		Analysis: &genhighbay.CP1RevisionAnalysis{
@@ -467,7 +456,7 @@ func TestStoryWithActorsAndNoFlowsSurvivesReloadAndIdenticalRevision(t *testing.
 			}},
 			RemovedExampleIds: []string{}, PreservedBehaviors: analysis.PreservedBehaviors,
 		},
-	})
+	}))
 	require.NoError(t, err)
 	assert.Equal(t, card.RequestRevision, revised.RequestRevision)
 	assert.Equal(t, loaded.Stories, revised.Stories)
@@ -519,8 +508,11 @@ func TestAdoptStoryRefreshOnProposeAndRevise(t *testing.T) {
 	})
 	status, body := postJSON(t, srv.URL+"/changes/propose", "alice-token", string(proposeBody))
 	require.Equal(t, http.StatusOK, status, body)
-	httpProposed, err := genhighbaytools.UnmarshalProposeChangeResult([]byte(body))
+	httpResult, err := genhighbaytools.UnmarshalProposeChangeResult([]byte(body))
 	require.NoError(t, err)
+	httpDesign, ok := httpResult.Design.AsOpened()
+	require.True(t, ok)
+	httpProposed := httpDesign.Card
 	require.Len(t, httpProposed.Stories, 1)
 	assert.Equal(t, "Order Refunds", httpProposed.Stories[0].Name)
 
@@ -550,8 +542,12 @@ func TestAdoptStoryRefreshOnProposeAndRevise(t *testing.T) {
 	complete, ok := res.Outcome.AsComplete()
 	require.True(t, ok)
 	require.False(t, complete.IsError != nil && *complete.IsError, "unexpected MCP error: %+v", complete.Content)
-	mcpProposed, err := genhighbaytools.UnmarshalProposeChangeResult(complete.StructuredContent)
+	mcpResult, err := genhighbaytools.UnmarshalProposeChangeResult(complete.StructuredContent)
 	require.NoError(t, err)
+	mcpDesign, ok := mcpResult.Design.AsOpened()
+	require.True(t, ok)
+	mcpProposed := mcpDesign.Card
+	assert.Equal(t, httpDesign.Overview, mcpDesign.Overview)
 	assert.Equal(t, httpProposed.RequestRevision, mcpProposed.RequestRevision)
 	assert.Equal(t, httpProposed.Stories, mcpProposed.Stories)
 
@@ -598,21 +594,24 @@ func TestAdoptStoryRefreshOnProposeAndRevise(t *testing.T) {
 	complete, ok = res.Outcome.AsComplete()
 	require.True(t, ok)
 	require.False(t, complete.IsError != nil && *complete.IsError)
-	mcpRevised, err := genhighbaytools.UnmarshalReviseChangeResult(complete.StructuredContent)
+	revisedResult, err := genhighbaytools.UnmarshalReviseChangeResult(complete.StructuredContent)
 	require.NoError(t, err)
+	revisedDesign, ok := revisedResult.Design.AsOpened()
+	require.True(t, ok)
+	mcpRevised := revisedDesign.Card
 	require.Len(t, mcpRevised.Stories, 1)
 	assert.True(t, mcpRevised.Stories[0].Flows[1].Complete)
 	assert.Len(t, mcpRevised.Stories[0].Flows[1].Steps, 3)
 
 	// Revising chg-http in cp without story_refresh_op_id keeps storiesV1, so its
 	// request_revision differs from mcpRevised (which adopted storiesV2).
-	keptV1, err := cp.ReviseChange(aliceCtx, &genhighbay.ReviseChangePayload{
+	keptV1, err := testchange.OpenedDesignCard(cp.ReviseChange(aliceCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:        "chg-http",
 		RequestRevision: httpProposed.RequestRevision,
 		Prompt:          "Refunds up to $50 are instant.",
 		RevisionNote:    "Revise the change.",
 		Analysis:        revAnalysis,
-	})
+	}))
 	require.NoError(t, err)
 	assert.False(t, keptV1.Stories[0].Flows[1].Complete)
 	assert.NotEqual(t, keptV1.RequestRevision, mcpRevised.RequestRevision, "adding a flow step changes request_revision")
@@ -638,14 +637,14 @@ func TestAdoptStoryRefreshOnProposeAndRevise(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, string(rawZeroBytes), `"stories":null`)
 
-	revisedToZero, err := cp.ReviseChange(aliceCtx, &genhighbay.ReviseChangePayload{
+	revisedToZero, err := testchange.OpenedDesignCard(cp.ReviseChange(aliceCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:         "chg-http",
 		RequestRevision:  keptV1.RequestRevision,
 		Prompt:           "Refunds up to $50 are instant.",
 		RevisionNote:     "Revise the change.",
 		StoryRefreshOpID: &opZero,
 		Analysis:         revAnalysis,
-	})
+	}))
 	require.NoError(t, err)
 	assert.Nil(t, revisedToZero.Stories)
 	plainWorkspace := t.TempDir()
@@ -657,13 +656,13 @@ func TestAdoptStoryRefreshOnProposeAndRevise(t *testing.T) {
 		Analysis: refundAnalysis("Refunds up to $50 are instant."),
 	})
 	require.NoError(t, err)
-	revisedPlain, err := cpPlain.ReviseChange(aliceCtx, &genhighbay.ReviseChangePayload{
+	revisedPlain, err := testchange.OpenedDesignCard(cpPlain.ReviseChange(aliceCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:        "chg-http",
 		RequestRevision: plainHTTP.RequestRevision,
 		Prompt:          "Refunds up to $50 are instant.",
 		RevisionNote:    "Revise the change.",
 		Analysis:        revAnalysis,
-	})
+	}))
 	require.NoError(t, err)
 	assert.Equal(t, revisedPlain.RequestRevision, revisedToZero.RequestRevision)
 }
@@ -977,12 +976,11 @@ func TestReviseChangeRecordsTheRevisionNote(t *testing.T) {
 
 	_, err := cp.ReviseChange(user, payload("  "))
 	assertRefused(t, err, "unprocessable")
-	unchanged, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
+	unchanged := mustGetChange(t, cp, user, "chg")
 	assert.Nil(t, unchanged.ProposedRevision, "a refused revision saves nothing")
 
 	note := "Legal requires pre-approval of refund rules."
-	revised, err := cp.ReviseChange(user, payload(note))
+	revised, err := testchange.OpenedDesignCard(cp.ReviseChange(user, payload(note)))
 	require.NoError(t, err)
 	require.NotNil(t, revised.ProposedRevision)
 	require.NotNil(t, revised.ProposedRevision.RevisionNote)
@@ -991,8 +989,7 @@ func TestReviseChangeRecordsTheRevisionNote(t *testing.T) {
 
 	require.NoError(t, cp.Close())
 	reopened := newControlPlane(t, options)
-	reloaded, err := reopened.GetChange(user, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
+	reloaded := mustGetChange(t, reopened, user, "chg")
 	require.NotNil(t, reloaded.ProposedRevision.RevisionNote, "the note survives a reload")
 	assert.Equal(t, note, *reloaded.ProposedRevision.RevisionNote)
 
