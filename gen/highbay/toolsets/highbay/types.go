@@ -1083,8 +1083,8 @@ type (
 	PreviewArchitecturePayload = struct {
 		// Change Card identifier.
 		ChangeID string
-		// request_revision of the revision to show: the revision in force, confirmed
-		// or awaiting confirmation, or the revision proposed beside a confirmed card.
+		// request_revision of the saved revision to show: the one in force, a
+		// proposal, or an earlier one, such as the one an open build was started from.
 		RequestRevision string
 	}
 	// PreviewArchitectureResult defines the JSON result for the highbay.preview_architecture tool.
@@ -1696,8 +1696,6 @@ type (
 	VerifyChangePayload = struct {
 		// Confirmed Change Card identifier.
 		ChangeID string
-		// Current request_revision of the confirmed Change Card.
-		RequestRevision string
 		// Full commit ID of the candidate to build and verify (40 or 64 lowercase hex
 		// characters).
 		CandidateCommit string
@@ -2247,14 +2245,15 @@ type (
 	BuilderAssignment = struct {
 		// Change Card to build; get_change takes it.
 		ChangeID string
-		// Change Card revision to build; verify_change takes it.
+		// Change Card revision to build. It stays this one while the build is open,
+		// until the user updates or replaces the build.
 		RequestRevision string
 		// True when request_revision is the change's agreed revision, the one in
 		// force, as get_build reports it. It stays true while a proposed revision
 		// waits and when a refreshed draft is adopted without changing
 		// request_revision. If adoption or confirmation changes the agreed
-		// request_revision, it becomes false; verify_change refuses this earlier
-		// revision, and the assignment stays as it is until the user builds again.
+		// request_revision, it becomes false; the assignment and every call you make
+		// for it stay on this revision until the user updates or replaces the build.
 		InForce bool
 		// True once you read this assignment in full with get_builder_assignment.
 		Read bool

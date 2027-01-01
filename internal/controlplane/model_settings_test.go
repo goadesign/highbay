@@ -523,7 +523,7 @@ func TestStoredEvaluatorRunsReceiveEveryHeldProviderSnapshot(t *testing.T) {
 	})
 	verifyOnce := func() string {
 		t.Helper()
-		run, err := cp.VerifyChange(asCaller("alice@example.com", CallerBuilder), &genhighbay.VerifyChangePayload{ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: candidate})
+		run, err := cp.VerifyChange(asCaller("alice@example.com", CallerBuilder), &genhighbay.VerifyChangePayload{ChangeID: "chg", CandidateCommit: candidate})
 		require.NoError(t, err)
 		return waitForPresence(t, filepath.Join(report, "run"), run.RunID)
 	}
@@ -564,7 +564,7 @@ func TestWrittenTestRunsReceiveNoProviderSettings(t *testing.T) {
 	acceptTests(t, cp, "chg", repo.tests)
 	readBuilderCandidateFixture(t, cp, card, repo.candidate)
 	run, err := cp.VerifyChange(asCaller("alice@example.com", CallerBuilder), &genhighbay.VerifyChangePayload{
-		ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: repo.candidate,
+		ChangeID: "chg", CandidateCommit: repo.candidate,
 	})
 	require.NoError(t, err)
 	assert.Equal(t, "ANTHROPIC_API_KEY=\nFIRST_KEY=\nANTHROPIC_BASE_URL=\nANTHROPIC_ADMIN_KEY=\nOPENAI_API_KEY=\nOPENAI_ORG_ID=\nOPENAI_ADMIN_KEY=\n",

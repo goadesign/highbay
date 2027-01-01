@@ -128,7 +128,7 @@ func ToolSchema(name tools.Ident) (*genregistry.ToolSchema, bool) {
 	case "highbay.verify_change":
 		return declarations.schema9097(), true
 	case "highbay.withdraw_question":
-		return declarations.schema9177(), true
+		return declarations.schema9175(), true
 	default:
 		return nil, false
 	}

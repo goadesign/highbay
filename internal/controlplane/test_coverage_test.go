@@ -184,7 +184,7 @@ func TestWrittenTestSelectionKeepsItsAcceptedCoverage(t *testing.T) {
 	cp.mu.Unlock()
 	require.NoError(t, err)
 	cp.mu.RLock()
-	selection, err := cp.testsChoice(Principal{ID: agreedOwner}, card.ChangeID, card.RequestRevision)
+	selection, err := cp.testsChoice(Principal{ID: agreedOwner}, card.ChangeID)
 	cp.mu.RUnlock()
 	require.NoError(t, err)
 	assert.Equal(t, standInCommit, selection.commit)

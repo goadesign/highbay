@@ -27,13 +27,17 @@ import (
 type (
 	// heldBuild is a saved build together with its change card and whether it
 	// is for its change's revision in force, as every read of a build or an
-	// assignment reports.
+	// assignment reports. While a build is open, its Builder and Tester work on
+	// file.RequestRevision. A newer agreement changes nothing for them until
+	// the user updates or replaces the build, so their calls take the version
+	// from file and never refuse because record holds a newer one.
 	heldBuild struct {
 		// file is the saved build.
 		file buildFile
 		// record is the saved Change Card for file.ChangeID.
 		record storedChangeCard
-		// inForce is buildInForce for file and its change's card.
+		// inForce is buildInForce for file and its change's card. It tells a
+		// reader that a newer agreement waits; it holds nothing back.
 		inForce bool
 		// storedEvaluator is true when the project configures the
 		// project verifies with its stored evaluator (storedEvaluator): then

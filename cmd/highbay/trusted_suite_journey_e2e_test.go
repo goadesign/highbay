@@ -227,7 +227,7 @@ func assertVerifyRefusedWithoutBuild(
 	card, err := genhighbay.DecodeChangeCard(trustedSuiteCall(t, stepContext(t, journeyQuickWait), client, "confirm_intent", args))
 	require.NoError(t, err)
 	args, err = genhighbay.EncodeVerifyChangePayload(&genhighbay.VerifyChangePayload{
-		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, CandidateCommit: candidateCommit,
+		ChangeID: card.ChangeID, CandidateCommit: candidateCommit,
 	})
 	require.NoError(t, err)
 	result, err := client.ToolsCall(stepContext(t, journeyQuickWait), &genmcphighbay.ToolsCallPayload{Name: "verify_change", Arguments: args})

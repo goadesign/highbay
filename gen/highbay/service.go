@@ -143,14 +143,15 @@ type Service interface {
 	// Return the Checkpoint 2 C4 container topology, tool contracts, and Goa-AI
 	// guardrails of one saved Change Card revision, from the architecture its
 	// refresh evaluated and the revision saved; it reads and evaluates no file.
-	// The revision is the one in force, confirmed or awaiting confirmation, or the
-	// one proposed beside a confirmed card, so the user reviews the architecture
-	// before confirming: confirming queues the change to build. It refuses a
-	// design with no Goa API or Service container and an agent without positive
-	// TimeBudget and DefaultCaps(MaxToolCalls). The result reports what the design
-	// declares; it does not compare the design with the Change Card's
-	// requirements. The guide sees the architecture of an unsaved draft with
-	// highbay preview -dir <draft_folder>.
+	// The revision can be any the change has saved: the one in force, a proposal,
+	// or an earlier one, such as the one an open build was started from. The user
+	// reviews a proposal's architecture before confirming it, because confirming
+	// queues the change to build. It refuses a design with no Goa API or Service
+	// container and an agent without positive TimeBudget and
+	// DefaultCaps(MaxToolCalls). The result reports what the design declares; it
+	// does not compare the design with the Change Card's requirements. The guide
+	// sees the architecture of an unsaved draft with highbay preview -dir
+	// <draft_folder>.
 	PreviewArchitecture(context.Context, *PreviewArchitecturePayload) (res *ArchitecturePreviewResult, err error)
 	// Replace a prompt template on the live target started by start_live_target
 	// and return the version that target accepted. A rejected update leaves the
@@ -161,8 +162,9 @@ type Service interface {
 	// draft_override to this server's one live target. The Builder starts it with
 	// its tool, and the user starts a result with start_result. Stored
 	// verification settings use the operator's evaluator and need no build.
-	// Otherwise the change's current revision must have a build with accepted
-	// tests. The candidate programs come from candidate_commit and the test
+	// Otherwise the change must have an open build with accepted tests. An open
+	// build runs at its own request_revision, also after the user agrees to a
+	// newer one. The candidate programs come from candidate_commit and the test
 	// program from the accepted tests commit. When the generated test program
 	// declares no model gateway, the target starts without a model connection.
 	// Other written test programs require a chosen model. With a direct provider
@@ -206,29 +208,30 @@ type Service interface {
 	// stop, an accepted replacement, or server restart, and a failed start until
 	// the next accepted start or server restart.
 	GetLiveTarget(context.Context) (res *LiveTargetStatus, err error)
-	// Start Checkpoint 4 verification of a candidate commit for the owner's
-	// confirmed Change Card revision and return its run_id at once. The change's
-	// build must be the project's open build, not dropped, and the builder's
-	// working copy must have joined it. Every service slice must be checked at the
-	// current base_generation and candidate_commit must equal assembled_commit on
-	// highbay/build-<n>. Before any run Highbay checks, with git in the project's
-	// repository: the candidate is on highbay/build-<n>, descends from the build's
-	// base and is not that base (except Tester-only Flow/Example builds), and
-	// holds no commit of another build's branch that the base lacks; its authored
-	// design files across design/, services/*/design/, diagram/, and docs/design/
-	// match the build's agreed design source version for version; and every design
-	// version at its merge base with the project's commit is one the revision was
-	// made from. With verification settings stored with highbay verification set,
-	// the run uses the operator's evaluator. Otherwise Highbay must have accepted
-	// the build's tests: the run builds the candidate's service binaries from the
-	// candidate commit and runs the generated entry point of the tests at the
-	// accepted commit. The server builds the commit and runs the tests in a
-	// separate process that keeps running when the caller disconnects or the
-	// server restarts; the builds, the tests and the programs they start run as
-	// ordinary processes with the user's file and network access. get_verification
-	// reads its state. Only the builder view of the report is ever returned, with
-	// where its tests came from. A candidate the user already merged still
-	// verifies.
+	// Start Checkpoint 4 verification of a candidate commit for the change's open
+	// build and return its run_id at once. The run is for the request_revision
+	// that build was started from, also after the user agrees to a newer one. The
+	// change's build must be the project's open build, not dropped, and the
+	// builder's working copy must have joined it. Every service slice must be
+	// checked at the current base_generation and candidate_commit must equal
+	// assembled_commit on highbay/build-<n>. Before any run Highbay checks, with
+	// git in the project's repository: the candidate is on highbay/build-<n>,
+	// descends from the build's base and is not that base (except Tester-only
+	// Flow/Example builds), and holds no commit of another build's branch that the
+	// base lacks; its authored design files across design/, services/*/design/,
+	// diagram/, and docs/design/ match the build's agreed design source version
+	// for version; and every design version at its merge base with the project's
+	// commit is one the revision was made from. With verification settings stored
+	// with highbay verification set, the run uses the operator's evaluator.
+	// Otherwise Highbay must have accepted the build's tests: the run builds the
+	// candidate's service binaries from the candidate commit and runs the
+	// generated entry point of the tests at the accepted commit. The server builds
+	// the commit and runs the tests in a separate process that keeps running when
+	// the caller disconnects or the server restarts; the builds, the tests and the
+	// programs they start run as ordinary processes with the user's file and
+	// network access. get_verification reads its state. Only the builder view of
+	// the report is ever returned, with where its tests came from. A candidate the
+	// user already merged still verifies.
 	VerifyChange(context.Context, *VerifyChangePayload) (res *VerificationRun, err error)
 	// Return the current state of a verification run to the owner who started it:
 	// running, completed with the builder view of its report, or not completed
@@ -2453,14 +2456,15 @@ type BuilderAssigned struct {
 type BuilderAssignment struct {
 	// Change Card to build; get_change takes it.
 	ChangeID string
-	// Change Card revision to build; verify_change takes it.
+	// Change Card revision to build. It stays this one while the build is open,
+	// until the user updates or replaces the build.
 	RequestRevision string
 	// True when request_revision is the change's agreed revision, the one in
 	// force, as get_build reports it. It stays true while a proposed revision
 	// waits and when a refreshed draft is adopted without changing
 	// request_revision. If adoption or confirmation changes the agreed
-	// request_revision, it becomes false; verify_change refuses this earlier
-	// revision, and the assignment stays as it is until the user builds again.
+	// request_revision, it becomes false; the assignment and every call you make
+	// for it stay on this revision until the user updates or replaces the build.
 	InForce bool
 	// True once you read this assignment in full with get_builder_assignment.
 	Read bool
@@ -6079,8 +6083,8 @@ type PrepareTestsAgainPayload struct {
 type PreviewArchitecturePayload struct {
 	// Change Card identifier.
 	ChangeID string
-	// request_revision of the revision to show: the revision in force, confirmed
-	// or awaiting confirmation, or the revision proposed beside a confirmed card.
+	// request_revision of the saved revision to show: the one in force, a
+	// proposal, or an earlier one, such as the one an open build was started from.
 	RequestRevision string
 }
 
@@ -11275,8 +11279,6 @@ type VerifyBuildTargetPayload struct {
 type VerifyChangePayload struct {
 	// Confirmed Change Card identifier.
 	ChangeID string
-	// Current request_revision of the confirmed Change Card.
-	RequestRevision string
 	// Full commit ID of the candidate to build and verify (40 or 64 lowercase hex
 	// characters).
 	CandidateCommit string
@@ -16507,14 +16509,15 @@ func validatejsonBuilderAssignmentOutcomeTransport(value *jsonBuilderAssignmentO
 type jsonBuilderAssignmentTransport struct {
 	// Change Card to build; get_change takes it.
 	ChangeID *string `json:"change_id"`
-	// Change Card revision to build; verify_change takes it.
+	// Change Card revision to build. It stays this one while the build is open,
+	// until the user updates or replaces the build.
 	RequestRevision *string `json:"request_revision"`
 	// True when request_revision is the change's agreed revision, the one in
 	// force, as get_build reports it. It stays true while a proposed revision
 	// waits and when a refreshed draft is adopted without changing
 	// request_revision. If adoption or confirmation changes the agreed
-	// request_revision, it becomes false; verify_change refuses this earlier
-	// revision, and the assignment stays as it is until the user builds again.
+	// request_revision, it becomes false; the assignment and every call you make
+	// for it stay on this revision until the user updates or replaces the build.
 	InForce *bool `json:"in_force"`
 	// True once you read this assignment in full with get_builder_assignment.
 	Read *bool `json:"read"`
@@ -25729,8 +25732,8 @@ func validatejsonPersonQuestionSubjectTransport(value *jsonPersonQuestionSubject
 type jsonPreviewArchitecturePayloadTransport struct {
 	// Change Card identifier.
 	ChangeID *string `json:"change_id"`
-	// request_revision of the revision to show: the revision in force, confirmed
-	// or awaiting confirmation, or the revision proposed beside a confirmed card.
+	// request_revision of the saved revision to show: the one in force, a
+	// proposal, or an earlier one, such as the one an open build was started from.
 	RequestRevision *string `json:"request_revision"`
 }
 
@@ -40412,8 +40415,6 @@ func validatejsonVerifiedBuildTargetTransport(value *jsonVerifiedBuildTargetTran
 type jsonVerifyChangePayloadTransport struct {
 	// Confirmed Change Card identifier.
 	ChangeID *string `json:"change_id"`
-	// Current request_revision of the confirmed Change Card.
-	RequestRevision *string `json:"request_revision"`
 	// Full commit ID of the candidate to build and verify (40 or 64 lowercase hex
 	// characters).
 	CandidateCommit *string `json:"candidate_commit"`
@@ -40426,9 +40427,6 @@ func validatejsonVerifyChangePayloadTransport(value *jsonVerifyChangePayloadTran
 	}
 	if value.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
-	}
-	if value.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
 	if value.CandidateCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
@@ -147048,7 +147046,6 @@ func EncodeVerifyChangePayload(in *VerifyChangePayload) ([]byte, error) {
 	{
 		body = &jsonVerifyChangePayloadTransport{
 			ChangeID:        &in.ChangeID,
-			RequestRevision: &in.RequestRevision,
 			CandidateCommit: &in.CandidateCommit,
 		}
 	}
@@ -147081,7 +147078,6 @@ func ValidateVerifyChangePayloadValue(in *VerifyChangePayload) error {
 	{
 		body = &jsonVerifyChangePayloadTransport{
 			ChangeID:        &in.ChangeID,
-			RequestRevision: &in.RequestRevision,
 			CandidateCommit: &in.CandidateCommit,
 		}
 	}
@@ -147118,7 +147114,6 @@ func DecodeVerifyChangePayload(data []byte) (out *VerifyChangePayload, err error
 	{
 		out = &VerifyChangePayload{
 			ChangeID:        *body.ChangeID,
-			RequestRevision: *body.RequestRevision,
 			CandidateCommit: *body.CandidateCommit,
 		}
 	}
@@ -189012,7 +189007,7 @@ func validateBuilderAssignedJSONValue2(path string, value any, description strin
 		case "in_force":
 			if err := validateAgentPolicyJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; verify_change refuses this earlier revision, and the assignment stays as it is until the user builds again.",
+				typed[key], "True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; the assignment and every call you make for it stay on this revision until the user updates or replaces the build.",
 			); err != nil {
 				return err
 			}
@@ -189040,7 +189035,7 @@ func validateBuilderAssignedJSONValue2(path string, value any, description strin
 		case "request_revision":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Change Card revision to build; verify_change takes it.",
+				typed[key], "Change Card revision to build. It stays this one while the build is open, until the user updates or replaces the build.",
 			); err != nil {
 				return err
 			}
@@ -205809,7 +205804,7 @@ func validatePreviewArchitecturePayloadJSONValue(path string, value any, descrip
 		case "request_revision":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "request_revision of the revision to show: the revision in force, confirmed or awaiting confirmation, or the revision proposed beside a confirmed card.",
+				typed[key], "request_revision of the saved revision to show: the one in force, a proposal, or an earlier one, such as the one an open build was started from.",
 			); err != nil {
 				return err
 			}
@@ -221576,18 +221571,10 @@ func validateVerifyChangePayloadJSONValue(path string, value any, description st
 			); err != nil {
 				return err
 			}
-		case "request_revision":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Current request_revision of the confirmed Change Card.",
-			); err != nil {
-				return err
-			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"candidate_commit",
 				"change_id",
-				"request_revision",
 			})
 		}
 	}
@@ -251425,9 +251412,6 @@ func checkVerifyChangePayloadVerifyChangePayloadValue(in *VerifyChangePayload, a
 	if in != nil {
 		if !utf8.ValidString(string(in.ChangeID)) {
 			return generatedJSONChildPath("", "change_id", false), fmt.Errorf("invalid UTF-8")
-		}
-		if !utf8.ValidString(string(in.RequestRevision)) {
-			return generatedJSONChildPath("", "request_revision", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.CandidateCommit)) {
 			return generatedJSONChildPath("", "candidate_commit", false), fmt.Errorf("invalid UTF-8")

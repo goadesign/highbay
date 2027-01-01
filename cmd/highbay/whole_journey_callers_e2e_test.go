@@ -111,12 +111,12 @@ func readBuild(
 	return started
 }
 
-// journeyVerifyArgs returns verify_change's arguments for candidateCommit at
-// revision of change.
-func journeyVerifyArgs(t *testing.T, change, revision, candidateCommit string) []byte {
+// journeyVerifyArgs returns verify_change's arguments for candidateCommit of
+// change.
+func journeyVerifyArgs(t *testing.T, change, candidateCommit string) []byte {
 	t.Helper()
 	raw, err := genhighbay.EncodeVerifyChangePayload(&genhighbay.VerifyChangePayload{
-		ChangeID: change, RequestRevision: revision, CandidateCommit: candidateCommit,
+		ChangeID: change, CandidateCommit: candidateCommit,
 	})
 	require.NoError(t, err)
 	return raw

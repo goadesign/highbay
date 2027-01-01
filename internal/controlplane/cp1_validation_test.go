@@ -419,9 +419,9 @@ func TestChangeCardHTTPErrorsAndMCPToolPreservation(t *testing.T) {
 				"verification_kind": pending.Examples[0].VerificationKind,
 			}},
 		}, http.StatusUnprocessableEntity, false, "is not one of its options"},
-		{"preview a revision that is not saved", handler, http.MethodPost, "/changes/preview", "alice-token", map[string]any{"change_id": "chg", "request_revision": strings.Repeat("0", 64)}, http.StatusConflict, false, "neither the revision in force nor the proposed revision"},
+		{"preview a revision that is not saved", handler, http.MethodPost, "/changes/preview", "alice-token", map[string]any{"change_id": "chg", "request_revision": strings.Repeat("0", 64)}, http.StatusConflict, false, "does not name a saved design"},
 		{"preview without saved architecture", handler, http.MethodPost, "/changes/preview", "alice-token", map[string]any{"change_id": "chg-ok", "request_revision": confirmed.RequestRevision}, http.StatusUnprocessableEntity, false, "no architecture to show"},
-		{"verify_change without config", handler, http.MethodPost, "/changes/chg-ok/verifications", "alice-token", map[string]any{"request_revision": confirmed.RequestRevision, "candidate_commit": strings.Repeat("a", 40)}, http.StatusNotImplemented, false, "verification is not configured"},
+		{"verify_change without config", handler, http.MethodPost, "/changes/chg-ok/verifications", "alice-token", map[string]any{"candidate_commit": strings.Repeat("a", 40)}, http.StatusNotImplemented, false, "verification is not configured"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var raw []byte
@@ -459,7 +459,7 @@ func TestChangeCardHTTPErrorsAndMCPToolPreservation(t *testing.T) {
 	assert.True(t, *complete.IsError)
 	require.NotEmpty(t, complete.Content)
 	require.NotNil(t, complete.Content[0].Text)
-	assert.Contains(t, *complete.Content[0].Text, "neither the revision in force nor the proposed revision")
+	assert.Contains(t, *complete.Content[0].Text, "does not name a saved design")
 }
 
 // TestAnalysisTextsMustHoldMoreThanWhitespace verifies the design's non-blank
