@@ -125,7 +125,7 @@ func TestBuildAndTeamStartSurfaceBoundedPolicyRefusal(t *testing.T) {
 				assert.NotContains(t, sendErr.Error(), "retry starting the agents")
 			}
 
-			restartErr := cp.RestartTeamRole(user, &genhighbay.RestartTeamRolePayload{Role: "builder"})
+			_, restartErr := cp.RestartTeamRole(user, &genhighbay.RestartTeamRolePayload{Role: "builder", ManagedTerminalIDs: []string{}})
 			assertRefused(t, restartErr, "unprocessable")
 			assert.ErrorContains(t, restartErr, tc.wantSubstr)
 			assert.ErrorContains(t, restartErr, "then choose Restart again.")

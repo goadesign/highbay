@@ -27760,12 +27760,12 @@ func ValidateGetLegacyCleanupAssignmentResultTransport(value *GetLegacyCleanupAs
 	return err
 }
 
-// GetLiveTargetResultBuildTargetIDTransport stores JSON fields until they have been validated.
-type GetLiveTargetResultBuildTargetIDTransport string
+// GetLiveTargetResultLiveAppIDTransport stores JSON fields until they have been validated.
+type GetLiveTargetResultLiveAppIDTransport string
 
-// ValidateGetLiveTargetResultBuildTargetIDTransport checks decoded JSON before it becomes a service value.
-func ValidateGetLiveTargetResultBuildTargetIDTransport(value GetLiveTargetResultBuildTargetIDTransport) (err error) {
-	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{32}$"))
+// ValidateGetLiveTargetResultLiveAppIDTransport checks decoded JSON before it becomes a service value.
+func ValidateGetLiveTargetResultLiveAppIDTransport(value GetLiveTargetResultLiveAppIDTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{64}$"))
 	return err
 }
 
@@ -27849,6 +27849,9 @@ func ValidateGetLiveTargetResultLiveServiceTargetTransport(value *GetLiveTargetR
 type GetLiveTargetResultLiveTargetEndedTransport struct {
 	// The commit the ended target ran.
 	CandidateCommit *string `json:"candidate_commit"`
+	// What it runs. A result whose review_verification returns the same value was
+	// checked with the same commits, tests and service startup.
+	AppID *GetLiveTargetResultLiveAppIDTransport `json:"app_id"`
 	// When that target became ready.
 	StartedAt *string `json:"started_at"`
 	// When the server observed that target ending.
@@ -27862,6 +27865,9 @@ func ValidateGetLiveTargetResultLiveTargetEndedTransport(value *GetLiveTargetRes
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
+	if value.AppID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("app_id", "body"))
+	}
 	if value.CandidateCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
 	}
@@ -27873,6 +27879,9 @@ func ValidateGetLiveTargetResultLiveTargetEndedTransport(value *GetLiveTargetRes
 	}
 	if value.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if value.AppID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.app_id", string(*value.AppID), "^[0-9a-f]{64}$"))
 	}
 	if value.StartedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.started_at", *value.StartedAt, goa.FormatDateTime))
@@ -27922,6 +27931,9 @@ func ValidateGetLiveTargetResultLiveTargetNotConfirmedStoppedTransport(value *Ge
 type GetLiveTargetResultLiveTargetStartFailureTransport struct {
 	// The commit that did not start.
 	CandidateCommit *string `json:"candidate_commit"`
+	// What it runs. A result whose review_verification returns the same value was
+	// checked with the same commits, tests and service startup.
+	AppID *GetLiveTargetResultLiveAppIDTransport `json:"app_id"`
 	// When the server observed the failure.
 	FailedAt *string `json:"failed_at"`
 	// Which step failed: prepare obtains the candidate, the accepted tests and
@@ -27938,6 +27950,9 @@ func ValidateGetLiveTargetResultLiveTargetStartFailureTransport(value *GetLiveTa
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
+	if value.AppID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("app_id", "body"))
+	}
 	if value.CandidateCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
 	}
@@ -27949,6 +27964,9 @@ func ValidateGetLiveTargetResultLiveTargetStartFailureTransport(value *GetLiveTa
 	}
 	if value.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if value.AppID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.app_id", string(*value.AppID), "^[0-9a-f]{64}$"))
 	}
 	if value.FailedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.failed_at", *value.FailedAt, goa.FormatDateTime))
@@ -27965,6 +27983,9 @@ func ValidateGetLiveTargetResultLiveTargetStartFailureTransport(value *GetLiveTa
 type GetLiveTargetResultLiveTargetStartingTransport struct {
 	// The commit being built.
 	CandidateCommit *string `json:"candidate_commit"`
+	// What it runs. A result whose review_verification returns the same value was
+	// checked with the same commits, tests and service startup.
+	AppID *GetLiveTargetResultLiveAppIDTransport `json:"app_id"`
 	// When the start began.
 	Since *string `json:"since"`
 }
@@ -27974,11 +27995,17 @@ func ValidateGetLiveTargetResultLiveTargetStartingTransport(value *GetLiveTarget
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
+	if value.AppID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("app_id", "body"))
+	}
 	if value.CandidateCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
 	}
 	if value.Since == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("since", "body"))
+	}
+	if value.AppID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.app_id", string(*value.AppID), "^[0-9a-f]{64}$"))
 	}
 	if value.Since != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.since", *value.Since, goa.FormatDateTime))
@@ -28109,9 +28136,9 @@ type GetLiveTargetResultRunningLiveTargetTransport struct {
 	// Per-service loopback origins and discovered prompt registries for
 	// multi-service live targets.
 	Services []*GetLiveTargetResultLiveServiceTargetTransport `json:"services,omitempty"`
-	// Exact target selected at start. Absent only when a stored evaluator starts a
-	// confirmed change with no open build.
-	TargetID *GetLiveTargetResultBuildTargetIDTransport `json:"target_id,omitempty"`
+	// What it runs. A result whose review_verification returns the same value was
+	// checked with the same commits, tests and service startup.
+	AppID *GetLiveTargetResultLiveAppIDTransport `json:"app_id"`
 	// Dependency profile used for this start, when one was recorded.
 	Environment *string `json:"environment,omitempty"`
 	// Model connection supplied when this result started.
@@ -28122,6 +28149,9 @@ type GetLiveTargetResultRunningLiveTargetTransport struct {
 func ValidateGetLiveTargetResultRunningLiveTargetTransport(value *GetLiveTargetResultRunningLiveTargetTransport) (err error) {
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.AppID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("app_id", "body"))
 	}
 	if value.CandidateCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
@@ -28155,8 +28185,8 @@ func ValidateGetLiveTargetResultRunningLiveTargetTransport(value *GetLiveTargetR
 			}
 		}
 	}
-	if value.TargetID != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	if value.AppID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.app_id", string(*value.AppID), "^[0-9a-f]{64}$"))
 	}
 	if value.ActiveModel != nil {
 		if err2 := ValidateGetLiveTargetResultModelConnectionTransport(value.ActiveModel); err2 != nil {
@@ -29167,6 +29197,9 @@ type GetStoryRefreshResultStudioDesignDiagnosticTransport struct {
 	// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
 	// flow-scoped binding.
 	FlowKey *string `json:"flow_key,omitempty"`
+	// Key of the specific step within the diagnostic's Flow, when the issue
+	// belongs to that step.
+	StepKey *string `json:"step_key,omitempty"`
 	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string `json:"target_key,omitempty"`
 	// Structured naming failure; present exactly when code is client_package_name.
@@ -29202,6 +29235,11 @@ func ValidateGetStoryRefreshResultStudioDesignDiagnosticTransport(value *GetStor
 	if value.FlowKey != nil {
 		if utf8.RuneCountInString(*value.FlowKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.StepKey != nil {
+		if utf8.RuneCountInString(*value.StepKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step_key", *value.StepKey, utf8.RuneCountInString(*value.StepKey), 1, true))
 		}
 	}
 	if value.ClientPackage != nil {
@@ -40438,6 +40476,9 @@ type RefreshDesignUpdateResultStudioDesignDiagnosticTransport struct {
 	// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
 	// flow-scoped binding.
 	FlowKey *string `json:"flow_key,omitempty"`
+	// Key of the specific step within the diagnostic's Flow, when the issue
+	// belongs to that step.
+	StepKey *string `json:"step_key,omitempty"`
 	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string `json:"target_key,omitempty"`
 	// Structured naming failure; present exactly when code is client_package_name.
@@ -40473,6 +40514,11 @@ func ValidateRefreshDesignUpdateResultStudioDesignDiagnosticTransport(value *Ref
 	if value.FlowKey != nil {
 		if utf8.RuneCountInString(*value.FlowKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.StepKey != nil {
+		if utf8.RuneCountInString(*value.StepKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step_key", *value.StepKey, utf8.RuneCountInString(*value.StepKey), 1, true))
 		}
 	}
 	if value.ClientPackage != nil {
@@ -41150,6 +41196,9 @@ type RefreshDrawingReviewResultStudioDesignDiagnosticTransport struct {
 	// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
 	// flow-scoped binding.
 	FlowKey *string `json:"flow_key,omitempty"`
+	// Key of the specific step within the diagnostic's Flow, when the issue
+	// belongs to that step.
+	StepKey *string `json:"step_key,omitempty"`
 	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string `json:"target_key,omitempty"`
 	// Structured naming failure; present exactly when code is client_package_name.
@@ -41185,6 +41234,11 @@ func ValidateRefreshDrawingReviewResultStudioDesignDiagnosticTransport(value *Re
 	if value.FlowKey != nil {
 		if utf8.RuneCountInString(*value.FlowKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.StepKey != nil {
+		if utf8.RuneCountInString(*value.StepKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step_key", *value.StepKey, utf8.RuneCountInString(*value.StepKey), 1, true))
 		}
 	}
 	if value.ClientPackage != nil {
@@ -41840,6 +41894,9 @@ type RefreshStoryResultStudioDesignDiagnosticTransport struct {
 	// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
 	// flow-scoped binding.
 	FlowKey *string `json:"flow_key,omitempty"`
+	// Key of the specific step within the diagnostic's Flow, when the issue
+	// belongs to that step.
+	StepKey *string `json:"step_key,omitempty"`
 	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string `json:"target_key,omitempty"`
 	// Structured naming failure; present exactly when code is client_package_name.
@@ -41875,6 +41932,11 @@ func ValidateRefreshStoryResultStudioDesignDiagnosticTransport(value *RefreshSto
 	if value.FlowKey != nil {
 		if utf8.RuneCountInString(*value.FlowKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.StepKey != nil {
+		if utf8.RuneCountInString(*value.StepKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step_key", *value.StepKey, utf8.RuneCountInString(*value.StepKey), 1, true))
 		}
 	}
 	if value.ClientPackage != nil {
@@ -44470,6 +44532,15 @@ func ValidateReviewVerificationResultEarlyAgreementReviewTransport(value *Review
 	return err
 }
 
+// ReviewVerificationResultLiveAppIDTransport stores JSON fields until they have been validated.
+type ReviewVerificationResultLiveAppIDTransport string
+
+// ValidateReviewVerificationResultLiveAppIDTransport checks decoded JSON before it becomes a service value.
+func ValidateReviewVerificationResultLiveAppIDTransport(value ReviewVerificationResultLiveAppIDTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{64}$"))
+	return err
+}
+
 // ReviewVerificationResultMissingStoryTestTransport stores JSON fields until they have been validated.
 type ReviewVerificationResultMissingStoryTestTransport struct {
 	// Story that contains the finished flow.
@@ -45397,6 +45468,9 @@ func ValidateReviewVerificationResultTestCoverageStatementTransport(value *Revie
 
 // ReviewVerificationResultTransport stores JSON fields until they have been validated.
 type ReviewVerificationResultTransport struct {
+	// What start_result runs for this run. get_live_target returns the same value
+	// for that app.
+	AppID *ReviewVerificationResultLiveAppIDTransport `json:"app_id"`
 	// Immutable Story evidence, independent review evidence and the owner's
 	// current approval observation.
 	Review *ReviewVerificationResultVerificationReviewTransport `json:"review"`
@@ -45441,6 +45515,9 @@ func ValidateReviewVerificationResultTransport(value *ReviewVerificationResultTr
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
+	if value.AppID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("app_id", "body"))
+	}
 	if value.Review == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("review", "body"))
 	}
@@ -45476,6 +45553,9 @@ func ValidateReviewVerificationResultTransport(value *ReviewVerificationResultTr
 	}
 	if value.Agreements == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("agreements", "body"))
+	}
+	if value.AppID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.app_id", string(*value.AppID), "^[0-9a-f]{64}$"))
 	}
 	if value.Review != nil {
 		if err2 := ValidateReviewVerificationResultVerificationReviewTransport(value.Review); err2 != nil {
@@ -80593,6 +80673,8 @@ func EncodeReviewVerificationResult(in *highbay.VerificationReviewResult) ([]byt
 			InputsCurrent:        &in.InputsCurrent,
 			CandidateBinariesDir: in.CandidateBinariesDir,
 		}
+		appID := ReviewVerificationResultLiveAppIDTransport(in.AppID)
+		body.AppID = &appID
 		targetID := ReviewVerificationResultBuildTargetIDTransport(in.TargetID)
 		body.TargetID = &targetID
 		body.Review = encodeVerificationReviewToReviewVerificationResultVerificationReviewTransport(in.Review)
@@ -98140,6 +98222,8 @@ func encodeLiveTargetEndedToGetLiveTargetResultLiveTargetEndedTransport(v *highb
 		EndedAt:         &v.EndedAt,
 		Message:         &v.Message,
 	}
+	appID := GetLiveTargetResultLiveAppIDTransport(v.AppID)
+	res.AppID = &appID
 
 	return res
 }
@@ -98166,6 +98250,8 @@ func encodeLiveTargetStartFailureToGetLiveTargetResultLiveTargetStartFailureTran
 		FailedStep:      &v.FailedStep,
 		Message:         &v.Message,
 	}
+	appID := GetLiveTargetResultLiveAppIDTransport(v.AppID)
+	res.AppID = &appID
 
 	return res
 }
@@ -98175,6 +98261,8 @@ func encodeLiveTargetStartingToGetLiveTargetResultLiveTargetStartingTransport(v 
 		CandidateCommit: &v.CandidateCommit,
 		Since:           &v.Since,
 	}
+	appID := GetLiveTargetResultLiveAppIDTransport(v.AppID)
+	res.AppID = &appID
 
 	return res
 }
@@ -105310,10 +105398,8 @@ func encodeRunningLiveTargetToGetLiveTargetResultRunningLiveTargetTransport(v *h
 		StartedAt:       &v.StartedAt,
 		Environment:     v.Environment,
 	}
-	if v.TargetID != nil {
-		targetID := GetLiveTargetResultBuildTargetIDTransport(*v.TargetID)
-		res.TargetID = &targetID
-	}
+	appID := GetLiveTargetResultLiveAppIDTransport(v.AppID)
+	res.AppID = &appID
 	res.Prompts = make([]*GetLiveTargetResultLivePromptTransport, len(v.Prompts))
 	for i, val := range v.Prompts {
 		if val == nil {
@@ -111304,6 +111390,7 @@ func encodeStudioDesignDiagnosticToGetStoryRefreshResultStudioDesignDiagnosticTr
 		File:       v.File,
 		Line:       v.Line,
 		FlowKey:    v.FlowKey,
+		StepKey:    v.StepKey,
 		TargetKey:  v.TargetKey,
 		CommandDir: v.CommandDir,
 		Message:    &v.Message,
@@ -111321,6 +111408,7 @@ func encodeStudioDesignDiagnosticToRefreshDesignUpdateResultStudioDesignDiagnost
 		File:       v.File,
 		Line:       v.Line,
 		FlowKey:    v.FlowKey,
+		StepKey:    v.StepKey,
 		TargetKey:  v.TargetKey,
 		CommandDir: v.CommandDir,
 		Message:    &v.Message,
@@ -111338,6 +111426,7 @@ func encodeStudioDesignDiagnosticToRefreshDrawingReviewResultStudioDesignDiagnos
 		File:       v.File,
 		Line:       v.Line,
 		FlowKey:    v.FlowKey,
+		StepKey:    v.StepKey,
 		TargetKey:  v.TargetKey,
 		CommandDir: v.CommandDir,
 		Message:    &v.Message,
@@ -111355,6 +111444,7 @@ func encodeStudioDesignDiagnosticToRefreshStoryResultStudioDesignDiagnosticTrans
 		File:       v.File,
 		Line:       v.Line,
 		FlowKey:    v.FlowKey,
+		StepKey:    v.StepKey,
 		TargetKey:  v.TargetKey,
 		CommandDir: v.CommandDir,
 		Message:    &v.Message,

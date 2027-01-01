@@ -9585,6 +9585,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                     - client_package:
                                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -9602,6 +9603,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                     - client_package:
                                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -9619,6 +9621,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                     - client_package:
                                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -9636,6 +9639,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                 draft_folder: Quia eum sit non qui.
                                 eval_outcome: succeeded_with_diagnostics
@@ -10686,6 +10690,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                     - client_package:
                                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -10703,6 +10708,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                     - client_package:
                                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -10720,6 +10726,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                 draft_folder: Autem repellendus similique et qui voluptatem totam.
                                 eval_outcome: succeeded_with_diagnostics
@@ -22243,6 +22250,7 @@ paths:
                                 $ref: '#/components/schemas/LiveTargetStatus'
                             example:
                                 live_target:
+                                    app_id: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
                                     candidate_commit: Et ut est.
                                     since: "2001-03-25T10:02:56Z"
                                     state: starting
@@ -22399,7 +22407,7 @@ paths:
             tags:
                 - highbay
             summary: start_result highbay
-            description: Run the open build's current result on the user's computer from Try it live on the views page. It starts the same one live target as start_live_target, from the same accepted tests and model. Starting it stops the app that runs now and discards that app's changed prompt wording. A candidate_commit that is not the assembled commit of the open build is refused as a conflict. When the running app has wording that discard_prompts does not list at its newest version, such as a draft a Builder sent since the page read it, the start is refused too. Every refusal leaves the app and all its wording in place.
+            description: Run a result that passed on the user's computer, from Try it live on the views page. Highbay starts the commit, tests and service startup that the run's check used, so a result from an earlier version of a build, or from a build that has ended, runs as it was checked. It starts the same one live target as start_live_target. Starting it stops the app that runs now and discards that app's changed prompt wording. When that app has wording that discard_prompts does not list at its newest version, such as a draft a Builder sent since the page read it, the start is refused. Every refusal leaves the app and all its wording in place.
             operationId: highbay#start_result
             requestBody:
                 description: Request body for start_result.
@@ -22409,8 +22417,6 @@ paths:
                         schema:
                             $ref: '#/components/schemas/StartResultPayload'
                         example:
-                            candidate_commit: 4f0b3c1d2e5a6978877665544332211009988776
-                            change_id: cw
                             discard_prompts:
                                 - prompt_id: Ipsam suscipit nesciunt cupiditate.
                                   service_key: "08"
@@ -22421,6 +22427,7 @@ paths:
                                 - prompt_id: Ipsam suscipit nesciunt cupiditate.
                                   service_key: "08"
                                   version: Autem earum impedit.
+                            run_id: "2"
             responses:
                 "200":
                     description: OK response.
@@ -22446,7 +22453,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "404":
-                    description: 'not_found: No owned Change Card exists with this change_id.'
+                    description: 'not_found: No verification run exists with this run_id.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -22460,13 +22467,7 @@ paths:
                                 timeout: false
                 "409":
                     description: |-
-                        conflict: The change is not confirmed, a required commit is unavailable, the project folder was replaced, or the candidate changes hand-written test-module files or shares no history with the accepted tests.
-
-                        no_build: The current change revision has no usable build.
-
-                        tests_not_accepted: The current build has no accepted tests; the message names who acts next.
-
-                        no_test_layout: The candidate or accepted tests lacks the required test layout.
+                        conflict: The run did not pass, its saved record does not show what passed, or a commit it used is no longer in the repository.
 
                         live_model_required: The accepted test program needs a model and none is chosen. Nothing changed. Choose one with configure_model, then start the target again.
 
@@ -22492,36 +22493,12 @@ paths:
                                         name: live_model_required
                                         temporary: false
                                         timeout: false
-                                no_build:
-                                    value:
-                                        fault: false
-                                        id: 123abc
-                                        message: parameter 'p' must be an integer
-                                        name: no_build
-                                        temporary: false
-                                        timeout: false
-                                no_test_layout:
-                                    value:
-                                        fault: false
-                                        id: 123abc
-                                        message: parameter 'p' must be an integer
-                                        name: no_test_layout
-                                        temporary: false
-                                        timeout: false
                                 prompt_wording_changed:
                                     value:
                                         fault: false
                                         id: 123abc
                                         message: parameter 'p' must be an integer
                                         name: prompt_wording_changed
-                                        temporary: false
-                                        timeout: false
-                                tests_not_accepted:
-                                    value:
-                                        fault: false
-                                        id: 123abc
-                                        message: parameter 'p' must be an integer
-                                        name: tests_not_accepted
                                         temporary: false
                                         timeout: false
                 "422":
@@ -22555,7 +22532,7 @@ paths:
             tags:
                 - highbay
             summary: stop_result highbay
-            description: Stop the running result from Try it live on the views page and discard its changed prompt wording. When the app has wording that discard_prompts does not list at its newest version, the stop is refused, and the app and all its wording stay. If nothing runs, report that and clear an ended notice for this commit.
+            description: Stop the running result from Try it live on the views page and discard its changed prompt wording. When the app has wording that discard_prompts does not list at its newest version, the stop is refused, and the app and all its wording stay. If nothing runs, report that and clear an ended notice for this result.
             operationId: highbay#stop_result
             requestBody:
                 description: Request body for stop_result.
@@ -22565,7 +22542,7 @@ paths:
                         schema:
                             $ref: '#/components/schemas/StopResultPayload'
                         example:
-                            candidate_commit: 435796f2b253b3fa96e6e7cbb1c1cd11fe3f09c8
+                            app_id: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
                             discard_prompts:
                                 - prompt_id: Ipsam suscipit nesciunt cupiditate.
                                   service_key: "08"
@@ -22604,7 +22581,7 @@ paths:
                                 timeout: false
                 "409":
                     description: |-
-                        conflict: A different candidate is running. Read the live target before stopping it.
+                        conflict: Another app is running. Read the live target before stopping it.
 
                         prompt_wording_changed: The running app has changed prompt wording that discard_prompts does not list. Nothing was stopped. Show the user the current list from get_live_target and ask again.
                     content:
@@ -24749,6 +24726,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                     - client_package:
                                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -24766,6 +24744,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                     - client_package:
                                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -24783,6 +24762,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                     - client_package:
                                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -24800,6 +24780,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                 embedded_design_changes:
                                     files:
@@ -27978,6 +27959,8 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      managed_terminal_ids:
+                                        - c
                                       milestones:
                                         - detail: sh
                                           kind: slice_check_passed
@@ -28051,6 +28034,8 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      managed_terminal_ids:
+                                        - c
                                       milestones:
                                         - detail: sh
                                           kind: slice_check_passed
@@ -28124,6 +28109,8 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      managed_terminal_ids:
+                                        - c
                                       milestones:
                                         - detail: sh
                                           kind: slice_check_passed
@@ -28197,6 +28184,8 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      managed_terminal_ids:
+                                        - c
                                       milestones:
                                         - detail: sh
                                           kind: slice_check_passed
@@ -29456,7 +29445,7 @@ paths:
             tags:
                 - highbay
             summary: restart_team_role highbay
-            description: Atomically stop and remove a role's existing managed herdr-core terminal (when present) and launch a fresh managed herdr-core terminal for that role using the supplied choice, saved choice, or installed default. External non-managed sessions are never replaced.
+            description: End the listed managed terminals still running for this role. Start one new session if no other managed terminal is live, or report that the one unlisted session was kept. Refuse when several unlisted terminals are live or the role uses a session the owner attached.
             operationId: highbay#restart_team_role
             parameters:
                 - name: service_key
@@ -29489,17 +29478,26 @@ paths:
                 content:
                     application/json:
                         schema:
-                            $ref: '#/components/schemas/StartTeamRoleRequestBody'
+                            $ref: '#/components/schemas/RestartTeamRoleRequestBody'
                         example:
                             choice:
                                 client: antigravity
-                                model: Et voluptates occaecati consequatur eos.
-                                program: f
-                                thinking: Sapiente vero ut impedit.
-                                yolo: true
+                                model: Fugiat occaecati repudiandae aut.
+                                program: nh3
+                                thinking: Consequatur rerum corporis excepturi vero placeat autem.
+                            managed_terminal_ids:
+                                - 0ar
+                                - xce
+                                - i
             responses:
-                "204":
-                    description: No Content response.
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RestartTeamRoleResponseBody'
+                            example:
+                                outcome: kept_running
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -29514,18 +29512,31 @@ paths:
                                 temporary: false
                                 timeout: false
                 "409":
-                    description: 'role_not_running: The requested role is attached to an external non-managed session rather than a managed herdr-core terminal.'
+                    description: |-
+                        conflict: More than one unlisted terminal is still live, or Highbay could not confirm the Skeptic stopped. Refresh the role before confirming another restart.
+
+                        role_not_running: The requested role is attached to an external non-managed session rather than a managed herdr-core terminal.
                     content:
                         application/vnd.goa.error:
                             schema:
                                 $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: role_not_running
-                                temporary: false
-                                timeout: false
+                            examples:
+                                conflict:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: conflict
+                                        temporary: false
+                                        timeout: false
+                                role_not_running:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: role_not_running
+                                        temporary: false
+                                        timeout: false
                 "422":
                     description: 'unprocessable: The selected coding-agent client is not installed or does not support the requested options.'
                     content:
@@ -29540,18 +29551,31 @@ paths:
                                 temporary: false
                                 timeout: false
                 "503":
-                    description: 'team_unavailable: Highbay could not check the chosen client''s launch options, stop its current terminal, or start its replacement.'
+                    description: |-
+                        unavailable: The replacement did not start because launch options could not be read or herdr-core refused to start it. A terminal already ended stays stopped.
+
+                        team_unavailable: Highbay could not confirm terminal state, shutdown, or startup.
                     content:
                         application/vnd.goa.error:
                             schema:
                                 $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: team_unavailable
-                                temporary: false
-                                timeout: false
+                            examples:
+                                team_unavailable:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: team_unavailable
+                                        temporary: false
+                                        timeout: false
+                                unavailable:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: unavailable
+                                        temporary: false
+                                        timeout: false
     /team/roles/{role}/start:
         post:
             tags:
@@ -29641,18 +29665,31 @@ paths:
                                 temporary: false
                                 timeout: false
                 "503":
-                    description: 'team_unavailable: Highbay could not check the chosen client''s launch options, read the assignments, or start the terminal.'
+                    description: |-
+                        unavailable: The requested terminal did not start because launch options could not be read or herdr-core refused to start it.
+
+                        team_unavailable: Highbay could not read the assignments or confirm terminal startup.
                     content:
                         application/vnd.goa.error:
                             schema:
                                 $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: team_unavailable
-                                temporary: false
-                                timeout: false
+                            examples:
+                                team_unavailable:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: team_unavailable
+                                        temporary: false
+                                        timeout: false
+                                unavailable:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: unavailable
+                                        temporary: false
+                                        timeout: false
     /team/roles/{role}/terminal:
         get:
             description: Upgrade to a bidirectional WebSocket attached to a role's live herdr-core PTY with 256 KiB credit flow control.
@@ -30526,6 +30563,7 @@ paths:
                                     - change_id: d
                                       request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
                                       summary: sgu
+                                app_id: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
                                 candidate_binaries_dir: q
                                 candidate_commit: Esse ut voluptates et magni.
                                 change_id: Quae culpa consequatur et possimus vero non.
@@ -37154,6 +37192,8 @@ paths:
                                             model: "9"
                                             skip_permissions: true
                                             thinking: 7yt
+                                          managed_terminal_ids:
+                                            - c
                                           milestones:
                                             - detail: sh
                                               kind: slice_check_passed
@@ -37227,6 +37267,8 @@ paths:
                                             model: "9"
                                             skip_permissions: true
                                             thinking: 7yt
+                                          managed_terminal_ids:
+                                            - c
                                           milestones:
                                             - detail: sh
                                               kind: slice_check_passed
@@ -37614,6 +37656,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                     - client_package:
                                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -37631,6 +37674,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                     - client_package:
                                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -37648,6 +37692,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                 draft_folder: Qui ipsa corrupti sequi molestiae minus.
                                 eval_outcome: succeeded
@@ -38012,6 +38057,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                     - client_package:
                                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -38029,6 +38075,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                 draft_folder: Dolor animi natus.
                                 eval_outcome: succeeded
@@ -57226,6 +57273,11 @@ components:
                 - agents
                 - build_roles
                 - suggested_choices
+        LiveAppID:
+            type: string
+            description: 'Identity of an app by what it runs: the commits, the programs, the tests and the approved service startup. Checks and live targets with the same ones share it.'
+            example: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
+            pattern: ^[0-9a-f]{64}$
         LivePrompt:
             type: object
             properties:
@@ -57328,6 +57380,7 @@ components:
                     type: object
                     description: none when no live target runs; starting while one is built and started; running with its commit, address, start time and the prompts whose drafts are in force; not_confirmed_stopped when its processes could not be confirmed stopped; ended when a ready target ended unexpectedly and cleanup is confirmed; start_failed when the last accepted start did not produce a running target and cleanup is confirmed.
                     example:
+                        app_id: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
                         candidate_commit: Et ut est.
                         since: "2001-03-25T10:02:56Z"
                         state: starting
@@ -57343,6 +57396,8 @@ components:
                             - state
                         - type: object
                           properties:
+                            app_id:
+                                $ref: '#/components/schemas/LiveAppID'
                             candidate_commit:
                                 type: string
                                 description: The commit being built.
@@ -57357,9 +57412,11 @@ components:
                                 enum:
                                     - starting
                           example:
+                            app_id: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
                             candidate_commit: Laboriosam voluptatem quam qui minus.
                             since: "2001-10-04T07:56:34Z"
                           required:
+                            - app_id
                             - candidate_commit
                             - since
                             - state
@@ -57367,6 +57424,8 @@ components:
                           properties:
                             active_model:
                                 $ref: '#/components/schemas/ModelConnection'
+                            app_id:
+                                $ref: '#/components/schemas/LiveAppID'
                             candidate_commit:
                                 type: string
                                 description: The commit it was built from.
@@ -57423,8 +57482,6 @@ components:
                                 type: string
                                 enum:
                                     - running
-                            target_id:
-                                $ref: '#/components/schemas/BuildTargetID'
                             url:
                                 type: string
                                 description: The primary edge origin it listens on, as its evaluator suite reported it.
@@ -57434,6 +57491,7 @@ components:
                                 connection:
                                     gateway_addr: hjl
                                     kind: gateway
+                            app_id: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
                             candidate_commit: Pariatur consequuntur voluptate dolorum ut ipsam quis.
                             environment: Corporis quod qui dolores odio illum officiis.
                             prompts:
@@ -57466,9 +57524,9 @@ components:
                                   service_key: w62
                                   url: Itaque voluptates nam vel voluptate.
                             started_at: "2011-02-13T19:09:25Z"
-                            target_id: 592dfbd056af2253afdd30b581624d0a
                             url: Minima enim ducimus blanditiis expedita et et.
                           required:
+                            - app_id
                             - candidate_commit
                             - url
                             - started_at
@@ -57498,6 +57556,8 @@ components:
                             - state
                         - type: object
                           properties:
+                            app_id:
+                                $ref: '#/components/schemas/LiveAppID'
                             candidate_commit:
                                 type: string
                                 description: The commit the ended target ran.
@@ -57521,11 +57581,13 @@ components:
                                 enum:
                                     - ended
                           example:
+                            app_id: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
                             candidate_commit: Rerum necessitatibus.
                             ended_at: "2006-12-07T02:47:18Z"
                             message: Nihil officiis sunt omnis.
                             started_at: "2002-07-16T23:41:23Z"
                           required:
+                            - app_id
                             - candidate_commit
                             - started_at
                             - ended_at
@@ -57533,6 +57595,8 @@ components:
                             - state
                         - type: object
                           properties:
+                            app_id:
+                                $ref: '#/components/schemas/LiveAppID'
                             candidate_commit:
                                 type: string
                                 description: The commit that did not start.
@@ -57559,11 +57623,13 @@ components:
                                 enum:
                                     - start_failed
                           example:
+                            app_id: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
                             candidate_commit: Et eveniet.
                             failed_at: "1977-01-15T07:38:43Z"
                             failed_step: start
                             message: Unde explicabo minima sint.
                           required:
+                            - app_id
                             - candidate_commit
                             - failed_at
                             - failed_step
@@ -57572,6 +57638,7 @@ components:
             description: This server's live target, as get_live_target reports it.
             example:
                 live_target:
+                    app_id: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
                     candidate_commit: Et ut est.
                     since: "2001-03-25T10:02:56Z"
                     state: starting
@@ -66036,6 +66103,49 @@ components:
             required:
                 - saved_commit
                 - commit
+        RestartTeamRoleRequestBody:
+            type: object
+            properties:
+                choice:
+                    $ref: '#/components/schemas/RoleAgentModel'
+                managed_terminal_ids:
+                    type: array
+                    items:
+                        type: string
+                        example: 0ar
+                        minLength: 1
+                    description: Exact managed terminals the owner saw and authorized Highbay to end. Use an empty list when none were shown.
+                    example:
+                        - 0ar
+                        - xce
+                        - i
+            description: Request body for restart_team_role.
+            example:
+                choice:
+                    client: antigravity
+                    model: Fugiat occaecati repudiandae aut.
+                    program: nh3
+                    thinking: Consequatur rerum corporis excepturi vero placeat autem.
+                managed_terminal_ids:
+                    - 0ar
+                    - xce
+                    - i
+            required:
+                - managed_terminal_ids
+        RestartTeamRoleResponseBody:
+            type: object
+            properties:
+                outcome:
+                    type: string
+                    description: Whether Highbay launched a new session using the selected choice or kept an unlisted session without saving the choice.
+                    example: kept_running
+                    enum:
+                        - launched
+                        - kept_running
+            example:
+                outcome: kept_running
+            required:
+                - outcome
         RestoreDesignRevisionRequestBody:
             type: object
             properties:
@@ -72856,16 +72966,6 @@ components:
         StartResultPayload:
             type: object
             properties:
-                candidate_commit:
-                    type: string
-                    description: Full candidate commit of the result, in the candidate repository's object format.
-                    example: 4f0b3c1d2e5a6978877665544332211009988776
-                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
-                change_id:
-                    type: string
-                    description: Owned, confirmed change of the open build, from the workspace overview.
-                    example: cw
-                    minLength: 1
                 discard_prompts:
                     type: array
                     items:
@@ -72881,10 +72981,13 @@ components:
                         - prompt_id: Ipsam suscipit nesciunt cupiditate.
                           service_key: "08"
                           version: Autem earum impedit.
+                run_id:
+                    type: string
+                    description: Verification run that passed, from the user's own runs. It names the commit, tests and startup to run.
+                    example: "2"
+                    minLength: 1
             description: Request body for start_result.
             example:
-                candidate_commit: 4f0b3c1d2e5a6978877665544332211009988776
-                change_id: cw
                 discard_prompts:
                     - prompt_id: Ipsam suscipit nesciunt cupiditate.
                       service_key: "08"
@@ -72895,9 +72998,9 @@ components:
                     - prompt_id: Ipsam suscipit nesciunt cupiditate.
                       service_key: "08"
                       version: Autem earum impedit.
+                run_id: "2"
             required:
-                - change_id
-                - candidate_commit
+                - run_id
                 - discard_prompts
         StartSavedRepositoryBriefRequestBody:
             type: object
@@ -74029,11 +74132,8 @@ components:
         StopResultPayload:
             type: object
             properties:
-                candidate_commit:
-                    type: string
-                    description: Full candidate commit of the running result, from get_live_target.
-                    example: 435796f2b253b3fa96e6e7cbb1c1cd11fe3f09c8
-                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                app_id:
+                    $ref: '#/components/schemas/LiveAppID'
                 discard_prompts:
                     type: array
                     items:
@@ -74054,7 +74154,7 @@ components:
                           version: Autem earum impedit.
             description: Request body for stop_result.
             example:
-                candidate_commit: 435796f2b253b3fa96e6e7cbb1c1cd11fe3f09c8
+                app_id: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
                 discard_prompts:
                     - prompt_id: Ipsam suscipit nesciunt cupiditate.
                       service_key: "08"
@@ -74069,7 +74169,7 @@ components:
                       service_key: "08"
                       version: Autem earum impedit.
             required:
-                - candidate_commit
+                - app_id
                 - discard_prompts
         StoppedAgentActivity:
             type: object
@@ -74364,6 +74464,7 @@ components:
                           flow_key: ddh
                           line: 8700192173967439402
                           message: a
+                          step_key: r
                           target_key: Assumenda cum consequuntur quis.
                         - client_package:
                             attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -74381,6 +74482,7 @@ components:
                           flow_key: ddh
                           line: 8700192173967439402
                           message: a
+                          step_key: r
                           target_key: Assumenda cum consequuntur quis.
                 draft_folder:
                     type: string
@@ -74762,6 +74864,7 @@ components:
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
+                      step_key: r
                       target_key: Assumenda cum consequuntur quis.
                     - client_package:
                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -74779,6 +74882,7 @@ components:
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
+                      step_key: r
                       target_key: Assumenda cum consequuntur quis.
                 draft_folder: Dolor animi natus.
                 eval_outcome: succeeded
@@ -76333,6 +76437,11 @@ components:
                     description: Plain-English explanation and fix guidance. A refresh_error names the failed action and any known remedy without including compiler or Git output.
                     example: a
                     minLength: 1
+                step_key:
+                    type: string
+                    description: Key of the specific step within the diagnostic's Flow, when the issue belongs to that step.
+                    example: r
+                    minLength: 1
                 target_key:
                     type: string
                     description: Referenced element, relationship, service, decision, or @symbol key.
@@ -76355,6 +76464,7 @@ components:
                 flow_key: ddh
                 line: 8700192173967439402
                 message: a
+                step_key: r
                 target_key: Assumenda cum consequuntur quis.
             required:
                 - code
@@ -77641,7 +77751,7 @@ components:
             properties:
                 actor_key:
                     type: string
-                    description: Actor key initiating a Trigger step.
+                    description: Actor who initiates a Trigger or performs a later step.
                     example: Veritatis doloribus vero illum iste saepe.
                 after:
                     type: array
@@ -77671,7 +77781,7 @@ components:
                     example: Asperiores vel ipsa ut molestiae in voluptatem.
                 by_agent:
                     type: string
-                    description: Goa-AI durable Agent key executing this Reaction when agent-driven.
+                    description: Goa-AI Agent key when an agent performs this step.
                     example: Molestias autem illo dicta aliquam nobis.
                 calls:
                     type: array
@@ -80357,6 +80467,7 @@ components:
                           flow_key: ddh
                           line: 8700192173967439402
                           message: a
+                          step_key: r
                           target_key: Assumenda cum consequuntur quis.
                         - client_package:
                             attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -80374,6 +80485,7 @@ components:
                           flow_key: ddh
                           line: 8700192173967439402
                           message: a
+                          step_key: r
                           target_key: Assumenda cum consequuntur quis.
                         - client_package:
                             attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -80391,6 +80503,7 @@ components:
                           flow_key: ddh
                           line: 8700192173967439402
                           message: a
+                          step_key: r
                           target_key: Assumenda cum consequuntur quis.
                         - client_package:
                             attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -80408,6 +80521,7 @@ components:
                           flow_key: ddh
                           line: 8700192173967439402
                           message: a
+                          step_key: r
                           target_key: Assumenda cum consequuntur quis.
                 embedded_design_changes:
                     $ref: '#/components/schemas/EmbeddedDesignChanges'
@@ -83910,6 +84024,7 @@ components:
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
+                      step_key: r
                       target_key: Assumenda cum consequuntur quis.
                     - client_package:
                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -83927,6 +84042,7 @@ components:
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
+                      step_key: r
                       target_key: Assumenda cum consequuntur quis.
                     - client_package:
                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -83944,6 +84060,7 @@ components:
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
+                      step_key: r
                       target_key: Assumenda cum consequuntur quis.
                     - client_package:
                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -83961,6 +84078,7 @@ components:
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
+                      step_key: r
                       target_key: Assumenda cum consequuntur quis.
                 embedded_design_changes:
                     files:
@@ -88301,6 +88419,15 @@ components:
                     example: false
                 launched:
                     $ref: '#/components/schemas/ManagedAgentLaunch'
+                managed_terminal_ids:
+                    type: array
+                    items:
+                        type: string
+                        example: c
+                        minLength: 1
+                    description: Observed terminals Highbay started that still hold this role. The page sends this list back to authorize ending those sessions. Empty when none hold the role.
+                    example:
+                        - c
                 milestones:
                     type: array
                     items:
@@ -88390,6 +88517,8 @@ components:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
+                managed_terminal_ids:
+                    - c
                 milestones:
                     - detail: sh
                       kind: slice_check_passed
@@ -88440,6 +88569,7 @@ components:
                 state_since: "1997-11-01T16:28:56Z"
                 terminal_managed: false
             required:
+                - managed_terminal_ids
                 - availability
                 - first_turn_without_tools
                 - role
@@ -88601,6 +88731,8 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          managed_terminal_ids:
+                            - c
                           milestones:
                             - detail: sh
                               kind: slice_check_passed
@@ -88674,6 +88806,8 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          managed_terminal_ids:
+                            - c
                           milestones:
                             - detail: sh
                               kind: slice_check_passed
@@ -88747,6 +88881,8 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          managed_terminal_ids:
+                            - c
                           milestones:
                             - detail: sh
                               kind: slice_check_passed
@@ -88820,6 +88956,8 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          managed_terminal_ids:
+                            - c
                           milestones:
                             - detail: sh
                               kind: slice_check_passed
@@ -89008,6 +89146,8 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      managed_terminal_ids:
+                        - c
                       milestones:
                         - detail: sh
                           kind: slice_check_passed
@@ -89081,6 +89221,8 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      managed_terminal_ids:
+                        - c
                       milestones:
                         - detail: sh
                           kind: slice_check_passed
@@ -89154,6 +89296,8 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      managed_terminal_ids:
+                        - c
                       milestones:
                         - detail: sh
                           kind: slice_check_passed
@@ -89227,6 +89371,8 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      managed_terminal_ids:
+                        - c
                       milestones:
                         - detail: sh
                           kind: slice_check_passed
@@ -98278,6 +98424,8 @@ components:
                           request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
                           summary: sgu
                     minItems: 1
+                app_id:
+                    $ref: '#/components/schemas/LiveAppID'
                 candidate_binaries_dir:
                     type: string
                     description: Absolute folder containing the binaries built by this completed run. Returned only to the user when promotion settings are configured, so the user can publish these exact binaries before approval. Agents never receive this private path.
@@ -98405,6 +98553,7 @@ components:
                     - change_id: d
                       request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
                       summary: sgu
+                app_id: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
                 candidate_binaries_dir: q
                 candidate_commit: Esse ut voluptates et magni.
                 change_id: Quae culpa consequatur et possimus vero non.
@@ -98978,6 +99127,7 @@ components:
                 test_source:
                     source: evaluator
             required:
+                - app_id
                 - review
                 - run_id
                 - change_id
@@ -102543,6 +102693,8 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          managed_terminal_ids:
+                            - c
                           milestones:
                             - detail: sh
                               kind: slice_check_passed
@@ -102616,6 +102768,8 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          managed_terminal_ids:
+                            - c
                           milestones:
                             - detail: sh
                               kind: slice_check_passed

@@ -3173,6 +3173,9 @@ func ValidateReviewVerificationPayloadTransport(body *ReviewVerificationPayloadT
 
 // ValidateReviewVerificationResultTransport runs the validations defined on ReviewVerificationResultTransport.
 func ValidateReviewVerificationResultTransport(body *ReviewVerificationResultTransport) (err error) {
+	if body.AppID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("app_id", "body"))
+	}
 	if body.Review == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("review", "body"))
 	}
@@ -3208,6 +3211,9 @@ func ValidateReviewVerificationResultTransport(body *ReviewVerificationResultTra
 	}
 	if body.Agreements == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("agreements", "body"))
+	}
+	if body.AppID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.app_id", string(*body.AppID), "^[0-9a-f]{64}$"))
 	}
 	if body.Review != nil {
 		if err2 := ValidateVerificationReviewTransport(body.Review); err2 != nil {
@@ -7462,6 +7468,12 @@ func ValidateLegacyCleanupStateTransport(body LegacyCleanupStateTransport) (err 
 	return
 }
 
+// ValidateLiveAppIDTransport runs the validations defined on LiveAppIDTransport.
+func ValidateLiveAppIDTransport(body LiveAppIDTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(body), "^[0-9a-f]{64}$"))
+	return
+}
+
 // ValidateLivePromptTransport runs the validations defined on LivePromptTransport.
 func ValidateLivePromptTransport(body *LivePromptTransport) (err error) {
 	if body.SentAt == nil {
@@ -7508,6 +7520,9 @@ func ValidateLiveServiceTargetTransport(body *LiveServiceTargetTransport) (err e
 
 // ValidateLiveTargetEndedTransport runs the validations defined on LiveTargetEndedTransport.
 func ValidateLiveTargetEndedTransport(body *LiveTargetEndedTransport) (err error) {
+	if body.AppID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("app_id", "body"))
+	}
 	if body.CandidateCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
 	}
@@ -7519,6 +7534,9 @@ func ValidateLiveTargetEndedTransport(body *LiveTargetEndedTransport) (err error
 	}
 	if body.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.AppID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.app_id", string(*body.AppID), "^[0-9a-f]{64}$"))
 	}
 	if body.StartedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.started_at", *body.StartedAt, goa.FormatDateTime))
@@ -7542,6 +7560,9 @@ func ValidateLiveTargetNotConfirmedStoppedTransport(body *LiveTargetNotConfirmed
 
 // ValidateLiveTargetStartFailureTransport runs the validations defined on LiveTargetStartFailureTransport.
 func ValidateLiveTargetStartFailureTransport(body *LiveTargetStartFailureTransport) (err error) {
+	if body.AppID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("app_id", "body"))
+	}
 	if body.CandidateCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
 	}
@@ -7553,6 +7574,9 @@ func ValidateLiveTargetStartFailureTransport(body *LiveTargetStartFailureTranspo
 	}
 	if body.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.AppID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.app_id", string(*body.AppID), "^[0-9a-f]{64}$"))
 	}
 	if body.FailedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.failed_at", *body.FailedAt, goa.FormatDateTime))
@@ -7567,11 +7591,17 @@ func ValidateLiveTargetStartFailureTransport(body *LiveTargetStartFailureTranspo
 
 // ValidateLiveTargetStartingTransport runs the validations defined on LiveTargetStartingTransport.
 func ValidateLiveTargetStartingTransport(body *LiveTargetStartingTransport) (err error) {
+	if body.AppID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("app_id", "body"))
+	}
 	if body.CandidateCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
 	}
 	if body.Since == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("since", "body"))
+	}
+	if body.AppID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.app_id", string(*body.AppID), "^[0-9a-f]{64}$"))
 	}
 	if body.Since != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.since", *body.Since, goa.FormatDateTime))
@@ -9364,6 +9394,9 @@ func ValidateRunStoryMappingTransport(body *RunStoryMappingTransport) (err error
 
 // ValidateRunningLiveTargetTransport runs the validations defined on RunningLiveTargetTransport.
 func ValidateRunningLiveTargetTransport(body *RunningLiveTargetTransport) (err error) {
+	if body.AppID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("app_id", "body"))
+	}
 	if body.CandidateCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
 	}
@@ -9396,8 +9429,8 @@ func ValidateRunningLiveTargetTransport(body *RunningLiveTargetTransport) (err e
 			}
 		}
 	}
-	if body.TargetID != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*body.TargetID), "^[0-9a-f]{32}$"))
+	if body.AppID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.app_id", string(*body.AppID), "^[0-9a-f]{64}$"))
 	}
 	if body.ActiveModel != nil {
 		if err2 := ValidateModelConnectionTransport(body.ActiveModel); err2 != nil {
@@ -10618,6 +10651,11 @@ func ValidateStudioDesignDiagnosticTransport(body *StudioDesignDiagnosticTranspo
 	if body.FlowKey != nil {
 		if utf8.RuneCountInString(*body.FlowKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *body.FlowKey, utf8.RuneCountInString(*body.FlowKey), 1, true))
+		}
+	}
+	if body.StepKey != nil {
+		if utf8.RuneCountInString(*body.StepKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step_key", *body.StepKey, utf8.RuneCountInString(*body.StepKey), 1, true))
 		}
 	}
 	if body.ClientPackage != nil {

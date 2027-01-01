@@ -395,7 +395,11 @@ func TestApplyUpdate(t *testing.T) {
 			// Each request starts while the decision holds the team lock, so
 			// it takes the lock only after the update committed, with a
 			// request context that stays live through the drain.
-			go func() { waited <- server.RestartRole(user, "builder", nil) }()
+			go func() {
+				waited <- restartRoleError(server, user, &genhighbay.RestartTeamRolePayload{
+					Role: "builder", ManagedTerminalIDs: []string{"t1"},
+				})
+			}()
 			go func() { waited <- server.SetAgentPermissions(user, "builder", selected, true) }()
 		}}
 		updates.bind(server, "v0.5.0")

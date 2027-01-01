@@ -969,7 +969,7 @@ export interface LiveTargetRecord {
 }
 
 export interface LiveTargetStatus {
-  live_target: ({ "state": "none" } | { "candidate_commit": string; "since": string; "state": "starting" } | { "active_model": ModelConnection; "candidate_commit": string; "environment"?: string; "prompts": LivePrompt[]; "services"?: LiveServiceTarget[]; "started_at": string; "state": "running"; "target_id"?: string; "url": string } | { "candidate_commit": string; "message": string; "state": "not_confirmed_stopped" } | { "candidate_commit": string; "ended_at": string; "message": string; "started_at": string; "state": "ended" } | { "candidate_commit": string; "failed_at": string; "failed_step": "prepare" | "build" | "start"; "message": string; "state": "start_failed" });
+  live_target: ({ "state": "none" } | { "app_id": string; "candidate_commit": string; "since": string; "state": "starting" } | { "active_model": ModelConnection; "app_id": string; "candidate_commit": string; "environment"?: string; "prompts": LivePrompt[]; "services"?: LiveServiceTarget[]; "started_at": string; "state": "running"; "url": string } | { "candidate_commit": string; "message": string; "state": "not_confirmed_stopped" } | { "app_id": string; "candidate_commit": string; "ended_at": string; "message": string; "started_at": string; "state": "ended" } | { "app_id": string; "candidate_commit": string; "failed_at": string; "failed_step": "prepare" | "build" | "start"; "message": string; "state": "start_failed" });
 }
 
 export interface LiveTargetTrialRef {
@@ -1473,6 +1473,15 @@ export interface ResolvedWorkingCopyIndex {
   unstaged: FilePatch;
 }
 
+export interface RestartTeamRoleRequestBody {
+  choice?: RoleAgentModel;
+  managed_terminal_ids: string[];
+}
+
+export interface RestartTeamRoleResponseBody {
+  outcome: "launched" | "kept_running";
+}
+
 export interface RestoreDesignRevisionRequestBody {
   base_revision: string;
   idempotency_key: string;
@@ -1794,9 +1803,8 @@ export interface StartRepositoryMigrationRequestBody {
 }
 
 export interface StartResultPayload {
-  candidate_commit: string;
-  change_id: string;
   discard_prompts: PromptVersion[];
+  run_id: string;
 }
 
 export interface StartSavedRepositoryBriefRequestBody {
@@ -1846,7 +1854,7 @@ export interface StopLiveTargetResult {
 }
 
 export interface StopResultPayload {
-  candidate_commit: string;
+  app_id: string;
   discard_prompts: PromptVersion[];
 }
 
@@ -2035,6 +2043,7 @@ export interface StudioDesignDiagnostic {
   flow_key?: string;
   line?: number;
   message: string;
+  step_key?: string;
   target_key?: string;
 }
 
@@ -2416,6 +2425,7 @@ export interface TeamRoleState {
   handle: string;
   has_terminal: boolean;
   launched?: ManagedAgentLaunch;
+  managed_terminal_ids: string[];
   milestones?: ProgressMilestone[];
   observed_activity?: string;
   progress?: TeamRoleProgress;
@@ -2716,6 +2726,7 @@ export interface VerificationReview {
 export interface VerificationReviewResult {
   accepted_at: string;
   agreements: AgreedChangeSummary[];
+  app_id: string;
   candidate_binaries_dir?: string;
   candidate_commit: string;
   change_id: string;
@@ -3446,7 +3457,7 @@ export interface DismissPersonQuestionRequest {
   "question_id": string;
 }
 
-export type RestartTeamRoleRequest = StartTeamRoleRequestBody & { "service_key"?: string; "role": "guide" | "skeptic" | "builder" | "test_writer" };
+export type RestartTeamRoleRequest = RestartTeamRoleRequestBody & { "service_key"?: string; "role": "guide" | "skeptic" | "builder" | "test_writer" };
 
 export type StartTeamRoleRequest = StartTeamRoleRequestBody & { "service_key"?: string; "role": "guide" | "skeptic" | "builder" | "test_writer" };
 
@@ -3598,7 +3609,7 @@ export interface Operations {
   get_team_conversation: { request: GetTeamConversationRequest; result: TeamConversation; failure: ServerError };
   send_team_message: { request: SendTeamMessageRequest; result: TeamMessage; failure: ServerError | UnrecordedPersonAnswer };
   dismiss_person_question: { request: DismissPersonQuestionRequest; result: undefined; failure: ServerError };
-  restart_team_role: { request: RestartTeamRoleRequest; result: undefined; failure: ServerError };
+  restart_team_role: { request: RestartTeamRoleRequest; result: RestartTeamRoleResponseBody; failure: ServerError };
   start_team_role: { request: StartTeamRoleRequest; result: undefined; failure: ServerError };
   set_parallel_builder_limit: { request: SetParallelBuilderLimitRequest; result: undefined; failure: ServerError };
   set_team_agent_choice: { request: SetTeamAgentChoiceRequest; result: undefined; failure: ServerError };
@@ -5056,7 +5067,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   get_team_conversation: { method: "GET", success: 200, encode: encodeGetTeamConversation, decode: isTeamConversation, decodeFailure: decodeGetTeamConversationFailure },
   send_team_message: { method: "POST", success: 201, encode: encodeSendTeamMessage, decode: isTeamMessage, decodeFailure: decodeSendTeamMessageFailure },
   dismiss_person_question: { method: "POST", success: 204, encode: encodeDismissPersonQuestion, decode: isNoContent, decodeFailure: decodeDismissPersonQuestionFailure },
-  restart_team_role: { method: "POST", success: 204, encode: encodeRestartTeamRole, decode: isNoContent, decodeFailure: decodeRestartTeamRoleFailure },
+  restart_team_role: { method: "POST", success: 200, encode: encodeRestartTeamRole, decode: isRestartTeamRoleResponseBody, decodeFailure: decodeRestartTeamRoleFailure },
   start_team_role: { method: "POST", success: 204, encode: encodeStartTeamRole, decode: isNoContent, decodeFailure: decodeStartTeamRoleFailure },
   set_parallel_builder_limit: { method: "PUT", success: 204, encode: encodeSetParallelBuilderLimit, decode: isNoContent, decodeFailure: decodeSetParallelBuilderLimitFailure },
   set_team_agent_choice: { method: "PUT", success: 204, encode: encodeSetTeamAgentChoice, decode: isNoContent, decodeFailure: decodeSetTeamAgentChoiceFailure },
@@ -11197,11 +11208,15 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           {
             "type": "object",
             "required": [
+              "app_id",
               "candidate_commit",
               "since",
               "state"
             ],
             "properties": {
+              "app_id": {
+                "type": "string"
+              },
               "candidate_commit": {
                 "type": "string"
               },
@@ -11221,6 +11236,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           {
             "type": "object",
             "required": [
+              "app_id",
               "candidate_commit",
               "url",
               "started_at",
@@ -11231,6 +11247,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
             "properties": {
               "active_model": {
                 "$ref": "#/$defs/ModelConnection"
+              },
+              "app_id": {
+                "type": "string"
               },
               "candidate_commit": {
                 "type": "string"
@@ -11259,9 +11278,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 "enum": [
                   "running"
                 ]
-              },
-              "target_id": {
-                "type": "string"
               },
               "url": {
                 "type": "string"
@@ -11295,6 +11311,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           {
             "type": "object",
             "required": [
+              "app_id",
               "candidate_commit",
               "started_at",
               "ended_at",
@@ -11302,6 +11319,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               "state"
             ],
             "properties": {
+              "app_id": {
+                "type": "string"
+              },
               "candidate_commit": {
                 "type": "string"
               },
@@ -11328,6 +11348,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           {
             "type": "object",
             "required": [
+              "app_id",
               "candidate_commit",
               "failed_at",
               "failed_step",
@@ -11335,6 +11356,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               "state"
             ],
             "properties": {
+              "app_id": {
+                "type": "string"
+              },
               "candidate_commit": {
                 "type": "string"
               },
@@ -14219,6 +14243,40 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "RestartTeamRoleRequestBody": {
+    "type": "object",
+    "required": [
+      "managed_terminal_ids"
+    ],
+    "properties": {
+      "choice": {
+        "$ref": "#/$defs/RoleAgentModel"
+      },
+      "managed_terminal_ids": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "additionalProperties": false
+  },
+  "RestartTeamRoleResponseBody": {
+    "type": "object",
+    "required": [
+      "outcome"
+    ],
+    "properties": {
+      "outcome": {
+        "type": "string",
+        "enum": [
+          "launched",
+          "kept_running"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
   "RestoreDesignRevisionRequestBody": {
     "type": "object",
     "required": [
@@ -16137,22 +16195,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "StartResultPayload": {
     "type": "object",
     "required": [
-      "change_id",
-      "candidate_commit",
+      "run_id",
       "discard_prompts"
     ],
     "properties": {
-      "candidate_commit": {
-        "type": "string"
-      },
-      "change_id": {
-        "type": "string"
-      },
       "discard_prompts": {
         "type": "array",
         "items": {
           "$ref": "#/$defs/PromptVersion"
         }
+      },
+      "run_id": {
+        "type": "string"
       }
     },
     "additionalProperties": false
@@ -16504,11 +16558,11 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "StopResultPayload": {
     "type": "object",
     "required": [
-      "candidate_commit",
+      "app_id",
       "discard_prompts"
     ],
     "properties": {
-      "candidate_commit": {
+      "app_id": {
         "type": "string"
       },
       "discard_prompts": {
@@ -17277,6 +17331,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "minimum": 1
       },
       "message": {
+        "type": "string"
+      },
+      "step_key": {
         "type": "string"
       },
       "target_key": {
@@ -19104,6 +19161,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "TeamRoleState": {
     "type": "object",
     "required": [
+      "managed_terminal_ids",
       "availability",
       "first_turn_without_tools",
       "role",
@@ -19182,6 +19240,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "launched": {
         "$ref": "#/$defs/ManagedAgentLaunch"
+      },
+      "managed_terminal_ids": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
       },
       "milestones": {
         "type": "array",
@@ -21221,6 +21285,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "VerificationReviewResult": {
     "type": "object",
     "required": [
+      "app_id",
       "review",
       "run_id",
       "change_id",
@@ -21244,6 +21309,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/AgreedChangeSummary"
         }
+      },
+      "app_id": {
+        "type": "string"
       },
       "candidate_binaries_dir": {
         "type": "string"
@@ -23884,6 +23952,11 @@ export function isRepositoryFindingFilePage(value: unknown): value is Repository
 // isRepositoryMigration validates a parsed answer against the generated RepositoryMigration schema.
 export function isRepositoryMigration(value: unknown): value is RepositoryMigration {
   return matchesSchema(value, { $ref: "#/$defs/RepositoryMigration" });
+}
+
+// isRestartTeamRoleResponseBody validates a parsed answer against the generated RestartTeamRoleResponseBody schema.
+export function isRestartTeamRoleResponseBody(value: unknown): value is RestartTeamRoleResponseBody {
+  return matchesSchema(value, { $ref: "#/$defs/RestartTeamRoleResponseBody" });
 }
 
 // isRestoreMissingWorkingCopyResponseBody validates a parsed answer against the generated RestoreMissingWorkingCopyResponseBody schema.

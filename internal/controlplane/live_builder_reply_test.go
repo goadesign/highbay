@@ -41,12 +41,12 @@ func TestLiveDraftReplyLeadsToBuilderWork(t *testing.T) {
 	first := saveAssignedBuildFixture(t, cp, card)
 	// Bind a loopback prompt server from the first build, then replace that
 	// build while the app still runs. The assignment reads use real Git copies.
-	commit := first.CurrentBaseCommit()
+	commit := first.Base
 	key, err := newLiveKey()
 	require.NoError(t, err)
 	lt := &liveTarget{
-		commit: commit, targetID: new(genhighbay.BuildTargetID(first.Targets[0].ID)),
-		key: key, drafts: map[liveDraftKey]liveDraft{},
+		commit: commit,
+		key:    key, drafts: map[liveDraftKey]liveDraft{},
 	}
 	app := &interruptedTarget{fakeTarget: &fakeTarget{key: key, allowed: []string{"triage.plan"}}, answers: true}
 	app.serve(t, lt)
@@ -76,9 +76,8 @@ func TestLiveDraftReplyLeadsToBuilderWork(t *testing.T) {
 	})
 	t.Run("app from an older build", func(t *testing.T) {
 		require.Equal(t, base.Number, mustOpenBuildFile(t, cp).Number)
-		target := boundTargetForTest(cp)
-		require.NotNil(t, target.targetID)
-		assert.NotEqual(t, base.Targets[0].ID, string(*target.targetID))
+		require.Greater(t, base.Number, first.Number)
+		require.NotEqual(t, base.CurrentBaseCommit(), commit)
 		check(t, "assigned", "")
 	})
 

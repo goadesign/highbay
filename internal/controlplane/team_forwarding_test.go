@@ -53,18 +53,21 @@ func TestTeamOperationsForwardToTheOwner(t *testing.T) {
 		{
 			name: "restart_team_role with the saved coding agent",
 			call: func(ctx context.Context, cp *ControlPlane) (any, error) {
-				return nil, cp.RestartTeamRole(ctx, &genhighbay.RestartTeamRolePayload{Role: "builder"})
+				return cp.RestartTeamRole(ctx, &genhighbay.RestartTeamRolePayload{Role: "builder", ManagedTerminalIDs: []string{}})
 			},
-			calls: []string{"restart:builder:saved"},
+			calls:  []string{"restart:builder:saved"},
+			result: &genhighbay.RestartTeamRoleResult{Outcome: "launched"},
 		},
 		{
 			name: "restart_team_role with another coding agent",
 			call: func(ctx context.Context, cp *ControlPlane) (any, error) {
-				return nil, cp.RestartTeamRole(ctx, &genhighbay.RestartTeamRolePayload{
-					Role: "guide", Choice: &genhighbay.RoleAgentChoice{Client: "codex", Program: "/bin/codex"},
+				return cp.RestartTeamRole(ctx, &genhighbay.RestartTeamRolePayload{
+					Role: "guide", ManagedTerminalIDs: []string{"t1", "t2"},
+					Choice: &genhighbay.RoleAgentModel{Client: "codex", Program: "/bin/codex"},
 				})
 			},
-			calls: []string{"restart:guide:codex"},
+			calls:  []string{"restart:guide:codex"},
+			result: &genhighbay.RestartTeamRoleResult{Outcome: "launched"},
 		},
 		{
 			name: "create_terminal_ticket",

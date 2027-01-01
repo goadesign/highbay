@@ -6735,7 +6735,7 @@ paths:
             tags:
                 - highbay
             summary: start_result highbay
-            description: Run the open build's current result on the user's computer from Try it live on the views page. It starts the same one live target as start_live_target, from the same accepted tests and model. Starting it stops the app that runs now and discards that app's changed prompt wording. A candidate_commit that is not the assembled commit of the open build is refused as a conflict. When the running app has wording that discard_prompts does not list at its newest version, such as a draft a Builder sent since the page read it, the start is refused too. Every refusal leaves the app and all its wording in place.
+            description: Run a result that passed on the user's computer, from Try it live on the views page. Highbay starts the commit, tests and service startup that the run's check used, so a result from an earlier version of a build, or from a build that has ended, runs as it was checked. It starts the same one live target as start_live_target. Starting it stops the app that runs now and discards that app's changed prompt wording. When that app has wording that discard_prompts does not list at its newest version, such as a draft a Builder sent since the page read it, the start is refused. Every refusal leaves the app and all its wording in place.
             operationId: highbay#start_result
             parameters:
                 - name: start_result_request_body
@@ -6744,8 +6744,7 @@ paths:
                   schema:
                     $ref: '#/definitions/StartResultPayload'
                     required:
-                        - change_id
-                        - candidate_commit
+                        - run_id
                         - discard_prompts
             responses:
                 "200":
@@ -6769,7 +6768,7 @@ paths:
                             temporary: false
                             timeout: false
                 "404":
-                    description: 'not_found: No owned Change Card exists with this change_id.'
+                    description: 'not_found: No verification run exists with this run_id.'
                     schema:
                         $ref: '#/definitions/HighbayStartResultNotFoundResponseBody'
                     examples:
@@ -6782,13 +6781,7 @@ paths:
                             timeout: false
                 "409":
                     description: |-
-                        conflict: The change is not confirmed, a required commit is unavailable, the project folder was replaced, or the candidate changes hand-written test-module files or shares no history with the accepted tests.
-
-                        no_build: The current change revision has no usable build.
-
-                        tests_not_accepted: The current build has no accepted tests; the message names who acts next.
-
-                        no_test_layout: The candidate or accepted tests lacks the required test layout.
+                        conflict: The run did not pass, its saved record does not show what passed, or a commit it used is no longer in the repository.
 
                         live_model_required: The accepted test program needs a model and none is chosen. Nothing changed. Choose one with configure_model, then start the target again.
 
@@ -6834,7 +6827,7 @@ paths:
             tags:
                 - highbay
             summary: stop_result highbay
-            description: Stop the running result from Try it live on the views page and discard its changed prompt wording. When the app has wording that discard_prompts does not list at its newest version, the stop is refused, and the app and all its wording stay. If nothing runs, report that and clear an ended notice for this commit.
+            description: Stop the running result from Try it live on the views page and discard its changed prompt wording. When the app has wording that discard_prompts does not list at its newest version, the stop is refused, and the app and all its wording stay. If nothing runs, report that and clear an ended notice for this result.
             operationId: highbay#stop_result
             parameters:
                 - name: stop_result_request_body
@@ -6843,7 +6836,7 @@ paths:
                   schema:
                     $ref: '#/definitions/StopResultPayload'
                     required:
-                        - candidate_commit
+                        - app_id
                         - discard_prompts
             responses:
                 "200":
@@ -6867,7 +6860,7 @@ paths:
                             timeout: false
                 "409":
                     description: |-
-                        conflict: A different candidate is running. Read the live target before stopping it.
+                        conflict: Another app is running. Read the live target before stopping it.
 
                         prompt_wording_changed: The running app has changed prompt wording that discard_prompts does not list. Nothing was stopped. Show the user the current list from get_live_target and ask again.
                     schema:
@@ -8940,7 +8933,7 @@ paths:
             tags:
                 - highbay
             summary: restart_team_role highbay
-            description: Atomically stop and remove a role's existing managed herdr-core terminal (when present) and launch a fresh managed herdr-core terminal for that role using the supplied choice, saved choice, or installed default. External non-managed sessions are never replaced.
+            description: End the listed managed terminals still running for this role. Start one new session if no other managed terminal is live, or report that the one unlisted session was kept. Refuse when several unlisted terminals are live or the role uses a session the owner attached.
             operationId: highbay#restart_team_role
             parameters:
                 - name: service_key
@@ -8964,9 +8957,15 @@ paths:
                   required: true
                   schema:
                     $ref: '#/definitions/HighbayRestartTeamRoleRequestBody'
+                    required:
+                        - managed_terminal_ids
             responses:
-                "204":
-                    description: No Content response.
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/HighbayRestartTeamRoleResponseBody'
+                        required:
+                            - outcome
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     schema:
@@ -8980,15 +8979,18 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: 'role_not_running: The requested role is attached to an external non-managed session rather than a managed herdr-core terminal.'
+                    description: |-
+                        conflict: More than one unlisted terminal is still live, or Highbay could not confirm the Skeptic stopped. Refresh the role before confirming another restart.
+
+                        role_not_running: The requested role is attached to an external non-managed session rather than a managed herdr-core terminal.
                     schema:
-                        $ref: '#/definitions/HighbayRestartTeamRoleRoleNotRunningResponseBody'
+                        $ref: '#/definitions/HighbayRestartTeamRoleConflictResponseBody'
                     examples:
                         application/vnd.goa.error:
                             fault: false
                             id: 123abc
                             message: parameter 'p' must be an integer
-                            name: role_not_running
+                            name: conflict
                             temporary: false
                             timeout: false
                 "422":
@@ -9004,15 +9006,18 @@ paths:
                             temporary: false
                             timeout: false
                 "503":
-                    description: 'team_unavailable: Highbay could not check the chosen client''s launch options, stop its current terminal, or start its replacement.'
+                    description: |-
+                        unavailable: The replacement did not start because launch options could not be read or herdr-core refused to start it. A terminal already ended stays stopped.
+
+                        team_unavailable: Highbay could not confirm terminal state, shutdown, or startup.
                     schema:
-                        $ref: '#/definitions/HighbayRestartTeamRoleTeamUnavailableResponseBody'
+                        $ref: '#/definitions/HighbayRestartTeamRoleUnavailableResponseBody'
                     examples:
                         application/vnd.goa.error:
                             fault: false
                             id: 123abc
                             message: parameter 'p' must be an integer
-                            name: team_unavailable
+                            name: unavailable
                             temporary: false
                             timeout: false
             schemes:
@@ -9086,15 +9091,18 @@ paths:
                             temporary: false
                             timeout: false
                 "503":
-                    description: 'team_unavailable: Highbay could not check the chosen client''s launch options, read the assignments, or start the terminal.'
+                    description: |-
+                        unavailable: The requested terminal did not start because launch options could not be read or herdr-core refused to start it.
+
+                        team_unavailable: Highbay could not read the assignments or confirm terminal startup.
                     schema:
-                        $ref: '#/definitions/HighbayStartTeamRoleTeamUnavailableResponseBody'
+                        $ref: '#/definitions/HighbayStartTeamRoleUnavailableResponseBody'
                     examples:
                         application/vnd.goa.error:
                             fault: false
                             id: 123abc
                             message: parameter 'p' must be an integer
-                            name: team_unavailable
+                            name: unavailable
                             temporary: false
                             timeout: false
             schemes:
@@ -9696,6 +9704,7 @@ paths:
                     schema:
                         $ref: '#/definitions/VerificationReviewResult'
                         required:
+                            - app_id
                             - review
                             - run_id
                             - change_id
@@ -52460,6 +52469,49 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayRestartTeamRoleConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayRestartTeamRoleForbiddenResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -52508,14 +52560,45 @@ definitions:
         type: object
         properties:
             choice:
-                $ref: '#/definitions/RoleAgentChoice'
+                $ref: '#/definitions/RoleAgentModel'
+            managed_terminal_ids:
+                type: array
+                items:
+                    type: string
+                    example: 0ar
+                    minLength: 1
+                description: Exact managed terminals the owner saw and authorized Highbay to end. Use an empty list when none were shown.
+                example:
+                    - 0ar
+                    - xce
+                    - i
         example:
             choice:
                 client: antigravity
-                model: Et voluptates occaecati consequatur eos.
-                program: f
-                thinking: Sapiente vero ut impedit.
-                yolo: true
+                model: Fugiat occaecati repudiandae aut.
+                program: nh3
+                thinking: Consequatur rerum corporis excepturi vero placeat autem.
+            managed_terminal_ids:
+                - 0ar
+                - xce
+                - i
+        required:
+            - managed_terminal_ids
+    HighbayRestartTeamRoleResponseBody:
+        title: HighbayRestartTeamRoleResponseBody
+        type: object
+        properties:
+            outcome:
+                type: string
+                description: Whether Highbay launched a new session using the selected choice or kept an unlisted session without saving the choice.
+                example: kept_running
+                enum:
+                    - launched
+                    - kept_running
+        example:
+            outcome: kept_running
+        required:
+            - outcome
     HighbayRestartTeamRoleRoleNotRunningResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -52560,6 +52643,49 @@ definitions:
             - timeout
             - fault
     HighbayRestartTeamRoleTeamUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRestartTeamRoleUnavailableResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
         properties:
@@ -57969,92 +58095,6 @@ definitions:
             - temporary
             - timeout
             - fault
-    HighbayStartResultNoBuildResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: false
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: true
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: true
-        description: Error response result type (default view)
-        example:
-            fault: false
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: true
-            timeout: true
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayStartResultNoTestLayoutResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: false
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: false
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: true
-        description: Error response result type (default view)
-        example:
-            fault: false
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: false
-            timeout: true
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
     HighbayStartResultNotFoundResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -58134,49 +58174,6 @@ definitions:
             name: bad_request
             temporary: true
             timeout: false
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayStartResultTestsNotAcceptedResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: false
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: true
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: true
-        description: Error response result type (default view)
-        example:
-            fault: false
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: true
-            timeout: true
         required:
             - name
             - id
@@ -58757,6 +58754,49 @@ definitions:
             message: parameter 'p' must be an integer
             name: bad_request
             temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayStartTeamRoleUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
             timeout: true
         required:
             - name
@@ -63393,6 +63433,7 @@ definitions:
                 type: object
                 description: none when no live target runs; starting while one is built and started; running with its commit, address, start time and the prompts whose drafts are in force; not_confirmed_stopped when its processes could not be confirmed stopped; ended when a ready target ended unexpectedly and cleanup is confirmed; start_failed when the last accepted start did not produce a running target and cleanup is confirmed.
                 example:
+                    app_id: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
                     candidate_commit: Et ut est.
                     since: "2001-03-25T10:02:56Z"
                     state: starting
@@ -63407,6 +63448,11 @@ definitions:
                         - state
                     - type: object
                       properties:
+                        app_id:
+                            type: string
+                            description: What it runs. A result whose review_verification returns the same value was checked with the same commits, tests and service startup.
+                            example: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
+                            pattern: ^[0-9a-f]{64}$
                         candidate_commit:
                             type: string
                             description: The commit being built.
@@ -63421,6 +63467,7 @@ definitions:
                             enum:
                                 - starting
                       required:
+                        - app_id
                         - candidate_commit
                         - since
                         - state
@@ -63428,6 +63475,11 @@ definitions:
                       properties:
                         active_model:
                             $ref: '#/definitions/ModelConnection'
+                        app_id:
+                            type: string
+                            description: What it runs. A result whose review_verification returns the same value was checked with the same commits, tests and service startup.
+                            example: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
+                            pattern: ^[0-9a-f]{64}$
                         candidate_commit:
                             type: string
                             description: The commit it was built from.
@@ -63484,16 +63536,12 @@ definitions:
                             type: string
                             enum:
                                 - running
-                        target_id:
-                            type: string
-                            description: Exact target selected at start. Absent only when a stored evaluator starts a confirmed change with no open build.
-                            example: 592dfbd056af2253afdd30b581624d0a
-                            pattern: ^[0-9a-f]{32}$
                         url:
                             type: string
                             description: The primary edge origin it listens on, as its evaluator suite reported it.
                             example: Minima enim ducimus blanditiis expedita et et.
                       required:
+                        - app_id
                         - candidate_commit
                         - url
                         - started_at
@@ -63520,6 +63568,11 @@ definitions:
                         - state
                     - type: object
                       properties:
+                        app_id:
+                            type: string
+                            description: What it runs. A result whose review_verification returns the same value was checked with the same commits, tests and service startup.
+                            example: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
+                            pattern: ^[0-9a-f]{64}$
                         candidate_commit:
                             type: string
                             description: The commit the ended target ran.
@@ -63543,6 +63596,7 @@ definitions:
                             enum:
                                 - ended
                       required:
+                        - app_id
                         - candidate_commit
                         - started_at
                         - ended_at
@@ -63550,6 +63604,11 @@ definitions:
                         - state
                     - type: object
                       properties:
+                        app_id:
+                            type: string
+                            description: What it runs. A result whose review_verification returns the same value was checked with the same commits, tests and service startup.
+                            example: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
+                            pattern: ^[0-9a-f]{64}$
                         candidate_commit:
                             type: string
                             description: The commit that did not start.
@@ -63576,6 +63635,7 @@ definitions:
                             enum:
                                 - start_failed
                       required:
+                        - app_id
                         - candidate_commit
                         - failed_at
                         - failed_step
@@ -63584,6 +63644,7 @@ definitions:
         description: This server's live target, as get_live_target reports it.
         example:
             live_target:
+                app_id: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
                 candidate_commit: Et ut est.
                 since: "2001-03-25T10:02:56Z"
                 state: starting
@@ -78923,16 +78984,6 @@ definitions:
         title: StartResultPayload
         type: object
         properties:
-            candidate_commit:
-                type: string
-                description: Full candidate commit of the result, in the candidate repository's object format.
-                example: 4f0b3c1d2e5a6978877665544332211009988776
-                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
-            change_id:
-                type: string
-                description: Owned, confirmed change of the open build, from the workspace overview.
-                example: cw
-                minLength: 1
             discard_prompts:
                 type: array
                 items:
@@ -78948,9 +78999,12 @@ definitions:
                     - prompt_id: Ipsam suscipit nesciunt cupiditate.
                       service_key: "08"
                       version: Autem earum impedit.
+            run_id:
+                type: string
+                description: Verification run that passed, from the user's own runs. It names the commit, tests and startup to run.
+                example: "2"
+                minLength: 1
         example:
-            candidate_commit: 4f0b3c1d2e5a6978877665544332211009988776
-            change_id: cw
             discard_prompts:
                 - prompt_id: Ipsam suscipit nesciunt cupiditate.
                   service_key: "08"
@@ -78961,9 +79015,9 @@ definitions:
                 - prompt_id: Ipsam suscipit nesciunt cupiditate.
                   service_key: "08"
                   version: Autem earum impedit.
+            run_id: "2"
         required:
-            - change_id
-            - candidate_commit
+            - run_id
             - discard_prompts
     StartedBuild:
         title: StartedBuild
@@ -79998,11 +80052,11 @@ definitions:
         title: StopResultPayload
         type: object
         properties:
-            candidate_commit:
+            app_id:
                 type: string
-                description: Full candidate commit of the running result, from get_live_target.
-                example: 435796f2b253b3fa96e6e7cbb1c1cd11fe3f09c8
-                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                description: The app to stop, from get_live_target.
+                example: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
+                pattern: ^[0-9a-f]{64}$
             discard_prompts:
                 type: array
                 items:
@@ -80022,7 +80076,7 @@ definitions:
                       service_key: "08"
                       version: Autem earum impedit.
         example:
-            candidate_commit: 435796f2b253b3fa96e6e7cbb1c1cd11fe3f09c8
+            app_id: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
             discard_prompts:
                 - prompt_id: Ipsam suscipit nesciunt cupiditate.
                   service_key: "08"
@@ -80037,7 +80091,7 @@ definitions:
                   service_key: "08"
                   version: Autem earum impedit.
         required:
-            - candidate_commit
+            - app_id
             - discard_prompts
     StoppedAgentActivity:
         title: StoppedAgentActivity
@@ -80338,6 +80392,7 @@ definitions:
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
+                      step_key: r
                       target_key: Assumenda cum consequuntur quis.
                     - client_package:
                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -80355,6 +80410,7 @@ definitions:
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
+                      step_key: r
                       target_key: Assumenda cum consequuntur quis.
             draft_folder:
                 type: string
@@ -80736,6 +80792,7 @@ definitions:
                   flow_key: ddh
                   line: 8700192173967439402
                   message: a
+                  step_key: r
                   target_key: Assumenda cum consequuntur quis.
                 - client_package:
                     attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -80753,6 +80810,7 @@ definitions:
                   flow_key: ddh
                   line: 8700192173967439402
                   message: a
+                  step_key: r
                   target_key: Assumenda cum consequuntur quis.
             draft_folder: Dolor animi natus.
             eval_outcome: succeeded
@@ -82329,6 +82387,11 @@ definitions:
                 description: Plain-English explanation and fix guidance. A refresh_error names the failed action and any known remedy without including compiler or Git output.
                 example: a
                 minLength: 1
+            step_key:
+                type: string
+                description: Key of the specific step within the diagnostic's Flow, when the issue belongs to that step.
+                example: r
+                minLength: 1
             target_key:
                 type: string
                 description: Referenced element, relationship, service, decision, or @symbol key.
@@ -82351,6 +82414,7 @@ definitions:
             flow_key: ddh
             line: 8700192173967439402
             message: a
+            step_key: r
             target_key: Assumenda cum consequuntur quis.
         required:
             - code
@@ -83645,7 +83709,7 @@ definitions:
         properties:
             actor_key:
                 type: string
-                description: Actor key initiating a Trigger step.
+                description: Actor who initiates a Trigger or performs a later step.
                 example: Veritatis doloribus vero illum iste saepe.
             after:
                 type: array
@@ -83675,7 +83739,7 @@ definitions:
                 example: Asperiores vel ipsa ut molestiae in voluptatem.
             by_agent:
                 type: string
-                description: Goa-AI durable Agent key executing this Reaction when agent-driven.
+                description: Goa-AI Agent key when an agent performs this step.
                 example: Molestias autem illo dicta aliquam nobis.
             calls:
                 type: array
@@ -86370,6 +86434,7 @@ definitions:
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
+                      step_key: r
                       target_key: Assumenda cum consequuntur quis.
                     - client_package:
                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -86387,6 +86452,7 @@ definitions:
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
+                      step_key: r
                       target_key: Assumenda cum consequuntur quis.
                     - client_package:
                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -86404,6 +86470,7 @@ definitions:
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
+                      step_key: r
                       target_key: Assumenda cum consequuntur quis.
                     - client_package:
                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -86421,6 +86488,7 @@ definitions:
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
+                      step_key: r
                       target_key: Assumenda cum consequuntur quis.
             embedded_design_changes:
                 $ref: '#/definitions/EmbeddedDesignChanges'
@@ -89908,6 +89976,7 @@ definitions:
                   flow_key: ddh
                   line: 8700192173967439402
                   message: a
+                  step_key: r
                   target_key: Assumenda cum consequuntur quis.
                 - client_package:
                     attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -89925,6 +89994,7 @@ definitions:
                   flow_key: ddh
                   line: 8700192173967439402
                   message: a
+                  step_key: r
                   target_key: Assumenda cum consequuntur quis.
                 - client_package:
                     attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -89942,6 +90012,7 @@ definitions:
                   flow_key: ddh
                   line: 8700192173967439402
                   message: a
+                  step_key: r
                   target_key: Assumenda cum consequuntur quis.
                 - client_package:
                     attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -89959,6 +90030,7 @@ definitions:
                   flow_key: ddh
                   line: 8700192173967439402
                   message: a
+                  step_key: r
                   target_key: Assumenda cum consequuntur quis.
             embedded_design_changes:
                 files:
@@ -94150,6 +94222,15 @@ definitions:
                 example: false
             launched:
                 $ref: '#/definitions/ManagedAgentLaunch'
+            managed_terminal_ids:
+                type: array
+                items:
+                    type: string
+                    example: c
+                    minLength: 1
+                description: Observed terminals Highbay started that still hold this role. The page sends this list back to authorize ending those sessions. Empty when none hold the role.
+                example:
+                    - c
             milestones:
                 type: array
                 items:
@@ -94246,6 +94327,8 @@ definitions:
                 model: "9"
                 skip_permissions: true
                 thinking: 7yt
+            managed_terminal_ids:
+                - c
             milestones:
                 - detail: sh
                   kind: slice_check_passed
@@ -94296,6 +94379,7 @@ definitions:
             state_since: "1997-11-01T16:28:56Z"
             terminal_managed: false
         required:
+            - managed_terminal_ids
             - availability
             - first_turn_without_tools
             - role
@@ -94458,6 +94542,8 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      managed_terminal_ids:
+                        - c
                       milestones:
                         - detail: sh
                           kind: slice_check_passed
@@ -94531,6 +94617,8 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      managed_terminal_ids:
+                        - c
                       milestones:
                         - detail: sh
                           kind: slice_check_passed
@@ -94604,6 +94692,8 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      managed_terminal_ids:
+                        - c
                       milestones:
                         - detail: sh
                           kind: slice_check_passed
@@ -94677,6 +94767,8 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      managed_terminal_ids:
+                        - c
                       milestones:
                         - detail: sh
                           kind: slice_check_passed
@@ -94865,6 +94957,8 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
+                  managed_terminal_ids:
+                    - c
                   milestones:
                     - detail: sh
                       kind: slice_check_passed
@@ -94938,6 +95032,8 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
+                  managed_terminal_ids:
+                    - c
                   milestones:
                     - detail: sh
                       kind: slice_check_passed
@@ -95011,6 +95107,8 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
+                  managed_terminal_ids:
+                    - c
                   milestones:
                     - detail: sh
                       kind: slice_check_passed
@@ -95084,6 +95182,8 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
+                  managed_terminal_ids:
+                    - c
                   milestones:
                     - detail: sh
                       kind: slice_check_passed
@@ -102523,6 +102623,11 @@ definitions:
                       request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
                       summary: sgu
                 minItems: 1
+            app_id:
+                type: string
+                description: What start_result runs for this run. get_live_target returns the same value for that app.
+                example: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
+                pattern: ^[0-9a-f]{64}$
             candidate_binaries_dir:
                 type: string
                 description: Absolute folder containing the binaries built by this completed run. Returned only to the user when promotion settings are configured, so the user can publish these exact binaries before approval. Agents never receive this private path.
@@ -102649,6 +102754,7 @@ definitions:
                 - change_id: d
                   request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
                   summary: sgu
+            app_id: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
             candidate_binaries_dir: q
             candidate_commit: Esse ut voluptates et magni.
             change_id: Quae culpa consequatur et possimus vero non.
@@ -103222,6 +103328,7 @@ definitions:
             test_source:
                 source: evaluator
         required:
+            - app_id
             - review
             - run_id
             - change_id
@@ -106809,6 +106916,8 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      managed_terminal_ids:
+                        - c
                       milestones:
                         - detail: sh
                           kind: slice_check_passed
@@ -106882,6 +106991,8 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      managed_terminal_ids:
+                        - c
                       milestones:
                         - detail: sh
                           kind: slice_check_passed

@@ -238,7 +238,7 @@ func (s *Server) StartRole(ctx context.Context, p *genhighbay.StartTeamRolePaylo
 	wanted := []teamRole{target}
 	choices, err := s.resolveChoices(ctx, wanted, requested)
 	if err != nil {
-		return err
+		return launchOptionsRefusal(err)
 	}
 	env, err := s.team.dependencies.AgentEnv(ctx, s.state)
 	if err != nil {
@@ -252,72 +252,53 @@ func (s *Server) StartRole(ctx context.Context, p *genhighbay.StartTeamRolePaylo
 	if errors.As(err, &occupied) {
 		return genhighbay.MakeConflict(occupied)
 	}
-	return err
+	return confirmedRoleLaunchRefusal(err)
 }
 
-// RestartRole ends the terminal Highbay started for role, if any, and starts
-// the role again in a new one, keeping its handle and credential. The coding
-// agent is requested, else the role's saved choice, else an installed
-// default. A role whose terminal already ended, or that never started, is
-// simply started.
-//
-// It returns role_not_running, and changes nothing, when the role runs in a
-// session Highbay did not start (a terminal the user attached, or a guide
-// that is present in Chorus without a terminal) or is a worker no build has
-// registered. The choice is resolved and the coding client's settings are
-// checked before the running terminal is ended, so a refusal leaves the
-// role running.
-func (s *Server) RestartRole(ctx context.Context, role string, requested *genhighbay.RoleAgentChoice) error {
+// RestartRole ends only the live managed terminals the owner authorized for
+// this role. It launches one replacement or keeps an unlisted session. If
+// several unlisted terminals remain, the owner must review the current set.
+// Attached sessions and workers absent from the team are refused unchanged.
+func (s *Server) RestartRole(ctx context.Context, p *genhighbay.RestartTeamRolePayload) (*genhighbay.RestartTeamRoleResult, error) {
 	ctx, cancel := s.acceptedTeamContext(ctx)
 	defer cancel()
 	ctx, span := otel.Tracer("highbay/project").Start(ctx, "highbay.project.restart_role")
 	defer span.End()
+	role := p.Role
 	span.SetAttributes(attribute.String("team.role", role))
 	s.team.Lock()
 	defer s.team.Unlock()
 	if s.team.closed || ctx.Err() != nil {
-		return userTeamError(teamUnavailable(ctx, "lifetime", "stopping"))
+		return nil, userTeamError(teamUnavailable(ctx, "lifetime", "stopping"))
 	}
 	record, roles := s.currentTeam()
 	var target teamRole
-	switch role {
-	case "guide":
+	switch {
+	case p.ServiceKey != nil:
+		if role != "builder" {
+			return nil, genhighbay.MakeRoleNotRunning(errors.New("service_key targets only a builder worker"))
+		}
+		span.SetAttributes(attribute.String("team.service_key", *p.ServiceKey))
+		resolved, found := s.resolveBuilderForService(ctx, roles, *p.ServiceKey)
+		if !found {
+			return nil, genhighbay.MakeRoleNotRunning(errors.New("that service-scoped builder role is not part of this project's team yet; it joins when a multi-service build starts"))
+		}
+		target = resolved
+	case role == "guide":
 		target = s.guide(record, roles)
-	case "skeptic":
+	case role == "skeptic":
 		target = s.skeptic(record, roles)
 	default:
 		if role == "builder" && countRole(roles, "builder") > 1 {
-			return genhighbay.MakeUnprocessable(errors.New("multiple service-scoped builders are registered; specify service_key to restart one"))
+			return nil, genhighbay.MakeUnprocessable(errors.New("multiple service-scoped builders are registered; specify service_key to restart one"))
 		}
 		if at := slices.IndexFunc(roles, func(registered teamRole) bool { return registered.Role == role }); at >= 0 {
 			target = roles[at]
 		} else {
-			return genhighbay.MakeRoleNotRunning(errors.New("that role is not part of this project's team yet; it joins when a build starts"))
+			return nil, genhighbay.MakeRoleNotRunning(errors.New("that role is not part of this project's team yet; it joins when a build starts"))
 		}
 	}
-	return s.restartTargetLocked(ctx, record, roles, target, requested)
-}
-
-// RestartBuilderSlice ends and restarts the managed herdr-core terminal of the
-// Builder worker currently assigned to serviceKey, preserving sibling Builder
-// terminals.
-func (s *Server) RestartBuilderSlice(ctx context.Context, serviceKey string, requested *genhighbay.RoleAgentChoice) error {
-	ctx, cancel := s.acceptedTeamContext(ctx)
-	defer cancel()
-	ctx, span := otel.Tracer("highbay/project").Start(ctx, "highbay.project.restart_builder_slice")
-	defer span.End()
-	span.SetAttributes(attribute.String("team.role", "builder"), attribute.String("team.service_key", serviceKey))
-	s.team.Lock()
-	defer s.team.Unlock()
-	if s.team.closed || ctx.Err() != nil {
-		return userTeamError(teamUnavailable(ctx, "lifetime", "stopping"))
-	}
-	record, roles := s.currentTeam()
-	target, found := s.resolveBuilderForService(ctx, roles, serviceKey)
-	if !found {
-		return genhighbay.MakeRoleNotRunning(errors.New("that service-scoped builder role is not part of this project's team yet; it joins when a multi-service build starts"))
-	}
-	return s.restartTargetLocked(ctx, record, roles, target, requested)
+	return s.restartTargetLocked(ctx, record, target, p)
 }
 
 // Close ends the connection to herdr-core and refuses further team work. The
@@ -435,72 +416,138 @@ func (s *Server) skeptic(record Record, roles []teamRole) teamRole {
 	return teamRole{Role: "skeptic", Handle: teamName("skeptic", record.ID), Folder: s.state.SkepticDir()}
 }
 
-// restartTargetLocked validates and restarts one resolved teamRole while s.team.Lock is held.
+// restartTargetLocked checks the fresh terminal inventory and caller's list
+// before it ends a session or resolves a model. The team lock covers launch.
 func (s *Server) restartTargetLocked(
-	ctx context.Context, record Record, roles []teamRole, target teamRole, requested *genhighbay.RoleAgentChoice,
-) error {
+	ctx context.Context, record Record, target teamRole, p *genhighbay.RestartTeamRolePayload,
+) (*genhighbay.RestartTeamRoleResult, error) {
 	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
 	if err != nil {
-		return userTeamError(teamUnavailable(ctx, "dial_terminals", "hc"))
+		return nil, userTeamError(teamUnavailable(ctx, "dial_terminals", "hc"))
 	}
 	terminals, err := s.listWorkerTerminals(ctx, client, target)
 	if err != nil {
-		return userTeamError(teamUnavailable(ctx, "list_terminals", "hc"))
+		return nil, userTeamError(teamUnavailable(ctx, "list_terminals", "hc"))
 	}
 	availability, err := s.liveRoleAvailability(ctx, client, target, terminals)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if availability == "connected" {
-		return genhighbay.MakeRoleNotRunning(errors.New("that role runs in a session Highbay did not start; restart it there"))
+		return nil, genhighbay.MakeRoleNotRunning(errors.New("that role runs in a session Highbay did not start; restart it there"))
 	}
-	explicit := map[string]*genhighbay.RoleAgentChoice{}
-	if requested != nil {
-		explicit[target.Role] = requested
+	var ending, finished, stopped []hc.Terminal
+	var unlisted int
+	for _, terminal := range terminals {
+		switch {
+		case terminal.State == hc.StateFinished && terminal.Labels[labelManaged] == "true":
+			finished = append(finished, terminal)
+		case !hc.RoleRunning(terminal, s.team.dependencies.Shell):
+			if target.Role == "skeptic" && terminal.State == hc.StateLive {
+				return nil, reviewerConnectionConflict()
+			}
+			if target.Role != "skeptic" {
+				stopped = append(stopped, terminal)
+			}
+		case slices.Contains(p.ManagedTerminalIDs, terminal.Address):
+			ending = append(ending, terminal)
+		default:
+			unlisted++
+		}
 	}
-	choices, err := s.resolveChoices(ctx, []teamRole{target}, explicit)
+	if unlisted > 1 {
+		return nil, genhighbay.MakeConflict(errors.New("More than one terminal is running for this role. Review the current state and choose Restart again to replace them."))
+	}
+	if unlisted == 1 {
+		if err := s.endRestartTerminals(ctx, client, ending); err != nil {
+			return nil, err
+		}
+		if err := s.releaseStoppedRoleBindings(ctx, client, record, target, stopped); err != nil {
+			return nil, err
+		}
+		return &genhighbay.RestartTeamRoleResult{Outcome: "kept_running"}, nil
+	}
+	return s.launchRestartedRole(ctx, client, record, target, agentModelChoice(p.Choice), append(ending, finished...), stopped)
+}
+
+// launchRestartedRole validates the new launch before ending the authorized
+// sessions. Only a successful launch writes the optional model preference.
+func (s *Server) launchRestartedRole(
+	ctx context.Context, client TeamTerminals, record Record, target teamRole,
+	model *genhighbay.RoleAgentChoice, ending, stopped []hc.Terminal,
+) (*genhighbay.RestartTeamRoleResult, error) {
+	launch, err := s.resolveRestartChoice(ctx, target, model)
 	if err != nil {
-		return err
+		return nil, launchOptionsRefusal(err)
 	}
+	choices := map[string]roleLaunch{target.Role: launch}
 	if err := s.prepareWorkerTrust(ctx, record, []teamRole{target}, choices, true); err != nil {
-		return err
+		return nil, err
 	}
-	launch := choices[target.Role]
 	task, err := s.firstRoleTask(ctx, target, launch.firstTask)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	launch.firstTask = &task
 	choices[target.Role] = launch
 	env, err := s.team.dependencies.AgentEnv(ctx, s.state)
 	if err != nil {
-		return userTeamError(stateUnavailable(ctx, "agent_environment", err))
+		return nil, userTeamError(stateUnavailable(ctx, "agent_environment", err))
 	}
-	if target.Role != "skeptic" || availability == "running" {
-		if err := s.removeManagedWorkerTerminals(ctx, client, target); err != nil {
+	if err := s.checkRoleFolder(ctx, target); err != nil {
+		return nil, err
+	}
+	if err := s.endRestartTerminals(ctx, client, ending); err != nil {
+		return nil, err
+	}
+	if err := s.prepareWorkerTrust(ctx, record, []teamRole{target}, choices, true); err != nil {
+		return nil, err
+	}
+	if err := s.releaseStoppedRoleBindings(ctx, client, record, target, stopped); err != nil {
+		return nil, err
+	}
+	if err := s.saveRoleLaunch(ctx, record, target, nil); err != nil {
+		return nil, err
+	}
+	if err := s.runRole(ctx, client, record, target, launch, env); err != nil {
+		return nil, confirmedRoleLaunchRefusal(err)
+	}
+	if model != nil {
+		if err := s.saveAgentModels(ctx, map[string]*genhighbay.RoleAgentChoice{target.Role: model}); err != nil {
+			return nil, err
+		}
+	}
+	return &genhighbay.RestartTeamRoleResult{Outcome: "launched"}, nil
+}
+
+// endRestartTerminals uses the exact addresses selected from the fresh read.
+func (s *Server) endRestartTerminals(ctx context.Context, client TeamTerminals, terminals []hc.Terminal) error {
+	for _, terminal := range terminals {
+		if err := s.removeTerminal(ctx, client, terminal); err != nil {
 			return userTeamError(teamUnavailable(ctx, "stop_role", "hc"))
 		}
 	}
-	if err := s.pruneStaleWorkerTerminals(ctx, client, roles); err != nil {
-		return userTeamError(teamUnavailable(ctx, "stop_role", "hc"))
+	return nil
+}
+
+// launchOptionsRefusal marks an unavailable prelaunch read as a definite
+// refusal. Terminal failures later in the operation can leave its outcome unknown.
+func launchOptionsRefusal(err error) error {
+	var result interface{ GoaErrorName() string }
+	if errors.As(err, &result) && result.GoaErrorName() == "team_unavailable" {
+		return genhighbay.MakeUnavailable(err)
 	}
-	if err := s.prepareWorkerTrust(ctx, record, []teamRole{target}, choices, true); err != nil {
-		return err
+	return err
+}
+
+// confirmedRoleLaunchRefusal tells a caller that Core refused to start the
+// requested terminal. Other failures can leave a replacement running.
+func confirmedRoleLaunchRefusal(err error) error {
+	var refused *roleLaunchRefusal
+	if errors.As(err, &refused) {
+		return genhighbay.MakeUnavailable(refused)
 	}
-	if err := s.saveRoleLaunch(ctx, record, target, requested); err != nil {
-		return err
-	}
-	if err := s.checkRoleFolder(ctx, target); err != nil {
-		return err
-	}
-	if err := s.replaceWorkerTerminals(ctx, client, record, target, ""); err != nil {
-		var unconfirmed *unconfirmedReviewer
-		if errors.As(err, &unconfirmed) {
-			return err
-		}
-		return userTeamError(teamUnavailable(ctx, "clear_role", "hc"))
-	}
-	return s.runRole(ctx, client, record, target, launch, env)
+	return err
 }
 
 // startRoles starts a terminal for each wanted role that has no running
@@ -725,6 +772,7 @@ func (s *Server) runRole(
 	})
 	if err != nil {
 		trace.SpanFromContext(ctx).SetAttributes(attribute.String("team.role", role.Role))
+		failure := userTeamError(teamUnavailable(ctx, "run_terminal", "hc"))
 		// Herdr Core proved that it started no program, so the previous one
 		// keeps reporting. Any other failure may have started it, including
 		// an "unavailable" answer after a start the core could not save: the
@@ -733,8 +781,9 @@ func (s *Server) runRole(
 			if undoErr := s.state.undoProgramStart(start); undoErr != nil {
 				return userTeamError(stateUnavailable(ctx, "restore_report", s.recordWriteFailure(undoErr)))
 			}
+			return &roleLaunchRefusal{cause: failure}
 		}
-		return userTeamError(teamUnavailable(ctx, "run_terminal", "hc"))
+		return failure
 	}
 	trace.SpanFromContext(ctx).AddEvent("agent.terminal_started",
 		trace.WithAttributes(attribute.String("herdr.terminal", created.Address),

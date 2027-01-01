@@ -113,6 +113,14 @@ export function roleOwesRestart(
   return kind === "error" || kind === "first_turn_without_tools";
 }
 
+// hasCompetingManagedTerminals identifies roles the person can recover by
+// confirming a restart of the competing Highbay sessions.
+export function hasCompetingManagedTerminals(
+  role: Pick<TeamRoleState, "role" | "availability" | "managed_terminal_ids">,
+): boolean {
+  return isConfigurableAgentRole(role.role) && role.availability !== "connected" && role.managed_terminal_ids.length > 1;
+}
+
 // roleNeedsUserInput reports whether GetWorkspace.Waiting flags role for human
 // terminal input (permission, auth, question, or an unspecified prompt).
 export function roleNeedsUserInput(

@@ -34,7 +34,7 @@ type (
 	TraceStepSpec struct {
 		// Key is the Flow-scoped step key.
 		Key string
-		// ActorKey is the optional Story Actor key on Start/Trigger steps.
+		// ActorKey identifies who starts the flow or performs a later step.
 		ActorKey string
 		// Kind is "start", "step", "outcome", "trigger", "happens", or "reaction".
 		Kind string
@@ -561,16 +561,10 @@ func buildStepCue(
 			unbound = true
 			continue
 		}
-		var actorEdges []string
-		if step.InitiatesFlow() && step.ActorKey != "" {
-			actorEdges = bindings.EdgeKeys[CallEdgeLookupKey(step.ActorKey, targetContainer, call.OperationKey)]
-			appendEdges(actorEdges)
-		}
-		if containerKey != "" && containerKey != targetContainer {
-			areaEdges := bindings.EdgeKeys[CallEdgeLookupKey(containerKey, targetContainer, call.OperationKey)]
-			appendEdges(areaEdges)
-			unbound = unbound || len(actorEdges)+len(areaEdges) == 0
-		}
+		actorEdges, areaEdges, missing := bindings.stepCallEdges(step, containerKey, targetContainer, call.OperationKey)
+		appendEdges(actorEdges)
+		appendEdges(areaEdges)
+		unbound = unbound || missing
 	}
 
 	for _, pub := range step.Publications {
@@ -638,6 +632,26 @@ func buildStepCue(
 		ValueSummary: valueSummary,
 		Unbound:      unbound,
 	}
+}
+
+// stepCallEdges returns the Model relationships that a step traverses and
+// reports when a required relationship is missing. A trigger can show both
+// its actor's relationship and its hosting service's relationship. When an
+// actor performs a later step, the actor needs its own relationship.
+func (b CrossLayerBindings) stepCallEdges(
+	step TraceStepSpec, areaContainer, targetContainer, operation string,
+) (actorEdges, areaEdges []string, missing bool) {
+	if step.ActorKey != "" {
+		actorEdges = b.EdgeKeys[CallEdgeLookupKey(step.ActorKey, targetContainer, operation)]
+		if !step.InitiatesFlow() {
+			return actorEdges, nil, len(actorEdges) == 0
+		}
+	}
+	if areaContainer == "" || areaContainer == targetContainer {
+		return actorEdges, nil, false
+	}
+	areaEdges = b.EdgeKeys[CallEdgeLookupKey(areaContainer, targetContainer, operation)]
+	return actorEdges, areaEdges, len(actorEdges)+len(areaEdges) == 0
 }
 
 // resolveServiceContainer maps a Goa Service key to its owning C4 Container key,

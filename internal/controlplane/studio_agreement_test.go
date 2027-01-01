@@ -182,6 +182,7 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 		{
 			Code:      "unresolved_key",
 			FlowKey:   &escalateKey,
+			StepKey:   new("draft_step"),
 			TargetKey: &escalateKey,
 			Message:   `Step "draft_step" in flow "escalate" needs a declared Model Container.`,
 		},

@@ -1549,9 +1549,6 @@ func EncodeStartResultRequest(encoder func(*http.Request) goahttp.Encoder) func(
 // DecodeStartResultResponse may return the following errors:
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
 //   - "conflict" (type *goa.ServiceError): http.StatusConflict
-//   - "no_build" (type *goa.ServiceError): http.StatusConflict
-//   - "tests_not_accepted" (type *goa.ServiceError): http.StatusConflict
-//   - "no_test_layout" (type *goa.ServiceError): http.StatusConflict
 //   - "live_model_required" (type *goa.ServiceError): http.StatusConflict
 //   - "prompt_wording_changed" (type *goa.ServiceError): http.StatusConflict
 //   - "live_target_unavailable" (type *goa.ServiceError): http.StatusNotImplemented
@@ -1625,48 +1622,6 @@ func DecodeStartResultResponse(decoder func(*http.Response) goahttp.Decoder, res
 					return nil, goahttp.ErrValidationError("highbay", "start_result", err)
 				}
 				return nil, NewStartResultConflict(&body)
-			case "no_build":
-				var (
-					body StartResultNoBuildResponseBody
-					err  error
-				)
-				err = decoder(resp).Decode(&body)
-				if err != nil {
-					return nil, goahttp.ErrDecodingError("highbay", "start_result", err)
-				}
-				err = ValidateStartResultNoBuildResponseBody(&body)
-				if err != nil {
-					return nil, goahttp.ErrValidationError("highbay", "start_result", err)
-				}
-				return nil, NewStartResultNoBuild(&body)
-			case "tests_not_accepted":
-				var (
-					body StartResultTestsNotAcceptedResponseBody
-					err  error
-				)
-				err = decoder(resp).Decode(&body)
-				if err != nil {
-					return nil, goahttp.ErrDecodingError("highbay", "start_result", err)
-				}
-				err = ValidateStartResultTestsNotAcceptedResponseBody(&body)
-				if err != nil {
-					return nil, goahttp.ErrValidationError("highbay", "start_result", err)
-				}
-				return nil, NewStartResultTestsNotAccepted(&body)
-			case "no_test_layout":
-				var (
-					body StartResultNoTestLayoutResponseBody
-					err  error
-				)
-				err = decoder(resp).Decode(&body)
-				if err != nil {
-					return nil, goahttp.ErrDecodingError("highbay", "start_result", err)
-				}
-				err = ValidateStartResultNoTestLayoutResponseBody(&body)
-				if err != nil {
-					return nil, goahttp.ErrValidationError("highbay", "start_result", err)
-				}
-				return nil, NewStartResultNoTestLayout(&body)
 			case "live_model_required":
 				var (
 					body StartResultLiveModelRequiredResponseBody
@@ -5790,6 +5745,7 @@ func EncodeStartTeamRoleRequest(encoder func(*http.Request) goahttp.Encoder) fun
 // DecodeStartTeamRoleResponse may return the following errors:
 //   - "conflict" (type *goa.ServiceError): http.StatusConflict
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
 //   - "team_unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
@@ -5845,19 +5801,43 @@ func DecodeStartTeamRoleResponse(decoder func(*http.Response) goahttp.Decoder, r
 			}
 			return nil, NewStartTeamRoleUnprocessable(&body)
 		case http.StatusServiceUnavailable:
-			var (
-				body StartTeamRoleTeamUnavailableResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "start_team_role", err)
+			en := resp.Header.Get("goa-error")
+			switch en {
+			case "unavailable":
+				var (
+					body StartTeamRoleUnavailableResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "start_team_role", err)
+				}
+				err = ValidateStartTeamRoleUnavailableResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "start_team_role", err)
+				}
+				return nil, NewStartTeamRoleUnavailable(&body)
+			case "team_unavailable":
+				var (
+					body StartTeamRoleTeamUnavailableResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "start_team_role", err)
+				}
+				err = ValidateStartTeamRoleTeamUnavailableResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "start_team_role", err)
+				}
+				return nil, NewStartTeamRoleTeamUnavailable(&body)
+			default:
+				body, err := io.ReadAll(resp.Body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "start_team_role", err)
+				}
+				return nil, goahttp.ErrInvalidResponse("highbay", "start_team_role", resp.StatusCode, string(body))
 			}
-			err = ValidateStartTeamRoleTeamUnavailableResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "start_team_role", err)
-			}
-			return nil, NewStartTeamRoleTeamUnavailable(&body)
 		case http.StatusForbidden:
 			var (
 				body StartTeamRoleForbiddenResponseBody
@@ -6187,8 +6167,10 @@ func EncodeRestartTeamRoleRequest(encoder func(*http.Request) goahttp.Encoder) f
 // the highbay restart_team_role endpoint. restoreBody controls whether the
 // response body should be restored after having been read.
 // DecodeRestartTeamRoleResponse may return the following errors:
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
 //   - "role_not_running" (type *goa.ServiceError): http.StatusConflict
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
 //   - "team_unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
@@ -6213,22 +6195,59 @@ func DecodeRestartTeamRoleResponse(decoder func(*http.Response) goahttp.Decoder,
 			}()
 		}
 		switch resp.StatusCode {
-		case http.StatusNoContent:
-			return nil, nil
-		case http.StatusConflict:
+		case http.StatusOK:
 			var (
-				body RestartTeamRoleRoleNotRunningResponseBody
+				body RestartTeamRoleResponseBody
 				err  error
 			)
 			err = decoder(resp).Decode(&body)
 			if err != nil {
 				return nil, goahttp.ErrDecodingError("highbay", "restart_team_role", err)
 			}
-			err = ValidateRestartTeamRoleRoleNotRunningResponseBody(&body)
+			err = ValidateRestartTeamRoleResponseBody(&body)
 			if err != nil {
 				return nil, goahttp.ErrValidationError("highbay", "restart_team_role", err)
 			}
-			return nil, NewRestartTeamRoleRoleNotRunning(&body)
+			res := NewRestartTeamRoleResultOK(&body)
+			return res, nil
+		case http.StatusConflict:
+			en := resp.Header.Get("goa-error")
+			switch en {
+			case "conflict":
+				var (
+					body RestartTeamRoleConflictResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "restart_team_role", err)
+				}
+				err = ValidateRestartTeamRoleConflictResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "restart_team_role", err)
+				}
+				return nil, NewRestartTeamRoleConflict(&body)
+			case "role_not_running":
+				var (
+					body RestartTeamRoleRoleNotRunningResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "restart_team_role", err)
+				}
+				err = ValidateRestartTeamRoleRoleNotRunningResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "restart_team_role", err)
+				}
+				return nil, NewRestartTeamRoleRoleNotRunning(&body)
+			default:
+				body, err := io.ReadAll(resp.Body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "restart_team_role", err)
+				}
+				return nil, goahttp.ErrInvalidResponse("highbay", "restart_team_role", resp.StatusCode, string(body))
+			}
 		case http.StatusUnprocessableEntity:
 			var (
 				body RestartTeamRoleUnprocessableResponseBody
@@ -6244,19 +6263,43 @@ func DecodeRestartTeamRoleResponse(decoder func(*http.Response) goahttp.Decoder,
 			}
 			return nil, NewRestartTeamRoleUnprocessable(&body)
 		case http.StatusServiceUnavailable:
-			var (
-				body RestartTeamRoleTeamUnavailableResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "restart_team_role", err)
+			en := resp.Header.Get("goa-error")
+			switch en {
+			case "unavailable":
+				var (
+					body RestartTeamRoleUnavailableResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "restart_team_role", err)
+				}
+				err = ValidateRestartTeamRoleUnavailableResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "restart_team_role", err)
+				}
+				return nil, NewRestartTeamRoleUnavailable(&body)
+			case "team_unavailable":
+				var (
+					body RestartTeamRoleTeamUnavailableResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "restart_team_role", err)
+				}
+				err = ValidateRestartTeamRoleTeamUnavailableResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "restart_team_role", err)
+				}
+				return nil, NewRestartTeamRoleTeamUnavailable(&body)
+			default:
+				body, err := io.ReadAll(resp.Body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "restart_team_role", err)
+				}
+				return nil, goahttp.ErrInvalidResponse("highbay", "restart_team_role", resp.StatusCode, string(body))
 			}
-			err = ValidateRestartTeamRoleTeamUnavailableResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "restart_team_role", err)
-			}
-			return nil, NewRestartTeamRoleTeamUnavailable(&body)
 		case http.StatusForbidden:
 			var (
 				body RestartTeamRoleForbiddenResponseBody
@@ -28904,6 +28947,7 @@ func unmarshalLiveTargetNoneResponseBodyToHighbayLiveTargetNone(v *LiveTargetNon
 func unmarshalLiveTargetStartingResponseBodyToHighbayLiveTargetStarting(v *LiveTargetStartingResponseBody) *highbay.LiveTargetStarting {
 	res := &highbay.LiveTargetStarting{
 		CandidateCommit: *v.CandidateCommit,
+		AppID:           highbay.LiveAppID(*v.AppID),
 		Since:           *v.Since,
 	}
 
@@ -28918,11 +28962,8 @@ func unmarshalRunningLiveTargetResponseBodyToHighbayRunningLiveTarget(v *Running
 		CandidateCommit: *v.CandidateCommit,
 		URL:             *v.URL,
 		StartedAt:       *v.StartedAt,
+		AppID:           highbay.LiveAppID(*v.AppID),
 		Environment:     v.Environment,
-	}
-	if v.TargetID != nil {
-		targetID := highbay.BuildTargetID(*v.TargetID)
-		res.TargetID = &targetID
 	}
 	res.Prompts = make([]*highbay.LivePrompt, len(v.Prompts))
 	for i, val := range v.Prompts {
@@ -29062,6 +29103,7 @@ func unmarshalLiveTargetNotConfirmedStoppedResponseBodyToHighbayLiveTargetNotCon
 func unmarshalLiveTargetEndedResponseBodyToHighbayLiveTargetEnded(v *LiveTargetEndedResponseBody) *highbay.LiveTargetEnded {
 	res := &highbay.LiveTargetEnded{
 		CandidateCommit: *v.CandidateCommit,
+		AppID:           highbay.LiveAppID(*v.AppID),
 		StartedAt:       *v.StartedAt,
 		EndedAt:         *v.EndedAt,
 		Message:         *v.Message,
@@ -29076,6 +29118,7 @@ func unmarshalLiveTargetEndedResponseBodyToHighbayLiveTargetEnded(v *LiveTargetE
 func unmarshalLiveTargetStartFailureResponseBodyToHighbayLiveTargetStartFailure(v *LiveTargetStartFailureResponseBody) *highbay.LiveTargetStartFailure {
 	res := &highbay.LiveTargetStartFailure{
 		CandidateCommit: *v.CandidateCommit,
+		AppID:           highbay.LiveAppID(*v.AppID),
 		FailedAt:        *v.FailedAt,
 		FailedStep:      *v.FailedStep,
 		Message:         *v.Message,
@@ -29424,6 +29467,7 @@ func unmarshalStudioDesignDiagnosticResponseBodyToHighbayStudioDesignDiagnostic(
 		File:       v.File,
 		Line:       v.Line,
 		FlowKey:    v.FlowKey,
+		StepKey:    v.StepKey,
 		TargetKey:  v.TargetKey,
 		CommandDir: v.CommandDir,
 		Message:    *v.Message,
@@ -29626,6 +29670,10 @@ func unmarshalTeamRoleStateResponseBodyToHighbayTeamRoleState(v *TeamRoleStateRe
 	if v.ReviewDelivery != nil {
 		reviewDelivery := highbay.ReviewDelivery(*v.ReviewDelivery)
 		res.ReviewDelivery = &reviewDelivery
+	}
+	res.ManagedTerminalIDs = make([]string, len(v.ManagedTerminalIDs))
+	for i, val := range v.ManagedTerminalIDs {
+		res.ManagedTerminalIDs[i] = val
 	}
 	if v.Choice != nil {
 		res.Choice = unmarshalSavedAgentChoiceResponseBodyToHighbaySavedAgentChoice(v.Choice)

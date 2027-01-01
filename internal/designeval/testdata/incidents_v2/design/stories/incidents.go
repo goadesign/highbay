@@ -79,6 +79,7 @@ var _ = Story("Live Incident Response", func() {
 			Assumption("The rollback status uses the release tag.")
 			Assumption("The completion notice shows timestamps in UTC.")
 			ByAgent("incident-commander")
+			UsesTool("commander-mitigations.execute_canary_rollback")
 			RequiresConfirmation()
 			Calls("commander", "confirm_mitigation")
 			Publishes("incident_events", "mitigation.completed")

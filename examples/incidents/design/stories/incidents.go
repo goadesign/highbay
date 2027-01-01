@@ -77,6 +77,7 @@ var _ = Story("Live Incident Response", func() {
 			When("agent_triages")
 			InArea("autonomous_mitigation")
 			ByAgent("incident-commander")
+			UsesTool("commander-mitigations.execute_canary_rollback")
 			RequiresConfirmation()
 			Calls("commander", "confirm_mitigation")
 			Publishes("incident_events", "mitigation.completed")

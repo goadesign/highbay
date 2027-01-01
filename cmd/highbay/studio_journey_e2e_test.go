@@ -428,7 +428,7 @@ func (j *wholeJourney) verifyAndMergeStudioJourney(t *testing.T, testsCommit, sc
 	// The user-facing report omits per-scenario artifacts. The durable run
 	// keeps the binary digests returned by the supervised evaluator.
 	studioJourneyArtifacts(t, filepath.Join(j.state.Dir, "reports"), completed.Report.ReportDigest)
-	j.tryStudioJourneyLive(t, candidate)
+	j.tryStudioJourneyLive(t, review)
 
 	mergeContext := stepContext(t, journeyStepWait)
 	comparison, err := j.user.PrepareMergeReview(mergeContext, &genhighbay.PrepareMergeReviewPayload{RunID: run.RunID})
@@ -450,10 +450,12 @@ func (j *wholeJourney) verifyAndMergeStudioJourney(t *testing.T, testsCommit, sc
 }
 
 // tryStudioJourneyLive starts the accepted suite through the Builder tool and
-// sends a ticket to the running candidate. Then the user stops it as Try it
-// live does, with the changed prompt wording that page listed.
-func (j *wholeJourney) tryStudioJourneyLive(t *testing.T, candidate string) {
+// sends a ticket to the running candidate. That app is the one the check ran,
+// so the user stops it from the check's result as Try it live does, with the
+// changed prompt wording that page listed.
+func (j *wholeJourney) tryStudioJourneyLive(t *testing.T, checked *genhighbay.VerificationReviewResult) {
 	t.Helper()
+	candidate := checked.CandidateCommit
 	args, err := genhighbay.EncodeStartLiveTargetPayload(&genhighbay.StartLiveTargetPayload{
 		ChangeID: j.changeID, CandidateCommit: candidate,
 	})
@@ -471,6 +473,7 @@ func (j *wholeJourney) tryStudioJourneyLive(t *testing.T, candidate string) {
 	assert.Equal(t, genhighbay.ModelEndpointKindNone, running.ActiveModel.Connection.Kind())
 	assert.Equal(t, candidate, running.CandidateCommit)
 	require.Empty(t, running.Prompts, "these services have no prompts to reword")
+	assert.Equal(t, checked.AppID, running.AppID, "the Builder started what the check ran")
 
 	var intakeURL string
 	for _, service := range running.Services {
@@ -491,7 +494,7 @@ func (j *wholeJourney) tryStudioJourneyLive(t *testing.T, candidate string) {
 	assert.Equal(t, "routed/queued/recorded", receipt)
 
 	stopped, err := j.user.StopResult(stepContext(t, journeyOwnerWait), &genhighbay.StopResultPayload{
-		CandidateCommit: candidate, DiscardPrompts: []*genhighbay.PromptVersion{},
+		AppID: checked.AppID, DiscardPrompts: []*genhighbay.PromptVersion{},
 	})
 	require.NoError(t, err)
 	assert.True(t, stopped.Stopped)

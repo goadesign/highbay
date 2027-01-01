@@ -13,16 +13,18 @@ import {
   sameExecutable,
   shownAgentModel,
   skipsPermissionPrompts,
+  unconfirmedLaunchMessage,
   type AgentModels,
   type AgentRestartFailure,
   type ModelAction,
   type ModelActionFailure,
+  type UnconfirmedAgentLaunch,
 } from "../../domain/launch-choices";
 import {
-  ROLE_TITLES, canStartRoleInModels, describeRoleChip, formatRoleModelBadge, formatSenderName,
+  ROLE_TITLES, canStartRoleInModels, describeRoleChip, formatRoleModelBadge, formatSenderName, hasCompetingManagedTerminals,
   type ConfigurableAgentRole, type RoleAttentionMap,
 } from "../../domain/roles";
-import { AgentChoiceFields, Button, CheckInstalledAgentsButton, LaunchOptionsNotice, ModalDialog,
+import { AgentChoiceFields, Alert, Button, CheckInstalledAgentsButton, LaunchOptionsNotice, ModalDialog,
   WorkspaceReloadContext, workspaceWriteAvailability, type ActionAvailability } from "../../ui";
 import type { ListTeamAgentOptionsResponseBody, RoleAgentModel, TeamRoleState, TeamSnapshot } from "../../types";
 import type { PendingRestart } from "./model-actions";
@@ -37,6 +39,8 @@ interface ModelsViewProps {
   pendingAction: ModelAction | null;
   restartingHandle: string | null;
   restartFailure: AgentRestartFailure | null;
+  restartModelKept?: string | null;
+  unconfirmedLaunch?: (role: ConfigurableAgentRole, serviceKey?: string) => UnconfirmedAgentLaunch | undefined;
   refreshing: boolean;
   // working reflects an active model/start/restart mutation; availability
   // separates reconnect pauses so local draft choices stay editable while
@@ -103,14 +107,8 @@ function roleStatusLabel(
   return describeRoleChip(stopped, role, [], roleAttention).statusLabel;
 }
 
-// RestartRoleDialog asks before a restart may end a live managed terminal:
-// the person's files and commits stay, the live session and scrollback do
-// not. The wording follows what the page actually knows: a running terminal
-// is named outright and kept by the primary button; when liveness is
-// unknown, or the role is stopped outside the startable set, the dialog
-// says it cannot tell (or speaks conditionally) and the primary button is
-// simply "Cancel". Confirming runs the pending restart with the model
-// choice its press carried.
+// RestartRoleDialog asks before replacing the managed terminal the page saw.
+// If the page saw no such terminal, confirming can start a stopped role.
 export function RestartRoleDialog({ pending, label, availability, onConfirm, onCancel }: {
   pending: PendingRestart | undefined;
   label: string;
@@ -121,12 +119,15 @@ export function RestartRoleDialog({ pending, label, availability, onConfirm, onC
   const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
   const writes = workspaceWriteAvailability(availability, requiresReload);
   const pendingAvailability = pending?.role.availability;
-  const body = pendingAvailability === "unknown"
-    ? `Highbay can’t tell whether ${label} is still running. If it is, its live terminal session and scrollback will be cleared. Files and commits stay intact.`
-    : pendingAvailability === "stopped"
-      ? `If ${label} has a live terminal session, it and its scrollback will be cleared. Files and commits stay intact.`
-      : "Files and commits stay intact; the live terminal session and scrollback will be cleared.";
-  const cancelLabel = pendingAvailability === "running" || pendingAvailability === undefined ? "Keep it running" : "Cancel";
+  const terminalCount = pending?.terminalIDs.length ?? 0;
+  const body = terminalCount === 0
+    ? `Highbay will start ${label} if its terminal has stopped. An active session stays open.`
+    : terminalCount === 1
+      ? "Highbay replaces only the terminal you saw. Its session and scrollback are cleared if it’s still running. Files and commits stay intact."
+      : pending?.role.managed_terminal_ids.length === terminalCount
+        ? `${terminalCount} terminals are running for ${label}. Highbay will end ${terminalCount === 2 ? "both" : "all of them"}, clear their sessions and scrollback, and start one new session. Files and commits stay intact.`
+        : `Highbay can still end the ${terminalCount} terminals you confirmed. Any of those sessions still running will lose their scrollback. Files and commits stay intact.`;
+  const cancelLabel = pendingAvailability === "running" && terminalCount === 1 ? "Keep it running" : "Cancel";
   return <ModalDialog id="restart-role" open={pending !== undefined} title={`Restart ${label}?`} availability={availability} onClose={onCancel}
     footer={<div className="build-confirm-actions">
       <Button variant="primary" onClick={onCancel}>{cancelLabel}</Button>
@@ -148,6 +149,8 @@ export function ModelsView({
   pendingAction,
   restartingHandle,
   restartFailure,
+  restartModelKept,
+  unconfirmedLaunch,
   refreshing,
   working,
   availability = "available",
@@ -215,7 +218,8 @@ export function ModelsView({
                     skipsPermissionPrompts(team.saved_choices[role], options?.suggested_choices[role], selected);
                   const nextSkipsPrompts = unattended && !keepsPromptsAnyway(agent);
                   const instances = team.roles.filter((item) => item.role === role);
-                  const startableInstances = instances.filter(canStartRoleInModels);
+                  const startableInstances = instances.filter((item) => canStartRoleInModels(item) &&
+                    unconfirmedLaunch?.(role, item.service_key)?.kind !== "restart");
                   const startTargets = role === "guide" && instances.length === 0
                     ? [{ handle: undefined, service_key: undefined }]
                     : startableInstances;
@@ -224,6 +228,10 @@ export function ModelsView({
                     item.launched !== undefined &&
                     (!choicesEqual(item.launched, selected) ||
                       (selected !== undefined && item.launched.skip_permissions !== nextSkipsPrompts)));
+                  const restartTargets = instances.filter((item) => mismatchedRunning.includes(item) ||
+                    hasCompetingManagedTerminals(item) ||
+                    item.availability === "running" && (restartModelKept === item.handle || restartFailure?.handle === item.handle) ||
+                    item.availability !== "connected" && unconfirmedLaunch?.(role, item.service_key)?.kind === "restart");
 
                   const startFailureTarget = actionFailure !== null &&
                     actionFailure.target.kind === "start" &&
@@ -258,7 +266,7 @@ export function ModelsView({
                     !hasUnsavedDraft ||
                     (autoSavingModel && savedOrSuggested !== undefined && sameExecutable(selected, savedOrSuggested))
                   );
-                  const hasPending = showExplicitSave || startTargets.length > 0 || mismatchedRunning.length > 0 || unmatchedStartFailure !== undefined;
+                  const hasPending = showExplicitSave || startTargets.length > 0 || restartTargets.length > 0 || unmatchedStartFailure !== undefined;
 
                   return (
                     <AgentChoiceFields
@@ -308,6 +316,7 @@ export function ModelsView({
                           ) : null}
                           {startTargets.map(({ handle, service_key }) => {
                             const label = formatSenderName(role, service_key, serviceTitles, singleServiceKey);
+                            const launch = unconfirmedLaunch?.(role, service_key);
                             const startingRole = matchesStart(pendingAction, role, service_key);
                             const startError = actionFailure !== null && matchesStart(actionFailure.target, role, service_key)
                               ? `Couldn't start ${label}. ${actionFailure.message}` : undefined;
@@ -329,6 +338,9 @@ export function ModelsView({
                                 {error !== undefined ? (
                                   <p role="alert" className="model-error">{error}</p>
                                 ) : null}
+                                {launch?.kind === "start" ? (
+                                  <Alert variant="warning" role="status">{unconfirmedLaunchMessage(launch, label)}</Alert>
+                                ) : null}
                               </div>
                             );
                           })}
@@ -337,15 +349,16 @@ export function ModelsView({
                               Couldn't start {unmatchedStartFailure.label}. {unmatchedStartFailure.message}
                             </p>
                           )}
-                          {mismatchedRunning.map((item) => {
+                          {restartTargets.map((item) => {
                             const label = formatSenderName(item.role, item.service_key, serviceTitles, singleServiceKey);
+                            const launch = unconfirmedLaunch?.(role, item.service_key);
                             const currentDesc = item.launched === undefined ? "an earlier choice" : describeChoice(item.launched, agents);
                             const restartingItem = restartingHandle === item.handle;
                             return (
                               <div key={item.handle} className="model-pending-line">
-                                <span>
+                                {item.availability === "running" ? <span>
                                   {role === "builder" ? `${label} is running ${currentDesc}` : `Running ${currentDesc}`}
-                                </span>
+                                </span> : null}
                                 <Button
                                   variant="secondary"
                                   availability={writes}
@@ -359,6 +372,12 @@ export function ModelsView({
                                 </Button>
                                 {restartFailure?.handle === item.handle ? (
                                   <p role="alert" className="model-error">Couldn't restart {label}. {restartFailure.message}</p>
+                                ) : null}
+                                {restartModelKept === item.handle ? (
+                                  <Alert variant="warning" role="status">Highbay kept the running session. Your new model choice wasn’t saved.</Alert>
+                                ) : null}
+                                {launch?.kind === "restart" ? (
+                                  <Alert variant="warning" role="status">{unconfirmedLaunchMessage(launch, label)}</Alert>
                                 ) : null}
                               </div>
                             );

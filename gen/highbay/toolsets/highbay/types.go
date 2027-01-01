@@ -1510,6 +1510,9 @@ type (
 	}
 	// ReviewVerificationResult defines the JSON result for the highbay.review_verification tool.
 	ReviewVerificationResult = struct {
+		// What start_result runs for this run. get_live_target returns the same value
+		// for that app.
+		AppID LiveAppID
 		// Immutable Story evidence, independent review evidence and the owner's
 		// current approval observation.
 		Review *VerificationReview
@@ -3363,6 +3366,8 @@ type (
 	}
 	// LegacyCleanupState is a nested type used by the generated JSON contract.
 	LegacyCleanupState = string
+	// LiveAppID is a nested type used by the generated JSON contract.
+	LiveAppID = string
 	// LivePrompt is a nested type used by the generated JSON contract.
 	LivePrompt = struct {
 		// When this version was sent. Sending the same text again keeps this time.
@@ -3391,6 +3396,9 @@ type (
 	LiveTargetEnded = struct {
 		// The commit the ended target ran.
 		CandidateCommit string
+		// What it runs. A result whose review_verification returns the same value was
+		// checked with the same commits, tests and service startup.
+		AppID LiveAppID
 		// When that target became ready.
 		StartedAt string
 		// When the server observed that target ending.
@@ -3412,6 +3420,9 @@ type (
 	LiveTargetStartFailure = struct {
 		// The commit that did not start.
 		CandidateCommit string
+		// What it runs. A result whose review_verification returns the same value was
+		// checked with the same commits, tests and service startup.
+		AppID LiveAppID
 		// When the server observed the failure.
 		FailedAt string
 		// Which step failed: prepare obtains the candidate, the accepted tests and
@@ -3426,6 +3437,9 @@ type (
 	LiveTargetStarting = struct {
 		// The commit being built.
 		CandidateCommit string
+		// What it runs. A result whose review_verification returns the same value was
+		// checked with the same commits, tests and service startup.
+		AppID LiveAppID
 		// When the start began.
 		Since string
 	}
@@ -4178,9 +4192,9 @@ type (
 		// Per-service loopback origins and discovered prompt registries for
 		// multi-service live targets.
 		Services []*LiveServiceTarget
-		// Exact target selected at start. Absent only when a stored evaluator starts a
-		// confirmed change with no open build.
-		TargetID *BuildTargetID
+		// What it runs. A result whose review_verification returns the same value was
+		// checked with the same commits, tests and service startup.
+		AppID LiveAppID
 		// Dependency profile used for this start, when one was recorded.
 		Environment *string
 		// Model connection supplied when this result started.
@@ -4652,6 +4666,9 @@ type (
 		// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
 		// flow-scoped binding.
 		FlowKey *string
+		// Key of the specific step within the diagnostic's Flow, when the issue
+		// belongs to that step.
+		StepKey *string
 		// Referenced element, relationship, service, decision, or @symbol key.
 		TargetKey *string
 		// Structured naming failure; present exactly when code is client_package_name.

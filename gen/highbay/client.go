@@ -541,11 +541,8 @@ func (c *Client) StartLiveTarget(ctx context.Context, p *StartLiveTargetPayload)
 
 // StartResult calls the "start_result" endpoint of the "highbay" service.
 // StartResult may return the following errors:
-//   - "not_found" (type *goa.ServiceError): No owned Change Card exists with this change_id.
-//   - "conflict" (type *goa.ServiceError): The change is not confirmed, a required commit is unavailable, the project folder was replaced, or the candidate changes hand-written test-module files or shares no history with the accepted tests.
-//   - "no_build" (type *goa.ServiceError): The current change revision has no usable build.
-//   - "tests_not_accepted" (type *goa.ServiceError): The current build has no accepted tests; the message names who acts next.
-//   - "no_test_layout" (type *goa.ServiceError): The candidate or accepted tests lacks the required test layout.
+//   - "not_found" (type *goa.ServiceError): No verification run exists with this run_id.
+//   - "conflict" (type *goa.ServiceError): The run did not pass, its saved record does not show what passed, or a commit it used is no longer in the repository.
 //   - "live_model_required" (type *goa.ServiceError): The accepted test program needs a model and none is chosen. Nothing changed. Choose one with configure_model, then start the target again.
 //   - "live_target_unavailable" (type *goa.ServiceError): The server cannot build or start the target. The message identifies unavailable verification or a test program whose declared requirements could not be verified.
 //   - "live_target_failed" (type *goa.ServiceError): The live target could not be built or started; the message says which step failed.
@@ -579,7 +576,7 @@ func (c *Client) StopLiveTarget(ctx context.Context, p *StopLiveTargetPayload) (
 
 // StopResult calls the "stop_result" endpoint of the "highbay" service.
 // StopResult may return the following errors:
-//   - "conflict" (type *goa.ServiceError): A different candidate is running. Read the live target before stopping it.
+//   - "conflict" (type *goa.ServiceError): Another app is running. Read the live target before stopping it.
 //   - "prompt_wording_changed" (type *goa.ServiceError): The running app has changed prompt wording that discard_prompts does not list. Nothing was stopped. Show the user the current list from get_live_target and ask again.
 //   - "live_target_stop_failed" (type *goa.ServiceError): The live target's processes could not be confirmed stopped. Restarting Highbay clears it; another stop reports the same.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
@@ -1016,7 +1013,8 @@ func (c *Client) StartTeamAgents(ctx context.Context, p *StartTeamAgentsPayload)
 // StartTeamRole may return the following errors:
 //   - "conflict" (type *goa.ServiceError): The role is already running, attached, or the worker no longer has this assignment. Read the team again.
 //   - "unprocessable" (type *goa.ServiceError): The role and service selection or the chosen client options are invalid.
-//   - "team_unavailable" (type *goa.ServiceError): Highbay could not check the chosen client's launch options, read the assignments, or start the terminal.
+//   - "unavailable" (type *goa.ServiceError): The requested terminal did not start because launch options could not be read or herdr-core refused to start it.
+//   - "team_unavailable" (type *goa.ServiceError): Highbay could not read the assignments or confirm terminal startup.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) StartTeamRole(ctx context.Context, p *StartTeamRolePayload) (err error) {
@@ -1051,14 +1049,20 @@ func (c *Client) SetTeamAgentChoice(ctx context.Context, p *SetTeamAgentChoicePa
 // RestartTeamRole calls the "restart_team_role" endpoint of the "highbay"
 // service.
 // RestartTeamRole may return the following errors:
+//   - "conflict" (type *goa.ServiceError): More than one unlisted terminal is still live, or Highbay could not confirm the Skeptic stopped. Refresh the role before confirming another restart.
 //   - "role_not_running" (type *goa.ServiceError): The requested role is attached to an external non-managed session rather than a managed herdr-core terminal.
 //   - "unprocessable" (type *goa.ServiceError): The selected coding-agent client is not installed or does not support the requested options.
-//   - "team_unavailable" (type *goa.ServiceError): Highbay could not check the chosen client's launch options, stop its current terminal, or start its replacement.
+//   - "unavailable" (type *goa.ServiceError): The replacement did not start because launch options could not be read or herdr-core refused to start it. A terminal already ended stays stopped.
+//   - "team_unavailable" (type *goa.ServiceError): Highbay could not confirm terminal state, shutdown, or startup.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) RestartTeamRole(ctx context.Context, p *RestartTeamRolePayload) (err error) {
-	_, err = c.RestartTeamRoleEndpoint(ctx, p)
-	return
+func (c *Client) RestartTeamRole(ctx context.Context, p *RestartTeamRolePayload) (res *RestartTeamRoleResult, err error) {
+	var ires any
+	ires, err = c.RestartTeamRoleEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*RestartTeamRoleResult), nil
 }
 
 // CreateTerminalTicket calls the "create_terminal_ticket" endpoint of the

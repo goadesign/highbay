@@ -173,7 +173,8 @@ func (f *fakeTarget) APIKeyAuth(ctx context.Context, key string, _ *security.API
 	return ctx, nil
 }
 
-// fakeLivePrepare normally returns this test binary as the suite. The process
+// fakeLivePrepare normally returns this test binary as the suite, with the
+// evidence folder whose parent keeps an approved startup. The process
 // diagnostic fixture uses the real preparation owner to reach its live consumer.
 func fakeLivePrepare(
 	ctx context.Context, plan verify.Plan, download verify.DownloadRunner,
@@ -195,7 +196,11 @@ func fakeLivePrepare(
 	if err != nil {
 		return verify.Prepared{}, err
 	}
-	return verify.Prepared{SuiteBin: self}, nil
+	evidence := filepath.Join(plan.WorkDir, "evidence")
+	if err := os.MkdirAll(evidence, 0o700); err != nil {
+		return verify.Prepared{}, err
+	}
+	return verify.Prepared{SuiteBin: self, EvidenceDir: evidence}, nil
 }
 
 // serveFakeTarget acts as `<suite> --live`: it serves the prompt operation on
@@ -1073,6 +1078,7 @@ func TestGetLiveTargetFollowsEachTransition(t *testing.T) {
 	assert.True(t, parseLiveTime(t, running.StartedAt).After(firstStart), "a later target has a later start time")
 	_, err = cp.StopLiveTarget(alice, &genhighbay.StopLiveTargetPayload{CandidateCommit: strings.Repeat("a", 40)})
 	assert.Equal(t, "conflict", goaErrorName(err), "the stop for the earlier candidate must refuse the replacement")
+	assert.ErrorContains(t, err, "Candidate "+running.CandidateCommit+" is running now")
 	assert.Equal(t, running.CandidateCommit, readRunning(t, cp).CandidateCommit)
 	stopped, err := cp.StopLiveTarget(alice, &genhighbay.StopLiveTargetPayload{CandidateCommit: strings.Repeat("b", 40)})
 	require.NoError(t, err)
