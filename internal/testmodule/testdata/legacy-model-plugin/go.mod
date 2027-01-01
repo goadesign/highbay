@@ -4,7 +4,7 @@ go 1.27.3
 
 require (
 	goa.design/goa-ai v0.92.10
-	goa.design/goa/v3 v3.38.0
+	goa.design/goa/v3 v3.39.0
 	goa.design/model v1.19.0
 	goa.design/plugins/v3 v3.36.0
 )
@@ -40,7 +40,7 @@ require (
 	golang.org/x/term v0.49.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/tools v0.54.0 // indirect
-	google.golang.org/genproto/googleapis/rpc v0.0.0-20261214173527-5f09e1c32006 // indirect
+	google.golang.org/genproto/googleapis/rpc v0.0.0-20261221170044-6871568f69e5 // indirect
 	google.golang.org/grpc v1.86.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect

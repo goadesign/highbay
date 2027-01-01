@@ -71,15 +71,16 @@ func EncodeListPromptsError(encoder func(context.Context, http.ResponseWriter) g
 		switch en.GoaErrorName() {
 		case "unauthorized":
 			var res prompts.Unauthorized
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			body := res
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "unauthorized")
 			w.WriteHeader(http.StatusUnauthorized)
 			return enc.Encode(body)
-		default:
-			return encodeError(ctx, w, v)
 		}
+		return encodeError(ctx, w, v)
 	}
 }
 
@@ -163,7 +164,9 @@ func EncodeOverridePromptError(encoder func(context.Context, http.ResponseWriter
 		switch en.GoaErrorName() {
 		case "unknown_prompt":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -171,12 +174,14 @@ func EncodeOverridePromptError(encoder func(context.Context, http.ResponseWriter
 			} else {
 				body = NewOverridePromptUnknownPromptResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "unknown_prompt")
 			w.WriteHeader(http.StatusNotFound)
 			return enc.Encode(body)
 		case "invalid_prompt":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -184,19 +189,20 @@ func EncodeOverridePromptError(encoder func(context.Context, http.ResponseWriter
 			} else {
 				body = NewOverridePromptInvalidPromptResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "invalid_prompt")
 			w.WriteHeader(http.StatusUnprocessableEntity)
 			return enc.Encode(body)
 		case "unauthorized":
 			var res prompts.Unauthorized
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			body := res
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "unauthorized")
 			w.WriteHeader(http.StatusUnauthorized)
 			return enc.Encode(body)
-		default:
-			return encodeError(ctx, w, v)
 		}
+		return encodeError(ctx, w, v)
 	}
 }

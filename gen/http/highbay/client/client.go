@@ -698,6 +698,17 @@ type Client struct {
 	// routes whose path is "/". The prefix is escaped once, so "%2F" is sent as
 	// "%252F". An empty BasePath or "/" leaves request paths unchanged.
 	BasePath string
+	// ResponseErrorDecoder decodes a response the generated decoder does not
+	// recognize, such as a validation error written with a custom formatter.
+	// It runs only for a response matched by no generated status or goa-error
+	// case, where the decoder would otherwise return goahttp.ErrInvalidResponse.
+	// A status code with a single declared error dispatches straight to that
+	// error without checking goa-error. A nil hook, or a hook that returns a
+	// nil error, keeps the fallback. The hook receives a copy of the response
+	// whose body it can read; the original body stays owned by the decoder.
+	// Like RestoreResponseBody, it is read when an endpoint closure is built
+	// (for example c.Read()), so set it before calling the endpoint constructors.
+	ResponseErrorDecoder func(*http.Response) error
 
 	scheme     string
 	host       string
@@ -904,7 +915,7 @@ func NewClient(
 // service golden_path server.
 func (c *Client) GoldenPath() goa.Endpoint {
 	var (
-		decodeResponse = DecodeGoldenPathResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGoldenPathResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGoldenPathRequest(ctx, v)
@@ -923,7 +934,7 @@ func (c *Client) GoldenPath() goa.Endpoint {
 // highbay service model_diagram_writing server.
 func (c *Client) ModelDiagramWriting() goa.Endpoint {
 	var (
-		decodeResponse = DecodeModelDiagramWritingResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeModelDiagramWritingResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildModelDiagramWritingRequest(ctx, v)
@@ -943,7 +954,7 @@ func (c *Client) ModelDiagramWriting() goa.Endpoint {
 func (c *Client) ProposeChange() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeProposeChangeRequest(c.encoder)
-		decodeResponse = DecodeProposeChangeResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeProposeChangeResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildProposeChangeRequest(ctx, v)
@@ -967,7 +978,7 @@ func (c *Client) ProposeChange() goa.Endpoint {
 func (c *Client) ReviseChange() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeReviseChangeRequest(c.encoder)
-		decodeResponse = DecodeReviseChangeResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeReviseChangeResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildReviseChangeRequest(ctx, v)
@@ -991,7 +1002,7 @@ func (c *Client) ReviseChange() goa.Endpoint {
 func (c *Client) ConfirmIntent() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeConfirmIntentRequest(c.encoder)
-		decodeResponse = DecodeConfirmIntentResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeConfirmIntentResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildConfirmIntentRequest(ctx, v)
@@ -1014,7 +1025,7 @@ func (c *Client) ConfirmIntent() goa.Endpoint {
 // service get_change server.
 func (c *Client) GetChange() goa.Endpoint {
 	var (
-		decodeResponse = DecodeGetChangeResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetChangeResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetChangeRequest(ctx, v)
@@ -1034,7 +1045,7 @@ func (c *Client) GetChange() goa.Endpoint {
 func (c *Client) DeclineRevision() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeDeclineRevisionRequest(c.encoder)
-		decodeResponse = DecodeDeclineRevisionResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeDeclineRevisionResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildDeclineRevisionRequest(ctx, v)
@@ -1058,7 +1069,7 @@ func (c *Client) DeclineRevision() goa.Endpoint {
 func (c *Client) PreviewArchitecture() goa.Endpoint {
 	var (
 		encodeRequest  = EncodePreviewArchitectureRequest(c.encoder)
-		decodeResponse = DecodePreviewArchitectureResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodePreviewArchitectureResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildPreviewArchitectureRequest(ctx, v)
@@ -1082,7 +1093,7 @@ func (c *Client) PreviewArchitecture() goa.Endpoint {
 func (c *Client) DraftOverride() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeDraftOverrideRequest(c.encoder)
-		decodeResponse = DecodeDraftOverrideResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeDraftOverrideResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildDraftOverrideRequest(ctx, v)
@@ -1106,7 +1117,7 @@ func (c *Client) DraftOverride() goa.Endpoint {
 func (c *Client) StartLiveTarget() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeStartLiveTargetRequest(c.encoder)
-		decodeResponse = DecodeStartLiveTargetResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeStartLiveTargetResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildStartLiveTargetRequest(ctx, v)
@@ -1130,7 +1141,7 @@ func (c *Client) StartLiveTarget() goa.Endpoint {
 func (c *Client) StopLiveTarget() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeStopLiveTargetRequest(c.encoder)
-		decodeResponse = DecodeStopLiveTargetResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeStopLiveTargetResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildStopLiveTargetRequest(ctx, v)
@@ -1153,7 +1164,7 @@ func (c *Client) StopLiveTarget() goa.Endpoint {
 // service get_live_target server.
 func (c *Client) GetLiveTarget() goa.Endpoint {
 	var (
-		decodeResponse = DecodeGetLiveTargetResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetLiveTargetResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetLiveTargetRequest(ctx, v)
@@ -1173,7 +1184,7 @@ func (c *Client) GetLiveTarget() goa.Endpoint {
 func (c *Client) VerifyChange() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeVerifyChangeRequest(c.encoder)
-		decodeResponse = DecodeVerifyChangeResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeVerifyChangeResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildVerifyChangeRequest(ctx, v)
@@ -1196,7 +1207,7 @@ func (c *Client) VerifyChange() goa.Endpoint {
 // service get_verification server.
 func (c *Client) GetVerification() goa.Endpoint {
 	var (
-		decodeResponse = DecodeGetVerificationResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetVerificationResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetVerificationRequest(ctx, v)
@@ -1215,7 +1226,7 @@ func (c *Client) GetVerification() goa.Endpoint {
 // highbay service list_verifications server.
 func (c *Client) ListVerifications() goa.Endpoint {
 	var (
-		decodeResponse = DecodeListVerificationsResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeListVerificationsResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildListVerificationsRequest(ctx, v)
@@ -1235,7 +1246,7 @@ func (c *Client) ListVerifications() goa.Endpoint {
 func (c *Client) ApproveMerge() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeApproveMergeRequest(c.encoder)
-		decodeResponse = DecodeApproveMergeResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeApproveMergeResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildApproveMergeRequest(ctx, v)
@@ -1259,7 +1270,7 @@ func (c *Client) ApproveMerge() goa.Endpoint {
 func (c *Client) Diff() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeDiffRequest(c.encoder)
-		decodeResponse = DecodeDiffResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeDiffResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildDiffRequest(ctx, v)
@@ -1283,7 +1294,7 @@ func (c *Client) Diff() goa.Endpoint {
 func (c *Client) ConfigureModel() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeConfigureModelRequest(c.encoder)
-		decodeResponse = DecodeConfigureModelResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeConfigureModelResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildConfigureModelRequest(ctx, v)
@@ -1306,7 +1317,7 @@ func (c *Client) ConfigureModel() goa.Endpoint {
 // highbay service get_model_connection server.
 func (c *Client) GetModelConnection() goa.Endpoint {
 	var (
-		decodeResponse = DecodeGetModelConnectionResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetModelConnectionResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetModelConnectionRequest(ctx, v)
@@ -1326,7 +1337,7 @@ func (c *Client) GetModelConnection() goa.Endpoint {
 func (c *Client) HandOverModelSettings() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeHandOverModelSettingsRequest(c.encoder)
-		decodeResponse = DecodeHandOverModelSettingsResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeHandOverModelSettingsResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildHandOverModelSettingsRequest(ctx, v)
@@ -1350,7 +1361,7 @@ func (c *Client) HandOverModelSettings() goa.Endpoint {
 func (c *Client) InitProject() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeInitProjectRequest(c.encoder)
-		decodeResponse = DecodeInitProjectResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeInitProjectResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildInitProjectRequest(ctx, v)
@@ -1374,7 +1385,7 @@ func (c *Client) InitProject() goa.Endpoint {
 func (c *Client) GenerateCode() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeGenerateCodeRequest(c.encoder)
-		decodeResponse = DecodeGenerateCodeResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGenerateCodeResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGenerateCodeRequest(ctx, v)
@@ -1397,7 +1408,7 @@ func (c *Client) GenerateCode() goa.Endpoint {
 // service check_project server.
 func (c *Client) CheckProject() goa.Endpoint {
 	var (
-		decodeResponse = DecodeCheckProjectResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeCheckProjectResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildCheckProjectRequest(ctx, v)
@@ -1416,7 +1427,7 @@ func (c *Client) CheckProject() goa.Endpoint {
 // highbay service update_dependencies server.
 func (c *Client) UpdateDependencies() goa.Endpoint {
 	var (
-		decodeResponse = DecodeUpdateDependenciesResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeUpdateDependenciesResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildUpdateDependenciesRequest(ctx, v)
@@ -1436,7 +1447,7 @@ func (c *Client) UpdateDependencies() goa.Endpoint {
 func (c *Client) ReadCheckOutput() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeReadCheckOutputRequest(c.encoder)
-		decodeResponse = DecodeReadCheckOutputResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeReadCheckOutputResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildReadCheckOutputRequest(ctx, v)
@@ -1460,7 +1471,7 @@ func (c *Client) ReadCheckOutput() goa.Endpoint {
 func (c *Client) ListTraces() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeListTracesRequest(c.encoder)
-		decodeResponse = DecodeListTracesResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeListTracesResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildListTracesRequest(ctx, v)
@@ -1483,7 +1494,7 @@ func (c *Client) ListTraces() goa.Endpoint {
 // service refresh_story server.
 func (c *Client) RefreshStory() goa.Endpoint {
 	var (
-		decodeResponse = DecodeRefreshStoryResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeRefreshStoryResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildRefreshStoryRequest(ctx, v)
@@ -1503,7 +1514,7 @@ func (c *Client) RefreshStory() goa.Endpoint {
 func (c *Client) RefreshDesignUpdate() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeRefreshDesignUpdateRequest(c.encoder)
-		decodeResponse = DecodeRefreshDesignUpdateResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeRefreshDesignUpdateResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildRefreshDesignUpdateRequest(ctx, v)
@@ -1526,7 +1537,7 @@ func (c *Client) RefreshDesignUpdate() goa.Endpoint {
 // highbay service refresh_drawing_review server.
 func (c *Client) RefreshDrawingReview() goa.Endpoint {
 	var (
-		decodeResponse = DecodeRefreshDrawingReviewResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeRefreshDrawingReviewResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildRefreshDrawingReviewRequest(ctx, v)
@@ -1545,7 +1556,7 @@ func (c *Client) RefreshDrawingReview() goa.Endpoint {
 // service get_story_refresh server.
 func (c *Client) GetStoryRefresh() goa.Endpoint {
 	var (
-		decodeResponse = DecodeGetStoryRefreshResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetStoryRefreshResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetStoryRefreshRequest(ctx, v)
@@ -1564,7 +1575,7 @@ func (c *Client) GetStoryRefresh() goa.Endpoint {
 // service update_draft server.
 func (c *Client) UpdateDraft() goa.Endpoint {
 	var (
-		decodeResponse = DecodeUpdateDraftResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeUpdateDraftResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildUpdateDraftRequest(ctx, v)
@@ -1583,7 +1594,7 @@ func (c *Client) UpdateDraft() goa.Endpoint {
 // get_team server.
 func (c *Client) GetTeam() goa.Endpoint {
 	var (
-		decodeResponse = DecodeGetTeamResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetTeamResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetTeamRequest(ctx, v)
@@ -1602,7 +1613,7 @@ func (c *Client) GetTeam() goa.Endpoint {
 // highbay service get_team_conversation server.
 func (c *Client) GetTeamConversation() goa.Endpoint {
 	var (
-		decodeResponse = DecodeGetTeamConversationResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetTeamConversationResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetTeamConversationRequest(ctx, v)
@@ -1622,7 +1633,7 @@ func (c *Client) GetTeamConversation() goa.Endpoint {
 func (c *Client) SendTeamMessage() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeSendTeamMessageRequest(c.encoder)
-		decodeResponse = DecodeSendTeamMessageResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeSendTeamMessageResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildSendTeamMessageRequest(ctx, v)
@@ -1645,7 +1656,7 @@ func (c *Client) SendTeamMessage() goa.Endpoint {
 // highbay service dismiss_person_question server.
 func (c *Client) DismissPersonQuestion() goa.Endpoint {
 	var (
-		decodeResponse = DecodeDismissPersonQuestionResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeDismissPersonQuestionResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildDismissPersonQuestionRequest(ctx, v)
@@ -1665,7 +1676,7 @@ func (c *Client) DismissPersonQuestion() goa.Endpoint {
 func (c *Client) StartTeamAgents() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeStartTeamAgentsRequest(c.encoder)
-		decodeResponse = DecodeStartTeamAgentsResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeStartTeamAgentsResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildStartTeamAgentsRequest(ctx, v)
@@ -1689,7 +1700,7 @@ func (c *Client) StartTeamAgents() goa.Endpoint {
 func (c *Client) StartTeamRole() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeStartTeamRoleRequest(c.encoder)
-		decodeResponse = DecodeStartTeamRoleResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeStartTeamRoleResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildStartTeamRoleRequest(ctx, v)
@@ -1713,7 +1724,7 @@ func (c *Client) StartTeamRole() goa.Endpoint {
 func (c *Client) SetParallelBuilderLimit() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeSetParallelBuilderLimitRequest(c.encoder)
-		decodeResponse = DecodeSetParallelBuilderLimitResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeSetParallelBuilderLimitResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildSetParallelBuilderLimitRequest(ctx, v)
@@ -1737,7 +1748,7 @@ func (c *Client) SetParallelBuilderLimit() goa.Endpoint {
 func (c *Client) SetTeamAgentChoice() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeSetTeamAgentChoiceRequest(c.encoder)
-		decodeResponse = DecodeSetTeamAgentChoiceResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeSetTeamAgentChoiceResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildSetTeamAgentChoiceRequest(ctx, v)
@@ -1761,7 +1772,7 @@ func (c *Client) SetTeamAgentChoice() goa.Endpoint {
 func (c *Client) RestartTeamRole() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeRestartTeamRoleRequest(c.encoder)
-		decodeResponse = DecodeRestartTeamRoleResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeRestartTeamRoleResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildRestartTeamRoleRequest(ctx, v)
@@ -1785,7 +1796,7 @@ func (c *Client) RestartTeamRole() goa.Endpoint {
 func (c *Client) CreateTerminalTicket() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeCreateTerminalTicketRequest(c.encoder)
-		decodeResponse = DecodeCreateTerminalTicketResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeCreateTerminalTicketResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildCreateTerminalTicketRequest(ctx, v)
@@ -1809,7 +1820,7 @@ func (c *Client) CreateTerminalTicket() goa.Endpoint {
 func (c *Client) AttachRoleTerminal() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeAttachRoleTerminalRequest(c.encoder)
-		decodeResponse = DecodeAttachRoleTerminalResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeAttachRoleTerminalResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildAttachRoleTerminalRequest(ctx, v)
@@ -1839,7 +1850,7 @@ func (c *Client) AttachRoleTerminal() goa.Endpoint {
 // highbay service list_team_installed_agents server.
 func (c *Client) ListTeamInstalledAgents() goa.Endpoint {
 	var (
-		decodeResponse = DecodeListTeamInstalledAgentsResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeListTeamInstalledAgentsResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildListTeamInstalledAgentsRequest(ctx, v)
@@ -1858,7 +1869,7 @@ func (c *Client) ListTeamInstalledAgents() goa.Endpoint {
 // highbay service list_team_agent_options server.
 func (c *Client) ListTeamAgentOptions() goa.Endpoint {
 	var (
-		decodeResponse = DecodeListTeamAgentOptionsResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeListTeamAgentOptionsResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildListTeamAgentOptionsRequest(ctx, v)
@@ -1878,7 +1889,7 @@ func (c *Client) ListTeamAgentOptions() goa.Endpoint {
 func (c *Client) DismissTeamNotice() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeDismissTeamNoticeRequest(c.encoder)
-		decodeResponse = DecodeDismissTeamNoticeResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeDismissTeamNoticeResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildDismissTeamNoticeRequest(ctx, v)
@@ -1902,7 +1913,7 @@ func (c *Client) DismissTeamNotice() goa.Endpoint {
 func (c *Client) ReportProgress() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeReportProgressRequest(c.encoder)
-		decodeResponse = DecodeReportProgressResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeReportProgressResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildReportProgressRequest(ctx, v)
@@ -1926,7 +1937,7 @@ func (c *Client) ReportProgress() goa.Endpoint {
 func (c *Client) AskPerson() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeAskPersonRequest(c.encoder)
-		decodeResponse = DecodeAskPersonResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeAskPersonResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildAskPersonRequest(ctx, v)
@@ -1950,7 +1961,7 @@ func (c *Client) AskPerson() goa.Endpoint {
 func (c *Client) WithdrawQuestion() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeWithdrawQuestionRequest(c.encoder)
-		decodeResponse = DecodeWithdrawQuestionResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeWithdrawQuestionResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildWithdrawQuestionRequest(ctx, v)
@@ -1973,7 +1984,7 @@ func (c *Client) WithdrawQuestion() goa.Endpoint {
 // service open_views server.
 func (c *Client) OpenViews() goa.Endpoint {
 	var (
-		decodeResponse = DecodeOpenViewsResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeOpenViewsResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildOpenViewsRequest(ctx, v)
@@ -1993,7 +2004,7 @@ func (c *Client) OpenViews() goa.Endpoint {
 func (c *Client) MergeChange() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeMergeChangeRequest(c.encoder)
-		decodeResponse = DecodeMergeChangeResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeMergeChangeResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildMergeChangeRequest(ctx, v)
@@ -2017,7 +2028,7 @@ func (c *Client) MergeChange() goa.Endpoint {
 func (c *Client) ApproveAndMerge() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeApproveAndMergeRequest(c.encoder)
-		decodeResponse = DecodeApproveAndMergeResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeApproveAndMergeResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildApproveAndMergeRequest(ctx, v)
@@ -2040,7 +2051,7 @@ func (c *Client) ApproveAndMerge() goa.Endpoint {
 // highbay service prepare_merge_review server.
 func (c *Client) PrepareMergeReview() goa.Endpoint {
 	var (
-		decodeResponse = DecodePrepareMergeReviewResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodePrepareMergeReviewResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildPrepareMergeReviewRequest(ctx, v)
@@ -2060,7 +2071,7 @@ func (c *Client) PrepareMergeReview() goa.Endpoint {
 func (c *Client) ListMergeReviewFiles() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeListMergeReviewFilesRequest(c.encoder)
-		decodeResponse = DecodeListMergeReviewFilesResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeListMergeReviewFilesResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildListMergeReviewFilesRequest(ctx, v)
@@ -2084,7 +2095,7 @@ func (c *Client) ListMergeReviewFiles() goa.Endpoint {
 func (c *Client) GetMergeReviewFile() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeGetMergeReviewFileRequest(c.encoder)
-		decodeResponse = DecodeGetMergeReviewFileResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetMergeReviewFileResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetMergeReviewFileRequest(ctx, v)
@@ -2108,7 +2119,7 @@ func (c *Client) GetMergeReviewFile() goa.Endpoint {
 func (c *Client) RunBaselineCheck() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeRunBaselineCheckRequest(c.encoder)
-		decodeResponse = DecodeRunBaselineCheckResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeRunBaselineCheckResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildRunBaselineCheckRequest(ctx, v)
@@ -2132,7 +2143,7 @@ func (c *Client) RunBaselineCheck() goa.Endpoint {
 func (c *Client) RerunBaselineCheck() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeRerunBaselineCheckRequest(c.encoder)
-		decodeResponse = DecodeRerunBaselineCheckResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeRerunBaselineCheckResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildRerunBaselineCheckRequest(ctx, v)
@@ -2155,7 +2166,7 @@ func (c *Client) RerunBaselineCheck() goa.Endpoint {
 // highbay service retry_check_cleanup server.
 func (c *Client) RetryCheckCleanup() goa.Endpoint {
 	var (
-		decodeResponse = DecodeRetryCheckCleanupResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeRetryCheckCleanupResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildRetryCheckCleanupRequest(ctx, v)
@@ -2174,7 +2185,7 @@ func (c *Client) RetryCheckCleanup() goa.Endpoint {
 // highbay service confirm_check_stopped server.
 func (c *Client) ConfirmCheckStopped() goa.Endpoint {
 	var (
-		decodeResponse = DecodeConfirmCheckStoppedResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeConfirmCheckStoppedResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildConfirmCheckStoppedRequest(ctx, v)
@@ -2193,7 +2204,7 @@ func (c *Client) ConfirmCheckStopped() goa.Endpoint {
 // highbay service stop_repository_check server.
 func (c *Client) StopRepositoryCheck() goa.Endpoint {
 	var (
-		decodeResponse = DecodeStopRepositoryCheckResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeStopRepositoryCheckResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildStopRepositoryCheckRequest(ctx, v)
@@ -2212,7 +2223,7 @@ func (c *Client) StopRepositoryCheck() goa.Endpoint {
 // highbay service retry_repository_check server.
 func (c *Client) RetryRepositoryCheck() goa.Endpoint {
 	var (
-		decodeResponse = DecodeRetryRepositoryCheckResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeRetryRepositoryCheckResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildRetryRepositoryCheckRequest(ctx, v)
@@ -2232,7 +2243,7 @@ func (c *Client) RetryRepositoryCheck() goa.Endpoint {
 func (c *Client) GetBaselineTestFailures() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeGetBaselineTestFailuresRequest(c.encoder)
-		decodeResponse = DecodeGetBaselineTestFailuresResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetBaselineTestFailuresResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetBaselineTestFailuresRequest(ctx, v)
@@ -2256,7 +2267,7 @@ func (c *Client) GetBaselineTestFailures() goa.Endpoint {
 func (c *Client) GetBaselineTestSource() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeGetBaselineTestSourceRequest(c.encoder)
-		decodeResponse = DecodeGetBaselineTestSourceResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetBaselineTestSourceResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetBaselineTestSourceRequest(ctx, v)
@@ -2280,7 +2291,7 @@ func (c *Client) GetBaselineTestSource() goa.Endpoint {
 func (c *Client) ListRepositoryFindingFiles() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeListRepositoryFindingFilesRequest(c.encoder)
-		decodeResponse = DecodeListRepositoryFindingFilesResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeListRepositoryFindingFilesResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildListRepositoryFindingFilesRequest(ctx, v)
@@ -2304,7 +2315,7 @@ func (c *Client) ListRepositoryFindingFiles() goa.Endpoint {
 func (c *Client) GetRepositoryFindingFile() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeGetRepositoryFindingFileRequest(c.encoder)
-		decodeResponse = DecodeGetRepositoryFindingFileResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetRepositoryFindingFileResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetRepositoryFindingFileRequest(ctx, v)
@@ -2328,7 +2339,7 @@ func (c *Client) GetRepositoryFindingFile() goa.Endpoint {
 func (c *Client) ListServiceImportFiles() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeListServiceImportFilesRequest(c.encoder)
-		decodeResponse = DecodeListServiceImportFilesResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeListServiceImportFilesResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildListServiceImportFilesRequest(ctx, v)
@@ -2352,7 +2363,7 @@ func (c *Client) ListServiceImportFiles() goa.Endpoint {
 func (c *Client) GetServiceImportFile() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeGetServiceImportFileRequest(c.encoder)
-		decodeResponse = DecodeGetServiceImportFileResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetServiceImportFileResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetServiceImportFileRequest(ctx, v)
@@ -2375,7 +2386,7 @@ func (c *Client) GetServiceImportFile() goa.Endpoint {
 // service get_workspace server.
 func (c *Client) GetWorkspace() goa.Endpoint {
 	var (
-		decodeResponse = DecodeGetWorkspaceResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetWorkspaceResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetWorkspaceRequest(ctx, v)
@@ -2395,7 +2406,7 @@ func (c *Client) GetWorkspace() goa.Endpoint {
 func (c *Client) GetWorkingCopyUpdate() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeGetWorkingCopyUpdateRequest(c.encoder)
-		decodeResponse = DecodeGetWorkingCopyUpdateResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetWorkingCopyUpdateResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetWorkingCopyUpdateRequest(ctx, v)
@@ -2418,7 +2429,7 @@ func (c *Client) GetWorkingCopyUpdate() goa.Endpoint {
 // highbay service get_working_copy_update_file server.
 func (c *Client) GetWorkingCopyUpdateFile() goa.Endpoint {
 	var (
-		decodeResponse = DecodeGetWorkingCopyUpdateFileResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetWorkingCopyUpdateFileResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetWorkingCopyUpdateFileRequest(ctx, v)
@@ -2438,7 +2449,7 @@ func (c *Client) GetWorkingCopyUpdateFile() goa.Endpoint {
 func (c *Client) RestoreMissingWorkingCopy() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeRestoreMissingWorkingCopyRequest(c.encoder)
-		decodeResponse = DecodeRestoreMissingWorkingCopyResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeRestoreMissingWorkingCopyResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildRestoreMissingWorkingCopyRequest(ctx, v)
@@ -2462,7 +2473,7 @@ func (c *Client) RestoreMissingWorkingCopy() goa.Endpoint {
 func (c *Client) ResolveWorkingCopyUpdate() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeResolveWorkingCopyUpdateRequest(c.encoder)
-		decodeResponse = DecodeResolveWorkingCopyUpdateResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeResolveWorkingCopyUpdateResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildResolveWorkingCopyUpdateRequest(ctx, v)
@@ -2485,7 +2496,7 @@ func (c *Client) ResolveWorkingCopyUpdate() goa.Endpoint {
 // service list_changes server.
 func (c *Client) ListChanges() goa.Endpoint {
 	var (
-		decodeResponse = DecodeListChangesResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeListChangesResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildListChangesRequest(ctx, v)
@@ -2505,7 +2516,7 @@ func (c *Client) ListChanges() goa.Endpoint {
 func (c *Client) WaitForChanges() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeWaitForChangesRequest(c.encoder)
-		decodeResponse = DecodeWaitForChangesResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeWaitForChangesResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildWaitForChangesRequest(ctx, v)
@@ -2529,7 +2540,7 @@ func (c *Client) WaitForChanges() goa.Endpoint {
 func (c *Client) SubmitBrief() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeSubmitBriefRequest(c.encoder)
-		decodeResponse = DecodeSubmitBriefResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeSubmitBriefResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildSubmitBriefRequest(ctx, v)
@@ -2553,7 +2564,7 @@ func (c *Client) SubmitBrief() goa.Endpoint {
 func (c *Client) StartRepositoryBrief() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeStartRepositoryBriefRequest(c.encoder)
-		decodeResponse = DecodeStartRepositoryBriefResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeStartRepositoryBriefResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildStartRepositoryBriefRequest(ctx, v)
@@ -2577,7 +2588,7 @@ func (c *Client) StartRepositoryBrief() goa.Endpoint {
 func (c *Client) StartSavedRepositoryBrief() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeStartSavedRepositoryBriefRequest(c.encoder)
-		decodeResponse = DecodeStartSavedRepositoryBriefResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeStartSavedRepositoryBriefResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildStartSavedRepositoryBriefRequest(ctx, v)
@@ -2601,7 +2612,7 @@ func (c *Client) StartSavedRepositoryBrief() goa.Endpoint {
 func (c *Client) ContinueRepositoryDesign() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeContinueRepositoryDesignRequest(c.encoder)
-		decodeResponse = DecodeContinueRepositoryDesignResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeContinueRepositoryDesignResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildContinueRepositoryDesignRequest(ctx, v)
@@ -2624,7 +2635,7 @@ func (c *Client) ContinueRepositoryDesign() goa.Endpoint {
 // highbay service recover_brief_submission server.
 func (c *Client) RecoverBriefSubmission() goa.Endpoint {
 	var (
-		decodeResponse = DecodeRecoverBriefSubmissionResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeRecoverBriefSubmissionResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildRecoverBriefSubmissionRequest(ctx, v)
@@ -2644,7 +2655,7 @@ func (c *Client) RecoverBriefSubmission() goa.Endpoint {
 func (c *Client) ReadSubmittedBrief() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeReadSubmittedBriefRequest(c.encoder)
-		decodeResponse = DecodeReadSubmittedBriefResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeReadSubmittedBriefResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildReadSubmittedBriefRequest(ctx, v)
@@ -2667,7 +2678,7 @@ func (c *Client) ReadSubmittedBrief() goa.Endpoint {
 // highbay service send_brief_to_architect server.
 func (c *Client) SendBriefToArchitect() goa.Endpoint {
 	var (
-		decodeResponse = DecodeSendBriefToArchitectResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeSendBriefToArchitectResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildSendBriefToArchitectRequest(ctx, v)
@@ -2687,7 +2698,7 @@ func (c *Client) SendBriefToArchitect() goa.Endpoint {
 func (c *Client) BeginChange() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeBeginChangeRequest(c.encoder)
-		decodeResponse = DecodeBeginChangeResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeBeginChangeResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildBeginChangeRequest(ctx, v)
@@ -2710,7 +2721,7 @@ func (c *Client) BeginChange() goa.Endpoint {
 // get_brief server.
 func (c *Client) GetBrief() goa.Endpoint {
 	var (
-		decodeResponse = DecodeGetBriefResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetBriefResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetBriefRequest(ctx, v)
@@ -2730,7 +2741,7 @@ func (c *Client) GetBrief() goa.Endpoint {
 func (c *Client) RecordBriefOutcomes() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeRecordBriefOutcomesRequest(c.encoder)
-		decodeResponse = DecodeRecordBriefOutcomesResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeRecordBriefOutcomesResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildRecordBriefOutcomesRequest(ctx, v)
@@ -2754,7 +2765,7 @@ func (c *Client) RecordBriefOutcomes() goa.Endpoint {
 func (c *Client) RecordBriefSourceReads() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeRecordBriefSourceReadsRequest(c.encoder)
-		decodeResponse = DecodeRecordBriefSourceReadsResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeRecordBriefSourceReadsResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildRecordBriefSourceReadsRequest(ctx, v)
@@ -2778,7 +2789,7 @@ func (c *Client) RecordBriefSourceReads() goa.Endpoint {
 func (c *Client) AddressBriefCorrection() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeAddressBriefCorrectionRequest(c.encoder)
-		decodeResponse = DecodeAddressBriefCorrectionResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeAddressBriefCorrectionResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildAddressBriefCorrectionRequest(ctx, v)
@@ -2802,7 +2813,7 @@ func (c *Client) AddressBriefCorrection() goa.Endpoint {
 func (c *Client) SubmitBriefCorrection() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeSubmitBriefCorrectionRequest(c.encoder)
-		decodeResponse = DecodeSubmitBriefCorrectionResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeSubmitBriefCorrectionResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildSubmitBriefCorrectionRequest(ctx, v)
@@ -2826,7 +2837,7 @@ func (c *Client) SubmitBriefCorrection() goa.Endpoint {
 func (c *Client) WithdrawBriefCorrection() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeWithdrawBriefCorrectionRequest(c.encoder)
-		decodeResponse = DecodeWithdrawBriefCorrectionResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeWithdrawBriefCorrectionResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildWithdrawBriefCorrectionRequest(ctx, v)
@@ -2850,7 +2861,7 @@ func (c *Client) WithdrawBriefCorrection() goa.Endpoint {
 func (c *Client) StartRepositoryMigration() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeStartRepositoryMigrationRequest(c.encoder)
-		decodeResponse = DecodeStartRepositoryMigrationResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeStartRepositoryMigrationResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildStartRepositoryMigrationRequest(ctx, v)
@@ -2873,7 +2884,7 @@ func (c *Client) StartRepositoryMigration() goa.Endpoint {
 // highbay service stop_repository_migration server.
 func (c *Client) StopRepositoryMigration() goa.Endpoint {
 	var (
-		decodeResponse = DecodeStopRepositoryMigrationResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeStopRepositoryMigrationResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildStopRepositoryMigrationRequest(ctx, v)
@@ -2892,7 +2903,7 @@ func (c *Client) StopRepositoryMigration() goa.Endpoint {
 // the highbay service resume_repository_migration server.
 func (c *Client) ResumeRepositoryMigration() goa.Endpoint {
 	var (
-		decodeResponse = DecodeResumeRepositoryMigrationResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeResumeRepositoryMigrationResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildResumeRepositoryMigrationRequest(ctx, v)
@@ -2912,7 +2923,7 @@ func (c *Client) ResumeRepositoryMigration() goa.Endpoint {
 func (c *Client) BeginMigrationChange() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeBeginMigrationChangeRequest(c.encoder)
-		decodeResponse = DecodeBeginMigrationChangeResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeBeginMigrationChangeResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildBeginMigrationChangeRequest(ctx, v)
@@ -2935,7 +2946,7 @@ func (c *Client) BeginMigrationChange() goa.Endpoint {
 // highbay service skip_legacy_cleanup server.
 func (c *Client) SkipLegacyCleanup() goa.Endpoint {
 	var (
-		decodeResponse = DecodeSkipLegacyCleanupResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeSkipLegacyCleanupResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildSkipLegacyCleanupRequest(ctx, v)
@@ -2954,7 +2965,7 @@ func (c *Client) SkipLegacyCleanup() goa.Endpoint {
 // highbay service start_legacy_cleanup server.
 func (c *Client) StartLegacyCleanup() goa.Endpoint {
 	var (
-		decodeResponse = DecodeStartLegacyCleanupResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeStartLegacyCleanupResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildStartLegacyCleanupRequest(ctx, v)
@@ -2974,7 +2985,7 @@ func (c *Client) StartLegacyCleanup() goa.Endpoint {
 func (c *Client) ApproveLegacyCleanup() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeApproveLegacyCleanupRequest(c.encoder)
-		decodeResponse = DecodeApproveLegacyCleanupResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeApproveLegacyCleanupResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildApproveLegacyCleanupRequest(ctx, v)
@@ -2997,7 +3008,7 @@ func (c *Client) ApproveLegacyCleanup() goa.Endpoint {
 // highbay service discard_legacy_cleanup server.
 func (c *Client) DiscardLegacyCleanup() goa.Endpoint {
 	var (
-		decodeResponse = DecodeDiscardLegacyCleanupResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeDiscardLegacyCleanupResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildDiscardLegacyCleanupRequest(ctx, v)
@@ -3017,7 +3028,7 @@ func (c *Client) DiscardLegacyCleanup() goa.Endpoint {
 func (c *Client) GetLegacyCleanupDiff() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeGetLegacyCleanupDiffRequest(c.encoder)
-		decodeResponse = DecodeGetLegacyCleanupDiffResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetLegacyCleanupDiffResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetLegacyCleanupDiffRequest(ctx, v)
@@ -3041,7 +3052,7 @@ func (c *Client) GetLegacyCleanupDiff() goa.Endpoint {
 func (c *Client) GetLegacyCleanupFileSource() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeGetLegacyCleanupFileSourceRequest(c.encoder)
-		decodeResponse = DecodeGetLegacyCleanupFileSourceResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetLegacyCleanupFileSourceResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetLegacyCleanupFileSourceRequest(ctx, v)
@@ -3064,7 +3075,7 @@ func (c *Client) GetLegacyCleanupFileSource() goa.Endpoint {
 // the highbay service get_legacy_cleanup_assignment server.
 func (c *Client) GetLegacyCleanupAssignment() goa.Endpoint {
 	var (
-		decodeResponse = DecodeGetLegacyCleanupAssignmentResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetLegacyCleanupAssignmentResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetLegacyCleanupAssignmentRequest(ctx, v)
@@ -3083,7 +3094,7 @@ func (c *Client) GetLegacyCleanupAssignment() goa.Endpoint {
 // highbay service check_legacy_cleanup server.
 func (c *Client) CheckLegacyCleanup() goa.Endpoint {
 	var (
-		decodeResponse = DecodeCheckLegacyCleanupResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeCheckLegacyCleanupResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildCheckLegacyCleanupRequest(ctx, v)
@@ -3103,7 +3114,7 @@ func (c *Client) CheckLegacyCleanup() goa.Endpoint {
 func (c *Client) StartTestRepair() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeStartTestRepairRequest(c.encoder)
-		decodeResponse = DecodeStartTestRepairResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeStartTestRepairResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildStartTestRepairRequest(ctx, v)
@@ -3127,7 +3138,7 @@ func (c *Client) StartTestRepair() goa.Endpoint {
 func (c *Client) ApproveTestRepair() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeApproveTestRepairRequest(c.encoder)
-		decodeResponse = DecodeApproveTestRepairResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeApproveTestRepairResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildApproveTestRepairRequest(ctx, v)
@@ -3151,7 +3162,7 @@ func (c *Client) ApproveTestRepair() goa.Endpoint {
 func (c *Client) RecoverRepositoryDiff() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeRecoverRepositoryDiffRequest(c.encoder)
-		decodeResponse = DecodeRecoverRepositoryDiffResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeRecoverRepositoryDiffResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildRecoverRepositoryDiffRequest(ctx, v)
@@ -3174,7 +3185,7 @@ func (c *Client) RecoverRepositoryDiff() goa.Endpoint {
 // highbay service discard_test_repair server.
 func (c *Client) DiscardTestRepair() goa.Endpoint {
 	var (
-		decodeResponse = DecodeDiscardTestRepairResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeDiscardTestRepairResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildDiscardTestRepairRequest(ctx, v)
@@ -3194,7 +3205,7 @@ func (c *Client) DiscardTestRepair() goa.Endpoint {
 func (c *Client) GetTestRepairDiff() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeGetTestRepairDiffRequest(c.encoder)
-		decodeResponse = DecodeGetTestRepairDiffResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetTestRepairDiffResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetTestRepairDiffRequest(ctx, v)
@@ -3218,7 +3229,7 @@ func (c *Client) GetTestRepairDiff() goa.Endpoint {
 func (c *Client) GetTestRepairFile() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeGetTestRepairFileRequest(c.encoder)
-		decodeResponse = DecodeGetTestRepairFileResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetTestRepairFileResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetTestRepairFileRequest(ctx, v)
@@ -3242,7 +3253,7 @@ func (c *Client) GetTestRepairFile() goa.Endpoint {
 func (c *Client) GetTestRepairFileSource() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeGetTestRepairFileSourceRequest(c.encoder)
-		decodeResponse = DecodeGetTestRepairFileSourceResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetTestRepairFileSourceResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetTestRepairFileSourceRequest(ctx, v)
@@ -3265,7 +3276,7 @@ func (c *Client) GetTestRepairFileSource() goa.Endpoint {
 // highbay service get_test_repair_assignment server.
 func (c *Client) GetTestRepairAssignment() goa.Endpoint {
 	var (
-		decodeResponse = DecodeGetTestRepairAssignmentResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetTestRepairAssignmentResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetTestRepairAssignmentRequest(ctx, v)
@@ -3284,7 +3295,7 @@ func (c *Client) GetTestRepairAssignment() goa.Endpoint {
 // service check_test_repair server.
 func (c *Client) CheckTestRepair() goa.Endpoint {
 	var (
-		decodeResponse = DecodeCheckTestRepairResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeCheckTestRepairResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildCheckTestRepairRequest(ctx, v)
@@ -3304,7 +3315,7 @@ func (c *Client) CheckTestRepair() goa.Endpoint {
 func (c *Client) DropBuild() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeDropBuildRequest(c.encoder)
-		decodeResponse = DecodeDropBuildResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeDropBuildResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildDropBuildRequest(ctx, v)
@@ -3327,7 +3338,7 @@ func (c *Client) DropBuild() goa.Endpoint {
 // get_build server.
 func (c *Client) GetBuild() goa.Endpoint {
 	var (
-		decodeResponse = DecodeGetBuildResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetBuildResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetBuildRequest(ctx, v)
@@ -3346,7 +3357,7 @@ func (c *Client) GetBuild() goa.Endpoint {
 // service get_test_findings server.
 func (c *Client) GetTestFindings() goa.Endpoint {
 	var (
-		decodeResponse = DecodeGetTestFindingsResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetTestFindingsResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetTestFindingsRequest(ctx, v)
@@ -3365,7 +3376,7 @@ func (c *Client) GetTestFindings() goa.Endpoint {
 // highbay service get_builder_assignment server.
 func (c *Client) GetBuilderAssignment() goa.Endpoint {
 	var (
-		decodeResponse = DecodeGetBuilderAssignmentResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetBuilderAssignmentResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetBuilderAssignmentRequest(ctx, v)
@@ -3384,7 +3395,7 @@ func (c *Client) GetBuilderAssignment() goa.Endpoint {
 // highbay service get_test_writer_assignment server.
 func (c *Client) GetTestWriterAssignment() goa.Endpoint {
 	var (
-		decodeResponse = DecodeGetTestWriterAssignmentResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetTestWriterAssignmentResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetTestWriterAssignmentRequest(ctx, v)
@@ -3404,7 +3415,7 @@ func (c *Client) GetTestWriterAssignment() goa.Endpoint {
 func (c *Client) ReportTestsFinished() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeReportTestsFinishedRequest(c.encoder)
-		decodeResponse = DecodeReportTestsFinishedResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeReportTestsFinishedResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildReportTestsFinishedRequest(ctx, v)
@@ -3428,7 +3439,7 @@ func (c *Client) ReportTestsFinished() goa.Endpoint {
 func (c *Client) DeferProposal() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeDeferProposalRequest(c.encoder)
-		decodeResponse = DecodeDeferProposalResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeDeferProposalResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildDeferProposalRequest(ctx, v)
@@ -3452,7 +3463,7 @@ func (c *Client) DeferProposal() goa.Endpoint {
 func (c *Client) AddToBuild() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeAddToBuildRequest(c.encoder)
-		decodeResponse = DecodeAddToBuildResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeAddToBuildResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildAddToBuildRequest(ctx, v)
@@ -3475,7 +3486,7 @@ func (c *Client) AddToBuild() goa.Endpoint {
 // service pause_build server.
 func (c *Client) PauseBuild() goa.Endpoint {
 	var (
-		decodeResponse = DecodePauseBuildResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodePauseBuildResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildPauseBuildRequest(ctx, v)
@@ -3494,7 +3505,7 @@ func (c *Client) PauseBuild() goa.Endpoint {
 // service resume_build server.
 func (c *Client) ResumeBuild() goa.Endpoint {
 	var (
-		decodeResponse = DecodeResumeBuildResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeResumeBuildResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildResumeBuildRequest(ctx, v)
@@ -3513,7 +3524,7 @@ func (c *Client) ResumeBuild() goa.Endpoint {
 // service finish_build_setup server.
 func (c *Client) FinishBuildSetup() goa.Endpoint {
 	var (
-		decodeResponse = DecodeFinishBuildSetupResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeFinishBuildSetupResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildFinishBuildSetupRequest(ctx, v)
@@ -3532,7 +3543,7 @@ func (c *Client) FinishBuildSetup() goa.Endpoint {
 // highbay service start_build_workers server.
 func (c *Client) StartBuildWorkers() goa.Endpoint {
 	var (
-		decodeResponse = DecodeStartBuildWorkersResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeStartBuildWorkersResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildStartBuildWorkersRequest(ctx, v)
@@ -3551,7 +3562,7 @@ func (c *Client) StartBuildWorkers() goa.Endpoint {
 // highbay service check_build_working_copy server.
 func (c *Client) CheckBuildWorkingCopy() goa.Endpoint {
 	var (
-		decodeResponse = DecodeCheckBuildWorkingCopyResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeCheckBuildWorkingCopyResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildCheckBuildWorkingCopyRequest(ctx, v)
@@ -3571,7 +3582,7 @@ func (c *Client) CheckBuildWorkingCopy() goa.Endpoint {
 func (c *Client) ListBuildIgnoredCollisionPaths() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeListBuildIgnoredCollisionPathsRequest(c.encoder)
-		decodeResponse = DecodeListBuildIgnoredCollisionPathsResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeListBuildIgnoredCollisionPathsResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildListBuildIgnoredCollisionPathsRequest(ctx, v)
@@ -3595,7 +3606,7 @@ func (c *Client) ListBuildIgnoredCollisionPaths() goa.Endpoint {
 func (c *Client) ListBuildWorkingCopyFiles() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeListBuildWorkingCopyFilesRequest(c.encoder)
-		decodeResponse = DecodeListBuildWorkingCopyFilesResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeListBuildWorkingCopyFilesResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildListBuildWorkingCopyFilesRequest(ctx, v)
@@ -3619,7 +3630,7 @@ func (c *Client) ListBuildWorkingCopyFiles() goa.Endpoint {
 func (c *Client) GetBuildWorkingCopyFile() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeGetBuildWorkingCopyFileRequest(c.encoder)
-		decodeResponse = DecodeGetBuildWorkingCopyFileResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetBuildWorkingCopyFileResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetBuildWorkingCopyFileRequest(ctx, v)
@@ -3643,7 +3654,7 @@ func (c *Client) GetBuildWorkingCopyFile() goa.Endpoint {
 func (c *Client) ListServiceCommitFiles() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeListServiceCommitFilesRequest(c.encoder)
-		decodeResponse = DecodeListServiceCommitFilesResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeListServiceCommitFilesResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildListServiceCommitFilesRequest(ctx, v)
@@ -3667,7 +3678,7 @@ func (c *Client) ListServiceCommitFiles() goa.Endpoint {
 func (c *Client) GetServiceCommitFile() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeGetServiceCommitFileRequest(c.encoder)
-		decodeResponse = DecodeGetServiceCommitFileResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetServiceCommitFileResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetServiceCommitFileRequest(ctx, v)
@@ -3691,7 +3702,7 @@ func (c *Client) GetServiceCommitFile() goa.Endpoint {
 func (c *Client) SetAsideChange() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeSetAsideChangeRequest(c.encoder)
-		decodeResponse = DecodeSetAsideChangeResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeSetAsideChangeResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildSetAsideChangeRequest(ctx, v)
@@ -3715,7 +3726,7 @@ func (c *Client) SetAsideChange() goa.Endpoint {
 func (c *Client) RestoreSetAsideChange() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeRestoreSetAsideChangeRequest(c.encoder)
-		decodeResponse = DecodeRestoreSetAsideChangeResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeRestoreSetAsideChangeResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildRestoreSetAsideChangeRequest(ctx, v)
@@ -3738,7 +3749,7 @@ func (c *Client) RestoreSetAsideChange() goa.Endpoint {
 // highbay service verify_build_target server.
 func (c *Client) VerifyBuildTarget() goa.Endpoint {
 	var (
-		decodeResponse = DecodeVerifyBuildTargetResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeVerifyBuildTargetResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildVerifyBuildTargetRequest(ctx, v)
@@ -3757,7 +3768,7 @@ func (c *Client) VerifyBuildTarget() goa.Endpoint {
 // highbay service list_target_verifications server.
 func (c *Client) ListTargetVerifications() goa.Endpoint {
 	var (
-		decodeResponse = DecodeListTargetVerificationsResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeListTargetVerificationsResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildListTargetVerificationsRequest(ctx, v)
@@ -3776,7 +3787,7 @@ func (c *Client) ListTargetVerifications() goa.Endpoint {
 // service run_checks_again server.
 func (c *Client) RunChecksAgain() goa.Endpoint {
 	var (
-		decodeResponse = DecodeRunChecksAgainResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeRunChecksAgainResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildRunChecksAgainRequest(ctx, v)
@@ -3796,7 +3807,7 @@ func (c *Client) RunChecksAgain() goa.Endpoint {
 func (c *Client) PrepareTestsAgain() goa.Endpoint {
 	var (
 		encodeRequest  = EncodePrepareTestsAgainRequest(c.encoder)
-		decodeResponse = DecodePrepareTestsAgainResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodePrepareTestsAgainResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildPrepareTestsAgainRequest(ctx, v)
@@ -3820,7 +3831,7 @@ func (c *Client) PrepareTestsAgain() goa.Endpoint {
 func (c *Client) ProposeServiceStartup() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeProposeServiceStartupRequest(c.encoder)
-		decodeResponse = DecodeProposeServiceStartupResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeProposeServiceStartupResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildProposeServiceStartupRequest(ctx, v)
@@ -3844,7 +3855,7 @@ func (c *Client) ProposeServiceStartup() goa.Endpoint {
 func (c *Client) ApproveServiceStartup() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeApproveServiceStartupRequest(c.encoder)
-		decodeResponse = DecodeApproveServiceStartupResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeApproveServiceStartupResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildApproveServiceStartupRequest(ctx, v)
@@ -3867,7 +3878,7 @@ func (c *Client) ApproveServiceStartup() goa.Endpoint {
 // highbay service review_verification server.
 func (c *Client) ReviewVerification() goa.Endpoint {
 	var (
-		decodeResponse = DecodeReviewVerificationResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeReviewVerificationResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildReviewVerificationRequest(ctx, v)
@@ -3887,7 +3898,7 @@ func (c *Client) ReviewVerification() goa.Endpoint {
 func (c *Client) GetRepositoryDocument() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeGetRepositoryDocumentRequest(c.encoder)
-		decodeResponse = DecodeGetRepositoryDocumentResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetRepositoryDocumentResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetRepositoryDocumentRequest(ctx, v)
@@ -3911,7 +3922,7 @@ func (c *Client) GetRepositoryDocument() goa.Endpoint {
 func (c *Client) GetRevisionRepositoryDocument() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeGetRevisionRepositoryDocumentRequest(c.encoder)
-		decodeResponse = DecodeGetRevisionRepositoryDocumentResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetRevisionRepositoryDocumentResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetRevisionRepositoryDocumentRequest(ctx, v)
@@ -3935,7 +3946,7 @@ func (c *Client) GetRevisionRepositoryDocument() goa.Endpoint {
 func (c *Client) ListProposalCommandFiles() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeListProposalCommandFilesRequest(c.encoder)
-		decodeResponse = DecodeListProposalCommandFilesResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeListProposalCommandFilesResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildListProposalCommandFilesRequest(ctx, v)
@@ -3959,7 +3970,7 @@ func (c *Client) ListProposalCommandFiles() goa.Endpoint {
 func (c *Client) GetProposalCommandFile() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeGetProposalCommandFileRequest(c.encoder)
-		decodeResponse = DecodeGetProposalCommandFileResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetProposalCommandFileResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetProposalCommandFileRequest(ctx, v)
@@ -3983,7 +3994,7 @@ func (c *Client) GetProposalCommandFile() goa.Endpoint {
 func (c *Client) GetProposalDependencyFile() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeGetProposalDependencyFileRequest(c.encoder)
-		decodeResponse = DecodeGetProposalDependencyFileResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetProposalDependencyFileResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetProposalDependencyFileRequest(ctx, v)
@@ -4007,7 +4018,7 @@ func (c *Client) GetProposalDependencyFile() goa.Endpoint {
 func (c *Client) StartArchitectureRepair() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeStartArchitectureRepairRequest(c.encoder)
-		decodeResponse = DecodeStartArchitectureRepairResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeStartArchitectureRepairResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildStartArchitectureRepairRequest(ctx, v)
@@ -4031,7 +4042,7 @@ func (c *Client) StartArchitectureRepair() goa.Endpoint {
 func (c *Client) AbandonArchitectureRepair() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeAbandonArchitectureRepairRequest(c.encoder)
-		decodeResponse = DecodeAbandonArchitectureRepairResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeAbandonArchitectureRepairResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildAbandonArchitectureRepairRequest(ctx, v)
@@ -4055,7 +4066,7 @@ func (c *Client) AbandonArchitectureRepair() goa.Endpoint {
 func (c *Client) ContinueAfterArchitectureRepair() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeContinueAfterArchitectureRepairRequest(c.encoder)
-		decodeResponse = DecodeContinueAfterArchitectureRepairResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeContinueAfterArchitectureRepairResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildContinueAfterArchitectureRepairRequest(ctx, v)
@@ -4079,7 +4090,7 @@ func (c *Client) ContinueAfterArchitectureRepair() goa.Endpoint {
 func (c *Client) ListProposalImportFiles() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeListProposalImportFilesRequest(c.encoder)
-		decodeResponse = DecodeListProposalImportFilesResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeListProposalImportFilesResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildListProposalImportFilesRequest(ctx, v)
@@ -4103,7 +4114,7 @@ func (c *Client) ListProposalImportFiles() goa.Endpoint {
 func (c *Client) GetProposalImportFile() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeGetProposalImportFileRequest(c.encoder)
-		decodeResponse = DecodeGetProposalImportFileResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetProposalImportFileResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetProposalImportFileRequest(ctx, v)
@@ -4127,7 +4138,7 @@ func (c *Client) GetProposalImportFile() goa.Endpoint {
 func (c *Client) GetStudioSnapshot() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeGetStudioSnapshotRequest(c.encoder)
-		decodeResponse = DecodeGetStudioSnapshotResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetStudioSnapshotResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetStudioSnapshotRequest(ctx, v)
@@ -4151,7 +4162,7 @@ func (c *Client) GetStudioSnapshot() goa.Endpoint {
 func (c *Client) GetStudioSourceIndex() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeGetStudioSourceIndexRequest(c.encoder)
-		decodeResponse = DecodeGetStudioSourceIndexResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetStudioSourceIndexResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetStudioSourceIndexRequest(ctx, v)
@@ -4175,7 +4186,7 @@ func (c *Client) GetStudioSourceIndex() goa.Endpoint {
 func (c *Client) AnswerDecisions() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeAnswerDecisionsRequest(c.encoder)
-		decodeResponse = DecodeAnswerDecisionsResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeAnswerDecisionsResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildAnswerDecisionsRequest(ctx, v)
@@ -4199,7 +4210,7 @@ func (c *Client) AnswerDecisions() goa.Endpoint {
 func (c *Client) ChangeDesignAnswer() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeChangeDesignAnswerRequest(c.encoder)
-		decodeResponse = DecodeChangeDesignAnswerResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeChangeDesignAnswerResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildChangeDesignAnswerRequest(ctx, v)
@@ -4223,7 +4234,7 @@ func (c *Client) ChangeDesignAnswer() goa.Endpoint {
 func (c *Client) ExportAgreedDesignView() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeExportAgreedDesignViewRequest(c.encoder)
-		decodeResponse = DecodeExportAgreedDesignViewResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeExportAgreedDesignViewResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildExportAgreedDesignViewRequest(ctx, v)
@@ -4246,7 +4257,7 @@ func (c *Client) ExportAgreedDesignView() goa.Endpoint {
 // highbay service get_skeptic_assignment server.
 func (c *Client) GetSkepticAssignment() goa.Endpoint {
 	var (
-		decodeResponse = DecodeGetSkepticAssignmentResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetSkepticAssignmentResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetSkepticAssignmentRequest(ctx, v)
@@ -4266,7 +4277,7 @@ func (c *Client) GetSkepticAssignment() goa.Endpoint {
 func (c *Client) RetryDesignReview() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeRetryDesignReviewRequest(c.encoder)
-		decodeResponse = DecodeRetryDesignReviewResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeRetryDesignReviewResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildRetryDesignReviewRequest(ctx, v)
@@ -4290,7 +4301,7 @@ func (c *Client) RetryDesignReview() goa.Endpoint {
 func (c *Client) SubmitDesignReview() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeSubmitDesignReviewRequest(c.encoder)
-		decodeResponse = DecodeSubmitDesignReviewResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeSubmitDesignReviewResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildSubmitDesignReviewRequest(ctx, v)
@@ -4314,7 +4325,7 @@ func (c *Client) SubmitDesignReview() goa.Endpoint {
 func (c *Client) RecordDissentResponse() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeRecordDissentResponseRequest(c.encoder)
-		decodeResponse = DecodeRecordDissentResponseResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeRecordDissentResponseResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildRecordDissentResponseRequest(ctx, v)
@@ -4338,7 +4349,7 @@ func (c *Client) RecordDissentResponse() goa.Endpoint {
 func (c *Client) SaveDiagramLayout() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeSaveDiagramLayoutRequest(c.encoder)
-		decodeResponse = DecodeSaveDiagramLayoutResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeSaveDiagramLayoutResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildSaveDiagramLayoutRequest(ctx, v)
@@ -4362,7 +4373,7 @@ func (c *Client) SaveDiagramLayout() goa.Endpoint {
 func (c *Client) SaveCurrentDesignLayout() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeSaveCurrentDesignLayoutRequest(c.encoder)
-		decodeResponse = DecodeSaveCurrentDesignLayoutResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeSaveCurrentDesignLayoutResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildSaveCurrentDesignLayoutRequest(ctx, v)
@@ -4386,7 +4397,7 @@ func (c *Client) SaveCurrentDesignLayout() goa.Endpoint {
 func (c *Client) GetDesignUpdateConflictFile() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeGetDesignUpdateConflictFileRequest(c.encoder)
-		decodeResponse = DecodeGetDesignUpdateConflictFileResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetDesignUpdateConflictFileResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetDesignUpdateConflictFileRequest(ctx, v)
@@ -4410,7 +4421,7 @@ func (c *Client) GetDesignUpdateConflictFile() goa.Endpoint {
 func (c *Client) GetDesignUpdateConflictText() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeGetDesignUpdateConflictTextRequest(c.encoder)
-		decodeResponse = DecodeGetDesignUpdateConflictTextResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeGetDesignUpdateConflictTextResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetDesignUpdateConflictTextRequest(ctx, v)
@@ -4434,7 +4445,7 @@ func (c *Client) GetDesignUpdateConflictText() goa.Endpoint {
 func (c *Client) SubmitDesignChangeRequest() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeSubmitDesignChangeRequestRequest(c.encoder)
-		decodeResponse = DecodeSubmitDesignChangeRequestResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeSubmitDesignChangeRequestResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildSubmitDesignChangeRequestRequest(ctx, v)
@@ -4458,7 +4469,7 @@ func (c *Client) SubmitDesignChangeRequest() goa.Endpoint {
 func (c *Client) RequestProposalRefresh() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeRequestProposalRefreshRequest(c.encoder)
-		decodeResponse = DecodeRequestProposalRefreshResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeRequestProposalRefreshResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildRequestProposalRefreshRequest(ctx, v)
@@ -4482,7 +4493,7 @@ func (c *Client) RequestProposalRefresh() goa.Endpoint {
 func (c *Client) SubmitDesignUpdate() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeSubmitDesignUpdateRequest(c.encoder)
-		decodeResponse = DecodeSubmitDesignUpdateResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeSubmitDesignUpdateResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildSubmitDesignUpdateRequest(ctx, v)
@@ -4506,7 +4517,7 @@ func (c *Client) SubmitDesignUpdate() goa.Endpoint {
 func (c *Client) OpenDesignDocument() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeOpenDesignDocumentRequest(c.encoder)
-		decodeResponse = DecodeOpenDesignDocumentResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeOpenDesignDocumentResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildOpenDesignDocumentRequest(ctx, v)
@@ -4529,7 +4540,7 @@ func (c *Client) OpenDesignDocument() goa.Endpoint {
 // highbay service cancel_design_update server.
 func (c *Client) CancelDesignUpdate() goa.Endpoint {
 	var (
-		decodeResponse = DecodeCancelDesignUpdateResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeCancelDesignUpdateResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildCancelDesignUpdateRequest(ctx, v)
@@ -4549,7 +4560,7 @@ func (c *Client) CancelDesignUpdate() goa.Endpoint {
 func (c *Client) ResolveDesignUpdate() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeResolveDesignUpdateRequest(c.encoder)
-		decodeResponse = DecodeResolveDesignUpdateResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeResolveDesignUpdateResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildResolveDesignUpdateRequest(ctx, v)
@@ -4573,7 +4584,7 @@ func (c *Client) ResolveDesignUpdate() goa.Endpoint {
 func (c *Client) UndoDesignUpdate() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeUndoDesignUpdateRequest(c.encoder)
-		decodeResponse = DecodeUndoDesignUpdateResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeUndoDesignUpdateResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildUndoDesignUpdateRequest(ctx, v)
@@ -4597,7 +4608,7 @@ func (c *Client) UndoDesignUpdate() goa.Endpoint {
 func (c *Client) RestoreDesignRevision() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeRestoreDesignRevisionRequest(c.encoder)
-		decodeResponse = DecodeRestoreDesignRevisionResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeRestoreDesignRevisionResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildRestoreDesignRevisionRequest(ctx, v)
@@ -4620,7 +4631,7 @@ func (c *Client) RestoreDesignRevision() goa.Endpoint {
 // service take_design_update server.
 func (c *Client) TakeDesignUpdate() goa.Endpoint {
 	var (
-		decodeResponse = DecodeTakeDesignUpdateResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeTakeDesignUpdateResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildTakeDesignUpdateRequest(ctx, v)
@@ -4640,7 +4651,7 @@ func (c *Client) TakeDesignUpdate() goa.Endpoint {
 func (c *Client) ReportDesignUpdateAttention() goa.Endpoint {
 	var (
 		encodeRequest  = EncodeReportDesignUpdateAttentionRequest(c.encoder)
-		decodeResponse = DecodeReportDesignUpdateAttentionResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = decodeReportDesignUpdateAttentionResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildReportDesignUpdateAttentionRequest(ctx, v)

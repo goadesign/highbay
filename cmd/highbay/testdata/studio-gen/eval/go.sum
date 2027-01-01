@@ -101,6 +101,8 @@ goa.design/goa-ai v0.92.10 h1:J7oRe4IuvTaFfYtFMCTc4WqO4lnaWd3rkSkKAdXUIAU=
 goa.design/goa-ai v0.92.10/go.mod h1:4un8HnR0C0tAmOhYdB0F5Ml+Flta7cCk4mru5Un/CTs=
 goa.design/goa/v3 v3.38.0 h1:WH4dMYMberu5TfH0pgQybEV5XJ1zZYDdq39wZoMhUoY=
 goa.design/goa/v3 v3.38.0/go.mod h1:J80x6TEWBWg1R9568FHOidgtQ45vLszdmWKQBiRIzhk=
+goa.design/goa/v3 v3.39.0 h1:SdfUOhNniJC01b1vrO727txM1MZyN5o31G8wz88l/Aw=
+goa.design/goa/v3 v3.39.0/go.mod h1:IPdM26k2jY0wHXejA7XmzSXvWmnXV5xG72plRjfEcF4=
 goa.design/model v1.17.2 h1:0n4DIVPbCIX8IQAckoKW7MvN+AhOA/EccZJUGC9+RLA=
 goa.design/model v1.17.2/go.mod h1:UYxomYsqDzNTV9dXEfxNmSPUO/nP8H6rFTeDPyuP+PE=
 goa.design/model v1.17.3 h1:tN5GamYKKL0c3XW5VPn4RcV/OEOVmXz10z/PulbB05w=
@@ -138,6 +140,8 @@ google.golang.org/genproto/googleapis/api v0.0.0-20261026165753-2ffab32bce7e h1:
 google.golang.org/genproto/googleapis/api v0.0.0-20261026165753-2ffab32bce7e/go.mod h1:vHV3wJM9WZyfV7GyB+OQGq5dWVrFwCDxapPK4WlRD88=
 google.golang.org/genproto/googleapis/rpc v0.0.0-20261214173527-5f09e1c32006 h1:nRxGKu/bucda0fwCwhBvJczVLFHRq7grKdRizz2j/r4=
 google.golang.org/genproto/googleapis/rpc v0.0.0-20261214173527-5f09e1c32006/go.mod h1:OaIUM3+LpYcK2GXM4FTmhWoIq371Owdr+Cc7/BsYHHc=
+google.golang.org/genproto/googleapis/rpc v0.0.0-20261221170044-6871568f69e5 h1:wbNU9j/YZ5EwnOb2/8FLQWE0sEjJd8gtVNXKbe4HLrg=
+google.golang.org/genproto/googleapis/rpc v0.0.0-20261221170044-6871568f69e5/go.mod h1:OaIUM3+LpYcK2GXM4FTmhWoIq371Owdr+Cc7/BsYHHc=
 google.golang.org/grpc v1.86.0 h1:6fjQ2dP70r1tBE0hu+9JwTqJQFM4DtwWP/nh21yt97k=
 google.golang.org/grpc v1.86.0/go.mod h1:f7bX1I6BdLwkqJASE3AYJxCO7OojoaPuneadNRZujxg=
 google.golang.org/protobuf v1.36.12 h1:pJOKDDOyeXErUroCihFAd5LQuwXBSpVnKGrj5o/fwxc=

@@ -229,8 +229,7 @@ type (
 		NextAction *BriefNextActionOutcome
 	}
 	// CheckLegacyCleanupPayload defines the JSON payload for the highbay.check_legacy_cleanup tool.
-	CheckLegacyCleanupPayload = struct {
-	}
+	CheckLegacyCleanupPayload = struct{}
 	// CheckLegacyCleanupResult defines the JSON result for the highbay.check_legacy_cleanup tool.
 	CheckLegacyCleanupResult = struct {
 		// Physical folder of the selected Go module in the isolated checkout.
@@ -248,8 +247,7 @@ type (
 		Candidate *LegacyCleanupCandidate
 	}
 	// CheckProjectPayload defines the JSON payload for the highbay.check_project tool.
-	CheckProjectPayload = struct {
-	}
+	CheckProjectPayload = struct{}
 	// CheckProjectResult defines the JSON result for the highbay.check_project tool.
 	CheckProjectResult = struct {
 		// Operation identifier; pass it to read_check_output to read the full output.
@@ -259,8 +257,7 @@ type (
 		Outcome ProjectCheckOutcome
 	}
 	// CheckTestRepairPayload defines the JSON payload for the highbay.check_test_repair tool.
-	CheckTestRepairPayload = struct {
-	}
+	CheckTestRepairPayload = struct{}
 	// CheckTestRepairResult defines the JSON result for the highbay.check_test_repair tool.
 	CheckTestRepairResult = struct {
 		// Progress of this worker's repair.
@@ -598,8 +595,7 @@ type (
 		Message string
 	}
 	// GenerateCodePayload defines the JSON payload for the highbay.generate_code tool.
-	GenerateCodePayload = struct {
-	}
+	GenerateCodePayload = struct{}
 	// GenerateCodeResult defines the JSON result for the highbay.generate_code tool.
 	GenerateCodeResult = struct {
 		// Sorted mock paths relative to the working folder.
@@ -674,8 +670,7 @@ type (
 		Build ChangeBuildState
 	}
 	// GetBuilderAssignmentPayload defines the JSON payload for the highbay.get_builder_assignment tool.
-	GetBuilderAssignmentPayload = struct {
-	}
+	GetBuilderAssignmentPayload = struct{}
 	// GetBuilderAssignmentResult defines the JSON result for the highbay.get_builder_assignment tool.
 	GetBuilderAssignmentResult = struct {
 		// The Builder's current assignment, repair, or waiting outcome.
@@ -807,8 +802,7 @@ type (
 		DesignUpdates *DesignUpdates
 	}
 	// GetLegacyCleanupAssignmentPayload defines the JSON payload for the highbay.get_legacy_cleanup_assignment tool.
-	GetLegacyCleanupAssignmentPayload = struct {
-	}
+	GetLegacyCleanupAssignmentPayload = struct{}
 	// GetLegacyCleanupAssignmentResult defines the JSON result for the highbay.get_legacy_cleanup_assignment tool.
 	GetLegacyCleanupAssignmentResult = struct {
 		// Physical folder of the selected Go module in the isolated checkout.
@@ -826,8 +820,7 @@ type (
 		Candidate *LegacyCleanupCandidate
 	}
 	// GetLiveTargetPayload defines the JSON payload for the highbay.get_live_target tool.
-	GetLiveTargetPayload = struct {
-	}
+	GetLiveTargetPayload = struct{}
 	// GetLiveTargetResult defines the JSON result for the highbay.get_live_target tool.
 	GetLiveTargetResult = struct {
 		// none when no live target runs; starting while one is built and started;
@@ -838,8 +831,7 @@ type (
 		LiveTarget LiveTargetLifecycle
 	}
 	// GetSkepticAssignmentPayload defines the JSON payload for the highbay.get_skeptic_assignment tool.
-	GetSkepticAssignmentPayload = struct {
-	}
+	GetSkepticAssignmentPayload = struct{}
 	// GetSkepticAssignmentResult defines the JSON result for the highbay.get_skeptic_assignment tool.
 	GetSkepticAssignmentResult = struct {
 		// Where the Skeptic's work stands: a review owed on a proposal revision,
@@ -856,8 +848,7 @@ type (
 		Answers []*PersonQuestionAnswer
 	}
 	// GetStoryRefreshPayload defines the JSON payload for the highbay.get_story_refresh tool.
-	GetStoryRefreshPayload = struct {
-	}
+	GetStoryRefreshPayload = struct{}
 	// GetStoryRefreshResult defines the JSON result for the highbay.get_story_refresh tool.
 	GetStoryRefreshResult = struct {
 		// Absolute path of the draft this operation evaluates. An ordinary workspace
@@ -956,8 +947,7 @@ type (
 		Evidence []*DesignEvidenceReference
 	}
 	// GetTestRepairAssignmentPayload defines the JSON payload for the highbay.get_test_repair_assignment tool.
-	GetTestRepairAssignmentPayload = struct {
-	}
+	GetTestRepairAssignmentPayload = struct{}
 	// GetTestRepairAssignmentResult defines the JSON result for the highbay.get_test_repair_assignment tool.
 	GetTestRepairAssignmentResult = struct {
 		// Absolute module folder of this repair's isolated worktree.
@@ -972,8 +962,7 @@ type (
 		Reason RepairReason
 	}
 	// GetTestWriterAssignmentPayload defines the JSON payload for the highbay.get_test_writer_assignment tool.
-	GetTestWriterAssignmentPayload = struct {
-	}
+	GetTestWriterAssignmentPayload = struct{}
 	// GetTestWriterAssignmentResult defines the JSON result for the highbay.get_test_writer_assignment tool.
 	GetTestWriterAssignmentResult = struct {
 		// Where the test writer's work stands: startup with the commands to prepare,
@@ -1066,8 +1055,7 @@ type (
 		Commit string
 	}
 	// ListChangesPayload defines the JSON payload for the highbay.list_changes tool.
-	ListChangesPayload = struct {
-	}
+	ListChangesPayload = struct{}
 	// ListChangesResult defines the JSON result for the highbay.list_changes tool.
 	ListChangesResult = struct {
 		// Saved Change Cards ordered by original brief submission, newest first.
@@ -1158,8 +1146,7 @@ type (
 		UnreadableRunIds []string
 	}
 	// OpenViewsPayload defines the JSON payload for the highbay.open_views tool.
-	OpenViewsPayload = struct {
-	}
+	OpenViewsPayload = struct{}
 	// OpenViewsResult defines the JSON result for the highbay.open_views tool.
 	OpenViewsResult = struct {
 		// Whether the browser opener completed successfully.
@@ -1575,8 +1562,7 @@ type (
 		Message string
 	}
 	// RefreshStoryPayload defines the JSON payload for the highbay.refresh_story tool.
-	RefreshStoryPayload = struct {
-	}
+	RefreshStoryPayload = struct{}
 	// RefreshStoryResult defines the JSON result for the highbay.refresh_story tool.
 	RefreshStoryResult = struct {
 		// Absolute path of the draft this operation evaluates. An ordinary workspace
@@ -1966,8 +1952,7 @@ type (
 		Answers []*PersonQuestionAnswer
 	}
 	// UpdateDependenciesPayload defines the JSON payload for the highbay.update_dependencies tool.
-	UpdateDependenciesPayload = struct {
-	}
+	UpdateDependenciesPayload = struct{}
 	// UpdateDependenciesResult defines the JSON result for the highbay.update_dependencies tool.
 	UpdateDependenciesResult = struct {
 		// Operation identifier; pass it to read_check_output to read the full output.
@@ -1980,8 +1965,7 @@ type (
 		Message string
 	}
 	// UpdateDraftPayload defines the JSON payload for the highbay.update_draft tool.
-	UpdateDraftPayload = struct {
-	}
+	UpdateDraftPayload = struct{}
 	// UpdateDraftResult defines the JSON result for the highbay.update_draft tool.
 	UpdateDraftResult = struct {
 		// Absolute path of the guide's draft folder.
@@ -2059,14 +2043,11 @@ type (
 		Answers []*PersonQuestionAnswer
 	}
 	// AbsentFile is a nested type used by the generated JSON contract.
-	AbsentFile = struct {
-	}
+	AbsentFile = struct{}
 	// AcceptExampleChange is a nested type used by the generated JSON contract.
-	AcceptExampleChange = struct {
-	}
+	AcceptExampleChange = struct{}
 	// AcceptPreservedChange is a nested type used by the generated JSON contract.
-	AcceptPreservedChange = struct {
-	}
+	AcceptPreservedChange = struct{}
 	// AcceptanceExample is a nested type used by the generated JSON contract.
 	AcceptanceExample = struct {
 		// Stable example identifier. Default code-assigned IDs use check_01, check_02,
@@ -2293,8 +2274,7 @@ type (
 		Number int
 	}
 	// BriefOutcomeRemoval is a nested type used by the generated JSON contract.
-	BriefOutcomeRemoval = struct {
-	}
+	BriefOutcomeRemoval = struct{}
 	// BriefOutcomes is a nested type used by the generated JSON contract.
 	BriefOutcomes = struct {
 		// Version to use when replacing this direction.
@@ -2307,8 +2287,7 @@ type (
 		PlannedCommit *RepositoryCommit
 	}
 	// BriefScope is a nested type used by the generated JSON contract.
-	BriefScope = struct {
-	}
+	BriefScope = struct{}
 	// BriefSourceRead is a nested type used by the generated JSON contract.
 	BriefSourceRead = struct {
 		// Short name the person can recognize.
@@ -2338,8 +2317,7 @@ type (
 		RequestRevision string
 	}
 	// BuildBuilding is a nested type used by the generated JSON contract.
-	BuildBuilding = struct {
-	}
+	BuildBuilding = struct{}
 	// BuildDropped is a nested type used by the generated JSON contract.
 	BuildDropped = struct {
 		// The build's own branches that exist and hold a commit made after the build's
@@ -2355,8 +2333,7 @@ type (
 		RunID string
 	}
 	// BuildNotStarted is a nested type used by the generated JSON contract.
-	BuildNotStarted = struct {
-	}
+	BuildNotStarted = struct{}
 	// BuildPassed is a nested type used by the generated JSON contract.
 	BuildPassed = struct {
 		// The newest passed run; get_verification takes it.
@@ -2390,8 +2367,7 @@ type (
 		Step string
 	}
 	// BuildSetupReady is a nested type used by the generated JSON contract.
-	BuildSetupReady = struct {
-	}
+	BuildSetupReady = struct{}
 	// BuildSetupStateStopped is a nested type used by the generated JSON contract.
 	BuildSetupStateStopped = struct {
 		// The stage where setup stopped.
@@ -2461,8 +2437,7 @@ type (
 		RepairAttempt *VerificationAttempt
 	}
 	// BuildVerificationUnreadable is a nested type used by the generated JSON contract.
-	BuildVerificationUnreadable = struct {
-	}
+	BuildVerificationUnreadable = struct{}
 	// BuildWorker is a nested type used by the generated JSON contract.
 	BuildWorker = struct {
 		// The worker's build role.
@@ -2587,8 +2562,7 @@ type (
 	// BuilderNextAction is a nested type used by the generated JSON contract.
 	BuilderNextAction = string
 	// BuilderNoWork is a nested type used by the generated JSON contract.
-	BuilderNoWork = struct {
-	}
+	BuilderNoWork = struct{}
 	// BuilderProgress is a nested type used by the generated JSON contract.
 	BuilderProgress = struct {
 		// True once the builder read this assignment in full with
@@ -2848,8 +2822,7 @@ type (
 		AttemptedPackage *string
 	}
 	// ClosedBriefCorrection is a nested type used by the generated JSON contract.
-	ClosedBriefCorrection = struct {
-	}
+	ClosedBriefCorrection = struct{}
 	// ConfirmedAnswer is a nested type used by the generated JSON contract.
 	ConfirmedAnswer = struct {
 		// Question identifier on the Change Card.
@@ -2938,8 +2911,7 @@ type (
 		SeenRevision string
 	}
 	// DesignChangeScope is a nested type used by the generated JSON contract.
-	DesignChangeScope = struct {
-	}
+	DesignChangeScope = struct{}
 	// DesignChangeSubject is a nested type used by the generated JSON contract.
 	DesignChangeSubject = struct {
 		// The subject selected in the proposal.
@@ -3111,19 +3083,16 @@ type (
 		UpdateID string
 	}
 	// DesignUpdateApplying is a nested type used by the generated JSON contract.
-	DesignUpdateApplying = struct {
-	}
+	DesignUpdateApplying = struct{}
 	// DesignUpdateAssignmentIdle is a nested type used by the generated JSON contract.
-	DesignUpdateAssignmentIdle = struct {
-	}
+	DesignUpdateAssignmentIdle = struct{}
 	// DesignUpdateAttention is a nested type used by the generated JSON contract.
 	DesignUpdateAttention = struct {
 		// The reason the queue is waiting for a specific response.
 		Attention DesignUpdateObstacle
 	}
 	// DesignUpdateCancelled is a nested type used by the generated JSON contract.
-	DesignUpdateCancelled = struct {
-	}
+	DesignUpdateCancelled = struct{}
 	// DesignUpdateEditAnswer is a nested type used by the generated JSON contract.
 	DesignUpdateEditAnswer = struct {
 		// Accepted choices in order, each for a distinct Decision.
@@ -3202,8 +3171,7 @@ type (
 		TargetUpdateID string
 	}
 	// DesignUpdateNotApplied is a nested type used by the generated JSON contract.
-	DesignUpdateNotApplied = struct {
-	}
+	DesignUpdateNotApplied = struct{}
 	// DesignUpdateObstacleCannotApply is a nested type used by the generated JSON contract.
 	DesignUpdateObstacleCannotApply = struct {
 		// Plain-English reason and the step that can make progress.
@@ -3217,8 +3185,7 @@ type (
 		Prompt string
 	}
 	// DesignUpdatePending is a nested type used by the generated JSON contract.
-	DesignUpdatePending = struct {
-	}
+	DesignUpdatePending = struct{}
 	// DesignUpdateStateApplied is a nested type used by the generated JSON contract.
 	DesignUpdateStateApplied = struct {
 		// New proposal produced by this update.
@@ -3279,8 +3246,7 @@ type (
 		Delivery *BriefDelivery
 	}
 	// DetachedWorkingCopy is a nested type used by the generated JSON contract.
-	DetachedWorkingCopy = struct {
-	}
+	DetachedWorkingCopy = struct{}
 	// DraftCorrection is a nested type used by the generated JSON contract.
 	DraftCorrection = struct {
 		// Path relative to the folder that folder names, such as design/types.go,
@@ -3308,8 +3274,7 @@ type (
 		Assessment *DecisionAssessment
 	}
 	// DropAnsweredQuestion is a nested type used by the generated JSON contract.
-	DropAnsweredQuestion = struct {
-	}
+	DropAnsweredQuestion = struct{}
 	// EarlierAnswerReview is a nested type used by the generated JSON contract.
 	EarlierAnswerReview = struct {
 		// The question and the exact earlier answer the person can keep.
@@ -3359,8 +3324,7 @@ type (
 		LateFindings []*SkepticFinding
 	}
 	// EndedManagedWorker is a nested type used by the generated JSON contract.
-	EndedManagedWorker = struct {
-	}
+	EndedManagedWorker = struct{}
 	// ExistingBriefWording is a nested type used by the generated JSON contract.
 	ExistingBriefWording = struct {
 		// The current scope or outcome whose wording covers the correction.
@@ -3406,11 +3370,9 @@ type (
 		Failed int
 	}
 	// InitializeProject is a nested type used by the generated JSON contract.
-	InitializeProject = struct {
-	}
+	InitializeProject = struct{}
 	// KeepProposalArchitecture is a nested type used by the generated JSON contract.
-	KeepProposalArchitecture = struct {
-	}
+	KeepProposalArchitecture = struct{}
 	// LegacyCleanupCandidate is a nested type used by the generated JSON contract.
 	LegacyCleanupCandidate = struct {
 		// Cleanup commit whose results are shown.
@@ -3460,8 +3422,7 @@ type (
 		Message string
 	}
 	// LiveTargetNone is a nested type used by the generated JSON contract.
-	LiveTargetNone = struct {
-	}
+	LiveTargetNone = struct{}
 	// LiveTargetNotConfirmedStopped is a nested type used by the generated JSON contract.
 	LiveTargetNotConfirmedStopped = struct {
 		// The commit it was built from.
@@ -3516,8 +3477,7 @@ type (
 		StartingCommit RepositoryCommit
 	}
 	// MigrationAvailable is a nested type used by the generated JSON contract.
-	MigrationAvailable = struct {
-	}
+	MigrationAvailable = struct{}
 	// MissingStoryTest is a nested type used by the generated JSON contract.
 	MissingStoryTest = struct {
 		// Story that contains the finished flow.
@@ -3544,8 +3504,7 @@ type (
 		GatewayAddr string
 	}
 	// ModelNone is a nested type used by the generated JSON contract.
-	ModelNone = struct {
-	}
+	ModelNone = struct{}
 	// ModuleFloorBlock is a nested type used by the generated JSON contract.
 	ModuleFloorBlock = struct {
 		// Dependency path the project uses.
@@ -3556,14 +3515,11 @@ type (
 		Floor string
 	}
 	// NewService is a nested type used by the generated JSON contract.
-	NewService = struct {
-	}
+	NewService = struct{}
 	// NoRepairNeeded is a nested type used by the generated JSON contract.
-	NoRepairNeeded = struct {
-	}
+	NoRepairNeeded = struct{}
 	// NoRepositoryFindingFiles is a nested type used by the generated JSON contract.
-	NoRepositoryFindingFiles = struct {
-	}
+	NoRepositoryFindingFiles = struct{}
 	// NoSavedBrief is a nested type used by the generated JSON contract.
 	NoSavedBrief = struct {
 		// Change Card identifier whose recorded request to read.
@@ -3579,11 +3535,9 @@ type (
 		StartedAt string
 	}
 	// OpenDecision is a nested type used by the generated JSON contract.
-	OpenDecision = struct {
-	}
+	OpenDecision = struct{}
 	// OperatorEvaluatorTests is a nested type used by the generated JSON contract.
-	OperatorEvaluatorTests = struct {
-	}
+	OperatorEvaluatorTests = struct{}
 	// OriginalBrief is a nested type used by the generated JSON contract.
 	OriginalBrief = struct {
 		// Where the original request for this change lives.
@@ -3603,8 +3557,7 @@ type (
 		ExampleDir string
 	}
 	// PausedBuildResume is a nested type used by the generated JSON contract.
-	PausedBuildResume = struct {
-	}
+	PausedBuildResume = struct{}
 	// PendingBriefCorrection is a nested type used by the generated JSON contract.
 	PendingBriefCorrection = struct {
 		// The subject in the current direction, even if another correction moved it.
@@ -3673,8 +3626,7 @@ type (
 		NextActions []BuilderNextAction
 	}
 	// ProjectSubject is a nested type used by the generated JSON contract.
-	ProjectSubject = struct {
-	}
+	ProjectSubject = struct{}
 	// PromotionApproval is a nested type used by the generated JSON contract.
 	PromotionApproval = struct {
 		// User who approved the result.
@@ -3842,11 +3794,9 @@ type (
 	// QuestionSubjectChangeID is a nested type used by the generated JSON contract.
 	QuestionSubjectChangeID = string
 	// ReadingSavedRepositoryCheck is a nested type used by the generated JSON contract.
-	ReadingSavedRepositoryCheck = struct {
-	}
+	ReadingSavedRepositoryCheck = struct{}
 	// ReadyToDraft is a nested type used by the generated JSON contract.
-	ReadyToDraft = struct {
-	}
+	ReadyToDraft = struct{}
 	// RecordedCommitment is a nested type used by the generated JSON contract.
 	RecordedCommitment = struct {
 		// Label of the option the person chose.
@@ -3859,8 +3809,7 @@ type (
 		Summary string
 	}
 	// RecordedDecision is a nested type used by the generated JSON contract.
-	RecordedDecision = struct {
-	}
+	RecordedDecision = struct{}
 	// RecordedExample is a nested type used by the generated JSON contract.
 	RecordedExample = struct {
 		// Stable ID of the agreed example.
@@ -3933,8 +3882,7 @@ type (
 		CoverageStatements []*TestCoverageStatement
 	}
 	// RemovedBriefOutcome is a nested type used by the generated JSON contract.
-	RemovedBriefOutcome = struct {
-	}
+	RemovedBriefOutcome = struct{}
 	// RepairCheck is a nested type used by the generated JSON contract.
 	RepairCheck = struct {
 		// Packages that ran and failed.
@@ -4167,14 +4115,11 @@ type (
 		Commit RepositoryCommit
 	}
 	// RetainExample is a nested type used by the generated JSON contract.
-	RetainExample = struct {
-	}
+	RetainExample = struct{}
 	// RetainPreservedBehavior is a nested type used by the generated JSON contract.
-	RetainPreservedBehavior = struct {
-	}
+	RetainPreservedBehavior = struct{}
 	// RetainQuestionAnswer is a nested type used by the generated JSON contract.
-	RetainQuestionAnswer = struct {
-	}
+	RetainQuestionAnswer = struct{}
 	// ReviewID is a nested type used by the generated JSON contract.
 	ReviewID = string
 	// RevisedBriefWording is a nested type used by the generated JSON contract.
@@ -4183,27 +4128,23 @@ type (
 		Wording string
 	}
 	// RunApprovalAvailable is a nested type used by the generated JSON contract.
-	RunApprovalAvailable = struct {
-	}
+	RunApprovalAvailable = struct{}
 	// RunApprovalBlocked is a nested type used by the generated JSON contract.
 	RunApprovalBlocked = struct {
 		// Owner's safe explanation and enabling step.
 		Reason string
 	}
 	// RunEvaluatorMappingUnknown is a nested type used by the generated JSON contract.
-	RunEvaluatorMappingUnknown = struct {
-	}
+	RunEvaluatorMappingUnknown = struct{}
 	// RunStoryMapping is a nested type used by the generated JSON contract.
 	RunStoryMapping = struct {
 		// One test per finished flow, in declaration order.
 		RequiredTests []*RequiredTest
 	}
 	// RunStoryNotRecorded is a nested type used by the generated JSON contract.
-	RunStoryNotRecorded = struct {
-	}
+	RunStoryNotRecorded = struct{}
 	// RunningChecks is a nested type used by the generated JSON contract.
-	RunningChecks = struct {
-	}
+	RunningChecks = struct{}
 	// RunningLiveTarget is a nested type used by the generated JSON contract.
 	RunningLiveTarget = struct {
 		// The commit it was built from.
@@ -4335,8 +4276,7 @@ type (
 		Proposal *ServiceStartupReview
 	}
 	// ServiceStartupPreparing is a nested type used by the generated JSON contract.
-	ServiceStartupPreparing = struct {
-	}
+	ServiceStartupPreparing = struct{}
 	// ServiceStartupReview is a nested type used by the generated JSON contract.
 	ServiceStartupReview = struct {
 		// Version to supply with approval.
@@ -4439,8 +4379,7 @@ type (
 	// SkepticNextAction is a nested type used by the generated JSON contract.
 	SkepticNextAction = string
 	// SkepticNoWork is a nested type used by the generated JSON contract.
-	SkepticNoWork = struct {
-	}
+	SkepticNoWork = struct{}
 	// SkepticRecheck is a nested type used by the generated JSON contract.
 	SkepticRecheck = struct {
 		// Proposal revision inspected by the Skeptic.
@@ -4496,8 +4435,7 @@ type (
 		OriginalBrief *OriginalBrief
 	}
 	// StartRequest is a nested type used by the generated JSON contract.
-	StartRequest = struct {
-	}
+	StartRequest = struct{}
 	// StartedBuild is a nested type used by the generated JSON contract.
 	StartedBuild = struct {
 		// Accepted target membership, saved setup state, and whether its build work is
@@ -4591,8 +4529,7 @@ type (
 		Format StartupAddressFormat
 	}
 	// StartupTCPReadiness is a nested type used by the generated JSON contract.
-	StartupTCPReadiness = struct {
-	}
+	StartupTCPReadiness = struct{}
 	// StartupValue is a nested type used by the generated JSON contract.
 	StartupValue = []*StartupValuePart
 	// StartupValuePart is a nested type used by the generated JSON contract.
@@ -4722,8 +4659,7 @@ type (
 		SentAtMs int64
 	}
 	// TestCoverageNotRecorded is a nested type used by the generated JSON contract.
-	TestCoverageNotRecorded = struct {
-	}
+	TestCoverageNotRecorded = struct{}
 	// TestCoverageReference is a nested type used by the generated JSON contract.
 	TestCoverageReference = string
 	// TestCoverageStatement is a nested type used by the generated JSON contract.
@@ -4950,8 +4886,7 @@ type (
 		NotJudged string
 	}
 	// TestsAssigned is a nested type used by the generated JSON contract.
-	TestsAssigned = struct {
-	}
+	TestsAssigned = struct{}
 	// TestsCouldNotRun is a nested type used by the generated JSON contract.
 	TestsCouldNotRun = struct {
 		// Why Highbay could not prepare or check the tests.
@@ -4982,14 +4917,11 @@ type (
 		CheckedAt string
 	}
 	// TestsNotUsed is a nested type used by the generated JSON contract.
-	TestsNotUsed = struct {
-	}
+	TestsNotUsed = struct{}
 	// TestsNotYetAccepted is a nested type used by the generated JSON contract.
-	TestsNotYetAccepted = struct {
-	}
+	TestsNotYetAccepted = struct{}
 	// TestsReported is a nested type used by the generated JSON contract.
-	TestsReported = struct {
-	}
+	TestsReported = struct{}
 	// TraceSpan is a nested type used by the generated JSON contract.
 	TraceSpan = struct {
 		// OpenTelemetry trace identifier.
@@ -5019,8 +4951,7 @@ type (
 		Shortened bool
 	}
 	// UnavailableBuildWorker is a nested type used by the generated JSON contract.
-	UnavailableBuildWorker = struct {
-	}
+	UnavailableBuildWorker = struct{}
 	// UnconfirmedCheck is a nested type used by the generated JSON contract.
 	UnconfirmedCheck = struct {
 		// Server-issued operation ID of the check. Pass it to confirm_check_stopped.
@@ -5042,8 +4973,7 @@ type (
 		AcceptsRequests bool
 	}
 	// UnobservedRepositoryCheck is a nested type used by the generated JSON contract.
-	UnobservedRepositoryCheck = struct {
-	}
+	UnobservedRepositoryCheck = struct{}
 	// UnreadableWorkspaceChange is a nested type used by the generated JSON contract.
 	UnreadableWorkspaceChange = struct {
 		// Identifier of the owner's matching brief, when it can be established.

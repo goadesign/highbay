@@ -222,8 +222,7 @@ type ManagedAgentLaunch struct {
 
 // The person kept permission prompts on: Highbay starts this role's agents
 // with the client's own permission settings, whatever executable the role uses.
-type PermissionPrompts struct {
-}
+type PermissionPrompts struct{}
 
 // One server-owned milestone derived from saved assignment state for the
 // checklist being read. Highbay records the transition itself; report_progress
@@ -255,8 +254,7 @@ type ProgressStep struct {
 // The person has not set this role's permission. Highbay starts its agents
 // unattended when the executable supports it, except after a session of this
 // role that kept permission prompts or that the person attached.
-type ProjectDefaultPermission struct {
-}
+type ProjectDefaultPermission struct{}
 
 // ProjectIdentity is the result type of the project service identity method.
 type ProjectIdentity struct {
@@ -742,8 +740,7 @@ func validatejsonManagedAgentLaunchTransport(value *jsonManagedAgentLaunchTransp
 }
 
 // jsonPermissionPromptsTransport stores JSON fields until they have been validated.
-type jsonPermissionPromptsTransport struct {
-}
+type jsonPermissionPromptsTransport struct{}
 
 // validatejsonPermissionPromptsTransport checks decoded JSON before it becomes a service value.
 func validatejsonPermissionPromptsTransport(value *jsonPermissionPromptsTransport) (err error) {
@@ -861,8 +858,7 @@ func validatejsonProgressStepTransport(value *jsonProgressStepTransport) (err er
 }
 
 // jsonProjectDefaultPermissionTransport stores JSON fields until they have been validated.
-type jsonProjectDefaultPermissionTransport struct {
-}
+type jsonProjectDefaultPermissionTransport struct{}
 
 // validatejsonProjectDefaultPermissionTransport checks decoded JSON before it becomes a service value.
 func validatejsonProjectDefaultPermissionTransport(value *jsonProjectDefaultPermissionTransport) (err error) {
