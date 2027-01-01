@@ -640,7 +640,8 @@ func (record storedChangeCard) earlierProgramGrant(
 
 // programPredecessorStanding reports whether the exact proposal ref still
 // gives a later one its program. It follows a confirmation that kept that
-// proposal's commitments.
+// proposal's commitments. Only the agreement in force counts as set aside: an
+// older one the owner replaced no longer withdraws the request.
 func programPredecessorStanding(
 	builds projectBuilds, ref changeRevision, state genhighbay.EarlierRequestState,
 ) programStanding {
@@ -656,7 +657,7 @@ func programPredecessorStanding(
 			return programMerged
 		}
 	}
-	if slices.Contains(builds.SetAside, buildAgreement(ref)) || slices.Contains(builds.SetAside, agreement) {
+	if slices.Contains(builds.SetAside, agreement) {
 		return programWithdrawn
 	}
 	return programPending

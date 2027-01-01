@@ -4,8 +4,10 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,8 +25,9 @@ import (
 
 // TestStudioThreeServiceJourney has the Guide revise the proposed receipt after
 // a user decision, then verifies one public request through three real service
-// binaries and merges the checked implementation and accepted tests. Coding
-// agent calls, Chorus and the terminal host are scripted.
+// binaries, tries the assembled candidate without a model, and merges the
+// checked implementation and accepted tests. Coding agent calls, Chorus and
+// the terminal host are scripted.
 func TestStudioThreeServiceJourney(t *testing.T) {
 	j := newWholeJourney(t)
 	design := j.studioJourneySeed(t)
@@ -211,7 +214,7 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 	j.reviewStudioJourney(t, revised.RequestRevision)
 	confirmed, err := j.user.ConfirmIntent(stepContext(t, journeyQuickWait), &genhighbay.ConfirmIntentPayload{
 		ChangeID: change, RequestRevision: revised.RequestRevision,
-		ReviewedPredecessors: revised.BasedOn,
+		ReviewedPredecessors: modeled.Agreement.Review.Predecessors,
 		ReviewedChoices:      modeled.Agreement.Review.Choices, ReviewedRemovals: modeled.Agreement.Review.Removals,
 		Answers: map[string]string{}, Examples: []*genhighbay.AcceptanceExample{},
 	})
@@ -423,6 +426,7 @@ func (j *wholeJourney) verifyAndMergeStudioJourney(t *testing.T, testsCommit, sc
 	// The user-facing report omits per-scenario artifacts. The durable run
 	// keeps the binary digests returned by the supervised evaluator.
 	studioJourneyArtifacts(t, filepath.Join(j.state.Dir, "reports"), completed.Report.ReportDigest)
+	j.tryStudioJourneyLive(t, candidate)
 
 	mergeContext := stepContext(t, journeyStepWait)
 	comparison, err := j.user.PrepareMergeReview(mergeContext, &genhighbay.PrepareMergeReviewPayload{RunID: run.RunID})
@@ -441,6 +445,55 @@ func (j *wholeJourney) verifyAndMergeStudioJourney(t *testing.T, testsCommit, sc
 	}
 	assert.Contains(t, readJourneyFile(t, filepath.Join(j.dir, "eval/acceptance/hooks.go")), "routed/queued/recorded")
 	assert.Empty(t, runTestGit(t, j.dir, "status", "--porcelain", "--untracked-files=all"))
+}
+
+// tryStudioJourneyLive starts the accepted suite through the Builder tool,
+// sends a ticket to the running candidate, and stops it through the owner API.
+func (j *wholeJourney) tryStudioJourneyLive(t *testing.T, candidate string) {
+	t.Helper()
+	args, err := genhighbay.EncodeStartLiveTargetPayload(&genhighbay.StartLiveTargetPayload{
+		ChangeID: j.changeID, CandidateCommit: candidate,
+	})
+	require.NoError(t, err)
+	started, err := genhighbay.DecodeLiveTargetRecord(trustedSuiteCall(t,
+		stepContext(t, journeyOwnerWait), j.builder, "start_live_target", args))
+	require.NoError(t, err)
+	assert.Equal(t, candidate, started.CandidateCommit)
+
+	status, err := j.user.GetLiveTarget(stepContext(t, journeyQuickWait))
+	require.NoError(t, err)
+	running, ok := status.LiveTarget.AsRunning()
+	require.True(t, ok)
+	require.NotNil(t, running.ActiveModel)
+	assert.Equal(t, genhighbay.ModelEndpointKindNone, running.ActiveModel.Connection.Kind())
+	assert.Equal(t, candidate, running.CandidateCommit)
+
+	var intakeURL string
+	for _, service := range running.Services {
+		if service.ServiceKey == "intake" {
+			intakeURL = service.URL
+			break
+		}
+	}
+	require.NotEmpty(t, intakeURL)
+	req, err := http.NewRequestWithContext(stepContext(t, journeyQuickWait), http.MethodPost, intakeURL+"/tickets", nil)
+	require.NoError(t, err)
+	res, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	defer func() { assert.NoError(t, res.Body.Close()) }()
+	require.Equal(t, http.StatusOK, res.StatusCode)
+	var receipt string
+	require.NoError(t, json.NewDecoder(res.Body).Decode(&receipt))
+	assert.Equal(t, "routed/queued/recorded", receipt)
+
+	stopped, err := j.user.StopLiveTarget(stepContext(t, journeyOwnerWait), &genhighbay.StopLiveTargetPayload{
+		CandidateCommit: candidate,
+	})
+	require.NoError(t, err)
+	assert.True(t, stopped.Stopped)
+	status, err = j.user.GetLiveTarget(stepContext(t, journeyQuickWait))
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.LiveTargetLifecycleKindNone, status.LiveTarget.Kind())
 }
 
 // studioJourneyArtifacts checks that the saved evaluator output names each

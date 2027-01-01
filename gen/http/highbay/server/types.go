@@ -2609,8 +2609,8 @@ type GetWorkspaceResponseBody struct {
 	PreparingAgreements []*BuildAgreementResponseBody `form:"preparing_agreements" json:"preparing_agreements" xml:"preparing_agreements"`
 	// The exact waiting agreements that affect build order or approval.
 	WaitingAgreementDetails *WaitingAgreementDetailsResponseBody `form:"waiting_agreement_details" json:"waiting_agreement_details" xml:"waiting_agreement_details"`
-	// Agreements set aside by the owner, including the revisions to name to
-	// restore them.
+	// Current agreements set aside by the owner, at most one per request,
+	// including the revisions to name to restore them.
 	SetAsideAgreements []*BuildAgreementResponseBody `form:"set_aside_agreements" json:"set_aside_agreements" xml:"set_aside_agreements"`
 	// Merged targets whose agreements changed no service and whose checks can run
 	// again. Empty while a build is open.

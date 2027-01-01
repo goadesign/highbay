@@ -240,7 +240,7 @@ paths:
             tags:
                 - highbay
             summary: set_aside_change highbay
-            description: Keep the agreement and take it out of build work. Highbay checks that it still waits or belongs to the target the person saw. Dependent designs return to the Architect for reconciliation. Setting aside the last agreement ends the build and keeps its working copies and commits.
+            description: Take the agreement out of build work. Highbay keeps a request's current agreement set aside so it can be restored. An older agreement only leaves the build, and the newer one stays where the person left it. Highbay checks that it still waits or belongs to the target the person saw. Dependent designs return to the Architect for reconciliation. Setting aside the last agreement ends the build and keeps its working copies and commits.
             operationId: highbay#set_aside_change
             parameters:
                 - name: set_aside_change_request_body
@@ -350,7 +350,7 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: 'conflict: The named agreement is no longer set aside.'
+                    description: 'conflict: The named agreement is no longer set aside, or a newer agreement replaced it.'
                     schema:
                         $ref: '#/definitions/HighbayRestoreSetAsideChangeConflictResponseBody'
                     examples:
@@ -5929,7 +5929,7 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: 'conflict: The selected revision, a choice the Agreement would save or end, or an earlier request changed after review, or a waiting proposal prevents refinement of the confirmed revision. Reopen the proposal to review its current earlier requests. Adopt or decline a waiting proposal before refining its confirmed revision.'
+                    description: 'conflict: The selected revision, a choice the Agreement would save or end, or an earlier request changed after review, or a waiting proposal prevents refinement of the confirmed revision. Review the latest proposal before agreeing. Adopt or decline a waiting proposal before refining its confirmed revision.'
                     schema:
                         $ref: '#/definitions/HighbayConfirmIntentConflictResponseBody'
                     examples:
@@ -6613,7 +6613,7 @@ paths:
             tags:
                 - highbay
             summary: start_live_target highbay
-            description: 'Build the candidate commit for the owner''s confirmed change and bind draft_override to this server''s one live target. Stored verification settings use the operator''s evaluator and need no build. Otherwise the change''s current revision must have a build with accepted tests: the candidate programs come from candidate_commit and the test program from the accepted tests commit. Written tests require a chosen model; with a direct provider the executor serves an executor-owned loopback model gateway and passes no provider setting to the program. That gateway has no authentication: any local process, including another user''s, can use it while the target runs without receiving the provider key. Card, tests, model and plan refusals preserve the running target. After those checks a replacement stops the old target and discards its drafts, even if the new startup fails. A target that ends unexpectedly is reported as ended after confirmed cleanup; a server restart leaves none.'
+            description: Build the candidate commit for the owner's confirmed change and bind draft_override to this server's one live target. Stored verification settings use the operator's evaluator and need no build. Otherwise the change's current revision must have a build with accepted tests. The candidate programs come from candidate_commit and the test program from the accepted tests commit. When the generated test program declares no model gateway, the target starts without a model connection. Other written test programs require a chosen model. With a direct provider the executor serves the model through a loopback gateway and passes no provider settings to the program. Any local process can use that gateway while the target runs without receiving the provider key. Card, tests, model and plan refusals preserve the running target. After those checks a replacement stops the old target and discards its drafts, even if the new startup fails. An unexpected exit is reported after confirmed cleanup. A server restart leaves no live target.
             operationId: highbay#start_live_target
             parameters:
                 - name: start_live_target_request_body
@@ -6689,7 +6689,7 @@ paths:
                             temporary: false
                             timeout: false
                 "501":
-                    description: 'live_target_unavailable: This server has no verification configuration, so it cannot build or run a live target.'
+                    description: 'live_target_unavailable: The server cannot build or start the target. The message identifies unavailable verification, a missing model, or a test program whose declared requirements could not be verified.'
                     schema:
                         $ref: '#/definitions/HighbayStartLiveTargetLiveTargetUnavailableResponseBody'
                     examples:
@@ -96273,7 +96273,7 @@ definitions:
                 type: array
                 items:
                     $ref: '#/definitions/BuildAgreement'
-                description: Agreements set aside by the owner, including the revisions to name to restore them.
+                description: Current agreements set aside by the owner, at most one per request, including the revisions to name to restore them.
                 example:
                     - change_id: "0"
                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba

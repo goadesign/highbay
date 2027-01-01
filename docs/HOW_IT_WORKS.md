@@ -1008,7 +1008,8 @@ running. The panel shows its services, environment, prompts, and the model
 chosen when it started. If a different candidate is running, ask a Builder to
 start or try the one you selected. Choose a service to send the request to its
 Builder. Everyone in Project channel can read the request. Changes to the
-app's model settings apply on its next start.
+app's model settings apply on its next start. A generated test program that
+starts without a model gateway runs locally without choosing a model.
 
 The Builder can try a prompt draft in the running candidate. Commit the prompt
 change and check again to include it in the verified result.
@@ -1081,6 +1082,10 @@ updated build again. To consider approving the verified build without the
 fix, choose **Set aside** beside the fix.
 Any other required fixes still need a decision. To bring a request back,
 choose **Resume** under **Set aside** in **Work**.
+
+If you agreed to an update for after the build, setting aside the version in
+the build leaves the update under **Waiting requests**. Setting aside both
+leaves one entry under **Set aside**, for the update.
 
 When the merge finishes, Highbay returns to **Work** on the project page with a
 merge confirmation banner naming the branch, summary, and short commit, and

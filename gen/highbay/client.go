@@ -431,7 +431,7 @@ func (c *Client) ReviseChange(ctx context.Context, p *ReviseChangePayload) (res 
 // ConfirmIntent calls the "confirm_intent" endpoint of the "highbay" service.
 // ConfirmIntent may return the following errors:
 //   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id.
-//   - "conflict" (type *goa.ServiceError): The selected revision, a choice the Agreement would save or end, or an earlier request changed after review, or a waiting proposal prevents refinement of the confirmed revision. Reopen the proposal to review its current earlier requests. Adopt or decline a waiting proposal before refining its confirmed revision.
+//   - "conflict" (type *goa.ServiceError): The selected revision, a choice the Agreement would save or end, or an earlier request changed after review, or a waiting proposal prevents refinement of the confirmed revision. Review the latest proposal before agreeing. Adopt or decline a waiting proposal before refining its confirmed revision.
 //   - "unprocessable" (type *goa.ServiceError): The submitted answers, examples, or System Studio Agreement gate checks did not pass (such as an unresolved Decision on a finished Flow, an unaddressed non-stale Skeptic needs_decision finding, a system design diagnostic or missing service specification, missing Flow or Example coverage, or an unwaived pending/running Skeptic review); the message states which check failed.
 //   - "unavailable" (type *goa.ServiceError): Highbay temporarily could not read the saved dependency comparison. No agreement was saved. The current proposal shows how to retry the comparison.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
@@ -519,7 +519,7 @@ func (c *Client) DraftOverride(ctx context.Context, p *DraftOverridePayload) (re
 //   - "no_build" (type *goa.ServiceError): The current change revision has no usable build.
 //   - "tests_not_accepted" (type *goa.ServiceError): The current build has no accepted tests; the message names who acts next.
 //   - "no_test_layout" (type *goa.ServiceError): The candidate or accepted tests lacks the required test layout.
-//   - "live_target_unavailable" (type *goa.ServiceError): This server has no verification configuration, so it cannot build or run a live target.
+//   - "live_target_unavailable" (type *goa.ServiceError): The server cannot build or start the target. The message identifies unavailable verification, a missing model, or a test program whose declared requirements could not be verified.
 //   - "live_target_failed" (type *goa.ServiceError): The live target could not be built or started; the message says which step failed.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
@@ -2478,7 +2478,7 @@ func (c *Client) SetAsideChange(ctx context.Context, p *SetAsideChangePayload) (
 // "highbay" service.
 // RestoreSetAsideChange may return the following errors:
 //   - "not_found" (type *goa.ServiceError): The agreement could not be found.
-//   - "conflict" (type *goa.ServiceError): The named agreement is no longer set aside.
+//   - "conflict" (type *goa.ServiceError): The named agreement is no longer set aside, or a newer agreement replaced it.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) RestoreSetAsideChange(ctx context.Context, p *BuildAgreement) (err error) {

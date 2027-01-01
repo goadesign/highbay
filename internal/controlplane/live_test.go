@@ -837,8 +837,10 @@ func TestToolsListWarnsThatStartingDiscardsTheRunningTargetsDrafts(t *testing.T)
 			descriptions[tool.Name] = *tool.Description
 		}
 	}
-	assert.Contains(t, descriptions["start_live_target"], "Refused preflight preserves a running target; an accepted replacement discards its drafts even if startup then fails")
-	assert.Contains(t, descriptions["start_live_target"], "Commit prompt text to preserve it")
+	start := descriptions["start_live_target"]
+	assert.Contains(t, start, "A refusal preserves a running target")
+	assert.Contains(t, start, "An accepted replacement discards its prompt drafts even if the new start fails")
+	assert.Contains(t, start, "Commit prompt text to preserve it")
 	assert.Contains(t, descriptions["stop_live_target"], "discards every prompt draft applied to it")
 }
 

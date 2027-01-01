@@ -228,7 +228,7 @@ const (
 	// runs: Highbay changes prompts only in a live target it started, so the
 	// enabling step is start_live_target.
 	msgNoLiveTarget = "No live target is running, so nothing changed. Call start_live_target with the confirmed change ID and candidate commit. Then draft_override can send prompt text to that target."
-	// msgLiveModelRequired names the user's step before written tests can run.
+	// msgLiveModelRequired names the user's step before starting a target that needs a model.
 	msgLiveModelRequired = "No model is set for the live target. Ask the user to run Highbay from a shell with their model provider's API key, or set a running model gateway with POST /cp1/model (configure_model). Then call start_live_target again."
 	// msgLiveEnded records only confirmed facts; process output cannot establish a cause.
 	msgLiveEnded = "The live connection ended unexpectedly; the exact cause is unavailable. The builder can check the program's startup and start a live target again from a corrected commit."
@@ -255,7 +255,11 @@ func (c *ControlPlane) StartLiveTarget(ctx context.Context, p *genhighbay.StartL
 		return nil, err
 	}
 
-	if verCfg.Plan.Tests == verify.TestsWritten && !c.hasLiveModel() {
+	modelUse, err := liveModelUseForPlan(ctx, verCfg.Plan)
+	if err != nil {
+		return nil, err
+	}
+	if modelUse == liveModelRequired && !c.hasLiveModel() {
 		return nil, genhighbay.MakeLiveTargetUnavailable(errors.New(msgLiveModelRequired))
 	}
 
@@ -284,7 +288,11 @@ func (c *ControlPlane) StartLiveTarget(ctx context.Context, p *genhighbay.StartL
 	if err != nil {
 		return nil, err
 	}
-	env, settings, model, err := c.liveLaunch(verCfg.Plan.Tests == verify.TestsWritten)
+	modelUse, err = liveModelUseForPlan(ctx, verCfg.Plan)
+	if err != nil {
+		return nil, err
+	}
+	env, settings, model, err := c.liveLaunch(modelUse)
 	if err != nil {
 		return nil, err
 	}

@@ -5459,10 +5459,12 @@ from a commit, so the Builder can try prompt wording with
 
 Checks the owner's confirmed change and builds the candidate as verification
 does. Without stored verification settings, the current revision must have a
-build whose tests Highbay accepted and a model from
+build whose tests Highbay accepted. The candidate's programs come from
+`candidate_commit`. The test program comes from the accepted tests commit
+and starts them with `--live`. When that generated command declares it needs
+no model gateway, Highbay starts the services without a model connection.
+Other written test programs require a model from
 [`configure_model`](#configure_model) or the Architect's provider settings.
-The candidate's programs come from `candidate_commit`; the generated test
-program comes from the accepted tests commit and starts them with `--live`.
 Builder edits to its own test module never become that live test program.
 With stored verification settings, the named evaluator starts the target and
 needs no build or accepted tests; the change must still be owned and confirmed.
@@ -5499,7 +5501,7 @@ building continues if the caller disconnects.
 | `no_build` (`409`), `tests_not_accepted` (`409`) | Without stored settings, the current revision has no build or its tests are not accepted. The message names who acts. For `tests_not_accepted`, the Builder continues its assigned work or waits for Highbay; `start_live_target` requires accepted tests, and Highbay starts verification automatically when the build is ready. |
 | `no_test_layout` (`409`) | The required Highbay test module is missing. Follow the same layout step as verification. |
 | `live_target_failed` (`422`) | Building or starting failed. For written tests, fix the candidate's startup or tell the user so the Tester can correct and report its acceptance package. If the earlier target's processes could not be confirmed stopped, stop and start Highbay before another start. |
-| `live_target_unavailable` (`501`) | The server is stopping, or a written-tests project has no model set. Start Highbay again if it is stopping. For a missing model, run `highbay` from a shell with the provider's API key or set a running gateway with [`configure_model`](#configure_model), then retry. |
+| `live_target_unavailable` (`501`) | Verification is unavailable, the server is stopping, the command's declared requirements cannot be verified, or the accepted tests need a model that has not been configured. Follow the action in the error before retrying. For a missing model, run `highbay` from a shell with the provider's API key or set a running gateway with [`configure_model`](#configure_model). |
 
 #### `stop_live_target`
 
@@ -6681,8 +6683,8 @@ compares it with the latest accepted target, including one still in setup.
 | `resume_build` | `POST /build/target/{target_id}/resume` | Resumed progress. If the project moved, Highbay checks the agreed design and any conflicting project dependency edits before accepting a successor. A dependency conflict returns `conflict` (409) with the file and commit and leaves the build paused. |
 | `finish_build_setup` | `POST /build/target/{target_id}/finish-setup` | Progress on the same target after retrying its saved preparation. |
 | `start_build_workers` | `POST /build/target/{target_id}/start-workers` | Target progress after starting missing workers for the ready build. |
-| `set_aside_change` | `POST /build/set-aside` with the exact agreement and its observed placement. | What this request did to the open build, decided when Highbay saved it: `ended` (no earlier agreement stayed, so the build ended and kept its working copies and commits), `stays_open` (the build keeps its earlier agreements; this does not say whether its agents are working), or `unchanged` (the agreement was waiting or already set aside). A refusal means nothing was saved. The page reads the workspace again for the requests and builds shown now. |
-| `restore_set_aside_change` | `POST /build/set-aside/restore` with the exact agreement. | `204 No Content` confirms the agreement was restored. Read `/workspace/overview` to see its current placement. |
+| `set_aside_change` | `POST /build/set-aside` with the exact agreement and its observed placement. | What this request did to the open build, decided when Highbay saved it: `ended` (no earlier agreement stayed, so the build ended and kept its working copies and commits), `stays_open` (the build keeps its earlier agreements; this does not say whether its agents are working), or `unchanged` (the agreement was waiting or already set aside). Setting aside an older agreement only takes it out of the build. The newer agreement stays where it is, waiting or set aside. A refusal means nothing was saved. The page reads the workspace again for the requests and builds shown now. |
+| `restore_set_aside_change` | `POST /build/set-aside/restore` with the exact agreement. | `204 No Content` confirms the agreement was restored. `409` means it is no longer set aside or a newer agreement replaced it, and nothing changed. Read `/workspace/overview` to see its current placement. |
 | `run_checks_again` | `POST /build/target/{target_id}/check-again` with an ID from `checkable_merges`. | A new checks-only build at the current project commit. The earlier merge stays visible. |
 | `prepare_tests_again` | `POST /build/target/{target_id}/tests/prepare-again` with the `attempt` from `tests.preparation.next`. | `204 No Content`: the Tester's assignment is unread again, and the Tester's next read prepares the tests. `409`, and nothing changed, when that failure is no longer the build's current one, for example after another page prepared the tests again, or when it cannot be prepared again now, such as while the build is paused; the message then gives the build's current step. |
 

@@ -369,7 +369,7 @@ var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Attribute("waiting_agreements", ArrayOf(BuildAgreement), "Saved agreements outside the current build that are waiting to enter a build.")
 	Attribute("preparing_agreements", ArrayOf(BuildAgreement), "Saved waiting agreements the Architect is checking against the project after a merge.")
 	Attribute("waiting_agreement_details", WaitingAgreementDetails, "The exact waiting agreements that affect build order or approval.")
-	Attribute("set_aside_agreements", ArrayOf(BuildAgreement), "Agreements set aside by the owner, including the revisions to name to restore them.")
+	Attribute("set_aside_agreements", ArrayOf(BuildAgreement), "Current agreements set aside by the owner, at most one per request, including the revisions to name to restore them.")
 	Attribute("checkable_merges", ArrayOf(BuildTarget), "Merged targets whose agreements changed no service and whose checks can run again. Empty while a build is open.")
 	Attribute("agreement_summaries", ArrayOf(AgreedChangeSummary), "Saved titles for the exact agreements shown by this read.")
 	Attribute("merged", ArrayOf(MergedChange), "Agreed changes whose passing result is present in the project branch, newest landing first, with ties by change ID.")

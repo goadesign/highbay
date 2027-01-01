@@ -153,17 +153,18 @@ type Service interface {
 	// Build the candidate commit for the owner's confirmed change and bind
 	// draft_override to this server's one live target. Stored verification
 	// settings use the operator's evaluator and need no build. Otherwise the
-	// change's current revision must have a build with accepted tests: the
+	// change's current revision must have a build with accepted tests. The
 	// candidate programs come from candidate_commit and the test program from the
-	// accepted tests commit. Written tests require a chosen model; with a direct
-	// provider the executor serves an executor-owned loopback model gateway and
-	// passes no provider setting to the program. That gateway has no
-	// authentication: any local process, including another user's, can use it
-	// while the target runs without receiving the provider key. Card, tests, model
-	// and plan refusals preserve the running target. After those checks a
-	// replacement stops the old target and discards its drafts, even if the new
-	// startup fails. A target that ends unexpectedly is reported as ended after
-	// confirmed cleanup; a server restart leaves none.
+	// accepted tests commit. When the generated test program declares no model
+	// gateway, the target starts without a model connection. Other written test
+	// programs require a chosen model. With a direct provider the executor serves
+	// the model through a loopback gateway and passes no provider settings to the
+	// program. Any local process can use that gateway while the target runs
+	// without receiving the provider key. Card, tests, model and plan refusals
+	// preserve the running target. After those checks a replacement stops the old
+	// target and discards its drafts, even if the new startup fails. An unexpected
+	// exit is reported after confirmed cleanup. A server restart leaves no live
+	// target.
 	StartLiveTarget(context.Context, *StartLiveTargetPayload) (res *LiveTargetRecord, err error)
 	// Stop the running candidate named in the request and unbind its prompt
 	// drafts. Refuse if the running candidate has changed. If none runs, report
@@ -953,10 +954,12 @@ type Service interface {
 	// text at the commit the service started from and at its checked commit, with
 	// the comparison between them. Only the project owner can read it.
 	GetServiceCommitFile(context.Context, *GetServiceCommitFilePayload) (res *FileChangeDetail, err error)
-	// Keep the agreement and take it out of build work. Highbay checks that it
-	// still waits or belongs to the target the person saw. Dependent designs
-	// return to the Architect for reconciliation. Setting aside the last agreement
-	// ends the build and keeps its working copies and commits.
+	// Take the agreement out of build work. Highbay keeps a request's current
+	// agreement set aside so it can be restored. An older agreement only leaves
+	// the build, and the newer one stays where the person left it. Highbay checks
+	// that it still waits or belongs to the target the person saw. Dependent
+	// designs return to the Architect for reconciliation. Setting aside the last
+	// agreement ends the build and keeps its working copies and commits.
 	SetAsideChange(context.Context, *SetAsideChangePayload) (res *SetAsideChangeResult, err error)
 	// Return an agreement that was set aside to the waiting designs. Success
 	// confirms that the exact agreement was restored. The Architect checks it with
@@ -11593,8 +11596,8 @@ type WorkspaceOverview struct {
 	PreparingAgreements []*BuildAgreement
 	// The exact waiting agreements that affect build order or approval.
 	WaitingAgreementDetails *WaitingAgreementDetails
-	// Agreements set aside by the owner, including the revisions to name to
-	// restore them.
+	// Current agreements set aside by the owner, at most one per request,
+	// including the revisions to name to restore them.
 	SetAsideAgreements []*BuildAgreement
 	// Merged targets whose agreements changed no service and whose checks can run
 	// again. Empty while a build is open.
@@ -41380,8 +41383,8 @@ type jsonWorkspaceOverviewTransport struct {
 	PreparingAgreements []*jsonBuildAgreementTransport `json:"preparing_agreements"`
 	// The exact waiting agreements that affect build order or approval.
 	WaitingAgreementDetails *jsonWaitingAgreementDetailsTransport `json:"waiting_agreement_details"`
-	// Agreements set aside by the owner, including the revisions to name to
-	// restore them.
+	// Current agreements set aside by the owner, at most one per request,
+	// including the revisions to name to restore them.
 	SetAsideAgreements []*jsonBuildAgreementTransport `json:"set_aside_agreements"`
 	// Merged targets whose agreements changed no service and whose checks can run
 	// again. Empty while a build is open.
@@ -219320,7 +219323,7 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 		case "set_aside_agreements":
 			if err := validateWorkspaceOverviewJSONValue14(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Agreements set aside by the owner, including the revisions to name to restore them.",
+				typed[key], "Current agreements set aside by the owner, at most one per request, including the revisions to name to restore them.",
 			); err != nil {
 				return err
 			}
