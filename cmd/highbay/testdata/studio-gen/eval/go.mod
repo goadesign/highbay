@@ -10,7 +10,7 @@ require (
 	github.com/go-jose/go-jose/v4 v4.1.7 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
-	github.com/goadesign/highbay/story v0.0.0-20270101173349-fbc8c51a5e1f // indirect
+	github.com/goadesign/highbay/story v0.0.0-20270101175728-39c2827c8a22 // indirect
 	github.com/gohugoio/hashstructure v1.1.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674 // indirect

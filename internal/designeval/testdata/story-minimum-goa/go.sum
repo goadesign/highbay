@@ -2,8 +2,8 @@ github.com/dimfeld/httppath v0.0.0-20170720192232-ee938bf73598 h1:MGKhKyiYrvMDZs
 github.com/dimfeld/httppath v0.0.0-20170720192232-ee938bf73598/go.mod h1:0FpDmbrt36utu8jEmeU05dPC9AB5tsLYVVi+ZHfyuwI=
 github.com/goadesign/highbay/story v0.0.0-20261215084349-5da7ea3d2d23 h1:J8mH9ahDiwFMkt0FV8SehJZeSk8n+xV35D2BneD6g0w=
 github.com/goadesign/highbay/story v0.0.0-20261215084349-5da7ea3d2d23/go.mod h1:Ijn8jDMbkUcZ9c6laGxwA1lWJvR/L0TZZHTtqO7t2qs=
-github.com/goadesign/highbay/story v0.0.0-20270101173349-fbc8c51a5e1f h1:VJL/twU4M750LfvMvBP+AMDpF5nEBcQh3iAbX2P4rxQ=
-github.com/goadesign/highbay/story v0.0.0-20270101173349-fbc8c51a5e1f/go.mod h1:Ijn8jDMbkUcZ9c6laGxwA1lWJvR/L0TZZHTtqO7t2qs=
+github.com/goadesign/highbay/story v0.0.0-20270101175728-39c2827c8a22 h1:UlZCaVS5KpyOmTWK0At+gwdaoxUq2YAgidFvA5dRGAQ=
+github.com/goadesign/highbay/story v0.0.0-20270101175728-39c2827c8a22/go.mod h1:Ijn8jDMbkUcZ9c6laGxwA1lWJvR/L0TZZHTtqO7t2qs=
 github.com/gohugoio/hashstructure v1.1.0 h1:38yUfZBca6qXSbUpteLhjDGLNskclHaguFBYpjaRjf4=
 github.com/gohugoio/hashstructure v1.1.0/go.mod h1:Pz8dcwjZs6FBKWu9x/ZIChrTHIM175zfUJK0KLvC1z8=
 github.com/google/uuid v1.6.0 h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=
