@@ -385,8 +385,8 @@ func verificationStartInputError(span trace.Span, changeID string, err error) er
 }
 
 // confirmedCard checks ownership and confirmation under the caller's c.mu.
-// Both verification and live starts use this boundary; live starts derive the
-// revision from this same read rather than guessing a caller-supplied revision.
+// Both verification and live starts use this boundary. A live start without an
+// open build runs the agreed revision from this same read.
 func (c *ControlPlane) confirmedCard(principal Principal, changeID string) (storedChangeCard, error) {
 	record, err := c.ownedCard(principal, changeID)
 	if err != nil {
