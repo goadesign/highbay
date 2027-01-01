@@ -97978,7 +97978,7 @@ submit_brief_correction: { method: "POST", success: 202, encode: encodeSubmitBri
 withdraw_brief_correction: { method: "DELETE", success: 200, encode: encodeWithdrawBriefCorrection, decode: isBriefCorrection, decodeFailure: decodeWithdrawBriefCorrectionFailure },
 send_brief_to_architect: { method: "POST", success: 204, encode: encodeSendBriefToArchitect, decode: isNoContent, decodeFailure: decodeSendBriefToArchitectFailure },
 confirm_intent: { method: "POST", success: 200, encode: encodeConfirmIntent, decode: isChangeCard, decodeFailure: decodeConfirmIntentFailure },
-get_change: { method: "GET", success: 200, encode: encodeGetChange, decode: isChangeCard, decodeFailure: decodeGetChangeFailure },
+get_change: { method: "GET", success: 200, encode: encodeGetChange, decode: isChangeDetail, decodeFailure: decodeGetChangeFailure },
 get_build: { method: "GET", success: 200, encode: encodeGetBuild, decode: isChangeBuild, decodeFailure: decodeGetBuildFailure },
 get_test_findings: { method: "GET", success: 200, encode: encodeGetTestFindings, decode: isTestFindings, decodeFailure: decodeGetTestFindingsFailure },
 add_to_build: { method: "POST", success: 200, encode: encodeAddToBuild, decode: isBuildTargetProgress, decodeFailure: decodeAddToBuildFailure },
@@ -100706,6 +100706,21 @@ type: "string"
 },
 additionalProperties: !1
 },
+ChangeDetail: {
+type: "object",
+required: [
+"card"
+],
+properties: {
+card: {
+$ref: "#/$defs/ChangeCard"
+},
+verification: {
+$ref: "#/$defs/ChangeVerification"
+}
+},
+additionalProperties: !1
+},
 ChangeListVersion: {
 type: "object",
 required: [
@@ -100758,6 +100773,21 @@ type: "string"
 },
 request_revision: {
 type: "string"
+}
+},
+additionalProperties: !1
+},
+ChangeVerification: {
+type: "object",
+required: [
+"verification_unreadable"
+],
+properties: {
+latest_verification: {
+$ref: "#/$defs/VerificationRunSummary"
+},
+verification_unreadable: {
+type: "boolean"
 }
 },
 additionalProperties: !1
@@ -103424,6 +103454,18 @@ required: [
 ],
 properties: {
 markdown: {
+type: "string"
+}
+},
+additionalProperties: !1
+},
+GetVerificationPayload: {
+type: "object",
+required: [
+"run_id"
+],
+properties: {
+run_id: {
 type: "string"
 }
 },
@@ -113434,6 +113476,9 @@ items: {
 $ref: "#/$defs/VerificationFailure"
 }
 },
+get_verification: {
+$ref: "#/$defs/GetVerificationPayload"
+},
 inputs_current: {
 type: "boolean"
 },
@@ -114400,6 +114445,83 @@ enum: [
 },
 additionalProperties: !1
 }
+]
+}
+},
+additionalProperties: !1
+},
+VerificationRunSummary: {
+type: "object",
+required: [
+"run_id",
+"state",
+"inputs_current",
+"accepted_at"
+],
+properties: {
+accepted_at: {
+type: "string",
+format: "date-time"
+},
+get_verification: {
+$ref: "#/$defs/GetVerificationPayload"
+},
+inputs_current: {
+type: "boolean"
+},
+progress: {
+type: "object",
+anyOf: [
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"preparing"
+]
+},
+value: {
+$ref: "#/$defs/VerificationPreparation"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"running_scenarios"
+]
+},
+value: {
+$ref: "#/$defs/VerificationScenarios"
+}
+},
+additionalProperties: !1
+}
+]
+},
+run_id: {
+type: "string"
+},
+state: {
+type: "string",
+enum: [
+"running",
+"passed",
+"failed",
+"not_completed"
 ]
 }
 },
@@ -116431,6 +116553,9 @@ return matchesSchema(value, { $ref: "#/$defs/ChangeBuild" });
 }
 function isChangeCard(value) {
 return matchesSchema(value, { $ref: "#/$defs/ChangeCard" });
+}
+function isChangeDetail(value) {
+return matchesSchema(value, { $ref: "#/$defs/ChangeDetail" });
 }
 function isChangeListVersion(value) {
 return matchesSchema(value, { $ref: "#/$defs/ChangeListVersion" });
@@ -134303,7 +134428,7 @@ let missingDesign = "Highbay could not find a saved design for this request.";
 if (proposal !== null && !proposal.ok)
 return { kind: "ok", subjectError: { message: proposal.body?.name === "not_found" ? missingDesign : proposal.message } };
 if (proposal === null) return { kind: "ok", selected: { brief: briefRead.result }, subjectError: null };
-let card = proposal.result, workspaceProposal = latest.designing.find((item) => item.state === "proposal" && item.change_id === current.id), savedProposal = card.proposed_revision ?? (card.status === "needs_confirmation" ? card : void 0);
+let card = proposal.result.card, workspaceProposal = latest.designing.find((item) => item.state === "proposal" && item.change_id === current.id), savedProposal = card.proposed_revision ?? (card.status === "needs_confirmation" ? card : void 0);
 if (opened?.saved !== !0 && workspaceProposal?.request_revision !== savedProposal?.request_revision)
 return opened === void 0 && existing?.brief.change_id === current.id && existing.card === void 0 ? { kind: "outdated", selected: { brief: briefRead.result } } : { kind: "outdated" };
 if (options.observeUpdates(card.change_id, card.design_updates?.items ?? []), current.discover === !0)

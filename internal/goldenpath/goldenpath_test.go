@@ -30,7 +30,7 @@ func TestPlaybookLeavesConfirmationToTheUser(t *testing.T) {
 	md := ResourceMarkdown()
 	assert.Contains(t, md, "The person chooses or types each answer on the views page.")
 	assert.Contains(t, md, "Only the person confirms the card on that page (`confirm_intent`), including when there are no questions.")
-	assert.Contains(t, md, "If the draft does not implement a Change Card answer, `get_change` lists it in `pending_answers`.")
+	assert.Contains(t, md, "If the draft does not implement a Change Card answer, `get_change` lists it in `pending_answers` on `card.proposed_revision`")
 	assert.Contains(t, md, "The guide uses `question_edits` in `revise_change` to edit the saved question by ID")
 	assert.Contains(t, md, "include the exact answer in `options`, and set `draft_option` to that answer")
 	assert.Contains(t, md, "Use only capabilities the person or existing contracts establish.")

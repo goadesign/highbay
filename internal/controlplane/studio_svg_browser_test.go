@@ -16,6 +16,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/testbrowser"
+	"github.com/goadesign/highbay/internal/testchange"
 )
 
 // TestExportAgreedDesignViewUsesSavedDesignInARealBrowser opens an archived agreement after
@@ -98,10 +99,10 @@ func TestExportAgreedDesignViewUsesSavedDesignInARealBrowser(t *testing.T) {
 	require.NoError(t, os.WriteFile(layoutPath, []byte(newLayout), 0o600))
 	namedModel := strings.Replace(model, `"model":{`, `"model":{"enterprise":{"name":"`+enterprise+`"},`, 1)
 	nextOp := seed(namedModel, laterFlow, strings.Repeat("b", 32))
-	next, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	next, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
 		RevisionNote: laterFlow, StoryRefreshOpID: &nextOp, Analysis: studioCP1RevisionAnalysis(card.Examples),
-	})
+	}))
 	require.NoError(t, err)
 	require.NotNil(t, next.ProposedRevision)
 	nextReview := fixtureReviewID(t, cp, card.ChangeID, next.ProposedRevision.RequestRevision)

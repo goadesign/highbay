@@ -18,6 +18,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/repoclass"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -254,7 +255,7 @@ func TestPublishedStaticImportScanNotifiesSavedRequest(t *testing.T) {
 	adoptionTestGit(t, pass.repo, "switch", "main")
 
 	guide := WithPrincipal(t.Context(), Principal{ID: pass.opts.Team.Owner, CallerID: "guide", Kind: CallerGuide})
-	request, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Add an order lookup."})
+	request, err := testchange.OpenedRequest(cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Add an order lookup."}))
 	require.NoError(t, err)
 	cp.mu.Lock()
 	brief, found, err := cp.cards.loadBrief(request.ChangeID)

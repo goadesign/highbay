@@ -858,8 +858,7 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	_, err = cp.ApproveMerge(user, reviewApprovalPayload(f))
 	require.Error(t, err, "ApproveMerge must refuse the earlier base generation")
 	assert.Equal(t, "conflict", goaErrorName(err))
-	cardAfterStale, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: f.card.ChangeID})
-	require.NoError(t, err)
+	cardAfterStale := mustGetChange(t, cp, user, f.card.ChangeID)
 	assert.Nil(t, cardAfterStale.Approval, "refused ApproveMerge must persist no approval")
 
 	// 2. Stale runs with wrong attempt_id, wrong base_generation, wrong build_number,
@@ -980,8 +979,7 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	require.NoError(t, cp.cards.saveOpenBuild(build))
 	cp.mu.Unlock()
 
-	cardAfterBump, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: f.card.ChangeID})
-	require.NoError(t, err)
+	cardAfterBump := mustGetChange(t, cp, user, f.card.ChangeID)
 	assert.Nil(t, cardAfterBump.Approval, "advancing BaseGeneration must hide the superseded g1 approval")
 
 	reviewAfterBump, err := cp.ReviewVerification(user, &genhighbay.ReviewVerificationPayload{RunID: currentReq.RunID})
@@ -1056,8 +1054,7 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	assert.Equal(t, "conflict", goaErrorName(raceErr))
 
 	f.target.artifactsReading, f.target.artifactsRelease = nil, nil
-	cardAfterRace, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: f.card.ChangeID})
-	require.NoError(t, err)
+	cardAfterRace := mustGetChange(t, cp, user, f.card.ChangeID)
 	assert.Nil(t, cardAfterRace.Approval, "concurrently superseded ApproveMerge must persist no approval")
 
 	// Also verify ReviewVerification catches concurrent BaseGeneration advance at acceptance.
@@ -1145,8 +1142,7 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	require.NoError(t, cp.cards.saveMadeFrom(prov))
 	cp.mu.Unlock()
 
-	cardAfterDrop, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: f.card.ChangeID})
-	require.NoError(t, err)
+	cardAfterDrop := mustGetChange(t, cp, user, f.card.ChangeID)
 	assert.Nil(t, cardAfterDrop.Approval, "dropping a Studio build must hide its saved approval on GetChange")
 
 	reviewDroppedG4, err := cp.ReviewVerification(user, &genhighbay.ReviewVerificationPayload{RunID: g4Req.RunID})

@@ -21,6 +21,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/testbrowser"
+	"github.com/goadesign/highbay/internal/testchange"
 )
 
 // checkAgreedObligationsInBrowser seeds two agreed changes whose revisions
@@ -96,8 +97,9 @@ func checkAgreedObligationsInBrowser(t *testing.T) {
 			}
 		})
 
-	five, err := cp.GetChange(guide, &genhighbay.GetChangePayload{ChangeID: fiveID})
+	fiveDetail, err := cp.GetChange(guide, &genhighbay.GetChangePayload{ChangeID: fiveID})
 	require.NoError(t, err)
+	five := fiveDetail.Card
 	require.NotNil(t, five.ProposedRevision)
 	installAgreementReplacement(t, vp, cp, guide, fiveID, five.ProposedRevision)
 
@@ -146,7 +148,7 @@ func installAgreementReplacement(
 			upstream.ServeHTTP(w, r)
 			return
 		}
-		revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		revised, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 			ChangeID: changeID, RequestRevision: proposal.RequestRevision,
 			Prompt:       "Refunds over $50 need supervisor approval.",
 			RevisionNote: "Clarify who approves refunds over $50.",
@@ -156,7 +158,7 @@ func installAgreementReplacement(
 				RemovedExampleIds:  []string{},
 				PreservedBehaviors: proposal.PreservedBehaviors,
 			},
-		})
+		}))
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
@@ -177,26 +179,26 @@ func seedObligationsChange(
 	build func(agreed *genhighbay.ChangeCard) *genhighbay.CP1RevisionAnalysis,
 ) (string, string, string) {
 	t.Helper()
-	begun, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: brief})
+	begun, err := testchange.OpenedRequest(cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: brief}))
 	require.NoError(t, err)
-	proposed, err := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
+	proposed, err := testchange.OpenedDesignCard(cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
 		ChangeID: begun.ChangeID,
 		Analysis: &genhighbay.CP1Analysis{
 			Summary: brief, Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
 			Examples: examples, PreservedBehaviors: preserved,
 		},
-	})
+	}))
 	require.NoError(t, err)
 	agreed, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: begun.ChangeID, RequestRevision: proposed.RequestRevision,
 		Answers: map[string]string{}, Examples: proposed.Examples,
 	})
 	require.NoError(t, err)
-	revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	revised, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: begun.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: brief,
 		RevisionNote: "Drop behavior the agreed revision carries.",
 		Analysis:     build(agreed),
-	})
+	}))
 	require.NoError(t, err)
 	require.NotNil(t, revised.ProposedRevision)
 	return begun.ChangeID, revised.ProposedRevision.RequestRevision, agreed.RequestRevision

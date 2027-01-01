@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 )
 
 // TestAgreementKeepsItsReviewedPredecessor reads one exact Agreement from Studio
@@ -46,11 +47,11 @@ func TestAgreementKeepsItsReviewedPredecessor(t *testing.T) {
 	}
 	revise := func(tag string) {
 		t.Helper()
-		card, err := f.cp.ReviseChange(f.guide, &genhighbay.ReviseChangePayload{
+		card, err := testchange.OpenedDesignCard(f.cp.ReviseChange(f.guide, &genhighbay.ReviseChangePayload{
 			ChangeID: f.card.ChangeID, RequestRevision: f.latest(), Prompt: f.card.Prompt,
 			RevisionNote: "Update the summary.", StoryRefreshOpID: evaluate(tag),
 			Analysis: studioCP1RevisionAnalysis(f.card.Examples),
-		})
+		}))
 		require.NoError(t, err)
 		f.card = card
 	}
@@ -147,8 +148,7 @@ func TestAgreementKeepsItsReviewedPredecessor(t *testing.T) {
 
 	f.card = followOn
 	assertServiceError(t, confirmReviewedDependency(f, first, saved), "conflict")
-	stillWaiting, err := f.cp.GetChange(f.user, &genhighbay.GetChangePayload{ChangeID: followOn.ChangeID})
-	require.NoError(t, err)
+	stillWaiting := mustGetChange(t, f.cp, f.user, followOn.ChangeID)
 	assert.Equal(t, followOn.RequestRevision, stillWaiting.RequestRevision)
 	assert.Equal(t, StatusNeedsConfirmation, stillWaiting.Status)
 

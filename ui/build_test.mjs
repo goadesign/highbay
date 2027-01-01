@@ -1922,7 +1922,7 @@ test("workspace reads explain known recovery failures and preserve other errors"
   const diagnostics = "Server diagnostic.";
   const result = {
     read_submitted_brief: {},
-    get_change: { change_id: change.id, request_revision: change.proposal.revision },
+    get_change: { card: { change_id: change.id, request_revision: change.proposal.revision } },
     get_build: {
       build: {
         state: "started", target_progress: build.target_progress,
@@ -1978,12 +1978,12 @@ test("workspace reads explain known recovery failures and preserve other errors"
   });
   await t.test("design read failure keeps what the requested revision builds on", async () => {
     const basedOn = [{ change_id: "earlier", request_revision: "earlier-1" }];
-    const card = { ...result.get_change, based_on: basedOn };
+    const card = { ...result.get_change.card, based_on: basedOn };
     // Goa encodes an error the service did not name as a fault (500).
     let body = { name: "fault", id: "a1", message: diagnostics, fault: true, temporary: false, timeout: false };
     const failing = async (op) => op === "get_studio_snapshot"
       ? { ok: false, kind: "server", status: body.fault ? 500 : 400, message: diagnostics, body }
-      : { ok: true, result: op === "get_change" ? card : result[op] };
+      : { ok: true, result: op === "get_change" ? { card } : result[op] };
     const designRead = (address, latest) => readSelectedChange(address, latest, null, signal, failing,
       { editingProposal: () => false, observeUpdates: () => {} });
     const current = await designRead(change, { unreadable: [], designing: [] });
@@ -2037,7 +2037,7 @@ test("workspace reads explain known recovery failures and preserve other errors"
       assert.equal(title, "Email a pickup code", name);
       const requested = [];
       const reading = async (op, payload) => {
-        if (op === "get_change") return { ok: true, result: card };
+        if (op === "get_change") return { ok: true, result: { card } };
         if (op !== "get_studio_snapshot") return { ok: true, result: {} };
         requested.push(payload.request_revision);
         return { ok: true, result: { request_revision: payload.request_revision, based_on: [], agreed_predecessors: [] } };
@@ -2087,7 +2087,7 @@ test("workspace reads explain known recovery failures and preserve other errors"
     const newer = { change_id: "refunds", brief: "Cap refunds", actions: { start: false, plan: false, notice: "none" } };
     const older = { change_id: "refunds", brief: "Cap refunds", actions: { start: false, plan: false, notice: "continue" } };
     const card = { change_id: "refunds", request_revision: "refunds@2", status: "needs_confirmation", based_on: [] };
-    const reading = async (op) => ({ ok: true, result: op === "read_submitted_brief" ? newer : card });
+    const reading = async (op) => ({ ok: true, result: op === "read_submitted_brief" ? newer : { card } });
     const page = { kind: "change", id: "refunds" };
     for (const [name, at, existing, shown] of [
       ["the request page shows the request its reply changed", page, { brief: older }, true],
@@ -2111,7 +2111,7 @@ test("workspace reads explain known recovery failures and preserve other errors"
     const calls = [];
     const reading = async (op, payload) => {
       calls.push([op, payload]);
-      if (op === "get_change") return { ok: true, result: card };
+      if (op === "get_change") return { ok: true, result: { card } };
       if (op === "read_submitted_brief") return { ok: true, result: { change_id: "refunds" } };
       return { ok: true, result: { request_revision: payload.request_revision } };
     };

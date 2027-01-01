@@ -86,8 +86,7 @@ func TestStudioSnapshotAndStubRefusals(t *testing.T) {
 	})
 	require.ErrorAs(t, err, &svcErr)
 	assert.Equal(t, "conflict", svcErr.GoaErrorName())
-	savedCard, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
-	require.NoError(t, err)
+	savedCard := mustGetChange(t, cp, user, card.ChangeID)
 	assert.Equal(t, card.RequestRevision, savedCard.RequestRevision)
 	assert.Equal(t, card.SkepticStatus, savedCard.SkepticStatus)
 	assert.Empty(t, savedCard.SkepticFindings)
@@ -143,7 +142,6 @@ func TestStudioSnapshotAndStubRefusals(t *testing.T) {
 	})
 	require.ErrorAs(t, err, &svcErr)
 	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
-	unchanged, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
-	require.NoError(t, err)
+	unchanged := mustGetChange(t, cp, user, card.ChangeID)
 	assert.Equal(t, StatusNeedsConfirmation, unchanged.Status)
 }

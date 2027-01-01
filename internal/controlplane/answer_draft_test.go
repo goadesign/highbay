@@ -10,6 +10,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -620,7 +621,7 @@ view.close();
 	payload := answerRevision(work.RequestRevision)
 	payload.RevisionNote = "Apply the user's approval to remove the notification question."
 	payload.DesignUpdateID = &work.UpdateID
-	applied, err := cp.ReviseChange(agreedGuide, payload)
+	applied, err := testchange.OpenedDesignCard(cp.ReviseChange(agreedGuide, payload))
 	require.NoError(t, err)
 	require.NotNil(t, applied.ProposedRevision)
 	assert.Empty(t, applied.ProposedRevision.EarlierAnswerReviews)
@@ -732,8 +733,7 @@ func sendAnswers(cp *ControlPlane, revision string, answers map[string]string) e
 // readChange reads "chg" as its owner.
 func readChange(t *testing.T, cp *ControlPlane) *genhighbay.ChangeCard {
 	t.Helper()
-	card, err := cp.GetChange(agreedUser, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
+	card := mustGetChange(t, cp, agreedUser, "chg")
 	return card
 }
 
@@ -742,7 +742,7 @@ func readChange(t *testing.T, cp *ControlPlane) *genhighbay.ChangeCard {
 func reviseAnswered(
 	cp *ControlPlane, revision string, edits ...*genhighbay.AmbiguityEdit,
 ) (*genhighbay.ChangeCard, error) {
-	return cp.ReviseChange(agreedGuide, answerRevision(revision, edits...))
+	return testchange.OpenedDesignCard(cp.ReviseChange(agreedGuide, answerRevision(revision, edits...)))
 }
 
 // answerRevision prepares a revision of "chg" using its existing example.

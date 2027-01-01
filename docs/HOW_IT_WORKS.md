@@ -376,7 +376,7 @@ observed repository class, module path, commit, and any readiness findings:
   migration's branch to continue.
 
 In an attached coding session using `/highbay` or `$highbay`, `begin_change`
-saves your request and returns the current setup state. Finish any baseline
+saves your request and opens it for the Architect. Finish any baseline
 check, boundary review, or service selection in Discover before the Architect
 saves its first proposal. Until the project's first change merges, the
 Architect can plan each request from the committed files but runs no design

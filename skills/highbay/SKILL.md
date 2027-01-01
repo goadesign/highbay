@@ -47,11 +47,13 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
      like to change?"` in an existing project)—and wait. Do not ask for a Go
      module path, folder name or requirements checklist.
 3. Open the saved brief before drafting. For a new request the user gives you
-   in this coding session, pass their exact words to `begin_change`, then use
-   its `change_id` with `get_brief`. A notice from the project channel already
-   names a saved change. Call `get_brief` with that ID and read any relevant
-   submitted files. Use this same `change_id` for `propose_change`.
-   Pass `revision` from `get_brief` as `outcomes_revision`, or `revision`
+   in this coding session, pass their exact words to `begin_change`. Both
+   `begin_change` and `begin_migration_change` open the saved request in
+   `request.value`. If `request.type` is `saved_only`, call `get_brief` with
+   `request.value.get_brief`. A project channel notice already names a saved
+   request. Call `get_brief` with that ID. Read the relevant files and follow
+   `next_action` when present. Use the opened request's `change_id` for
+   `propose_change`. Pass its `revision` as `outcomes_revision`, or `revision`
    from your last direction write if you made one after that read.
    If the folder holds no project yet, call `init_project` with no arguments
    to initialize the project in place with a module path derived from the
@@ -66,7 +68,10 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
    create the project. Before initializing, tell the user that creating the
    project downloads Go modules and can take a few minutes the first time.
 4. Read the `highbay://golden-path` resource, plus `get_change` for any existing
-   Change Card, to see where the project stands.
+   Change Card. Read `card` for the design and `verification.latest_verification`
+   for the latest test run. If the run includes `get_verification`, call that
+   tool with the supplied arguments. A failure with `inputs_current: false`
+   concerns a different revision or test selection.
    Read `highbay://model-diagram-writing` before authoring a C4 design.
 
 ## Work on a change with the user
@@ -98,7 +103,8 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
   implements whenever another option would change the design, Story, examples
   or preserved behaviors. Never write that inside an option's text. The page
   lets the user confirm only that option.
-- `pending_answers` in `get_change` lists Change Card answers the draft still
+- In `get_change`, read `pending_answers` on `card.proposed_revision` when
+  present, otherwise on `card`. It lists Change Card answers the draft still
   needs to implement. Revise the draft to implement each answer. In
   `question_edits`, name its saved question by ID and include the exact answer
   in `options` and as `draft_option`. Leave questions that need no changes
@@ -134,12 +140,13 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
   `GOWORK=off go mod tidy` in the draft.
 - To see how Highbay reads your unsaved draft, call `refresh_story` and read
   the result with `get_story_refresh`. After `propose_change` or `revise_change`
-  saves a revision, open its evaluated design index with
-  `get_studio_snapshot`, passing `change_id` and
-  `proposed_revision.request_revision` when present (on a waiting revision of
-  an agreed card), otherwise `request_revision` (calling `get_studio_snapshot`
-  without `change_id` reads committed repository `HEAD`, never
-  `.highbay-draft`). Open the relevant Flows, operations and design files with
+  saves a revision, read `design.value.card` and `design.value.overview`.
+  If `design.type` is `card_only`, call `get_studio_snapshot` with
+  `design.value.get_studio_snapshot`. For `saved_only`, call `get_change` with
+  `design.value.get_change`. Both mean the save succeeded. To reopen a
+  proposal later, pass its `change_id` and `request_revision` to
+  `get_studio_snapshot`. Omitting `change_id` reads committed repository
+  `HEAD`. Open the relevant Flows, operations and design files with
   `read_design_detail` using the exact revision or commit from the index. To
   discard unsaved edits, delete the draft and refresh.
 - In a project with a system design, author its four connected parts

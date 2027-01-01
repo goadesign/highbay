@@ -51,8 +51,7 @@ func TestConfirmIntentKeepsCallerExampleIDs(t *testing.T) {
 	assert.Equal(t, []string{assignedID, "refund-at-limit"}, ids)
 	assert.Equal(t, "Instant store credit", confirmed.Examples[0].ExpectedOutcome)
 
-	saved, err := cp.GetChange(ctx, &genhighbay.GetChangePayload{ChangeID: "refunds"})
-	require.NoError(t, err)
+	saved := mustGetChange(t, cp, ctx, "refunds")
 	require.Len(t, saved.Examples, 2)
 	assert.Equal(t, "refund-at-limit", saved.Examples[1].ID, "the caller's id is saved as sent")
 }

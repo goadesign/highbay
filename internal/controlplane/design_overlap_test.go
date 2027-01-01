@@ -9,6 +9,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designversion"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -159,8 +160,7 @@ func TestUnreadableOverlapCanStopAfterRestart(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, reopened.Close()) })
 	read := &genhighbay.GetChangePayload{ChangeID: card.ChangeID}
-	saved, err := reopened.GetChange(owner, read)
-	require.NoError(t, err)
+	saved := mustGetChange(t, reopened, owner, read.ChangeID)
 	require.Len(t, saved.DesignUpdates.Items, 2)
 	attention, ok := saved.DesignUpdates.Items[1].Status.AsNeedsAttention()
 	require.True(t, ok)
@@ -181,8 +181,7 @@ func TestUnreadableOverlapCanStopAfterRestart(t *testing.T) {
 	assertRefused(t, err, "conflict")
 	_, err = reopened.ResolveDesignUpdate(owner, choice)
 	require.NoError(t, err)
-	saved, err = reopened.GetChange(owner, read)
-	require.NoError(t, err)
+	saved = mustGetChange(t, reopened, owner, read.ChangeID)
 	require.Len(t, saved.DesignUpdates.Items, 2)
 	stopped := saved.DesignUpdates.Items[1]
 	assert.Equal(t, update.UpdateID, stopped.UpdateID)
@@ -214,11 +213,11 @@ func TestDesignUpdateDropsSupersededOverlapFromAssignment(t *testing.T) {
 		t.Helper()
 		writeWorkspaceFiles(t, draft, map[string]string{path: text})
 		checked := mustRefreshStory(t, cp, guide)
-		result, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		result, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 			ChangeID: agreed.ChangeID, RequestRevision: previous, Prompt: agreed.Prompt,
 			RevisionNote: "Update the retry rule.", StoryRefreshOpID: checked.OpID,
 			Analysis: studioCP1RevisionAnalysis(agreed.Examples),
-		})
+		}))
 		require.NoError(t, err)
 		require.NotNil(t, result.ProposedRevision)
 		return result.ProposedRevision.RequestRevision
@@ -304,7 +303,7 @@ func TestDesignUpdateRejectsEvaluationFromDeclinedProposal(t *testing.T) {
 		RevisionNote: "Update the retry rule.", StoryRefreshOpID: &previousOp,
 		Analysis: studioCP1RevisionAnalysis(agreed.Examples),
 	}
-	proposed, err := cp.ReviseChange(guide, revision)
+	proposed, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, revision))
 	require.NoError(t, err)
 	require.NotNil(t, proposed.ProposedRevision)
 	proposalRevision := proposed.ProposedRevision.RequestRevision
@@ -336,8 +335,7 @@ func TestDesignUpdateRejectsEvaluationFromDeclinedProposal(t *testing.T) {
 	_, err = cp.ReviseChange(guide, revision)
 	require.Error(t, err, "the declined proposal's evaluation cannot publish this edit")
 	assertRefused(t, err, "unprocessable")
-	card, err := cp.GetChange(owner, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
-	require.NoError(t, err)
+	card := mustGetChange(t, cp, owner, agreed.ChangeID)
 	assert.Equal(t, agreed.RequestRevision, card.RequestRevision)
 	assert.Nil(t, card.ProposedRevision)
 	require.Len(t, card.DesignUpdates.Items, 1)
@@ -359,13 +357,12 @@ func TestDesignUpdateRejectsEvaluationFromDeclinedProposal(t *testing.T) {
 		"22222222222222222222222222222222", "log-final-outcome", evaluation, assignedFiles)
 	bindSeededRefreshToAssignment(t, cp, guide, agreed.ChangeID, assignment.UpdateID, assignment.RequestRevision, assignedOp)
 	revision.StoryRefreshOpID = &assignedOp
-	published, err := cp.ReviseChange(guide, revision)
+	published, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, revision))
 	require.NoError(t, err)
 	require.NotNil(t, published.ProposedRevision)
 	newRevision := published.ProposedRevision.RequestRevision
 	assert.Equal(t, reworded, readDesignUpdateDocument(t, cp, agreed.ChangeID, newRevision, document))
-	saved, err := cp.GetChange(owner, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
-	require.NoError(t, err)
+	saved := mustGetChange(t, cp, owner, agreed.ChangeID)
 	require.Len(t, saved.DesignUpdates.Items, 1)
 	applied, ok := saved.DesignUpdates.Items[0].Status.AsApplied()
 	require.True(t, ok)
@@ -534,8 +531,7 @@ func TestProposalRefreshReviewsEveryOverlap(t *testing.T) {
 	work, err := cp.TakeDesignUpdate(guide, take)
 	require.NoError(t, err)
 	require.Equal(t, genhighbay.DesignUpdateWorkKindWaiting, work.Work.Kind())
-	waiting, err := cp.GetChange(owner, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
-	require.NoError(t, err)
+	waiting := mustGetChange(t, cp, owner, card.ChangeID)
 	require.Len(t, waiting.DesignUpdates.Items, 1)
 	attention, ok := waiting.DesignUpdates.Items[0].Status.AsNeedsAttention()
 	require.True(t, ok)

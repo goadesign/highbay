@@ -26,6 +26,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
 
@@ -148,10 +149,10 @@ func TestAddingAnAgreedRevisionReassignsTheOpenBuild(t *testing.T) {
 		Scenario: "A second ping succeeds", InputSummary: "hello again",
 		ExpectedOutcome: "Alpha recorded the second item", VerificationKind: "deterministic",
 	})
-	revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	revised, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: "chg", RequestRevision: first.RequestRevision, Prompt: first.Prompt,
 		RevisionNote: analysis.Summary, StoryRefreshOpID: refresh.OpID, Analysis: analysis,
-	})
+	}))
 	require.NoError(t, err)
 	proposal := revised.ProposedRevision
 	require.NotNil(t, proposal)

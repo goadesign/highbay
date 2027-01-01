@@ -740,7 +740,7 @@ func TestSuperviseNotifiesArchitectOfSkepticNotes(t *testing.T) {
 		assert.Contains(t, posts[0].Text, "get_change with change_id \"alerts-\\u0040team\"")
 		assert.NotContains(t, posts[0].Text, "@team")
 		assert.Contains(t, posts[0].Text, "get_studio_snapshot")
-		assert.Contains(t, posts[0].Text, "proposed_revision.request_revision when present, otherwise request_revision")
+		assert.Contains(t, posts[0].Text, "the waiting proposal, or for the current revision if no proposal is waiting")
 		assert.Contains(t, posts[0].Text, "Repair open defects, then save a revised proposal for the Skeptic to recheck.")
 		assert.Contains(t, posts[0].Text, "For a needs_decision finding whose stale_target is false and that has no addressed_by_decision_key, link a Decision and ask the person to answer it.")
 	})

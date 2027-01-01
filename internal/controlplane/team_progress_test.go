@@ -11,6 +11,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhighbayhttp "github.com/goadesign/highbay/gen/http/highbay/server"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/codes"
@@ -287,9 +288,11 @@ func TestRetireSettledDesignWorkThroughWorkspaceAndTeam(t *testing.T) {
 
 	// Record a design operation activity (propose_change -> "Preparing the proposal")
 	// and completed pre-agreement reviewing checklists from Architect and Skeptic on chg-main.
-	finishPropose := cp.beginOperationActivity(t.Context(), guidePrincipal, "propose_change", &genhighbay.ProposeChangePayload{})
+	finishPropose := cp.beginOperationActivity(t.Context(), guidePrincipal, "propose_change", &genhighbay.ProposeChangePayload{
+		ChangeID: pendingCard.ChangeID,
+	})
 	require.NotNil(t, finishPropose)
-	finishPropose(pendingCard, true)
+	finishPropose(nil, true)
 	finishReview := cp.beginOperationActivity(t.Context(), skepticPrincipal, "submit_design_review", &genhighbay.SubmitDesignReviewPayload{
 		ChangeID: pendingCard.ChangeID,
 	})
@@ -555,7 +558,7 @@ func TestRetireSettledDesignWorkThroughWorkspaceAndTeam(t *testing.T) {
 			ExpectedOutcome: ex.ExpectedOutcome, VerificationKind: ex.VerificationKind,
 		})
 	}
-	revised, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+	revised, err := testchange.OpenedDesignCard(cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:        agreedCard.ChangeID,
 		RequestRevision: agreedCard.RequestRevision,
 		Prompt:          agreedCard.Prompt,
@@ -567,7 +570,7 @@ func TestRetireSettledDesignWorkThroughWorkspaceAndTeam(t *testing.T) {
 			RemovedExampleIds:  []string{},
 			PreservedBehaviors: agreedCard.PreservedBehaviors,
 		},
-	})
+	}))
 	require.NoError(t, err)
 	require.NotNil(t, revised.ProposedRevision)
 	_, err = cp.ReportProgress(guideCtx, &genhighbay.ReportProgressPayload{

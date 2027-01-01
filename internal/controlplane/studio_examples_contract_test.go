@@ -20,6 +20,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
@@ -76,13 +77,12 @@ func TestStudioCardAllowsEmptyExamplesAndScopesFlowCoverage(t *testing.T) {
 	status, rawResp := httpCall(t, srv.URL, "alice-guide", http.MethodPost, "/changes/propose", string(proposeRaw))
 	require.Equal(t, http.StatusOK, status, rawResp)
 	assert.Contains(t, rawResp, `"examples":[]`)
-	proposed, err := cp.GetChange(userCtx, &genhighbay.GetChangePayload{ChangeID: "studio-empty-examples"})
-	require.NoError(t, err)
+	proposed := mustGetChange(t, cp, userCtx, "studio-empty-examples")
 	assert.NotNil(t, proposed.Examples)
 	assert.Empty(t, proposed.Examples)
 
 	// 2. Studio revise_change accepts empty examples: [] without needing a card example.
-	revised, err := cp.ReviseChange(userCtx, &genhighbay.ReviseChangePayload{
+	revised, err := testchange.OpenedDesignCard(cp.ReviseChange(userCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:        proposed.ChangeID,
 		RequestRevision: proposed.RequestRevision,
 		Prompt:          proposed.Prompt,
@@ -94,7 +94,7 @@ func TestStudioCardAllowsEmptyExamplesAndScopesFlowCoverage(t *testing.T) {
 			RemovedExampleIds:  []string{},
 			PreservedBehaviors: []string{},
 		},
-	})
+	}))
 	require.NoError(t, err)
 	assert.NotNil(t, revised.Examples)
 	assert.Empty(t, revised.Examples)
@@ -329,7 +329,7 @@ func TestStudioRevisionRetiresPriorCardExamples(t *testing.T) {
 	require.ErrorContains(t, err, `prior example ID "check_01" is omitted`)
 
 	// Explicitly listing check_01 in removed_example_ids succeeds with examples: [].
-	revised, err := cp.ReviseChange(userCtx, &genhighbay.ReviseChangePayload{
+	revised, err := testchange.OpenedDesignCard(cp.ReviseChange(userCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:        proposed.ChangeID,
 		RequestRevision: proposed.RequestRevision,
 		Prompt:          proposed.Prompt,
@@ -341,7 +341,7 @@ func TestStudioRevisionRetiresPriorCardExamples(t *testing.T) {
 			RemovedExampleIds:  []string{"check_01"},
 			PreservedBehaviors: []string{},
 		},
-	})
+	}))
 	require.NoError(t, err)
 	assert.Empty(t, revised.Examples)
 }
@@ -505,7 +505,7 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 		}},
 	}}
 	studioOp := seedStudioRefreshOp(t, cp, "alice@example.com", "op-trans-studio", "trans-studio", sysEval)
-	toStudio, err := cp.ReviseChange(userCtx, &genhighbay.ReviseChangePayload{
+	toStudio, err := testchange.OpenedDesignCard(cp.ReviseChange(userCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:         legacy.ChangeID,
 		RequestRevision:  legacy.RequestRevision,
 		Prompt:           legacy.Prompt,
@@ -518,7 +518,7 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 			RemovedExampleIds:  []string{"check_01"},
 			PreservedBehaviors: []string{},
 		},
-	})
+	}))
 	require.NoError(t, err)
 	assert.Empty(t, toStudio.Examples)
 
@@ -559,7 +559,7 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 		}},
 	}}
 	studioOp2 := seedStudioRefreshOp(t, cp, "alice@example.com", "op-trans-studio-2", "trans-studio-2", sysEval2)
-	proposedBeside, err := cp.ReviseChange(userCtx, &genhighbay.ReviseChangePayload{
+	proposedBeside, err := testchange.OpenedDesignCard(cp.ReviseChange(userCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:         confirmed.ChangeID,
 		RequestRevision:  confirmed.RequestRevision,
 		Prompt:           confirmed.Prompt,
@@ -572,7 +572,7 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 			RemovedExampleIds:  []string{},
 			PreservedBehaviors: []string{},
 		},
-	})
+	}))
 	require.NoError(t, err)
 	require.NotNil(t, proposedBeside.ProposedRevision)
 	adopted := agreeReviewed(confirmed.ChangeID, proposedBeside.ProposedRevision.RequestRevision, proposedBeside.ProposedRevision.Examples)
@@ -604,8 +604,7 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 		}},
 	})
 	require.ErrorContains(t, err, "the submitted examples differ from the saved Studio design")
-	unchanged, err := cp.GetChange(userCtx, &genhighbay.GetChangePayload{ChangeID: adopted.ChangeID})
-	require.NoError(t, err)
+	unchanged := mustGetChange(t, cp, userCtx, adopted.ChangeID)
 	assert.Equal(t, adopted.RequestRevision, unchanged.RequestRevision)
 	assert.Equal(t, adopted.Status, unchanged.Status)
 	assert.Empty(t, unchanged.Examples)
@@ -624,10 +623,10 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 		})
 		evaluation.Stories = sysEval2.Stories
 		op := seedStudioRefreshOp(t, cp, "alice@example.com", "op-trans-"+tag, tag, evaluation)
-		revised, err := cp.ReviseChange(userCtx, &genhighbay.ReviseChangePayload{
+		revised, err := testchange.OpenedDesignCard(cp.ReviseChange(userCtx, &genhighbay.ReviseChangePayload{
 			ChangeID: previous.ChangeID, RequestRevision: previous.RequestRevision, Prompt: previous.Prompt,
 			RevisionNote: analysis.Summary, StoryRefreshOpID: &op, Analysis: analysis,
-		})
+		}))
 		require.NoError(t, err)
 		require.NotNil(t, revised.ProposedRevision)
 		revised = acceptAllObligations(t, cp, userCtx, previous.ChangeID)
