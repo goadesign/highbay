@@ -57,22 +57,6 @@ const migrationImportReviewRequired = "review_service_imports"
 // original branch or reviewed commit.
 var errMigrationCheckoutMoved = errors.New("check out the migration's original branch and its reviewed commit in the selected Go module")
 
-// BeginMigrationChange opens the separate migration card selected by the owner.
-// A deterministic identity makes replay independent of the Architect's session.
-func (c *ControlPlane) BeginMigrationChange(
-	ctx context.Context, p *genhighbay.BeginMigrationChangePayload,
-) (*genhighbay.BegunChange, error) {
-	principal, ok := PrincipalFromContext(ctx)
-	if !ok || principal.Kind != CallerGuide || principal.ID != c.team.Owner || principal.CallerID == "" {
-		return nil, genhighbay.MakeForbidden(errors.New("an authenticated Architect session is required"))
-	}
-	brief, err := c.saveMigrationBrief(ctx, principal, p)
-	if err != nil {
-		return nil, err
-	}
-	return c.openSavedBrief(ctx, brief), nil
-}
-
 // saveMigrationBrief checks the owner's authorization on every call. It holds
 // the checkout and card stable through the save, never through the following read.
 func (c *ControlPlane) saveMigrationBrief(

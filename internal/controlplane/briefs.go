@@ -153,6 +153,22 @@ func (c *ControlPlane) BeginChange(ctx context.Context, p *genhighbay.BeginChang
 	return c.openSavedBrief(ctx, brief), nil
 }
 
+// BeginMigrationChange opens the migration the owner chose. Its change ID
+// lets another Architect session reopen the same request.
+func (c *ControlPlane) BeginMigrationChange(
+	ctx context.Context, p *genhighbay.BeginMigrationChangePayload,
+) (*genhighbay.BegunChange, error) {
+	principal, ok := PrincipalFromContext(ctx)
+	if !ok || principal.Kind != CallerGuide || principal.ID != c.team.Owner || principal.CallerID == "" {
+		return nil, genhighbay.MakeForbidden(errors.New("an authenticated Architect session is required"))
+	}
+	brief, err := c.saveMigrationBrief(ctx, principal, p)
+	if err != nil {
+		return nil, err
+	}
+	return c.openSavedBrief(ctx, brief), nil
+}
+
 // saveSessionBrief reuses the original words until the Architect proposes a change.
 func (c *ControlPlane) saveSessionBrief(
 	ctx context.Context, principal Principal, words string,
