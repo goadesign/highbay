@@ -195,7 +195,7 @@ export function createModelActions(state: ModelActionState, host: ModelActionHos
       state.restartFailure = {
         handle: role.handle, role: role.role, serviceKey: role.service_key,
         source: state.modelsOpen ? "models" : "workspace",
-        message: "that role runs in a session Highbay did not start; restart it there",
+        message: "This agent runs in a session Highbay didn’t start. Restart it there.",
       };
       host.render();
       return;

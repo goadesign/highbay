@@ -11327,6 +11327,7 @@ test("a verdict's merge decisions, Check again and Set aside keep focus through 
     let listingTotal = 2;
     let listingFails = false;
     let heldListing;
+    let reviewSuffix = "";
     const render = (availability, decisions, shownRun = run) => React.act(async () => root.render(React.createElement(VerdictView, {
       address: { kind: "verdict", id: "chg-1", runID: shownRun.run_id }, result: shownRun,
       request: async (operation, payload) => {
@@ -11338,7 +11339,7 @@ test("a verdict's merge decisions, Check again and Set aside keep focus through 
         if (operation !== "prepare_merge_review") throw new Error(`unexpected request ${operation}`);
         await held;
         if (refusal !== undefined) return { ok: false, message: refusal.message, body: refusal };
-        return { ok: true, result: { id: `review-${payload?.run_id ?? "run-2"}`, destination: { branch: "main", head_commit: "1".repeat(40) } } };
+        return { ok: true, result: { id: `review-${payload?.run_id ?? "run-2"}${reviewSuffix}`, destination: { branch: "main", head_commit: "1".repeat(40) } } };
       },
       history: { unreadable_runs: [], unreadable_holds_approval: true, current_target_id: "tgt-1", runs: [shownRun] },
       deferredProposals: new Set(), branch: "main", branchCommit: "1".repeat(40), onNavigate: (address) => { opened = address; },
@@ -11393,6 +11394,44 @@ test("a verdict's merge decisions, Check again and Set aside keep focus through 
     assert.equal(window.document.querySelector(".verdict-merge-destination")?.textContent.trim(), "into main · 5 changed files",
       "the count changes together with the review");
     listingTotal = 2;
+
+    // A retry can prepare a different review for the same run and offer:
+    // the replacement never shows its predecessor's count while its own
+    // count read is pending or fails, and the offer itself is unchanged.
+    reviewSuffix = "-a";
+    listingTotal = 7;
+    await render("available", current);
+    await React.act(async () => {});
+    assert.equal(window.document.querySelector(".verdict-merge-destination")?.textContent.trim(), "into main · 7 changed files");
+    reviewSuffix = "-b";
+    listingTotal = 9;
+    let releaseBListing;
+    heldListing = new Promise((resolve) => { releaseBListing = resolve; });
+    await render("reconnecting", current);
+    await render("available", current);
+    await React.act(async () => {});
+    assert.equal(window.document.querySelector(".verdict-merge-destination")?.textContent.trim(), "into main",
+      "the replacement review shows no count while its own count read is pending");
+    assert.deepEqual([button("Approve and merge").disabled, button("Approve and merge").getAttribute("aria-disabled")], [false, null],
+      "Approve and merge is unchanged while the replacement count is pending");
+    await React.act(async () => { releaseBListing(); });
+    heldListing = undefined;
+    await React.act(async () => {});
+    assert.equal(window.document.querySelector(".verdict-merge-destination")?.textContent.trim(), "into main · 9 changed files",
+      "the replacement review shows its own count when it arrives");
+    reviewSuffix = "-c";
+    listingFails = true;
+    await render("reconnecting", current);
+    await render("available", current);
+    await React.act(async () => {});
+    assert.equal(window.document.querySelector(".verdict-merge-destination")?.textContent.trim(), "into main",
+      "the replacement review shows no count when its count read fails, never its predecessor's");
+    listingFails = false;
+    reviewSuffix = "";
+    listingTotal = 2;
+    await render("reconnecting", current);
+    await render("available", current);
+    await React.act(async () => {});
     await render("available", current);
     await render("reconnecting", current);
     for (const control of [merge, checkAgain, setAside]) {
@@ -27673,7 +27712,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   assert.equal(ctrl.state.pendingRestart, null, "a connected role is never asked about restart");
   assert.equal(restartRequests.length, requestsBeforeConnected,
     "a connected restart press sends nothing");
-  assert.match(ctrl.state.restartFailure?.message ?? "", /did not start; restart it there/,
+  assert.match(ctrl.state.restartFailure?.message ?? "", /This agent runs in a session Highbay didn’t start\. Restart it there\./,
     "a connected restart press explains locally whose session it is");
 
   // 3b. start_team_role 409 reconciliation across all four owners:

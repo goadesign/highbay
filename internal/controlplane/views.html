@@ -133477,7 +133477,7 @@ handle: role.handle,
 role: role.role,
 serviceKey: role.service_key,
 source: state.modelsOpen ? "models" : "workspace",
-message: "that role runs in a session Highbay did not start; restart it there"
+message: "This agent runs in a session Highbay didn\u2019t start. Restart it there."
 }, host.render();
 return;
 }
@@ -153085,13 +153085,13 @@ return (0, import_react101.useEffect)(() => {
 if (readyKey === void 0 || readyReviewID === void 0 || runID === void 0 || offline) return;
 let controller = new AbortController();
 return request("list_merge_review_files", { run_id: runID, review_id: readyReviewID, offset: 0 }, controller.signal).then((response) => {
-controller.signal.aborted || (response.ok && response.result.total_count !== void 0 ? setFileCount({ key: readyKey, count: response.result.total_count }) : !response.ok && response.body?.name === "stale_merge_review" && setPreparation((previous) => previous?.key === readyKey ? { key: readyKey, state: "blocked", message: "The merge comparison changed. Reopen Review changes." } : previous));
+controller.signal.aborted || (response.ok && response.result.total_count !== void 0 ? setFileCount({ runID, reviewID: readyReviewID, count: response.result.total_count }) : !response.ok && response.body?.name === "stale_merge_review" && setPreparation((previous) => previous?.key === readyKey && previous.state === "ready" && previous.review.id === readyReviewID ? { key: readyKey, state: "blocked", message: "The merge comparison changed. Reopen Review changes." } : previous));
 }), () => controller.abort();
 }, [offline, readyKey, readyReviewID, request, runID]), {
 review: runID === void 0 || offline || current?.state !== "ready" ? void 0 : current.review,
 loading: runID !== void 0 && !offline && (current === void 0 || current.state === "loading"),
 recorded: current?.state === "recorded",
-fileCount: readyKey !== void 0 && fileCount?.key === readyKey ? fileCount.count : void 0,
+fileCount: runID !== void 0 && readyReviewID !== void 0 && fileCount?.runID === runID && fileCount?.reviewID === readyReviewID ? fileCount.count : void 0,
 needsReload,
 conflict: !offline && !needsReload && current?.state === "blocked" && current.conflict === !0,
 message: needsReload ? reloadMessage : current?.state === "blocked" || current?.state === "recorded" ? current.message : void 0,

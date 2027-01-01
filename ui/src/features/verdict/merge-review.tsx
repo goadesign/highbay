@@ -33,7 +33,7 @@ export function useMergeReview(request: WorkspaceRequest, offer: MergeReviewOffe
   const key = JSON.stringify([runID, offer?.branch, offer?.head]);
   const [attempt, setAttempt] = useState(0);
   const [preparation, setPreparation] = useState<Preparation>();
-  const [fileCount, setFileCount] = useState<{ key: string; count: number }>();
+  const [fileCount, setFileCount] = useState<{ runID: string; reviewID: string; count: number }>();
   const current = preparation?.key === key ? preparation : undefined;
   const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
   const requiresReloadRef = useRef(requiresReload);
@@ -61,8 +61,11 @@ export function useMergeReview(request: WorkspaceRequest, offer: MergeReviewOffe
 
   // fileCount reads the comparison's changed-file total once the review is
   // ready, so the decision can name the destination and the count beside its
-  // button. A stale read invalidates the preparation like the pane's reads;
-  // any other refusal simply leaves the count unshown.
+  // button. The count is keyed to the exact review (and run) it was read
+  // for: a retry can prepare a different review under the same offer, and
+  // that review must never show its predecessor's count. A stale read
+  // invalidates the preparation like the pane's reads; any other refusal
+  // simply leaves the count unshown.
   const readyKey = current?.state === "ready" ? current.key : undefined;
   const readyReviewID = current?.state === "ready" ? current.review.id : undefined;
   useEffect(() => {
@@ -72,9 +75,9 @@ export function useMergeReview(request: WorkspaceRequest, offer: MergeReviewOffe
       .then((response) => {
         if (controller.signal.aborted) return;
         if (response.ok && response.result.total_count !== undefined) {
-          setFileCount({ key: readyKey, count: response.result.total_count });
+          setFileCount({ runID, reviewID: readyReviewID, count: response.result.total_count });
         } else if (!response.ok && response.body?.name === "stale_merge_review") {
-          setPreparation((previous) => previous?.key === readyKey
+          setPreparation((previous) => previous?.key === readyKey && previous.state === "ready" && previous.review.id === readyReviewID
             ? { key: readyKey, state: "blocked", message: "The merge comparison changed. Reopen Review changes." }
             : previous);
         }
@@ -86,7 +89,8 @@ export function useMergeReview(request: WorkspaceRequest, offer: MergeReviewOffe
     review: runID === undefined || offline || current?.state !== "ready" ? undefined : current.review,
     loading: runID !== undefined && !offline && (current === undefined || current.state === "loading"),
     recorded: current?.state === "recorded",
-    fileCount: readyKey !== undefined && fileCount?.key === readyKey ? fileCount.count : undefined,
+    fileCount: runID !== undefined && readyReviewID !== undefined && fileCount?.runID === runID &&
+      fileCount?.reviewID === readyReviewID ? fileCount.count : undefined,
     needsReload,
     conflict: !offline && !needsReload && current?.state === "blocked" && current.conflict === true,
     message: needsReload ? reloadMessage
