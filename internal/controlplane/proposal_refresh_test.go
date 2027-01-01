@@ -489,12 +489,16 @@ func recordProposalRefreshWorkspace(t *testing.T, cp *ControlPlane, repo string)
 	}))
 }
 
-// TestProposalRefreshKeepsDependencyEdits checks the cases that still have
-// enough evidence to refresh when the original project's manifest is missing.
+// TestProposalRefreshKeepsDependencyEdits checks when a refresh can preserve
+// dependency edits and which sources it shows when those edits overlap.
 func TestProposalRefreshKeepsDependencyEdits(t *testing.T) {
 	t.Parallel()
 	const (
-		oldMod = "module example.com/shop\n\ngo 1.27.3\n"
+		oldVersion = "go 1.27.3"
+		oldMod     = "module example.com/shop\n\n" + oldVersion + "\n\n" +
+			"// Keep the checked dependency versions.\n" +
+			"// Review version changes before publishing.\n" +
+			"// Record exclusions below.\n"
 		oldSum = "example.com/initial v1.0.0 h1:initial\n"
 	)
 	repo := realTempDir(t)
@@ -508,10 +512,15 @@ func TestProposalRefreshKeepsDependencyEdits(t *testing.T) {
 	for _, tt := range []struct {
 		name, file, proposal, project string
 		attention                     bool
+		projectMissing                bool
 	}{
 		{
 			name: "unchanged module", file: "go.mod", proposal: oldMod,
 			project: oldMod + "\n// Project documentation.\n",
+		},
+		{
+			name: "project removed an unchanged module", file: "go.mod",
+			proposal: oldMod, projectMissing: true,
 		},
 		{
 			name: "module edit needs its original file", file: "go.mod",
@@ -535,14 +544,18 @@ func TestProposalRefreshKeepsDependencyEdits(t *testing.T) {
 			prior := storedRevision{madeFrom: basis, dependencyReview: review}
 			project := map[string]string{"go.mod": oldMod, "go.sum": oldSum}
 			project[tt.file] = tt.project
+			if tt.projectMissing {
+				delete(project, tt.file)
+			}
 			blob := productionBuildGit(t, repo, "rev-parse", original+":"+tt.file)
 			object := filepath.Join(repo, ".git", "objects", blob[:2], blob[2:])
 			parked := object + ".parked"
 			require.NoError(t, os.Rename(object, parked))
 			t.Cleanup(func() { assert.NoError(t, os.Rename(parked, object)) })
 
+			overlaps := &designOverlaps{}
 			attention, err := reconcileProposalRefreshDependencies(
-				t.Context(), prior, draftProjectRevision{repo: repo}, files, project, &designOverlaps{},
+				t.Context(), prior, draftProjectRevision{repo: repo}, files, project, overlaps,
 			)
 			require.NoError(t, err)
 			if tt.attention {
@@ -553,10 +566,69 @@ func TestProposalRefreshKeepsDependencyEdits(t *testing.T) {
 				assert.Equal(t, tt.proposal, files[tt.file])
 			} else {
 				require.Nil(t, attention)
-				assert.Equal(t, tt.project, files[tt.file])
+				after := designFileAt(project, tt.file)
+				assert.Equal(t, after, designFileAt(files, tt.file))
+				before := designFile{text: tt.proposal, present: true}
+				if tt.file == "go.mod" && before != after {
+					file := overlaps.files[tt.file]
+					require.NotNil(t, file)
+					assert.Equal(t, before, file.current)
+					assert.Equal(t, after, file.starting)
+					require.Len(t, file.sources, 1)
+					assert.Equal(t, before, file.sources[0].before)
+					assert.Equal(t, after, file.sources[0].after)
+				}
 			}
 		})
 	}
+
+	t.Run("later edit overlaps a project change", func(t *testing.T) {
+		const path = "go.mod"
+		const projectVersion = "go 1.27.4"
+		const earlierVersion = "go 1.27.5"
+		const projectOnly = "exclude example.com/receipt v1.0.0"
+		const earlierName = "Request 1 “Update the Go version”"
+		ctx := t.Context()
+		files := map[string]string{path: oldMod, "go.sum": oldSum}
+		comparison, err := compareProposalDependencies(ctx, repo, basis, files)
+		require.NoError(t, err)
+		require.Empty(t, comparison.Files)
+
+		projectMod := strings.Replace(oldMod, oldVersion, projectVersion, 1) + "\n" + projectOnly + "\n"
+		writeWorkspaceFiles(t, repo, map[string]string{path: projectMod})
+		productionBuildGit(t, repo, "commit", "-m", "Update the project manifest", "--", path)
+		project := draftProjectRevision{repo: repo, commit: productionBuildGit(t, repo, "rev-parse", "HEAD")}
+		manifests, err := readDependencyManifests(ctx, repo, "", project.commit, dependencyFiles[:])
+		require.NoError(t, err)
+		overlaps := &designOverlaps{}
+		prior := storedRevision{madeFrom: basis, dependencyReview: comparison}
+		attention, err := reconcileProposalRefreshDependencies(ctx, prior, project, files, manifests, overlaps)
+		require.NoError(t, err)
+		require.Nil(t, attention)
+
+		proposal := designFile{text: oldMod, present: true}
+		earlier := designFile{text: strings.Replace(oldMod, oldVersion, earlierVersion, 1), present: true}
+		require.NoError(t, overlaps.apply(ctx, files, path, earlierName, proposal, earlier, [2]string{}))
+
+		file := overlaps.files[path]
+		require.NotNil(t, file)
+		assert.True(t, file.conflicted)
+		assert.Equal(t, proposal, file.current)
+		assert.Equal(t, []designOverlapSource{
+			{name: "Project commit " + project.commit[:7], before: proposal, after: designFileAt(manifests, path)},
+			{name: earlierName, before: proposal, after: earlier},
+		}, file.sources)
+		expected := designFile{text: strings.Replace(projectMod, projectVersion, earlierVersion, 1), present: true}
+		assert.Equal(t, expected, file.starting)
+		assert.Equal(t, expected, designFileAt(files, path))
+		patch, err := compareFileVersions(ctx, t.TempDir(), file.current.browserVersion(), file.starting.browserVersion())
+		require.NoError(t, err)
+		hunks, ok := patch.Content.AsPatch()
+		require.True(t, ok)
+		assert.Contains(t, string(hunks), "-"+oldVersion)
+		assert.Contains(t, string(hunks), "+"+earlierVersion)
+		assert.Contains(t, string(hunks), "+"+projectOnly)
+	})
 }
 
 // TestProposalRefreshRequiresTheNewPrerequisite keeps the original proposal
