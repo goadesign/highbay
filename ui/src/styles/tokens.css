@@ -157,10 +157,9 @@
   /* Project channel's reading column; the panel header below the stage aligns to it. */
   --channel-column-w: 840px;
   --workspace-activity-h: 0px;
-  /* The floating notices' bottom coverage and own height while a Set aside card
-     shows (set-aside-notice.tsx); CSS derives per-scrollport clearance from these
+  /* The floating notices' own height while a Set aside card shows
+     (set-aside-notice.tsx); CSS derives per-scrollport clearance from this
      and the workspace's published dock/activity heights (attention.css, detail-pane.css). */
-  --set-aside-notice-cover: 0px;
   --set-aside-notice-h: 0px;
   --set-aside-notice-inset: var(--s6);
   --set-aside-notice-stage-clear: calc(var(--set-aside-notice-h) + var(--s2));

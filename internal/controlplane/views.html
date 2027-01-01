@@ -726,7 +726,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     --dock-width: var(--dock-side-width);
     --channel-column-w: 840px;
     --workspace-activity-h: 0px;
-    --set-aside-notice-cover: 0px;
     --set-aside-notice-h: 0px;
     --set-aside-notice-inset: var(--s6);
     --set-aside-notice-stage-clear: calc(var(--set-aside-notice-h) + var(--s2));
@@ -139661,11 +139660,49 @@ event.key === "ArrowDown" ? next = (index2 + 1) % rowKeys.length : event.key ===
 select
 };
 }
+function useRequestRowFocus() {
+let focused = (0, import_react60.useRef)(null);
+(0, import_react60.useEffect)(() => {
+let onFocusIn = (event) => {
+let control = event.target instanceof HTMLElement ? event.target : null, origin = setAsideOrigin(control);
+focused.current = control !== null && origin !== void 0 ? { control, origin } : null;
+}, onFocusOut = (event) => {
+let target = event.target;
+queueMicrotask(() => {
+target instanceof HTMLElement && target.isConnected && document.activeElement !== target && focused.current?.control === target && (focused.current = null);
+});
+};
+return document.addEventListener("focusin", onFocusIn), document.addEventListener("focusout", onFocusOut), () => {
+document.removeEventListener("focusin", onFocusIn), document.removeEventListener("focusout", onFocusOut);
+};
+}, []), (0, import_react60.useLayoutEffect)(() => {
+let entry = focused.current;
+if (entry === null) return;
+if (window.location.href !== entry.origin.address) {
+focused.current = null;
+return;
+}
+if (entry.control.isConnected) {
+if (document.activeElement !== entry.control) {
+let active = document.activeElement instanceof HTMLElement ? document.activeElement : null, next2 = setAsideOrigin(active);
+focused.current = active !== null && next2 !== void 0 ? { control: active, origin: next2 } : null;
+} else
+entry.origin = currentSetAsideOrigin(entry.origin);
+return;
+}
+if (focused.current = null, !focusLeftPage()) return;
+let target = setAsideRowFocus(entry.origin);
+if (target === null) return;
+target.focus();
+let next = setAsideOrigin(target);
+next !== void 0 && (focused.current = { control: target, origin: next });
+});
+}
 function focusLeftPage() {
 return document.activeElement === null || document.activeElement === document.body;
 }
-function setAsideOrigin() {
-let row = originRow(document.activeElement), list2 = row?.parentElement ?? null, name = list2?.dataset.requestList, request = row?.dataset.requestRow;
+function setAsideOrigin(active = document.activeElement) {
+let row = originRow(active), list2 = row?.parentElement ?? null, name = list2?.dataset.requestList, request = row?.dataset.requestRow;
 if (!(row === null || list2 === null || name === void 0 || request === void 0))
 return { list: name, request, requests: requestIDs(list2), address: window.location.href };
 }
@@ -139673,15 +139710,12 @@ function currentSetAsideOrigin(origin) {
 let list2 = requestList(origin.list), requests = list2 === void 0 ? [] : requestIDs(list2);
 return requests.includes(origin.request) ? { ...origin, requests } : origin;
 }
-function setAsideRowLeft(origin) {
-let list2 = requestList(origin.list);
-return list2 === void 0 || !requestIDs(list2).includes(origin.request);
-}
 function setAsideRowFocus(origin, preferPane = !1) {
-let list2 = origin === void 0 ? void 0 : requestList(origin.list), rows = new Map((list2 === void 0 ? [] : requestRows(list2)).map((row2) => [row2.dataset.requestRow, row2]));
 if (origin === void 0) return setAsideFocusTarget(preferPane);
-let sameRow = rows.get(origin.request);
+let list2 = requestList(origin.list), rows = new Map((list2 === void 0 ? [] : requestRows(list2)).map((row2) => [row2.dataset.requestRow, row2])), sameRow = rows.get(origin.request);
 if (sameRow !== void 0) return sameRow.querySelector("a[href]") ?? setAsideFocusTarget(preferPane);
+let movedRow = findVisibleRequestRow(origin.request);
+if (movedRow !== void 0) return movedRow.querySelector("a[href]") ?? setAsideFocusTarget(preferPane);
 let at4 = origin.requests.indexOf(origin.request), next = origin.requests.slice(at4 + 1).find((id) => rows.has(id)) ?? origin.requests.slice(0, Math.max(at4, 0)).reverse().find((id) => rows.has(id));
 return (next === void 0 ? void 0 : rows.get(next))?.querySelector("a[href]") ?? setAsideFocusTarget(preferPane);
 }
@@ -139710,6 +139744,13 @@ return header == null || id === void 0 || id === "" ? null : Array.from(header.p
 }
 function requestList(name) {
 return Array.from(document.querySelectorAll("[data-request-list]")).find((list2) => list2.dataset.requestList === name);
+}
+function findVisibleRequestRow(requestID) {
+for (let list2 of document.querySelectorAll("[data-request-list]")) {
+if (list2.closest("[hidden], [inert]") !== null) continue;
+let row = requestRows(list2).find((item) => item.dataset.requestRow === requestID);
+if (row !== void 0 && row.closest("[hidden], [inert]") === null) return row;
+}
 }
 function requestRows(list2) {
 return Array.from(list2.children).filter((child) => child instanceof HTMLElement && child.hasAttribute("data-request-row"));
@@ -140408,19 +140449,11 @@ let pending = outcome?.kind === "pending", problem = outcome?.kind === "refused"
 (0, import_react62.useLayoutEffect)(() => {
 closeOnly && focusLeftPage() && document.getElementById("build-set-aside-close")?.focus();
 }, [closeOnly]);
-let origin = (0, import_react62.useRef)(void 0), fromPane = (0, import_react62.useRef)(!1), held = (0, import_react62.useRef)(void 0);
+let origin = (0, import_react62.useRef)(void 0), fromPane = (0, import_react62.useRef)(!1);
 (0, import_react62.useLayoutEffect)(() => {
-selection !== void 0 ? (origin.current = setAsideOrigin(), fromPane.current = (document.activeElement?.closest("[data-detail-pane]") ?? null) !== null, held.current = void 0) : held.current = origin.current !== void 0 && !setAsideRowLeft(origin.current) ? origin.current : void 0;
+selection !== void 0 && (origin.current = setAsideOrigin(), fromPane.current = (document.activeElement?.closest("[data-detail-pane]") ?? null) !== null);
 }, [selection]), (0, import_react62.useLayoutEffect)(() => {
-origin.current !== void 0 && (origin.current = currentSetAsideOrigin(origin.current));
-let row = held.current;
-if (row !== void 0) {
-if (!setAsideRowLeft(row)) {
-held.current = origin.current;
-return;
-}
-held.current = void 0, focusLeftPage() && window.location.href === row.address && setAsideRowFocus(row, fromPane.current)?.focus({ preventScroll: !0 });
-}
+selection !== void 0 && origin.current !== void 0 && (origin.current = currentSetAsideOrigin(origin.current));
 });
 let confirm2 = () => {
 selection !== void 0 && selection.confirm({ title: selection.title });
@@ -140485,7 +140518,7 @@ let toasts = card.current?.parentElement;
 if (!shown2 || toasts === null || toasts === void 0) return;
 let root = document.documentElement, keepFocusClear = () => {
 let cover = toasts.getBoundingClientRect();
-root.style.setProperty("--set-aside-notice-cover", "".concat(Math.max(0, Math.ceil(window.innerHeight - cover.top)), "px")), root.style.setProperty("--set-aside-notice-h", "".concat(Math.max(0, Math.ceil(cover.height)), "px"));
+root.style.setProperty("--set-aside-notice-h", "".concat(Math.max(0, Math.ceil(cover.height)), "px"));
 let active = document.activeElement;
 if (!(active instanceof HTMLElement) || active === document.body || toasts.contains(active)) return;
 let rect = active.getBoundingClientRect();
@@ -140498,7 +140531,7 @@ resizeQueued = !1, disposed || keepFocusClear();
 keepFocusClear();
 let observer = new ResizeObserver(keepFocusClear);
 return observer.observe(toasts), window.addEventListener("resize", onResize), () => {
-disposed = !0, observer.disconnect(), window.removeEventListener("resize", onResize), root.style.removeProperty("--set-aside-notice-cover"), root.style.removeProperty("--set-aside-notice-h");
+disposed = !0, observer.disconnect(), window.removeEventListener("resize", onResize), root.style.removeProperty("--set-aside-notice-h");
 };
 }, [shown2]), (0, import_react63.useLayoutEffect)(() => {
 let target = focusAfter.current;
@@ -145816,7 +145849,9 @@ companion,
 onNavigate,
 onRender
 }) {
-let disabled = actionAvailability !== "available", { team } = workspace, diff = adoption.state.diff, diffProblem = diff.subjectID === null ? void 0 : adoption.candidateDiffProblem(diff.kind, diff.subjectID);
+let disabled = actionAvailability !== "available";
+useRequestRowFocus();
+let { team } = workspace, diff = adoption.state.diff, diffProblem = diff.subjectID === null ? void 0 : adoption.candidateDiffProblem(diff.kind, diff.subjectID);
 function openVerificationLine(destination) {
 let check2 = destination.checkLink, visible = (element) => element.isConnected && element.closest("[hidden], [inert]") === null && element.getClientRects().length > 0, line = check2?.kind === "check" && check2.project === team.team && destination.id === workspace.open_build?.change_id ? Array.from(document.querySelectorAll("[data-verification-check]")).find((element) => element.dataset.verificationRun === destination.runID && element.dataset.verificationScenario === check2.location.scenario_id && element.dataset.verificationCheck === String(check2.location.check_index) && visible(element)) : void 0, priorFocus = document.activeElement;
 if (agents.state.open && window.matchMedia(phoneQuery).matches && agents.collapse(), line === void 0) {

@@ -66,16 +66,15 @@ export function SetAsideNotices({ notices, home, onHome, onNavigate, onDismiss }
   useLayoutEffect(() => {
     if (open && list.current !== null) list.current.scrollTop = scrolled.current;
   }, [open]);
-  // While the card shows, the root holds the floating notices' bottom coverage
-  // (--set-aside-notice-cover) and own height (--set-aside-notice-h). CSS
-  // derives scroll padding and bottom scroll runway for body, open-Agents main,
-  // and covering phone detail sheets from --set-aside-notice-h plus the
-  // workspace's published dock and activity heights (attention.css,
-  // detail-pane.css), so opening, closing, or dragging Agents requires no extra
-  // JS scans. When the notices appear, grow, or shift on window resize over a
-  // control that already holds focus outside them, scroll just enough to
-  // uncover it (coalescing resize onto a microtask so dock.tsx updates
-  // --workspace-dock-h first).
+  // While the card shows, the root holds the floating notices' own height
+  // (--set-aside-notice-h). CSS derives scroll padding and bottom scroll runway
+  // for body, open-Agents main, and covering phone detail sheets from
+  // --set-aside-notice-h plus the workspace's published dock and activity
+  // heights (attention.css, detail-pane.css), so opening, closing, or dragging
+  // Agents requires no extra JS scans. When the notices appear, grow, or shift
+  // on window resize over a control that already holds focus outside them,
+  // scroll just enough to uncover it (coalescing resize onto a microtask so
+  // dock.tsx updates --workspace-dock-h first).
   const shown = notices.length > 0;
   useLayoutEffect(() => {
     const toasts = card.current?.parentElement;
@@ -83,7 +82,6 @@ export function SetAsideNotices({ notices, home, onHome, onNavigate, onDismiss }
     const root = document.documentElement;
     const keepFocusClear = () => {
       const cover = toasts.getBoundingClientRect();
-      root.style.setProperty("--set-aside-notice-cover", `${Math.max(0, Math.ceil(window.innerHeight - cover.top))}px`);
       root.style.setProperty("--set-aside-notice-h", `${Math.max(0, Math.ceil(cover.height))}px`);
       const active = document.activeElement;
       if (!(active instanceof HTMLElement) || active === document.body || toasts.contains(active)) return;
@@ -110,7 +108,6 @@ export function SetAsideNotices({ notices, home, onHome, onNavigate, onDismiss }
       disposed = true;
       observer.disconnect();
       window.removeEventListener("resize", onResize);
-      root.style.removeProperty("--set-aside-notice-cover");
       root.style.removeProperty("--set-aside-notice-h");
     };
   }, [shown]);

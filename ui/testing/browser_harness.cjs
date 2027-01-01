@@ -3995,6 +3995,57 @@ async function runWorkingCopyReviewScenario(dt, input) {
       .find((button) => button.textContent.trim() === 'Dismiss').click(), true`);
   }
 
+  // In a three-request build A/B/C, closing a pending Set aside on B and
+  // tabbing to C leaves B behind. When B's Set aside succeeds, the build keeps
+  // only A and moves C to Waiting requests; focus follows C into Waiting
+  // requests rather than choosing A based on B.
+  await fixtureControl("act", { key: "include-dependent-pair" }, "include B and dependent C in the open build");
+  await fixtureControl("reply", { key: "GET /change-updates", status: 200, body: { version: "dependent-pair-included" } },
+    "publish the A/B/C build target");
+  const dependentLinkInBuild = `Array.from(document.querySelectorAll('section[aria-label="In this build"] [data-request-row] a'))
+    .find((link) => link.textContent.trim() === 'Notify buyers of held refunds')`;
+  const dependentLinkInWaiting = `Array.from(document.querySelectorAll('section[aria-label="Waiting requests"] [data-request-row] a'))
+    .find((link) => link.textContent.trim() === 'Notify buyers of held refunds')`;
+  await wait(`(${actions})?.checkVisibility({ visibilityProperty: true }) === true && (${dependentLinkInBuild}) !== undefined`,
+    "Build did not show both B and dependent C in In this build");
+  {
+    await devtools("Fetch.enable", { patterns: [{ urlPattern: input.origin + "/build/set-aside", requestStage: "Request" }] });
+    try {
+      const paused = tab.dt.waitForEvent((event) => event.sessionId === tab.sessionId && event.method === "Fetch.requestPaused",
+        "The page did not send Set aside for middle request B");
+      await openSetAside();
+      await evaluate(tab, `(${confirmSetAside}).focus(), true`);
+      await pressEnter(tab);
+      const { params } = await paused;
+      await tapKey("Escape", 27);
+      await wait(`!(${dialogOpen})`, "Escape did not close the pending Set aside on B");
+      await wait(`document.activeElement === (${holdLink})`,
+        "Closing pending Set aside on B did not first keep focus on B's own link");
+      await tapKey("Tab", 9);
+      await wait(`document.activeElement === (${dependentLinkInBuild})`,
+        "Tab from B's link did not reach dependent request C's link");
+      await devtools("Fetch.continueRequest", { requestId: params.requestId });
+    } finally {
+      await devtools("Fetch.disable");
+    }
+    await wait(`!(${included("Hold refunds for returns")}) && !(${included("Notify buyers of held refunds")}) &&
+      (${dependentLinkInWaiting}) !== undefined && document.querySelector('.set-aside-notice[role="status"]') !== null`,
+      "Setting aside middle request B did not move dependent C into Waiting requests with a notice");
+    await verifySetAsideFocus("a middle request's",
+      dependentLinkInWaiting, "dependent request C in Waiting requests", "Set aside Notify buyers of held refunds");
+    await evaluate(tab, `Array.from(document.querySelectorAll('.set-aside-notice button'))
+      .find((button) => button.textContent.trim() === 'Dismiss').click(), true`);
+    // Clear dependent C from Waiting requests so the next step tests an empty Waiting list cleanly.
+    const setAsideDependent = `document.querySelector('[aria-label="Set aside Notify buyers of held refunds"]')`;
+    await evaluate(tab, `(${setAsideDependent}).click(), true`);
+    await wait(`Boolean(${confirmSetAside}) && !document.querySelector('#build-set-aside').inert`,
+      "Set aside on dependent C did not ask to confirm");
+    await evaluate(tab, `(${confirmSetAside}).focus(), true`);
+    await pressEnter(tab);
+    await wait(`!(${dialogOpen}) && !document.querySelector('section[aria-label="Waiting requests"]')`,
+      "Setting aside dependent C did not clear Waiting requests");
+  }
+
   const waitingActions = `document.querySelector('[aria-label="Actions for waiting request Hold refunds for returns"]')`;
 
   // Setting aside the only waiting request empties Waiting, so no request

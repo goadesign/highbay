@@ -1,6 +1,7 @@
 // Global notices, modal dialogs, and the docked Agents room rendered across /views.
 import React, { useEffect, useLayoutEffect, useRef } from "react";
 import { PauseBuildDialog, type PausableBuild } from "./features/build/build-view";
+import { useRequestRowFocus } from "./features/build/build-row-focus";
 import { SetAsideDialog, type SetAsideOutcome, type SetAsideSelection } from "./features/build/set-aside-dialog";
 import { SetAsideNotices, type SetAsideNotice } from "./features/build/set-aside-notice";
 import { BaselineOutputPane } from "./features/project/adoption-panel";
@@ -262,6 +263,7 @@ export function WorkspaceOverlays({
   serviceTitles, singleServiceKey, settledWorkerHandles, adoption, request, agents, companion, onNavigate, onRender,
 }: WorkspaceOverlaysProps) {
   const disabled = actionAvailability !== "available";
+  useRequestRowFocus();
   const { team } = workspace;
   const diff = adoption.state.diff;
   const diffProblem = diff.subjectID === null ? undefined : adoption.candidateDiffProblem(diff.kind, diff.subjectID);

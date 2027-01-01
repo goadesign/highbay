@@ -38,13 +38,22 @@ func TestViewsPageShowsWorkingCopyFilesInARealBrowser(t *testing.T) {
 	review.Checkout = genhighbay.NewWorkingCopyCheckoutOnBranch(&genhighbay.WorkingCopyBranch{Name: checkoutBranch})
 	review.ExpectedBranch = longBranchPrefix + "assigned/part/rate"
 	checkedCommit := strings.Repeat("e", 40)
-	// A second agreed change the owner adds from Build later in the journey.
+	// A second agreed change the owner adds from Build later in the journey,
+	// and a third dependent change used to test setting aside the middle request
+	// of an A/B/C build while keyboard focus has moved on to C.
 	const additionTitle = "Hold refunds for returns"
+	const dependentTitle = "Notify buyers of held refunds"
 	guide, user := asCaller(pageOwner, CallerGuide), asCaller(pageOwner, CallerUser)
 	proposed := mustPropose(t, fixture.ControlPlane, guide, "returns", additionTitle, refundAnalysis(additionTitle))
 	addition, err := fixture.ControlPlane.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: proposed.ChangeID, RequestRevision: proposed.RequestRevision,
 		Answers: map[string]string{}, Examples: proposed.Examples,
+	})
+	require.NoError(t, err)
+	depProposed := mustPropose(t, fixture.ControlPlane, guide, "refund-notices", dependentTitle, refundAnalysis(dependentTitle))
+	dependent, err := fixture.ControlPlane.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		ChangeID: depProposed.ChangeID, RequestRevision: depProposed.RequestRevision,
+		Answers: map[string]string{}, Examples: depProposed.Examples,
 	})
 	require.NoError(t, err)
 	afterSetAside := genhighbay.BuildTargetID(strings.Repeat("a", 32))
@@ -88,6 +97,38 @@ func TestViewsPageShowsWorkingCopyFilesInARealBrowser(t *testing.T) {
 			})
 		}
 	})
+	// include-dependent-pair puts [base, addition, dependent] into the active
+	// target so setting aside addition drops dependent into Waiting requests as
+	// an order blocker, matching build_target_set_aside.go and build_agreements.go.
+	ps.act("include-dependent-pair", func() {
+		fixture.mu.Lock()
+		defer fixture.mu.Unlock()
+		addRef := &genhighbay.BuildAgreement{ChangeID: addition.ChangeID, RequestRevision: addition.RequestRevision}
+		depRef := &genhighbay.BuildAgreement{ChangeID: dependent.ChangeID, RequestRevision: dependent.RequestRevision}
+		journey.addition = nil
+		journey.dependent = depRef
+		journey.dependentPreparing = false
+		journey.setAside = slices.DeleteFunc(journey.setAside, func(item *genhighbay.BuildAgreement) bool {
+			return (item.ChangeID == addRef.ChangeID && item.RequestRevision == addRef.RequestRevision) ||
+				(item.ChangeID == depRef.ChangeID && item.RequestRevision == depRef.RequestRevision)
+		})
+		for _, entry := range []struct {
+			ref   *genhighbay.BuildAgreement
+			title string
+		}{
+			{ref: addRef, title: additionTitle},
+			{ref: depRef, title: dependentTitle},
+		} {
+			if !slices.ContainsFunc(fixture.summaries,
+				func(summary *genhighbay.AgreedChangeSummary) bool { return summary.ChangeID == entry.ref.ChangeID }) {
+				fixture.summaries = append(fixture.summaries, &genhighbay.AgreedChangeSummary{
+					ChangeID: entry.ref.ChangeID, RequestRevision: entry.ref.RequestRevision, Summary: entry.title,
+				})
+			}
+		}
+		base := fixture.progress.Target.Agreements[0]
+		journey.nextTarget(fixture, []*genhighbay.BuildAgreement{base, addRef, depRef})
+	})
 	// new-build replaces the open build with a new numbered build: its start
 	// time and target change, and the new build starts active.
 	ps.act("new-build", func() {
@@ -129,6 +170,12 @@ type checkedWorkingCopyPageFixture struct {
 type workingCopyBuildJourney struct {
 	// addition is the agreed change Build offers to add, until it is added.
 	addition *genhighbay.BuildAgreement
+	// dependent is the third agreed change included after addition for the
+	// A/B/C removed-dependent-row check.
+	dependent *genhighbay.BuildAgreement
+	// dependentPreparing reports that setting aside addition moved dependent
+	// out of the build into PreparingAgreements as the order blocker.
+	dependentPreparing bool
 	// startedAt is the open build's start time; only a new numbered build
 	// changes it.
 	startedAt string
@@ -172,6 +219,10 @@ func (fixture checkedWorkingCopyPageFixture) GetWorkspace(ctx context.Context) (
 		workspace.WaitingAgreements = []*genhighbay.BuildAgreement{fixture.journey.addition}
 		workspace.ReadyAgreements = []*genhighbay.BuildAgreement{fixture.journey.addition}
 	}
+	if fixture.journey.dependent != nil && fixture.journey.dependentPreparing {
+		workspace.PreparingAgreements = []*genhighbay.BuildAgreement{fixture.journey.dependent}
+		workspace.WaitingAgreementDetails.OrderBlocker = fixture.journey.dependent
+	}
 	if workspace.OpenBuild != nil {
 		workspace.OpenBuild.StartedAt = fixture.journey.startedAt
 	}
@@ -197,15 +248,23 @@ func (fixture checkedWorkingCopyPageFixture) AddToBuild(
 	return fixture.progress, nil
 }
 
-// SetAsideChange sets the waiting change aside, or accepts the build's next
-// target without the added change, the last of two or more on the target the
-// page showed.
+// SetAsideChange sets a waiting or preparing change aside, or accepts the
+// build's next target with only agreements before the one set aside, matching
+// setAsideAgreement's prefix retention.
 func (fixture checkedWorkingCopyPageFixture) SetAsideChange(
 	_ context.Context, p *genhighbay.SetAsideChangePayload,
 ) (*genhighbay.SetAsideChangeResult, error) {
 	fixture.mu.Lock()
 	defer fixture.mu.Unlock()
 	if _, waiting := p.From.AsWaiting(); waiting {
+		if fixture.journey.dependent != nil && fixture.journey.dependentPreparing &&
+			*p.Agreement == *fixture.journey.dependent {
+			dep := fixture.journey.dependent
+			fixture.journey.dependent = nil
+			fixture.journey.dependentPreparing = false
+			fixture.journey.setAside = append(fixture.journey.setAside, dep)
+			return &genhighbay.SetAsideChangeResult{Build: "unchanged"}, nil
+		}
 		addition := fixture.journey.addition
 		if addition == nil || *p.Agreement != *addition {
 			return nil, genhighbay.MakeConflict(errors.New("the page did not set aside the waiting change"))
@@ -216,12 +275,17 @@ func (fixture checkedWorkingCopyPageFixture) SetAsideChange(
 	}
 	agreements := fixture.progress.Target.Agreements
 	base, current := p.From.AsCurrentTarget()
-	if !current || base.TargetID != fixture.progress.Target.ID || len(agreements) < 2 ||
-		*p.Agreement != *agreements[len(agreements)-1] {
-		return nil, genhighbay.MakeConflict(errors.New("the page did not set aside the added change of the shown target"))
+	index := slices.IndexFunc(agreements, func(item *genhighbay.BuildAgreement) bool { return *item == *p.Agreement })
+	if !current || base.TargetID != fixture.progress.Target.ID || index <= 0 {
+		return nil, genhighbay.MakeConflict(errors.New("the page did not set aside a non-first change of the shown target"))
 	}
-	fixture.journey.setAside = append(fixture.journey.setAside, agreements[len(agreements)-1])
-	fixture.journey.nextTarget(fixture.buildOperationsPageFixture, agreements[:len(agreements)-1])
+	fixture.journey.setAside = append(fixture.journey.setAside, agreements[index])
+	for _, dropped := range agreements[index+1:] {
+		if fixture.journey.dependent != nil && *dropped == *fixture.journey.dependent {
+			fixture.journey.dependentPreparing = true
+		}
+	}
+	fixture.journey.nextTarget(fixture.buildOperationsPageFixture, slices.Clone(agreements[:index]))
 	fixture.progress.Target.ID = fixture.journey.afterSetAside
 	return &genhighbay.SetAsideChangeResult{Build: "stays_open"}, nil
 }
