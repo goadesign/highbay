@@ -153,17 +153,18 @@ type Service interface {
 	// Build the candidate commit for the owner's confirmed change and bind
 	// draft_override to this server's one live target. Stored verification
 	// settings use the operator's evaluator and need no build. Otherwise the
-	// change's current revision must have a build with accepted tests: the
+	// change's current revision must have a build with accepted tests. The
 	// candidate programs come from candidate_commit and the test program from the
-	// accepted tests commit. Written tests require a chosen model; with a direct
-	// provider the executor serves an executor-owned loopback model gateway and
-	// passes no provider setting to the program. That gateway has no
-	// authentication: any local process, including another user's, can use it
-	// while the target runs without receiving the provider key. Card, tests, model
-	// and plan refusals preserve the running target. After those checks a
-	// replacement stops the old target and discards its drafts, even if the new
-	// startup fails. A target that ends unexpectedly is reported as ended after
-	// confirmed cleanup; a server restart leaves none.
+	// accepted tests commit. When the generated test program declares no model
+	// gateway, the target starts without a model connection. Other written test
+	// programs require a chosen model. With a direct provider the executor serves
+	// the model through a loopback gateway and passes no provider settings to the
+	// program. Any local process can use that gateway while the target runs
+	// without receiving the provider key. Card, tests, model and plan refusals
+	// preserve the running target. After those checks a replacement stops the old
+	// target and discards its drafts, even if the new startup fails. An unexpected
+	// exit is reported after confirmed cleanup. A server restart leaves no live
+	// target.
 	StartLiveTarget(context.Context, *StartLiveTargetPayload) (res *LiveTargetRecord, err error)
 	// Stop the running candidate named in the request and unbind its prompt
 	// drafts. Refuse if the running candidate has changed. If none runs, report

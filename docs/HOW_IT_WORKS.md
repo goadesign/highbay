@@ -996,7 +996,8 @@ running. The panel shows its services, environment, prompts, and the model
 chosen when it started. If a different candidate is running, ask a Builder to
 start or try the one you selected. Choose a service to send the request to its
 Builder. Everyone in Project channel can read the request. Changes to the
-app's model settings apply on its next start.
+app's model settings apply on its next start. A generated test program that
+starts without a model gateway runs locally without choosing a model.
 
 The Builder can try a prompt draft in the running candidate. Commit the prompt
 change and check again to include it in the verified result.
