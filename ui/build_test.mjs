@@ -31822,8 +31822,10 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
             "read-only RepairDiffDialog without server actions omits modal reconnect status");
 
           // 4. ProposalView Decline confirmation keeps focus and pauses confirm
-          //    during reconnect, sends nothing automatically on recovery, and
-          //    disables natively when lasting unavailability applies.
+          //    during reconnect, sends nothing automatically on recovery,
+          //    disables natively when lasting unavailability applies, and sets
+          //    expectations for both variants (Decline proposal / Discard update)
+          //    only when open design updates exist (via shared isCurrentUpdate).
           const { ProposalView } = bundleChannelModule("src/features/proposal/proposal-view.tsx", new Map(), dialogRuntime);
           let declines = 0;
           const declineSnapshot = {
@@ -31833,10 +31835,18 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
             services: [], flows: [], changes: [], design_docs: [], design_checks: [], story_sources: [],
             agreement: { state: "ready", blockers: [] },
           };
-          const renderDecline = (availability) => React.act(() => modalRoot.render(React.createElement(ProposalView, {
+          const declineUpdate = (id, status) => ({
+            update_id: id,
+            accepted_at: "2027-01-01T00:00:00Z",
+            source: "document",
+            base: { from: { kind: "revision", request_revision: "rev-1" } },
+            input: { kind: "document_edit", path: "docs/design/flows.md", markdown: "# Flows\n" },
+            status,
+          });
+          const renderDecline = (availability, extra = {}) => React.act(() => modalRoot.render(React.createElement(ProposalView, {
             draftScope: "orders", changeID: "chg-decline",
             revision: { change_id: "chg-decline", summary: "Refunds proposal", status: "needs_confirmation", request_revision: "rev-1", earlier_answer_reviews: [], question_carries: [], ambiguities: [] },
-            snapshot: declineSnapshot, decisionKey: undefined, designUpdates: [], questionsToAnswer: new Set(),
+            snapshot: declineSnapshot, decisionKey: undefined, designUpdates: extra.designUpdates ?? [], questionsToAnswer: new Set(),
             original: React.createElement("p", null, "Request"), availability, error: null,
             draft: { choice: "", words: "" }, activeNote: null, sendingNote: false, onDraft: () => {},
             agreement: {
@@ -31850,13 +31860,52 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
             designAddress: (tab) => ({ kind: "change", id: "chg-decline", proposal: { revision: "rev-1", design: { tab } } }),
             overviewAddress: { kind: "change", id: "chg-decline", proposal: { revision: "rev-1" } },
             onNavigate: () => {}, onDecision: () => {}, reviewOpen: false, onToggleReview: () => {}, onCloseReview: () => {},
-            onAnswer: () => {}, onChangeAnswer: () => {}, replacingBuild: false,
+            onAnswer: () => {}, onChangeAnswer: () => {}, replacingBuild: extra.replacingBuild ?? false,
             onDecline: () => { declines++; }, onCorrect: () => {}, onDraftNote: () => {}, onCancelNote: () => {}, onSendNote: () => {},
           })));
           await renderDecline("available");
           const openDeclineBtn = btnNamed(modalHost, "Decline proposal");
           await React.act(() => openDeclineBtn.click());
           let declineDlg = dom.window.document.getElementById("workspace-decline-proposal");
+          const quietDeclineCopy = "Continue with the design you already agreed to.";
+          const openProposalDeclineCopy =
+            "Your agreed design stays in place. Work specific to this proposal stops, and History keeps what you submitted. Change requests and work on the agreed design stay open.";
+          const openBuildDeclineCopy =
+            "Your agreed design stays in place. Work specific to this update stops, and History keeps what you submitted. Change requests and work on the agreed design stay open.";
+          assert.equal(declineDlg.querySelector(".highbay-modal-body")?.textContent?.trim(), quietDeclineCopy,
+            "quiet Decline proposal dialog keeps concise agreed-design copy");
+          const terminalUpdates = [
+            declineUpdate("upd-applied", { state: "applied", request_revision: "rev-1", changes: [], reworded: false }),
+            declineUpdate("upd-not-applied", { state: "not_applied" }),
+            declineUpdate("upd-cancelled", { state: "cancelled" }),
+          ];
+          await renderDecline("available", { designUpdates: terminalUpdates });
+          assert.equal(dom.window.document.getElementById("workspace-decline-proposal").querySelector(".highbay-modal-body")?.textContent?.trim(),
+            quietDeclineCopy, "terminal History entries keep Decline proposal dialog quiet");
+          for (const activeStatus of [
+            { state: "pending" },
+            { state: "applying" },
+            { state: "needs_attention", attention: { kind: "cannot_apply", reason: "Check wording." } },
+          ]) {
+            await renderDecline("available", { designUpdates: [...terminalUpdates, declineUpdate("upd-open", activeStatus)] });
+            assert.equal(dom.window.document.getElementById("workspace-decline-proposal").querySelector(".highbay-modal-body")?.textContent?.trim(),
+              openProposalDeclineCopy, `open ${activeStatus.state} update switches Decline proposal dialog to open-work copy`);
+          }
+          // Roundtrip back to quiet and verify Build variant ("Discard this update?") for both states.
+          await renderDecline("available", { replacingBuild: true, designUpdates: terminalUpdates });
+          declineDlg = dom.window.document.getElementById("workspace-decline-proposal");
+          assert.equal(declineDlg.querySelector("h2")?.textContent?.trim(), "Discard this update?");
+          assert.equal(declineDlg.querySelector(".highbay-modal-body")?.textContent?.trim(), quietDeclineCopy,
+            "quiet Discard update dialog keeps concise agreed-design copy");
+          await renderDecline("available", {
+            replacingBuild: true,
+            designUpdates: [...terminalUpdates, declineUpdate("upd-build-open", { state: "applying" })],
+          });
+          declineDlg = dom.window.document.getElementById("workspace-decline-proposal");
+          assert.equal(declineDlg.querySelector(".highbay-modal-body")?.textContent?.trim(), openBuildDeclineCopy,
+            "open update switches Discard update dialog to Build open-work copy");
+          await renderDecline("available");
+          declineDlg = dom.window.document.getElementById("workspace-decline-proposal");
           const declineConfirmBtn = btnNamed(declineDlg, "Decline proposal");
           declineConfirmBtn.focus();
           await renderDecline("reconnecting");

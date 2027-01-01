@@ -11,7 +11,7 @@ import type { DesignConflictView } from "../../workspace-design-updates";
 import type { WorkspaceRequest } from "../../workspace-route";
 import { shortCommit } from "../../domain/adoption";
 import {
-  canCancelDesignUpdate, designUpdateConflictAttention, settledConflictRefreshMessage,
+  canCancelDesignUpdate, designUpdateConflictAttention, isCurrentUpdate, settledConflictRefreshMessage,
   type DesignUpdateConflictAttention, type DesignUpdateFocusTarget, type SettledDesignConflict,
 } from "../../domain/design-note";
 import { designChangePosition } from "../../domain/design-path";
@@ -341,11 +341,6 @@ function addressStageKey(address: WorkspaceAddress): string {
     default:
       return address.kind;
   }
-}
-
-/** isCurrentUpdate identifies edits that can still change the design. */
-function isCurrentUpdate({ status }: DesignUpdate): boolean {
-  return status.state === "pending" || status.state === "applying" || status.state === "needs_attention";
 }
 
 function formatUpdatePath(filePath: string): string {
