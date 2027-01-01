@@ -80,8 +80,15 @@ func (record storedChangeCard) openVersions() []string {
 // lastEvaluatedAgreement names the newest agreement with a numbered design.
 // It is empty before the first one.
 func (record storedChangeCard) lastEvaluatedAgreement() string {
+	return record.evaluatedAgreementBefore(math.MaxUint64)
+}
+
+// evaluatedAgreementBefore names the newest agreement to a draft numbered below
+// the given one, or none.
+func (record storedChangeCard) evaluatedAgreementBefore(sequence uint64) string {
 	for _, version := range slices.Backward(record.agreedVersions()) {
-		if _, agreed := record.agreementSummary(version); agreed && record.revisionDraftSeq(version) != 0 {
+		number := record.revisionDraftSeq(version)
+		if _, agreed := record.agreementSummary(version); agreed && number != 0 && number < sequence {
 			return version
 		}
 	}
@@ -319,13 +326,14 @@ func (record storedChangeCard) decisionUpdates(version string) map[string]bool {
 
 // readSettledDecisions adds the choices that stood behind one settled version.
 // The basis already holds the choices of earlier requests. An agreement states
-// which of those ended. A draft reads the removals accepted up to it.
+// which of those ended. A draft starts from the agreement before it and reads
+// the removals accepted since.
 func (record storedChangeCard) readSettledDecisions(revision storedRevision, basis decisionBasis) error {
 	states := record.settledDecisionsAt(record.revisionDraftSeq(revision.card.RequestRevision))
 	if revision.card.Status == StatusConfirmed {
+		endAgreedChoices(revision, basis)
 		for _, change := range revision.decisionChanges {
 			if change.Ended != nil {
-				endExactChoice(basis.choices, change.DecisionKey, change.Ended.Source, change.Ended.Commitment)
 				continue
 			}
 			own := states[change.DecisionKey].Choice
@@ -333,8 +341,8 @@ func (record storedChangeCard) readSettledDecisions(revision storedRevision, bas
 				return fmt.Errorf("the saved choice for decision %q does not match its agreement", change.DecisionKey)
 			}
 		}
-	} else {
-		record.endDraftChoices(revision, states, basis)
+	} else if err := record.endDraftChoices(revision, states, basis); err != nil {
+		return err
 	}
 	for key, state := range states {
 		if saved := state.Choice; saved != nil {
@@ -346,16 +354,37 @@ func (record storedChangeCard) readSettledDecisions(revision storedRevision, bas
 	return nil
 }
 
-// endDraftChoices applies the removals accepted up to a settled draft. One that
+// endAgreedChoices ends the earlier requests' choices that an agreement dropped.
+func endAgreedChoices(agreement storedRevision, basis decisionBasis) {
+	for _, change := range agreement.decisionChanges {
+		if change.Ended != nil {
+			endExactChoice(basis.choices, change.DecisionKey, change.Ended.Source, change.Ended.Commitment)
+		}
+	}
+}
+
+// endDraftChoices ends the choices dropped by the agreement before a settled
+// draft, then applies the removals accepted between the two. A removal that
 // names this change's own choice also ends the choice it had replaced, which
 // came from a request the draft builds on.
 func (record storedChangeCard) endDraftChoices(
 	draft storedRevision, states map[string]savedSettledDecision, basis decisionBasis,
-) {
+) error {
+	var agreed map[string]savedSettledDecision
+	sequence := record.revisionDraftSeq(draft.card.RequestRevision)
+	if previous := record.evaluatedAgreementBefore(sequence); previous != "" {
+		agreement, _, err := record.revisionMetadataAt(previous)
+		if err != nil {
+			return err
+		}
+		endAgreedChoices(agreement, basis)
+		agreed = record.settledDecisionsAt(record.revisionDraftSeq(previous))
+	}
 	for _, update := range record.designUpdates {
 		response, removal := update.Item.Input.AsResolveRemoval()
 		if !removal || response.Action != "remove" ||
-			!slices.Contains(states[response.DecisionKey].Updates, update.Item.UpdateID) {
+			!slices.Contains(states[response.DecisionKey].Updates, update.Item.UpdateID) ||
+			slices.Contains(agreed[response.DecisionKey].Updates, update.Item.UpdateID) {
 			continue
 		}
 		if response.Previous.Source.ChangeID != record.card.ChangeID {
@@ -369,6 +398,7 @@ func (record storedChangeCard) endDraftChoices(
 			delete(basis.choices, response.DecisionKey)
 		}
 	}
+	return nil
 }
 
 // decisionsOfUpdate names the Decisions one update answers or removes.

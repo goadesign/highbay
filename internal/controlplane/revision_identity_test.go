@@ -225,6 +225,49 @@ func TestConfirmedStudioChoicesKeepExactAgreementReferences(t *testing.T) {
 	assert.ErrorContains(t, err, "does not match its request_revision")
 }
 
+// TestAgreementIDCoversUnfinishedAnswers changes one part of an answer the
+// design does not implement yet. What the person said changes the ID. How and
+// when it was recorded does not.
+func TestAgreementIDCoversUnfinishedAnswers(t *testing.T) {
+	t.Parallel()
+	card := &genhighbay.ChangeCard{ChangeID: "receipts", Status: StatusConfirmed, Summary: "Send receipts."}
+	record := storedChangeCard{card: card, owner: "owner"}
+	identity := func(answers []*genhighbay.DecisionAnswerState) string {
+		base := record.revisionInForce()
+		revision, err := record.confirmedRevisionIdentity(card, &base, answers, nil, false)
+		require.NoError(t, err)
+		return revision
+	}
+	original := []*genhighbay.DecisionAnswerState{
+		{DecisionKey: "delivery", Answer: "Send it on Monday.", Status: decisionStatusPendingArchitect, SeenRevision: "first"},
+		{
+			DecisionKey: "format", Answer: "Brief", Commitment: new("Record the result."),
+			Status: decisionStatusOptionsUpdated, SeenRevision: "first",
+		},
+	}
+	for name, test := range map[string]struct {
+		change func(answers []*genhighbay.DecisionAnswerState)
+		sameID bool
+	}{
+		"own words":      {change: func(a []*genhighbay.DecisionAnswerState) { a[0].Answer = "Send it on Friday." }},
+		"question":       {change: func(a []*genhighbay.DecisionAnswerState) { a[0].DecisionKey = "schedule" }},
+		"option label":   {change: func(a []*genhighbay.DecisionAnswerState) { a[1].Answer = "Short" }},
+		"option promise": {change: func(a []*genhighbay.DecisionAnswerState) { a[1].Commitment = new("Record the time.") }},
+		"order":          {change: slices.Reverse[[]*genhighbay.DecisionAnswerState], sameID: true},
+		"status and version": {sameID: true, change: func(a []*genhighbay.DecisionAnswerState) {
+			a[0].Status, a[0].SeenRevision = decisionStatusOptionsUpdated, "second"
+			a[1].Status, a[1].SupersededBy = decisionStatusSuperseded, new("intervening_edit")
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			changed := cloneDecisionAnswers(original)
+			test.change(changed)
+			assert.Equal(t, test.sameID, identity(original) == identity(changed))
+		})
+	}
+}
+
 // TestSavedAgreementRejectsAddedChoices requires the reader to reject choices
 // added to an agreement whose ID was computed without them.
 func TestSavedAgreementRejectsAddedChoices(t *testing.T) {

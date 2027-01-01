@@ -158,6 +158,38 @@ func TestReopenedDeclinedVersionKeepsItsDecisions(t *testing.T) {
 			after: func(*declinedAnswersFixture) {},
 			shows: declinedAgreedKey + ": recorded_here",
 		},
+		{
+			name: "an earlier request's choice made after its own was removed and agreed",
+			before: func(f *declinedAnswersFixture) {
+				f.revise("without")
+				f.saveAppliedRemoval()
+				require.NoError(f.t, f.agree())
+				change := f.card
+				f.proposeChange("chg-earlier", "earlier request", one...)
+				f.answer(declinedAgreedKey, 0)
+				require.NoError(f.t, f.agree())
+				f.earlier, f.card = f.card, change
+				f.revise("last draft", one...)
+			},
+			after: func(*declinedAnswersFixture) {},
+			shows: declinedAgreedKey + ": settled_in_predecessor",
+		},
+		{
+			name: "no choice of an earlier request that its agreement dropped",
+			before: func(f *declinedAnswersFixture) {
+				change := f.card
+				f.proposeChange("chg-earlier", "earlier request", declinedNewKey)
+				f.answer(declinedNewKey, 0)
+				require.NoError(f.t, f.agree())
+				f.earlier, f.card = f.card, change
+				f.revise("dropped", one...)
+				f.saveAppliedRemoval()
+				require.NoError(f.t, f.agree())
+				f.revise("last draft", both...)
+			},
+			after: func(*declinedAnswersFixture) {},
+			shows: declinedNewKey + ": open",
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
@@ -483,6 +515,73 @@ func TestRepeatedAgreementCoversOtherChoices(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestRepeatedAgreementKeepsTypedAnswers restores the design of an earlier
+// agreement after the person answered an unfinished Flow in other words. The
+// server applies every answer and restore.
+func TestRepeatedAgreementKeepsTypedAnswers(t *testing.T) {
+	t.Parallel()
+	const monday, friday = "Send it on Monday.", "Send it on Friday."
+	f := newDeclinedAnswersFixture(t)
+	f.useDraft("start")
+	later := *f.decisions[declinedNewKey]
+	later.FlowKey = declinedLaterFlow
+	f.decisions[declinedNewKey] = &later
+	answer := func(words, tag string) string {
+		_, err := f.cp.AnswerDecisions(f.user, &genhighbay.AnswerDecisionsPayload{
+			ChangeID: f.card.ChangeID, RequestRevision: f.latest(),
+			Answers: []*genhighbay.DecisionSubmission{{
+				DecisionKey: declinedNewKey, Answer: genhighbay.NewDecisionChoiceCustomAnswer(
+					genhighbay.DecisionChoiceBranchCustomAnswer(words)),
+			}},
+		})
+		require.NoError(t, err)
+		f.apply(tag, declinedNewKey)
+		require.NoError(t, f.agree())
+		return f.card.RequestRevision
+	}
+	restore := func(target, tag string) {
+		_, err := f.cp.RestoreDesignRevision(f.user, &genhighbay.RestoreDesignRevisionPayload{
+			ChangeID: f.card.ChangeID, BaseRevision: f.latest(), TargetRevision: target,
+			IdempotencyKey: fmt.Sprintf("restore-%d", f.operations),
+		})
+		require.NoError(t, err)
+		f.apply(tag, declinedNewKey)
+	}
+	assertWords := func(want map[string]string, when string) {
+		t.Helper()
+		for revision, words := range want {
+			saved := findAnswerByKey(readDecisionSnapshot(
+				t, f.cp, f.user, f.card.ChangeID, revision).DecisionAnswers, declinedNewKey)
+			require.NotNil(t, saved, when)
+			assert.Equal(t, words, saved.Answer, when)
+			assert.Nil(t, saved.Commitment, when)
+		}
+	}
+	f.propose("start", declinedNewKey)
+	first := answer(monday, "first")
+	second := answer(friday, "second")
+	want := map[string]string{first: monday, second: friday}
+	assertWords(want, "after two agreements")
+
+	restore(first, "first")
+	assertWords(want, "while the repeat waits")
+	f.decline()
+	assertWords(want, "after declining the repeat")
+
+	restore(first, "first")
+	require.NoError(t, f.agree())
+	repeat := f.card.RequestRevision
+	require.NotContains(t, want, repeat, "other words need another agreement ID")
+	want[repeat] = friday
+	assertWords(want, "after agreeing to the repeat")
+
+	restore(second, "second")
+	require.NoError(t, f.agree())
+	assert.Equal(t, second, f.card.RequestRevision, "the same words keep the agreement ID")
+	f.restart()
+	assertWords(want, "after a restart")
 }
 
 // TestReplacingTheDesignKeepsEverythingElse covers each saved field, so a new

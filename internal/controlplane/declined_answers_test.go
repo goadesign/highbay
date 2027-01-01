@@ -5,6 +5,8 @@ package controlplane
 import (
 	"context"
 	"fmt"
+	"maps"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -38,6 +40,8 @@ type declinedAnswersFixture struct {
 	card *genhighbay.ChangeCard
 	// decisions supplies the evaluated Decisions by key.
 	decisions map[string]*genhighbay.StudioDecision
+	// module supplies a design that generates, for tests that apply updates.
+	module map[string]string
 	// operations counts the seeded evaluations.
 	operations int
 }
@@ -405,7 +409,9 @@ func (f *declinedAnswersFixture) evaluate(tag string, keys ...string) *string {
 	}
 	// Agreement needs a finished Flow that differs from the agreed design.
 	evaluation.Flows[0].Steps[1].Summary = "Confirmed canary rollback completes: " + tag
-	op := seedStudioRefreshOp(f.t, f.cp, agreedOwner, fmt.Sprintf("%032x", f.operations), tag, evaluation)
+	op := seedStudioAuthoredRefreshOp(
+		f.t, f.cp, agreedOwner, fmt.Sprintf("%032x", f.operations), tag, evaluation, f.designFiles(tag),
+	)
 	if f.earlier != nil {
 		dir, dev, ino := f.cp.currentWorkspaceTarget()
 		key := storyRefreshKey{owner: agreedOwner, workspaceDir: dir, workspaceDev: dev, workspaceIno: ino}
@@ -416,6 +422,26 @@ func (f *declinedAnswersFixture) evaluate(tag string, keys ...string) *string {
 		f.cp.storyRefreshMu.Unlock()
 	}
 	return &op
+}
+
+// designFiles returns the authored files of the version with this tag.
+func (f *declinedAnswersFixture) designFiles(tag string) map[string]string {
+	if f.module == nil {
+		return map[string]string{"design/stories/incidents.go": fmt.Sprintf("package stories // %s\n", tag)}
+	}
+	files := maps.Clone(f.module)
+	files["docs/design/index.md"] += "\nNote: " + tag + "\n"
+	return files
+}
+
+// useDraft gives the project a design that generates and a draft holding the
+// version with this tag, so the server can apply Design updates.
+func (f *declinedAnswersFixture) useDraft(tag string) {
+	f.t.Helper()
+	f.module = studioTwoServiceModule(f.t)
+	writeWorkspaceFiles(f.t, f.options.WorkspaceDir, f.module)
+	readDraftForTest(f.t, f.cp)
+	writeWorkspaceFiles(f.t, filepath.Join(f.options.WorkspaceDir, draftFolderName), f.designFiles(tag))
 }
 
 // propose saves the first version of the change.
@@ -440,6 +466,24 @@ func (f *declinedAnswersFixture) revise(tag string, keys ...string) {
 	card, err := f.cp.ReviseChange(f.guide, &genhighbay.ReviseChangePayload{
 		ChangeID: f.card.ChangeID, RequestRevision: f.latest(), Prompt: f.card.Prompt,
 		RevisionNote: "Update the summary.", StoryRefreshOpID: f.evaluate(tag, keys...),
+		Analysis: studioCP1RevisionAnalysis(f.card.Examples),
+	})
+	require.NoError(f.t, err)
+	f.card = card
+}
+
+// apply takes the next queued Design update and publishes its result.
+func (f *declinedAnswersFixture) apply(tag string, keys ...string) {
+	f.t.Helper()
+	taken, err := f.cp.TakeDesignUpdate(f.guide, &genhighbay.TakeDesignUpdatePayload{ChangeID: f.card.ChangeID})
+	require.NoError(f.t, err)
+	work, ok := taken.Work.AsApplying()
+	require.True(f.t, ok, "the update is %s", taken.Work.Kind())
+	op := f.evaluate(tag, keys...)
+	bindSeededRefreshToAssignment(f.t, f.cp, f.guide, f.card.ChangeID, work.UpdateID, work.RequestRevision, *op)
+	card, err := f.cp.ReviseChange(f.guide, &genhighbay.ReviseChangePayload{
+		ChangeID: f.card.ChangeID, RequestRevision: work.RequestRevision, Prompt: f.card.Prompt,
+		RevisionNote: "Update the summary.", StoryRefreshOpID: op, DesignUpdateID: &work.UpdateID,
 		Analysis: studioCP1RevisionAnalysis(f.card.Examples),
 	})
 	require.NoError(f.t, err)

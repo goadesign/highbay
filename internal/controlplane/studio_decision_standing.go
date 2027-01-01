@@ -203,7 +203,7 @@ func (c *ControlPlane) readDecisionBasis(
 // can be traced to a verified, non-exploratory answer.
 func (b decisionBasis) acceptChoices(prior storedRevision, decisions []*genhighbay.StudioDecision) {
 	for _, answer := range prior.decisionAnswers {
-		if answer == nil || answer.Status != decisionStatusConfirmed || answer.VerifiedAtRevision == nil || answer.Commitment == nil {
+		if !finalizedAnswer(answer) {
 			continue
 		}
 		decision := findDecision(decisions, answer.DecisionKey)

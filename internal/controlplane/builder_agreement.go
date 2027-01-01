@@ -90,8 +90,7 @@ func authorizedBuilderOption(
 		return nil
 	}
 	answer := assessment.answers[decision.Key]
-	if answer == nil || answer.Status != decisionStatusConfirmed ||
-		answer.VerifiedAtRevision == nil || answer.Commitment == nil {
+	if !finalizedAnswer(answer) {
 		return nil
 	}
 	return optionWithCommitment(decision, *answer.Commitment)

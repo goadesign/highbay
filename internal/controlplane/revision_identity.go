@@ -25,6 +25,17 @@ type (
 		Commitment string `json:"commitment"`
 	}
 
+	// canonicalUnfinishedAnswer records what the owner answered where the agreed
+	// design does not yet implement it. It authorizes nothing.
+	canonicalUnfinishedAnswer struct {
+		// DecisionKey identifies the choice within the evaluated Story.
+		DecisionKey string `json:"decision_key"`
+		// Answer holds the owner's own words, or the label of the chosen option.
+		Answer string `json:"answer"`
+		// Commitment is the chosen option's promise. Own words have none.
+		Commitment string `json:"commitment,omitempty"`
+	}
+
 	// canonicalAnswerPair is a deterministic key/value entry for JSON hashing.
 	canonicalAnswerPair struct {
 		// ID is the ambiguity question ID.
@@ -91,6 +102,9 @@ type (
 		ConfirmedBy string `json:"confirmed_by"`
 		// StudioChoices holds the choices finalized at Agreement, in Decision key order.
 		StudioChoices []canonicalStudioChoice `json:"studio_choices,omitempty"`
+		// UnfinishedAnswers holds the other answers saved with the agreement, in
+		// Decision key order, so later answers cannot replace them under its ID.
+		UnfinishedAnswers []canonicalUnfinishedAnswer `json:"unfinished_answers,omitempty"`
 		// DecisionChanges binds the earlier choices that ended or that this change
 		// still holds without using them in the agreed design.
 		DecisionChanges []savedDecisionChange `json:"decision_changes,omitempty"`
@@ -219,6 +233,7 @@ func computeCanonicalRevisionWithEvidence(
 	}
 	if card.Status == StatusConfirmed {
 		payload.StudioChoices = finalizedStudioChoices(decisionAnswers)
+		payload.UnfinishedAnswers = unfinishedAnswers(decisionAnswers)
 	}
 	raw, err := json.Marshal(payload)
 	if err != nil {
@@ -267,8 +282,7 @@ func (record storedChangeCard) confirmedRevisionIdentity(
 func finalizedStudioChoices(answers []*genhighbay.DecisionAnswerState) []canonicalStudioChoice {
 	var choices []canonicalStudioChoice
 	for _, answer := range answers {
-		if answer == nil || answer.Status != decisionStatusConfirmed ||
-			answer.VerifiedAtRevision == nil || answer.Commitment == nil {
+		if !finalizedAnswer(answer) {
 			continue
 		}
 		choices = append(choices, canonicalStudioChoice{
@@ -281,4 +295,31 @@ func finalizedStudioChoices(answers []*genhighbay.DecisionAnswerState) []canonic
 		return cmp.Compare(a.DecisionKey, b.DecisionKey)
 	})
 	return choices
+}
+
+// unfinishedAnswers selects every recorded answer that is not finalized. The ID
+// ignores their order, status and the versions that recorded them.
+func unfinishedAnswers(answers []*genhighbay.DecisionAnswerState) []canonicalUnfinishedAnswer {
+	var unfinished []canonicalUnfinishedAnswer
+	for _, answer := range answers {
+		if answer == nil || finalizedAnswer(answer) {
+			continue
+		}
+		unfinished = append(unfinished, canonicalUnfinishedAnswer{
+			DecisionKey: answer.DecisionKey,
+			Answer:      answer.Answer,
+			Commitment:  derefStr(answer.Commitment),
+		})
+	}
+	slices.SortFunc(unfinished, func(a, b canonicalUnfinishedAnswer) int {
+		return cmp.Compare(a.DecisionKey, b.DecisionKey)
+	})
+	return unfinished
+}
+
+// finalizedAnswer reports whether the design implements the promise the owner
+// authorized with this answer.
+func finalizedAnswer(answer *genhighbay.DecisionAnswerState) bool {
+	return answer != nil && answer.Status == decisionStatusConfirmed &&
+		answer.VerifiedAtRevision != nil && answer.Commitment != nil
 }

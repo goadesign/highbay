@@ -4151,19 +4151,23 @@ out asks about it again. Answers and removals accepted before the agreement stil
 count.
 
 When the person agrees to or declines a proposal, Highbay records the Decisions
-behind each of its versions. `get_studio_snapshot` and later requests read that
-record, so nothing proposed afterwards changes it. Each version shows answers and
-removals from the versions before it and nothing from later ones. Choices from an
-earlier request still come from that request's own record.
+behind each of its versions. `get_studio_snapshot` reads that record, so nothing
+proposed afterwards changes what an agreement or a declined version shows. Each
+version shows answers and removals from the versions before it and nothing from
+later ones. Choices from an earlier request still come from that request's own
+record. A request proposed on a version that was still waiting reads the earlier
+request's current agreement to that design.
 
 A version ID identifies content, so a later proposal can repeat one. The ID then
 shows the latest version saved with that content. An agreement has its own ID,
 which repeating a draft never changes.
 
-Agreeing twice to the same design with the same choices gives the same ID. If
-the person's choices differ, the new agreement gets its own ID. For example, they
-may have dropped a choice made in an earlier request. The first agreement and
-the requests built on it keep their choices.
+Agreeing twice to the same design with the same answers gives the same ID. If
+the person's answers differ, the new agreement gets its own ID. For example, they
+may have dropped a choice made in an earlier request. On a Flow that is not
+finished, they may have typed "Send it on Friday" where they first typed "Send it
+on Monday". The first agreement keeps its answers, and so does a request whose
+saved `based_on` names that agreement.
 
 Each applied update reports the person's decision in `proposal_outcome`:
 
