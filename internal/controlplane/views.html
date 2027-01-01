@@ -143270,8 +143270,8 @@ var import_jsx_runtime101 = __toESM(require_jsx_runtime(), 1), STARTING_RESULT_L
 file: "Updates file",
 empty_file: "Leaves empty file",
 replaced_file: "Replaces whole file",
-restored_file: "Restores deleted file",
-restored_empty_file: "Restores empty file",
+restored_file: "Adds file",
+restored_empty_file: "Adds empty file",
 deleted: "Deletes file"
 };
 function buildSourceChoices(sources) {
@@ -143291,18 +143291,18 @@ absent: "This file isn\u2019t present after ".concat(source.name, ".")
 );
 return choices;
 }
-function startingResultNote(effect, copy) {
+function startingResultNote(effect) {
 switch (effect) {
 case "replaced_file":
-return copy.replacedNote;
+return "This replaces the entire file in your proposal. Review the starting file before continuing.";
 case "empty_file":
 return "The starting copy leaves this file empty.";
 case "restored_file":
-return "The starting copy restores this file, which was deleted in the current proposal.";
+return "The starting copy adds this file, which isn\u2019t in your current proposal.";
 case "restored_empty_file":
-return "The starting copy restores this file as an empty file.";
+return "The starting copy adds this file as an empty file; it isn\u2019t in your current proposal.";
 case "deleted":
-return "The starting copy deletes this file.";
+return "This file won\u2019t be in the starting copy.";
 case "file":
 return null;
 }
@@ -143324,7 +143324,6 @@ earlierLabel
 ] }),
 lead: "On conflicting lines, incoming edits replace yours. Highbay applies project changes first, then changes from earlier requests in order. You\u2019ll review the new proposal before agreeing.",
 footerHelp,
-replacedNote: "Both sides added this file; the starting copy replaces it with the last applied source.",
 proceedLabel: startingAction,
 stopLabel: "Stop refresh"
 };
@@ -143337,7 +143336,6 @@ paneSub: /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)(import_jsx_runtime101.F
 ] }),
 lead: "The Architect starts with the project\u2019s version on conflicting lines. You\u2019ll review the new proposal before agreeing.",
 footerHelp,
-replacedNote: "Both sides added this file; the starting copy replaces it with the project\u2019s file.",
 proceedLabel: startingAction,
 stopLabel: "Stop refresh"
 };
@@ -143348,7 +143346,6 @@ countLine: "".concat(fileCount, " ").concat(plural2, " with the current proposal
 paneSub: "Saved design edit",
 lead: "The Architect starts with your saved edit on conflicting lines. You\u2019ll review the new proposal before agreeing.",
 footerHelp,
-replacedNote: "Both sides added this file; the starting copy replaces it with your saved edit.",
 proceedLabel: startingAction,
 stopLabel: "Stop edit"
 };
@@ -143358,7 +143355,6 @@ countLine: "".concat(fileCount, " ").concat(plural2, " with the current proposal
 paneSub: "Undo an update",
 lead: "For conflicting lines, the Architect starts with the text from before this update. You\u2019ll review the new proposal before agreeing.",
 footerHelp,
-replacedNote: "Both sides added this file; the starting copy replaces it with the version from before this update.",
 proceedLabel: fileCount === 1 ? "Continue undo" : "Continue undo (".concat(fileCount, " files)"),
 stopLabel: "Stop undo"
 };
@@ -143560,7 +143556,7 @@ let proceedHeldReason = loadingCurrent || pagedLoadingInitial ? "Wait for the se
 key: file2.path,
 name: file2.path,
 status: STARTING_RESULT_LABEL[file2.starting_result]
-})), effectNote = activeFile === void 0 ? null : startingResultNote(activeFile.starting_result, copy), scrollableList = files.length > 4;
+})), effectNote = activeFile === void 0 ? null : startingResultNote(activeFile.starting_result), scrollableList = files.length > 4;
 function renderPagedText(versionKey2, name, absent) {
 if (request === void 0)
 return /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { children: "Open this overlap in Highbay to inspect this version." });
@@ -143595,7 +143591,7 @@ return activeView === "diff" ? detail.patch.content.type === "omitted" && detail
 "starting_result",
 "Starting file: ".concat(detail.path),
 detail.starting_result,
-"This file will be deleted from the starting copy."
+"This file isn\u2019t in the starting copy."
 ) : activeView === "current" ? renderVersionContent(
 "current",
 "Current proposal: ".concat(detail.path),

@@ -45180,15 +45180,20 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       assert.match(text, /Leaves empty file/);
       assert.match(text, /The starting copy leaves this file empty\./);
       assert.match(text, /Deletes file/);
-      assert.match(text, /Restores deleted file/);
-      assert.match(text, /Restores empty file/);
+      assert.match(text, /Adds file/);
+      assert.match(text, /Adds empty file/);
       await h.chooseView("Starting file");
       assert.match(h.document.body.textContent, /This file is empty\./);
 
+      await h.React.act(async () => { h.document.querySelector('[data-file-key="design/restored.go"]').click(); });
+      assert.match(h.document.body.textContent, /The starting copy adds this file, which isn’t in your current proposal\./);
+      await h.React.act(async () => { h.document.querySelector('[data-file-key="design/restored-empty.go"]').click(); });
+      assert.match(h.document.body.textContent, /The starting copy adds this file as an empty file; it isn’t in your current proposal\./);
+
       await h.React.act(async () => { h.document.querySelector('[data-file-key="design/removed.go"]').click(); });
-      assert.match(h.document.body.textContent, /The starting copy deletes this file\./);
+      assert.match(h.document.body.textContent, /This file won’t be in the starting copy\./);
       await h.chooseView("Starting file");
-      assert.match(h.document.body.textContent, /This file will be deleted from the starting copy\./);
+      assert.match(h.document.body.textContent, /This file isn’t in the starting copy\./);
     } finally {
       await h.cleanup();
     }
@@ -45453,7 +45458,7 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
                 starting_result: "replaced_file",
                 sources: [
                   { name: "Project commit bbbbbbb", before: "source_0_before", after: "source_0_after" },
-                  { name: "Earlier request “Checkout” (chg-a)", before: "source_1_before", after: "source_1_after" },
+                  { name: "Request 1 “Retry a failed ping”", before: "source_1_before", after: "source_1_after" },
                 ],
               },
               {
@@ -45461,8 +45466,8 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
                 starting_result: "file",
                 sources: [
                   { name: "Project commit bbbbbbb", before: "source_0_before", after: "source_0_after" },
-                  { name: "Earlier request “Checkout” (chg-a)", before: "source_1_before", after: "source_1_after" },
-                  { name: "Earlier request “Billing” (chg-b)", before: "source_2_before", after: "source_2_after" },
+                  { name: "Request 1 “Retry a failed ping”", before: "source_1_before", after: "source_1_after" },
+                  { name: "Request 2 “Retry a failed ping”", before: "source_2_before", after: "source_2_after" },
                 ],
               },
             ],
@@ -45479,7 +45484,7 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       assert.match(h.document.body.textContent,
         /On conflicting lines, incoming edits replace yours\. Highbay applies project changes first, then changes from earlier requests in order\. You’ll review the new proposal before agreeing\./);
       assert.match(h.document.body.textContent,
-        /Both sides added this file; the starting copy replaces it with the last applied source\./);
+        /This replaces the entire file in your proposal\. Review the starting file before continuing\./);
 
       const flowOptions = await h.openViewMenu();
       assert.deepEqual(flowOptions.map((el) => el.textContent.trim()), [
@@ -45488,26 +45493,26 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
         "Current proposal",
         "Before: Project commit bbbbbbb",
         "After: Project commit bbbbbbb",
-        "Before: Earlier request “Checkout” (chg-a)",
-        "After: Earlier request “Checkout” (chg-a)",
+        "Before: Request 1 “Retry a failed ping”",
+        "After: Request 1 “Retry a failed ping”",
       ]);
       await h.React.act(async () => {
         h.document.activeElement.dispatchEvent(new h.document.defaultView.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       });
 
       // Absent source version renders plain-English absence without End of file noise.
-      await h.chooseView("Before: Earlier request “Checkout” (chg-a)");
+      await h.chooseView("Before: Request 1 “Retry a failed ping”");
       assert.equal(textRequests.at(-1)?.version, "source_1_before");
-      assert.match(h.document.body.textContent, /This file wasn’t present before Earlier request “Checkout” \(chg-a\)\./);
+      assert.match(h.document.body.textContent, /This file wasn’t present before Request 1 “Retry a failed ping”\./);
       assert.doesNotMatch(h.document.body.textContent, /End of file\./);
 
       // Single-page source text renders cleanly without End of file or Load more noise.
-      await h.chooseView("After: Earlier request “Checkout” (chg-a)");
+      await h.chooseView("After: Request 1 “Retry a failed ping”");
       assert.equal(textRequests.at(-1)?.version, "source_1_after");
       assert.match(h.document.body.textContent, /\/\/ Checkout flow/);
       assert.doesNotMatch(h.document.body.textContent, /End of file\.|Load more/);
 
-      // Switching to go.mod resets to Changes from current proposal and lists all 3 sources in server order.
+      // Switching to go.mod resets to Changes from current proposal and keeps identical titles distinct via Request N.
       await h.React.act(async () => { h.document.querySelector('[data-file-key="go.mod"]').click(); });
       assert.equal(h.currentViewLabel(), "Changes from current proposal");
       const goModOptions = await h.openViewMenu();
@@ -45517,17 +45522,17 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
         "Current proposal",
         "Before: Project commit bbbbbbb",
         "After: Project commit bbbbbbb",
-        "Before: Earlier request “Checkout” (chg-a)",
-        "After: Earlier request “Checkout” (chg-a)",
-        "Before: Earlier request “Billing” (chg-b)",
-        "After: Earlier request “Billing” (chg-b)",
+        "Before: Request 1 “Retry a failed ping”",
+        "After: Request 1 “Retry a failed ping”",
+        "Before: Request 2 “Retry a failed ping”",
+        "After: Request 2 “Retry a failed ping”",
       ]);
       await h.React.act(async () => {
         h.document.activeElement.dispatchEvent(new h.document.defaultView.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       });
 
       // Failed source read holds Proceed, keeps Stop enabled, retries cleanly, and pages to End of file.
-      await h.chooseView("After: Earlier request “Billing” (chg-b)");
+      await h.chooseView("After: Request 2 “Retry a failed ping”");
       assert.equal(textRequests.at(-1)?.version, "source_2_after");
       assert.match(h.document.body.textContent, /Source text temporarily unavailable\./);
       assert.equal(h.btn("Use these 2 starting files").disabled, true, "Proceed held while source read failed");
@@ -45536,7 +45541,7 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       // Switching away and back (A -> B -> A) clears transient source error and re-fetches cleanly.
       await h.chooseView("Changes from current proposal");
       assert.equal(h.btn("Use these 2 starting files").disabled, false);
-      await h.chooseView("After: Earlier request “Billing” (chg-b)");
+      await h.chooseView("After: Request 2 “Retry a failed ping”");
       assert.match(h.document.body.textContent, /module billing/);
       assert.match(h.document.body.textContent, /More of this file remains\./);
       assert.equal(h.btn("Use these 2 starting files").disabled, false);
@@ -45547,7 +45552,7 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       assert.match(h.document.body.textContent, /End of file\./);
 
       // Switching away from an in-flight source read aborts it and ignores late completion.
-      await h.chooseView("Before: Earlier request “Billing” (chg-b)");
+      await h.chooseView("Before: Request 2 “Retry a failed ping”");
       assert.equal(h.btn("Use these 2 starting files").disabled, true, "Proceed held while source read loads");
       await h.chooseView("Changes from current proposal");
       assert.equal(abortedVersions.includes("source_2_before"), true, "switching away aborts in-flight source read");

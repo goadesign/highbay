@@ -49,7 +49,6 @@ interface OverlapCopy {
   paneSub: React.ReactNode;
   lead: string;
   footerHelp: string;
-  replacedNote: string;
   proceedLabel: string;
   stopLabel: string;
 }
@@ -69,8 +68,8 @@ const STARTING_RESULT_LABEL: Record<StartingResultKind, string> = {
   file: "Updates file",
   empty_file: "Leaves empty file",
   replaced_file: "Replaces whole file",
-  restored_file: "Restores deleted file",
-  restored_empty_file: "Restores empty file",
+  restored_file: "Adds file",
+  restored_empty_file: "Adds empty file",
   deleted: "Deletes file",
 };
 
@@ -95,18 +94,18 @@ function buildSourceChoices(sources: readonly DesignOverlapSource[]): OverlapSou
 }
 
 /** startingResultNote explains destructive or whole-file server effects directly from the server descriptor. */
-function startingResultNote(effect: StartingResultKind, copy: OverlapCopy): string | null {
+function startingResultNote(effect: StartingResultKind): string | null {
   switch (effect) {
     case "replaced_file":
-      return copy.replacedNote;
+      return "This replaces the entire file in your proposal. Review the starting file before continuing.";
     case "empty_file":
       return "The starting copy leaves this file empty.";
     case "restored_file":
-      return "The starting copy restores this file, which was deleted in the current proposal.";
+      return "The starting copy adds this file, which isn’t in your current proposal.";
     case "restored_empty_file":
-      return "The starting copy restores this file as an empty file.";
+      return "The starting copy adds this file as an empty file; it isn’t in your current proposal.";
     case "deleted":
-      return "The starting copy deletes this file.";
+      return "This file won’t be in the starting copy.";
     case "file":
       return null;
   }
@@ -129,7 +128,6 @@ function overlapCopy(input: DesignUpdate["input"], fileCount: number): OverlapCo
           paneSub: <>Request to update proposal · Project commit <code title={input.source.project_commit}>{commit}</code> and {earlierLabel}</>,
           lead: "On conflicting lines, incoming edits replace yours. Highbay applies project changes first, then changes from earlier requests in order. You’ll review the new proposal before agreeing.",
           footerHelp,
-          replacedNote: "Both sides added this file; the starting copy replaces it with the last applied source.",
           proceedLabel: startingAction,
           stopLabel: "Stop refresh",
         };
@@ -139,7 +137,6 @@ function overlapCopy(input: DesignUpdate["input"], fileCount: number): OverlapCo
         paneSub: <>Request to update proposal · Project commit <code title={input.source.project_commit}>{commit}</code></>,
         lead: "The Architect starts with the project’s version on conflicting lines. You’ll review the new proposal before agreeing.",
         footerHelp,
-        replacedNote: "Both sides added this file; the starting copy replaces it with the project’s file.",
         proceedLabel: startingAction,
         stopLabel: "Stop refresh",
       };
@@ -150,7 +147,6 @@ function overlapCopy(input: DesignUpdate["input"], fileCount: number): OverlapCo
         paneSub: "Saved design edit",
         lead: "The Architect starts with your saved edit on conflicting lines. You’ll review the new proposal before agreeing.",
         footerHelp,
-        replacedNote: "Both sides added this file; the starting copy replaces it with your saved edit.",
         proceedLabel: startingAction,
         stopLabel: "Stop edit",
       };
@@ -160,7 +156,6 @@ function overlapCopy(input: DesignUpdate["input"], fileCount: number): OverlapCo
         paneSub: "Undo an update",
         lead: "For conflicting lines, the Architect starts with the text from before this update. You’ll review the new proposal before agreeing.",
         footerHelp,
-        replacedNote: "Both sides added this file; the starting copy replaces it with the version from before this update.",
         proceedLabel: fileCount === 1 ? "Continue undo" : `Continue undo (${fileCount} files)`,
         stopLabel: "Stop undo",
       };
@@ -467,7 +462,7 @@ export function useDesignUpdateConflict({
     name: file.path,
     status: STARTING_RESULT_LABEL[file.starting_result],
   }));
-  const effectNote = activeFile === undefined ? null : startingResultNote(activeFile.starting_result, copy);
+  const effectNote = activeFile === undefined ? null : startingResultNote(activeFile.starting_result);
   const scrollableList = files.length > 4;
 
   function renderPagedText(versionKey: string, name: string, absent: string) {
@@ -543,7 +538,7 @@ export function useDesignUpdateConflict({
         "starting_result",
         `Starting file: ${detail.path}`,
         detail.starting_result,
-        "This file will be deleted from the starting copy.",
+        "This file isn’t in the starting copy.",
       );
     }
     if (activeView === "current") {
