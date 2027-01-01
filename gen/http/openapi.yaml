@@ -3349,6 +3349,205 @@ paths:
                             timeout: false
             schemes:
                 - http
+    /changes/{change_id}/design-updates/{update_id}/conflict-file:
+        get:
+            tags:
+                - highbay
+            summary: get_design_update_conflict_file highbay
+            description: Open one listed path in the owner's complete overlap review and inspect the starting change.
+            operationId: highbay#get_design_update_conflict_file
+            parameters:
+                - name: request_revision
+                  in: query
+                  description: Exact proposal revision named by the overlap review or active assignment.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{64}$
+                - name: path
+                  in: query
+                  description: Exact path listed by this review or assignment.
+                  required: true
+                  type: string
+                  minLength: 1
+                - name: change_id
+                  in: path
+                  description: Change Card owning the update.
+                  required: true
+                  type: string
+                  minLength: 1
+                - name: update_id
+                  in: path
+                  description: Saved Design update to act on.
+                  required: true
+                  type: string
+                  minLength: 1
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/DesignOverlapDetail'
+                        required:
+                            - path
+                            - base
+                            - current
+                            - incoming
+                            - starting_result
+                            - patch
+                "403":
+                    description: 'forbidden: The caller does not own the review or have its active Architect assignment.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetDesignUpdateConflictFileForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: The update or the requested overlap file does not exist.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetDesignUpdateConflictFileNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The review, assignment or continuation no longer matches the requested source.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetDesignUpdateConflictFileConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read a required version of the file.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetDesignUpdateConflictFileUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /changes/{change_id}/design-updates/{update_id}/conflict-text:
+        get:
+            tags:
+                - highbay
+            summary: get_design_update_conflict_text highbay
+            description: Read bounded pages of a version listed in the owner's exact overlap review, including large files whose text does not fit the inline comparison.
+            operationId: highbay#get_design_update_conflict_text
+            parameters:
+                - name: request_revision
+                  in: query
+                  description: Exact proposal revision named by the overlap review or active assignment.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{64}$
+                - name: path
+                  in: query
+                  description: Exact path listed by this review or assignment.
+                  required: true
+                  type: string
+                  minLength: 1
+                - name: version
+                  in: query
+                  description: The version in the selected overlap file.
+                  required: true
+                  type: string
+                  enum:
+                    - base
+                    - current
+                    - incoming
+                    - starting_result
+                - name: cursor
+                  in: query
+                  description: Continuation returned for the previous page of this file version.
+                  required: false
+                  type: string
+                - name: change_id
+                  in: path
+                  description: Change Card owning the update.
+                  required: true
+                  type: string
+                  minLength: 1
+                - name: update_id
+                  in: path
+                  description: Saved Design update to act on.
+                  required: true
+                  type: string
+                  minLength: 1
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/DesignOverlapTextPage'
+                        required:
+                            - content
+                            - total_bytes
+                "403":
+                    description: 'forbidden: The caller does not own the review or have its active Architect assignment.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetDesignUpdateConflictTextForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: The update or the requested overlap file does not exist.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetDesignUpdateConflictTextNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The review, assignment or continuation no longer matches the requested source.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetDesignUpdateConflictTextConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read a required version of the file.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetDesignUpdateConflictTextUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
     /changes/{change_id}/design-updates/{update_id}/refresh:
         post:
             tags:
@@ -3457,7 +3656,7 @@ paths:
             tags:
                 - highbay
             summary: resolve_design_update highbay
-            description: Resolve an overlapping edit by putting the person's text back in the queue or accepting the Architect's text as the outcome.
+            description: Proceed from the complete overlap review for an exact proposal, or stop the update and keep the current proposal.
             operationId: highbay#resolve_design_update
             parameters:
                 - name: change_id
@@ -3478,6 +3677,7 @@ paths:
                   schema:
                     $ref: '#/definitions/HighbayResolveDesignUpdateRequestBody'
                     required:
+                        - request_revision
                         - resolution
             responses:
                 "200":
@@ -24115,6 +24315,105 @@ definitions:
         required:
             - reference
             - quotation
+    DesignOverlapDetail:
+        title: DesignOverlapDetail
+        type: object
+        properties:
+            base:
+                $ref: '#/definitions/FileText'
+            current:
+                $ref: '#/definitions/FileText'
+            incoming:
+                $ref: '#/definitions/FileText'
+            patch:
+                $ref: '#/definitions/FilePatch'
+            path:
+                type: string
+                description: The reviewed file's exact repository-relative path.
+                example: Sint et rerum vel.
+            starting_result:
+                $ref: '#/definitions/FileText'
+        description: The three input versions of one reviewed overlap, its proposed starting file, and the patch from the current proposal to that file.
+        example:
+            base:
+                content:
+                    type: omitted
+                    value: non_text
+            current:
+                content:
+                    type: omitted
+                    value: non_text
+            incoming:
+                content:
+                    type: omitted
+                    value: non_text
+            patch:
+                content:
+                    type: metadata_only
+                    value: {}
+            path: Sint et rerum vel.
+            starting_result:
+                content:
+                    type: omitted
+                    value: non_text
+        required:
+            - path
+            - base
+            - current
+            - incoming
+            - starting_result
+            - patch
+    DesignOverlapFile:
+        title: DesignOverlapFile
+        type: object
+        properties:
+            path:
+                type: string
+                description: Exact repository-relative path of the file.
+                example: r3
+                minLength: 1
+            starting_result:
+                type: string
+                description: Whether the reviewed starting file has text, is empty, or is deleted.
+                example: deleted
+                enum:
+                    - file
+                    - empty_file
+                    - deleted
+        description: One path whose overlapping changes the person needs to review before the update can proceed.
+        example:
+            path: r3
+            starting_result: deleted
+        required:
+            - path
+            - starting_result
+    DesignOverlapTextPage:
+        title: DesignOverlapTextPage
+        type: object
+        properties:
+            content:
+                $ref: '#/definitions/FileText'
+            next_cursor:
+                type: string
+                description: Continuation within this exact file version, when more bytes remain.
+                example: Voluptatum porro et qui qui.
+            total_bytes:
+                type: integer
+                description: The length of the complete file's text in UTF-8 bytes.
+                example: 4739223868593511889
+                format: int64
+                minimum: 0
+        description: One page of an exact overlap file version, or an absent file. Read subsequent pages in order to obtain the full text.
+        example:
+            content:
+                content:
+                    type: omitted
+                    value: non_text
+            next_cursor: Voluptatum porro et qui qui.
+            total_bytes: 4739223868593511889
+        required:
+            - content
+            - total_bytes
     DesignSnapshot:
         title: DesignSnapshot
         type: object
@@ -24512,40 +24811,60 @@ definitions:
                             type: object
                             description: The reason the queue is waiting for a specific response.
                             example:
-                                kind: cannot_apply
-                                reason: Enim pariatur voluptatum tenetur.
+                                kind: conflict_unavailable
+                                path: Assumenda quasi qui enim quis.
+                                reason: "2"
+                                request_revision: f1aca03c8f6f3cbe859a189ade1a30ee5476831cba5c483bdbf6113a22404521
                             anyOf:
                                 - type: object
                                   properties:
-                                    architect_text:
-                                        type: string
-                                        description: The replacement lines in the newer proposal.
-                                        example: Quis voluptas atque.
-                                    base_text:
-                                        type: string
-                                        description: Original lines from which the edits began.
-                                        example: Et voluptatibus esse nisi exercitationem et.
+                                    files:
+                                        type: array
+                                        items:
+                                            $ref: '#/definitions/DesignOverlapFile'
+                                        description: All overlapping files, in repository path order.
+                                        example:
+                                            - path: r3
+                                              starting_result: deleted
+                                            - path: r3
+                                              starting_result: deleted
+                                        minItems: 1
                                     kind:
                                         type: string
                                         enum:
                                             - conflict
+                                    request_revision:
+                                        type: string
+                                        description: The proposal against which the complete set was prepared.
+                                        example: 2040b9f1bc897d37bb32a41da56936c7350cabcd016e1e764d56b15b0f9c1e64
+                                        pattern: ^[0-9a-f]{64}$
+                                  required:
+                                    - request_revision
+                                    - files
+                                    - kind
+                                - type: object
+                                  properties:
+                                    kind:
+                                        type: string
+                                        enum:
+                                            - conflict_unavailable
                                     path:
                                         type: string
-                                        description: Path of the authored document.
-                                        example: Qui sint est.
-                                    section_id:
+                                        description: The affected path when Highbay can identify it.
+                                        example: Corrupti voluptatem aut cum.
+                                    reason:
                                         type: string
-                                        description: Affected heading anchor when the overlap is inside one section.
-                                        example: Ipsum recusandae.
-                                    user_text:
+                                        description: What prevents review and how to restart without losing the current proposal.
+                                        example: s
+                                        minLength: 1
+                                    request_revision:
                                         type: string
-                                        description: The person's accepted replacement lines.
-                                        example: Accusantium laboriosam recusandae.
+                                        description: The current proposal that would remain if the person stops.
+                                        example: 580f0b55749318d6931639efee6201e43fdd0179b49c947f393d4cf61e6f8cb7
+                                        pattern: ^[0-9a-f]{64}$
                                   required:
-                                    - path
-                                    - base_text
-                                    - user_text
-                                    - architect_text
+                                    - request_revision
+                                    - reason
                                     - kind
                                 - type: object
                                   properties:
@@ -24764,6 +25083,17 @@ definitions:
                             type: string
                             description: Current revision on which to prepare the result.
                             example: Est officiis magnam vero aliquam esse.
+                        resolved_conflicts:
+                            type: array
+                            items:
+                                type: string
+                                example: Quisquam rem voluptates.
+                            description: Paths whose overlapping lines start from the reviewed input. Read the original proposal's version of any listed file with read_assigned_overlap_input.
+                            example:
+                                - Quisquam rem voluptates.
+                                - Est facere dicta porro praesentium voluptas porro.
+                                - Accusamus explicabo cupiditate eius.
+                                - Sit ducimus commodi ea explicabo suscipit.
                         state:
                             type: string
                             enum:
@@ -24783,6 +25113,7 @@ definitions:
                         - apply_with
                         - input_directory
                         - accepted_input_path
+                        - resolved_conflicts
                         - state
         description: The oldest available Design update or a reason the change has no work to take.
         example:
@@ -35603,6 +35934,350 @@ definitions:
             message: parameter 'p' must be an integer
             name: bad_request
             temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetDesignUpdateConflictFileConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetDesignUpdateConflictFileForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetDesignUpdateConflictFileNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetDesignUpdateConflictFileUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetDesignUpdateConflictTextConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetDesignUpdateConflictTextForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetDesignUpdateConflictTextNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetDesignUpdateConflictTextUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
             timeout: false
         required:
             - name
@@ -48443,16 +49118,23 @@ definitions:
         title: HighbayResolveDesignUpdateRequestBody
         type: object
         properties:
+            request_revision:
+                type: string
+                description: Exact proposal revision named by the overlap review or active assignment.
+                example: a67f31e8c640771fb135a6edf7830e72ce10cf2037cc1f0b95de880c684f38f5
+                pattern: ^[0-9a-f]{64}$
             resolution:
                 type: string
-                description: Choose whose edit to apply to the conflicting lines.
-                example: keep_architect_version
+                description: Proceed with the reviewed starting files or stop the update.
+                example: stop
                 enum:
-                    - use_user_edit
-                    - keep_architect_version
+                    - proceed
+                    - stop
         example:
-            resolution: keep_architect_version
+            request_revision: a67f31e8c640771fb135a6edf7830e72ce10cf2037cc1f0b95de880c684f38f5
+            resolution: stop
         required:
+            - request_revision
             - resolution
     HighbayResolveDesignUpdateUnprocessableResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'

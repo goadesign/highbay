@@ -1542,6 +1542,35 @@ type (
 		// Whether the project owner's review is still due.
 		State *string `json:"state"`
 	}
+	// ReadAssignedOverlapInputPayloadTransport is the internal JSON transport type for ReadAssignedOverlapInputPayload.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ReadAssignedOverlapInputPayloadTransport struct {
+		// Change Card owning the update.
+		ChangeID *string `json:"change_id"`
+		// Saved Design update to act on.
+		UpdateID *string `json:"update_id"`
+		// Exact proposal revision named by the overlap review or active assignment.
+		RequestRevision *string `json:"request_revision"`
+		// Exact path listed by this review or assignment.
+		Path *string `json:"path"`
+		// Continuation returned for the previous page of this file version.
+		Cursor *string `json:"cursor,omitempty"`
+	}
+	// ReadAssignedOverlapInputResultTransport is the internal JSON transport type for ReadAssignedOverlapInputResult.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ReadAssignedOverlapInputResultTransport struct {
+		// The next UTF-8 range of the file, empty text for an empty file, or absence
+		// when the file does not exist.
+		Content *FileTextTransport `json:"content"`
+		// The length of the complete file's text in UTF-8 bytes.
+		TotalBytes *int `json:"total_bytes"`
+		// Continuation within this exact file version, when more bytes remain.
+		NextCursor *string `json:"next_cursor,omitempty"`
+	}
 	// ReadCheckOutputPayloadTransport is the internal JSON transport type for ReadCheckOutputPayload.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -2361,6 +2390,12 @@ type (
 		// Answers to this agent's questions, each delivered once; empty when none
 		// await delivery.
 		Answers []*PersonQuestionAnswerTransport `json:"answers"`
+	}
+	// AbsentFileTransport is the internal JSON transport type for AbsentFileTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	AbsentFileTransport struct {
 	}
 	// AcceptExampleChangeTransport is the internal JSON transport type for AcceptExampleChangeTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3609,6 +3644,38 @@ type (
 		// Number of Examples declared on the Flow.
 		ExampleCount *int `json:"example_count,omitempty"`
 	}
+	// DesignOverlapFileTransport is the internal JSON transport type for DesignOverlapFileTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DesignOverlapFileTransport struct {
+		// Exact repository-relative path of the file.
+		Path *string `json:"path"`
+		// Whether the reviewed starting file has text, is empty, or is deleted.
+		StartingResult *string `json:"starting_result"`
+	}
+	// DesignOverlapReviewTransport is the internal JSON transport type for DesignOverlapReviewTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DesignOverlapReviewTransport struct {
+		// The proposal against which the complete set was prepared.
+		RequestRevision *string `json:"request_revision"`
+		// All overlapping files, in repository path order.
+		Files []*DesignOverlapFileTransport `json:"files"`
+	}
+	// DesignOverlapUnavailableTransport is the internal JSON transport type for DesignOverlapUnavailableTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DesignOverlapUnavailableTransport struct {
+		// The current proposal that would remain if the person stops.
+		RequestRevision *string `json:"request_revision"`
+		// The affected path when Highbay can identify it.
+		Path *string `json:"path,omitempty"`
+		// What prevents review and how to restart without losing the current proposal.
+		Reason *string `json:"reason"`
+	}
 	// DesignSnapshotTransport is the internal JSON transport type for DesignSnapshotTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -3797,22 +3864,6 @@ type (
 		// Plain-English reason and the step that can make progress.
 		Reason *string `json:"reason"`
 	}
-	// DesignUpdateObstacleConflictTransport is the internal JSON transport type for DesignUpdateObstacleConflictTransport.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	DesignUpdateObstacleConflictTransport struct {
-		// Path of the authored document.
-		Path *string `json:"path"`
-		// Affected heading anchor when the overlap is inside one section.
-		SectionID *string `json:"section_id,omitempty"`
-		// Original lines from which the edits began.
-		BaseText *string `json:"base_text"`
-		// The person's accepted replacement lines.
-		UserText *string `json:"user_text"`
-		// The replacement lines in the newer proposal.
-		ArchitectText *string `json:"architect_text"`
-	}
 	// DesignUpdateObstacleOpenedQuestionTransport is the internal JSON transport type for DesignUpdateObstacleOpenedQuestionTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -3890,6 +3941,10 @@ type (
 		// For a proposal refresh, the exact project commit Highbay prepared for
 		// evaluation in the assigned source.
 		TargetCommit *RepositoryCommitTransport `json:"target_commit,omitempty"`
+		// Paths whose overlapping lines start from the reviewed input. Read the
+		// original proposal's version of any listed file with
+		// read_assigned_overlap_input.
+		ResolvedConflicts []string `json:"resolved_conflicts"`
 	}
 	// DesignUpdatesTransport is the internal JSON transport type for DesignUpdatesTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -4068,6 +4123,24 @@ type (
 		// Whether the check recorded every named failure, only some, or none. A
 		// partial or unavailable record never means fewer tests failed.
 		Capture *string `json:"capture"`
+	}
+	// FileTextContentTextTransport is the internal JSON transport type for FileTextContentTextTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	FileTextContentTextTransport string
+	// FileTextOmissionTransport is the internal JSON transport type for FileTextOmissionTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	FileTextOmissionTransport string
+	// FileTextTransport is the internal JSON transport type for FileTextTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	FileTextTransport struct {
+		// Exact text, absence, or the reason no text is shown.
+		Content *FileTextContent `json:"content"`
 	}
 	// GoTestPackagesTransport is the internal JSON transport type for GoTestPackagesTransport.
 	// It lives in the toolset-local http package and is used only for JSON

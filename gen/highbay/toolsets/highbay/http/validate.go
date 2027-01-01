@@ -2369,6 +2369,62 @@ func ValidateProposeServiceStartupResultTransport(body *ProposeServiceStartupRes
 	return
 }
 
+// ValidateReadAssignedOverlapInputPayloadTransport runs the validations defined on ReadAssignedOverlapInputPayloadTransport.
+func ValidateReadAssignedOverlapInputPayloadTransport(body *ReadAssignedOverlapInputPayloadTransport) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	if body.UpdateID != nil {
+		if utf8.RuneCountInString(*body.UpdateID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.update_id", *body.UpdateID, utf8.RuneCountInString(*body.UpdateID), 1, true))
+		}
+	}
+	if body.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *body.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	if body.Path != nil {
+		if utf8.RuneCountInString(*body.Path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *body.Path, utf8.RuneCountInString(*body.Path), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateReadAssignedOverlapInputResultTransport runs the validations defined on ReadAssignedOverlapInputResultTransport.
+func ValidateReadAssignedOverlapInputResultTransport(body *ReadAssignedOverlapInputResultTransport) (err error) {
+	if body.Content == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("content", "body"))
+	}
+	if body.TotalBytes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("total_bytes", "body"))
+	}
+	if body.Content != nil {
+		if err2 := ValidateFileTextTransport(body.Content); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.TotalBytes != nil {
+		if *body.TotalBytes < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total_bytes", *body.TotalBytes, 0, true))
+		}
+	}
+	return
+}
+
 // ValidateReadCheckOutputResultTransport runs the validations defined on ReadCheckOutputResultTransport.
 func ValidateReadCheckOutputResultTransport(body *ReadCheckOutputResultTransport) (err error) {
 	if body.Text == nil {
@@ -6253,6 +6309,70 @@ func ValidateDesignEvidenceReferenceTransport(body *DesignEvidenceReferenceTrans
 	return
 }
 
+// ValidateDesignOverlapFileTransport runs the validations defined on DesignOverlapFileTransport.
+func ValidateDesignOverlapFileTransport(body *DesignOverlapFileTransport) (err error) {
+	if body.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if body.StartingResult == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("starting_result", "body"))
+	}
+	if body.Path != nil {
+		if utf8.RuneCountInString(*body.Path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *body.Path, utf8.RuneCountInString(*body.Path), 1, true))
+		}
+	}
+	if body.StartingResult != nil {
+		if !(*body.StartingResult == "file" || *body.StartingResult == "empty_file" || *body.StartingResult == "deleted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.starting_result", *body.StartingResult, []any{"file", "empty_file", "deleted"}))
+		}
+	}
+	return
+}
+
+// ValidateDesignOverlapReviewTransport runs the validations defined on DesignOverlapReviewTransport.
+func ValidateDesignOverlapReviewTransport(body *DesignOverlapReviewTransport) (err error) {
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
+	if body.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *body.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	if len(body.Files) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.files", body.Files, len(body.Files), 1, true))
+	}
+	for _, e := range body.Files {
+		if e != nil {
+			if err2 := ValidateDesignOverlapFileTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateDesignOverlapUnavailableTransport runs the validations defined on DesignOverlapUnavailableTransport.
+func ValidateDesignOverlapUnavailableTransport(body *DesignOverlapUnavailableTransport) (err error) {
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *body.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	if body.Reason != nil {
+		if utf8.RuneCountInString(*body.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 1, true))
+		}
+	}
+	return
+}
+
 // ValidateDesignSnapshotTransport runs the validations defined on DesignSnapshotTransport.
 func ValidateDesignSnapshotTransport(body *DesignSnapshotTransport) (err error) {
 	if body.Files == nil {
@@ -6341,7 +6461,14 @@ func ValidateDesignUpdateAttentionTransport(body *DesignUpdateAttentionTransport
 			case "conflict":
 				actual, _ := body.Attention.AsConflict()
 				if actual != nil {
-					if err2 := ValidateDesignUpdateObstacleConflictTransport(actual); err2 != nil {
+					if err2 := ValidateDesignOverlapReviewTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "conflict_unavailable":
+				actual, _ := body.Attention.AsConflictUnavailable()
+				if actual != nil {
+					if err2 := ValidateDesignOverlapUnavailableTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -6588,23 +6715,6 @@ func ValidateDesignUpdateObstacleCannotApplyTransport(body *DesignUpdateObstacle
 	return
 }
 
-// ValidateDesignUpdateObstacleConflictTransport runs the validations defined on DesignUpdateObstacleConflictTransport.
-func ValidateDesignUpdateObstacleConflictTransport(body *DesignUpdateObstacleConflictTransport) (err error) {
-	if body.Path == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
-	}
-	if body.BaseText == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("base_text", "body"))
-	}
-	if body.UserText == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("user_text", "body"))
-	}
-	if body.ArchitectText == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("architect_text", "body"))
-	}
-	return
-}
-
 // ValidateDesignUpdateObstacleOpenedQuestionTransport runs the validations defined on DesignUpdateObstacleOpenedQuestionTransport.
 func ValidateDesignUpdateObstacleOpenedQuestionTransport(body *DesignUpdateObstacleOpenedQuestionTransport) (err error) {
 	if body.QuestionID == nil {
@@ -6808,6 +6918,9 @@ func ValidateDesignUpdateWorkApplyingTransport(body *DesignUpdateWorkApplyingTra
 	}
 	if body.AcceptedInputPath == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_input_path", "body"))
+	}
+	if body.ResolvedConflicts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resolved_conflicts", "body"))
 	}
 	if body.ApplyWith != nil {
 		if !(*body.ApplyWith == "revise_change" || *body.ApplyWith == "refresh_story_then_revise_change" || *body.ApplyWith == "refresh_design_update_then_revise_change") {
@@ -7099,6 +7212,37 @@ func ValidateFailedBaselineTransport(body *FailedBaselineTransport) (err error) 
 		if !(*body.Capture == "complete" || *body.Capture == "partial" || *body.Capture == "unavailable") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.capture", *body.Capture, []any{"complete", "partial", "unavailable"}))
 		}
+	}
+	return
+}
+
+// ValidateFileTextOmissionTransport runs the validations defined on FileTextOmissionTransport.
+func ValidateFileTextOmissionTransport(body FileTextOmissionTransport) (err error) {
+	if !(string(body) == "non_regular" || string(body) == "non_text" || string(body) == "too_large") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"non_regular", "non_text", "too_large"}))
+	}
+	return
+}
+
+// ValidateFileTextTransport runs the validations defined on FileTextTransport.
+func ValidateFileTextTransport(body *FileTextTransport) (err error) {
+	if body.Content == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("content", "body"))
+	}
+	if body.Content != nil {
+
+		if err2 := body.Content.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Content.Kind()) {
+			case "omitted":
+				actual, _ := body.Content.AsOmitted()
+				if !(string(actual) == "non_regular" || string(actual) == "non_text" || string(actual) == "too_large") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.content.value", string(actual), []any{"non_regular", "non_text", "too_large"}))
+				}
+			}
+		}
+
 	}
 	return
 }

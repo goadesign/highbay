@@ -174,6 +174,9 @@ type Client struct {
 	GetDesignOverviewEndpoint               goa.Endpoint
 	GetArchitectureOverviewEndpoint         goa.Endpoint
 	ReadDesignDetailEndpoint                goa.Endpoint
+	GetDesignUpdateConflictFileEndpoint     goa.Endpoint
+	GetDesignUpdateConflictTextEndpoint     goa.Endpoint
+	ReadAssignedOverlapInputEndpoint        goa.Endpoint
 	SubmitDesignChangeRequestEndpoint       goa.Endpoint
 	RequestProposalRefreshEndpoint          goa.Endpoint
 	SubmitDesignUpdateEndpoint              goa.Endpoint
@@ -187,7 +190,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, refreshDesignUpdate, refreshDrawingReview, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamInstalledAgents, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, prepareMergeReview, listMergeReviewFiles, getMergeReviewFile, runBaselineCheck, rerunBaselineCheck, retryCheckCleanup, confirmCheckStopped, stopRepositoryCheck, retryRepositoryCheck, getBaselineTestFailures, getBaselineTestSource, listRepositoryFindingFiles, getRepositoryFindingFile, listServiceImportFiles, getServiceImportFile, getWorkspace, getWorkingCopyUpdate, getWorkingCopyUpdateFile, restoreMissingWorkingCopy, resolveWorkingCopyUpdate, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, continueRepositoryDesign, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, recordBriefSourceReads, addressBriefCorrection, submitBriefCorrection, withdrawBriefCorrection, startRepositoryMigration, stopRepositoryMigration, resumeRepositoryMigration, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupFileSource, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, recoverRepositoryDiff, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairFileSource, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, listBuildIgnoredCollisionPaths, listBuildWorkingCopyFiles, getBuildWorkingCopyFile, listServiceCommitFiles, getServiceCommitFile, setAsideChange, restoreSetAsideChange, verifyBuildTarget, listTargetVerifications, runChecksAgain, prepareTestsAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getRevisionRepositoryDocument, listProposalCommandFiles, getProposalCommandFile, getProposalDependencyFile, startArchitectureRepair, abandonArchitectureRepair, continueAfterArchitectureRepair, listProposalImportFiles, getProposalImportFile, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, retryDesignReview, submitDesignReview, recordDissentResponse, saveDiagramLayout, saveCurrentDesignLayout, getDesignOverview, getArchitectureOverview, readDesignDetail, submitDesignChangeRequest, requestProposalRefresh, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, refreshDesignUpdate, refreshDrawingReview, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamInstalledAgents, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, prepareMergeReview, listMergeReviewFiles, getMergeReviewFile, runBaselineCheck, rerunBaselineCheck, retryCheckCleanup, confirmCheckStopped, stopRepositoryCheck, retryRepositoryCheck, getBaselineTestFailures, getBaselineTestSource, listRepositoryFindingFiles, getRepositoryFindingFile, listServiceImportFiles, getServiceImportFile, getWorkspace, getWorkingCopyUpdate, getWorkingCopyUpdateFile, restoreMissingWorkingCopy, resolveWorkingCopyUpdate, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, continueRepositoryDesign, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, recordBriefSourceReads, addressBriefCorrection, submitBriefCorrection, withdrawBriefCorrection, startRepositoryMigration, stopRepositoryMigration, resumeRepositoryMigration, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupFileSource, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, recoverRepositoryDiff, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairFileSource, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, listBuildIgnoredCollisionPaths, listBuildWorkingCopyFiles, getBuildWorkingCopyFile, listServiceCommitFiles, getServiceCommitFile, setAsideChange, restoreSetAsideChange, verifyBuildTarget, listTargetVerifications, runChecksAgain, prepareTestsAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getRevisionRepositoryDocument, listProposalCommandFiles, getProposalCommandFile, getProposalDependencyFile, startArchitectureRepair, abandonArchitectureRepair, continueAfterArchitectureRepair, listProposalImportFiles, getProposalImportFile, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, retryDesignReview, submitDesignReview, recordDissentResponse, saveDiagramLayout, saveCurrentDesignLayout, getDesignOverview, getArchitectureOverview, readDesignDetail, getDesignUpdateConflictFile, getDesignUpdateConflictText, readAssignedOverlapInput, submitDesignChangeRequest, requestProposalRefresh, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                      goldenPath,
 		ModelDiagramWritingEndpoint:             modelDiagramWriting,
@@ -348,6 +351,9 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		GetDesignOverviewEndpoint:               getDesignOverview,
 		GetArchitectureOverviewEndpoint:         getArchitectureOverview,
 		ReadDesignDetailEndpoint:                readDesignDetail,
+		GetDesignUpdateConflictFileEndpoint:     getDesignUpdateConflictFile,
+		GetDesignUpdateConflictTextEndpoint:     getDesignUpdateConflictText,
+		ReadAssignedOverlapInputEndpoint:        readAssignedOverlapInput,
 		SubmitDesignChangeRequestEndpoint:       submitDesignChangeRequest,
 		RequestProposalRefreshEndpoint:          requestProposalRefresh,
 		SubmitDesignUpdateEndpoint:              submitDesignUpdate,
@@ -2999,6 +3005,57 @@ func (c *Client) ReadDesignDetail(ctx context.Context, p *DesignEvidenceQuery) (
 		return
 	}
 	return ires.(*DesignEvidenceResult), nil
+}
+
+// GetDesignUpdateConflictFile calls the "get_design_update_conflict_file"
+// endpoint of the "highbay" service.
+// GetDesignUpdateConflictFile may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The update or the requested overlap file does not exist.
+//   - "forbidden" (type *goa.ServiceError): The caller does not own the review or have its active Architect assignment.
+//   - "conflict" (type *goa.ServiceError): The review, assignment or continuation no longer matches the requested source.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read a required version of the file.
+//   - error: internal error
+func (c *Client) GetDesignUpdateConflictFile(ctx context.Context, p *GetDesignUpdateConflictFilePayload) (res *DesignOverlapDetail, err error) {
+	var ires any
+	ires, err = c.GetDesignUpdateConflictFileEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*DesignOverlapDetail), nil
+}
+
+// GetDesignUpdateConflictText calls the "get_design_update_conflict_text"
+// endpoint of the "highbay" service.
+// GetDesignUpdateConflictText may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The update or the requested overlap file does not exist.
+//   - "forbidden" (type *goa.ServiceError): The caller does not own the review or have its active Architect assignment.
+//   - "conflict" (type *goa.ServiceError): The review, assignment or continuation no longer matches the requested source.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read a required version of the file.
+//   - error: internal error
+func (c *Client) GetDesignUpdateConflictText(ctx context.Context, p *GetDesignUpdateConflictTextPayload) (res *DesignOverlapTextPage, err error) {
+	var ires any
+	ires, err = c.GetDesignUpdateConflictTextEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*DesignOverlapTextPage), nil
+}
+
+// ReadAssignedOverlapInput calls the "read_assigned_overlap_input" endpoint of
+// the "highbay" service.
+// ReadAssignedOverlapInput may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The update or the requested overlap file does not exist.
+//   - "forbidden" (type *goa.ServiceError): The caller does not own the review or have its active Architect assignment.
+//   - "conflict" (type *goa.ServiceError): The review, assignment or continuation no longer matches the requested source.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read a required version of the file.
+//   - error: internal error
+func (c *Client) ReadAssignedOverlapInput(ctx context.Context, p *ReadAssignedOverlapInputPayload) (res *DesignOverlapTextPage, err error) {
+	var ires any
+	ires, err = c.ReadAssignedOverlapInputEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*DesignOverlapTextPage), nil
 }
 
 // SubmitDesignChangeRequest calls the "submit_design_change_request" endpoint

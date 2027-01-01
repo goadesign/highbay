@@ -174,6 +174,9 @@ type Endpoints struct {
 	GetDesignOverview               goa.Endpoint
 	GetArchitectureOverview         goa.Endpoint
 	ReadDesignDetail                goa.Endpoint
+	GetDesignUpdateConflictFile     goa.Endpoint
+	GetDesignUpdateConflictText     goa.Endpoint
+	ReadAssignedOverlapInput        goa.Endpoint
 	SubmitDesignChangeRequest       goa.Endpoint
 	RequestProposalRefresh          goa.Endpoint
 	SubmitDesignUpdate              goa.Endpoint
@@ -358,6 +361,9 @@ func NewEndpoints(s Service) *Endpoints {
 		GetDesignOverview:               NewGetDesignOverviewEndpoint(s),
 		GetArchitectureOverview:         NewGetArchitectureOverviewEndpoint(s),
 		ReadDesignDetail:                NewReadDesignDetailEndpoint(s),
+		GetDesignUpdateConflictFile:     NewGetDesignUpdateConflictFileEndpoint(s),
+		GetDesignUpdateConflictText:     NewGetDesignUpdateConflictTextEndpoint(s),
+		ReadAssignedOverlapInput:        NewReadAssignedOverlapInputEndpoint(s),
 		SubmitDesignChangeRequest:       NewSubmitDesignChangeRequestEndpoint(s),
 		RequestProposalRefresh:          NewRequestProposalRefreshEndpoint(s),
 		SubmitDesignUpdate:              NewSubmitDesignUpdateEndpoint(s),
@@ -532,6 +538,9 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.GetDesignOverview = m(e.GetDesignOverview)
 	e.GetArchitectureOverview = m(e.GetArchitectureOverview)
 	e.ReadDesignDetail = m(e.ReadDesignDetail)
+	e.GetDesignUpdateConflictFile = m(e.GetDesignUpdateConflictFile)
+	e.GetDesignUpdateConflictText = m(e.GetDesignUpdateConflictText)
+	e.ReadAssignedOverlapInput = m(e.ReadAssignedOverlapInput)
 	e.SubmitDesignChangeRequest = m(e.SubmitDesignChangeRequest)
 	e.RequestProposalRefresh = m(e.RequestProposalRefresh)
 	e.SubmitDesignUpdate = m(e.SubmitDesignUpdate)
@@ -1949,6 +1958,33 @@ func NewReadDesignDetailEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*DesignEvidenceQuery)
 		return s.ReadDesignDetail(ctx, p)
+	}
+}
+
+// NewGetDesignUpdateConflictFileEndpoint returns an endpoint function that
+// calls the method "get_design_update_conflict_file" of service "highbay".
+func NewGetDesignUpdateConflictFileEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetDesignUpdateConflictFilePayload)
+		return s.GetDesignUpdateConflictFile(ctx, p)
+	}
+}
+
+// NewGetDesignUpdateConflictTextEndpoint returns an endpoint function that
+// calls the method "get_design_update_conflict_text" of service "highbay".
+func NewGetDesignUpdateConflictTextEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetDesignUpdateConflictTextPayload)
+		return s.GetDesignUpdateConflictText(ctx, p)
+	}
+}
+
+// NewReadAssignedOverlapInputEndpoint returns an endpoint function that calls
+// the method "read_assigned_overlap_input" of service "highbay".
+func NewReadAssignedOverlapInputEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ReadAssignedOverlapInputPayload)
+		return s.ReadAssignedOverlapInput(ctx, p)
 	}
 }
 

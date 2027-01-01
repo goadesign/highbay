@@ -566,6 +566,22 @@ func ProposeServiceStartupResultCodec() tools.JSONCodec[*ProposeServiceStartupRe
 	}
 }
 
+// ReadAssignedOverlapInputPayloadCodec returns a fresh codec for *ReadAssignedOverlapInputPayload.
+func ReadAssignedOverlapInputPayloadCodec() tools.JSONCodec[*ReadAssignedOverlapInputPayload] {
+	return tools.JSONCodec[*ReadAssignedOverlapInputPayload]{
+		ToJSON:   MarshalReadAssignedOverlapInputPayload,
+		FromJSON: UnmarshalReadAssignedOverlapInputPayload,
+	}
+}
+
+// ReadAssignedOverlapInputResultCodec returns a fresh codec for *ReadAssignedOverlapInputResult.
+func ReadAssignedOverlapInputResultCodec() tools.JSONCodec[*ReadAssignedOverlapInputResult] {
+	return tools.JSONCodec[*ReadAssignedOverlapInputResult]{
+		ToJSON:   MarshalReadAssignedOverlapInputResult,
+		FromJSON: UnmarshalReadAssignedOverlapInputResult,
+	}
+}
+
 // ReadCheckOutputPayloadCodec returns a fresh codec for *ReadCheckOutputPayload.
 func ReadCheckOutputPayloadCodec() tools.JSONCodec[*ReadCheckOutputPayload] {
 	return tools.JSONCodec[*ReadCheckOutputPayload]{
@@ -1785,6 +1801,32 @@ var (
 		},
 		FromJSON: func(data []byte) (any, error) {
 			return UnmarshalProposeServiceStartupResult(data)
+		},
+	}
+	// readAssignedOverlapInputPayloadCodec provides an untyped codec for *ReadAssignedOverlapInputPayload.
+	readAssignedOverlapInputPayloadCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*ReadAssignedOverlapInputPayload); ok {
+				return MarshalReadAssignedOverlapInputPayload(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *ReadAssignedOverlapInputPayload: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalReadAssignedOverlapInputPayload(data)
+		},
+	}
+	// readAssignedOverlapInputResultCodec provides an untyped codec for *ReadAssignedOverlapInputResult.
+	readAssignedOverlapInputResultCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*ReadAssignedOverlapInputResult); ok {
+				return MarshalReadAssignedOverlapInputResult(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *ReadAssignedOverlapInputResult: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalReadAssignedOverlapInputResult(data)
 		},
 	}
 	// readCheckOutputPayloadCodec provides an untyped codec for *ReadCheckOutputPayload.
@@ -7334,6 +7376,7 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		},
 		DiscriminatorValues: []string{
 			"conflict",
+			"conflict_unavailable",
 			"opened_question",
 			"cannot_apply",
 		},
@@ -7341,7 +7384,7 @@ var approveMergeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
 		JSONType:    "object",
-		Description: "The person and the Architect changed overlapping parts of a document.",
+		Description: "The complete set of overlapping files for one update against an exact proposal revision. Open any file to read its versions and proposed starting content.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -7350,13 +7393,118 @@ var approveMergeResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
 				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "The proposal against which the complete set was prepared.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files")},
+		JSONType:    "array",
+		Description: "All overlapping files, in repository path order.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "All overlapping files, in repository path order.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("path")},
+		JSONType:    "string",
+		Description: "Exact repository-relative path of the file.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("starting_result")},
+		JSONType:    "string",
+		Description: "Whether the reviewed starting file has text, is empty, or is deleted.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "Highbay cannot show the complete starting files for this update. The person can stop the update and keep the current proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict_unavailable",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "The current proposal that would remain if the person stops.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict_unavailable",
 			},
 		},
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("path")},
 		JSONType:    "string",
-		Description: "Path of the authored document.",
+		Description: "The affected path when Highbay can identify it.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -7364,14 +7512,14 @@ var approveMergeResultFields = []tools.FieldMetadata{
 			},
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
-				Value:         "conflict",
+				Value:         "conflict_unavailable",
 			},
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("section_id")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("reason")},
 		JSONType:    "string",
-		Description: "Affected heading anchor when the overlap is inside one section.",
+		Description: "What prevents review and how to restart without losing the current proposal.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -7379,52 +7527,7 @@ var approveMergeResultFields = []tools.FieldMetadata{
 			},
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
-				Value:         "conflict",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("base_text")},
-		JSONType:    "string",
-		Description: "Original lines from which the edits began.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
-				Value:         "needs_attention",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
-				Value:         "conflict",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("user_text")},
-		JSONType:    "string",
-		Description: "The person's accepted replacement lines.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
-				Value:         "needs_attention",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
-				Value:         "conflict",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("architect_text")},
-		JSONType:    "string",
-		Description: "The replacement lines in the newer proposal.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
-				Value:         "needs_attention",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
-				Value:         "conflict",
+				Value:         "conflict_unavailable",
 			},
 		},
 	},
@@ -15921,6 +16024,7 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		},
 		DiscriminatorValues: []string{
 			"conflict",
+			"conflict_unavailable",
 			"opened_question",
 			"cannot_apply",
 		},
@@ -15928,7 +16032,7 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
 		JSONType:    "object",
-		Description: "The person and the Architect changed overlapping parts of a document.",
+		Description: "The complete set of overlapping files for one update against an exact proposal revision. Open any file to read its versions and proposed starting content.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -15937,13 +16041,118 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
 				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "The proposal against which the complete set was prepared.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files")},
+		JSONType:    "array",
+		Description: "All overlapping files, in repository path order.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "All overlapping files, in repository path order.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("path")},
+		JSONType:    "string",
+		Description: "Exact repository-relative path of the file.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("starting_result")},
+		JSONType:    "string",
+		Description: "Whether the reviewed starting file has text, is empty, or is deleted.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "Highbay cannot show the complete starting files for this update. The person can stop the update and keep the current proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict_unavailable",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "The current proposal that would remain if the person stops.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict_unavailable",
 			},
 		},
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("path")},
 		JSONType:    "string",
-		Description: "Path of the authored document.",
+		Description: "The affected path when Highbay can identify it.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -15951,14 +16160,14 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 			},
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
-				Value:         "conflict",
+				Value:         "conflict_unavailable",
 			},
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("section_id")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("reason")},
 		JSONType:    "string",
-		Description: "Affected heading anchor when the overlap is inside one section.",
+		Description: "What prevents review and how to restart without losing the current proposal.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -15966,52 +16175,7 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 			},
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
-				Value:         "conflict",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("base_text")},
-		JSONType:    "string",
-		Description: "Original lines from which the edits began.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
-				Value:         "needs_attention",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
-				Value:         "conflict",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("user_text")},
-		JSONType:    "string",
-		Description: "The person's accepted replacement lines.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
-				Value:         "needs_attention",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
-				Value:         "conflict",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("architect_text")},
-		JSONType:    "string",
-		Description: "The replacement lines in the newer proposal.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
-				Value:         "needs_attention",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
-				Value:         "conflict",
+				Value:         "conflict_unavailable",
 			},
 		},
 	},
@@ -19475,6 +19639,7 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		},
 		DiscriminatorValues: []string{
 			"conflict",
+			"conflict_unavailable",
 			"opened_question",
 			"cannot_apply",
 		},
@@ -19482,7 +19647,7 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
 		JSONType:    "object",
-		Description: "The person and the Architect changed overlapping parts of a document.",
+		Description: "The complete set of overlapping files for one update against an exact proposal revision. Open any file to read its versions and proposed starting content.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -19491,13 +19656,118 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
 				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "The proposal against which the complete set was prepared.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files")},
+		JSONType:    "array",
+		Description: "All overlapping files, in repository path order.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "All overlapping files, in repository path order.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("path")},
+		JSONType:    "string",
+		Description: "Exact repository-relative path of the file.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("starting_result")},
+		JSONType:    "string",
+		Description: "Whether the reviewed starting file has text, is empty, or is deleted.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "Highbay cannot show the complete starting files for this update. The person can stop the update and keep the current proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict_unavailable",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "The current proposal that would remain if the person stops.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict_unavailable",
 			},
 		},
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("path")},
 		JSONType:    "string",
-		Description: "Path of the authored document.",
+		Description: "The affected path when Highbay can identify it.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -19505,14 +19775,14 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 			},
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
-				Value:         "conflict",
+				Value:         "conflict_unavailable",
 			},
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("section_id")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("reason")},
 		JSONType:    "string",
-		Description: "Affected heading anchor when the overlap is inside one section.",
+		Description: "What prevents review and how to restart without losing the current proposal.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -19520,52 +19790,7 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 			},
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
-				Value:         "conflict",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("base_text")},
-		JSONType:    "string",
-		Description: "Original lines from which the edits began.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
-				Value:         "needs_attention",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
-				Value:         "conflict",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("user_text")},
-		JSONType:    "string",
-		Description: "The person's accepted replacement lines.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
-				Value:         "needs_attention",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
-				Value:         "conflict",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("architect_text")},
-		JSONType:    "string",
-		Description: "The replacement lines in the newer proposal.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
-				Value:         "needs_attention",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
-				Value:         "conflict",
+				Value:         "conflict_unavailable",
 			},
 		},
 	},
@@ -37350,6 +37575,7 @@ var getChangeResultFields = []tools.FieldMetadata{
 		},
 		DiscriminatorValues: []string{
 			"conflict",
+			"conflict_unavailable",
 			"opened_question",
 			"cannot_apply",
 		},
@@ -37357,7 +37583,7 @@ var getChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
 		JSONType:    "object",
-		Description: "The person and the Architect changed overlapping parts of a document.",
+		Description: "The complete set of overlapping files for one update against an exact proposal revision. Open any file to read its versions and proposed starting content.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -37366,13 +37592,118 @@ var getChangeResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
 				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "The proposal against which the complete set was prepared.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files")},
+		JSONType:    "array",
+		Description: "All overlapping files, in repository path order.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "All overlapping files, in repository path order.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("path")},
+		JSONType:    "string",
+		Description: "Exact repository-relative path of the file.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("starting_result")},
+		JSONType:    "string",
+		Description: "Whether the reviewed starting file has text, is empty, or is deleted.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "Highbay cannot show the complete starting files for this update. The person can stop the update and keep the current proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict_unavailable",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "The current proposal that would remain if the person stops.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict_unavailable",
 			},
 		},
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("path")},
 		JSONType:    "string",
-		Description: "Path of the authored document.",
+		Description: "The affected path when Highbay can identify it.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -37380,14 +37711,14 @@ var getChangeResultFields = []tools.FieldMetadata{
 			},
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
-				Value:         "conflict",
+				Value:         "conflict_unavailable",
 			},
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("section_id")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("reason")},
 		JSONType:    "string",
-		Description: "Affected heading anchor when the overlap is inside one section.",
+		Description: "What prevents review and how to restart without losing the current proposal.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -37395,52 +37726,7 @@ var getChangeResultFields = []tools.FieldMetadata{
 			},
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
-				Value:         "conflict",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("base_text")},
-		JSONType:    "string",
-		Description: "Original lines from which the edits began.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
-				Value:         "needs_attention",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
-				Value:         "conflict",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("user_text")},
-		JSONType:    "string",
-		Description: "The person's accepted replacement lines.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
-				Value:         "needs_attention",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
-				Value:         "conflict",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("architect_text")},
-		JSONType:    "string",
-		Description: "The replacement lines in the newer proposal.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
-				Value:         "needs_attention",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
-				Value:         "conflict",
+				Value:         "conflict_unavailable",
 			},
 		},
 	},
@@ -48776,6 +49062,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		},
 		DiscriminatorValues: []string{
 			"conflict",
+			"conflict_unavailable",
 			"opened_question",
 			"cannot_apply",
 		},
@@ -48783,7 +49070,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
 		JSONType:    "object",
-		Description: "The person and the Architect changed overlapping parts of a document.",
+		Description: "The complete set of overlapping files for one update against an exact proposal revision. Open any file to read its versions and proposed starting content.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -48792,13 +49079,118 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
 				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "The proposal against which the complete set was prepared.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files")},
+		JSONType:    "array",
+		Description: "All overlapping files, in repository path order.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "All overlapping files, in repository path order.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("path")},
+		JSONType:    "string",
+		Description: "Exact repository-relative path of the file.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("starting_result")},
+		JSONType:    "string",
+		Description: "Whether the reviewed starting file has text, is empty, or is deleted.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "Highbay cannot show the complete starting files for this update. The person can stop the update and keep the current proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict_unavailable",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "The current proposal that would remain if the person stops.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict_unavailable",
 			},
 		},
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("path")},
 		JSONType:    "string",
-		Description: "Path of the authored document.",
+		Description: "The affected path when Highbay can identify it.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -48806,14 +49198,14 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 			},
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
-				Value:         "conflict",
+				Value:         "conflict_unavailable",
 			},
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("section_id")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("reason")},
 		JSONType:    "string",
-		Description: "Affected heading anchor when the overlap is inside one section.",
+		Description: "What prevents review and how to restart without losing the current proposal.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -48821,52 +49213,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 			},
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
-				Value:         "conflict",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("base_text")},
-		JSONType:    "string",
-		Description: "Original lines from which the edits began.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
-				Value:         "needs_attention",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
-				Value:         "conflict",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("user_text")},
-		JSONType:    "string",
-		Description: "The person's accepted replacement lines.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
-				Value:         "needs_attention",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
-				Value:         "conflict",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("architect_text")},
-		JSONType:    "string",
-		Description: "The replacement lines in the newer proposal.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
-				Value:         "needs_attention",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
-				Value:         "conflict",
+				Value:         "conflict_unavailable",
 			},
 		},
 	},
@@ -49833,6 +50180,104 @@ var proposeServiceStartupResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("state")},
 		JSONType:    "string",
 		Description: "Whether the project owner's review is still due.",
+	},
+}
+var readAssignedOverlapInputPayloadFields = []tools.FieldMetadata{
+	{
+		JSONType: "object",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card owning the update.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("update_id")},
+		JSONType:    "string",
+		Description: "Saved Design update to act on.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Exact proposal revision named by the overlap review or active assignment.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("path")},
+		JSONType:    "string",
+		Description: "Exact path listed by this review or assignment.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("cursor")},
+		JSONType:    "string",
+		Description: "Continuation returned for the previous page of this file version.",
+	},
+}
+var readAssignedOverlapInputResultFields = []tools.FieldMetadata{
+	{
+		JSONType:    "object",
+		Description: "One page of an exact overlap file version, or an absent file. Read subsequent pages in order to obtain the full text.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("content")},
+		JSONType:    "object",
+		Description: "The next UTF-8 range of the file, empty text for an empty file, or absence when the file does not exist.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("content"), tools.FixedField("content")},
+		JSONType:    "object",
+		Description: "Exact text, absence, or the reason no text is shown.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("content"), tools.FixedField("content"), tools.FixedField("type")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"text",
+			"absent",
+			"omitted",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("content"), tools.FixedField("content"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Exact text of this version, preserving any final newline.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("content"), tools.FixedField("content"), tools.FixedField("type")},
+				Value:         "text",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("content"), tools.FixedField("content"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The path has no file in this version, for example after a deletion. A comparison with another version can still show the change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("content"), tools.FixedField("content"), tools.FixedField("type")},
+				Value:         "absent",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("content"), tools.FixedField("content"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Why Highbay shows no text: the entry is a link, submodule or other non-regular file, its bytes are not UTF-8 text, or it is larger than the inline limit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("content"), tools.FixedField("content"), tools.FixedField("type")},
+				Value:         "omitted",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("total_bytes")},
+		JSONType:    "integer",
+		Description: "The length of the complete file's text in UTF-8 bytes.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_cursor")},
+		JSONType:    "string",
+		Description: "Continuation within this exact file version, when more bytes remain.",
 	},
 }
 var readCheckOutputPayloadFields = []tools.FieldMetadata{
@@ -64513,6 +64958,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		},
 		DiscriminatorValues: []string{
 			"conflict",
+			"conflict_unavailable",
 			"opened_question",
 			"cannot_apply",
 		},
@@ -64520,7 +64966,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
 		JSONType:    "object",
-		Description: "The person and the Architect changed overlapping parts of a document.",
+		Description: "The complete set of overlapping files for one update against an exact proposal revision. Open any file to read its versions and proposed starting content.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -64529,13 +64975,118 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
 				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "The proposal against which the complete set was prepared.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files")},
+		JSONType:    "array",
+		Description: "All overlapping files, in repository path order.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "All overlapping files, in repository path order.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("path")},
+		JSONType:    "string",
+		Description: "Exact repository-relative path of the file.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("starting_result")},
+		JSONType:    "string",
+		Description: "Whether the reviewed starting file has text, is empty, or is deleted.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
+		JSONType:    "object",
+		Description: "Highbay cannot show the complete starting files for this update. The person can stop the update and keep the current proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict_unavailable",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "The current proposal that would remain if the person stops.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
+				Value:         "needs_attention",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
+				Value:         "conflict_unavailable",
 			},
 		},
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("path")},
 		JSONType:    "string",
-		Description: "Path of the authored document.",
+		Description: "The affected path when Highbay can identify it.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -64543,14 +65094,14 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 			},
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
-				Value:         "conflict",
+				Value:         "conflict_unavailable",
 			},
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("section_id")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("reason")},
 		JSONType:    "string",
-		Description: "Affected heading anchor when the overlap is inside one section.",
+		Description: "What prevents review and how to restart without losing the current proposal.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -64558,52 +65109,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 			},
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
-				Value:         "conflict",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("base_text")},
-		JSONType:    "string",
-		Description: "Original lines from which the edits began.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
-				Value:         "needs_attention",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
-				Value:         "conflict",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("user_text")},
-		JSONType:    "string",
-		Description: "The person's accepted replacement lines.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
-				Value:         "needs_attention",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
-				Value:         "conflict",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("architect_text")},
-		JSONType:    "string",
-		Description: "The replacement lines in the newer proposal.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
-				Value:         "needs_attention",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention"), tools.FixedField("kind")},
-				Value:         "conflict",
+				Value:         "conflict_unavailable",
 			},
 		},
 	},
@@ -65676,6 +66182,28 @@ var takeDesignUpdateResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("target_commit")},
 		JSONType:    "string",
 		Description: "For a proposal refresh, the exact project commit Highbay prepared for evaluation in the assigned source.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "applying",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("resolved_conflicts")},
+		JSONType:    "array",
+		Description: "Paths whose overlapping lines start from the reviewed input. Read the original proposal's version of any listed file with read_assigned_overlap_input.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "applying",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("resolved_conflicts"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Paths whose overlapping lines start from the reviewed input. Read the original proposal's version of any listed file with read_assigned_overlap_input.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -67511,6 +68039,40 @@ func enrichProposeServiceStartupResultValidationError(err error) error {
 	m := make(map[string]string)
 	for _, is := range issues {
 		if field, ok := tools.LookupFieldMetadata(proposeServiceStartupResultFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
+func enrichReadAssignedOverlapInputPayloadValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(readAssignedOverlapInputPayloadFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
+func enrichReadAssignedOverlapInputResultValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(readAssignedOverlapInputResultFields, is.Field); ok && field.Description != "" {
 			m[is.Field] = field.Description
 		}
 	}
@@ -70250,6 +70812,68 @@ func invalidProposeServiceStartupResultFieldTypeError(err error) error {
 		field = "$payload"
 	}
 	metadata, ok := tools.LookupFieldMetadata(proposeServiceStartupResultFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
+func invalidReadAssignedOverlapInputPayloadFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "ReadAssignedOverlapInputPayloadTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(readAssignedOverlapInputPayloadFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
+func invalidReadAssignedOverlapInputResultFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "ReadAssignedOverlapInputResultTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(readAssignedOverlapInputResultFields, field)
 	if !ok || metadata.JSONType == "" {
 		return err
 	}
@@ -77125,6 +77749,98 @@ func UnmarshalProposeServiceStartupResult(data []byte) (*ProposeServiceStartupRe
 	return out, nil
 }
 
+// MarshalReadAssignedOverlapInputPayload serializes *ReadAssignedOverlapInputPayload into JSON.
+func MarshalReadAssignedOverlapInputPayload(v *ReadAssignedOverlapInputPayload) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("readAssignedOverlapInputPayload is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.ReadAssignedOverlapInputPayloadTransport
+	out = &toolhttp.ReadAssignedOverlapInputPayloadTransport{
+		ChangeID:        &in.ChangeID,
+		UpdateID:        &in.UpdateID,
+		RequestRevision: &in.RequestRevision,
+		Path:            &in.Path,
+		Cursor:          in.Cursor,
+	}
+	return json.Marshal(out)
+}
+
+// UnmarshalReadAssignedOverlapInputPayload deserializes JSON into *ReadAssignedOverlapInputPayload.
+func UnmarshalReadAssignedOverlapInputPayload(data []byte) (*ReadAssignedOverlapInputPayload, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("readAssignedOverlapInputPayload JSON is empty")
+	}
+	var tv toolhttp.ReadAssignedOverlapInputPayloadTransport
+	if err := validateReadAssignedOverlapInputPayloadJSON(data); err != nil {
+		return nil, invalidReadAssignedOverlapInputPayloadFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidReadAssignedOverlapInputPayloadFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateReadAssignedOverlapInputPayloadTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichReadAssignedOverlapInputPayloadValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *ReadAssignedOverlapInputPayload
+	out = &ReadAssignedOverlapInputPayload{
+		ChangeID:        *in.ChangeID,
+		UpdateID:        *in.UpdateID,
+		RequestRevision: *in.RequestRevision,
+		Path:            *in.Path,
+		Cursor:          in.Cursor,
+	}
+	return out, nil
+}
+
+// MarshalReadAssignedOverlapInputResult serializes *ReadAssignedOverlapInputResult into JSON.
+func MarshalReadAssignedOverlapInputResult(v *ReadAssignedOverlapInputResult) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("readAssignedOverlapInputResult is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.ReadAssignedOverlapInputResultTransport
+	out = &toolhttp.ReadAssignedOverlapInputResultTransport{
+		TotalBytes: &in.TotalBytes,
+		NextCursor: in.NextCursor,
+	}
+	out.Content = encodeFileTextToFileTextTransport(in.Content)
+	return json.Marshal(out)
+}
+
+// UnmarshalReadAssignedOverlapInputResult deserializes JSON into *ReadAssignedOverlapInputResult.
+func UnmarshalReadAssignedOverlapInputResult(data []byte) (*ReadAssignedOverlapInputResult, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("readAssignedOverlapInputResult JSON is empty")
+	}
+	var tv toolhttp.ReadAssignedOverlapInputResultTransport
+	if err := validateReadAssignedOverlapInputResultJSON(data); err != nil {
+		return nil, invalidReadAssignedOverlapInputResultFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidReadAssignedOverlapInputResultFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateReadAssignedOverlapInputResultTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichReadAssignedOverlapInputResultValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *ReadAssignedOverlapInputResult
+	out = &ReadAssignedOverlapInputResult{
+		TotalBytes: *in.TotalBytes,
+		NextCursor: in.NextCursor,
+	}
+	out.Content = decodeFileTextTransportToFileText(in.Content)
+	return out, nil
+}
+
 // MarshalReadCheckOutputPayload serializes *ReadCheckOutputPayload into JSON.
 func MarshalReadCheckOutputPayload(v *ReadCheckOutputPayload) ([]byte, error) {
 	if v == nil {
@@ -81190,6 +81906,26 @@ func validateReadDesignDetailResultJSON(data []byte) error {
 	return validateReadDesignDetailResultJSONValue("", root, "")
 }
 
+// validateReadAssignedOverlapInputPayloadJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateReadAssignedOverlapInputPayloadJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateReadAssignedOverlapInputPayloadJSONValue("", root, "")
+}
+
+// validateReadAssignedOverlapInputResultJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateReadAssignedOverlapInputResultJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateReadAssignedOverlapInputResultJSONValue("", root, "")
+}
+
 // validateTakeDesignUpdatePayloadJSON parses one JSON document and checks the exact value
 // shapes known from this generated Goa type.
 func validateTakeDesignUpdatePayloadJSON(data []byte) error {
@@ -84122,7 +84858,7 @@ func validateProposeChangeResultDesignUpdateAttentionTransportAttentionJSONValue
 	rawDiscriminator, discriminatorPresent := typed["kind"]
 	discriminator, ok := rawDiscriminator.(string)
 	if !ok {
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), rawDiscriminator, discriminatorPresent, []string{"conflict", "opened_question", "cannot_apply"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), rawDiscriminator, discriminatorPresent, []string{"conflict", "conflict_unavailable", "opened_question", "cannot_apply"})
 	}
 	branch := make(map[string]any, len(typed)-1)
 	for key, item := range typed {
@@ -84132,18 +84868,20 @@ func validateProposeChangeResultDesignUpdateAttentionTransportAttentionJSONValue
 	}
 	switch discriminator {
 	case "conflict":
-		return validateProposeChangeResultDesignUpdateObstacleConflictTransportJSONValue(path, branch, "The person and the Architect changed overlapping parts of a document.")
+		return validateProposeChangeResultDesignOverlapReviewTransportJSONValue(path, branch, "")
+	case "conflict_unavailable":
+		return validateProposeChangeResultDesignOverlapUnavailableTransportJSONValue(path, branch, "")
 	case "opened_question":
 		return validateProposeChangeResultDesignUpdateObstacleOpenedQuestionTransportJSONValue(path, branch, "The Architect opened a question the person must answer before the edit can proceed.")
 	case "cannot_apply":
 		return validateProposeChangeResultDesignUpdateObstacleCannotApplyTransportJSONValue(path, branch, "A constraint prevents applying the edit as supplied, such as a newer proposal published before a restore could start.")
 	default:
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"conflict", "opened_question", "cannot_apply"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"conflict", "conflict_unavailable", "opened_question", "cannot_apply"})
 	}
 }
 
-// validateProposeChangeResultDesignUpdateObstacleConflictTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultDesignUpdateObstacleConflictTransportJSONValue(path string, value any, description string) error {
+// validateProposeChangeResultDesignOverlapReviewTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignOverlapReviewTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -84162,48 +84900,144 @@ func validateProposeChangeResultDesignUpdateObstacleConflictTransportJSONValue(p
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "architect_text":
-			if err := validateStringJSONValue(
+		case "files":
+			if err := validateProposeChangeResultDesignOverlapReviewTransportFilesJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The replacement lines in the newer proposal.",
+				typed[key], "All overlapping files, in repository path order.",
 			); err != nil {
 				return err
 			}
-		case "base_text":
+		case "request_revision":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Original lines from which the edits began.",
-			); err != nil {
-				return err
-			}
-		case "path":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Path of the authored document.",
-			); err != nil {
-				return err
-			}
-		case "section_id":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Affected heading anchor when the overlap is inside one section.",
-			); err != nil {
-				return err
-			}
-		case "user_text":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The person's accepted replacement lines.",
+				typed[key], "The proposal against which the complete set was prepared.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
-				"architect_text",
-				"base_text",
+				"files",
+				"request_revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultDesignOverlapReviewTransportFilesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignOverlapReviewTransportFilesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateProposeChangeResultDesignOverlapFileTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultDesignOverlapFileTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignOverlapFileTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "path":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact repository-relative path of the file.",
+			); err != nil {
+				return err
+			}
+		case "starting_result":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the reviewed starting file has text, is empty, or is deleted.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
 				"path",
-				"section_id",
-				"user_text",
+				"starting_result",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultDesignOverlapUnavailableTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignOverlapUnavailableTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "path":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The affected path when Highbay can identify it.",
+			); err != nil {
+				return err
+			}
+		case "reason":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What prevents review and how to restart without losing the current proposal.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The current proposal that would remain if the person stops.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"path",
+				"reason",
+				"request_revision",
 			})
 		}
 	}
@@ -103522,6 +104356,201 @@ func validateReadDesignDetailResultDesignEvidenceContentTransportJSONValue(path 
 	return nil
 }
 
+// validateReadAssignedOverlapInputPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateReadAssignedOverlapInputPayloadJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card owning the update.",
+			); err != nil {
+				return err
+			}
+		case "cursor":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Continuation returned for the previous page of this file version.",
+			); err != nil {
+				return err
+			}
+		case "path":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact path listed by this review or assignment.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact proposal revision named by the overlap review or active assignment.",
+			); err != nil {
+				return err
+			}
+		case "update_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved Design update to act on.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"cursor",
+				"path",
+				"request_revision",
+				"update_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateReadAssignedOverlapInputResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateReadAssignedOverlapInputResultJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "content":
+			if err := validateReadAssignedOverlapInputResultFileTextTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The next UTF-8 range of the file, empty text for an empty file, or absence when the file does not exist.",
+			); err != nil {
+				return err
+			}
+		case "next_cursor":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Continuation within this exact file version, when more bytes remain.",
+			); err != nil {
+				return err
+			}
+		case "total_bytes":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The length of the complete file's text in UTF-8 bytes.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"content",
+				"next_cursor",
+				"total_bytes",
+			})
+		}
+	}
+	return nil
+}
+
+// validateReadAssignedOverlapInputResultFileTextTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateReadAssignedOverlapInputResultFileTextTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "content":
+			if err := validateReadAssignedOverlapInputResultFileTextTransportContentJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact text, absence, or the reason no text is shown.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"content",
+			})
+		}
+	}
+	return nil
+}
+
+// validateReadAssignedOverlapInputResultFileTextTransportContentJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateReadAssignedOverlapInputResultFileTextTransportContentJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	rawDiscriminator, discriminatorPresent := typed["type"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), rawDiscriminator, discriminatorPresent, []string{"text", "absent", "omitted"})
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return missingJSONField(generatedJSONChildPath(path, "value", false))
+	}
+	switch discriminator {
+	case "text":
+		return validateStringJSONValue(generatedJSONChildPath(path, "value", false), branch, "Exact text of this version, preserving any final newline.")
+	case "absent":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "omitted":
+		return validateStringJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"text", "absent", "omitted"})
+	}
+}
+
 // validateTakeDesignUpdatePayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateTakeDesignUpdatePayloadJSONValue(path string, value any, description string) error {
 	field := path
@@ -103722,6 +104751,13 @@ func validateTakeDesignUpdateResultDesignUpdateWorkApplyingTransportJSONValue(pa
 			); err != nil {
 				return err
 			}
+		case "resolved_conflicts":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Paths whose overlapping lines start from the reviewed input. Read the original proposal's version of any listed file with read_assigned_overlap_input.",
+			); err != nil {
+				return err
+			}
 		case "target_commit":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -103742,6 +104778,7 @@ func validateTakeDesignUpdateResultDesignUpdateWorkApplyingTransportJSONValue(pa
 				"apply_with",
 				"input_directory",
 				"request_revision",
+				"resolved_conflicts",
 				"target_commit",
 				"update_id",
 			})
@@ -105914,12 +106951,21 @@ func decodeDesignUpdateAttentionTransportToDesignUpdateAttention(v *toolhttp.Des
 	switch string(v.Attention.Kind()) {
 	case "conflict":
 		actual, _ := v.Attention.AsConflict()
-		var obj *DesignUpdateObstacleConflict
+		var obj *DesignOverlapReview
 		if actual != nil {
-			obj = decodeDesignUpdateObstacleConflictTransportToDesignUpdateObstacleConflict(actual)
+			obj = decodeDesignOverlapReviewTransportToDesignOverlapReview(actual)
 		}
 		u := res.Attention
-		u.SetConflict((*DesignUpdateObstacleConflict)(obj))
+		u.SetConflict((*DesignOverlapReview)(obj))
+		res.Attention = u
+	case "conflict_unavailable":
+		actual, _ := v.Attention.AsConflictUnavailable()
+		var obj *DesignOverlapUnavailable
+		if actual != nil {
+			obj = decodeDesignOverlapUnavailableTransportToDesignOverlapUnavailable(actual)
+		}
+		u := res.Attention
+		u.SetConflictUnavailable((*DesignOverlapUnavailable)(obj))
 		res.Attention = u
 	case "opened_question":
 		actual, _ := v.Attention.AsOpenedQuestion()
@@ -105943,13 +106989,34 @@ func decodeDesignUpdateAttentionTransportToDesignUpdateAttention(v *toolhttp.Des
 
 	return res
 }
-func decodeDesignUpdateObstacleConflictTransportToDesignUpdateObstacleConflict(v *toolhttp.DesignUpdateObstacleConflictTransport) *DesignUpdateObstacleConflict {
-	res := &DesignUpdateObstacleConflict{
-		Path:          *v.Path,
-		SectionID:     v.SectionID,
-		BaseText:      *v.BaseText,
-		UserText:      *v.UserText,
-		ArchitectText: *v.ArchitectText,
+func decodeDesignOverlapReviewTransportToDesignOverlapReview(v *toolhttp.DesignOverlapReviewTransport) *DesignOverlapReview {
+	res := &DesignOverlapReview{
+		RequestRevision: *v.RequestRevision,
+	}
+	res.Files = make([]*DesignOverlapFile, len(v.Files))
+	for i, val := range v.Files {
+		if val == nil {
+			res.Files[i] = nil
+			continue
+		}
+		res.Files[i] = decodeDesignOverlapFileTransportToDesignOverlapFile(val)
+	}
+
+	return res
+}
+func decodeDesignOverlapFileTransportToDesignOverlapFile(v *toolhttp.DesignOverlapFileTransport) *DesignOverlapFile {
+	res := &DesignOverlapFile{
+		Path:           *v.Path,
+		StartingResult: *v.StartingResult,
+	}
+
+	return res
+}
+func decodeDesignOverlapUnavailableTransportToDesignOverlapUnavailable(v *toolhttp.DesignOverlapUnavailableTransport) *DesignOverlapUnavailable {
+	res := &DesignOverlapUnavailable{
+		RequestRevision: *v.RequestRevision,
+		Path:            v.Path,
+		Reason:          *v.Reason,
 	}
 
 	return res
@@ -106997,12 +108064,21 @@ func encodeDesignUpdateAttentionToDesignUpdateAttentionTransport(v *DesignUpdate
 	switch string(v.Attention.Kind()) {
 	case "conflict":
 		actual, _ := v.Attention.AsConflict()
-		var obj *toolhttp.DesignUpdateObstacleConflictTransport
+		var obj *toolhttp.DesignOverlapReviewTransport
 		if actual != nil {
-			obj = encodeDesignUpdateObstacleConflictToDesignUpdateObstacleConflictTransport(actual)
+			obj = encodeDesignOverlapReviewToDesignOverlapReviewTransport(actual)
 		}
 		u := attentionValue
-		u.SetConflict((*toolhttp.DesignUpdateObstacleConflictTransport)(obj))
+		u.SetConflict((*toolhttp.DesignOverlapReviewTransport)(obj))
+		attentionValue = u
+	case "conflict_unavailable":
+		actual, _ := v.Attention.AsConflictUnavailable()
+		var obj *toolhttp.DesignOverlapUnavailableTransport
+		if actual != nil {
+			obj = encodeDesignOverlapUnavailableToDesignOverlapUnavailableTransport(actual)
+		}
+		u := attentionValue
+		u.SetConflictUnavailable((*toolhttp.DesignOverlapUnavailableTransport)(obj))
 		attentionValue = u
 	case "opened_question":
 		actual, _ := v.Attention.AsOpenedQuestion()
@@ -107027,13 +108103,34 @@ func encodeDesignUpdateAttentionToDesignUpdateAttentionTransport(v *DesignUpdate
 
 	return res
 }
-func encodeDesignUpdateObstacleConflictToDesignUpdateObstacleConflictTransport(v *DesignUpdateObstacleConflict) *toolhttp.DesignUpdateObstacleConflictTransport {
-	res := &toolhttp.DesignUpdateObstacleConflictTransport{
-		Path:          &v.Path,
-		SectionID:     v.SectionID,
-		BaseText:      &v.BaseText,
-		UserText:      &v.UserText,
-		ArchitectText: &v.ArchitectText,
+func encodeDesignOverlapReviewToDesignOverlapReviewTransport(v *DesignOverlapReview) *toolhttp.DesignOverlapReviewTransport {
+	res := &toolhttp.DesignOverlapReviewTransport{
+		RequestRevision: &v.RequestRevision,
+	}
+	res.Files = make([]*toolhttp.DesignOverlapFileTransport, len(v.Files))
+	for i, val := range v.Files {
+		if val == nil {
+			res.Files[i] = nil
+			continue
+		}
+		res.Files[i] = encodeDesignOverlapFileToDesignOverlapFileTransport(val)
+	}
+
+	return res
+}
+func encodeDesignOverlapFileToDesignOverlapFileTransport(v *DesignOverlapFile) *toolhttp.DesignOverlapFileTransport {
+	res := &toolhttp.DesignOverlapFileTransport{
+		Path:           &v.Path,
+		StartingResult: &v.StartingResult,
+	}
+
+	return res
+}
+func encodeDesignOverlapUnavailableToDesignOverlapUnavailableTransport(v *DesignOverlapUnavailable) *toolhttp.DesignOverlapUnavailableTransport {
+	res := &toolhttp.DesignOverlapUnavailableTransport{
+		RequestRevision: &v.RequestRevision,
+		Path:            v.Path,
+		Reason:          &v.Reason,
 	}
 
 	return res
@@ -113095,6 +114192,78 @@ func encodeCP1AnalysisExampleToCP1AnalysisExampleTransport(v *CP1AnalysisExample
 
 	return res
 }
+func decodeFileTextTransportToFileText(v *toolhttp.FileTextTransport) *FileText {
+	res := &FileText{}
+	switch string(v.Content.Kind()) {
+	case "text":
+		actual, _ := v.Content.AsText()
+		obj := FileTextContentText(actual)
+
+		u := res.Content
+		u.SetText((FileTextContentText)(obj))
+		res.Content = u
+	case "absent":
+		actual, _ := v.Content.AsAbsent()
+		var obj *AbsentFile
+		if actual != nil {
+			obj = decodeAbsentFileTransportToAbsentFile(actual)
+		}
+		u := res.Content
+		u.SetAbsent((*AbsentFile)(obj))
+		res.Content = u
+	case "omitted":
+		actual, _ := v.Content.AsOmitted()
+		obj := FileTextOmission(actual)
+
+		u := res.Content
+		u.SetOmitted((FileTextOmission)(obj))
+		res.Content = u
+	}
+
+	return res
+}
+func decodeAbsentFileTransportToAbsentFile(v *toolhttp.AbsentFileTransport) *AbsentFile {
+	res := &AbsentFile{}
+
+	return res
+}
+func encodeFileTextToFileTextTransport(v *FileText) *toolhttp.FileTextTransport {
+	res := &toolhttp.FileTextTransport{}
+	var contentValue toolhttp.FileTextContent
+	switch string(v.Content.Kind()) {
+	case "text":
+		actual, _ := v.Content.AsText()
+		obj := toolhttp.FileTextContentTextTransport(actual)
+
+		u := contentValue
+		u.SetText((toolhttp.FileTextContentTextTransport)(obj))
+		contentValue = u
+	case "absent":
+		actual, _ := v.Content.AsAbsent()
+		var obj *toolhttp.AbsentFileTransport
+		if actual != nil {
+			obj = encodeAbsentFileToAbsentFileTransport(actual)
+		}
+		u := contentValue
+		u.SetAbsent((*toolhttp.AbsentFileTransport)(obj))
+		contentValue = u
+	case "omitted":
+		actual, _ := v.Content.AsOmitted()
+		obj := toolhttp.FileTextOmissionTransport(actual)
+
+		u := contentValue
+		u.SetOmitted((toolhttp.FileTextOmissionTransport)(obj))
+		contentValue = u
+	}
+	res.Content = &contentValue
+
+	return res
+}
+func encodeAbsentFileToAbsentFileTransport(v *AbsentFile) *toolhttp.AbsentFileTransport {
+	res := &toolhttp.AbsentFileTransport{}
+
+	return res
+}
 func decodeDesignEvidenceCatalogTransportToDesignEvidenceCatalog(v *toolhttp.DesignEvidenceCatalogTransport) *DesignEvidenceCatalog {
 	res := &DesignEvidenceCatalog{
 		Kind:   DesignEvidenceKind(*v.Kind),
@@ -113987,6 +115156,10 @@ func decodeDesignUpdateWorkApplyingTransportToDesignUpdateWorkApplying(v *toolht
 		targetCommit := RepositoryCommit(*v.TargetCommit)
 		res.TargetCommit = &targetCommit
 	}
+	res.ResolvedConflicts = make([]string, len(v.ResolvedConflicts))
+	for i, val := range v.ResolvedConflicts {
+		res.ResolvedConflicts[i] = val
+	}
 
 	return res
 }
@@ -114013,6 +115186,10 @@ func encodeDesignUpdateWorkApplyingToDesignUpdateWorkApplyingTransport(v *Design
 	if v.TargetCommit != nil {
 		targetCommit := toolhttp.RepositoryCommitTransport(*v.TargetCommit)
 		res.TargetCommit = &targetCommit
+	}
+	res.ResolvedConflicts = make([]string, len(v.ResolvedConflicts))
+	for i, val := range v.ResolvedConflicts {
+		res.ResolvedConflicts[i] = val
 	}
 
 	return res

@@ -640,6 +640,14 @@ type Client struct {
 	// save_current_design_layout endpoint.
 	SaveCurrentDesignLayoutDoer goahttp.Doer
 
+	// GetDesignUpdateConflictFile Doer is the HTTP client used to make requests to
+	// the get_design_update_conflict_file endpoint.
+	GetDesignUpdateConflictFileDoer goahttp.Doer
+
+	// GetDesignUpdateConflictText Doer is the HTTP client used to make requests to
+	// the get_design_update_conflict_text endpoint.
+	GetDesignUpdateConflictTextDoer goahttp.Doer
+
 	// SubmitDesignChangeRequest Doer is the HTTP client used to make requests to
 	// the submit_design_change_request endpoint.
 	SubmitDesignChangeRequestDoer goahttp.Doer
@@ -870,6 +878,8 @@ func NewClient(
 		RecordDissentResponseDoer:           doer,
 		SaveDiagramLayoutDoer:               doer,
 		SaveCurrentDesignLayoutDoer:         doer,
+		GetDesignUpdateConflictFileDoer:     doer,
+		GetDesignUpdateConflictTextDoer:     doer,
 		SubmitDesignChangeRequestDoer:       doer,
 		RequestProposalRefreshDoer:          doer,
 		SubmitDesignUpdateDoer:              doer,
@@ -4366,6 +4376,54 @@ func (c *Client) SaveCurrentDesignLayout() goa.Endpoint {
 		resp, err := c.SaveCurrentDesignLayoutDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "save_current_design_layout", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetDesignUpdateConflictFile returns an endpoint that makes HTTP requests to
+// the highbay service get_design_update_conflict_file server.
+func (c *Client) GetDesignUpdateConflictFile() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetDesignUpdateConflictFileRequest(c.encoder)
+		decodeResponse = DecodeGetDesignUpdateConflictFileResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetDesignUpdateConflictFileRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetDesignUpdateConflictFileDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_design_update_conflict_file", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetDesignUpdateConflictText returns an endpoint that makes HTTP requests to
+// the highbay service get_design_update_conflict_text server.
+func (c *Client) GetDesignUpdateConflictText() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetDesignUpdateConflictTextRequest(c.encoder)
+		decodeResponse = DecodeGetDesignUpdateConflictTextResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetDesignUpdateConflictTextRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetDesignUpdateConflictTextDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_design_update_conflict_text", err)
 		}
 		return decodeResponse(resp)
 	}

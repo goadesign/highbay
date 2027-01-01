@@ -1338,6 +1338,29 @@ type (
 		// Whether the project owner's review is still due.
 		State string
 	}
+	// ReadAssignedOverlapInputPayload defines the JSON payload for the highbay.read_assigned_overlap_input tool.
+	ReadAssignedOverlapInputPayload = struct {
+		// Change Card owning the update.
+		ChangeID string
+		// Saved Design update to act on.
+		UpdateID string
+		// Exact proposal revision named by the overlap review or active assignment.
+		RequestRevision string
+		// Exact path listed by this review or assignment.
+		Path string
+		// Continuation returned for the previous page of this file version.
+		Cursor *string
+	}
+	// ReadAssignedOverlapInputResult defines the JSON result for the highbay.read_assigned_overlap_input tool.
+	ReadAssignedOverlapInputResult = struct {
+		// The next UTF-8 range of the file, empty text for an empty file, or absence
+		// when the file does not exist.
+		Content *FileText
+		// The length of the complete file's text in UTF-8 bytes.
+		TotalBytes int
+		// Continuation within this exact file version, when more bytes remain.
+		NextCursor *string
+	}
 	// ReadCheckOutputPayload defines the JSON payload for the highbay.read_check_output tool.
 	ReadCheckOutputPayload = struct {
 		// Operation identifier from the check result, for the first page.
@@ -2031,6 +2054,9 @@ type (
 		// Answers to this agent's questions, each delivered once; empty when none
 		// await delivery.
 		Answers []*PersonQuestionAnswer
+	}
+	// AbsentFile is a nested type used by the generated JSON contract.
+	AbsentFile = struct {
 	}
 	// AcceptExampleChange is a nested type used by the generated JSON contract.
 	AcceptExampleChange = struct {
@@ -3000,6 +3026,29 @@ type (
 		// Number of Examples declared on the Flow.
 		ExampleCount *int
 	}
+	// DesignOverlapFile is a nested type used by the generated JSON contract.
+	DesignOverlapFile = struct {
+		// Exact repository-relative path of the file.
+		Path string
+		// Whether the reviewed starting file has text, is empty, or is deleted.
+		StartingResult string
+	}
+	// DesignOverlapReview is a nested type used by the generated JSON contract.
+	DesignOverlapReview = struct {
+		// The proposal against which the complete set was prepared.
+		RequestRevision string
+		// All overlapping files, in repository path order.
+		Files []*DesignOverlapFile
+	}
+	// DesignOverlapUnavailable is a nested type used by the generated JSON contract.
+	DesignOverlapUnavailable = struct {
+		// The current proposal that would remain if the person stops.
+		RequestRevision string
+		// The affected path when Highbay can identify it.
+		Path *string
+		// What prevents review and how to restart without losing the current proposal.
+		Reason string
+	}
 	// DesignSnapshot is a nested type used by the generated JSON contract.
 	DesignSnapshot = struct {
 		// File contents keyed by module-relative path, such as design/design.go or
@@ -3143,19 +3192,6 @@ type (
 		// Plain-English reason and the step that can make progress.
 		Reason string
 	}
-	// DesignUpdateObstacleConflict is a nested type used by the generated JSON contract.
-	DesignUpdateObstacleConflict = struct {
-		// Path of the authored document.
-		Path string
-		// Affected heading anchor when the overlap is inside one section.
-		SectionID *string
-		// Original lines from which the edits began.
-		BaseText string
-		// The person's accepted replacement lines.
-		UserText string
-		// The replacement lines in the newer proposal.
-		ArchitectText string
-	}
 	// DesignUpdateObstacleOpenedQuestion is a nested type used by the generated JSON contract.
 	DesignUpdateObstacleOpenedQuestion = struct {
 		// Identifier of the question on this change.
@@ -3200,6 +3236,10 @@ type (
 		// For a proposal refresh, the exact project commit Highbay prepared for
 		// evaluation in the assigned source.
 		TargetCommit *RepositoryCommit
+		// Paths whose overlapping lines start from the reviewed input. Read the
+		// original proposal's version of any listed file with
+		// read_assigned_overlap_input.
+		ResolvedConflicts []string
 	}
 	// DesignUpdates is a nested type used by the generated JSON contract.
 	DesignUpdates = struct {
@@ -3334,6 +3374,15 @@ type (
 		// partial or unavailable record never means fewer tests failed.
 		Capture string
 	}
+	// FileText is a nested type used by the generated JSON contract.
+	FileText = struct {
+		// Exact text, absence, or the reason no text is shown.
+		Content FileTextContent
+	}
+	// FileTextContentText is a nested type used by the generated JSON contract.
+	FileTextContentText = string
+	// FileTextOmission is a nested type used by the generated JSON contract.
+	FileTextOmission = string
 	// GoTestPackages is a nested type used by the generated JSON contract.
 	GoTestPackages = struct {
 		// Packages go test reported as passed, failed or skipped, including packages

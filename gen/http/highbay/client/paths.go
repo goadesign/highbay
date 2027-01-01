@@ -789,6 +789,16 @@ func SaveCurrentDesignLayoutHighbayPath() string {
 	return "/studio/layout/current"
 }
 
+// GetDesignUpdateConflictFileHighbayPath returns the URL path to the highbay service get_design_update_conflict_file HTTP endpoint.
+func GetDesignUpdateConflictFileHighbayPath(changeID string, updateID string) string {
+	return fmt.Sprintf("/changes/%v/design-updates/%v/conflict-file", changeID, updateID)
+}
+
+// GetDesignUpdateConflictTextHighbayPath returns the URL path to the highbay service get_design_update_conflict_text HTTP endpoint.
+func GetDesignUpdateConflictTextHighbayPath(changeID string, updateID string) string {
+	return fmt.Sprintf("/changes/%v/design-updates/%v/conflict-text", changeID, updateID)
+}
+
 // SubmitDesignChangeRequestHighbayPath returns the URL path to the highbay service submit_design_change_request HTTP endpoint.
 func SubmitDesignChangeRequestHighbayPath(changeID string) string {
 	return fmt.Sprintf("/changes/%v/design-change-requests", changeID)

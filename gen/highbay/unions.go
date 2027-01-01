@@ -7672,10 +7672,11 @@ func (u *DesignUpdateEdit) UnmarshalJSON(data []byte) error {
 
 // DesignUpdateObstacle holds exactly one of its branch values.
 type DesignUpdateObstacle struct {
-	kind           DesignUpdateObstacleKind
-	conflict       *DesignUpdateObstacleBranchConflict
-	openedQuestion *DesignUpdateObstacleBranchOpenedQuestion
-	cannotApply    *DesignUpdateObstacleBranchCannotApply
+	kind                DesignUpdateObstacleKind
+	conflict            *DesignOverlapReview
+	conflictUnavailable *DesignOverlapUnavailable
+	openedQuestion      *DesignUpdateObstacleBranchOpenedQuestion
+	cannotApply         *DesignUpdateObstacleBranchCannotApply
 }
 
 // DesignUpdateObstacleKind records which DesignUpdateObstacle branch is selected.
@@ -7684,6 +7685,8 @@ type DesignUpdateObstacleKind string
 const (
 	// DesignUpdateObstacleKindConflict identifies the conflict branch.
 	DesignUpdateObstacleKindConflict DesignUpdateObstacleKind = "conflict"
+	// DesignUpdateObstacleKindConflictUnavailable identifies the conflict_unavailable branch.
+	DesignUpdateObstacleKindConflictUnavailable DesignUpdateObstacleKind = "conflict_unavailable"
 	// DesignUpdateObstacleKindOpenedQuestion identifies the opened_question branch.
 	DesignUpdateObstacleKindOpenedQuestion DesignUpdateObstacleKind = "opened_question"
 	// DesignUpdateObstacleKindCannotApply identifies the cannot_apply branch.
@@ -7696,7 +7699,7 @@ func (u DesignUpdateObstacle) Kind() DesignUpdateObstacleKind {
 }
 
 // NewDesignUpdateObstacleConflict constructs DesignUpdateObstacle with the conflict branch set.
-func NewDesignUpdateObstacleConflict(v *DesignUpdateObstacleBranchConflict) DesignUpdateObstacle {
+func NewDesignUpdateObstacleConflict(v *DesignOverlapReview) DesignUpdateObstacle {
 	return DesignUpdateObstacle{
 		kind:     DesignUpdateObstacleKindConflict,
 		conflict: v,
@@ -7704,7 +7707,7 @@ func NewDesignUpdateObstacleConflict(v *DesignUpdateObstacleBranchConflict) Desi
 }
 
 // AsConflict returns the value when the conflict branch is selected.
-func (u DesignUpdateObstacle) AsConflict() (_ *DesignUpdateObstacleBranchConflict, ok bool) {
+func (u DesignUpdateObstacle) AsConflict() (_ *DesignOverlapReview, ok bool) {
 	if u.kind != DesignUpdateObstacleKindConflict {
 		return
 	}
@@ -7712,10 +7715,34 @@ func (u DesignUpdateObstacle) AsConflict() (_ *DesignUpdateObstacleBranchConflic
 }
 
 // SetConflict selects the conflict branch and stores v.
-func (u *DesignUpdateObstacle) SetConflict(v *DesignUpdateObstacleBranchConflict) {
+func (u *DesignUpdateObstacle) SetConflict(v *DesignOverlapReview) {
 	*u = DesignUpdateObstacle{
 		kind:     DesignUpdateObstacleKindConflict,
 		conflict: v,
+	}
+}
+
+// NewDesignUpdateObstacleConflictUnavailable constructs DesignUpdateObstacle with the conflict_unavailable branch set.
+func NewDesignUpdateObstacleConflictUnavailable(v *DesignOverlapUnavailable) DesignUpdateObstacle {
+	return DesignUpdateObstacle{
+		kind:                DesignUpdateObstacleKindConflictUnavailable,
+		conflictUnavailable: v,
+	}
+}
+
+// AsConflictUnavailable returns the value when the conflict_unavailable branch is selected.
+func (u DesignUpdateObstacle) AsConflictUnavailable() (_ *DesignOverlapUnavailable, ok bool) {
+	if u.kind != DesignUpdateObstacleKindConflictUnavailable {
+		return
+	}
+	return u.conflictUnavailable, true
+}
+
+// SetConflictUnavailable selects the conflict_unavailable branch and stores v.
+func (u *DesignUpdateObstacle) SetConflictUnavailable(v *DesignOverlapUnavailable) {
+	*u = DesignUpdateObstacle{
+		kind:                DesignUpdateObstacleKindConflictUnavailable,
+		conflictUnavailable: v,
 	}
 }
 
@@ -7780,6 +7807,7 @@ func (u DesignUpdateObstacle) Value() (any, error) {
 	case "":
 		return nil, goa.InvalidEnumValueError("kind", "", []any{
 			string(DesignUpdateObstacleKindConflict),
+			string(DesignUpdateObstacleKindConflictUnavailable),
 			string(DesignUpdateObstacleKindOpenedQuestion),
 			string(DesignUpdateObstacleKindCannotApply),
 		})
@@ -7788,6 +7816,11 @@ func (u DesignUpdateObstacle) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "DesignUpdateObstacle")
 		}
 		return u.conflict, nil
+	case DesignUpdateObstacleKindConflictUnavailable:
+		if u.conflictUnavailable == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateObstacle")
+		}
+		return u.conflictUnavailable, nil
 	case DesignUpdateObstacleKindOpenedQuestion:
 		if u.openedQuestion == nil {
 			return nil, goa.MissingFieldError("value", "DesignUpdateObstacle")
@@ -7801,6 +7834,7 @@ func (u DesignUpdateObstacle) Value() (any, error) {
 	default:
 		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
 			string(DesignUpdateObstacleKindConflict),
+			string(DesignUpdateObstacleKindConflictUnavailable),
 			string(DesignUpdateObstacleKindOpenedQuestion),
 			string(DesignUpdateObstacleKindCannotApply),
 		})
@@ -7863,11 +7897,17 @@ func (u *DesignUpdateObstacle) UnmarshalJSON(data []byte) error {
 	raw.Value = value
 	switch raw.Type {
 	case string(DesignUpdateObstacleKindConflict):
-		var v *DesignUpdateObstacleBranchConflict
+		var v *DesignOverlapReview
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetConflict(v)
+	case string(DesignUpdateObstacleKindConflictUnavailable):
+		var v *DesignOverlapUnavailable
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetConflictUnavailable(v)
 	case string(DesignUpdateObstacleKindOpenedQuestion):
 		var v *DesignUpdateObstacleBranchOpenedQuestion
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -7886,6 +7926,7 @@ func (u *DesignUpdateObstacle) UnmarshalJSON(data []byte) error {
 		}
 		return goa.InvalidEnumValueError("kind", raw.Type, []any{
 			string(DesignUpdateObstacleKindConflict),
+			string(DesignUpdateObstacleKindConflictUnavailable),
 			string(DesignUpdateObstacleKindOpenedQuestion),
 			string(DesignUpdateObstacleKindCannotApply),
 		})

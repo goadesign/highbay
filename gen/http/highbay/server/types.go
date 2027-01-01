@@ -879,7 +879,9 @@ type OpenDesignDocumentRequestBody struct {
 // ResolveDesignUpdateRequestBody is the type of the "highbay" service
 // "resolve_design_update" endpoint HTTP request body.
 type ResolveDesignUpdateRequestBody struct {
-	// Choose whose edit to apply to the conflicting lines.
+	// Exact proposal revision named by the overlap review or active assignment.
+	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+	// Proceed with the reviewed starting files or stop the update.
 	Resolution *string `form:"resolution,omitempty" json:"resolution,omitempty" xml:"resolution,omitempty"`
 }
 
@@ -4471,6 +4473,35 @@ type SaveCurrentDesignLayoutResponseBody struct {
 	// Digest of the arrangement the file now has for view_key, as in
 	// view_layout_digests of a snapshot that shows it.
 	ViewLayoutDigest string `form:"view_layout_digest" json:"view_layout_digest" xml:"view_layout_digest"`
+}
+
+// GetDesignUpdateConflictFileResponseBody is the type of the "highbay" service
+// "get_design_update_conflict_file" endpoint HTTP response body.
+type GetDesignUpdateConflictFileResponseBody struct {
+	// The reviewed file's exact repository-relative path.
+	Path string `form:"path" json:"path" xml:"path"`
+	// The common version before the two edits.
+	Base *FileTextResponseBody `form:"base" json:"base" xml:"base"`
+	// The file in the current saved proposal.
+	Current *FileTextResponseBody `form:"current" json:"current" xml:"current"`
+	// The file or deletion the update brings in.
+	Incoming *FileTextResponseBody `form:"incoming" json:"incoming" xml:"incoming"`
+	// The exact starting version Highbay prepares if the person proceeds.
+	StartingResult *FileTextResponseBody `form:"starting_result" json:"starting_result" xml:"starting_result"`
+	// The difference from the current proposal to the starting file.
+	Patch *FilePatchResponseBody `form:"patch" json:"patch" xml:"patch"`
+}
+
+// GetDesignUpdateConflictTextResponseBody is the type of the "highbay" service
+// "get_design_update_conflict_text" endpoint HTTP response body.
+type GetDesignUpdateConflictTextResponseBody struct {
+	// The next UTF-8 range of the file, empty text for an empty file, or absence
+	// when the file does not exist.
+	Content *FileTextResponseBody `form:"content" json:"content" xml:"content"`
+	// The length of the complete file's text in UTF-8 bytes.
+	TotalBytes int `form:"total_bytes" json:"total_bytes" xml:"total_bytes"`
+	// Continuation within this exact file version, when more bytes remain.
+	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
 }
 
 // SubmitDesignChangeRequestResponseBody is the type of the "highbay" service
@@ -17135,6 +17166,158 @@ type SaveCurrentDesignLayoutForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// GetDesignUpdateConflictFileNotFoundResponseBody is the type of the "highbay"
+// service "get_design_update_conflict_file" endpoint HTTP response body for
+// the "not_found" error.
+type GetDesignUpdateConflictFileNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetDesignUpdateConflictFileForbiddenResponseBody is the type of the
+// "highbay" service "get_design_update_conflict_file" endpoint HTTP response
+// body for the "forbidden" error.
+type GetDesignUpdateConflictFileForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetDesignUpdateConflictFileConflictResponseBody is the type of the "highbay"
+// service "get_design_update_conflict_file" endpoint HTTP response body for
+// the "conflict" error.
+type GetDesignUpdateConflictFileConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetDesignUpdateConflictFileUnavailableResponseBody is the type of the
+// "highbay" service "get_design_update_conflict_file" endpoint HTTP response
+// body for the "unavailable" error.
+type GetDesignUpdateConflictFileUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetDesignUpdateConflictTextNotFoundResponseBody is the type of the "highbay"
+// service "get_design_update_conflict_text" endpoint HTTP response body for
+// the "not_found" error.
+type GetDesignUpdateConflictTextNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetDesignUpdateConflictTextForbiddenResponseBody is the type of the
+// "highbay" service "get_design_update_conflict_text" endpoint HTTP response
+// body for the "forbidden" error.
+type GetDesignUpdateConflictTextForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetDesignUpdateConflictTextConflictResponseBody is the type of the "highbay"
+// service "get_design_update_conflict_text" endpoint HTTP response body for
+// the "conflict" error.
+type GetDesignUpdateConflictTextConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetDesignUpdateConflictTextUnavailableResponseBody is the type of the
+// "highbay" service "get_design_update_conflict_text" endpoint HTTP response
+// body for the "unavailable" error.
+type GetDesignUpdateConflictTextUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // SubmitDesignChangeRequestNotFoundResponseBody is the type of the "highbay"
 // service "submit_design_change_request" endpoint HTTP response body for the
 // "not_found" error.
@@ -18566,19 +18749,33 @@ type DesignUpdateAttentionResponseBody struct {
 	Attention DesignUpdateObstacleResponseBody `form:"attention" json:"attention" xml:"attention"`
 }
 
-// DesignUpdateObstacleConflictResponseBody is used to define fields on
-// response body types.
-type DesignUpdateObstacleConflictResponseBody struct {
-	// Path of the authored document.
+// DesignOverlapReviewResponseBody is used to define fields on response body
+// types.
+type DesignOverlapReviewResponseBody struct {
+	// The proposal against which the complete set was prepared.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+	// All overlapping files, in repository path order.
+	Files []*DesignOverlapFileResponseBody `form:"files" json:"files" xml:"files"`
+}
+
+// DesignOverlapFileResponseBody is used to define fields on response body
+// types.
+type DesignOverlapFileResponseBody struct {
+	// Exact repository-relative path of the file.
 	Path string `form:"path" json:"path" xml:"path"`
-	// Affected heading anchor when the overlap is inside one section.
-	SectionID *string `form:"section_id,omitempty" json:"section_id,omitempty" xml:"section_id,omitempty"`
-	// Original lines from which the edits began.
-	BaseText string `form:"base_text" json:"base_text" xml:"base_text"`
-	// The person's accepted replacement lines.
-	UserText string `form:"user_text" json:"user_text" xml:"user_text"`
-	// The replacement lines in the newer proposal.
-	ArchitectText string `form:"architect_text" json:"architect_text" xml:"architect_text"`
+	// Whether the reviewed starting file has text, is empty, or is deleted.
+	StartingResult string `form:"starting_result" json:"starting_result" xml:"starting_result"`
+}
+
+// DesignOverlapUnavailableResponseBody is used to define fields on response
+// body types.
+type DesignOverlapUnavailableResponseBody struct {
+	// The current proposal that would remain if the person stops.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+	// The affected path when Highbay can identify it.
+	Path *string `form:"path,omitempty" json:"path,omitempty" xml:"path,omitempty"`
+	// What prevents review and how to restart without losing the current proposal.
+	Reason string `form:"reason" json:"reason" xml:"reason"`
 }
 
 // DesignUpdateObstacleOpenedQuestionResponseBody is used to define fields on
@@ -23918,6 +24115,10 @@ type DesignUpdateWorkApplyingResponseBody struct {
 	// For a proposal refresh, the exact project commit Highbay prepared for
 	// evaluation in the assigned source.
 	TargetCommit *string `form:"target_commit,omitempty" json:"target_commit,omitempty" xml:"target_commit,omitempty"`
+	// Paths whose overlapping lines start from the reviewed input. Read the
+	// original proposal's version of any listed file with
+	// read_assigned_overlap_input.
+	ResolvedConflicts []string `form:"resolved_conflicts" json:"resolved_conflicts" xml:"resolved_conflicts"`
 }
 
 // CP1AnalysisRequestBody is used to define fields on request body types.
@@ -33055,10 +33256,11 @@ func (u *DesignUpdateEditResponseBody) UnmarshalJSON(data []byte) error {
 
 // DesignUpdateObstacleResponseBody holds exactly one of its branch values.
 type DesignUpdateObstacleResponseBody struct {
-	kind           DesignUpdateObstacleResponseBodyKind
-	conflict       *DesignUpdateObstacleConflictResponseBody
-	openedQuestion *DesignUpdateObstacleOpenedQuestionResponseBody
-	cannotApply    *DesignUpdateObstacleCannotApplyResponseBody
+	kind                DesignUpdateObstacleResponseBodyKind
+	conflict            *DesignOverlapReviewResponseBody
+	conflictUnavailable *DesignOverlapUnavailableResponseBody
+	openedQuestion      *DesignUpdateObstacleOpenedQuestionResponseBody
+	cannotApply         *DesignUpdateObstacleCannotApplyResponseBody
 }
 
 // DesignUpdateObstacleResponseBodyKind records which DesignUpdateObstacleResponseBody branch is selected.
@@ -33067,6 +33269,8 @@ type DesignUpdateObstacleResponseBodyKind string
 const (
 	// DesignUpdateObstacleResponseBodyKindConflict identifies the conflict branch.
 	DesignUpdateObstacleResponseBodyKindConflict DesignUpdateObstacleResponseBodyKind = "conflict"
+	// DesignUpdateObstacleResponseBodyKindConflictUnavailable identifies the conflict_unavailable branch.
+	DesignUpdateObstacleResponseBodyKindConflictUnavailable DesignUpdateObstacleResponseBodyKind = "conflict_unavailable"
 	// DesignUpdateObstacleResponseBodyKindOpenedQuestion identifies the opened_question branch.
 	DesignUpdateObstacleResponseBodyKindOpenedQuestion DesignUpdateObstacleResponseBodyKind = "opened_question"
 	// DesignUpdateObstacleResponseBodyKindCannotApply identifies the cannot_apply branch.
@@ -33079,7 +33283,7 @@ func (u DesignUpdateObstacleResponseBody) Kind() DesignUpdateObstacleResponseBod
 }
 
 // NewDesignUpdateObstacleResponseBodyConflict constructs DesignUpdateObstacleResponseBody with the conflict branch set.
-func NewDesignUpdateObstacleResponseBodyConflict(v *DesignUpdateObstacleConflictResponseBody) DesignUpdateObstacleResponseBody {
+func NewDesignUpdateObstacleResponseBodyConflict(v *DesignOverlapReviewResponseBody) DesignUpdateObstacleResponseBody {
 	return DesignUpdateObstacleResponseBody{
 		kind:     DesignUpdateObstacleResponseBodyKindConflict,
 		conflict: v,
@@ -33087,7 +33291,7 @@ func NewDesignUpdateObstacleResponseBodyConflict(v *DesignUpdateObstacleConflict
 }
 
 // AsConflict returns the value when the conflict branch is selected.
-func (u DesignUpdateObstacleResponseBody) AsConflict() (_ *DesignUpdateObstacleConflictResponseBody, ok bool) {
+func (u DesignUpdateObstacleResponseBody) AsConflict() (_ *DesignOverlapReviewResponseBody, ok bool) {
 	if u.kind != DesignUpdateObstacleResponseBodyKindConflict {
 		return
 	}
@@ -33095,10 +33299,34 @@ func (u DesignUpdateObstacleResponseBody) AsConflict() (_ *DesignUpdateObstacleC
 }
 
 // SetConflict selects the conflict branch and stores v.
-func (u *DesignUpdateObstacleResponseBody) SetConflict(v *DesignUpdateObstacleConflictResponseBody) {
+func (u *DesignUpdateObstacleResponseBody) SetConflict(v *DesignOverlapReviewResponseBody) {
 	*u = DesignUpdateObstacleResponseBody{
 		kind:     DesignUpdateObstacleResponseBodyKindConflict,
 		conflict: v,
+	}
+}
+
+// NewDesignUpdateObstacleResponseBodyConflictUnavailable constructs DesignUpdateObstacleResponseBody with the conflict_unavailable branch set.
+func NewDesignUpdateObstacleResponseBodyConflictUnavailable(v *DesignOverlapUnavailableResponseBody) DesignUpdateObstacleResponseBody {
+	return DesignUpdateObstacleResponseBody{
+		kind:                DesignUpdateObstacleResponseBodyKindConflictUnavailable,
+		conflictUnavailable: v,
+	}
+}
+
+// AsConflictUnavailable returns the value when the conflict_unavailable branch is selected.
+func (u DesignUpdateObstacleResponseBody) AsConflictUnavailable() (_ *DesignOverlapUnavailableResponseBody, ok bool) {
+	if u.kind != DesignUpdateObstacleResponseBodyKindConflictUnavailable {
+		return
+	}
+	return u.conflictUnavailable, true
+}
+
+// SetConflictUnavailable selects the conflict_unavailable branch and stores v.
+func (u *DesignUpdateObstacleResponseBody) SetConflictUnavailable(v *DesignOverlapUnavailableResponseBody) {
+	*u = DesignUpdateObstacleResponseBody{
+		kind:                DesignUpdateObstacleResponseBodyKindConflictUnavailable,
+		conflictUnavailable: v,
 	}
 }
 
@@ -33163,6 +33391,7 @@ func (u DesignUpdateObstacleResponseBody) Value() (any, error) {
 	case "":
 		return nil, goa.InvalidEnumValueError("kind", "", []any{
 			string(DesignUpdateObstacleResponseBodyKindConflict),
+			string(DesignUpdateObstacleResponseBodyKindConflictUnavailable),
 			string(DesignUpdateObstacleResponseBodyKindOpenedQuestion),
 			string(DesignUpdateObstacleResponseBodyKindCannotApply),
 		})
@@ -33171,6 +33400,11 @@ func (u DesignUpdateObstacleResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "DesignUpdateObstacleResponseBody")
 		}
 		return u.conflict, nil
+	case DesignUpdateObstacleResponseBodyKindConflictUnavailable:
+		if u.conflictUnavailable == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateObstacleResponseBody")
+		}
+		return u.conflictUnavailable, nil
 	case DesignUpdateObstacleResponseBodyKindOpenedQuestion:
 		if u.openedQuestion == nil {
 			return nil, goa.MissingFieldError("value", "DesignUpdateObstacleResponseBody")
@@ -33184,6 +33418,7 @@ func (u DesignUpdateObstacleResponseBody) Value() (any, error) {
 	default:
 		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
 			string(DesignUpdateObstacleResponseBodyKindConflict),
+			string(DesignUpdateObstacleResponseBodyKindConflictUnavailable),
 			string(DesignUpdateObstacleResponseBodyKindOpenedQuestion),
 			string(DesignUpdateObstacleResponseBodyKindCannotApply),
 		})
@@ -33246,11 +33481,17 @@ func (u *DesignUpdateObstacleResponseBody) UnmarshalJSON(data []byte) error {
 	raw.Value = value
 	switch raw.Type {
 	case string(DesignUpdateObstacleResponseBodyKindConflict):
-		var v *DesignUpdateObstacleConflictResponseBody
+		var v *DesignOverlapReviewResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetConflict(v)
+	case string(DesignUpdateObstacleResponseBodyKindConflictUnavailable):
+		var v *DesignOverlapUnavailableResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetConflictUnavailable(v)
 	case string(DesignUpdateObstacleResponseBodyKindOpenedQuestion):
 		var v *DesignUpdateObstacleOpenedQuestionResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -33269,6 +33510,7 @@ func (u *DesignUpdateObstacleResponseBody) UnmarshalJSON(data []byte) error {
 		}
 		return goa.InvalidEnumValueError("kind", raw.Type, []any{
 			string(DesignUpdateObstacleResponseBodyKindConflict),
+			string(DesignUpdateObstacleResponseBodyKindConflictUnavailable),
 			string(DesignUpdateObstacleResponseBodyKindOpenedQuestion),
 			string(DesignUpdateObstacleResponseBodyKindCannotApply),
 		})
@@ -54197,6 +54439,45 @@ func NewSaveCurrentDesignLayoutResponseBody(res *highbay.SaveCurrentDesignLayout
 	return body
 }
 
+// NewGetDesignUpdateConflictFileResponseBody builds the HTTP response body
+// from the result of the "get_design_update_conflict_file" endpoint of the
+// "highbay" service.
+func NewGetDesignUpdateConflictFileResponseBody(res *highbay.DesignOverlapDetail) *GetDesignUpdateConflictFileResponseBody {
+	body := &GetDesignUpdateConflictFileResponseBody{
+		Path: res.Path,
+	}
+	if res.Base != nil {
+		body.Base = marshalHighbayFileTextToFileTextResponseBody(res.Base)
+	}
+	if res.Current != nil {
+		body.Current = marshalHighbayFileTextToFileTextResponseBody(res.Current)
+	}
+	if res.Incoming != nil {
+		body.Incoming = marshalHighbayFileTextToFileTextResponseBody(res.Incoming)
+	}
+	if res.StartingResult != nil {
+		body.StartingResult = marshalHighbayFileTextToFileTextResponseBody(res.StartingResult)
+	}
+	if res.Patch != nil {
+		body.Patch = marshalHighbayFilePatchToFilePatchResponseBody(res.Patch)
+	}
+	return body
+}
+
+// NewGetDesignUpdateConflictTextResponseBody builds the HTTP response body
+// from the result of the "get_design_update_conflict_text" endpoint of the
+// "highbay" service.
+func NewGetDesignUpdateConflictTextResponseBody(res *highbay.DesignOverlapTextPage) *GetDesignUpdateConflictTextResponseBody {
+	body := &GetDesignUpdateConflictTextResponseBody{
+		TotalBytes: res.TotalBytes,
+		NextCursor: res.NextCursor,
+	}
+	if res.Content != nil {
+		body.Content = marshalHighbayFileTextToFileTextResponseBody(res.Content)
+	}
+	return body
+}
+
 // NewSubmitDesignChangeRequestResponseBody builds the HTTP response body from
 // the result of the "submit_design_change_request" endpoint of the "highbay"
 // service.
@@ -65310,6 +65591,126 @@ func NewSaveCurrentDesignLayoutForbiddenResponseBody(res *goa.ServiceError) *Sav
 	return body
 }
 
+// NewGetDesignUpdateConflictFileNotFoundResponseBody builds the HTTP response
+// body from the result of the "get_design_update_conflict_file" endpoint of
+// the "highbay" service.
+func NewGetDesignUpdateConflictFileNotFoundResponseBody(res *goa.ServiceError) *GetDesignUpdateConflictFileNotFoundResponseBody {
+	body := &GetDesignUpdateConflictFileNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetDesignUpdateConflictFileForbiddenResponseBody builds the HTTP response
+// body from the result of the "get_design_update_conflict_file" endpoint of
+// the "highbay" service.
+func NewGetDesignUpdateConflictFileForbiddenResponseBody(res *goa.ServiceError) *GetDesignUpdateConflictFileForbiddenResponseBody {
+	body := &GetDesignUpdateConflictFileForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetDesignUpdateConflictFileConflictResponseBody builds the HTTP response
+// body from the result of the "get_design_update_conflict_file" endpoint of
+// the "highbay" service.
+func NewGetDesignUpdateConflictFileConflictResponseBody(res *goa.ServiceError) *GetDesignUpdateConflictFileConflictResponseBody {
+	body := &GetDesignUpdateConflictFileConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetDesignUpdateConflictFileUnavailableResponseBody builds the HTTP
+// response body from the result of the "get_design_update_conflict_file"
+// endpoint of the "highbay" service.
+func NewGetDesignUpdateConflictFileUnavailableResponseBody(res *goa.ServiceError) *GetDesignUpdateConflictFileUnavailableResponseBody {
+	body := &GetDesignUpdateConflictFileUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetDesignUpdateConflictTextNotFoundResponseBody builds the HTTP response
+// body from the result of the "get_design_update_conflict_text" endpoint of
+// the "highbay" service.
+func NewGetDesignUpdateConflictTextNotFoundResponseBody(res *goa.ServiceError) *GetDesignUpdateConflictTextNotFoundResponseBody {
+	body := &GetDesignUpdateConflictTextNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetDesignUpdateConflictTextForbiddenResponseBody builds the HTTP response
+// body from the result of the "get_design_update_conflict_text" endpoint of
+// the "highbay" service.
+func NewGetDesignUpdateConflictTextForbiddenResponseBody(res *goa.ServiceError) *GetDesignUpdateConflictTextForbiddenResponseBody {
+	body := &GetDesignUpdateConflictTextForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetDesignUpdateConflictTextConflictResponseBody builds the HTTP response
+// body from the result of the "get_design_update_conflict_text" endpoint of
+// the "highbay" service.
+func NewGetDesignUpdateConflictTextConflictResponseBody(res *goa.ServiceError) *GetDesignUpdateConflictTextConflictResponseBody {
+	body := &GetDesignUpdateConflictTextConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetDesignUpdateConflictTextUnavailableResponseBody builds the HTTP
+// response body from the result of the "get_design_update_conflict_text"
+// endpoint of the "highbay" service.
+func NewGetDesignUpdateConflictTextUnavailableResponseBody(res *goa.ServiceError) *GetDesignUpdateConflictTextUnavailableResponseBody {
+	body := &GetDesignUpdateConflictTextUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewSubmitDesignChangeRequestNotFoundResponseBody builds the HTTP response
 // body from the result of the "submit_design_change_request" endpoint of the
 // "highbay" service.
@@ -67806,6 +68207,32 @@ func NewSaveCurrentDesignLayoutPayload(body *SaveCurrentDesignLayoutRequestBody)
 	return v
 }
 
+// NewGetDesignUpdateConflictFilePayload builds a highbay service
+// get_design_update_conflict_file endpoint payload.
+func NewGetDesignUpdateConflictFilePayload(changeID string, updateID string, requestRevision string, path string) *highbay.GetDesignUpdateConflictFilePayload {
+	v := &highbay.GetDesignUpdateConflictFilePayload{}
+	v.ChangeID = changeID
+	v.UpdateID = updateID
+	v.RequestRevision = requestRevision
+	v.Path = path
+
+	return v
+}
+
+// NewGetDesignUpdateConflictTextPayload builds a highbay service
+// get_design_update_conflict_text endpoint payload.
+func NewGetDesignUpdateConflictTextPayload(changeID string, updateID string, requestRevision string, path string, version string, cursor *string) *highbay.GetDesignUpdateConflictTextPayload {
+	v := &highbay.GetDesignUpdateConflictTextPayload{}
+	v.ChangeID = changeID
+	v.UpdateID = updateID
+	v.RequestRevision = requestRevision
+	v.Path = path
+	v.Version = version
+	v.Cursor = cursor
+
+	return v
+}
+
 // NewSubmitDesignChangeRequestPayload builds a highbay service
 // submit_design_change_request endpoint payload.
 func NewSubmitDesignChangeRequestPayload(body *SubmitDesignChangeRequestRequestBody, changeID string) *highbay.SubmitDesignChangeRequestPayload {
@@ -67874,7 +68301,8 @@ func NewCancelDesignUpdatePayload(changeID string, updateID string) *highbay.Can
 // endpoint payload.
 func NewResolveDesignUpdatePayload(body *ResolveDesignUpdateRequestBody, changeID string, updateID string) *highbay.ResolveDesignUpdatePayload {
 	v := &highbay.ResolveDesignUpdatePayload{
-		Resolution: *body.Resolution,
+		RequestRevision: *body.RequestRevision,
+		Resolution:      *body.Resolution,
 	}
 	v.ChangeID = changeID
 	v.UpdateID = updateID
@@ -69857,12 +70285,18 @@ func ValidateOpenDesignDocumentRequestBody(body *OpenDesignDocumentRequestBody) 
 // ValidateResolveDesignUpdateRequestBody runs the validations defined on
 // ResolveDesignUpdateRequestBody
 func ValidateResolveDesignUpdateRequestBody(body *ResolveDesignUpdateRequestBody) (err error) {
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
 	if body.Resolution == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("resolution", "body"))
 	}
+	if body.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *body.RequestRevision, "^[0-9a-f]{64}$"))
+	}
 	if body.Resolution != nil {
-		if !(*body.Resolution == "use_user_edit" || *body.Resolution == "keep_architect_version") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resolution", *body.Resolution, []any{"use_user_edit", "keep_architect_version"}))
+		if !(*body.Resolution == "proceed" || *body.Resolution == "stop") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.resolution", *body.Resolution, []any{"proceed", "stop"}))
 		}
 	}
 	return
