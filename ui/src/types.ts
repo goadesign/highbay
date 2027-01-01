@@ -944,7 +944,7 @@ export interface LiveTargetRecord {
 }
 
 export interface LiveTargetStatus {
-  live_target: ({ "state": "none" } | { "candidate_commit": string; "since": string; "state": "starting" } | { "active_model": ModelConnection; "candidate_commit": string; "environment"?: string; "prompts": LivePrompt[]; "services"?: LiveServiceTarget[]; "started_at": string; "state": "running"; "target_id"?: string; "url": string } | { "candidate_commit": string; "message": string; "state": "not_confirmed_stopped" } | { "candidate_commit": string; "ended_at": string; "message": string; "started_at": string; "state": "ended" } | { "candidate_commit": string; "failed_at": string; "failed_step": "prepare" | "build" | "start"; "message": string; "state": "start_failed" });
+  live_target: ({ "state": "none" } | { "candidate_commit": string; "since": string; "state": "starting"; "target_id"?: string } | { "active_model": ModelConnection; "candidate_commit": string; "environment"?: string; "prompts": LivePrompt[]; "services"?: LiveServiceTarget[]; "started_at": string; "state": "running"; "target_id"?: string; "url": string } | { "candidate_commit": string; "message": string; "state": "not_confirmed_stopped" } | { "candidate_commit": string; "ended_at": string; "message": string; "started_at": string; "state": "ended"; "target_id"?: string } | { "candidate_commit": string; "failed_at": string; "failed_step": "prepare" | "build" | "start"; "message": string; "state": "start_failed"; "target_id"?: string });
 }
 
 export interface LiveTargetTrialRef {
@@ -1765,9 +1765,8 @@ export interface StartRepositoryMigrationRequestBody {
 }
 
 export interface StartResultPayload {
-  candidate_commit: string;
-  change_id: string;
   discard_prompts: PromptVersion[];
+  run_id: string;
 }
 
 export interface StartSavedRepositoryBriefRequestBody {
@@ -1819,6 +1818,7 @@ export interface StopLiveTargetResult {
 export interface StopResultPayload {
   candidate_commit: string;
   discard_prompts: PromptVersion[];
+  target_id: string;
 }
 
 export interface StoppedAgentActivity {
@@ -11064,6 +11064,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 "enum": [
                   "starting"
                 ]
+              },
+              "target_id": {
+                "type": "string"
               }
             },
             "additionalProperties": false
@@ -11171,6 +11174,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 "enum": [
                   "ended"
                 ]
+              },
+              "target_id": {
+                "type": "string"
               }
             },
             "additionalProperties": false
@@ -11208,6 +11214,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 "enum": [
                   "start_failed"
                 ]
+              },
+              "target_id": {
+                "type": "string"
               }
             },
             "additionalProperties": false
@@ -15975,22 +15984,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "StartResultPayload": {
     "type": "object",
     "required": [
-      "change_id",
-      "candidate_commit",
+      "run_id",
       "discard_prompts"
     ],
     "properties": {
-      "candidate_commit": {
-        "type": "string"
-      },
-      "change_id": {
-        "type": "string"
-      },
       "discard_prompts": {
         "type": "array",
         "items": {
           "$ref": "#/$defs/PromptVersion"
         }
+      },
+      "run_id": {
+        "type": "string"
       }
     },
     "additionalProperties": false
@@ -16343,6 +16348,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "required": [
       "candidate_commit",
+      "target_id",
       "discard_prompts"
     ],
     "properties": {
@@ -16354,6 +16360,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/PromptVersion"
         }
+      },
+      "target_id": {
+        "type": "string"
       }
     },
     "additionalProperties": false

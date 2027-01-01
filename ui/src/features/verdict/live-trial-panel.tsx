@@ -1,7 +1,8 @@
 // LiveTrialPanel renders the inline Validate "Try it live" tab. The person starts and
-// stops the exact candidate commit being validated, and the tab shows what the server
-// observes about it: opening the tab starts nothing.
+// stops exactly the result being read, also when its build has moved on or ended, and the
+// tab shows what the server observes about it: opening the tab starts nothing.
 import React from "react";
+import { resultKey } from "../../domain/verification";
 import type { LiveTargetStatus, LiveTargetTrialRef, ModelConnection, Operations } from "../../types";
 import {
   Alert, Button, LinkButton, ModalDialog, PillSwitch, ProjectChannelAudience, Select, Textarea, TextInput,
@@ -43,6 +44,10 @@ export type LiveTrialStart =
   | { state: "refused"; message: string; modelRequired: boolean }
   | { state: "unconfirmed" };
 
+// LiveTrialVersion is a result that isn't the open build's newest version: an
+// earlier one of that build, or one of a build that has ended.
+export type LiveTrialVersion = "earlier" | "ended";
+
 // LiveTrialQuestion asks before starting this result or stopping its app
 // discards prompts, the changed wording the running app had when it was asked.
 // changed means an earlier request was refused because that wording was
@@ -65,10 +70,11 @@ export interface LiveTrialPanelProps {
   // wordingUnread means a start or stop was refused because the wording
   // changed, and the current list could not be read.
   wordingUnread?: boolean;
-  // cannotStart says why this result can never be started, such as one from an
-  // earlier version of its build, and links where to go instead. The server
-  // refuses every other case itself.
-  cannotStart?: React.ReactNode;
+  // version is set when this isn't the open build's newest version, and newest
+  // links that version for an earlier one. The tab always says so, because the
+  // person otherwise can't tell which version they try.
+  version?: LiveTrialVersion;
+  newest?: React.ReactNode;
   // operatorTests means the operator's own evaluator starts the app. Highbay
   // cannot tell then whether the app uses a model, so the choice stays offered.
   operatorTests?: boolean;
@@ -105,6 +111,20 @@ const UNBUILT_RESULT = {
   build: "The services or acceptance tests didn’t build. Ask the Builder to fix the services, or the Tester to fix the tests. Then start the new result.",
 };
 
+// UNBUILT_EARLIER_RESULT words the same failures of a result no Builder works
+// on any more. Its check built it, so the next step is to try again.
+const UNBUILT_EARLIER_RESULT = {
+  prepare: "Highbay couldn’t prepare this result’s files. Try again.",
+  build: "The services or acceptance tests didn’t build, although they built when Highbay checked this result. Try again.",
+};
+
+// VERSION names a result that isn't the open build's newest version, while it
+// runs and otherwise. idle follows other when nothing runs.
+const VERSION = {
+  earlier: { running: "An earlier version of this build", other: "This is an earlier version of the build.", idle: "It isn’t running." },
+  ended: { running: "This result from an ended build", other: "This build has ended.", idle: "This result isn’t running." },
+};
+
 // QUESTION words what each action discards. changed replaces effect after the
 // server refused an earlier request because of newer wording.
 const QUESTION = {
@@ -122,11 +142,11 @@ const QUESTION = {
   },
 };
 
-// LiveTrialPanel matches the observed candidate before showing its endpoints or Stop.
+// LiveTrialPanel matches the observed app to this result before showing its endpoints or Stop.
 // What is happening and its one action keep the same place in every state, so the
 // button the person pressed stays put, with its focus, while the app starts and runs.
 export function LiveTrialPanel({
-  selection, live, nextModel, start, question, wordingUnread = false, cannotStart, operatorTests = false,
+  selection, live, nextModel, start, question, wordingUnread = false, version, newest, operatorTests = false,
   builderServices = [], checking, verified, pending, operation, error, notice, draft, onChangeDraft, onOpenChannel,
   onAsk, onStart, onCheckAgain, onStop, onAnswer, onCloseQuestion, onConfigure,
 }: LiveTrialPanelProps) {
@@ -138,7 +158,8 @@ export function LiveTrialPanel({
   const setWords = (next: string) => onChangeDraft({ words: next });
   const setModelDraft = (next: TrialModelDraft | null) => onChangeDraft({ modelDraft: next });
   const observed = live?.live_target;
-  const running = observed?.state === "running" && observed.candidate_commit === selection.candidate_commit ? observed : undefined;
+  const result = resultKey(selection);
+  const running = observed?.state === "running" && resultKey(observed) === result ? observed : undefined;
   const services = running?.services ?? [];
   const availableServiceKeys = services.length > 0
     ? services.map((item) => item.service_key)
@@ -151,28 +172,44 @@ export function LiveTrialPanel({
   const missingAssignedBuilder = builderServices.length > 1 &&
     (requestedSubject === undefined || !builderServices.includes(requestedSubject));
   const canAskBuilder = !missingAssignedBuilder;
+  // Builders work on the newest version, so only its tab asks them. A form on
+  // screen, or with unsent words, stays while this tab is open: a result can
+  // become an earlier version while the person writes.
+  const [keepsForm] = React.useState(version === undefined || words.trim() !== "");
+  const asks = version === undefined || keepsForm;
   // canAsk decides the Ask form, its shortcut and its button together. A page
   // from an earlier build keeps the words and sends nothing until Reload.
   const requiresReload = React.useContext(WorkspaceReloadContext) !== undefined;
   const canAsk = !pending && canAskBuilder && !requiresReload && words.trim() !== "";
   const starting = running === undefined && (start?.state === "sending" ||
-    (observed?.state === "starting" && observed.candidate_commit === selection.candidate_commit));
+    (observed?.state === "starting" && resultKey(observed) === result));
   // other is another result's app, which a start of this one stops.
   const other = observed?.state === "running" && running === undefined ? observed : undefined;
   const otherStarting = observed?.state === "starting" && !starting;
   // settled is how this result's app last ended, when it is this result's.
   const settled = (observed?.state === "ended" || observed?.state === "start_failed") &&
-    observed.candidate_commit === selection.candidate_commit ? observed : undefined;
-  // cannotStart already says why an old tab's press was refused.
-  const refused = !starting && running === undefined && cannotStart === undefined && start?.state === "refused" ? start : undefined;
+    resultKey(observed) === result ? observed : undefined;
+  const refused = !starting && running === undefined && start?.state === "refused" ? start : undefined;
   const unconfirmed = !starting && running === undefined && start?.state === "unconfirmed";
   const modelRequired = refused?.modelRequired === true;
   const failure = refused !== undefined && !modelRequired ? refused.message
     : refused === undefined && settled?.state === "start_failed"
-      ? (settled.failed_step === "start" || operatorTests ? settled.message : UNBUILT_RESULT[settled.failed_step])
+      ? (settled.failed_step === "start" || operatorTests ? settled.message
+        : (version === undefined ? UNBUILT_RESULT : UNBUILT_EARLIER_RESULT)[settled.failed_step])
       : undefined;
   const canStart = observed !== undefined && running === undefined && !unconfirmed && !otherStarting &&
-    cannotStart === undefined && observed.state !== "not_confirmed_stopped";
+    observed.state !== "not_confirmed_stopped";
+  // happening is what the tab waits for, and idle what to know before this
+  // result's start, unless an alert already says it.
+  const happening = starting ? "Starting locally…"
+    : observed === undefined ? (error === undefined ? "Checking what is running…" : undefined)
+      : otherStarting ? "Another result is starting. You can start this one when it finishes." : undefined;
+  const idle = !canStart ? undefined
+    : other !== undefined ? "Another result is running locally. Starting this one stops it."
+      : failure !== undefined || refused !== undefined ? undefined
+        : settled?.state === "ended" ? "The running app stopped on its own."
+          : version === undefined ? "This result isn’t running." : VERSION[version].idle;
+  const state = happening ?? idle;
   const asked = QUESTION[question?.action ?? "start"];
   // Saving the model a start needed closes the form, so a reader whose focus
   // was there continues at the app's own button. When saving opens the question
@@ -186,16 +223,6 @@ export function LiveTrialPanel({
   }, [modelRequired]);
   const offered = wordingUnread ? "check" : running !== undefined ? "stop" : starting ? "starting"
     : unconfirmed ? "check" : canStart && !modelRequired ? "start" : undefined;
-  // Once this result can't be started, stopping it or a start refused in an
-  // older tab leaves no button. A reader whose focus was there continues at
-  // the reason.
-  const reason = React.useRef<HTMLDivElement>(null);
-  const couldAct = React.useRef(offered !== undefined);
-  React.useEffect(() => {
-    const could = couldAct.current;
-    couldAct.current = offered !== undefined;
-    if (could && offered === undefined && document.activeElement === document.body) reason.current?.focus({ preventScroll: true });
-  }, [offered]);
   // An app that runs without a model has no agents to choose one for, unless
   // the operator's evaluator started it. An unsaved choice always stays in view.
   const offersModel = nextModel !== undefined && (modelRequired || operatorTests || modelDraft !== null ||
@@ -213,7 +240,6 @@ export function LiveTrialPanel({
         {onOpenChannel === undefined || notice === undefined ? null : (
           <LinkButton variant="text" onClick={onOpenChannel}>Open Project channel</LinkButton>
         )}
-        {observed === undefined && error === undefined ? <p role="status">Checking what is running…</p> : null}
         {observed?.state === "not_confirmed_stopped" ? <Alert variant="destructive" role="alert">{observed.message}</Alert> : null}
         {failure === undefined ? null : (
           <Alert variant="destructive" role="alert">
@@ -225,29 +251,25 @@ export function LiveTrialPanel({
         {unconfirmed ? (
           <Alert variant="warning" role="alert">Highbay couldn’t confirm whether it started.</Alert>
         ) : null}
-        {starting ? <p role="status">Starting locally…</p> : null}
-        {canStart && !starting && failure === undefined && refused === undefined && other === undefined ? (
-          <p>{settled?.state === "ended" ? "The running app stopped on its own." : "This result isn’t running."}</p>
-        ) : null}
-        {canStart && other !== undefined ? <p>Another result is running locally. Starting this one stops it.</p> : null}
-        {otherStarting ? <p role="status">Another result is starting. You can start this one when it finishes.</p> : null}
-        {cannotStart === undefined || observed === undefined || running !== undefined || starting ? null : (
-          <div ref={reason} tabIndex={-1}>{cannotStart}</div>
-        )}
-        {running === undefined ? null : (
-          <>
-            {checking
-              ? <p>The assembled build is running locally{running.environment === undefined ? "" : ` (${formatVerificationEnvironment(running.environment)})`} while verification continues.</p>
-              : verified
-                ? <p>The verified result is running locally{running.environment === undefined ? "" : ` (${formatVerificationEnvironment(running.environment)})`}.</p>
-                : <p>The assembled build is running locally{running.environment === undefined ? "" : ` (${formatVerificationEnvironment(running.environment)})`}.</p>}
-          </>
+        {running !== undefined ? (
+          <p>
+            {version !== undefined ? VERSION[version].running : checking || !verified ? "The assembled build" : "The verified result"}
+            {" is running locally"}{running.environment === undefined ? "" : ` (${formatVerificationEnvironment(running.environment)})`}
+            {checking && version === undefined ? " while verification continues." : "."}{newest === undefined ? null : <> {newest}</>}
+          </p>
+        ) : version === undefined && state === undefined ? null : (
+          <p>
+            {version === undefined ? null : <>{VERSION[version].other} </>}
+            {state === undefined ? null : <span role={happening === undefined ? undefined : "status"}>{state}</span>}
+            {newest === undefined ? null : <> {newest}</>}
+          </p>
         )}
         <TrialAction
           ref={action}
           action={offered}
           again={failure === undefined ? undefined
-            : refused !== undefined || (settled?.state === "start_failed" && settled.failed_step === "build") ? "after_fix" : "now"}
+            : refused !== undefined || (version === undefined && settled?.state === "start_failed" && settled.failed_step === "build")
+              ? "after_fix" : "now"}
           pending={pending}
           stopping={operation === "stop_result"}
           onStart={onStart}
@@ -282,55 +304,57 @@ export function LiveTrialPanel({
                 </ul>
               </section>
             )}
-            <form className="trial-form" onSubmit={(event) => {
-              event.preventDefault();
-              if (!canAsk) return;
-              void onAsk(words, requestedSubject);
-            }}>
-              {availableServiceKeys.length < 2 ? null : (
+            {!asks ? null : (
+              <form className="trial-form" onSubmit={(event) => {
+                event.preventDefault();
+                if (!canAsk) return;
+                void onAsk(words, requestedSubject);
+              }}>
+                {availableServiceKeys.length < 2 ? null : (
+                  <label>
+                    Service
+                    <Select
+                      aria-label="Service"
+                      value={requestedSubject ?? ""}
+                      options={[
+                        ...(builderServices.length > 1 ? [] : [{ value: "", label: "Any service" }]),
+                        ...availableServiceKeys.map((key) => ({ value: key, label: key })),
+                      ]}
+                      onValueChange={setServiceKey}
+                    />
+                  </label>
+                )}
+                {missingAssignedBuilder ? (
+                  <p role="status">
+                    No Builder is assigned to <code>{requestedSubject}</code> in this build.{" "}
+                    {onOpenChannel === undefined ? "Use Project channel to coordinate with the agents." : (
+                      <LinkButton variant="text" onClick={onOpenChannel}>Ask in Project channel</LinkButton>
+                    )}
+                  </p>
+                ) : null}
                 <label>
-                  Service
-                  <Select
-                    aria-label="Service"
-                    value={requestedSubject ?? ""}
-                    options={[
-                      ...(builderServices.length > 1 ? [] : [{ value: "", label: "Any service" }]),
-                      ...availableServiceKeys.map((key) => ({ value: key, label: key })),
-                    ]}
-                    onValueChange={setServiceKey}
+                  Ask a Builder to try something and report back
+                  <Textarea
+                    value={words}
+                    rows={3}
+                    aria-describedby={askAudienceID}
+                    disabled={!canAskBuilder}
+                    onChange={(event) => setWords(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.nativeEvent.isComposing) return;
+                      if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && canAsk) {
+                        event.preventDefault();
+                        void onAsk(words, requestedSubject);
+                      }
+                    }}
                   />
                 </label>
-              )}
-              {missingAssignedBuilder ? (
-                <p role="status">
-                  No Builder is assigned to <code>{requestedSubject}</code> in this build.{" "}
-                  {onOpenChannel === undefined ? "Use Project channel to coordinate with the agents." : (
-                    <LinkButton variant="text" onClick={onOpenChannel}>Ask in Project channel</LinkButton>
-                  )}
-                </p>
-              ) : null}
-              <label>
-                Ask a Builder to try something and report back
-                <Textarea
-                  value={words}
-                  rows={3}
-                  aria-describedby={askAudienceID}
-                  disabled={!canAskBuilder}
-                  onChange={(event) => setWords(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.nativeEvent.isComposing) return;
-                    if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && canAsk) {
-                      event.preventDefault();
-                      void onAsk(words, requestedSubject);
-                    }
-                  }}
-                />
-              </label>
-              <ProjectChannelAudience id={askAudienceID} notify={`${trialBuilder(requestedSubject)} and anyone you @mention`} />
-              <WorkspaceWriteButton type="submit" variant="secondary" disabled={!canAsk}>
-                {operation === "send_team_message" ? "Sending…" : "Ask Builder"}
-              </WorkspaceWriteButton>
-            </form>
+                <ProjectChannelAudience id={askAudienceID} notify={`${trialBuilder(requestedSubject)} and anyone you @mention`} />
+                <WorkspaceWriteButton type="submit" variant="secondary" disabled={!canAsk}>
+                  {operation === "send_team_message" ? "Sending…" : "Ask Builder"}
+                </WorkspaceWriteButton>
+              </form>
+            )}
           </>
         )}
         {nextModel === undefined || !offersModel ? null : (

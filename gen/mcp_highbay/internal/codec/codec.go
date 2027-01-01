@@ -26186,6 +26186,10 @@ func ValidateGetLiveTargetResultLiveServiceTargetTransport(value *GetLiveTargetR
 type GetLiveTargetResultLiveTargetEndedTransport struct {
 	// The commit the ended target ran.
 	CandidateCommit *string `json:"candidate_commit"`
+	// Build target whose candidate it runs, with that target's tests. Absent when
+	// a Builder started a commit that its build has not assembled, or that has no
+	// open build.
+	TargetID *GetLiveTargetResultBuildTargetIDTransport `json:"target_id,omitempty"`
 	// When that target became ready.
 	StartedAt *string `json:"started_at"`
 	// When the server observed that target ending.
@@ -26210,6 +26214,9 @@ func ValidateGetLiveTargetResultLiveTargetEndedTransport(value *GetLiveTargetRes
 	}
 	if value.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
 	}
 	if value.StartedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.started_at", *value.StartedAt, goa.FormatDateTime))
@@ -26259,6 +26266,10 @@ func ValidateGetLiveTargetResultLiveTargetNotConfirmedStoppedTransport(value *Ge
 type GetLiveTargetResultLiveTargetStartFailureTransport struct {
 	// The commit that did not start.
 	CandidateCommit *string `json:"candidate_commit"`
+	// Build target whose candidate it runs, with that target's tests. Absent when
+	// a Builder started a commit that its build has not assembled, or that has no
+	// open build.
+	TargetID *GetLiveTargetResultBuildTargetIDTransport `json:"target_id,omitempty"`
 	// When the server observed the failure.
 	FailedAt *string `json:"failed_at"`
 	// Which step failed: prepare obtains the candidate, the accepted tests and
@@ -26287,6 +26298,9 @@ func ValidateGetLiveTargetResultLiveTargetStartFailureTransport(value *GetLiveTa
 	if value.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
 	if value.FailedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.failed_at", *value.FailedAt, goa.FormatDateTime))
 	}
@@ -26302,6 +26316,10 @@ func ValidateGetLiveTargetResultLiveTargetStartFailureTransport(value *GetLiveTa
 type GetLiveTargetResultLiveTargetStartingTransport struct {
 	// The commit being built.
 	CandidateCommit *string `json:"candidate_commit"`
+	// Build target whose candidate it runs, with that target's tests. Absent when
+	// a Builder started a commit that its build has not assembled, or that has no
+	// open build.
+	TargetID *GetLiveTargetResultBuildTargetIDTransport `json:"target_id,omitempty"`
 	// When the start began.
 	Since *string `json:"since"`
 }
@@ -26316,6 +26334,9 @@ func ValidateGetLiveTargetResultLiveTargetStartingTransport(value *GetLiveTarget
 	}
 	if value.Since == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("since", "body"))
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
 	}
 	if value.Since != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.since", *value.Since, goa.FormatDateTime))
@@ -26446,8 +26467,9 @@ type GetLiveTargetResultRunningLiveTargetTransport struct {
 	// Per-service loopback origins and discovered prompt registries for
 	// multi-service live targets.
 	Services []*GetLiveTargetResultLiveServiceTargetTransport `json:"services,omitempty"`
-	// Exact target selected at start. Absent only when a stored evaluator starts a
-	// confirmed change with no open build.
+	// Build target whose candidate it runs, with that target's tests. Absent when
+	// a Builder started a commit that its build has not assembled, or that has no
+	// open build.
 	TargetID *GetLiveTargetResultBuildTargetIDTransport `json:"target_id,omitempty"`
 	// Dependency profile used for this start, when one was recorded.
 	Environment *string `json:"environment,omitempty"`
@@ -91982,6 +92004,10 @@ func encodeLiveTargetEndedToGetLiveTargetResultLiveTargetEndedTransport(v *highb
 		EndedAt:         &v.EndedAt,
 		Message:         &v.Message,
 	}
+	if v.TargetID != nil {
+		targetID := GetLiveTargetResultBuildTargetIDTransport(*v.TargetID)
+		res.TargetID = &targetID
+	}
 
 	return res
 }
@@ -92008,6 +92034,10 @@ func encodeLiveTargetStartFailureToGetLiveTargetResultLiveTargetStartFailureTran
 		FailedStep:      &v.FailedStep,
 		Message:         &v.Message,
 	}
+	if v.TargetID != nil {
+		targetID := GetLiveTargetResultBuildTargetIDTransport(*v.TargetID)
+		res.TargetID = &targetID
+	}
 
 	return res
 }
@@ -92016,6 +92046,10 @@ func encodeLiveTargetStartingToGetLiveTargetResultLiveTargetStartingTransport(v 
 	res := &GetLiveTargetResultLiveTargetStartingTransport{
 		CandidateCommit: &v.CandidateCommit,
 		Since:           &v.Since,
+	}
+	if v.TargetID != nil {
+		targetID := GetLiveTargetResultBuildTargetIDTransport(*v.TargetID)
+		res.TargetID = &targetID
 	}
 
 	return res

@@ -520,8 +520,7 @@ expect(starts().length === 0, "opening or cancelling the question started the re
 button("Start locally", panel).click();
 (await until(() => button("Start this result", question), "the question did not open again")).click();
 const request = await until(() => starts()[0], "the browser did not start the result");
-expect(request.body.change_id === input.change && request.body.candidate_commit === input.candidate,
-  "the start did not name the open build's request and the selected candidate");
+expect(request.body.run_id === input.run, "the start did not name the check whose result is on screen");
 expect(JSON.stringify(request.body.discard_prompts) === JSON.stringify([{prompt_id: "chat-assist", version: "rev-one"}]),
   "the start did not list the wording the question showed");
 
@@ -595,9 +594,10 @@ const stops = () => page.sent("POST", "/live-target/result/stop");
 expect(stops().length === 0, "opening the question stopped the app");
 button("Stop", question).click();
 const requestStop = await until(() => stops()[0], "the browser did not send Stop");
-expect(requestStop.body.candidate_commit === input.candidate && JSON.stringify(requestStop.body.discard_prompts) ===
+expect(requestStop.body.candidate_commit === input.candidate && requestStop.body.target_id === input.target &&
+  JSON.stringify(requestStop.body.discard_prompts) ===
   JSON.stringify([{service_key: "refunds", prompt_id: "chat-assist", version: "rev-two"}]),
-  "Stop did not name the observed candidate and the wording the question showed");
+  "Stop did not name the observed result and the wording the question showed");
 await until(() => !page.text(panel).includes("http://127.0.0.1:8101") && button("Start locally", panel),
   "the stopped candidate remained visible as running");
 page.close();
@@ -618,6 +618,7 @@ func TestViewsPageLiveTrialRefusesUnassignedBuilderService(t *testing.T) {
 	}
 	fixture.live = genhighbay.NewLiveTargetLifecycleRunning(&genhighbay.RunningLiveTarget{
 		CandidateCommit: fixture.current.CandidateCommit,
+		TargetID:        &fixture.current.TargetID,
 		URL:             "http://127.0.0.1:8101",
 		StartedAt:       fixture.current.AcceptedAt,
 		Prompts:         []*genhighbay.LivePrompt{},
@@ -671,9 +672,11 @@ page.close();
 `)
 }
 
-// TestViewsPageRecognizesAnEarlierRunningCandidate finds the exact candidate
-// from an earlier verdict even when the live start has no current target ID.
-func TestViewsPageRecognizesAnEarlierRunningCandidate(t *testing.T) {
+// TestViewsPageTriesAnEarlierResult stops and starts the app of an earlier
+// result, then opens the current one. The tab says throughout that this is an
+// earlier version, with the current result one press away, and its requests
+// name the earlier result.
+func TestViewsPageTriesAnEarlierResult(t *testing.T) {
 	t.Parallel()
 	fixture := newVerificationPageFixture(t)
 	target := genhighbay.BuildTargetID(strings.Repeat("b", 32))
@@ -683,35 +686,53 @@ func TestViewsPageRecognizesAnEarlierRunningCandidate(t *testing.T) {
 		Reason: "Review the current result for approval.",
 	})
 	fixture.live = genhighbay.NewLiveTargetLifecycleRunning(&genhighbay.RunningLiveTarget{
-		CandidateCommit: fixture.earlier.CandidateCommit, URL: "http://127.0.0.1:8103",
+		CandidateCommit: fixture.earlier.CandidateCommit, TargetID: &fixture.earlier.TargetID, URL: "http://127.0.0.1:8103",
 		StartedAt: fixture.earlier.AcceptedAt, Prompts: []*genhighbay.LivePrompt{}, ActiveModel: fixture.model,
 		Services: []*genhighbay.LiveServiceTarget{{ServiceKey: "refunds", URL: "http://127.0.0.1:8103", AvailablePrompts: []string{}}},
 	})
 	ps := startPageServer(t, fixture)
 	runPageScript(t, ps, map[string]any{
 		"change": fixture.earlier.ChangeID, "run": fixture.earlier.RunID, "current": fixture.current.RunID,
+		"target": fixture.earlier.TargetID, "candidate": fixture.earlier.CandidateCommit,
 	}, `
 const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&verdict=" + input.run});
 const button = (text, root = "") => page.$$(root + " button").find(item => item.textContent.trim() === text && !item.disabled);
 const panel = '#live-trial-panel';
+const current = () => page.$$(panel + " a").find(link => link.textContent.trim() === "Open current result");
+// A browser focuses the button a person presses; this document does not.
+const press = (control) => { control.focus(); control.click(); };
 const open = await until(() => page.$$(".verdict-tabs a").find(link => link.textContent.trim() === "Try it live"),
   "the earlier passed verdict did not offer a trial");
 open.click();
 await until(() => page.$(panel) && (page.text(panel).includes("http://127.0.0.1:8103") ||
-  page.text(panel).includes("Another result is running locally.")), "the browser never observed the running candidate");
+  page.text(panel).includes("Another result is running locally.")), "the browser never observed the running app");
 expect(page.text(panel).includes("http://127.0.0.1:8103") && button("Stop", panel),
-  "the earlier running candidate did not show its services and Stop without a target ID");
-button("Stop", panel).focus();
-button("Stop", panel).click();
-const current = await until(() => page.$$(panel + " a").find(link => link.textContent.trim() === "Open current result"),
-  "the stopped earlier result did not link the result that can be started");
-expect(page.text(panel).includes("This result is from an earlier version of the build, so it can’t be started.") &&
-  !button("Start locally", panel), "the earlier result offered a start the server refuses");
-expect(page.doc.activeElement !== page.doc.body && page.doc.activeElement.contains(current), "pressing Stop left the reader outside the tab");
-current.click();
+  "the earlier result's running app did not show its services and Stop");
+expect(page.text(panel).includes("An earlier version of this build is running locally") && current(),
+  "the tab did not say that an earlier version runs, or link the current one");
+
+press(button("Stop", panel));
+const start = await until(() => button("Start locally", panel), "the stopped earlier result could not be started again");
+const stopped = page.sent("POST", "/live-target/result/stop");
+expect(stopped.length === 1 && stopped[0].body.target_id === input.target && stopped[0].body.candidate_commit === input.candidate,
+  "Stop did not name the earlier result");
+expect(page.text(panel).includes("This is an earlier version of the build. It isn’t running.") && current(),
+  "the stopped earlier result did not say what it is, or link the current one");
+expect(page.doc.activeElement === start, "stopping the app lost the keyboard's place");
+
+press(start);
+await until(() => button("Stop", panel), "the earlier result did not start");
+const started = page.sent("POST", "/live-target/result");
+expect(started.length === 1 && started[0].body.run_id === input.run, "the start did not name the earlier result's check");
+expect(page.text(panel).includes("An earlier version of this build is running locally"),
+  "the started app was not shown as the earlier version");
+
+current().click();
 await until(() => button("Start locally", panel) &&
   new page.win.URLSearchParams(page.win.location.search).get("verdict") === input.current,
   "the link did not open the current result's trial");
+expect(page.text(panel).includes("Another result is running locally. Starting this one stops it.") &&
+  !page.text(panel).includes("earlier version"), "the current result took the earlier one's running app for its own");
 page.close();
 `)
 }
@@ -1103,8 +1124,11 @@ func (fixture *verificationPageFixture) StartResult(
 	fixture.mu.Lock()
 	defer fixture.mu.Unlock()
 	run := fixture.current
-	if payload.ChangeID != run.ChangeID || payload.CandidateCommit != run.CandidateCommit {
-		return nil, genhighbay.MakeConflict(errors.New("Start the current result."))
+	if fixture.earlier != nil && payload.RunID == fixture.earlier.RunID {
+		run = fixture.earlier
+	}
+	if payload.RunID != run.RunID {
+		return nil, genhighbay.MakeNotFound(errors.New("No such result."))
 	}
 	if fixture.model.Connection.Kind() == genhighbay.ModelEndpointKindNone {
 		return nil, genhighbay.MakeLiveModelRequired(errors.New(msgLiveModelRequired))
@@ -1112,7 +1136,8 @@ func (fixture *verificationPageFixture) StartResult(
 	if message := fixture.startFailure; message != "" {
 		fixture.startFailure = ""
 		fixture.live = genhighbay.NewLiveTargetLifecycleStartFailed(&genhighbay.LiveTargetStartFailure{
-			CandidateCommit: run.CandidateCommit, FailedAt: run.AcceptedAt, FailedStep: "start", Message: message,
+			CandidateCommit: run.CandidateCommit, TargetID: &run.TargetID,
+			FailedAt: run.AcceptedAt, FailedStep: "start", Message: message,
 		})
 		return nil, genhighbay.MakeLiveTargetFailed(errors.New(message))
 	}
@@ -1131,12 +1156,18 @@ func (fixture *verificationPageFixture) StartResult(
 	}, nil
 }
 
-// StopResult removes the observed process from the fixture's subsequent reads.
+// StopResult removes the observed process from the fixture's subsequent reads,
+// once the page names exactly that process.
 func (fixture *verificationPageFixture) StopResult(
-	context.Context, *genhighbay.StopResultPayload,
+	_ context.Context, payload *genhighbay.StopResultPayload,
 ) (*genhighbay.StopLiveTargetResult, error) {
 	fixture.mu.Lock()
 	defer fixture.mu.Unlock()
+	running, ok := fixture.live.AsRunning()
+	if !ok || running.TargetID == nil || *running.TargetID != payload.TargetID ||
+		running.CandidateCommit != payload.CandidateCommit {
+		return nil, genhighbay.MakeConflict(errors.New("That result isn't running."))
+	}
 	fixture.live = genhighbay.NewLiveTargetLifecycleNone(&genhighbay.LiveTargetNone{})
 	return &genhighbay.StopLiveTargetResult{Stopped: true, Message: "Stopped the selected result."}, nil
 }

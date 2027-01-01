@@ -5510,15 +5510,23 @@ When no candidate runs, `stopped` is `false`. A matching ended notice is cleared
 
 #### `start_result`
 
-`POST /live-target/result`. **Input:** `change_id`, `candidate_commit`,
-`discard_prompts`. **Output:** `LiveTargetRecord`.
+`POST /live-target/result`. **Input:** `run_id`, `discard_prompts`.
+**Output:** `LiveTargetRecord`.
 
-**Try it live** starts a result with this operation. It starts the same one live
-target as [`start_live_target`](#start_live_target), with the same checks and
-refusals. It also refuses a result that the open build has moved on from, and
-protects prompt wording you haven't seen. `discard_prompts` lists each changed
-prompt of the running app that the page showed you, with its `service_key?`,
-`prompt_id` and `version`; it is empty when the page showed none.
+**Try it live** starts a result with this operation. `run_id` names the
+verification run that passed. Highbay saved what that run checked: the candidate
+and tests commits, the base design and the service startup you had approved. The
+app starts from exactly those, with the model chosen now. So a result from an
+earlier version of a build, or from a build that has ended, runs as it was
+checked, and a service startup approved later doesn't change it. Only you can
+start a result this way: a Builder's
+[`start_live_target`](#start_live_target) uses its build's current tests and
+approved startup.
+
+It starts the same one live target as `start_live_target` and protects prompt
+wording you haven't seen. `discard_prompts` lists each changed prompt of the
+running app that the page showed you, with its `service_key?`, `prompt_id` and
+`version`; it is empty when the page showed none.
 
 Right before stopping that app, Highbay compares the list with the newest
 wording sent to each of its prompts. For example, the page shows `chat-assist`
@@ -5531,33 +5539,40 @@ you can stop the app.
 
 | Refusal | When |
 | --- | --- |
-| `conflict` (`409`) | `candidate_commit` isn't the commit the open build assembled last, or the build has ended. A tab opened before the build moved on can send it. Nothing was stopped. Open the build's current result. |
+| `not_found` (`404`), `forbidden` (`403`) | The run does not exist or belongs to another owner. |
+| `conflict` (`409`) | The run didn't pass, or a commit it used is no longer in the repository. Nothing was stopped. Fetch or restore the commit, or start another result. |
 | `prompt_wording_changed` (`409`) | The running app has changed prompt wording that `discard_prompts` doesn't list at its newest version. Nothing was stopped. Read [`get_live_target`](#get_live_target) and ask again. |
+| `live_model_required` (`409`), `live_target_failed` (`422`), `live_target_unavailable` (`501`) | As for [`start_live_target`](#start_live_target). `live_target_unavailable` also covers a repository that Highbay couldn't read. |
 
 #### `stop_result`
 
-`POST /live-target/result/stop`. **Input:** `candidate_commit`,
+`POST /live-target/result/stop`. **Input:** `candidate_commit`, `target_id`,
 `discard_prompts`. **Output:** `StopLiveTargetResult`.
 
-**Try it live** stops the running result with this operation. It has the
-refusals of [`stop_live_target`](#stop_live_target), and refuses with
+**Try it live** stops the running result with this operation. `candidate_commit`
+and `target_id` come from [`get_live_target`](#get_live_target). Both are needed,
+because two build targets can check the same commit with different tests. It has
+the refusals of [`stop_live_target`](#stop_live_target), and refuses with
 `prompt_wording_changed` (`409`) as [`start_result`](#start_result) does.
 
 #### `get_live_target`
 
 `GET /live-target`. **Output:** `LiveTargetStatus`.
 
-`live_target.state` is `none`; `starting` (`candidate_commit`, `since`),
-which cannot be stopped until the start finishes; `running`
-(`candidate_commit`, `target_id` when the launch belongs to a build,
-`environment` when reported, `active_model` selected when launching,
+`target_id` names the build target whose candidate and tests a live target
+runs. It is absent when a Builder started a commit that its build has not
+assembled, or that has no open build.
+
+`live_target.state` is `none`; `starting` (`candidate_commit`, `target_id?`,
+`since`), which cannot be stopped until the start finishes; `running`
+(`candidate_commit`, `target_id?`, `environment` when reported, `active_model` selected when launching,
 `url`, `started_at`, and `prompts` with each draft's `service_key?`,
 `prompt_id`, `version`, `sent_at` and `confirmed`, never its
 text, and, for a multi-service target, `services`: each service's
 `service_key`, loopback `url` and `available_prompts`);
-`ended` (`candidate_commit`, `started_at`, `ended_at`, `message`);
-`start_failed` (`candidate_commit`, `failed_at`, `failed_step`, `message`) when
-the last accepted start produced no running target; or
+`ended` (`candidate_commit`, `target_id?`, `started_at`, `ended_at`, `message`);
+`start_failed` (`candidate_commit`, `target_id?`, `failed_at`, `failed_step`,
+`message`) when the last accepted start produced no running target; or
 `not_confirmed_stopped` (`candidate_commit` and a `message` naming the step:
 restart Highbay). An unexpected ending is published only after confirmed
 process cleanup. Its message states that the exact cause is unavailable and

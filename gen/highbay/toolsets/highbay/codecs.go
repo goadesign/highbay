@@ -38601,6 +38601,17 @@ var getLiveTargetResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Build target whose candidate it runs, with that target's tests. Absent when a Builder started a commit that its build has not assembled, or that has no open build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "starting",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("since")},
 		JSONType:    "string",
 		Description: "When the start began.",
@@ -38801,7 +38812,7 @@ var getLiveTargetResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("target_id")},
 		JSONType:    "string",
-		Description: "Exact target selected at start. Absent only when a stored evaluator starts a confirmed change with no open build.",
+		Description: "Build target whose candidate it runs, with that target's tests. Absent when a Builder started a commit that its build has not assembled, or that has no open build.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
@@ -39003,6 +39014,17 @@ var getLiveTargetResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Build target whose candidate it runs, with that target's tests. Absent when a Builder started a commit that its build has not assembled, or that has no open build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "ended",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("started_at")},
 		JSONType:    "string",
 		Description: "When that target became ready.",
@@ -39050,6 +39072,17 @@ var getLiveTargetResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("candidate_commit")},
 		JSONType:    "string",
 		Description: "The commit that did not start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "start_failed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Build target whose candidate it runs, with that target's tests. Absent when a Builder started a commit that its build has not assembled, or that has no open build.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
@@ -88665,10 +88698,18 @@ func validateGetLiveTargetResultLiveTargetStartingTransportJSONValue(path string
 			); err != nil {
 				return err
 			}
+		case "target_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Build target whose candidate it runs, with that target's tests. Absent when a Builder started a commit that its build has not assembled, or that has no open build.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"candidate_commit",
 				"since",
+				"target_id",
 			})
 		}
 	}
@@ -88740,7 +88781,7 @@ func validateGetLiveTargetResultRunningLiveTargetTransportJSONValue(path string,
 		case "target_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Exact target selected at start. Absent only when a stored evaluator starts a confirmed change with no open build.",
+				typed[key], "Build target whose candidate it runs, with that target's tests. Absent when a Builder started a commit that its build has not assembled, or that has no open build.",
 			); err != nil {
 				return err
 			}
@@ -89179,12 +89220,20 @@ func validateGetLiveTargetResultLiveTargetEndedTransportJSONValue(path string, v
 			); err != nil {
 				return err
 			}
+		case "target_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Build target whose candidate it runs, with that target's tests. Absent when a Builder started a commit that its build has not assembled, or that has no open build.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"candidate_commit",
 				"ended_at",
 				"message",
 				"started_at",
+				"target_id",
 			})
 		}
 	}
@@ -89239,12 +89288,20 @@ func validateGetLiveTargetResultLiveTargetStartFailureTransportJSONValue(path st
 			); err != nil {
 				return err
 			}
+		case "target_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Build target whose candidate it runs, with that target's tests. Absent when a Builder started a commit that its build has not assembled, or that has no open build.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"candidate_commit",
 				"failed_at",
 				"failed_step",
 				"message",
+				"target_id",
 			})
 		}
 	}
@@ -113446,6 +113503,10 @@ func decodeLiveTargetStartingTransportToLiveTargetStarting(v *toolhttp.LiveTarge
 		CandidateCommit: *v.CandidateCommit,
 		Since:           *v.Since,
 	}
+	if v.TargetID != nil {
+		targetID := BuildTargetID(*v.TargetID)
+		res.TargetID = &targetID
+	}
 
 	return res
 }
@@ -113574,6 +113635,10 @@ func decodeLiveTargetEndedTransportToLiveTargetEnded(v *toolhttp.LiveTargetEnded
 		EndedAt:         *v.EndedAt,
 		Message:         *v.Message,
 	}
+	if v.TargetID != nil {
+		targetID := BuildTargetID(*v.TargetID)
+		res.TargetID = &targetID
+	}
 
 	return res
 }
@@ -113583,6 +113648,10 @@ func decodeLiveTargetStartFailureTransportToLiveTargetStartFailure(v *toolhttp.L
 		FailedAt:        *v.FailedAt,
 		FailedStep:      *v.FailedStep,
 		Message:         *v.Message,
+	}
+	if v.TargetID != nil {
+		targetID := BuildTargetID(*v.TargetID)
+		res.TargetID = &targetID
 	}
 
 	return res
@@ -113596,6 +113665,10 @@ func encodeLiveTargetStartingToLiveTargetStartingTransport(v *LiveTargetStarting
 	res := &toolhttp.LiveTargetStartingTransport{
 		CandidateCommit: &v.CandidateCommit,
 		Since:           &v.Since,
+	}
+	if v.TargetID != nil {
+		targetID := toolhttp.BuildTargetIDTransport(*v.TargetID)
+		res.TargetID = &targetID
 	}
 
 	return res
@@ -113727,6 +113800,10 @@ func encodeLiveTargetEndedToLiveTargetEndedTransport(v *LiveTargetEnded) *toolht
 		EndedAt:         &v.EndedAt,
 		Message:         &v.Message,
 	}
+	if v.TargetID != nil {
+		targetID := toolhttp.BuildTargetIDTransport(*v.TargetID)
+		res.TargetID = &targetID
+	}
 
 	return res
 }
@@ -113736,6 +113813,10 @@ func encodeLiveTargetStartFailureToLiveTargetStartFailureTransport(v *LiveTarget
 		FailedAt:        &v.FailedAt,
 		FailedStep:      &v.FailedStep,
 		Message:         &v.Message,
+	}
+	if v.TargetID != nil {
+		targetID := toolhttp.BuildTargetIDTransport(*v.TargetID)
+		res.TargetID = &targetID
 	}
 
 	return res

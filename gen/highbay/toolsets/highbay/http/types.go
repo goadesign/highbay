@@ -4300,6 +4300,10 @@ type (
 	LiveTargetEndedTransport struct {
 		// The commit the ended target ran.
 		CandidateCommit *string `json:"candidate_commit"`
+		// Build target whose candidate it runs, with that target's tests. Absent when
+		// a Builder started a commit that its build has not assembled, or that has no
+		// open build.
+		TargetID *BuildTargetIDTransport `json:"target_id,omitempty"`
 		// When that target became ready.
 		StartedAt *string `json:"started_at"`
 		// When the server observed that target ending.
@@ -4330,6 +4334,10 @@ type (
 	LiveTargetStartFailureTransport struct {
 		// The commit that did not start.
 		CandidateCommit *string `json:"candidate_commit"`
+		// Build target whose candidate it runs, with that target's tests. Absent when
+		// a Builder started a commit that its build has not assembled, or that has no
+		// open build.
+		TargetID *BuildTargetIDTransport `json:"target_id,omitempty"`
 		// When the server observed the failure.
 		FailedAt *string `json:"failed_at"`
 		// Which step failed: prepare obtains the candidate, the accepted tests and
@@ -4347,6 +4355,10 @@ type (
 	LiveTargetStartingTransport struct {
 		// The commit being built.
 		CandidateCommit *string `json:"candidate_commit"`
+		// Build target whose candidate it runs, with that target's tests. Absent when
+		// a Builder started a commit that its build has not assembled, or that has no
+		// open build.
+		TargetID *BuildTargetIDTransport `json:"target_id,omitempty"`
 		// When the start began.
 		Since *string `json:"since"`
 	}
@@ -5353,8 +5365,9 @@ type (
 		// Per-service loopback origins and discovered prompt registries for
 		// multi-service live targets.
 		Services []*LiveServiceTargetTransport `json:"services,omitempty"`
-		// Exact target selected at start. Absent only when a stored evaluator starts a
-		// confirmed change with no open build.
+		// Build target whose candidate it runs, with that target's tests. Absent when
+		// a Builder started a commit that its build has not assembled, or that has no
+		// open build.
 		TargetID *BuildTargetIDTransport `json:"target_id,omitempty"`
 		// Dependency profile used for this start, when one was recorded.
 		Environment *string `json:"environment,omitempty"`

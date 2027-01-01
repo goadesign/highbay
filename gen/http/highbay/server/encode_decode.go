@@ -1151,45 +1151,6 @@ func EncodeStartResultError(encoder func(context.Context, http.ResponseWriter) g
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusConflict)
 			return enc.Encode(body)
-		case "no_build":
-			var res *goa.ServiceError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewStartResultNoBuildResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusConflict)
-			return enc.Encode(body)
-		case "tests_not_accepted":
-			var res *goa.ServiceError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewStartResultTestsNotAcceptedResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusConflict)
-			return enc.Encode(body)
-		case "no_test_layout":
-			var res *goa.ServiceError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewStartResultNoTestLayoutResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusConflict)
-			return enc.Encode(body)
 		case "live_model_required":
 			var res *goa.ServiceError
 			errors.As(v, &res)
@@ -21402,6 +21363,10 @@ func marshalHighbayLiveTargetStartingToLiveTargetStartingResponseBody(v *highbay
 		CandidateCommit: v.CandidateCommit,
 		Since:           v.Since,
 	}
+	if v.TargetID != nil {
+		targetID := string(*v.TargetID)
+		res.TargetID = &targetID
+	}
 
 	return res
 }
@@ -21574,6 +21539,10 @@ func marshalHighbayLiveTargetEndedToLiveTargetEndedResponseBody(v *highbay.LiveT
 		EndedAt:         v.EndedAt,
 		Message:         v.Message,
 	}
+	if v.TargetID != nil {
+		targetID := string(*v.TargetID)
+		res.TargetID = &targetID
+	}
 
 	return res
 }
@@ -21587,6 +21556,10 @@ func marshalHighbayLiveTargetStartFailureToLiveTargetStartFailureResponseBody(v 
 		FailedAt:        v.FailedAt,
 		FailedStep:      v.FailedStep,
 		Message:         v.Message,
+	}
+	if v.TargetID != nil {
+		targetID := string(*v.TargetID)
+		res.TargetID = &targetID
 	}
 
 	return res

@@ -2,19 +2,34 @@ package controlplane
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	goahttp "goa.design/goa/v3/http"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 	genpromptsserver "github.com/goadesign/highbay/internal/targetprompt/gen/http/prompts/server"
 	genprompts "github.com/goadesign/highbay/internal/targetprompt/gen/prompts"
+	"github.com/goadesign/highbay/internal/testmodule"
+	"github.com/goadesign/highbay/internal/verify"
+	"github.com/goadesign/highbay/internal/verifyrun"
+	"github.com/goadesign/highbay/verify/suite"
+)
+
+const (
+	// firstResultTarget and secondResultTarget are the build targets of two
+	// results in these tests.
+	firstResultTarget  = "11111111111111111111111111111111"
+	secondResultTarget = "22222222222222222222222222222222"
 )
 
 // interruptedTarget is a target whose answers a test can hold up or lose.
@@ -73,17 +88,57 @@ func listedPrompts(t *testing.T, cp *ControlPlane) (*genhighbay.RunningLiveTarge
 	return app, listed
 }
 
-// saveCurrentCandidate makes commit the one the open build of the live test's
-// change assembled last. A newer agreement of that change waits, so the build
-// isn't the one whose contracts a start of the newest agreement compiles.
-func saveCurrentCandidate(t *testing.T, cp *ControlPlane, user context.Context, commit string) {
+// saveResultCheck records a check of plan that the build target targetID asked
+// for and owner started, with its report, or without one when passed is nil. The
+// build's Story also requires a test that the suite doesn't have. It returns
+// the run ID, which is what the page sends to start that result.
+func saveResultCheck(
+	t *testing.T, cp *ControlPlane, owner string, plan verify.Plan, targetID string, passed *bool,
+) string {
 	t.Helper()
-	card, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: liveTestChangeID})
+	runID, err := newStudioAttemptID()
 	require.NoError(t, err)
-	build := fixtureOpenBuild(t, cp, card, buildRolesBuilderOnly)
-	build.RequestRevision = strings.Repeat("0", len(card.RequestRevision))
-	build.AssembledCommit = commit
-	saveProjectTargetFixture(t, cp, projectBuilds{Current: &build})
+	plan.ReportDir, plan.RequestRevision = t.TempDir(), strings.Repeat("c", 64)
+	plan.WorkDir = filepath.Join(cp.runsDir, runID, "work")
+	request := verifyrun.Request{
+		RunID: runID, Owner: owner, ChangeID: liveTestChangeID, AcceptedAt: time.Now().UTC(),
+		Timeout: time.Minute, Plan: plan,
+		StoryContext: verifyrun.StoryContext{
+			State: verifyrun.StoryRecorded, TargetID: targetID, BuildNumber: 1, BuildStartedAt: time.Now().UTC(),
+			Stories: []designeval.StorySummary{{
+				Name: "Shop", Flows: []designeval.StoryFlow{{Key: "untested-return", Title: "Return an order", Complete: true}},
+			}},
+		},
+	}
+	if passed == nil {
+		dir := filepath.Join(cp.runsDir, runID)
+		require.NoError(t, os.MkdirAll(dir, 0o700))
+		saved, err := json.Marshal(request)
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "request.json"), saved, 0o600))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "lock"), nil, 0o600))
+		return runID
+	}
+	report := assembleReport(t, plan.RequestRevision, plan.CandidateCommit, reportSpec{
+		SuiteID: "shop_acceptance", SuiteCommit: plan.SuiteCommit, Environment: "sim",
+		Artifacts: map[string]string{"shop": strings.Repeat("d", 64)},
+	}, *passed)
+	writeStudioRunOnDisk(t, cp.runsDir, plan.ReportDir, verifyrun.Run{
+		Request: request, State: verifyrun.State{Kind: verifyrun.StateCompleted, Report: report},
+	})
+	return runID
+}
+
+// committedPlan returns the plan of a check whose candidate, base design and
+// tests are all the project's current commit, run by the operator's evaluator.
+func committedPlan(t *testing.T, cp *ControlPlane) verify.Plan {
+	t.Helper()
+	repo := cp.currentWorkspaceDir()
+	commit := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	return verify.Plan{
+		Tests: verify.TestsEvaluator, CandidateRepo: repo, CandidateCommit: commit, BaseCommit: commit,
+		SuiteRepo: repo, SuiteCommit: commit,
+	}
 }
 
 // TestUserStartAndStopKeepUnreviewedWording lets a Builder add and then reword
@@ -93,7 +148,6 @@ func saveCurrentCandidate(t *testing.T, cp *ControlPlane, user context.Context, 
 func TestUserStartAndStopKeepUnreviewedWording(t *testing.T) {
 	t.Parallel()
 	user, builder := asCaller("alice@example.com", CallerUser), asCaller("alice@example.com", CallerBuilder)
-	running, next := strings.Repeat("a", 40), strings.Repeat("b", 40)
 	for _, tc := range []struct {
 		name string
 		act  func(*ControlPlane, []*genhighbay.PromptVersion) error
@@ -102,24 +156,23 @@ func TestUserStartAndStopKeepUnreviewedWording(t *testing.T) {
 	}{
 		{name: "start another result", want: genhighbay.LiveTargetLifecycleKindRunning,
 			act: func(cp *ControlPlane, reviewed []*genhighbay.PromptVersion) error {
-				_, err := cp.StartResult(user, &genhighbay.StartResultPayload{
-					ChangeID: liveTestChangeID, CandidateCommit: next, DiscardPrompts: reviewed,
-				})
+				next := saveResultCheck(t, cp, "alice@example.com", committedPlan(t, cp), secondResultTarget, new(true))
+				_, err := cp.StartResult(user, &genhighbay.StartResultPayload{RunID: next, DiscardPrompts: reviewed})
 				return err
 			}},
 		{name: "stop the app", want: genhighbay.LiveTargetLifecycleKindNone,
 			act: func(cp *ControlPlane, reviewed []*genhighbay.PromptVersion) error {
-				_, err := cp.StopResult(user, &genhighbay.StopResultPayload{CandidateCommit: running, DiscardPrompts: reviewed})
+				_, err := cp.StopResult(user, &genhighbay.StopResultPayload{
+					CandidateCommit: committedPlan(t, cp).CandidateCommit, TargetID: firstResultTarget, DiscardPrompts: reviewed,
+				})
 				return err
 			}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			cp, _ := newLiveControlPlane(t, "multi-service")
-			saveCurrentCandidate(t, cp, user, next)
-			started, err := cp.StartLiveTarget(builder, &genhighbay.StartLiveTargetPayload{
-				ChangeID: liveTestChangeID, CandidateCommit: running,
-			})
+			first := saveResultCheck(t, cp, "alice@example.com", committedPlan(t, cp), firstResultTarget, new(true))
+			started, err := cp.StartResult(user, &genhighbay.StartResultPayload{RunID: first})
 			require.NoError(t, err)
 			reword := func(service, prompt, text string) {
 				_, err := cp.DraftOverride(builder, &genhighbay.DraftOverridePayload{
@@ -195,16 +248,20 @@ func TestDraftIsRefusedOnceItsTargetIsUnbound(t *testing.T) {
 func TestUserSeesWordingTheAppNeverConfirmed(t *testing.T) {
 	t.Parallel()
 	user, builder := asCaller("alice@example.com", CallerUser), asCaller("alice@example.com", CallerBuilder)
-	commit := strings.Repeat("a", 40)
 	const first, second, broken = "Answer in French.", "Answer in Spanish.", "Hello {{ .Name"
 	cp, _ := newLiveControlPlane(t, "serve")
-	_, err := cp.StartLiveTarget(builder, &genhighbay.StartLiveTargetPayload{ChangeID: liveTestChangeID, CandidateCommit: commit})
+	plan := committedPlan(t, cp)
+	_, err := cp.StartResult(user, &genhighbay.StartResultPayload{
+		RunID: saveResultCheck(t, cp, "alice@example.com", plan, firstResultTarget, new(true)),
+	})
 	require.NoError(t, err)
 	lt := boundTargetForTest(cp)
 	target := &interruptedTarget{fakeTarget: &fakeTarget{key: lt.key}, answers: true}
 	target.serve(t, lt)
 	stop := func(reviewed []*genhighbay.PromptVersion) error {
-		_, err := cp.StopResult(user, &genhighbay.StopResultPayload{CandidateCommit: commit, DiscardPrompts: reviewed})
+		_, err := cp.StopResult(user, &genhighbay.StopResultPayload{
+			CandidateCommit: plan.CandidateCommit, TargetID: firstResultTarget, DiscardPrompts: reviewed,
+		})
 		return err
 	}
 
@@ -266,46 +323,176 @@ func TestUserSeesWordingTheAppNeverConfirmed(t *testing.T) {
 	assert.Equal(t, genhighbay.LiveTargetLifecycleKindNone, cp.liveTargetState().Kind())
 }
 
-// TestUserStartsOnlyTheCurrentResult sends the start that an older tab of the
-// page sends: for a commit the build has moved on from, for one it moves on
-// from while that start is under way, and for a build that has ended. None of
-// them stops the running app.
-func TestUserStartsOnlyTheCurrentResult(t *testing.T) {
+// TestUserStartsWhatTheCheckRan starts a result whose build has moved on: a
+// newer agreement waits, the user has since approved another service startup,
+// and then the build ends. The app runs the commit, tests and startup of that
+// result's own check. Another result at the same commit stays apart from it.
+func TestUserStartsWhatTheCheckRan(t *testing.T) {
 	t.Parallel()
-	user, builder := asCaller("alice@example.com", CallerUser), asCaller("alice@example.com", CallerBuilder)
-	running, current, next := strings.Repeat("a", 40), strings.Repeat("b", 40), strings.Repeat("c", 40)
-	cp, _ := newLiveControlPlane(t, "serve")
-	hold := &spanHold{name: "controlplane.start_live_target", started: make(chan struct{}), release: make(chan struct{})}
-	provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(hold))
-	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
-	cp.traceProvider = provider
-	saveCurrentCandidate(t, cp, user, current)
-	_, err := cp.StartLiveTarget(builder, &genhighbay.StartLiveTargetPayload{ChangeID: liveTestChangeID, CandidateCommit: running})
-	require.NoError(t, err, "a Builder starts a commit that isn't assembled")
-	before := cp.liveTargetState()
-	start := func(commit string) error {
-		_, err := cp.StartResult(user, &genhighbay.StartResultPayload{
-			ChangeID: liveTestChangeID, CandidateCommit: commit, DiscardPrompts: []*genhighbay.PromptVersion{},
-		})
+	const owner = "alice@example.com"
+	user := asCaller(owner, CallerUser)
+	self, err := os.Executable()
+	require.NoError(t, err)
+	root := realTempDir(t)
+	repo := newLayoutRepo(t, filepath.Join(root, "repo"))
+	tests := commitLiveModelRequirement(t, repo, designeval.SuiteModelGatewayNone, "")
+	cp := newBuildControlPlane(t, Options{
+		BuildCacheDir: testmodule.CompilerCache(t),
+		WorkspaceDir:  repo.workspace,
+		RunsDir:       filepath.Join(root, "runs"),
+		WrittenTestRuns: &WrittenTestRuns{
+			ReportDir: filepath.Join(root, "reports"),
+			Command:   []string{"/bin/sh", "-c", "exit 0", "sh"},
+			Timeout:   time.Minute,
+		},
+		Live: &LiveConfig{Command: []string{self}, Env: append(os.Environ(), liveTargetModeEnv+"=serve")},
+	})
+	card := buildableChange(t, cp, "chg")
+	build := saveAssignedBuildFixture(t, cp, card)
+	acceptTests(t, cp, "chg", tests)
+	plan, _, err := cp.livePlan(user, Principal{ID: owner, Kind: CallerUser}, "chg", repo.candidate, livePlanKey{})
+	require.NoError(t, err)
+	startup := func(id string) verify.ServiceStartup {
+		return verify.ServiceStartup{
+			ID: strings.Repeat(id, 32), SourceCommit: repo.candidate,
+			SourceBlobs: map[string]string{"shop.env": strings.Repeat(id, 40)},
+			Commands:    map[string]string{"shop": "cmd/shop"},
+			Launch: suite.LaunchSetup{Services: map[string]suite.ServiceLaunch{"shop": {
+				Listeners: []suite.ListenerKind{suite.HTTPListener},
+				Readiness: suite.LaunchReadiness{Listener: suite.HTTPListener, Probe: suite.ProbeTCP},
+				Sources:   []suite.StartupCitation{{File: "shop.env", Section: "development"}},
+			}}},
+		}
+	}
+	plan.Startup = new(startup("1"))
+	first := saveResultCheck(t, cp, owner, plan, firstResultTarget, new(true))
+	second := saveResultCheck(t, cp, owner, plan, secondResultTarget, new(true))
+
+	build.RequestRevision = strings.Repeat("0", len(build.RequestRevision))
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &build})
+	require.NoError(t, cp.cards.saveServiceStartup(serviceStartupRecord{Approved: &startupApproval{
+		startupProposal: startupProposal{TargetID: build.Targets[0].ID, Setup: startup("2")}, ApprovedAt: time.Now().UTC(),
+	}}))
+	start := func(runID string) error {
+		_, err := cp.StartResult(user, &genhighbay.StartResultPayload{RunID: runID})
 		return err
 	}
-	refused := func(err error, message string) {
-		t.Helper()
-		assert.Equal(t, "conflict", goaErrorName(err))
-		assert.EqualError(t, err, message)
-		assert.Equal(t, before, cp.liveTargetState(), "the refusal changed the running app")
+	stop := func(target genhighbay.BuildTargetID) (*genhighbay.StopLiveTargetResult, error) {
+		return cp.StopResult(user, &genhighbay.StopResultPayload{CandidateCommit: repo.candidate, TargetID: target})
 	}
-	refused(start(running), msgResultEarlier)
+	require.NoError(t, start(first))
+	running := readRunning(t, cp)
+	assert.Equal(t, repo.candidate, running.CandidateCommit)
+	assert.Equal(t, new(genhighbay.BuildTargetID(firstResultTarget)), running.TargetID)
+	dirs, err := verifyrun.LeftoverLiveDirs(cp.liveRoot)
+	require.NoError(t, err)
+	require.Len(t, dirs, 1)
+	var live verifyrun.LiveRequest
+	readJSONFile(t, filepath.Join(dirs[0], "live.json"), &live)
+	live.Plan.WorkDir, live.Plan.ReportDir, live.Plan.RequestRevision = plan.WorkDir, plan.ReportDir, plan.RequestRevision
+	assert.Equal(t, plan, live.Plan, "the app runs exactly what the check ran")
 
-	hold.armed.Store(true)
-	done := hold.run(t, func() error { return start(current) })
-	saveCurrentCandidate(t, cp, user, next)
-	hold.releaseOnce()
-	refused(awaitHeld(t, done), msgResultEarlier)
-
+	_, err = stop(secondResultTarget)
+	assert.Equal(t, "conflict", goaErrorName(err), "the other result at this commit doesn't run")
+	assert.Equal(t, running, readRunning(t, cp))
 	saveProjectTargetFixture(t, cp, projectBuilds{})
-	refused(start(next), msgResultEnded)
-	saveCurrentCandidate(t, cp, user, next)
-	require.NoError(t, start(next))
-	assert.Equal(t, next, readRunning(t, cp).CandidateCommit)
+	require.NoError(t, start(second), "the build has ended")
+	running = readRunning(t, cp)
+	assert.Equal(t, new(genhighbay.BuildTargetID(secondResultTarget)), running.TargetID)
+
+	if resp, err := http.Post(running.URL+"/exit", "text/plain", nil); err == nil {
+		resp.Body.Close()
+	}
+	require.Eventually(t, func() bool { return cp.liveTargetState().Kind() == genhighbay.LiveTargetLifecycleKindEnded },
+		30*time.Second, 20*time.Millisecond)
+	for _, notice := range []struct {
+		clears genhighbay.BuildTargetID
+		want   genhighbay.LiveTargetLifecycleKind
+	}{
+		{clears: firstResultTarget, want: genhighbay.LiveTargetLifecycleKindEnded},
+		{clears: secondResultTarget, want: genhighbay.LiveTargetLifecycleKindNone},
+	} {
+		_, err = stop(notice.clears)
+		require.NoError(t, err)
+		assert.Equal(t, notice.want, cp.liveTargetState().Kind())
+	}
+}
+
+// TestUserCannotStartWhatTheCheckDoesNotProve tries the results that have
+// nothing to run. Each refusal says why, and leaves the running app and its
+// changed wording in place.
+func TestUserCannotStartWhatTheCheckDoesNotProve(t *testing.T) {
+	t.Parallel()
+	const owner = "alice@example.com"
+	user, gone := asCaller(owner, CallerUser), strings.Repeat("b", 40)
+	cp, _ := newLiveControlPlane(t, "serve")
+	plan := committedPlan(t, cp)
+	_, err := cp.StartResult(user, &genhighbay.StartResultPayload{
+		RunID: saveResultCheck(t, cp, owner, plan, firstResultTarget, new(true)),
+	})
+	require.NoError(t, err)
+	_, err = draft(asCaller(owner, CallerBuilder), cp, fakePromptID, "Answer in French.")
+	require.NoError(t, err)
+	before, wording := listedPrompts(t, cp)
+	for _, tc := range []struct {
+		name string
+		// owner started the check, or the user when empty.
+		owner string
+		// change edits what the check ran.
+		change func(*verify.Plan)
+		// passed is the check's verdict, or nil when it has no report.
+		passed *bool
+		// refusal and message are what the user's page receives.
+		refusal, message string
+	}{
+		{name: "the check failed", passed: new(false), refusal: "conflict", message: msgResultNotPassed},
+		{name: "the check has no report", refusal: "conflict", message: msgResultNotPassed},
+		{name: "another owner's check", owner: "bob@example.com", passed: new(true), refusal: "forbidden"},
+		{name: "the commit is gone", change: func(p *verify.Plan) { p.CandidateCommit = gone }, passed: new(true),
+			refusal: "conflict", message: msgResultCommitMissing},
+		{name: "the base design's commit is gone", change: func(p *verify.Plan) { p.BaseCommit = gone }, passed: new(true),
+			refusal: "conflict", message: msgResultCommitMissing},
+		{name: "the tests' commit is gone", change: func(p *verify.Plan) { p.SuiteCommit = gone }, passed: new(true),
+			refusal: "conflict", message: msgResultCommitMissing},
+		{name: "the repository can't be read", change: func(p *verify.Plan) { p.SuiteRepo = t.TempDir() }, passed: new(true),
+			refusal: "live_target_unavailable", message: msgResultUnread},
+	} {
+		ran, by := plan, owner
+		if tc.change != nil {
+			tc.change(&ran)
+		}
+		if tc.owner != "" {
+			by = tc.owner
+		}
+		_, err := cp.StartResult(user, &genhighbay.StartResultPayload{
+			RunID: saveResultCheck(t, cp, by, ran, secondResultTarget, tc.passed), DiscardPrompts: wording,
+		})
+		assert.Equal(t, tc.refusal, goaErrorName(err), tc.name)
+		if tc.message != "" {
+			assert.EqualError(t, err, tc.message, tc.name)
+		}
+		after, _ := listedPrompts(t, cp)
+		assert.Equal(t, before, after, "%s: the refusal changed the running app", tc.name)
+	}
+	_, err = cp.StartResult(user, &genhighbay.StartResultPayload{RunID: strings.Repeat("0", 32), DiscardPrompts: wording})
+	assert.Equal(t, "not_found", goaErrorName(err))
+}
+
+// TestAStartNamesItsBuildTarget follows a start that is under way and then
+// fails. The page tells this result from another at the same commit by the
+// build target that both states name.
+func TestAStartNamesItsBuildTarget(t *testing.T) {
+	t.Parallel()
+	cp, _ := newLiveControlPlane(t, "serve")
+	target := new(genhighbay.BuildTargetID(firstResultTarget))
+	lt := &liveTarget{commit: strings.Repeat("a", 40), targetID: target, launchedAt: time.Now()}
+	cp.show(lt, livePhaseStarting)
+	starting, ok := cp.liveTargetState().AsStarting()
+	require.True(t, ok)
+	assert.Equal(t, target, starting.TargetID)
+	cp.show(nil, livePhaseNone)
+	require.Error(t, cp.failedStart(lt, verifyrun.LiveStepBuild, "The services didn't build."))
+	failed, ok := cp.liveTargetState().AsStartFailed()
+	require.True(t, ok)
+	assert.Equal(t, target, failed.TargetID)
 }

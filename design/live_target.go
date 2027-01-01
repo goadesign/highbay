@@ -34,13 +34,9 @@ var PromptVersion = Type("PromptVersion", func() {
 // the user agreed to lose.
 var StartResultPayload = Type("StartResultPayload", func() {
 	Description("The result to run on this computer, and the changed prompt wording of the running app that the user saw and agreed to lose.")
-	Attribute("change_id", String, "Owned, confirmed change of the open build, from the workspace overview.", func() { MinLength(1) })
-	Attribute("candidate_commit", String, "Full candidate commit of the result, in the candidate repository's object format.", func() {
-		Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$")
-		Example("4f0b3c1d2e5a6978877665544332211009988776")
-	})
+	Attribute("run_id", String, "Verification run that passed, from the user's own runs. It names the commit, tests and startup to run.", func() { MinLength(1) })
 	discardPrompts()
-	Required("change_id", "candidate_commit", "discard_prompts")
+	Required("run_id", "discard_prompts")
 })
 
 // StopResultPayload names the running result the user stops and the prompt
@@ -50,8 +46,9 @@ var StopResultPayload = Type("StopResultPayload", func() {
 	Attribute("candidate_commit", String, "Full candidate commit of the running result, from get_live_target.", func() {
 		Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$")
 	})
+	Attribute("target_id", BuildTargetID, "Build target of the running result, from get_live_target. Two targets can hold the same commit with different tests.")
 	discardPrompts()
-	Required("candidate_commit", "discard_prompts")
+	Required("candidate_commit", "target_id", "discard_prompts")
 })
 
 // LiveTargetRecord describes the live CP3 target a server now runs.
@@ -80,6 +77,7 @@ var LiveTargetNone = Type("LiveTargetNone", func() {
 var LiveTargetStarting = Type("LiveTargetStarting", func() {
 	Description("A live target is being built from a commit and started. It cannot be stopped until the start finishes.")
 	Attribute("candidate_commit", String, "The commit being built.")
+	liveTargetID()
 	Attribute("since", String, "When the start began.", func() { Format(FormatDateTime) })
 	Required("candidate_commit", "since")
 })
@@ -111,7 +109,7 @@ var RunningLiveTarget = Type("RunningLiveTarget", func() {
 	Attribute("started_at", String, "When it became ready.", func() { Format(FormatDateTime) })
 	Attribute("prompts", ArrayOf(LivePrompt), "One entry per prompt with a draft, sorted by service_key and prompt_id; empty when none.")
 	Attribute("services", ArrayOf(LiveServiceTarget), "Per-service loopback origins and discovered prompt registries for multi-service live targets.")
-	Attribute("target_id", BuildTargetID, "Exact target selected at start. Absent only when a stored evaluator starts a confirmed change with no open build.")
+	liveTargetID()
 	Attribute("environment", String, "Dependency profile used for this start, when one was recorded.")
 	Attribute("active_model", ModelConnection, "Model connection supplied when this result started.")
 	Required("candidate_commit", "url", "started_at", "prompts", "active_model")
@@ -131,6 +129,7 @@ var LiveTargetNotConfirmedStopped = Type("LiveTargetNotConfirmedStopped", func()
 var LiveTargetEnded = Type("LiveTargetEnded", func() {
 	Description("The last ready target ended unexpectedly and its processes are confirmed stopped. This in-memory observation lasts until an explicit stop, an accepted replacement, or a server restart. It contains no address, prompt, credential or provider detail.")
 	Attribute("candidate_commit", String, "The commit the ended target ran.")
+	liveTargetID()
 	Attribute("started_at", String, "When that target became ready.", func() { Format(FormatDateTime) })
 	Attribute("ended_at", String, "When the server observed that target ending.", func() { Format(FormatDateTime) })
 	Attribute("message", String, "Fixed explanation of what is known and the builder's next step.")
@@ -142,6 +141,7 @@ var LiveTargetEnded = Type("LiveTargetEnded", func() {
 var LiveTargetStartFailure = Type("LiveTargetStartFailure", func() {
 	Description("The last accepted start failed and its processes are confirmed stopped. This in-memory observation lasts until the next accepted start or a server restart. A start refused before it was accepted is never recorded here. It contains no address, credential, provider detail or program output.")
 	Attribute("candidate_commit", String, "The commit that did not start.")
+	liveTargetID()
 	Attribute("failed_at", String, "When the server observed the failure.", func() { Format(FormatDateTime) })
 	Attribute("failed_step", String, "Which step failed: prepare obtains the candidate, the accepted tests and their dependencies; build compiles them; start covers launching the program and waiting until it is ready.", func() {
 		Enum("prepare", "build", "start")
@@ -195,14 +195,15 @@ func discardPrompts() {
 	Attribute("discard_prompts", ArrayOf(PromptVersion), "Every changed prompt the user saw in the running app and agreed to lose, at the version shown; empty when none was shown.")
 }
 
-// liveStartErrors declares why a start of a live target is refused or fails.
-// The user's start and the Builder's share them.
+// liveTargetID tells which build target's candidate a live target runs, so two
+// results at one commit are never taken for each other.
+func liveTargetID() {
+	Attribute("target_id", BuildTargetID, "Build target whose candidate it runs, with that target's tests. Absent when a Builder started a commit that its build has not assembled, or that has no open build.")
+}
+
+// liveStartErrors declares why an accepted request to start a live target is
+// refused or fails. The user's start and the Builder's share them.
 func liveStartErrors() {
-	Error("not_found", ErrorResult, "No owned Change Card exists with this change_id.")
-	Error("conflict", ErrorResult, "The change is not confirmed, a required commit is unavailable, the project folder was replaced, or the candidate changes hand-written test-module files or shares no history with the accepted tests.")
-	Error("no_build", ErrorResult, "The current change revision has no usable build.")
-	Error("tests_not_accepted", ErrorResult, "The current build has no accepted tests; the message names who acts next.")
-	Error("no_test_layout", ErrorResult, "The candidate or accepted tests lacks the required test layout.")
 	Error("live_model_required", ErrorResult, "The accepted test program needs a model and none is chosen. Nothing changed. Choose one with configure_model, then start the target again.")
 	Error("live_target_unavailable", ErrorResult, "The server cannot build or start the target. The message identifies unavailable verification or a test program whose declared requirements could not be verified.")
 	Error("live_target_failed", ErrorResult, "The live target could not be built or started; the message says which step failed.")
@@ -210,11 +211,6 @@ func liveStartErrors() {
 
 // liveStartResponses maps liveStartErrors to HTTP statuses.
 func liveStartResponses() {
-	Response("not_found", StatusNotFound)
-	Response("conflict", StatusConflict)
-	Response("no_build", StatusConflict)
-	Response("tests_not_accepted", StatusConflict)
-	Response("no_test_layout", StatusConflict)
 	Response("live_model_required", StatusConflict)
 	Response("live_target_unavailable", StatusNotImplemented)
 	Response("live_target_failed", StatusUnprocessableEntity)

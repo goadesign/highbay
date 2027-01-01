@@ -3508,6 +3508,10 @@ type (
 	LiveTargetEnded = struct {
 		// The commit the ended target ran.
 		CandidateCommit string
+		// Build target whose candidate it runs, with that target's tests. Absent when
+		// a Builder started a commit that its build has not assembled, or that has no
+		// open build.
+		TargetID *BuildTargetID
 		// When that target became ready.
 		StartedAt string
 		// When the server observed that target ending.
@@ -3529,6 +3533,10 @@ type (
 	LiveTargetStartFailure = struct {
 		// The commit that did not start.
 		CandidateCommit string
+		// Build target whose candidate it runs, with that target's tests. Absent when
+		// a Builder started a commit that its build has not assembled, or that has no
+		// open build.
+		TargetID *BuildTargetID
 		// When the server observed the failure.
 		FailedAt string
 		// Which step failed: prepare obtains the candidate, the accepted tests and
@@ -3543,6 +3551,10 @@ type (
 	LiveTargetStarting = struct {
 		// The commit being built.
 		CandidateCommit string
+		// Build target whose candidate it runs, with that target's tests. Absent when
+		// a Builder started a commit that its build has not assembled, or that has no
+		// open build.
+		TargetID *BuildTargetID
 		// When the start began.
 		Since string
 	}
@@ -4288,8 +4300,9 @@ type (
 		// Per-service loopback origins and discovered prompt registries for
 		// multi-service live targets.
 		Services []*LiveServiceTarget
-		// Exact target selected at start. Absent only when a stored evaluator starts a
-		// confirmed change with no open build.
+		// Build target whose candidate it runs, with that target's tests. Absent when
+		// a Builder started a commit that its build has not assembled, or that has no
+		// open build.
 		TargetID *BuildTargetID
 		// Dependency profile used for this start, when one was recorded.
 		Environment *string

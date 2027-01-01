@@ -469,6 +469,7 @@ func (j *wholeJourney) tryStudioJourneyLive(t *testing.T, candidate string) {
 	assert.Equal(t, genhighbay.ModelEndpointKindNone, running.ActiveModel.Connection.Kind())
 	assert.Equal(t, candidate, running.CandidateCommit)
 	require.Empty(t, running.Prompts, "these services have no prompts to reword")
+	require.NotNil(t, running.TargetID, "the build assembled this candidate")
 
 	var intakeURL string
 	for _, service := range running.Services {
@@ -489,7 +490,7 @@ func (j *wholeJourney) tryStudioJourneyLive(t *testing.T, candidate string) {
 	assert.Equal(t, "routed/queued/recorded", receipt)
 
 	stopped, err := j.user.StopResult(stepContext(t, journeyOwnerWait), &genhighbay.StopResultPayload{
-		CandidateCommit: candidate, DiscardPrompts: []*genhighbay.PromptVersion{},
+		CandidateCommit: candidate, TargetID: *running.TargetID, DiscardPrompts: []*genhighbay.PromptVersion{},
 	})
 	require.NoError(t, err)
 	assert.True(t, stopped.Stopped)

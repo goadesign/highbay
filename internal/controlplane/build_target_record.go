@@ -109,8 +109,7 @@ func (build buildFile) newestAcceptedTarget() *buildTarget {
 }
 
 // currentCandidate returns the commit assembled for the build's newest accepted
-// target, or "" until that target is prepared and assembled. It is the one
-// commit the user can start from the views page.
+// target, or "" until that target is prepared and assembled.
 func (build buildFile) currentCandidate() string {
 	accepted, count := build.newestAcceptedTarget(), len(build.Targets)
 	if count == 0 || build.Targets[count-1].ID != accepted.ID || build.TargetSetup.State != "ready" {

@@ -16255,6 +16255,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
 
   // B2 regression: inline Validate Try it live sends service_key ONLY inside live_target context.
   const stageMod = bundleModule("src/workspace-stage-body.tsx");
+  const { resultKey } = bundleModule("src/domain/verification.ts");
   const sentTrialCalls = [];
   const trialCommit = "a".repeat(40);
   const stageProps = {
@@ -16364,8 +16365,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     agents: { state: { open: false, tab: "channel" }, openChannel: () => {} },
     companion: {
       state: {
-        trialCommit,
-        trialLive: { live_target: { state: "running", candidate_commit: trialCommit, url: "http://127.0.0.1:8101", started_at: "2026-12-09T19:00:00Z", prompts: [], services: [] } },
+        trialResult: resultKey({ target_id: "tgt-1", candidate_commit: trialCommit }),
+        trialLive: { live_target: { state: "running", candidate_commit: trialCommit, target_id: "tgt-1", url: "http://127.0.0.1:8101", started_at: "2026-12-09T19:00:00Z", prompts: [], services: [] } },
         trialModel: undefined,
         trialReadError: undefined,
         trialActionError: undefined,
@@ -16382,7 +16383,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       },
       trialDraftFor: () => ({ serviceKey: "", words: "", modelDraft: null }),
       setTrialDraft: () => {},
-      updateLiveTrial: async (commit, op, payload) => { sentTrialCalls.push({ commit, op, payload }); return true; },
+      updateLiveTrial: async (result, op, payload) => { sentTrialCalls.push({ result, op, payload }); return true; },
     },
     onNavigate: () => {},
     onRefresh: () => {},
@@ -16394,7 +16395,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     "Validate Try it live passes inline liveTrial controller");
   await verdictEl.props.liveTrial.onAsk("Please inspect beta timeout", "beta");
   assert.equal(sentTrialCalls.length, 1);
-  assert.equal(sentTrialCalls[0].commit, trialCommit);
+  assert.equal(sentTrialCalls[0].result.candidate_commit, trialCommit);
   assert.equal(sentTrialCalls[0].op, "send_team_message");
   assert.equal("service_key" in sentTrialCalls[0].payload, false,
     "B2: inline LiveTrialPanel must not duplicate top-level service_key alongside live_target context");
@@ -16402,40 +16403,64 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     "B2: live_target context carries the selected second Builder service");
 
   // The tab answers and closes the question its dialog shows, even after a newer
-  // one opened. It starts only the commit that the open build assembled last.
-  const trialTab = (trialQuestion, assembled_commit) => {
+  // one opened. It starts its own result, and says when that isn't the newest.
+  const trialTab = (trialState, build) => {
     const calls = [];
     const call = (name) => (...args) => void calls.push([name, ...args]);
     const companion = {
-      ...stageProps.companion, state: { ...stageProps.companion.state, trialQuestion },
-      answerTrialQuestion: call("answer"), closeTrialQuestion: call("close"), startLiveTrial: call("start"),
+      ...stageProps.companion, state: { ...stageProps.companion.state, ...trialState },
+      answerTrialQuestion: call("answer"), closeTrialQuestion: call("close"), startLiveTrial: call("start"), stopLiveTrial: call("stop"),
     };
-    const workspace = { ...stageProps.workspace, open_build: {
+    const workspace = { ...stageProps.workspace, open_build: build && {
       change_id: "chg-1", request_revision: "rev-1", started_at: "2026-12-09T18:00:00Z", total_slices: 1, checked_slices: 1,
       target_progress: {
-        target: { id: "tgt-1", agreements: stageProps.verdict.result.agreements }, paused: false, phase: "implementing",
-        setup: { progress: { state: "ready" } }, worker_blockers: [], assembled_commit, verification: {},
+        target: { id: build.target, agreements: stageProps.verdict.result.agreements }, paused: false, phase: "implementing",
+        setup: { progress: { state: "ready" } }, worker_blockers: [], assembled_commit: build.assembled,
       },
     } };
-    const verdict = { ...stageProps.verdict, history: { ...stageProps.verdict.history, current_target_id: "tgt-1" } };
-    const { liveTrial } = stageMod.WorkspaceStageBody({ ...stageProps, companion, workspace, verdict }).props;
+    const history = { ...stageProps.verdict.history, current_target_id: build?.another ? undefined : build?.target };
+    const { liveTrial } = stageMod.WorkspaceStageBody({
+      ...stageProps, companion, workspace, verdict: { ...stageProps.verdict, history }, buildVerdict: build?.result,
+    }).props;
     return { calls, companion, liveTrial };
   };
-  const shownQuestion = { action: "stop", commit: trialCommit, changed: false, prompts: [] };
-  const current = trialTab(shownQuestion, trialCommit);
-  current.companion.state.trialQuestion = { ...shownQuestion, changed: true };
-  current.liveTrial.onAnswer();
-  current.liveTrial.onCloseQuestion();
-  current.liveTrial.onStart();
-  assert.deepEqual(current.calls.map(([name]) => name), ["answer", "close", "start"]);
-  assert.ok(current.calls[0][1] === shownQuestion && current.calls[1][1] === shownQuestion,
+  const shownQuestion = { action: "stop", result: { run_id: "run-1", target_id: "tgt-1", candidate_commit: trialCommit }, changed: false, prompts: [] };
+  const newest = trialTab({ trialQuestion: shownQuestion }, { target: "tgt-1", assembled: trialCommit });
+  newest.companion.state.trialQuestion = { ...shownQuestion, changed: true };
+  newest.liveTrial.onAnswer();
+  newest.liveTrial.onCloseQuestion();
+  assert.deepEqual(newest.calls.map(([name]) => name), ["answer", "close"]);
+  assert.ok(newest.calls[0][1] === shownQuestion && newest.calls[1][1] === shownQuestion,
     "a button of the dialog on screen acts on the question that replaced it");
-  assert.equal(current.liveTrial.cannotStart, undefined);
-  for (const [name, assembled] of [["newer code", "d".repeat(40)], ["code not assembled yet", undefined]]) {
-    const outdated = trialTab(undefined, assembled);
-    outdated.liveTrial.onStart();
-    assert.deepEqual([name, outdated.calls], [name, []]);
-    assert.ok(outdated.liveTrial.cannotStart?.reason.includes("earlier version of the build"), name);
+  const newerCode = "d".repeat(40);
+  for (const [name, build, version, label] of [
+    ["the newest version", { target: "tgt-1", assembled: trialCommit }, undefined, undefined],
+    ["newer code", { target: "tgt-1", assembled: newerCode }, "earlier", "Open build"],
+    ["newer code with its own result", { target: "tgt-1", assembled: newerCode, result: { kind: "verdict", id: "chg-1", runID: "run-2" } },
+      "earlier", "Open current result"],
+    ["code not assembled yet", { target: "tgt-1" }, "earlier", "Open build"],
+    ["newer tests on the same code", { target: "tgt-2", assembled: trialCommit }, "earlier", "Open build"],
+    ["a build that ended", undefined, "ended", undefined],
+    ["a build that ended before another one opened", { target: "tgt-9", assembled: newerCode, another: true }, "ended", undefined],
+  ]) {
+    const { calls, liveTrial } = trialTab({}, build);
+    assert.deepEqual([name, liveTrial.version, liveTrial.newest?.label], [name, version, label]);
+    liveTrial.onStart();
+    liveTrial.onStop();
+    assert.deepEqual([name, calls.map(([press, result]) => [press, result.run_id, result.target_id, result.candidate_commit])],
+      [name, [["start", "run-1", "tgt-1", trialCommit], ["stop", "run-1", "tgt-1", trialCommit]]]);
+  }
+  // What belongs to other tests of the same code never shows in this tab.
+  const otherTests = { ...shownQuestion.result, target_id: "tgt-2" };
+  for (const [name, held, trialState] of [
+    ["live", otherTests, { trialResult: resultKey(otherTests) }],
+    ["question", otherTests, { trialQuestion: { ...shownQuestion, result: otherTests } }],
+    ["start", otherTests, { trialStart: { result: resultKey(otherTests), observed: "", state: "sending" } }],
+    ["live", shownQuestion.result, { trialResult: resultKey(shownQuestion.result) }],
+    ["question", shownQuestion.result, { trialQuestion: shownQuestion }],
+    ["start", shownQuestion.result, { trialStart: { result: resultKey(shownQuestion.result), observed: "", state: "sending" } }],
+  ]) {
+    assert.deepEqual([name, held.target_id, trialTab(trialState, undefined).liveTrial[name] !== undefined], [name, held.target_id, held !== otherTests]);
   }
 
   await t.test("Activity reads the channel transcript and keeps the exact parent and words of an unsent reply", async () => {
@@ -25898,6 +25923,7 @@ test("LiveTrialPanel stays truthful about verification state and formats environ
   const baseLive = {
     live_target: {
       state: "running",
+      target_id: "tgt-1",
       candidate_commit: "abc1234",
       environment: "sim",
       url: "http://127.0.0.1:8088",
@@ -25955,16 +25981,22 @@ test("LiveTrialPanel stays truthful about verification state and formats environ
   const actions = ({ buttons }) => buttons.filter((label) =>
     ["Start locally", "Starting…", "Check again", "Stop", "Try again", "Use this model and start"].includes(label));
   const other = { ...baseLive.live_target, candidate_commit: "fff9999" };
+  const mine = { target_id: "tgt-1", candidate_commit: "abc1234" };
   const failed = {
-    state: "start_failed", candidate_commit: "abc1234", failed_at: "2026-12-09T19:00:00Z", failed_step: "start",
+    state: "start_failed", ...mine, failed_at: "2026-12-09T19:00:00Z", failed_step: "start",
     message: "The service stopped. Use check_project.",
   };
   for (const [name, view, text, action] of [
     ["not running", at({ state: "none" }), "This result isn’t running.", ["Start locally"]],
     ["another result runs", at(other), "Another result is running locally. Starting this one stops it.", ["Start locally"]],
+    ["the same code runs with other tests", at({ ...baseLive.live_target, target_id: "tgt-2" }),
+      "Another result is running locally. Starting this one stops it.", ["Start locally"]],
+    ["the same code runs with unnamed tests", at({ ...baseLive.live_target, target_id: undefined }),
+      "Another result is running locally. Starting this one stops it.", ["Start locally"]],
     ["another result starts", at({ state: "starting", candidate_commit: "fff9999", since: "" }), "Another result is starting.", []],
+    ["the same code starts with other tests", at({ state: "starting", ...mine, target_id: "tgt-2", since: "" }), "Another result is starting.", []],
     ["pressed", at({ state: "none" }, { start: { state: "sending" } }), "Starting locally…", ["Starting…"]],
-    ["starting", at({ state: "starting", candidate_commit: "abc1234", since: "" }), "You can leave this tab and come back.", ["Starting…"]],
+    ["starting", at({ state: "starting", ...mine, since: "" }), "You can leave this tab and come back.", ["Starting…"]],
     ["running", at({ ...baseLive.live_target, active_model: none }), "is running locally", ["Stop"]],
     ["start failed", at(failed), "Couldn’t start locally The service stopped.", ["Try again"]],
     ["build failed", at({ ...failed, failed_step: "build" }),
@@ -25972,19 +26004,16 @@ test("LiveTrialPanel stays truthful about verification state and formats environ
     ["files not prepared", at({ ...failed, failed_step: "prepare" }),
       "Couldn’t start locally Highbay couldn’t prepare this result’s files. Try again.", ["Try again"]],
     ["another result failed to start", at({ ...failed, candidate_commit: "fff9999" }), "This result isn’t running.", ["Start locally"]],
-    ["ended", at({ state: "ended", candidate_commit: "abc1234", started_at: "", ended_at: "", message: "" }),
+    ["the same code failed to start with other tests", at({ ...failed, target_id: "tgt-2" }), "This result isn’t running.", ["Start locally"]],
+    ["ended", at({ state: "ended", ...mine, started_at: "", ended_at: "", message: "" }),
       "The running app stopped on its own.", ["Start locally"]],
     ["refused", at({ state: "none" }, { start: { state: "refused", message: "The change is not confirmed.", modelRequired: false } }),
       "Couldn’t start locally The change is not confirmed.", ["Try again"]],
     ["model required", at({ state: "none" }, { start: { state: "refused", message: "", modelRequired: true } }),
       "This app uses a model. Choose one to start it.", ["Use this model and start"]],
     ["reply lost", at({ state: "none" }, { start: { state: "unconfirmed" } }), "Highbay couldn’t confirm whether it started.", ["Check again"]],
-    ["not confirmed stopped", at({ state: "not_confirmed_stopped", candidate_commit: "abc1234", message: "Restart Highbay to clear it." }),
+    ["not confirmed stopped", at({ state: "not_confirmed_stopped", ...mine, message: "Restart Highbay to clear it." }),
       "Restart Highbay to clear it.", []],
-    ["cannot start", at({ state: "none" }, { cannotStart: "This build has ended." }), "This build has ended.", []],
-    ["cannot start, after the server refused an old tab's press",
-      at({ state: "none" }, { cannotStart: "This build has ended.", start: { state: "refused", message: "Ended.", modelRequired: false } }),
-      "This build has ended.", []],
     ["wording changed and unread, starting", at(other, { wordingUnread: true }),
       "Prompt wording changed, so nothing was stopped, and Highbay couldn’t load the current list.", ["Check again"]],
     ["wording changed and unread, stopping", at({ ...baseLive.live_target, active_model: none }, { wordingUnread: true }),
@@ -25992,10 +26021,48 @@ test("LiveTrialPanel stays truthful about verification state and formats environ
   ]) {
     assert.ok(view.text.includes(text), `${name}: ${view.text}`);
     assert.deepEqual([name, actions(view)], [name, action]);
-    assert.ok(!name.startsWith("cannot start") || !view.text.includes("Couldn’t start locally"), `${name}: one sentence says why`);
     assert.equal(view.text.includes("Model for agents in your app"), name === "model required",
       `${name}: an app shows its model only when one is chosen or needed`);
   }
+
+  // A result that isn't the newest always says so, with the newest beside it,
+  // and can still be started. Builders work on the newest version, so its tab
+  // doesn't ask them.
+  const openNewest = React.createElement("a", { href: "#newest" }, "Open current result");
+  for (const [state, live_target, props, earlier, ended, action] of [
+    ["running", baseLive.live_target, {}, "An earlier version of this build is running locally (simulated dependencies). Open current result",
+      "This result from an ended build is running locally (simulated dependencies).", ["Stop"]],
+    ["nothing runs", { state: "none" }, {}, "This is an earlier version of the build. It isn’t running. Open current result",
+      "This build has ended. This result isn’t running.", ["Start locally"]],
+    ["another result runs", other, {},
+      "This is an earlier version of the build. Another result is running locally. Starting this one stops it. Open current result",
+      "This build has ended. Another result is running locally. Starting this one stops it.", ["Start locally"]],
+    ["another result starts", { state: "starting", candidate_commit: "fff9999", since: "" }, {},
+      "This is an earlier version of the build. Another result is starting. You can start this one when it finishes. Open current result",
+      "This build has ended. Another result is starting. You can start this one when it finishes.", []],
+    ["starting", { state: "none" }, { start: { state: "sending" } },
+      "This is an earlier version of the build. Starting locally… Open current result", "This build has ended. Starting locally…", ["Starting…"]],
+    ["stopped on its own", { state: "ended", ...mine, started_at: "", ended_at: "", message: "" }, {},
+      "This is an earlier version of the build. The running app stopped on its own. Open current result",
+      "This build has ended. The running app stopped on its own.", ["Start locally"]],
+    ["files not prepared", { ...failed, failed_step: "prepare" }, {},
+      "Highbay couldn’t prepare this result’s files. Try again. This is an earlier version of the build. Open current result",
+      "Highbay couldn’t prepare this result’s files. Try again. This build has ended.", ["Try again"]],
+    ["build failed", { ...failed, failed_step: "build" }, {},
+      "although they built when Highbay checked this result. Try again. This is an earlier version of the build. Open current result",
+      "although they built when Highbay checked this result. Try again. This build has ended.", ["Try again"]],
+  ]) {
+    for (const [version, newest, text] of [["earlier", openNewest, earlier], ["ended", undefined, ended]]) {
+      const view = at(live_target, { ...props, version, newest });
+      assert.ok(view.text.replace(/ (?=[.)])|(?<=\() /g, "").includes(text), `${version}, ${state}: ${view.text}`);
+      assert.deepEqual([version, state, actions(view)], [version, state, action]);
+      assert.ok(!view.text.includes("Ask a Builder to try something"), `${version}, ${state}: a Builder is asked about code it no longer works on`);
+      assert.ok(!view.text.includes("Ask the Builder to fix"), `${version}, ${state}: a Builder is asked to fix an old result`);
+    }
+  }
+  // Words written before the result became an earlier version stay in reach.
+  assert.ok(at(baseLive.live_target, { version: "earlier", draft: { serviceKey: "", words: "Try a refund", modelDraft: null } }).text
+    .includes("Ask a Builder to try something"), "unsent words disappeared with their form");
   const prompts = [{ service_key: "refunds", prompt_id: "chat", version: "rev-two", sent_at: "", confirmed: true }];
   for (const [action, changed, live, title, effect] of [
     ["start", false, other, "Start this result?", "Another result is running with changed prompt wording."],
@@ -34178,18 +34245,28 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     "Validate Try it live tab renders LiveTrialPanel inline and restores preserved draft state");
   assert.match(tryTabHtml, /<h3 class="trial-model-heading">Model for agents in your app<\/h3>/);
   assert.doesNotMatch(tryTabHtml, /<details/);
-  const { cannotStartResult } = bundleModule("src/workspace-live-trial.ts");
+  const { trialVersion } = bundleModule("src/workspace-live-trial.ts");
+  const readResult = { run_id: "run-1", target_id: "tgt-1", candidate_commit: "c".repeat(40) };
   const currentResult = { kind: "verdict", id: "chg-1", runID: "run-3" };
-  for (const [name, runID, buildOpen, current, label, address] of [
-    ["the current version has a result", "run-1", true, currentResult, "Open current result", { ...currentResult, tab: "try" }],
-    ["the current version has none yet", "run-1", true, undefined, "Open build", { kind: "build" }],
-    ["the build's newer code has no result yet", "run-3", true, currentResult, "Open build", { kind: "build" }],
-    ["no build is open", "run-1", false, undefined, "Open Work", { kind: "project" }],
+  const newerCode = { target: "tgt-1", commit: "d".repeat(40) };
+  for (const [name, runID, newest, current, want] of [
+    ["the newest version", "run-1", { target: "tgt-1", commit: readResult.candidate_commit }, { ...currentResult, runID: "run-1" }, {}],
+    ["a newer version has a result", "run-1", newerCode, currentResult,
+      { version: "earlier", newest: { label: "Open current result", address: { ...currentResult, tab: "try" } } }],
+    ["the newer version has none yet", "run-1", newerCode, undefined, { version: "earlier", newest: { label: "Open build", address: { kind: "build" } } }],
+    ["this is still the build's last result", "run-3", newerCode, currentResult,
+      { version: "earlier", newest: { label: "Open build", address: { kind: "build" } } }],
+    ["no build is open", "run-1", undefined, undefined, { version: "ended" }],
   ]) {
-    const { next } = cannotStartResult(runID, buildOpen, current);
-    assert.deepEqual([name, next.label, { ...next.address }], [name, label, address]);
+    assert.deepEqual([name, JSON.parse(JSON.stringify(trialVersion({ ...readResult, run_id: runID }, newest, current)))], [name, want]);
   }
   const { createCompanionController } = bundleModule("src/workspace-companion-controller.ts");
+  const { resultKey } = bundleModule("src/domain/verification.ts");
+  const result = { run_id: "run-1", target_id: "tgt-1", candidate_commit: "c".repeat(40) };
+  // The same code checked with other tests, and other code.
+  const otherTests = { ...result, run_id: "run-2", target_id: "tgt-2" };
+  const otherCode = { ...result, run_id: "run-3", candidate_commit: "d".repeat(40) };
+  const appOf = ({ target_id, candidate_commit }) => ({ target_id, candidate_commit });
   let configureCalls = 0;
   const companion = createCompanionController({
     request: async (op) => {
@@ -34208,23 +34285,25 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     announceStatus: () => {},
     openChannel: () => {},
   });
-  companion.setTrialDraft("c".repeat(40), { words: "Try refund flow", modelDraft: { kind: "direct", provider: "anthropic", model: "claude-sonnet-4-5" } });
+  companion.setTrialDraft(result, { words: "Try refund flow", modelDraft: { kind: "direct", provider: "anthropic", model: "claude-sonnet-4-5" } });
   const ac = new AbortController();
-  const savedOk = await companion.updateLiveTrial("c".repeat(40), "configure_model", { provider: "anthropic", model_name: "claude-sonnet-4-5" });
+  const savedOk = await companion.updateLiveTrial(result, "configure_model", { provider: "anthropic", model_name: "claude-sonnet-4-5" });
   assert.equal(savedOk, false);
   assert.equal(configureCalls, 1);
   assert.equal(companion.state.trialActionError, "The model could not be saved.");
-  await companion.refreshLiveTrial("c".repeat(40), ac.signal);
+  await companion.refreshLiveTrial(result, ac.signal);
   assert.equal(companion.state.trialActionError, "The model could not be saved.",
     "refreshLiveTrial succeeding must not clear a prior action error");
   await companion.refreshLiveTrial(undefined, ac.signal);
-  await companion.refreshLiveTrial("c".repeat(40), ac.signal);
+  await companion.refreshLiveTrial(result, ac.signal);
   assert.equal(companion.state.trialActionError, "The model could not be saved.",
-    "leaving and returning to Try it live on the same commit preserves action error");
-  assert.equal(companion.trialDraftFor("c".repeat(40)).words, "Try refund flow",
+    "leaving and returning to Try it live on the same result preserves action error");
+  assert.equal(companion.trialDraftFor(result).words, "Try refund flow",
     "leaving and returning to Try it live preserves Ask a Builder draft");
-  assert.deepEqual(companion.trialDraftFor("c".repeat(40)).modelDraft, { kind: "direct", provider: "anthropic", model: "claude-sonnet-4-5" },
+  assert.deepEqual(companion.trialDraftFor(result).modelDraft, { kind: "direct", provider: "anthropic", model: "claude-sonnet-4-5" },
     "leaving and returning to Try it live preserves model draft");
+  assert.deepEqual({ ...companion.trialDraftFor({ ...result, run_id: "run-other", target_id: "tgt-other" }) }, { serviceKey: "", words: "", modelDraft: null },
+    "words about one result never show in another's tab, also when both checked the same commit");
 
   // 3f. Typing newer words or editing the model while a send/configure is in flight must not be erased on success.
   let resolveSend;
@@ -34242,37 +34321,36 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     announceStatus: () => {},
     openChannel: () => {},
   });
-  const commit = "c".repeat(40);
-  inflightCompanion.setTrialDraft(commit, {
+  inflightCompanion.setTrialDraft(result, {
     words: "Try ordering a book.",
     modelDraft: { kind: "direct", provider: "anthropic", model: "claude-sonnet-4-5" },
   });
-  const sendPromise = inflightCompanion.updateLiveTrial(commit, "send_team_message", { to: "builder", text: "Try ordering a book." });
+  const sendPromise = inflightCompanion.updateLiveTrial(result, "send_team_message", { to: "builder", text: "Try ordering a book." });
   // Edit draft while send is still in flight.
-  inflightCompanion.setTrialDraft(commit, { words: "And then try returning it." });
+  inflightCompanion.setTrialDraft(result, { words: "And then try returning it." });
   resolveSend();
   await sendPromise;
-  assert.equal(inflightCompanion.trialDraftFor(commit).words, "And then try returning it.",
+  assert.equal(inflightCompanion.trialDraftFor(result).words, "And then try returning it.",
     "text typed while send_team_message is in flight is preserved on success");
 
   // Unedited draft clears cleanly on send success.
-  const clearSendPromise = inflightCompanion.updateLiveTrial(commit, "send_team_message", { to: "builder", text: "And then try returning it." });
+  const clearSendPromise = inflightCompanion.updateLiveTrial(result, "send_team_message", { to: "builder", text: "And then try returning it." });
   resolveSend();
   await clearSendPromise;
-  assert.equal(inflightCompanion.trialDraftFor(commit).words, "",
+  assert.equal(inflightCompanion.trialDraftFor(result).words, "",
     "unedited Ask a Builder draft clears cleanly when send succeeds");
 
-  const configPromise = inflightCompanion.updateLiveTrial(commit, "configure_model", { provider: "anthropic", model_name: "claude-sonnet-4-5" });
-  inflightCompanion.setTrialDraft(commit, { modelDraft: { kind: "direct", provider: "openai", model: "gpt-5" } });
+  const configPromise = inflightCompanion.updateLiveTrial(result, "configure_model", { provider: "anthropic", model_name: "claude-sonnet-4-5" });
+  inflightCompanion.setTrialDraft(result, { modelDraft: { kind: "direct", provider: "openai", model: "gpt-5" } });
   resolveConfig();
   await configPromise;
-  assert.deepEqual(inflightCompanion.trialDraftFor(commit).modelDraft, { kind: "direct", provider: "openai", model: "gpt-5" },
+  assert.deepEqual(inflightCompanion.trialDraftFor(result).modelDraft, { kind: "direct", provider: "openai", model: "gpt-5" },
     "model edits made while configure_model is in flight are preserved on success");
 
-  const clearConfigPromise = inflightCompanion.updateLiveTrial(commit, "configure_model", { provider: "openai", model_name: "gpt-5" });
+  const clearConfigPromise = inflightCompanion.updateLiveTrial(result, "configure_model", { provider: "openai", model_name: "gpt-5" });
   resolveConfig();
   await clearConfigPromise;
-  assert.equal(inflightCompanion.trialDraftFor(commit).modelDraft, null,
+  assert.equal(inflightCompanion.trialDraftFor(result).modelDraft, null,
     "unedited model draft clears cleanly when configure_model succeeds");
 
   // 3g. A press of Start locally follows the live target, and keeps its own
@@ -34289,34 +34367,34 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
         live = next;
         return reply;
       },
-      refresh: () => starting.refreshLiveTrial(commit, ac.signal),
+      refresh: () => starting.refreshLiveTrial(result, ac.signal),
       render: () => {}, canAct: () => true, readError: () => null, announceStatus: () => {}, openChannel: () => {},
     });
-    await starting.refreshLiveTrial(commit, ac.signal);
-    await starting.startLiveTrial(commit, "chg-1");
-    assert.deepEqual(sent, [["start_result", { change_id: "chg-1", candidate_commit: commit, discard_prompts: [] }]]);
+    await starting.refreshLiveTrial(result, ac.signal);
+    await starting.startLiveTrial(result);
+    assert.deepEqual(sent, [["start_result", { run_id: "run-1", discard_prompts: [] }]]);
     const settled = starting.state.trialStart;
     if (options.later !== undefined) live = options.later;
     await options.then?.(starting);
-    await starting.refreshLiveTrial(commit, ac.signal);
+    await starting.refreshLiveTrial(result, ac.signal);
     return [settled?.state, settled?.modelRequired, starting.state.trialStart?.state];
   };
   const declared = (name, status) => ({ ok: false, kind: "error", status, message: name,
     body: { name, id: "1", message: name, temporary: false, timeout: false, fault: false } });
   const lostReply = { ok: false, kind: "network", message: "" };
-  const runs = { state: "running", candidate_commit: commit, url: "", started_at: "1", prompts: [], active_model: { connection: { kind: "none" } } };
-  const drafted = { ...runs, candidate_commit: "d".repeat(40) };
+  const runs = { state: "running", ...appOf(result), url: "", started_at: "1", prompts: [], active_model: { connection: { kind: "none" } } };
+  const drafted = { ...runs, ...appOf(otherCode) };
   for (const [name, expected, ...run] of [
     ["started", [undefined, undefined, undefined], { ok: true, result: {} }, runs],
     ["a failed start is read from the server", [undefined, undefined, undefined], declared("live_target_failed", 422),
-      { state: "start_failed", candidate_commit: commit, failed_at: "1", failed_step: "build", message: "" }],
+      { state: "start_failed", ...appOf(result), failed_at: "1", failed_step: "build", message: "" }],
     ["a refusal stays until the app changes", ["refused", false, "refused"], declared("conflict", 409), { state: "none" }],
     ["a refusal declared with 501 is not a lost reply", ["refused", false, "refused"], declared("live_target_unavailable", 501), { state: "none" }],
     ["a refusal ends once an app runs", ["refused", false, undefined], declared("conflict", 409), { state: "none" }, { later: runs }],
     ["changed prompt wording keeps a refusal", ["refused", false, "refused"], declared("conflict", 409), drafted,
       { later: { ...drafted, prompts: [{ prompt_id: "chat", version: "2", sent_at: "1", confirmed: true }] } }],
     ["saving a model answers a start that needed one", ["refused", true, undefined], declared("live_model_required", 409), { state: "none" },
-      { then: (trial) => trial.updateLiveTrial(commit, "configure_model", { provider: "openai", model_name: "gpt-5" }) }],
+      { then: (trial) => trial.updateLiveTrial(result, "configure_model", { provider: "openai", model_name: "gpt-5" }) }],
     ["a lost reply the server shows is not in doubt", [undefined, undefined, undefined], lostReply, runs],
     ["a lost reply stays in doubt", ["unconfirmed", undefined, "unconfirmed"], lostReply, { state: "none" }],
     ["a later read answers a lost reply", ["unconfirmed", undefined, undefined], lostReply, { state: "none" }, { later: runs }],
@@ -34325,17 +34403,18 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
 
   // 3h. Start and Stop never discard wording the person did not agree to lose.
   // The stub compares a request's list with the app's wording as the server does.
-  for (const action of ["start", "stop"]) {
+  for (const [action, running] of [["start", otherCode], ["start", otherTests], ["stop", result]]) {
     const draftOf = (version, prompt_id = "chat") => ({ prompt_id, version, sent_at: "1", confirmed: true });
     const listed = (prompts) => prompts.map(({ prompt_id, version }) => ({ prompt_id, version }));
-    const app = { ...runs, candidate_commit: action === "start" ? "d".repeat(40) : commit };
+    const app = { ...runs, ...appOf(running) };
     const trialOf = async (prompts) => {
       const server = { live: { ...app, prompts }, readable: true, sent: [] };
       const trial = createCompanionController({
         request: async (op, payload) => {
           if (op === "get_live_target") return server.readable ? { ok: true, result: { live_target: server.live } } : lostReply;
           if (op === "get_model_connection") return { ok: true, result: { connection: { kind: "none" } } };
-          const reviewed = JSON.parse(JSON.stringify(payload.discard_prompts));
+          const { discard_prompts: reviewed, ...named } = JSON.parse(JSON.stringify(payload));
+          assert.deepEqual(named, action === "start" ? { run_id: "run-1" } : appOf(result));
           server.sent.push([op, reviewed]);
           const current = server.live.state === "running" ? listed(server.live.prompts) : [{ prompt_id: "gone", version: "1" }];
           if (!current.every((item) => reviewed.some((seen) => JSON.stringify(seen) === JSON.stringify(item)))) {
@@ -34344,11 +34423,11 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
           server.live = action === "start" ? { ...runs, started_at: "2" } : { state: "none" };
           return { ok: true, result: {} };
         },
-        refresh: () => trial.refreshLiveTrial(commit, ac.signal),
+        refresh: () => trial.refreshLiveTrial(result, ac.signal),
         render: () => {}, canAct: () => true, readError: () => null, announceStatus: () => {}, openChannel: () => {},
       });
-      await trial.refreshLiveTrial(commit, ac.signal);
-      const press = () => action === "start" ? trial.startLiveTrial(commit, "chg-1") : trial.stopLiveTrial(commit);
+      await trial.refreshLiveTrial(result, ac.signal);
+      const press = () => action === "start" ? trial.startLiveTrial(result) : trial.stopLiveTrial(result);
       return { server, trial, press };
     };
     const asks = ({ state }) => state.trialQuestion && [state.trialQuestion.changed, listed(state.trialQuestion.prompts)];
@@ -34363,7 +34442,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     equal(server.sent, [[action + "_result", []]], "the press lists what the page showed");
     equal(asks(trial), [true, listed([first])], "the refusal did not ask with the current list");
     server.live = { ...app, prompts: [second] };
-    await trial.refreshLiveTrial(commit, ac.signal);
+    await trial.refreshLiveTrial(result, ac.signal);
     equal(asks(trial), [true, listed([first])], "a later read changed the list under the question");
     const shown = trial.state.trialQuestion;
     await trial.answerTrialQuestion(shown);
@@ -34386,7 +34465,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     equal([asked.server.sent, asks(asked.trial)], [[], undefined], "Cancel sent something or kept the question");
     await asked.press();
     asked.server.live = { state: "none" };
-    await asked.trial.refreshLiveTrial(commit, ac.signal);
+    await asked.trial.refreshLiveTrial(result, ac.signal);
     equal(asks(asked.trial), undefined, "the question outlived its app");
 
     // Without a new read there is no current list to ask about.
@@ -34394,7 +34473,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     unread.server.live = { ...app, prompts: [first] };
     unread.server.readable = false;
     await unread.press();
-    equal([asks(unread.trial), unread.trial.state.trialWordingUnread], [undefined, commit], "a failed read asked from an outdated list");
+    equal([asks(unread.trial), unread.trial.state.trialWordingUnread], [undefined, resultKey(result)], "a failed read asked from an outdated list");
     unread.server.readable = true;
     await unread.trial.checkLiveTrial();
     equal([asks(unread.trial), unread.trial.state.trialWordingUnread], [undefined, undefined], "Check again did not clear the failed read");
@@ -34413,9 +34492,8 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   // result and presses Stop. Its refusal keeps their open question, and its own
   // tab says that nothing started.
   {
-    const app = "d".repeat(40);
     let refuse;
-    const live = { ...runs, candidate_commit: app, prompts: [{ prompt_id: "chat", version: "1", sent_at: "1", confirmed: true }] };
+    const live = { ...runs, ...appOf(otherTests), prompts: [{ prompt_id: "chat", version: "1", sent_at: "1", confirmed: true }] };
     let observed = { ...live, prompts: [] };
     const trial = createCompanionController({
       request: async (op) => {
@@ -34426,17 +34504,17 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
       refresh: async () => true,
       render: () => {}, canAct: () => true, readError: () => null, announceStatus: () => {}, openChannel: () => {},
     });
-    await trial.refreshLiveTrial(commit, ac.signal);
-    const start = trial.startLiveTrial(commit, "chg-1");
+    await trial.refreshLiveTrial(result, ac.signal);
+    const start = trial.startLiveTrial(result);
     observed = live;
-    await trial.refreshLiveTrial(app, ac.signal);
-    await trial.stopLiveTrial(app);
+    await trial.refreshLiveTrial(otherTests, ac.signal);
+    await trial.stopLiveTrial(otherTests);
     const open = trial.state.trialQuestion;
     refuse();
     await start;
     assert.equal(open?.action, "stop");
     assert.equal(trial.state.trialQuestion, open, "a refused start replaced the question the person had open");
-    assert.deepEqual([trial.state.trialStart?.commit, trial.state.trialStart?.state], [commit, "refused"]);
+    assert.deepEqual([trial.state.trialStart?.result, trial.state.trialStart?.state], [resultKey(result), "refused"]);
   }
 
   // 4. ProjectChannel renders a person question's service post in place, with
@@ -37388,7 +37466,7 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
     assert.equal(renderCount, rendersBefore + 1);
 
     // Reconnect clears in-flight layout session state without wiping trialDraft or localStorage drafts.
-    controller.setTrialDraft(commitA, { words: "Keep my live trial input" });
+    controller.setTrialDraft({ run_id: "run-1", target_id: "tgt-1", candidate_commit: commitA }, { words: "Keep my live trial input" });
     arrange(commitA, viewD2, "services", tabMove);
     const refusal = { diagram: { commit: commitA, viewKey: "services" }, message: "transient", attempt: 2, earlier: false, conflict: false };
     controller.state.layoutRefusals = [refusal, { ...refusal, message: "conflict", attempt: 1, earlier: true, conflict: true }];

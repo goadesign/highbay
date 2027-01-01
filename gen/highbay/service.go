@@ -168,14 +168,15 @@ type Service interface {
 	// reported by get_live_target after confirmed cleanup. A server restart leaves
 	// no live target.
 	StartLiveTarget(context.Context, *StartLiveTargetPayload) (res *LiveTargetRecord, err error)
-	// Run the open build's current result on the user's computer from Try it live
-	// on the views page. It starts the same one live target as start_live_target,
-	// from the same accepted tests and model. Starting it stops the app that runs
-	// now and discards that app's changed prompt wording. A candidate_commit that
-	// is not the assembled commit of the open build is refused as a conflict. When
-	// the running app has wording that discard_prompts does not list at its newest
-	// version, such as a draft a Builder sent since the page read it, the start is
-	// refused too. Every refusal leaves the app and all its wording in place.
+	// Run a result that passed on the user's computer, from Try it live on the
+	// views page. Highbay starts the commit, tests and service startup that the
+	// run's check used, so a result from an earlier version of a build, or from a
+	// build that has ended, runs as it was checked. It starts the same one live
+	// target as start_live_target. Starting it stops the app that runs now and
+	// discards that app's changed prompt wording. When that app has wording that
+	// discard_prompts does not list at its newest version, such as a draft a
+	// Builder sent since the page read it, the start is refused. Every refusal
+	// leaves the app and all its wording in place.
 	StartResult(context.Context, *StartResultPayload) (res *LiveTargetRecord, err error)
 	// Stop the running candidate named in the request and unbind its prompt
 	// drafts. Refuse if the running candidate has changed. If none runs, report
@@ -185,7 +186,7 @@ type Service interface {
 	// changed prompt wording. When the app has wording that discard_prompts does
 	// not list at its newest version, the stop is refused, and the app and all its
 	// wording stay. If nothing runs, report that and clear an ended notice for
-	// this commit.
+	// this result.
 	StopResult(context.Context, *StopResultPayload) (res *StopLiveTargetResult, err error)
 	// Report this server's live target: none; starting, with the commit being
 	// built; running, with its commit, its address, when it became ready and, for
@@ -5439,6 +5440,10 @@ type LiveServiceTarget struct {
 type LiveTargetEnded struct {
 	// The commit the ended target ran.
 	CandidateCommit string
+	// Build target whose candidate it runs, with that target's tests. Absent when
+	// a Builder started a commit that its build has not assembled, or that has no
+	// open build.
+	TargetID *BuildTargetID
 	// When that target became ready.
 	StartedAt string
 	// When the server observed that target ending.
@@ -5479,6 +5484,10 @@ type LiveTargetRecord struct {
 type LiveTargetStartFailure struct {
 	// The commit that did not start.
 	CandidateCommit string
+	// Build target whose candidate it runs, with that target's tests. Absent when
+	// a Builder started a commit that its build has not assembled, or that has no
+	// open build.
+	TargetID *BuildTargetID
 	// When the server observed the failure.
 	FailedAt string
 	// Which step failed: prepare obtains the candidate, the accepted tests and
@@ -5495,6 +5504,10 @@ type LiveTargetStartFailure struct {
 type LiveTargetStarting struct {
 	// The commit being built.
 	CandidateCommit string
+	// Build target whose candidate it runs, with that target's tests. Absent when
+	// a Builder started a commit that its build has not assembled, or that has no
+	// open build.
+	TargetID *BuildTargetID
 	// When the start began.
 	Since string
 }
@@ -7636,8 +7649,9 @@ type RunningLiveTarget struct {
 	// Per-service loopback origins and discovered prompt registries for
 	// multi-service live targets.
 	Services []*LiveServiceTarget
-	// Exact target selected at start. Absent only when a stored evaluator starts a
-	// confirmed change with no open build.
+	// Build target whose candidate it runs, with that target's tests. Absent when
+	// a Builder started a commit that its build has not assembled, or that has no
+	// open build.
 	TargetID *BuildTargetID
 	// Dependency profile used for this start, when one was recorded.
 	Environment *string
@@ -8402,11 +8416,9 @@ type StartRequest struct {
 // StartResultPayload is the payload type of the highbay service start_result
 // method.
 type StartResultPayload struct {
-	// Owned, confirmed change of the open build, from the workspace overview.
-	ChangeID string
-	// Full candidate commit of the result, in the candidate repository's object
-	// format.
-	CandidateCommit string
+	// Verification run that passed, from the user's own runs. It names the commit,
+	// tests and startup to run.
+	RunID string
 	// Every changed prompt the user saw in the running app and agreed to lose, at
 	// the version shown; empty when none was shown.
 	DiscardPrompts []*PromptVersion
@@ -8630,6 +8642,9 @@ type StopRepositoryMigrationPayload struct {
 type StopResultPayload struct {
 	// Full candidate commit of the running result, from get_live_target.
 	CandidateCommit string
+	// Build target of the running result, from get_live_target. Two targets can
+	// hold the same commit with different tests.
+	TargetID BuildTargetID
 	// Every changed prompt the user saw in the running app and agreed to lose, at
 	// the version shown; empty when none was shown.
 	DiscardPrompts []*PromptVersion
@@ -23607,6 +23622,10 @@ func validatejsonLiveServiceTargetTransport(value *jsonLiveServiceTargetTranspor
 type jsonLiveTargetEndedTransport struct {
 	// The commit the ended target ran.
 	CandidateCommit *string `json:"candidate_commit"`
+	// Build target whose candidate it runs, with that target's tests. Absent when
+	// a Builder started a commit that its build has not assembled, or that has no
+	// open build.
+	TargetID *jsonBuildTargetIDTransport `json:"target_id,omitempty"`
 	// When that target became ready.
 	StartedAt *string `json:"started_at"`
 	// When the server observed that target ending.
@@ -23631,6 +23650,9 @@ func validatejsonLiveTargetEndedTransport(value *jsonLiveTargetEndedTransport) (
 	}
 	if value.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
 	}
 	if value.StartedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.started_at", *value.StartedAt, goa.FormatDateTime))
@@ -23708,6 +23730,10 @@ func validatejsonLiveTargetRecordTransport(value *jsonLiveTargetRecordTransport)
 type jsonLiveTargetStartFailureTransport struct {
 	// The commit that did not start.
 	CandidateCommit *string `json:"candidate_commit"`
+	// Build target whose candidate it runs, with that target's tests. Absent when
+	// a Builder started a commit that its build has not assembled, or that has no
+	// open build.
+	TargetID *jsonBuildTargetIDTransport `json:"target_id,omitempty"`
 	// When the server observed the failure.
 	FailedAt *string `json:"failed_at"`
 	// Which step failed: prepare obtains the candidate, the accepted tests and
@@ -23736,6 +23762,9 @@ func validatejsonLiveTargetStartFailureTransport(value *jsonLiveTargetStartFailu
 	if value.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
 	if value.FailedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.failed_at", *value.FailedAt, goa.FormatDateTime))
 	}
@@ -23751,6 +23780,10 @@ func validatejsonLiveTargetStartFailureTransport(value *jsonLiveTargetStartFailu
 type jsonLiveTargetStartingTransport struct {
 	// The commit being built.
 	CandidateCommit *string `json:"candidate_commit"`
+	// Build target whose candidate it runs, with that target's tests. Absent when
+	// a Builder started a commit that its build has not assembled, or that has no
+	// open build.
+	TargetID *jsonBuildTargetIDTransport `json:"target_id,omitempty"`
 	// When the start began.
 	Since *string `json:"since"`
 }
@@ -23765,6 +23798,9 @@ func validatejsonLiveTargetStartingTransport(value *jsonLiveTargetStartingTransp
 	}
 	if value.Since == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("since", "body"))
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
 	}
 	if value.Since != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.since", *value.Since, goa.FormatDateTime))
@@ -29430,8 +29466,9 @@ type jsonRunningLiveTargetTransport struct {
 	// Per-service loopback origins and discovered prompt registries for
 	// multi-service live targets.
 	Services []*jsonLiveServiceTargetTransport `json:"services,omitempty"`
-	// Exact target selected at start. Absent only when a stored evaluator starts a
-	// confirmed change with no open build.
+	// Build target whose candidate it runs, with that target's tests. Absent when
+	// a Builder started a commit that its build has not assembled, or that has no
+	// open build.
 	TargetID *jsonBuildTargetIDTransport `json:"target_id,omitempty"`
 	// Dependency profile used for this start, when one was recorded.
 	Environment *string `json:"environment,omitempty"`
@@ -31643,11 +31680,9 @@ func validatejsonStartRequestTransport(value *jsonStartRequestTransport) (err er
 
 // jsonStartResultPayloadTransport stores JSON fields until they have been validated.
 type jsonStartResultPayloadTransport struct {
-	// Owned, confirmed change of the open build, from the workspace overview.
-	ChangeID *string `json:"change_id"`
-	// Full candidate commit of the result, in the candidate repository's object
-	// format.
-	CandidateCommit *string `json:"candidate_commit"`
+	// Verification run that passed, from the user's own runs. It names the commit,
+	// tests and startup to run.
+	RunID *string `json:"run_id"`
 	// Every changed prompt the user saw in the running app and agreed to lose, at
 	// the version shown; empty when none was shown.
 	DiscardPrompts []*jsonPromptVersionTransport `json:"discard_prompts"`
@@ -31658,22 +31693,16 @@ func validatejsonStartResultPayloadTransport(value *jsonStartResultPayloadTransp
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-	if value.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
-	}
-	if value.CandidateCommit == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
+	if value.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
 	}
 	if value.DiscardPrompts == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("discard_prompts", "body"))
 	}
-	if value.ChangeID != nil {
-		if utf8.RuneCountInString(*value.ChangeID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+	if value.RunID != nil {
+		if utf8.RuneCountInString(*value.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *value.RunID, utf8.RuneCountInString(*value.RunID), 1, true))
 		}
-	}
-	if value.CandidateCommit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", *value.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	for _, e := range value.DiscardPrompts {
 		if e != nil {
@@ -32189,6 +32218,9 @@ func validatejsonStopLiveTargetResultTransport(value *jsonStopLiveTargetResultTr
 type jsonStopResultPayloadTransport struct {
 	// Full candidate commit of the running result, from get_live_target.
 	CandidateCommit *string `json:"candidate_commit"`
+	// Build target of the running result, from get_live_target. Two targets can
+	// hold the same commit with different tests.
+	TargetID *jsonBuildTargetIDTransport `json:"target_id"`
 	// Every changed prompt the user saw in the running app and agreed to lose, at
 	// the version shown; empty when none was shown.
 	DiscardPrompts []*jsonPromptVersionTransport `json:"discard_prompts"`
@@ -32202,11 +32234,17 @@ func validatejsonStopResultPayloadTransport(value *jsonStopResultPayloadTranspor
 	if value.CandidateCommit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
 	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
 	if value.DiscardPrompts == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("discard_prompts", "body"))
 	}
 	if value.CandidateCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", *value.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
 	}
 	for _, e := range value.DiscardPrompts {
 		if e != nil {
@@ -49684,6 +49722,9 @@ func validateLiveServiceTargetOriginal(value *LiveServiceTarget) (err error) {
 
 // validateLiveTargetEndedOriginal checks the original typed value before JSON conversion.
 func validateLiveTargetEndedOriginal(value *LiveTargetEnded) (err error) {
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("value.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
 	err = goa.MergeErrors(err, goa.ValidateFormat("value.started_at", value.StartedAt, goa.FormatDateTime))
 	err = goa.MergeErrors(err, goa.ValidateFormat("value.ended_at", value.EndedAt, goa.FormatDateTime))
 	return err
@@ -49691,6 +49732,9 @@ func validateLiveTargetEndedOriginal(value *LiveTargetEnded) (err error) {
 
 // validateLiveTargetStartFailureOriginal checks the original typed value before JSON conversion.
 func validateLiveTargetStartFailureOriginal(value *LiveTargetStartFailure) (err error) {
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("value.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
 	err = goa.MergeErrors(err, goa.ValidateFormat("value.failed_at", value.FailedAt, goa.FormatDateTime))
 	if !(value.FailedStep == "prepare" || value.FailedStep == "build" || value.FailedStep == "start") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.failed_step", value.FailedStep, []any{"prepare", "build", "start"}))
@@ -49700,6 +49744,9 @@ func validateLiveTargetStartFailureOriginal(value *LiveTargetStartFailure) (err 
 
 // validateLiveTargetStartingOriginal checks the original typed value before JSON conversion.
 func validateLiveTargetStartingOriginal(value *LiveTargetStarting) (err error) {
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("value.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
 	err = goa.MergeErrors(err, goa.ValidateFormat("value.since", value.Since, goa.FormatDateTime))
 	return err
 }
@@ -51781,10 +51828,9 @@ func validateStartResultPayloadOriginal(value *StartResultPayload) (err error) {
 	if value.DiscardPrompts == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("discard_prompts", "value"))
 	}
-	if utf8.RuneCountInString(value.ChangeID) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("value.change_id", value.ChangeID, utf8.RuneCountInString(value.ChangeID), 1, true))
+	if utf8.RuneCountInString(value.RunID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.run_id", value.RunID, utf8.RuneCountInString(value.RunID), 1, true))
 	}
-	err = goa.MergeErrors(err, goa.ValidatePattern("value.candidate_commit", value.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	for _, e := range value.DiscardPrompts {
 		if e != nil {
 			if err2 := validatePromptVersionOriginal(e); err2 != nil {
@@ -51817,6 +51863,7 @@ func validateStopResultPayloadOriginal(value *StopResultPayload) (err error) {
 		err = goa.MergeErrors(err, goa.MissingFieldError("discard_prompts", "value"))
 	}
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.candidate_commit", value.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.target_id", string(value.TargetID), "^[0-9a-f]{32}$"))
 	for _, e := range value.DiscardPrompts {
 		if e != nil {
 			if err2 := validatePromptVersionOriginal(e); err2 != nil {
@@ -102596,6 +102643,10 @@ func EncodeLiveTargetEnded(in *LiveTargetEnded) ([]byte, error) {
 			EndedAt:         &in.EndedAt,
 			Message:         &in.Message,
 		}
+		if in.TargetID != nil {
+			targetID := jsonBuildTargetIDTransport(*in.TargetID)
+			body.TargetID = &targetID
+		}
 	}
 	if err := validatejsonLiveTargetEndedTransport(body); err != nil {
 		return nil, fmt.Errorf("validate LiveTargetEnded JSON: %w", err)
@@ -102629,6 +102680,10 @@ func ValidateLiveTargetEndedValue(in *LiveTargetEnded) error {
 			StartedAt:       &in.StartedAt,
 			EndedAt:         &in.EndedAt,
 			Message:         &in.Message,
+		}
+		if in.TargetID != nil {
+			targetID := jsonBuildTargetIDTransport(*in.TargetID)
+			body.TargetID = &targetID
 		}
 	}
 	if err := validatejsonLiveTargetEndedTransport(body); err != nil {
@@ -102667,6 +102722,10 @@ func DecodeLiveTargetEnded(data []byte) (out *LiveTargetEnded, err error) {
 			StartedAt:       *body.StartedAt,
 			EndedAt:         *body.EndedAt,
 			Message:         *body.Message,
+		}
+		if body.TargetID != nil {
+			targetID := BuildTargetID(*body.TargetID)
+			out.TargetID = &targetID
 		}
 	}
 	return out, nil
@@ -102922,6 +102981,10 @@ func EncodeLiveTargetStartFailure(in *LiveTargetStartFailure) ([]byte, error) {
 			FailedStep:      &in.FailedStep,
 			Message:         &in.Message,
 		}
+		if in.TargetID != nil {
+			targetID := jsonBuildTargetIDTransport(*in.TargetID)
+			body.TargetID = &targetID
+		}
 	}
 	if err := validatejsonLiveTargetStartFailureTransport(body); err != nil {
 		return nil, fmt.Errorf("validate LiveTargetStartFailure JSON: %w", err)
@@ -102955,6 +103018,10 @@ func ValidateLiveTargetStartFailureValue(in *LiveTargetStartFailure) error {
 			FailedAt:        &in.FailedAt,
 			FailedStep:      &in.FailedStep,
 			Message:         &in.Message,
+		}
+		if in.TargetID != nil {
+			targetID := jsonBuildTargetIDTransport(*in.TargetID)
+			body.TargetID = &targetID
 		}
 	}
 	if err := validatejsonLiveTargetStartFailureTransport(body); err != nil {
@@ -102994,6 +103061,10 @@ func DecodeLiveTargetStartFailure(data []byte) (out *LiveTargetStartFailure, err
 			FailedStep:      *body.FailedStep,
 			Message:         *body.Message,
 		}
+		if body.TargetID != nil {
+			targetID := BuildTargetID(*body.TargetID)
+			out.TargetID = &targetID
+		}
 	}
 	return out, nil
 }
@@ -103011,6 +103082,10 @@ func EncodeLiveTargetStarting(in *LiveTargetStarting) ([]byte, error) {
 		body = &jsonLiveTargetStartingTransport{
 			CandidateCommit: &in.CandidateCommit,
 			Since:           &in.Since,
+		}
+		if in.TargetID != nil {
+			targetID := jsonBuildTargetIDTransport(*in.TargetID)
+			body.TargetID = &targetID
 		}
 	}
 	if err := validatejsonLiveTargetStartingTransport(body); err != nil {
@@ -103043,6 +103118,10 @@ func ValidateLiveTargetStartingValue(in *LiveTargetStarting) error {
 		body = &jsonLiveTargetStartingTransport{
 			CandidateCommit: &in.CandidateCommit,
 			Since:           &in.Since,
+		}
+		if in.TargetID != nil {
+			targetID := jsonBuildTargetIDTransport(*in.TargetID)
+			body.TargetID = &targetID
 		}
 	}
 	if err := validatejsonLiveTargetStartingTransport(body); err != nil {
@@ -103079,6 +103158,10 @@ func DecodeLiveTargetStarting(data []byte) (out *LiveTargetStarting, err error) 
 		out = &LiveTargetStarting{
 			CandidateCommit: *body.CandidateCommit,
 			Since:           *body.Since,
+		}
+		if body.TargetID != nil {
+			targetID := BuildTargetID(*body.TargetID)
+			out.TargetID = &targetID
 		}
 	}
 	return out, nil
@@ -124859,8 +124942,7 @@ func EncodeStartResultPayload(in *StartResultPayload) ([]byte, error) {
 	var body *jsonStartResultPayloadTransport
 	{
 		body = &jsonStartResultPayloadTransport{
-			ChangeID:        &in.ChangeID,
-			CandidateCommit: &in.CandidateCommit,
+			RunID: &in.RunID,
 		}
 		body.DiscardPrompts = make([]*jsonPromptVersionTransport, len(in.DiscardPrompts))
 		for i, val := range in.DiscardPrompts {
@@ -124899,8 +124981,7 @@ func ValidateStartResultPayloadValue(in *StartResultPayload) error {
 	var body *jsonStartResultPayloadTransport
 	{
 		body = &jsonStartResultPayloadTransport{
-			ChangeID:        &in.ChangeID,
-			CandidateCommit: &in.CandidateCommit,
+			RunID: &in.RunID,
 		}
 		body.DiscardPrompts = make([]*jsonPromptVersionTransport, len(in.DiscardPrompts))
 		for i, val := range in.DiscardPrompts {
@@ -124943,8 +125024,7 @@ func DecodeStartResultPayload(data []byte) (out *StartResultPayload, err error) 
 	}
 	{
 		out = &StartResultPayload{
-			ChangeID:        *body.ChangeID,
-			CandidateCommit: *body.CandidateCommit,
+			RunID: *body.RunID,
 		}
 		out.DiscardPrompts = make([]*PromptVersion, len(body.DiscardPrompts))
 		for i, val := range body.DiscardPrompts {
@@ -126378,6 +126458,8 @@ func EncodeStopResultPayload(in *StopResultPayload) ([]byte, error) {
 		body = &jsonStopResultPayloadTransport{
 			CandidateCommit: &in.CandidateCommit,
 		}
+		targetID := jsonBuildTargetIDTransport(in.TargetID)
+		body.TargetID = &targetID
 		body.DiscardPrompts = make([]*jsonPromptVersionTransport, len(in.DiscardPrompts))
 		for i, val := range in.DiscardPrompts {
 			if val == nil {
@@ -126417,6 +126499,8 @@ func ValidateStopResultPayloadValue(in *StopResultPayload) error {
 		body = &jsonStopResultPayloadTransport{
 			CandidateCommit: &in.CandidateCommit,
 		}
+		targetID := jsonBuildTargetIDTransport(in.TargetID)
+		body.TargetID = &targetID
 		body.DiscardPrompts = make([]*jsonPromptVersionTransport, len(in.DiscardPrompts))
 		for i, val := range in.DiscardPrompts {
 			if val == nil {
@@ -126459,6 +126543,7 @@ func DecodeStopResultPayload(data []byte) (out *StopResultPayload, err error) {
 	{
 		out = &StopResultPayload{
 			CandidateCommit: *body.CandidateCommit,
+			TargetID:        BuildTargetID(*body.TargetID),
 		}
 		out.DiscardPrompts = make([]*PromptVersion, len(body.DiscardPrompts))
 		for i, val := range body.DiscardPrompts {
@@ -153909,6 +153994,10 @@ func decodeLiveTargetEndedTransportToLiveTargetEnded(v *jsonLiveTargetEndedTrans
 		EndedAt:         *v.EndedAt,
 		Message:         *v.Message,
 	}
+	if v.TargetID != nil {
+		targetID := BuildTargetID(*v.TargetID)
+		res.TargetID = &targetID
+	}
 
 	return res
 }
@@ -153935,6 +154024,10 @@ func decodeLiveTargetStartFailureTransportToLiveTargetStartFailure(v *jsonLiveTa
 		FailedStep:      *v.FailedStep,
 		Message:         *v.Message,
 	}
+	if v.TargetID != nil {
+		targetID := BuildTargetID(*v.TargetID)
+		res.TargetID = &targetID
+	}
 
 	return res
 }
@@ -153943,6 +154036,10 @@ func decodeLiveTargetStartingTransportToLiveTargetStarting(v *jsonLiveTargetStar
 	res := &LiveTargetStarting{
 		CandidateCommit: *v.CandidateCommit,
 		Since:           *v.Since,
+	}
+	if v.TargetID != nil {
+		targetID := BuildTargetID(*v.TargetID)
+		res.TargetID = &targetID
 	}
 
 	return res
@@ -164950,6 +165047,10 @@ func encodeLiveTargetEndedToLiveTargetEndedTransport(v *LiveTargetEnded) *jsonLi
 		EndedAt:         &v.EndedAt,
 		Message:         &v.Message,
 	}
+	if v.TargetID != nil {
+		targetID := jsonBuildTargetIDTransport(*v.TargetID)
+		res.TargetID = &targetID
+	}
 
 	return res
 }
@@ -164976,6 +165077,10 @@ func encodeLiveTargetStartFailureToLiveTargetStartFailureTransport(v *LiveTarget
 		FailedStep:      &v.FailedStep,
 		Message:         &v.Message,
 	}
+	if v.TargetID != nil {
+		targetID := jsonBuildTargetIDTransport(*v.TargetID)
+		res.TargetID = &targetID
+	}
 
 	return res
 }
@@ -164984,6 +165089,10 @@ func encodeLiveTargetStartingToLiveTargetStartingTransport(v *LiveTargetStarting
 	res := &jsonLiveTargetStartingTransport{
 		CandidateCommit: &v.CandidateCommit,
 		Since:           &v.Since,
+	}
+	if v.TargetID != nil {
+		targetID := jsonBuildTargetIDTransport(*v.TargetID)
+		res.TargetID = &targetID
 	}
 
 	return res
@@ -200858,12 +200967,20 @@ func validateLiveTargetEndedJSONValue(path string, value any, description string
 			); err != nil {
 				return err
 			}
+		case "target_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Build target whose candidate it runs, with that target's tests. Absent when a Builder started a commit that its build has not assembled, or that has no open build.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"candidate_commit",
 				"ended_at",
 				"message",
 				"started_at",
+				"target_id",
 			})
 		}
 	}
@@ -201041,12 +201158,20 @@ func validateLiveTargetStartFailureJSONValue(path string, value any, description
 			); err != nil {
 				return err
 			}
+		case "target_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Build target whose candidate it runs, with that target's tests. Absent when a Builder started a commit that its build has not assembled, or that has no open build.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"candidate_commit",
 				"failed_at",
 				"failed_step",
 				"message",
+				"target_id",
 			})
 		}
 	}
@@ -201087,10 +201212,18 @@ func validateLiveTargetStartingJSONValue(path string, value any, description str
 			); err != nil {
 				return err
 			}
+		case "target_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Build target whose candidate it runs, with that target's tests. Absent when a Builder started a commit that its build has not assembled, or that has no open build.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"candidate_commit",
 				"since",
+				"target_id",
 			})
 		}
 	}
@@ -201239,7 +201372,7 @@ func validateLiveTargetStatusJSONValue3(path string, value any, description stri
 		case "target_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Exact target selected at start. Absent only when a stored evaluator starts a confirmed change with no open build.",
+				typed[key], "Build target whose candidate it runs, with that target's tests. Absent when a Builder started a commit that its build has not assembled, or that has no open build.",
 			); err != nil {
 				return err
 			}
@@ -208353,20 +208486,6 @@ func validateStartResultPayloadJSONValue(path string, value any, description str
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "candidate_commit":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Full candidate commit of the result, in the candidate repository's object format.",
-			); err != nil {
-				return err
-			}
-		case "change_id":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Owned, confirmed change of the open build, from the workspace overview.",
-			); err != nil {
-				return err
-			}
 		case "discard_prompts":
 			if err := validateStartResultPayloadJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -208374,11 +208493,17 @@ func validateStartResultPayloadJSONValue(path string, value any, description str
 			); err != nil {
 				return err
 			}
+		case "run_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Verification run that passed, from the user's own runs. It names the commit, tests and startup to run.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
-				"candidate_commit",
-				"change_id",
 				"discard_prompts",
+				"run_id",
 			})
 		}
 	}
@@ -208490,10 +208615,18 @@ func validateStopResultPayloadJSONValue(path string, value any, description stri
 			); err != nil {
 				return err
 			}
+		case "target_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Build target of the running result, from get_live_target. Two targets can hold the same commit with different tests.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"candidate_commit",
 				"discard_prompts",
+				"target_id",
 			})
 		}
 	}
@@ -236388,6 +236521,11 @@ func checkLiveTargetEndedLiveTargetEndedValue(in *LiveTargetEnded, active map[an
 		if !utf8.ValidString(string(in.CandidateCommit)) {
 			return generatedJSONChildPath("", "candidate_commit", false), fmt.Errorf("invalid UTF-8")
 		}
+		if in.TargetID != nil {
+			if suffix, err := checkAgentBuildReportSubjectBuildTargetIDValue(*in.TargetID, active); err != nil {
+				return generatedJSONChildPath("", "target_id", false) + suffix, err
+			}
+		}
 		if !utf8.ValidString(string(in.StartedAt)) {
 			return generatedJSONChildPath("", "started_at", false), fmt.Errorf("invalid UTF-8")
 		}
@@ -236523,6 +236661,11 @@ func checkLiveTargetStartFailureLiveTargetStartFailureValue(in *LiveTargetStartF
 		if !utf8.ValidString(string(in.CandidateCommit)) {
 			return generatedJSONChildPath("", "candidate_commit", false), fmt.Errorf("invalid UTF-8")
 		}
+		if in.TargetID != nil {
+			if suffix, err := checkAgentBuildReportSubjectBuildTargetIDValue(*in.TargetID, active); err != nil {
+				return generatedJSONChildPath("", "target_id", false) + suffix, err
+			}
+		}
 		if !utf8.ValidString(string(in.FailedAt)) {
 			return generatedJSONChildPath("", "failed_at", false), fmt.Errorf("invalid UTF-8")
 		}
@@ -236561,6 +236704,11 @@ func checkLiveTargetStartingLiveTargetStartingValue(in *LiveTargetStarting, acti
 	if in != nil {
 		if !utf8.ValidString(string(in.CandidateCommit)) {
 			return generatedJSONChildPath("", "candidate_commit", false), fmt.Errorf("invalid UTF-8")
+		}
+		if in.TargetID != nil {
+			if suffix, err := checkAgentBuildReportSubjectBuildTargetIDValue(*in.TargetID, active); err != nil {
+				return generatedJSONChildPath("", "target_id", false) + suffix, err
+			}
 		}
 		if !utf8.ValidString(string(in.Since)) {
 			return generatedJSONChildPath("", "since", false), fmt.Errorf("invalid UTF-8")
@@ -242204,11 +242352,8 @@ func checkStartResultPayloadStartResultPayloadValue(in *StartResultPayload, acti
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
-		if !utf8.ValidString(string(in.ChangeID)) {
-			return generatedJSONChildPath("", "change_id", false), fmt.Errorf("invalid UTF-8")
-		}
-		if !utf8.ValidString(string(in.CandidateCommit)) {
-			return generatedJSONChildPath("", "candidate_commit", false), fmt.Errorf("invalid UTF-8")
+		if !utf8.ValidString(string(in.RunID)) {
+			return generatedJSONChildPath("", "run_id", false), fmt.Errorf("invalid UTF-8")
 		}
 		for index1, item1 := range in.DiscardPrompts {
 			_ = index1
@@ -242390,6 +242535,9 @@ func checkStopResultPayloadStopResultPayloadValue(in *StopResultPayload, active 
 	if in != nil {
 		if !utf8.ValidString(string(in.CandidateCommit)) {
 			return generatedJSONChildPath("", "candidate_commit", false), fmt.Errorf("invalid UTF-8")
+		}
+		if suffix, err := checkAgentBuildReportSubjectBuildTargetIDValue(in.TargetID, active); err != nil {
+			return generatedJSONChildPath("", "target_id", false) + suffix, err
 		}
 		for index1, item1 := range in.DiscardPrompts {
 			_ = index1

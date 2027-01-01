@@ -1549,9 +1549,6 @@ func EncodeStartResultRequest(encoder func(*http.Request) goahttp.Encoder) func(
 // DecodeStartResultResponse may return the following errors:
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
 //   - "conflict" (type *goa.ServiceError): http.StatusConflict
-//   - "no_build" (type *goa.ServiceError): http.StatusConflict
-//   - "tests_not_accepted" (type *goa.ServiceError): http.StatusConflict
-//   - "no_test_layout" (type *goa.ServiceError): http.StatusConflict
 //   - "live_model_required" (type *goa.ServiceError): http.StatusConflict
 //   - "prompt_wording_changed" (type *goa.ServiceError): http.StatusConflict
 //   - "live_target_unavailable" (type *goa.ServiceError): http.StatusNotImplemented
@@ -1625,48 +1622,6 @@ func DecodeStartResultResponse(decoder func(*http.Response) goahttp.Decoder, res
 					return nil, goahttp.ErrValidationError("highbay", "start_result", err)
 				}
 				return nil, NewStartResultConflict(&body)
-			case "no_build":
-				var (
-					body StartResultNoBuildResponseBody
-					err  error
-				)
-				err = decoder(resp).Decode(&body)
-				if err != nil {
-					return nil, goahttp.ErrDecodingError("highbay", "start_result", err)
-				}
-				err = ValidateStartResultNoBuildResponseBody(&body)
-				if err != nil {
-					return nil, goahttp.ErrValidationError("highbay", "start_result", err)
-				}
-				return nil, NewStartResultNoBuild(&body)
-			case "tests_not_accepted":
-				var (
-					body StartResultTestsNotAcceptedResponseBody
-					err  error
-				)
-				err = decoder(resp).Decode(&body)
-				if err != nil {
-					return nil, goahttp.ErrDecodingError("highbay", "start_result", err)
-				}
-				err = ValidateStartResultTestsNotAcceptedResponseBody(&body)
-				if err != nil {
-					return nil, goahttp.ErrValidationError("highbay", "start_result", err)
-				}
-				return nil, NewStartResultTestsNotAccepted(&body)
-			case "no_test_layout":
-				var (
-					body StartResultNoTestLayoutResponseBody
-					err  error
-				)
-				err = decoder(resp).Decode(&body)
-				if err != nil {
-					return nil, goahttp.ErrDecodingError("highbay", "start_result", err)
-				}
-				err = ValidateStartResultNoTestLayoutResponseBody(&body)
-				if err != nil {
-					return nil, goahttp.ErrValidationError("highbay", "start_result", err)
-				}
-				return nil, NewStartResultNoTestLayout(&body)
 			case "live_model_required":
 				var (
 					body StartResultLiveModelRequiredResponseBody
@@ -28391,6 +28346,10 @@ func unmarshalLiveTargetStartingResponseBodyToHighbayLiveTargetStarting(v *LiveT
 		CandidateCommit: *v.CandidateCommit,
 		Since:           *v.Since,
 	}
+	if v.TargetID != nil {
+		targetID := highbay.BuildTargetID(*v.TargetID)
+		res.TargetID = &targetID
+	}
 
 	return res
 }
@@ -28551,6 +28510,10 @@ func unmarshalLiveTargetEndedResponseBodyToHighbayLiveTargetEnded(v *LiveTargetE
 		EndedAt:         *v.EndedAt,
 		Message:         *v.Message,
 	}
+	if v.TargetID != nil {
+		targetID := highbay.BuildTargetID(*v.TargetID)
+		res.TargetID = &targetID
+	}
 
 	return res
 }
@@ -28564,6 +28527,10 @@ func unmarshalLiveTargetStartFailureResponseBodyToHighbayLiveTargetStartFailure(
 		FailedAt:        *v.FailedAt,
 		FailedStep:      *v.FailedStep,
 		Message:         *v.Message,
+	}
+	if v.TargetID != nil {
+		targetID := highbay.BuildTargetID(*v.TargetID)
+		res.TargetID = &targetID
 	}
 
 	return res

@@ -1,10 +1,17 @@
 // Verification decisions use the server's recorded suite and Story outcomes.
-import type { VerificationAttempt, VerificationReviewResult, VerificationRun } from "../types";
+import type { LiveTargetTrialRef, VerificationAttempt, VerificationReviewResult, VerificationRun } from "../types";
 
 // verificationPassed combines the reported results and required Story tests.
 export function verificationPassed(run: Pick<VerificationRun, "state">): boolean {
   return run.state.type === "completed" && run.state.value.report.passed &&
     run.state.value.missing_required_tests.length === 0;
+}
+
+// resultKey identifies what a check or a running app ran: a commit with the
+// tests of one build target. Two results can share a commit, so a commit alone
+// never tells them apart. An app without a target matches no result.
+export function resultKey({ candidate_commit, target_id }: Pick<LiveTargetTrialRef, "candidate_commit" | "target_id">): string {
+  return `${target_id ?? "none"} ${candidate_commit}`;
 }
 
 // attemptMissingTestsOnly reports a Build attempt whose declared checks all
