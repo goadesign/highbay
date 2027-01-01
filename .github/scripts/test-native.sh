@@ -47,6 +47,7 @@ run_selected() {
 # process groups, signals, descriptor paths, atomic rename and private storage.
 run_group resources run_packages \
   ./internal/abspath \
+  ./internal/controlplane/internal/records \
   ./internal/renameat \
   ./internal/procgroup \
   ./internal/selfexe \
@@ -89,7 +90,6 @@ run_group server run_selected ./internal/controlplane \
   TestBuildDesignDoesNotWriteThroughHardLinks \
   TestBuildDesignRefusesLinksAndNestedModules \
   TestStagingDoesNotFollowLinks \
-  TestCardStoreCloseReleasesDuplicatedLock \
   TestDesignVersionRefusesLinks \
   TestDesignVersionAndRecordFIFOStaging \
   TestDraftTakeWaitsForDirectoryDurability \

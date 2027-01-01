@@ -1104,9 +1104,12 @@ Architect saves a proposal evaluated on its commit.
 
 ### Change Cards and builds
 
-The control plane keeps Change Cards in the Change Card folder, under the
-folder lock the running server holds. It saves the authored design and module
-manifests in a private Git repository under that folder. The card, its
+The control plane keeps Change Cards in its cards directory. Its internal
+[records package](../internal/controlplane/internal/records) owns the directory’s
+writer lock and lets a replacement server inherit it. The control plane uses
+one write lock within the running server to keep an operation’s reads, checks,
+and save together. It saves the authored design and module manifests in a
+private Git repository under that folder. The card, its
 archives, and the open build name the commit they read. An agreed revision
 stays in force while the Architect works on a new proposal, until the user
 adopts or declines it.
@@ -1848,7 +1851,7 @@ installed. Highbay looks for `redis-server`, then
 redis-server or valkey-server 7 or later`; when one is found but older than 7,
 the error names that program and says its version must be 7 or later.
 
-The control plane runs at most one live target for an owned, confirmed change. `start_live_target` names the change and the candidate commit. It uses `verificationPlan` too: without stored settings, the current build's accepted tests start the candidate's programs with `--live`; a stored evaluator needs no build. A live target of a system runs every service and lists each one's loopback address and prompts; a prompt draft names the service it belongs to with `service_key`. The card and plan are checked before waiting for another start, then checked again with the model snapshot under the start lock before the running target is stopped. A refusal preserves the current target and its prompt drafts.
+The control plane runs at most one live target for an owned, confirmed change. The user starts it from **Try it live** with `start_result`, and the Builder with `start_live_target`. Both name the change and the candidate commit and use `verificationPlan` too: without stored settings, the current build's accepted tests start the candidate's programs with `--live`; a stored evaluator needs no build. A live target of a system runs every service and lists each one's loopback address and prompts; a prompt draft names the service it belongs to with `service_key`. The card and plan are checked before waiting for another start, then checked again with the model snapshot under the start lock before the running target is stopped. A refusal preserves the current target and its prompt drafts. The user's start accepts only the open build's current assembled commit, which is checked again under the start lock; the Builder can start any commit of its work. The user's start and stop also list the changed prompt wording the page showed. One lock orders three steps: recording a draft's version before it is sent, comparing that list with the recorded versions, and disconnecting the target. A draft recorded first makes the comparison refuse a list without it, even when the target's answer is late or lost, and one that comes after the disconnect is never sent. So the user never loses newer wording than the page showed. The Builder's own start and stop discard its drafts without a comparison.
 
 The suite generator records whether the generated `--live` command needs a
 model gateway in `highbay-live.json` beside its `main.go`. The control plane
@@ -1860,7 +1863,7 @@ when a model is required and what to do when the declaration cannot be verified.
 
 `internal/verifyrun` owns the live executor's process group and temporary directory under the Change Card folder. For written tests with a direct provider, `LaunchLive` passes the held settings over standard input rather than in the executor's starting environment. After preparation, the executor constructs the provider and serves a loopback model gateway; the accepted test program gets the gateway address and target key, without provider settings. The SDK constructor belongs to the command composition root, while `internal/verifyrun` owns gateway and process lifetime. A chosen gateway passes through, and evaluators in stored verification settings keep their existing provider-settings path. Gateway answers preserve structured model error types with server-authored messages instead of provider error text; the pinned Anthropic SDK's API-key precedence remains unchanged. See [model provider settings](REFERENCE.md#model-provider-settings) for that setting's limits.
 
-Highbay sends prompt drafts to a running target with a key minted for it. An unexpected executor ending unbinds drafts and stops the entire group. Only after confirmed cleanup does the control plane retain one in-memory `ended` value containing the commit, ready time, observed-end time and fixed recovery message, without the process, key, provider settings or draft map. Failed cleanup keeps the target owned and `not_confirmed_stopped`. Explicit successful Stop or an accepted replacement clears the observation, and restarting the server loses it. Closing the control plane stops the target and gateway; an open model stream never delays that cleanup.
+Highbay sends prompt drafts to a running target with a key minted for it. An unexpected executor ending unbinds drafts and stops the entire group. Only after confirmed cleanup does the control plane retain one in-memory `ended` value containing the commit, ready time, observed-end time and fixed recovery message, without the process, key, provider settings or draft map. Failed cleanup keeps the target owned and `not_confirmed_stopped`. Explicit successful Stop or an accepted replacement clears the observation, and restarting the server loses it. An accepted start that fails leaves one `start_failed` value the same way, with the commit, the failure time, the step that failed and the message its caller received, so a page that was closed during the start still shows why it failed. It lasts until the next accepted start. Closing the control plane stops the target and gateway; an open model stream never delays that cleanup.
 
 Stopping a live target during preparation lets its executor stop a Git
 download before closing the control pipe. A ready target still stops

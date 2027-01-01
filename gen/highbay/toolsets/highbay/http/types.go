@@ -978,7 +978,8 @@ type (
 		// running with its commit, address, start time and the prompts whose drafts
 		// are in force; not_confirmed_stopped when its processes could not be
 		// confirmed stopped; ended when a ready target ended unexpectedly and cleanup
-		// is confirmed.
+		// is confirmed; start_failed when the last accepted start did not produce a
+		// running target and cleanup is confirmed.
 		LiveTarget *LiveTargetLifecycle `json:"live_target"`
 	}
 	// GetSkepticAssignmentPayloadTransport is the internal JSON transport type for GetSkepticAssignmentPayload.
@@ -4267,16 +4268,18 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	LivePromptTransport struct {
+		// When this version was sent. Sending the same text again keeps this time.
+		SentAt *string `json:"sent_at"`
+		// Whether the live target accepted this version. It is false while the update
+		// is under way and after its answer was lost: the target may use this version,
+		// or still the wording before it.
+		Confirmed *bool `json:"confirmed"`
 		// Service key owning this prompt in a multi-service live target.
 		ServiceKey *string `json:"service_key,omitempty"`
 		// Registered prompt identifier.
 		PromptID *string `json:"prompt_id"`
-		// Version of the text in force, as the live target returned it.
+		// Version of the wording, as get_live_target reports it.
 		Version *string `json:"version"`
-		// When the live target first accepted the version in force. A later draft that
-		// the target answers with the same version, such as the same text sent again,
-		// keeps this time.
-		AcceptedAt *string `json:"accepted_at"`
 	}
 	// LiveServiceTargetTransport is the internal JSON transport type for LiveServiceTargetTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -4318,6 +4321,23 @@ type (
 		// The commit it was built from.
 		CandidateCommit *string `json:"candidate_commit"`
 		// What happened and what to do next.
+		Message *string `json:"message"`
+	}
+	// LiveTargetStartFailureTransport is the internal JSON transport type for LiveTargetStartFailureTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	LiveTargetStartFailureTransport struct {
+		// The commit that did not start.
+		CandidateCommit *string `json:"candidate_commit"`
+		// When the server observed the failure.
+		FailedAt *string `json:"failed_at"`
+		// Which step failed: prepare obtains the candidate, the accepted tests and
+		// their dependencies; build compiles them; start covers launching the program
+		// and waiting until it is ready.
+		FailedStep *string `json:"failed_step"`
+		// What failed and what to do next. After a failed prepare or build it names
+		// the builder's own tool, so a page words those two steps itself.
 		Message *string `json:"message"`
 	}
 	// LiveTargetStartingTransport is the internal JSON transport type for LiveTargetStartingTransport.
@@ -5327,8 +5347,8 @@ type (
 		URL *string `json:"url"`
 		// When it became ready.
 		StartedAt *string `json:"started_at"`
-		// One entry per prompt whose draft it accepted, sorted by service_key and
-		// prompt_id; empty when none.
+		// One entry per prompt with a draft, sorted by service_key and prompt_id;
+		// empty when none.
 		Prompts []*LivePromptTransport `json:"prompts"`
 		// Per-service loopback origins and discovered prompt registries for
 		// multi-service live targets.

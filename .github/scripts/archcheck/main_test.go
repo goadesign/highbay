@@ -48,6 +48,9 @@ func stopProjectAgents(s state) { s.RecordStoppedManagedTerminals(nil) }
 		write(t, root, "internal/project/views_browser_ux_test.go", `package project
 import _ "github.com/goadesign/highbay/internal/uxplayer"
 `)
+		write(t, root, "internal/controlplane/internal/records/cards.go", `package records
+import _ "github.com/goadesign/highbay/internal/abspath"
+`)
 		write(t, root, "internal/project/terminal_test.go", `//go:build !windows
 
 package project
@@ -69,6 +72,12 @@ func main() {}
 		src  string
 		want string
 	}{
+		{
+			name: "saved records call agreement operations",
+			rel:  "internal/controlplane/internal/records/cards.go",
+			src:  "package records\nimport _ \"github.com/goadesign/highbay/internal/controlplane/internal/agreements\"\n",
+			want: "saved records must not depend on control-plane operations",
+		},
 		{
 			name: "work read overwrites saved questions",
 			rel:  "internal/project/team_workers.go",

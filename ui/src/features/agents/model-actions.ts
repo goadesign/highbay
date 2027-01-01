@@ -143,7 +143,8 @@ export function createModelActions(state: ModelActionState, host: ModelActionHos
     state.unconfirmedLaunches = state.unconfirmedLaunches.filter((launch) => {
       if (launch.kind === "start") return !matchesResolvedRole(roles, launch.role, launch.serviceKey);
       return !roles.some((role) => role.role === launch.role && role.service_key === launch.serviceKey &&
-        role.managed_terminal_id !== undefined && role.managed_terminal_id !== launch.previousTerminalID);
+        (role.availability === "connected" ||
+          role.managed_terminal_id !== undefined && role.managed_terminal_id !== launch.previousTerminalID));
     });
     const failure = state.modelActionFailure;
     if (failure !== null && failure.target.kind === "start" &&

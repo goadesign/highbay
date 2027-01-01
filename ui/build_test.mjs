@@ -16266,7 +16266,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const stageMod = bundleModule("src/workspace-stage-body.tsx");
   const sentTrialCalls = [];
   const trialCommit = "a".repeat(40);
-  const verdictEl = stageMod.WorkspaceStageBody({
+  const stageProps = {
     projectName: "Demo",
     address: { kind: "verdict", id: "chg-1", runID: "run-1", tab: "try" },
     stage: "Validate",
@@ -16379,7 +16379,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
         trialReadError: undefined,
         trialActionError: undefined,
         trialNotice: undefined,
-        trialPending: false,
+        trialPending: undefined,
+        trialStart: undefined,
         designNote: null,
         sentProposalRequest: null,
         sendingDesignNote: false,
@@ -16396,7 +16397,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     onRefresh: () => {},
     onRender: () => {},
     onUpdateBuild: () => {},
-  });
+  };
+  const verdictEl = stageMod.WorkspaceStageBody(stageProps);
   assert.ok(verdictEl.props.liveTrial && typeof verdictEl.props.liveTrial.onAsk === "function",
     "Validate Try it live passes inline liveTrial controller");
   await verdictEl.props.liveTrial.onAsk("Please inspect beta timeout", "beta");
@@ -16407,6 +16409,43 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     "B2: inline LiveTrialPanel must not duplicate top-level service_key alongside live_target context");
   assert.equal(sentTrialCalls[0].payload.context.value.service_key, "beta",
     "B2: live_target context carries the selected second Builder service");
+
+  // The tab answers and closes the question its dialog shows, even after a newer
+  // one opened. It starts only the commit that the open build assembled last.
+  const trialTab = (trialQuestion, assembled_commit) => {
+    const calls = [];
+    const call = (name) => (...args) => void calls.push([name, ...args]);
+    const companion = {
+      ...stageProps.companion, state: { ...stageProps.companion.state, trialQuestion },
+      answerTrialQuestion: call("answer"), closeTrialQuestion: call("close"), startLiveTrial: call("start"),
+    };
+    const workspace = { ...stageProps.workspace, open_build: {
+      change_id: "chg-1", request_revision: "rev-1", started_at: "2026-12-09T18:00:00Z", total_slices: 1, checked_slices: 1,
+      target_progress: {
+        target: { id: "tgt-1", agreements: stageProps.verdict.result.agreements }, paused: false, phase: "implementing",
+        setup: { progress: { state: "ready" } }, worker_blockers: [], assembled_commit, verification: {},
+      },
+    } };
+    const verdict = { ...stageProps.verdict, history: { ...stageProps.verdict.history, current_target_id: "tgt-1" } };
+    const { liveTrial } = stageMod.WorkspaceStageBody({ ...stageProps, companion, workspace, verdict }).props;
+    return { calls, companion, liveTrial };
+  };
+  const shownQuestion = { action: "stop", commit: trialCommit, changed: false, prompts: [] };
+  const current = trialTab(shownQuestion, trialCommit);
+  current.companion.state.trialQuestion = { ...shownQuestion, changed: true };
+  current.liveTrial.onAnswer();
+  current.liveTrial.onCloseQuestion();
+  current.liveTrial.onStart();
+  assert.deepEqual(current.calls.map(([name]) => name), ["answer", "close", "start"]);
+  assert.ok(current.calls[0][1] === shownQuestion && current.calls[1][1] === shownQuestion,
+    "a button of the dialog on screen acts on the question that replaced it");
+  assert.equal(current.liveTrial.cannotStart, undefined);
+  for (const [name, assembled] of [["newer code", "d".repeat(40)], ["code not assembled yet", undefined]]) {
+    const outdated = trialTab(undefined, assembled);
+    outdated.liveTrial.onStart();
+    assert.deepEqual([name, outdated.calls], [name, []]);
+    assert.ok(outdated.liveTrial.cannotStart?.reason.includes("earlier version of the build"), name);
+  }
 
   await t.test("Activity reads the channel transcript and keeps the exact parent and words of an unsent reply", async () => {
     const storage = new Map();
@@ -25802,6 +25841,41 @@ test("earlier requests say what Agree needs and what a failed design read builds
   }
 });
 
+test("saving the model a start waits for continues at the app's button", () => {
+  const React = requirePageTestDependency("react");
+  const { JSDOM } = requirePageTestDependency("jsdom");
+  const dom = new JSDOM("<!doctype html><html><body><div id=\"root\"></div></body></html>", { url: "http://localhost/views" });
+  const runtime = { window: dom.window, IS_REACT_ACT_ENVIRONMENT: true, queueMicrotask };
+  for (const key of ["document", "HTMLElement", "HTMLFormElement", "HTMLSelectElement", "HTMLInputElement", "Element",
+    "Node", "NodeFilter", "DocumentFragment", "CustomEvent", "Event", "MutationObserver", "getComputedStyle"]) {
+    runtime[key] = dom.window[key];
+  }
+  const prevGlobals = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  const root = createRoot(dom.window.document.getElementById("root"));
+  try {
+    const { LiveTrialPanel } = bundleChannelModule("src/features/verdict/live-trial-panel.tsx", new Map(), runtime);
+    const show = (start) => React.act(() => root.render(React.createElement(LiveTrialPanel, {
+      selection: { target_id: "tgt-1", candidate_commit: "abc1234" },
+      live: { live_target: { state: "none" } }, nextModel: { connection: { kind: "none" } }, start,
+      checking: false, verified: true, pending: false, draft: { serviceKey: "", words: "", modelDraft: null },
+      onChangeDraft: () => {}, onAsk: async () => true, onStart: () => {}, onCheckAgain: () => {},
+      onStop: () => {}, onConfigure: async () => true,
+    })));
+    show({ state: "refused", message: "This app needs a model.", modelRequired: true });
+    const name = dom.window.document.querySelector(".trial-model input");
+    name.focus();
+    assert.equal(dom.window.document.activeElement === name, true, "the model form takes focus");
+    show({ state: "sending" });
+    assert.equal(dom.window.document.activeElement.textContent, "Starting…",
+      "the closed form left the keyboard nowhere");
+  } finally {
+    React.act(() => root.unmount());
+    Object.assign(globalThis, prevGlobals);
+    dom.window.close();
+  }
+});
+
 test("LiveTrialPanel stays truthful about verification state and formats environments, providers, and pending actions", () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
@@ -25850,8 +25924,10 @@ test("LiveTrialPanel stays truthful about verification state and formats environ
     draft: { serviceKey: "", words: "", modelDraft: null },
     onChangeDraft: () => {},
     onAsk: async () => true,
+    onStart: () => {},
+    onCheckAgain: () => {},
     onStop: () => {},
-    onConfigure: () => {},
+    onConfigure: async () => true,
   };
 
   const unverifiedHtml = renderToStaticMarkup(React.createElement(LiveTrialPanel, { ...commonProps, verified: false }));
@@ -25866,9 +25942,103 @@ test("LiveTrialPanel stays truthful about verification state and formats environ
   assert.ok(verifiedHtml.includes("The verified result is running locally (simulated dependencies)."),
     "verified trial displays verified wording");
 
-  const pendingHtml = renderToStaticMarkup(React.createElement(LiveTrialPanel, { ...commonProps, verified: false, pending: true }));
-  assert.ok(pendingHtml.includes("Sending…") && pendingHtml.includes("Stopping…") && pendingHtml.includes("Saving…"),
-    "pending state surfaces explicit busy copy on Ask, Stop, and Save buttons");
+  const shown = (props) => {
+    const html = renderToStaticMarkup(React.createElement(LiveTrialPanel, { ...commonProps, verified: true, ...props }));
+    return {
+      html, text: html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " "),
+      buttons: [...html.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(([, label]) => label.replace(/<[^>]+>/g, "").trim()),
+    };
+  };
+  // Only the pressed button says that it waits for its reply.
+  const modelDraft = { serviceKey: "", words: "", modelDraft: { kind: "direct", provider: "openai", model: "gpt-5" } };
+  for (const [operation, label] of [
+    ["send_team_message", "Sending…"], ["stop_result", "Stopping…"], ["configure_model", "Saving…"],
+  ]) {
+    const { buttons } = shown({ pending: true, operation, draft: modelDraft });
+    assert.deepEqual([operation, buttons.filter((text) => text.endsWith("…"))], [operation, [label]]);
+  }
+
+  // Every state says what is happening and offers the one action that helps.
+  const none = { connection: { kind: "none" } };
+  const at = (live_target, props = {}) => shown({ live: { live_target }, nextModel: none, ...props });
+  const actions = ({ buttons }) => buttons.filter((label) =>
+    ["Start locally", "Starting…", "Check again", "Stop", "Try again", "Use this model and start"].includes(label));
+  const other = { ...baseLive.live_target, candidate_commit: "fff9999" };
+  const failed = {
+    state: "start_failed", candidate_commit: "abc1234", failed_at: "2026-12-09T19:00:00Z", failed_step: "start",
+    message: "The service stopped. Use check_project.",
+  };
+  for (const [name, view, text, action] of [
+    ["not running", at({ state: "none" }), "This result isn’t running.", ["Start locally"]],
+    ["another result runs", at(other), "Another result is running locally. Starting this one stops it.", ["Start locally"]],
+    ["another result starts", at({ state: "starting", candidate_commit: "fff9999", since: "" }), "Another result is starting.", []],
+    ["pressed", at({ state: "none" }, { start: { state: "sending" } }), "Starting locally…", ["Starting…"]],
+    ["starting", at({ state: "starting", candidate_commit: "abc1234", since: "" }), "You can leave this tab and come back.", ["Starting…"]],
+    ["running", at({ ...baseLive.live_target, active_model: none }), "is running locally", ["Stop"]],
+    ["start failed", at(failed), "Couldn’t start locally The service stopped.", ["Try again"]],
+    ["build failed", at({ ...failed, failed_step: "build" }),
+      "Couldn’t start locally The services or acceptance tests didn’t build. Ask the Builder to fix the services", ["Try again"]],
+    ["files not prepared", at({ ...failed, failed_step: "prepare" }),
+      "Couldn’t start locally Highbay couldn’t prepare this result’s files. Try again.", ["Try again"]],
+    ["another result failed to start", at({ ...failed, candidate_commit: "fff9999" }), "This result isn’t running.", ["Start locally"]],
+    ["ended", at({ state: "ended", candidate_commit: "abc1234", started_at: "", ended_at: "", message: "" }),
+      "The running app stopped on its own.", ["Start locally"]],
+    ["refused", at({ state: "none" }, { start: { state: "refused", message: "The change is not confirmed.", modelRequired: false } }),
+      "Couldn’t start locally The change is not confirmed.", ["Try again"]],
+    ["model required", at({ state: "none" }, { start: { state: "refused", message: "", modelRequired: true } }),
+      "This app uses a model. Choose one to start it.", ["Use this model and start"]],
+    ["reply lost", at({ state: "none" }, { start: { state: "unconfirmed" } }), "Highbay couldn’t confirm whether it started.", ["Check again"]],
+    ["not confirmed stopped", at({ state: "not_confirmed_stopped", candidate_commit: "abc1234", message: "Restart Highbay to clear it." }),
+      "Restart Highbay to clear it.", []],
+    ["cannot start", at({ state: "none" }, { cannotStart: "This build has ended." }), "This build has ended.", []],
+    ["cannot start, after the server refused an old tab's press",
+      at({ state: "none" }, { cannotStart: "This build has ended.", start: { state: "refused", message: "Ended.", modelRequired: false } }),
+      "This build has ended.", []],
+    ["wording changed and unread, starting", at(other, { wordingUnread: true }),
+      "Prompt wording changed, so nothing was stopped, and Highbay couldn’t load the current list.", ["Check again"]],
+    ["wording changed and unread, stopping", at({ ...baseLive.live_target, active_model: none }, { wordingUnread: true }),
+      "Prompt wording changed, so nothing was stopped, and Highbay couldn’t load the current list.", ["Check again"]],
+  ]) {
+    assert.ok(view.text.includes(text), `${name}: ${view.text}`);
+    assert.deepEqual([name, actions(view)], [name, action]);
+    assert.ok(!name.startsWith("cannot start") || !view.text.includes("Couldn’t start locally"), `${name}: one sentence says why`);
+    assert.equal(view.text.includes("Model for agents in your app"), name === "model required",
+      `${name}: an app shows its model only when one is chosen or needed`);
+  }
+  const prompts = [{ service_key: "refunds", prompt_id: "chat", version: "rev-two", sent_at: "", confirmed: true }];
+  for (const [action, changed, live, title, effect] of [
+    ["start", false, other, "Start this result?", "Another result is running with changed prompt wording."],
+    ["start", true, other, "Start this result?", "Prompt wording changed before the other app was stopped, so it is still running."],
+    ["stop", false, baseLive.live_target, "Stop this app?", "Stopping this app discards any changed prompt wording"],
+    ["stop", true, baseLive.live_target, "Stop this app?", "Prompt wording changed before this app was stopped, so it is still running."],
+  ]) {
+    // The list is the question's own, not the app's newer wording.
+    const newer = { ...live, prompts: [{ ...prompts[0], version: "rev-three" }] };
+    const dialog = at(newer, { question: { action, changed, prompts } }).html.match(/<dialog id="live-trial-question"[^]*<\/dialog>/)?.[0] ?? "";
+    assert.ok(dialog !== "" && !/^<dialog[^>]* inert/.test(dialog), `${action} ${changed}: the question is open`);
+    for (const words of [title, effect, "isn’t committed", "rev-two"]) assert.ok(dialog.includes(words), `${action} ${changed}: ${words}`);
+    assert.ok(!dialog.includes("rev-three"), `${action} ${changed}: a later read changed the list under the question`);
+    // Both lists say when the app may not use the wording they name.
+    const unsure = "rev-two · may not be in use yet";
+    const sent = [{ ...prompts[0], confirmed: false }];
+    assert.ok(at({ ...live, prompts: sent }, { question: { action, changed, prompts } }).text.includes(unsure) === (action === "stop") &&
+      at({ ...live, prompts }, { question: { action, changed, prompts: sent } }).text.includes(unsure) &&
+      !dialog.includes("may not be"), `${action} ${changed}: unconfirmed wording`);
+  }
+  assert.ok(!at(other).text.includes("isn’t running"), "one sentence says what runs when it is another result");
+  for (const failed_step of ["build", "prepare"]) {
+    assert.ok(!at({ ...failed, failed_step }).text.includes("check_project"), `${failed_step}: the page names none of the Builder's tools`);
+    assert.ok(at({ ...failed, failed_step }, { operatorTests: true }).text.includes(failed.message),
+      `${failed_step}: the message about an operator's own evaluator is the person's`);
+  }
+  const emphasized = (view) => /data-primary-action="true"[^>]*>(?:<[^>]+>)*Try again/.test(view.html);
+  assert.ok(emphasized(at(failed)) && emphasized(at({ ...failed, failed_step: "prepare" })) &&
+    !emphasized(at({ ...failed, failed_step: "build" })) &&
+    !emphasized(at({ state: "none" }, { start: { state: "refused", message: "", modelRequired: false } })),
+    "trying again is the step to emphasize only when nothing has to be fixed or changed first");
+  assert.ok(at({ state: "none" }, { nextModel: commonProps.nextModel }).text.includes("OpenAI · gpt-5"), "a saved model stays in view");
+  assert.ok(at({ state: "none" }, { operatorTests: true }).text.includes("None chosen"),
+    "Highbay cannot tell whether an operator's evaluator needs a model, so the choice stays offered");
 });
 
 test("Whole-surface polish deduplicates branch labels and Pulse calls, hides empty Walk panes and silent banners, and keeps QuickMessage honest", () => {
@@ -33738,8 +33908,10 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     onChangeDraft: () => {},
     onOpenChannel: () => {},
     onAsk: async () => true,
+    onStart: () => {},
+    onCheckAgain: () => {},
     onStop: () => {},
-    onConfigure: () => {},
+    onConfigure: async () => true,
   };
   // 3a. verificationAgreedFlows never makes false uncovered or waiting claims.
   assert.equal(verificationEarlierFailures(passedResult, { current_target_id: "tgt-1", runs: [passedResult, earlierFailed, earlierStopped] }).length, 1,
@@ -34042,10 +34214,21 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     onNavigate: () => {},
     pending: false,
   }));
-  assert.ok(tryTabHtml.includes('id="live-trial-panel"') && tryTabHtml.includes("Ask a Builder to start it") && tryTabHtml.includes('value="gpt-5"'),
+  assert.ok(tryTabHtml.includes('id="live-trial-panel"') && tryTabHtml.includes("Start locally") && tryTabHtml.includes('value="gpt-5"'),
     "Validate Try it live tab renders LiveTrialPanel inline and restores preserved draft state");
   assert.match(tryTabHtml, /<h3 class="trial-model-heading">Model for agents in your app<\/h3>/);
   assert.doesNotMatch(tryTabHtml, /<details/);
+  const { cannotStartResult } = bundleModule("src/workspace-live-trial.ts");
+  const currentResult = { kind: "verdict", id: "chg-1", runID: "run-3" };
+  for (const [name, runID, buildOpen, current, label, address] of [
+    ["the current version has a result", "run-1", true, currentResult, "Open current result", { ...currentResult, tab: "try" }],
+    ["the current version has none yet", "run-1", true, undefined, "Open build", { kind: "build" }],
+    ["the build's newer code has no result yet", "run-3", true, currentResult, "Open build", { kind: "build" }],
+    ["no build is open", "run-1", false, undefined, "Open Work", { kind: "project" }],
+  ]) {
+    const { next } = cannotStartResult(runID, buildOpen, current);
+    assert.deepEqual([name, next.label, { ...next.address }], [name, label, address]);
+  }
   const { createCompanionController } = bundleModule("src/workspace-companion-controller.ts");
   let configureCalls = 0;
   const companion = createCompanionController({
@@ -34131,6 +34314,170 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   await clearConfigPromise;
   assert.equal(inflightCompanion.trialDraftFor(commit).modelDraft, null,
     "unedited model draft clears cleanly when configure_model succeeds");
+
+  // 3g. A press of Start locally follows the live target, and keeps its own
+  // reply only for what that read cannot show.
+  const startCase = async (reply, next, options = {}) => {
+    let live = { state: "none" };
+    const sent = [];
+    const starting = createCompanionController({
+      request: async (op, payload) => {
+        if (op === "get_live_target") return { ok: true, result: { live_target: live } };
+        if (op === "get_model_connection") return { ok: true, result: { connection: { kind: "none" } } };
+        sent.push([op, JSON.parse(JSON.stringify(payload))]);
+        if (op !== "start_result") return { ok: true, result: {} };
+        live = next;
+        return reply;
+      },
+      refresh: () => starting.refreshLiveTrial(commit, ac.signal),
+      render: () => {}, canAct: () => true, readError: () => null, announceStatus: () => {}, openChannel: () => {},
+    });
+    await starting.refreshLiveTrial(commit, ac.signal);
+    await starting.startLiveTrial(commit, "chg-1");
+    assert.deepEqual(sent, [["start_result", { change_id: "chg-1", candidate_commit: commit, discard_prompts: [] }]]);
+    const settled = starting.state.trialStart;
+    if (options.later !== undefined) live = options.later;
+    await options.then?.(starting);
+    await starting.refreshLiveTrial(commit, ac.signal);
+    return [settled?.state, settled?.modelRequired, starting.state.trialStart?.state];
+  };
+  const declared = (name, status) => ({ ok: false, kind: "error", status, message: name,
+    body: { name, id: "1", message: name, temporary: false, timeout: false, fault: false } });
+  const lostReply = { ok: false, kind: "network", message: "" };
+  const runs = { state: "running", candidate_commit: commit, url: "", started_at: "1", prompts: [], active_model: { connection: { kind: "none" } } };
+  const drafted = { ...runs, candidate_commit: "d".repeat(40) };
+  for (const [name, expected, ...run] of [
+    ["started", [undefined, undefined, undefined], { ok: true, result: {} }, runs],
+    ["a failed start is read from the server", [undefined, undefined, undefined], declared("live_target_failed", 422),
+      { state: "start_failed", candidate_commit: commit, failed_at: "1", failed_step: "build", message: "" }],
+    ["a refusal stays until the app changes", ["refused", false, "refused"], declared("conflict", 409), { state: "none" }],
+    ["a refusal declared with 501 is not a lost reply", ["refused", false, "refused"], declared("live_target_unavailable", 501), { state: "none" }],
+    ["a refusal ends once an app runs", ["refused", false, undefined], declared("conflict", 409), { state: "none" }, { later: runs }],
+    ["changed prompt wording keeps a refusal", ["refused", false, "refused"], declared("conflict", 409), drafted,
+      { later: { ...drafted, prompts: [{ prompt_id: "chat", version: "2", sent_at: "1", confirmed: true }] } }],
+    ["saving a model answers a start that needed one", ["refused", true, undefined], declared("live_model_required", 409), { state: "none" },
+      { then: (trial) => trial.updateLiveTrial(commit, "configure_model", { provider: "openai", model_name: "gpt-5" }) }],
+    ["a lost reply the server shows is not in doubt", [undefined, undefined, undefined], lostReply, runs],
+    ["a lost reply stays in doubt", ["unconfirmed", undefined, "unconfirmed"], lostReply, { state: "none" }],
+    ["a later read answers a lost reply", ["unconfirmed", undefined, undefined], lostReply, { state: "none" }, { later: runs }],
+    ["Check again answers a lost reply", ["unconfirmed", undefined, undefined], lostReply, { state: "none" }, { then: (trial) => trial.checkLiveTrial() }],
+  ]) assert.deepEqual([name, await startCase(...run)], [name, expected]);
+
+  // 3h. Start and Stop never discard wording the person did not agree to lose.
+  // The stub compares a request's list with the app's wording as the server does.
+  for (const action of ["start", "stop"]) {
+    const draftOf = (version, prompt_id = "chat") => ({ prompt_id, version, sent_at: "1", confirmed: true });
+    const listed = (prompts) => prompts.map(({ prompt_id, version }) => ({ prompt_id, version }));
+    const app = { ...runs, candidate_commit: action === "start" ? "d".repeat(40) : commit };
+    const trialOf = async (prompts) => {
+      const server = { live: { ...app, prompts }, readable: true, sent: [] };
+      const trial = createCompanionController({
+        request: async (op, payload) => {
+          if (op === "get_live_target") return server.readable ? { ok: true, result: { live_target: server.live } } : lostReply;
+          if (op === "get_model_connection") return { ok: true, result: { connection: { kind: "none" } } };
+          const reviewed = JSON.parse(JSON.stringify(payload.discard_prompts));
+          server.sent.push([op, reviewed]);
+          const current = server.live.state === "running" ? listed(server.live.prompts) : [{ prompt_id: "gone", version: "1" }];
+          if (!current.every((item) => reviewed.some((seen) => JSON.stringify(seen) === JSON.stringify(item)))) {
+            return declared("prompt_wording_changed", 409);
+          }
+          server.live = action === "start" ? { ...runs, started_at: "2" } : { state: "none" };
+          return { ok: true, result: {} };
+        },
+        refresh: () => trial.refreshLiveTrial(commit, ac.signal),
+        render: () => {}, canAct: () => true, readError: () => null, announceStatus: () => {}, openChannel: () => {},
+      });
+      await trial.refreshLiveTrial(commit, ac.signal);
+      const press = () => action === "start" ? trial.startLiveTrial(commit, "chg-1") : trial.stopLiveTrial(commit);
+      return { server, trial, press };
+    };
+    const asks = ({ state }) => state.trialQuestion && [state.trialQuestion.changed, listed(state.trialQuestion.prompts)];
+    const equal = (got, want, why) => assert.equal(JSON.stringify(got), JSON.stringify(want), `${action}: ${why}`);
+    const first = draftOf("1");
+    const second = draftOf("2");
+
+    // The page read no changed wording. A Builder added some before the press.
+    const { server, trial, press } = await trialOf([]);
+    server.live = { ...app, prompts: [first] };
+    await press();
+    equal(server.sent, [[action + "_result", []]], "the press lists what the page showed");
+    equal(asks(trial), [true, listed([first])], "the refusal did not ask with the current list");
+    server.live = { ...app, prompts: [second] };
+    await trial.refreshLiveTrial(commit, ac.signal);
+    equal(asks(trial), [true, listed([first])], "a later read changed the list under the question");
+    const shown = trial.state.trialQuestion;
+    await trial.answerTrialQuestion(shown);
+    equal(server.sent.at(-1)[1], listed([first]), "the answer listed wording the question did not show");
+    equal(asks(trial), [true, listed([second])], "newer wording did not ask again");
+    // The dialog's buttons stay those of the first question until the page is
+    // drawn again. Pressing them answers and closes nothing.
+    await trial.answerTrialQuestion(shown);
+    trial.closeTrialQuestion(shown);
+    equal([server.sent.length, asks(trial)], [2, [true, listed([second])]], "a press in the earlier dialog answered the newer question");
+    await trial.answerTrialQuestion(trial.state.trialQuestion);
+    equal([trial.state.trialQuestion, trial.state.trialStart, trial.state.trialLive.live_target.state],
+      [undefined, undefined, action === "start" ? "running" : "none"], "agreeing to the current list did not finish");
+
+    // Wording on screen is asked about before anything is sent.
+    const asked = await trialOf([first]);
+    await asked.press();
+    equal([asked.server.sent, asks(asked.trial)], [[], [false, listed([first])]], "wording on screen was not asked about first");
+    asked.trial.closeTrialQuestion(asked.trial.state.trialQuestion);
+    equal([asked.server.sent, asks(asked.trial)], [[], undefined], "Cancel sent something or kept the question");
+    await asked.press();
+    asked.server.live = { state: "none" };
+    await asked.trial.refreshLiveTrial(commit, ac.signal);
+    equal(asks(asked.trial), undefined, "the question outlived its app");
+
+    // Without a new read there is no current list to ask about.
+    const unread = await trialOf([]);
+    unread.server.live = { ...app, prompts: [first] };
+    unread.server.readable = false;
+    await unread.press();
+    equal([asks(unread.trial), unread.trial.state.trialWordingUnread], [undefined, commit], "a failed read asked from an outdated list");
+    unread.server.readable = true;
+    await unread.trial.checkLiveTrial();
+    equal([asks(unread.trial), unread.trial.state.trialWordingUnread], [undefined, undefined], "Check again did not clear the failed read");
+    await unread.press();
+    equal(asks(unread.trial), [false, listed([first])], "the next press did not ask with the list just read");
+
+    // The app ended meanwhile, so nothing is left to ask about.
+    const gone = await trialOf([]);
+    gone.server.live = { state: "none" };
+    await gone.press();
+    equal([asks(gone.trial), gone.trial.state.trialStart?.state], [undefined, action === "start" ? "refused" : undefined],
+      "a refused request with no app left");
+  }
+
+  // A start of one result is under way while the person opens the running
+  // result and presses Stop. Its refusal keeps their open question, and its own
+  // tab says that nothing started.
+  {
+    const app = "d".repeat(40);
+    let refuse;
+    const live = { ...runs, candidate_commit: app, prompts: [{ prompt_id: "chat", version: "1", sent_at: "1", confirmed: true }] };
+    let observed = { ...live, prompts: [] };
+    const trial = createCompanionController({
+      request: async (op) => {
+        if (op === "get_live_target") return { ok: true, result: { live_target: observed } };
+        if (op === "get_model_connection") return { ok: true, result: { connection: { kind: "none" } } };
+        return new Promise((resolve) => { refuse = () => resolve(declared("prompt_wording_changed", 409)); });
+      },
+      refresh: async () => true,
+      render: () => {}, canAct: () => true, readError: () => null, announceStatus: () => {}, openChannel: () => {},
+    });
+    await trial.refreshLiveTrial(commit, ac.signal);
+    const start = trial.startLiveTrial(commit, "chg-1");
+    observed = live;
+    await trial.refreshLiveTrial(app, ac.signal);
+    await trial.stopLiveTrial(app);
+    const open = trial.state.trialQuestion;
+    refuse();
+    await start;
+    assert.equal(open?.action, "stop");
+    assert.equal(trial.state.trialQuestion, open, "a refused start replaced the question the person had open");
+    assert.deepEqual([trial.state.trialStart?.commit, trial.state.trialStart?.state], [commit, "refused"]);
+  }
 
   // 4. ProjectChannel renders a person question's service post in place, with
   // no addressed-to-you cue: the post itself is the question thread.
