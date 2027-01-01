@@ -126,9 +126,18 @@ export interface FileReviewTab {
   content: React.ReactNode;
 }
 
-// FileReviewTabs shows one version or comparison at a time.
-export function FileReviewTabs({ tabs }: { tabs: readonly [FileReviewTab, ...FileReviewTab[]] }) {
-  return <Tabs.Root defaultValue={tabs[0].id}>
+// FileReviewTabs shows one version or comparison at a time. Callers may pass
+// a paired controlled selection when observing the active tab; otherwise the
+// first tab opens uncontrolled.
+export function FileReviewTabs({ tabs, selection }: {
+  tabs: readonly [FileReviewTab, ...FileReviewTab[]];
+  selection?: { value: string; onChange: (value: string) => void };
+}) {
+  return <Tabs.Root
+    defaultValue={selection === undefined ? tabs[0].id : undefined}
+    value={selection?.value}
+    onValueChange={selection?.onChange}
+  >
     <Tabs.List aria-label="File versions" className="file-review-version-tabs">
       {tabs.map(({ id, label }) => <Tabs.Trigger key={id} value={id} className="ui-button" data-variant="secondary">
         {label}

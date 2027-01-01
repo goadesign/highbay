@@ -222,6 +222,20 @@
   color: var(--muted);
 }
 
+.overlap-file-list {
+  min-inline-size: 0;
+}
+
+.overlap-file-list[data-scrollable="true"] {
+  max-block-size: min(260px, 34dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+
 .overlap-file-panel {
   display: grid;
   gap: 8px;
