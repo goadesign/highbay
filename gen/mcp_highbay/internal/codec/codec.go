@@ -25892,16 +25892,16 @@ func ValidateGetLiveTargetResultBuildTargetIDTransport(value GetLiveTargetResult
 
 // GetLiveTargetResultLivePromptTransport stores JSON fields until they have been validated.
 type GetLiveTargetResultLivePromptTransport struct {
+	// When the live target first accepted the version in force. A later draft that
+	// the target answers with the same version, such as the same text sent again,
+	// keeps this time.
+	AcceptedAt *string `json:"accepted_at"`
 	// Service key owning this prompt in a multi-service live target.
 	ServiceKey *string `json:"service_key,omitempty"`
 	// Registered prompt identifier.
 	PromptID *string `json:"prompt_id"`
 	// Version of the text in force, as the live target returned it.
 	Version *string `json:"version"`
-	// When the live target first accepted the version in force. A later draft that
-	// the target answers with the same version, such as the same text sent again,
-	// keeps this time.
-	AcceptedAt *string `json:"accepted_at"`
 }
 
 // ValidateGetLiveTargetResultLivePromptTransport checks decoded JSON before it becomes a service value.
@@ -25909,22 +25909,22 @@ func ValidateGetLiveTargetResultLivePromptTransport(value *GetLiveTargetResultLi
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
+	if value.AcceptedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
+	}
 	if value.PromptID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("prompt_id", "body"))
 	}
 	if value.Version == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
 	}
-	if value.AcceptedAt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
+	if value.AcceptedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
 	}
 	if value.ServiceKey != nil {
 		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
 		}
-	}
-	if value.AcceptedAt != nil {
-		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
 	}
 	return err
 }
@@ -47261,8 +47261,7 @@ func ValidateReviseChangeResultUnverifiedApprovalTransport(value *ReviseChangeRe
 
 // StartLiveTargetPayloadTransport stores JSON fields until they have been validated.
 type StartLiveTargetPayloadTransport struct {
-	// Owned, confirmed change of the open build: the Builder takes it from
-	// get_builder_assignment, the views page from the workspace overview.
+	// Owned, confirmed change from get_builder_assignment.
 	ChangeID *string `json:"change_id"`
 	// Full commit ID to build, in the candidate repository's object format.
 	CandidateCommit *string `json:"candidate_commit"`
@@ -91659,10 +91658,10 @@ func encodeLegacyCleanupCandidateToGetLegacyCleanupAssignmentResultLegacyCleanup
 
 func encodeLivePromptToGetLiveTargetResultLivePromptTransport(v *highbay.LivePrompt) *GetLiveTargetResultLivePromptTransport {
 	res := &GetLiveTargetResultLivePromptTransport{
+		AcceptedAt: &v.AcceptedAt,
 		ServiceKey: v.ServiceKey,
 		PromptID:   &v.PromptID,
 		Version:    &v.Version,
-		AcceptedAt: &v.AcceptedAt,
 	}
 
 	return res

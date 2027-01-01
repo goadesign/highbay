@@ -1103,6 +1103,12 @@ export interface PromotionApproval {
   test_source: ({ "source": "evaluator" } | { "commit": string; "notice": string; "source": "written_tests" });
 }
 
+export interface PromptVersion {
+  prompt_id: string;
+  service_key?: string;
+  version: string;
+}
+
 export interface ProposalArchitecture {
   inherited_imports: ({ "type": "checked"; "value": InheritedImportCount } | { "type": "unavailable"; "value": ImportComparisonUnavailable });
   original: ArchitectureCoverage;
@@ -1706,11 +1712,6 @@ export interface StartArchitectureRepairRequestBody {
   request_revision: string;
 }
 
-export interface StartLiveTargetPayload {
-  candidate_commit: string;
-  change_id: string;
-}
-
 export interface StartRepositoryBriefRequestBody {
   architect_choice?: RoleAgentModel;
   attachments: TeamMessageAttachment[];
@@ -1730,6 +1731,12 @@ export interface StartRepositoryMigrationRequestBody {
   import_check_op_id?: string;
   service?: ({ "type": "existing"; "value": ExistingService } | { "type": "new_service"; "value": NewService });
   submission_key: string;
+}
+
+export interface StartResultPayload {
+  candidate_commit: string;
+  change_id: string;
+  discard_prompts: PromptVersion[];
 }
 
 export interface StartSavedRepositoryBriefRequestBody {
@@ -1776,6 +1783,11 @@ export interface StartupValuePart {
 export interface StopLiveTargetResult {
   message: string;
   stopped: boolean;
+}
+
+export interface StopResultPayload {
+  candidate_commit: string;
+  discard_prompts: PromptVersion[];
 }
 
 export interface StoppedAgentActivity {
@@ -3231,11 +3243,9 @@ export type MergeChangeRequest = MergeChangePayload & { "change_id": string };
 
 export type GetLiveTargetRequest = Record<string, never>;
 
-export type StartLiveTargetRequest = StartLiveTargetPayload;
+export type StartResultRequest = StartResultPayload;
 
-export interface StopLiveTargetRequest {
-  "candidate_commit": string;
-}
+export type StopResultRequest = StopResultPayload;
 
 export type GetModelConnectionRequest = Record<string, never>;
 
@@ -3473,8 +3483,8 @@ export interface Operations {
   approve_and_merge: { request: ApproveAndMergeRequest; result: MergedBranch; failure: ServerError };
   merge_change: { request: MergeChangeRequest; result: MergedBranch; failure: ServerError };
   get_live_target: { request: GetLiveTargetRequest; result: LiveTargetStatus; failure: ServerError };
-  start_live_target: { request: StartLiveTargetRequest; result: LiveTargetRecord; failure: ServerError };
-  stop_live_target: { request: StopLiveTargetRequest; result: StopLiveTargetResult; failure: ServerError };
+  start_result: { request: StartResultRequest; result: LiveTargetRecord; failure: ServerError };
+  stop_result: { request: StopResultRequest; result: StopLiveTargetResult; failure: ServerError };
   get_model_connection: { request: GetModelConnectionRequest; result: ModelConnection; failure: ServerError };
   configure_model: { request: ConfigureModelRequest; result: ModelConfig; failure: ServerError };
   get_studio_snapshot: { request: GetStudioSnapshotRequest; result: StudioSnapshot; failure: ServerError };
@@ -4014,15 +4024,12 @@ function encodeGetLiveTarget(_request: GetLiveTargetRequest): EncodedRequest {
   return { path: "/live-target", body: undefined };
 }
 
-function encodeStartLiveTarget(request: StartLiveTargetRequest): EncodedRequest {
-  return { path: "/live-target", body: JSON.stringify(request) };
+function encodeStartResult(request: StartResultRequest): EncodedRequest {
+  return { path: "/live-target/result", body: JSON.stringify(request) };
 }
 
-function encodeStopLiveTarget(request: StopLiveTargetRequest): EncodedRequest {
-  const query = new URLSearchParams();
-  query.set("candidate_commit", String(request.candidate_commit));
-  const search = query.toString();
-  return { path: "/live-target" + (search === "" ? "" : "?" + search), body: undefined };
+function encodeStopResult(request: StopResultRequest): EncodedRequest {
+  return { path: "/live-target/result/stop", body: JSON.stringify(request) };
 }
 
 function encodeGetModelConnection(_request: GetModelConnectionRequest): EncodedRequest {
@@ -4639,11 +4646,11 @@ function decodeGetLiveTargetFailure(_status: number, value: unknown): value is O
   return isServerError(value);
 }
 
-function decodeStartLiveTargetFailure(_status: number, value: unknown): value is Operations["start_live_target"]["failure"] {
+function decodeStartResultFailure(_status: number, value: unknown): value is Operations["start_result"]["failure"] {
   return isServerError(value);
 }
 
-function decodeStopLiveTargetFailure(_status: number, value: unknown): value is Operations["stop_live_target"]["failure"] {
+function decodeStopResultFailure(_status: number, value: unknown): value is Operations["stop_result"]["failure"] {
   return isServerError(value);
 }
 
@@ -4914,8 +4921,8 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   approve_and_merge: { method: "POST", success: 200, encode: encodeApproveAndMerge, decode: isMergedBranch, decodeFailure: decodeApproveAndMergeFailure },
   merge_change: { method: "POST", success: 200, encode: encodeMergeChange, decode: isMergedBranch, decodeFailure: decodeMergeChangeFailure },
   get_live_target: { method: "GET", success: 200, encode: encodeGetLiveTarget, decode: isLiveTargetStatus, decodeFailure: decodeGetLiveTargetFailure },
-  start_live_target: { method: "POST", success: 200, encode: encodeStartLiveTarget, decode: isLiveTargetRecord, decodeFailure: decodeStartLiveTargetFailure },
-  stop_live_target: { method: "DELETE", success: 200, encode: encodeStopLiveTarget, decode: isStopLiveTargetResult, decodeFailure: decodeStopLiveTargetFailure },
+  start_result: { method: "POST", success: 200, encode: encodeStartResult, decode: isLiveTargetRecord, decodeFailure: decodeStartResultFailure },
+  stop_result: { method: "POST", success: 200, encode: encodeStopResult, decode: isStopLiveTargetResult, decodeFailure: decodeStopResultFailure },
   get_model_connection: { method: "GET", success: 200, encode: encodeGetModelConnection, decode: isModelConnection, decodeFailure: decodeGetModelConnectionFailure },
   configure_model: { method: "POST", success: 200, encode: encodeConfigureModel, decode: isModelConfig, decodeFailure: decodeConfigureModelFailure },
   get_studio_snapshot: { method: "GET", success: 200, encode: encodeGetStudioSnapshot, decode: isStudioSnapshot, decodeFailure: decodeGetStudioSnapshotFailure },
@@ -10778,9 +10785,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "LivePrompt": {
     "type": "object",
     "required": [
+      "accepted_at",
       "prompt_id",
-      "version",
-      "accepted_at"
+      "version"
     ],
     "properties": {
       "accepted_at": {
@@ -11836,6 +11843,25 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
             "additionalProperties": false
           }
         ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "PromptVersion": {
+    "type": "object",
+    "required": [
+      "prompt_id",
+      "version"
+    ],
+    "properties": {
+      "prompt_id": {
+        "type": "string"
+      },
+      "service_key": {
+        "type": "string"
+      },
+      "version": {
+        "type": "string"
       }
     },
     "additionalProperties": false
@@ -15611,22 +15637,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "StartLiveTargetPayload": {
-    "type": "object",
-    "required": [
-      "change_id",
-      "candidate_commit"
-    ],
-    "properties": {
-      "candidate_commit": {
-        "type": "string"
-      },
-      "change_id": {
-        "type": "string"
-      }
-    },
-    "additionalProperties": false
-  },
   "StartRepositoryBriefRequestBody": {
     "type": "object",
     "required": [
@@ -15787,6 +15797,29 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "submission_key": {
         "type": "string",
         "format": "uuid"
+      }
+    },
+    "additionalProperties": false
+  },
+  "StartResultPayload": {
+    "type": "object",
+    "required": [
+      "change_id",
+      "candidate_commit",
+      "discard_prompts"
+    ],
+    "properties": {
+      "candidate_commit": {
+        "type": "string"
+      },
+      "change_id": {
+        "type": "string"
+      },
+      "discard_prompts": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/PromptVersion"
+        }
       }
     },
     "additionalProperties": false
@@ -16131,6 +16164,25 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "stopped": {
         "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  },
+  "StopResultPayload": {
+    "type": "object",
+    "required": [
+      "candidate_commit",
+      "discard_prompts"
+    ],
+    "properties": {
+      "candidate_commit": {
+        "type": "string"
+      },
+      "discard_prompts": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/PromptVersion"
+        }
       }
     },
     "additionalProperties": false

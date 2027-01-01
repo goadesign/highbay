@@ -998,9 +998,9 @@ service's address, the environment, and the prompts and model in use. **Stop**
 ends it. If it couldn't start, the tab says why until the next start.
 
 Highbay runs one result at a time, so starting another one stops the first. If
-that one is running with changed prompt wording, Highbay asks first, because
-wording that isn't committed is lost. Only the current version of an open build
-can be started.
+the running app has changed prompt wording, Highbay lists it and asks before you
+stop that app or start another result, because wording that isn't committed is
+lost. Only the current version of an open build can be started.
 
 If the app has agents, choose their model when the tab asks for one. A later
 change to the model applies on the next start. An app whose tests run without a

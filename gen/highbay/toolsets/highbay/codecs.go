@@ -38573,6 +38573,17 @@ var getLiveTargetResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("prompts"), tools.DynamicField{}, tools.FixedField("accepted_at")},
+		JSONType:    "string",
+		Description: "When the live target first accepted the version in force. A later draft that the target answers with the same version, such as the same text sent again, keeps this time.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
+				Value:         "running",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("prompts"), tools.DynamicField{}, tools.FixedField("service_key")},
 		JSONType:    "string",
 		Description: "Service key owning this prompt in a multi-service live target.",
@@ -38598,17 +38609,6 @@ var getLiveTargetResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("prompts"), tools.DynamicField{}, tools.FixedField("version")},
 		JSONType:    "string",
 		Description: "Version of the text in force, as the live target returned it.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
-				Value:         "running",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("prompts"), tools.DynamicField{}, tools.FixedField("accepted_at")},
-		JSONType:    "string",
-		Description: "When the live target first accepted the version in force. A later draft that the target answers with the same version, such as the same text sent again, keeps this time.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
@@ -65938,7 +65938,7 @@ var startLiveTargetPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
 		JSONType:    "string",
-		Description: "Owned, confirmed change of the open build: the Builder takes it from get_builder_assignment, the views page from the workspace overview.",
+		Description: "Owned, confirmed change from get_builder_assignment.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("candidate_commit")},
@@ -88059,7 +88059,7 @@ func validateStartLiveTargetPayloadJSONValue(path string, value any, description
 		case "change_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Owned, confirmed change of the open build: the Builder takes it from get_builder_assignment, the views page from the workspace overview.",
+				typed[key], "Owned, confirmed change from get_builder_assignment.",
 			); err != nil {
 				return err
 			}
@@ -113090,10 +113090,10 @@ func decodeRunningLiveTargetTransportToRunningLiveTarget(v *toolhttp.RunningLive
 }
 func decodeLivePromptTransportToLivePrompt(v *toolhttp.LivePromptTransport) *LivePrompt {
 	res := &LivePrompt{
+		AcceptedAt: *v.AcceptedAt,
 		ServiceKey: v.ServiceKey,
 		PromptID:   *v.PromptID,
 		Version:    *v.Version,
-		AcceptedAt: *v.AcceptedAt,
 	}
 
 	return res
@@ -113240,10 +113240,10 @@ func encodeRunningLiveTargetToRunningLiveTargetTransport(v *RunningLiveTarget) *
 }
 func encodeLivePromptToLivePromptTransport(v *LivePrompt) *toolhttp.LivePromptTransport {
 	res := &toolhttp.LivePromptTransport{
+		AcceptedAt: &v.AcceptedAt,
 		ServiceKey: v.ServiceKey,
 		PromptID:   &v.PromptID,
 		Version:    &v.Version,
-		AcceptedAt: &v.AcceptedAt,
 	}
 
 	return res

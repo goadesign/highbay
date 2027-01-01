@@ -1425,8 +1425,10 @@ all act for that owner.
 | [`get_test_writer_assignment`](#get_test_writer_assignment) | | | | | ✓ | | MCP tool and HTTP |
 | [`get_skeptic_assignment`](#get_skeptic_assignment) | | | ✓ | | | | MCP tool and HTTP |
 | [`report_tests_finished`](#report_tests_finished) | | | | | ✓ | | MCP tool and HTTP |
-| [`start_live_target`](#start_live_target) | ✓ | | | ✓ | | | MCP tool and HTTP |
-| [`stop_live_target`](#stop_live_target) | ✓ | | | ✓ | | | MCP tool and HTTP |
+| [`start_live_target`](#start_live_target) | | | | ✓ | | | MCP tool and HTTP |
+| [`stop_live_target`](#stop_live_target) | | | | ✓ | | | MCP tool and HTTP |
+| [`start_result`](#start_result) | ✓ | | | | | | HTTP |
+| [`stop_result`](#stop_result) | ✓ | | | | | | HTTP |
 | [`get_live_target`](#get_live_target) | ✓ | | | ✓ | | | MCP tool and HTTP |
 | [`draft_override`](#draft_override) | | | | ✓ | | | MCP tool and HTTP |
 | [`configure_model`](#configure_model) | ✓ | | | | | | MCP tool and HTTP |
@@ -5419,8 +5421,9 @@ does.
 ### Live target and model connection
 
 A live target is the one running copy of the application the server builds
-from a commit. You start it from **Try it live** in **Validate** to use the
-application, and the Builder starts it to try prompt wording with
+from a commit. You start it from **Try it live** in **Validate** with
+[`start_result`](#start_result) to use the application, and the Builder starts
+it with [`start_live_target`](#start_live_target) to try prompt wording with
 [`draft_override`](#draft_override). Its program follows the
 [live target prompt contract](#live-target-prompt-contract).
 
@@ -5463,7 +5466,8 @@ A refusal leaves the running target and its prompt drafts, or its retained
 ended observation, in place. Once a replacement is accepted and the old
 target is confirmed stopped, its drafts are discarded, even if the new build
 or start fails. Prompt text survives only when committed. A target runs until
-`stop_live_target`, a later accepted start, its own exit or the server's stop;
+`stop_live_target`, [`stop_result`](#stop_result), a later accepted start, its
+own exit or the server's stop;
 building continues if the caller disconnects. When an accepted start fails,
 [`get_live_target`](#get_live_target) keeps the reason until the next one.
 
@@ -5490,6 +5494,36 @@ When no candidate runs, `stopped` is `false`. A matching ended notice is cleared
 | --- | --- |
 | `conflict` (`409`) | A different candidate is running. Read the live status before stopping it. |
 | `live_target_stop_failed` (`500`) | Its processes or folder could not be confirmed stopped. Restart Highbay to clear it. A later stop reports the same. |
+
+#### `start_result`
+
+`POST /live-target/result`. **Input:** `change_id`, `candidate_commit`,
+`discard_prompts`. **Output:** `LiveTargetRecord`.
+
+**Try it live** starts a result with this operation. It starts the same one live
+target as [`start_live_target`](#start_live_target), with the same checks and
+refusals, and protects prompt wording you haven't seen. `discard_prompts` lists
+each changed prompt of the running app that the page showed you, with its
+`service_key?`, `prompt_id` and `version`; it is empty when the page showed none.
+
+Right before stopping that app, Highbay compares the list with the wording the
+app has then. For example, the page shows `chat-assist` at version `a1`, and a
+Builder sends new wording before you press **Start this result**. The request
+still lists `a1`, so Highbay refuses it. The app keeps running with the new
+wording, and the page asks you again with the current list.
+
+| Refusal | When |
+| --- | --- |
+| `prompt_wording_changed` (`409`) | The running app has changed prompt wording that `discard_prompts` doesn't list at its current version. Nothing was stopped. Read [`get_live_target`](#get_live_target) and ask again. |
+
+#### `stop_result`
+
+`POST /live-target/result/stop`. **Input:** `candidate_commit`,
+`discard_prompts`. **Output:** `StopLiveTargetResult`.
+
+**Try it live** stops the running result with this operation. It has the
+refusals of [`stop_live_target`](#stop_live_target), and refuses with
+`prompt_wording_changed` (`409`) as [`start_result`](#start_result) does.
 
 #### `get_live_target`
 

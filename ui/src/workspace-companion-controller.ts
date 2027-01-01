@@ -87,7 +87,8 @@ export function createCompanionController(host: CompanionControllerHost) {
     changeDesignUpdate, refreshDesignUpdates, reconcileDesignUpdates, resetDesignUpdates,
   } = createDesignUpdatesActions(state, host);
   const {
-    trialDraftFor, setTrialDraft, refreshLiveTrial, updateLiveTrial, startLiveTrial, checkLiveTrial, resetLiveTrial,
+    trialDraftFor, setTrialDraft, refreshLiveTrial, updateLiveTrial, startLiveTrial, stopLiveTrial,
+    answerTrialQuestion, closeTrialQuestion, checkLiveTrial, resetLiveTrial,
   } = createLiveTrialActions(state, host);
   // refusedSaves counts the layout saves the server refused.
   let refusedSaves = 0;
@@ -847,7 +848,8 @@ export function createCompanionController(host: CompanionControllerHost) {
 
   return {
     state, resetSession, clearLayoutSession, refresh: host.refresh,
-    trialDraftFor, setTrialDraft, refreshLiveTrial, updateLiveTrial, startLiveTrial, checkLiveTrial,
+    trialDraftFor, setTrialDraft, refreshLiveTrial, updateLiveTrial, startLiveTrial, stopLiveTrial,
+    answerTrialQuestion, closeTrialQuestion, checkLiveTrial,
     openDesignNote, draftDesignNote, closeDesignNote, commitDesignNoteSwitch, stopDesignNoteSwitch,
     cancelUnbackedSend, dismissPendingDesignNoteAttempt,
     requestProposalRefresh, pendingProposalRefreshAttempts, dismissProposalRefreshAttempt, cancelUnbackedProposalRefresh,

@@ -304,6 +304,57 @@ func BuildStartLiveTargetPayload(highbayStartLiveTargetBody *string) (*highbay.S
 	return v, nil
 }
 
+// BuildStartResultPayload builds the payload for the highbay start_result
+// endpoint from CLI flags.
+func BuildStartResultPayload(highbayStartResultBody *string) (*highbay.StartResultPayload, error) {
+	var err error
+	var body StartResultRequestBody
+	{
+		if highbayStartResultBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayStartResultBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"candidate_commit\": \"4f0b3c1d2e5a6978877665544332211009988776\",\n      \"change_id\": \"cw\",\n      \"discard_prompts\": [\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         },\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         },\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         }\n      ]\n   }'")
+		}
+		if body.DiscardPrompts == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("discard_prompts", "body"))
+		}
+		if utf8.RuneCountInString(body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", body.ChangeID, utf8.RuneCountInString(body.ChangeID), 1, true))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		for _, e := range body.DiscardPrompts {
+			if e != nil {
+				if err2 := validatePromptVersionRequestBody(e, "body.discard_prompts[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.StartResultPayload{
+		ChangeID:        body.ChangeID,
+		CandidateCommit: body.CandidateCommit,
+	}
+	if body.DiscardPrompts != nil {
+		v.DiscardPrompts = make([]*highbay.PromptVersion, len(body.DiscardPrompts))
+		for i, val := range body.DiscardPrompts {
+			if val == nil {
+				v.DiscardPrompts[i] = nil
+				continue
+			}
+			v.DiscardPrompts[i] = marshalPromptVersionRequestBodyToHighbayPromptVersion(val)
+		}
+	} else {
+		v.DiscardPrompts = []*highbay.PromptVersion{}
+	}
+
+	return v, nil
+}
+
 // BuildStopLiveTargetPayload builds the payload for the highbay
 // stop_live_target endpoint from CLI flags.
 func BuildStopLiveTargetPayload(highbayStopLiveTargetCandidateCommit *string) (*highbay.StopLiveTargetPayload, error) {
@@ -321,6 +372,53 @@ func BuildStopLiveTargetPayload(highbayStopLiveTargetCandidateCommit *string) (*
 	}
 	v := &highbay.StopLiveTargetPayload{}
 	v.CandidateCommit = candidateCommit
+
+	return v, nil
+}
+
+// BuildStopResultPayload builds the payload for the highbay stop_result
+// endpoint from CLI flags.
+func BuildStopResultPayload(highbayStopResultBody *string) (*highbay.StopResultPayload, error) {
+	var err error
+	var body StopResultRequestBody
+	{
+		if highbayStopResultBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayStopResultBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"candidate_commit\": \"435796f2b253b3fa96e6e7cbb1c1cd11fe3f09c8\",\n      \"discard_prompts\": [\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         },\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         },\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         },\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         }\n      ]\n   }'")
+		}
+		if body.DiscardPrompts == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("discard_prompts", "body"))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		for _, e := range body.DiscardPrompts {
+			if e != nil {
+				if err2 := validatePromptVersionRequestBody(e, "body.discard_prompts[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.StopResultPayload{
+		CandidateCommit: body.CandidateCommit,
+	}
+	if body.DiscardPrompts != nil {
+		v.DiscardPrompts = make([]*highbay.PromptVersion, len(body.DiscardPrompts))
+		for i, val := range body.DiscardPrompts {
+			if val == nil {
+				v.DiscardPrompts[i] = nil
+				continue
+			}
+			v.DiscardPrompts[i] = marshalPromptVersionRequestBodyToHighbayPromptVersion(val)
+		}
+	} else {
+		v.DiscardPrompts = []*highbay.PromptVersion{}
+	}
 
 	return v, nil
 }

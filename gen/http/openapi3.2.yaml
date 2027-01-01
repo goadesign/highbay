@@ -21697,7 +21697,7 @@ paths:
             tags:
                 - highbay
             summary: start_live_target highbay
-            description: Build the candidate commit for the owner's confirmed change and bind draft_override to this server's one live target. The user starts it from Try it live on the views page, and the builder with its tool. Stored verification settings use the operator's evaluator and need no build. Otherwise the change's current revision must have a build with accepted tests. The candidate programs come from candidate_commit and the test program from the accepted tests commit. When the generated test program declares no model gateway, the target starts without a model connection. Other written test programs require a chosen model. With a direct provider the executor serves the model through a loopback gateway and passes no provider settings to the program. Any local process can use that gateway while the target runs without receiving the provider key. Card, tests, model and plan refusals preserve the running target. After those checks a replacement stops the old target and discards its drafts, even if the new startup fails. An unexpected exit, and an accepted start that fails, are reported by get_live_target after confirmed cleanup. A server restart leaves no live target.
+            description: Build the candidate commit for the owner's confirmed change and bind draft_override to this server's one live target. The Builder starts it with its tool, and the user starts a result with start_result. Stored verification settings use the operator's evaluator and need no build. Otherwise the change's current revision must have a build with accepted tests. The candidate programs come from candidate_commit and the test program from the accepted tests commit. When the generated test program declares no model gateway, the target starts without a model connection. Other written test programs require a chosen model. With a direct provider the executor serves the model through a loopback gateway and passes no provider settings to the program. Any local process can use that gateway while the target runs without receiving the provider key. Card, tests, model and plan refusals preserve the running target. After those checks a replacement stops the old target and discards its drafts, even if the new startup fails. An unexpected exit, and an accepted start that fails, are reported by get_live_target after confirmed cleanup. A server restart leaves no live target.
             operationId: highbay#start_live_target
             requestBody:
                 description: Request body for start_live_target.
@@ -21826,6 +21826,253 @@ paths:
                                 id: 123abc
                                 message: parameter 'p' must be an integer
                                 name: live_target_unavailable
+                                temporary: false
+                                timeout: false
+    /live-target/result:
+        post:
+            tags:
+                - highbay
+            summary: start_result highbay
+            description: Run a result on the user's computer from Try it live on the views page. It starts the same one live target as start_live_target, from the same accepted tests and model. Starting it stops the app that runs now and discards that app's changed prompt wording. When the running app has wording that discard_prompts does not list at its current version, such as a draft a Builder added since the page read it, the start is refused, and the app and all its wording stay.
+            operationId: highbay#start_result
+            requestBody:
+                description: Request body for start_result.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/StartResultPayload'
+                        example:
+                            candidate_commit: 4f0b3c1d2e5a6978877665544332211009988776
+                            change_id: cw
+                            discard_prompts:
+                                - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                                  service_key: "08"
+                                  version: Autem earum impedit.
+                                - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                                  service_key: "08"
+                                  version: Autem earum impedit.
+                                - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                                  service_key: "08"
+                                  version: Autem earum impedit.
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/LiveTargetRecord'
+                            example:
+                                candidate_commit: Ut cumque.
+                                message: Et et eum cumque excepturi consequuntur.
+                                url: Aliquid sunt modi.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: No owned Change Card exists with this change_id.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: |-
+                        conflict: The change is not confirmed, a required commit is unavailable, the project folder was replaced, or the candidate changes hand-written test-module files or shares no history with the accepted tests.
+
+                        no_build: The current change revision has no usable build.
+
+                        tests_not_accepted: The current build has no accepted tests; the message names who acts next.
+
+                        no_test_layout: The candidate or accepted tests lacks the required test layout.
+
+                        live_model_required: The accepted test program needs a model and none is chosen. Nothing changed. Choose one with configure_model, then start the target again.
+
+                        prompt_wording_changed: The running app has changed prompt wording that discard_prompts does not list. Nothing was stopped. Show the user the current list from get_live_target and ask again.
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            examples:
+                                conflict:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: conflict
+                                        temporary: false
+                                        timeout: false
+                                live_model_required:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: live_model_required
+                                        temporary: false
+                                        timeout: false
+                                no_build:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: no_build
+                                        temporary: false
+                                        timeout: false
+                                no_test_layout:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: no_test_layout
+                                        temporary: false
+                                        timeout: false
+                                prompt_wording_changed:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: prompt_wording_changed
+                                        temporary: false
+                                        timeout: false
+                                tests_not_accepted:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: tests_not_accepted
+                                        temporary: false
+                                        timeout: false
+                "422":
+                    description: 'live_target_failed: The live target could not be built or started; the message says which step failed.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: live_target_failed
+                                temporary: false
+                                timeout: false
+                "501":
+                    description: 'live_target_unavailable: The server cannot build or start the target. The message identifies unavailable verification or a test program whose declared requirements could not be verified.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: live_target_unavailable
+                                temporary: false
+                                timeout: false
+    /live-target/result/stop:
+        post:
+            tags:
+                - highbay
+            summary: stop_result highbay
+            description: Stop the running result from Try it live on the views page and discard its changed prompt wording. When the app has wording that discard_prompts does not list at its current version, the stop is refused, and the app and all its wording stay. If nothing runs, report that and clear an ended notice for this commit.
+            operationId: highbay#stop_result
+            requestBody:
+                description: Request body for stop_result.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/StopResultPayload'
+                        example:
+                            candidate_commit: 435796f2b253b3fa96e6e7cbb1c1cd11fe3f09c8
+                            discard_prompts:
+                                - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                                  service_key: "08"
+                                  version: Autem earum impedit.
+                                - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                                  service_key: "08"
+                                  version: Autem earum impedit.
+                                - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                                  service_key: "08"
+                                  version: Autem earum impedit.
+                                - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                                  service_key: "08"
+                                  version: Autem earum impedit.
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/StopLiveTargetResult'
+                            example:
+                                message: Nihil et.
+                                stopped: false
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: |-
+                        conflict: A different candidate is running. Read the live target before stopping it.
+
+                        prompt_wording_changed: The running app has changed prompt wording that discard_prompts does not list. Nothing was stopped. Show the user the current list from get_live_target and ask again.
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            examples:
+                                conflict:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: conflict
+                                        temporary: false
+                                        timeout: false
+                                prompt_wording_changed:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: prompt_wording_changed
+                                        temporary: false
+                                        timeout: false
+                "500":
+                    description: 'live_target_stop_failed: The live target''s processes could not be confirmed stopped. Restarting Highbay clears it; another stop reports the same.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: live_target_stop_failed
                                 temporary: false
                                 timeout: false
     /model-diagram-writing:
@@ -22851,7 +23098,7 @@ paths:
                     description: |-
                         no_live_target: No live target is running, so nothing changed. Call start_live_target with an owned confirmed change_id and a candidate commit first.
 
-                        live_target_ended: The live target is no longer running; start it again with start_live_target.
+                        live_target_ended: The live target stopped or was replaced, so the text is not in force. Call get_live_target before sending it again.
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -53514,9 +53761,9 @@ components:
                 service_key: 90e
                 version: Nisi consequuntur nulla error nisi quibusdam.
             required:
+                - accepted_at
                 - prompt_id
                 - version
-                - accepted_at
         LiveServiceTarget:
             type: object
             properties:
@@ -56405,6 +56652,30 @@ components:
                 - target_id
                 - run_id
                 - agreements
+        PromptVersion:
+            type: object
+            properties:
+                prompt_id:
+                    type: string
+                    description: Registered prompt identifier.
+                    example: Ipsam suscipit nesciunt cupiditate.
+                service_key:
+                    type: string
+                    description: Service key owning this prompt in a multi-service live target.
+                    example: "08"
+                    minLength: 1
+                version:
+                    type: string
+                    description: Version of the text in force, as the live target returned it.
+                    example: Autem earum impedit.
+            description: One prompt of a live target and the version of its wording, never the text.
+            example:
+                prompt_id: Ipsam suscipit nesciunt cupiditate.
+                service_key: "08"
+                version: Autem earum impedit.
+            required:
+                - prompt_id
+                - version
         ProposalArchitecture:
             type: object
             properties:
@@ -64273,7 +64544,7 @@ components:
                     pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
                 change_id:
                     type: string
-                    description: 'Owned, confirmed change of the open build: the Builder takes it from get_builder_assignment, the views page from the workspace overview.'
+                    description: Owned, confirmed change from get_builder_assignment.
                     example: 3e
                     minLength: 1
             description: Request body for start_live_target.
@@ -64461,6 +64732,52 @@ components:
             type: object
             description: 'Draft nothing for this saved request yet: design waits for the person''s Start designing in Highbay, and Highbay then tells the Architect on the same change_id. A Plan change only asks for the request''s scope and outcomes (plan_request); it does not end this wait.'
             example: {}
+        StartResultPayload:
+            type: object
+            properties:
+                candidate_commit:
+                    type: string
+                    description: Full candidate commit of the result, in the candidate repository's object format.
+                    example: 4f0b3c1d2e5a6978877665544332211009988776
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                change_id:
+                    type: string
+                    description: Owned, confirmed change of the open build, from the workspace overview.
+                    example: cw
+                    minLength: 1
+                discard_prompts:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/PromptVersion'
+                    description: Every changed prompt the user saw in the running app and agreed to lose, at the version shown; empty when none was shown.
+                    example:
+                        - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                          service_key: "08"
+                          version: Autem earum impedit.
+                        - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                          service_key: "08"
+                          version: Autem earum impedit.
+                        - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                          service_key: "08"
+                          version: Autem earum impedit.
+            description: Request body for start_result.
+            example:
+                candidate_commit: 4f0b3c1d2e5a6978877665544332211009988776
+                change_id: cw
+                discard_prompts:
+                    - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                      service_key: "08"
+                      version: Autem earum impedit.
+                    - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                      service_key: "08"
+                      version: Autem earum impedit.
+                    - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                      service_key: "08"
+                      version: Autem earum impedit.
+            required:
+                - change_id
+                - candidate_commit
+                - discard_prompts
         StartSavedRepositoryBriefRequestBody:
             type: object
             properties:
@@ -65584,6 +65901,51 @@ components:
             required:
                 - stopped
                 - message
+        StopResultPayload:
+            type: object
+            properties:
+                candidate_commit:
+                    type: string
+                    description: Full candidate commit of the running result, from get_live_target.
+                    example: 435796f2b253b3fa96e6e7cbb1c1cd11fe3f09c8
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                discard_prompts:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/PromptVersion'
+                    description: Every changed prompt the user saw in the running app and agreed to lose, at the version shown; empty when none was shown.
+                    example:
+                        - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                          service_key: "08"
+                          version: Autem earum impedit.
+                        - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                          service_key: "08"
+                          version: Autem earum impedit.
+                        - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                          service_key: "08"
+                          version: Autem earum impedit.
+                        - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                          service_key: "08"
+                          version: Autem earum impedit.
+            description: Request body for stop_result.
+            example:
+                candidate_commit: 435796f2b253b3fa96e6e7cbb1c1cd11fe3f09c8
+                discard_prompts:
+                    - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                      service_key: "08"
+                      version: Autem earum impedit.
+                    - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                      service_key: "08"
+                      version: Autem earum impedit.
+                    - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                      service_key: "08"
+                      version: Autem earum impedit.
+                    - prompt_id: Ipsam suscipit nesciunt cupiditate.
+                      service_key: "08"
+                      version: Autem earum impedit.
+            required:
+                - candidate_commit
+                - discard_prompts
         StoppedAgentActivity:
             type: object
             properties:

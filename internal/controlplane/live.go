@@ -241,15 +241,25 @@ const (
 	msgLiveEnded = "The live connection ended unexpectedly; the exact cause is unavailable. The builder can check the program's startup and start a live target again from a corrected commit."
 )
 
-// StartLiveTarget checks the owner's confirmed change and accepted tests,
-// then starts its candidate commit as this server's live target. The user
-// starts it from the views page and the Builder with its tool, so each
-// refusal names who acts. Refusals preserve the running target; an accepted
-// replacement stops it first. The build belongs to the server: it continues if
-// the caller disconnects and ends when the server closes or StartTimeout
-// passes. get_live_target keeps reporting an accepted start that failed.
-// Starts are serialized, and none starts once Close has begun.
+// StartLiveTarget starts a candidate commit for the Builder that calls its
+// tool. An accepted replacement discards the running target's drafts: the
+// Builder commits the text it keeps.
 func (c *ControlPlane) StartLiveTarget(ctx context.Context, p *genhighbay.StartLiveTargetPayload) (*genhighbay.LiveTargetRecord, error) {
+	return c.startLive(ctx, p.ChangeID, p.CandidateCommit, discardAnyDraft)
+}
+
+// startLive checks the owner's confirmed change and accepted tests, then
+// starts its candidate commit as this server's live target. The user starts it
+// from the views page and the Builder with its tool, so each refusal names who
+// acts. Refusals preserve the running target; an accepted replacement stops it
+// first, once discard allows losing its drafts. The build belongs to the
+// server: it continues if the caller disconnects and ends when the server
+// closes or StartTimeout passes. get_live_target keeps reporting an accepted
+// start that failed. Starts are serialized, and none starts once Close has
+// begun.
+func (c *ControlPlane) startLive(
+	ctx context.Context, changeID, candidateCommit string, discard draftDiscard,
+) (*genhighbay.LiveTargetRecord, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
@@ -258,9 +268,9 @@ func (c *ControlPlane) StartLiveTarget(ctx context.Context, p *genhighbay.StartL
 		return nil, genhighbay.MakeLiveTargetUnavailable(errors.New("this server has no verification configuration, so it cannot build or run a live target"))
 	}
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "controlplane.start_live_target",
-		trace.WithAttributes(attribute.String("candidate_commit", p.CandidateCommit)))
+		trace.WithAttributes(attribute.String("candidate_commit", candidateCommit)))
 	defer span.End()
-	verCfg, gateKey, err := c.livePlan(ctx, principal, p.ChangeID, p.CandidateCommit, true)
+	verCfg, gateKey, err := c.livePlan(ctx, principal, changeID, candidateCommit, true)
 	if err != nil {
 		return nil, err
 	}
@@ -282,12 +292,12 @@ func (c *ControlPlane) StartLiveTarget(ctx context.Context, p *genhighbay.StartL
 	// model settings. Every refusal precedes the previous target's cleanup.
 	// Re-check fast state under liveMu without repeating heavy compilation when
 	// the Studio revision and base commit have not changed.
-	verCfg, nextGateKey, err := c.livePlan(ctx, principal, p.ChangeID, p.CandidateCommit, false)
+	verCfg, nextGateKey, err := c.livePlan(ctx, principal, changeID, candidateCommit, false)
 	if err != nil {
 		return nil, err
 	}
 	if nextGateKey != gateKey {
-		verCfg, nextGateKey, err = c.livePlan(ctx, principal, p.ChangeID, p.CandidateCommit, true)
+		verCfg, nextGateKey, err = c.livePlan(ctx, principal, changeID, candidateCommit, true)
 		if err != nil {
 			return nil, err
 		}
@@ -310,6 +320,9 @@ func (c *ControlPlane) StartLiveTarget(ctx context.Context, p *genhighbay.StartL
 	if err != nil {
 		return nil, err
 	}
+	if err := c.unbindLocked(discard); err != nil {
+		return nil, err
+	}
 	if err := c.stopOwnedLocked(); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "stop previous live target failed")
@@ -330,12 +343,12 @@ func (c *ControlPlane) StartLiveTarget(ctx context.Context, p *genhighbay.StartL
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "live target did not launch")
-		return nil, c.failedStart(p.CandidateCommit, verifyrun.LiveStepStart, "Highbay could not prepare the folder or start the process that runs the app. Try again.")
+		return nil, c.failedStart(candidateCommit, verifyrun.LiveStepStart, "Highbay could not prepare the folder or start the process that runs the app. Try again.")
 	}
 	// The control plane owns the target from launch, so a target whose
 	// cleanup fails is never forgotten.
 	lt := &liveTarget{
-		commit: p.CandidateCommit, model: model, launchedAt: launchedAt, proc: proc, key: key,
+		commit: candidateCommit, model: model, launchedAt: launchedAt, proc: proc, key: key,
 		drafts: map[liveDraftKey]liveDraft{},
 	}
 	if nextGateKey.assembled {
@@ -370,7 +383,7 @@ func (c *ControlPlane) StartLiveTarget(ctx context.Context, p *genhighbay.StartL
 		if c.serverCtx.Err() != nil {
 			return nil, genhighbay.MakeLiveTargetFailed(errors.New(summary))
 		}
-		return nil, c.failedStart(p.CandidateCommit, step, summary)
+		return nil, c.failedStart(candidateCommit, step, summary)
 	}
 	client, err := newPromptsClient(proc.URL)
 	if err != nil {
@@ -397,10 +410,10 @@ func (c *ControlPlane) StartLiveTarget(ctx context.Context, p *genhighbay.StartL
 	go c.watchLive(lt)
 	span.AddEvent("live target ready")
 	return &genhighbay.LiveTargetRecord{
-		CandidateCommit: p.CandidateCommit,
+		CandidateCommit: candidateCommit,
 		URL:             proc.URL,
 		Message: fmt.Sprintf("Live target for commit %s is running at %s, a loopback address on the Highbay server's host; draft_override now sends prompt text to it.",
-			p.CandidateCommit, proc.URL),
+			candidateCommit, proc.URL),
 	}, nil
 }
 
@@ -504,6 +517,15 @@ func (c *ControlPlane) livePlan(
 func (c *ControlPlane) StopLiveTarget(
 	ctx context.Context, p *genhighbay.StopLiveTargetPayload,
 ) (*genhighbay.StopLiveTargetResult, error) {
+	return c.stopLive(ctx, p.CandidateCommit, discardAnyDraft)
+}
+
+// stopLive stops the running target when it is candidateCommit and discard
+// allows losing its drafts, and clears that commit's ended notice when nothing
+// runs.
+func (c *ControlPlane) stopLive(
+	ctx context.Context, candidateCommit string, discard draftDiscard,
+) (*genhighbay.StopLiveTargetResult, error) {
 	if _, ok := PrincipalFromContext(ctx); !ok {
 		return nil, errors.New("authenticated principal is required")
 	}
@@ -514,7 +536,7 @@ func (c *ControlPlane) StopLiveTarget(
 	if c.owned == nil {
 		c.bindMu.Lock()
 		defer c.bindMu.Unlock()
-		if c.ended != nil && c.ended.CandidateCommit == p.CandidateCommit {
+		if c.ended != nil && c.ended.CandidateCommit == candidateCommit {
 			c.ended = nil
 			return &genhighbay.StopLiveTargetResult{
 				Stopped: false, Message: "No live target was running; the ended notice was cleared.",
@@ -522,10 +544,13 @@ func (c *ControlPlane) StopLiveTarget(
 		}
 		return &genhighbay.StopLiveTargetResult{Stopped: false, Message: "No live target was running."}, nil
 	}
-	if c.owned.commit != p.CandidateCommit {
+	if c.owned.commit != candidateCommit {
 		return nil, genhighbay.MakeConflict(fmt.Errorf(
 			"Candidate %s is running. Refresh the trial before stopping it.", c.owned.commit,
 		))
+	}
+	if err := c.unbindLocked(discard); err != nil {
+		return nil, err
 	}
 	if err := c.stopOwnedLocked(); err != nil {
 		span.RecordError(err)
@@ -554,7 +579,8 @@ func (c *ControlPlane) GetLiveTarget(ctx context.Context) (*genhighbay.LiveTarge
 // are untrusted, so they go only to the span. Updates to one target are sent
 // one at a time, so an accepted version is recorded in the order the target
 // applied it; an update whose outcome is not confirmed leaves the last
-// accepted entry.
+// accepted entry. An update is accepted only once it is recorded: one whose
+// target was unbound first is refused as ended, whatever that target answered.
 func (c *ControlPlane) draftLive(ctx context.Context, lt *liveTarget, serviceKey, promptID, template string) (*genhighbay.DraftOverrideResult, error) {
 	targetClient, resolvedService, err := resolveLivePromptClient(lt, serviceKey, promptID)
 	if err != nil {
@@ -571,6 +597,9 @@ func (c *ControlPlane) draftLive(ctx context.Context, lt *liveTarget, serviceKey
 	defer span.End()
 	lt.draftMu.Lock()
 	defer lt.draftMu.Unlock()
+	if !c.isBound(lt) {
+		return nil, genhighbay.MakeLiveTargetEnded(errors.New(msgDraftNotSent))
+	}
 	res, err := targetClient.OverridePrompt(ctx, &genprompts.OverridePromptPayload{Key: &lt.key, PromptID: promptID, Template: template})
 	if err != nil {
 		span.RecordError(err)
@@ -583,8 +612,10 @@ func (c *ControlPlane) draftLive(ctx context.Context, lt *liveTarget, serviceKey
 		span.SetStatus(codes.Error, "live target answered for another prompt")
 		return nil, genhighbay.MakeUpdateNotConfirmed(errors.New("the live target answered for a different prompt, so the update is not confirmed; keep the draft and send it again"))
 	}
+	if !c.recordDraft(lt, resolvedService, promptID, res.Version) {
+		return nil, genhighbay.MakeLiveTargetEnded(errors.New(msgDraftLost))
+	}
 	span.AddEvent("prompt text accepted", trace.WithAttributes(attribute.String("version", res.Version)))
-	c.recordDraft(lt, resolvedService, promptID, res.Version)
 	msg := fmt.Sprintf("Updated prompt %q on the live target for commit %s (version %s). It is not verified: commit the text and run verify_change.",
 		promptID, lt.commit, res.Version)
 	if resolvedService != "" {
@@ -693,25 +724,6 @@ func (c *ControlPlane) failedStart(commit string, step verifyrun.LiveStartStep, 
 		CandidateCommit: commit, FailedAt: liveTime(time.Now()), FailedStep: string(step), Message: message,
 	}
 	return genhighbay.MakeLiveTargetFailed(errors.New(message))
-}
-
-// recordDraft keeps, on lt while it is still the bound target, the version
-// now in force for (serviceKey, promptID), replacing an earlier entry only
-// when the version changed: the same version keeps its first acceptance
-// time, so the entry, the page and the change list's version agree. A draft
-// answered after its target was stopped or replaced is not recorded: its
-// text ended with that target.
-func (c *ControlPlane) recordDraft(lt *liveTarget, serviceKey, promptID, version string) {
-	c.bindMu.Lock()
-	defer c.bindMu.Unlock()
-	if c.bound != lt {
-		return
-	}
-	key := liveDraftKey{serviceKey: serviceKey, promptID: promptID}
-	if earlier, ok := lt.drafts[key]; ok && earlier.version == version {
-		return
-	}
-	lt.drafts[key] = liveDraft{version: version, acceptedAt: time.Now()}
 }
 
 // boundLive returns the bound target or the refusal from the same state read.

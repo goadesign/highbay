@@ -1897,8 +1897,7 @@ type (
 	}
 	// StartLiveTargetPayload defines the JSON payload for the highbay.start_live_target tool.
 	StartLiveTargetPayload = struct {
-		// Owned, confirmed change of the open build: the Builder takes it from
-		// get_builder_assignment, the views page from the workspace overview.
+		// Owned, confirmed change from get_builder_assignment.
 		ChangeID string
 		// Full commit ID to build, in the candidate repository's object format.
 		CandidateCommit string
@@ -3436,16 +3435,16 @@ type (
 	LegacyCleanupState = string
 	// LivePrompt is a nested type used by the generated JSON contract.
 	LivePrompt = struct {
+		// When the live target first accepted the version in force. A later draft that
+		// the target answers with the same version, such as the same text sent again,
+		// keeps this time.
+		AcceptedAt string
 		// Service key owning this prompt in a multi-service live target.
 		ServiceKey *string
 		// Registered prompt identifier.
 		PromptID string
 		// Version of the text in force, as the live target returned it.
 		Version string
-		// When the live target first accepted the version in force. A later draft that
-		// the target answers with the same version, such as the same text sent again,
-		// keeps this time.
-		AcceptedAt string
 	}
 	// LiveServiceTarget is a nested type used by the generated JSON contract.
 	LiveServiceTarget = struct {

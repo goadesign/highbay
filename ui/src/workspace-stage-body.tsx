@@ -427,6 +427,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       live: trialMatchesRun ? companionState.trialLive : undefined,
       nextModel: trialMatchesRun ? companionState.trialModel : undefined,
       start: companionState.trialStart?.commit === run.candidate_commit ? companionState.trialStart : undefined,
+      question: companionState.trialQuestion?.commit === run.candidate_commit ? companionState.trialQuestion : undefined,
+      wordingUnread: companionState.trialWordingUnread === run.candidate_commit,
       cannotStart: startChange !== undefined ? undefined
         : cannotStartResult(openBuild !== undefined && history.current_target_id !== undefined, currentResult),
       builderServices,
@@ -459,7 +461,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       },
       onStart: () => { if (startChange !== undefined) void companion.startLiveTrial(run.candidate_commit, startChange); },
       onCheckAgain: () => void companion.checkLiveTrial(),
-      onStop: (candidate_commit) => void companion.updateLiveTrial(run.candidate_commit, "stop_live_target", { candidate_commit }),
+      onStop: () => void companion.stopLiveTrial(run.candidate_commit),
+      onAnswer: () => void companion.answerTrialQuestion(),
+      onCloseQuestion: () => companion.closeTrialQuestion(),
       onConfigure: (model) => companion.updateLiveTrial(run.candidate_commit, "configure_model", model, "Model saved for the next start."),
     };
     return (

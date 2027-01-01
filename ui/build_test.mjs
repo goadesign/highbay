@@ -25680,7 +25680,7 @@ test("LiveTrialPanel stays truthful about verification state and formats environ
   // Only the pressed button says that it waits for its reply.
   const modelDraft = { serviceKey: "", words: "", modelDraft: { kind: "direct", provider: "openai", model: "gpt-5" } };
   for (const [operation, label] of [
-    ["send_team_message", "Sending…"], ["stop_live_target", "Stopping…"], ["configure_model", "Saving…"],
+    ["send_team_message", "Sending…"], ["stop_result", "Stopping…"], ["configure_model", "Saving…"],
   ]) {
     const { buttons } = shown({ pending: true, operation, draft: modelDraft });
     assert.deepEqual([operation, buttons.filter((text) => text.endsWith("…"))], [operation, [label]]);
@@ -25719,11 +25719,29 @@ test("LiveTrialPanel stays truthful about verification state and formats environ
     ["not confirmed stopped", at({ state: "not_confirmed_stopped", candidate_commit: "abc1234", message: "Restart Highbay to clear it." }),
       "Restart Highbay to clear it.", []],
     ["cannot start", at({ state: "none" }, { cannotStart: "This build has ended." }), "This build has ended.", []],
+    ["wording changed and unread, starting", at(other, { wordingUnread: true }),
+      "Prompt wording changed, so nothing was stopped, and Highbay couldn’t load the current list.", ["Check again"]],
+    ["wording changed and unread, stopping", at({ ...baseLive.live_target, active_model: none }, { wordingUnread: true }),
+      "Prompt wording changed, so nothing was stopped, and Highbay couldn’t load the current list.", ["Check again"]],
   ]) {
     assert.ok(view.text.includes(text), `${name}: ${view.text}`);
     assert.deepEqual([name, actions(view)], [name, action]);
     assert.equal(view.text.includes("Model for agents in your app"), name === "model required",
       `${name}: an app shows its model only when one is chosen or needed`);
+  }
+  const prompts = [{ service_key: "refunds", prompt_id: "chat", version: "rev-two", accepted_at: "" }];
+  for (const [action, changed, live, title, effect] of [
+    ["start", false, other, "Start this result?", "Another result is running with changed prompt wording."],
+    ["start", true, other, "Start this result?", "Prompt wording changed before the other app was stopped, so it is still running."],
+    ["stop", false, baseLive.live_target, "Stop this app?", "Stopping this app discards any changed prompt wording"],
+    ["stop", true, baseLive.live_target, "Stop this app?", "Prompt wording changed before this app was stopped, so it is still running."],
+  ]) {
+    // The list is the question's own, not the app's newer wording.
+    const newer = { ...live, prompts: [{ ...prompts[0], version: "rev-three" }] };
+    const dialog = at(newer, { question: { action, changed, prompts } }).html.match(/<dialog id="live-trial-question"[^]*<\/dialog>/)?.[0] ?? "";
+    assert.ok(dialog !== "" && !/^<dialog[^>]* inert/.test(dialog), `${action} ${changed}: the question is open`);
+    for (const words of [title, effect, "isn’t committed", "rev-two"]) assert.ok(dialog.includes(words), `${action} ${changed}: ${words}`);
+    assert.ok(!dialog.includes("rev-three"), `${action} ${changed}: a later read changed the list under the question`);
   }
   assert.ok(!at(other).text.includes("isn’t running"), "one sentence says what runs when it is another result");
   for (const failed_step of ["build", "prepare"]) {
@@ -33884,8 +33902,8 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
       request: async (op, payload) => {
         if (op === "get_live_target") return { ok: true, result: { live_target: live } };
         if (op === "get_model_connection") return { ok: true, result: { connection: { kind: "none" } } };
-        sent.push([op, { ...payload }]);
-        if (op !== "start_live_target") return { ok: true, result: {} };
+        sent.push([op, JSON.parse(JSON.stringify(payload))]);
+        if (op !== "start_result") return { ok: true, result: {} };
         live = next;
         return reply;
       },
@@ -33894,7 +33912,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     });
     await starting.refreshLiveTrial(commit, ac.signal);
     await starting.startLiveTrial(commit, "chg-1");
-    assert.deepEqual(sent, [["start_live_target", { change_id: "chg-1", candidate_commit: commit }]]);
+    assert.deepEqual(sent, [["start_result", { change_id: "chg-1", candidate_commit: commit, discard_prompts: [] }]]);
     const settled = starting.state.trialStart;
     if (options.later !== undefined) live = options.later;
     await options.then?.(starting);
@@ -33922,6 +33940,86 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     ["a later read answers a lost reply", ["unconfirmed", undefined, undefined], lostReply, { state: "none" }, { later: runs }],
     ["Check again answers a lost reply", ["unconfirmed", undefined, undefined], lostReply, { state: "none" }, { then: (trial) => trial.checkLiveTrial() }],
   ]) assert.deepEqual([name, await startCase(...run)], [name, expected]);
+
+  // 3h. Start and Stop never discard wording the person did not agree to lose.
+  // The stub compares a request's list with the app's wording as the server does.
+  for (const action of ["start", "stop"]) {
+    const draftOf = (version, prompt_id = "chat") => ({ prompt_id, version, accepted_at: "1" });
+    const listed = (prompts) => prompts.map(({ prompt_id, version }) => ({ prompt_id, version }));
+    const app = { ...runs, candidate_commit: action === "start" ? "d".repeat(40) : commit };
+    const trialOf = async (prompts) => {
+      const server = { live: { ...app, prompts }, readable: true, sent: [] };
+      const trial = createCompanionController({
+        request: async (op, payload) => {
+          if (op === "get_live_target") return server.readable ? { ok: true, result: { live_target: server.live } } : lostReply;
+          if (op === "get_model_connection") return { ok: true, result: { connection: { kind: "none" } } };
+          const reviewed = JSON.parse(JSON.stringify(payload.discard_prompts));
+          server.sent.push([op, reviewed]);
+          const current = server.live.state === "running" ? listed(server.live.prompts) : [{ prompt_id: "gone", version: "1" }];
+          if (!current.every((item) => reviewed.some((seen) => JSON.stringify(seen) === JSON.stringify(item)))) {
+            return declared("prompt_wording_changed", 409);
+          }
+          server.live = action === "start" ? { ...runs, started_at: "2" } : { state: "none" };
+          return { ok: true, result: {} };
+        },
+        refresh: () => trial.refreshLiveTrial(commit, ac.signal),
+        render: () => {}, canAct: () => true, readError: () => null, announceStatus: () => {}, openChannel: () => {},
+      });
+      await trial.refreshLiveTrial(commit, ac.signal);
+      const press = () => action === "start" ? trial.startLiveTrial(commit, "chg-1") : trial.stopLiveTrial(commit);
+      return { server, trial, press };
+    };
+    const asks = ({ state }) => state.trialQuestion && [state.trialQuestion.changed, listed(state.trialQuestion.prompts)];
+    const equal = (got, want, why) => assert.equal(JSON.stringify(got), JSON.stringify(want), `${action}: ${why}`);
+    const first = draftOf("1");
+    const second = draftOf("2");
+
+    // The page read no changed wording. A Builder added some before the press.
+    const { server, trial, press } = await trialOf([]);
+    server.live = { ...app, prompts: [first] };
+    await press();
+    equal(server.sent, [[action + "_result", []]], "the press lists what the page showed");
+    equal(asks(trial), [true, listed([first])], "the refusal did not ask with the current list");
+    server.live = { ...app, prompts: [second] };
+    await trial.refreshLiveTrial(commit, ac.signal);
+    equal(asks(trial), [true, listed([first])], "a later read changed the list under the question");
+    await trial.answerTrialQuestion();
+    equal(server.sent.at(-1)[1], listed([first]), "the answer listed wording the question did not show");
+    equal(asks(trial), [true, listed([second])], "newer wording did not ask again");
+    await trial.answerTrialQuestion();
+    equal([trial.state.trialQuestion, trial.state.trialStart, trial.state.trialLive.live_target.state],
+      [undefined, undefined, action === "start" ? "running" : "none"], "agreeing to the current list did not finish");
+
+    // Wording on screen is asked about before anything is sent.
+    const asked = await trialOf([first]);
+    await asked.press();
+    equal([asked.server.sent, asks(asked.trial)], [[], [false, listed([first])]], "wording on screen was not asked about first");
+    asked.trial.closeTrialQuestion();
+    equal([asked.server.sent, asks(asked.trial)], [[], undefined], "Cancel sent something or kept the question");
+    await asked.press();
+    asked.server.live = { state: "none" };
+    await asked.trial.refreshLiveTrial(commit, ac.signal);
+    equal(asks(asked.trial), undefined, "the question outlived its app");
+
+    // Without a new read there is no current list to ask about.
+    const unread = await trialOf([]);
+    unread.server.live = { ...app, prompts: [first] };
+    unread.server.readable = false;
+    await unread.press();
+    equal([asks(unread.trial), unread.trial.state.trialWordingUnread], [undefined, commit], "a failed read asked from an outdated list");
+    unread.server.readable = true;
+    await unread.trial.checkLiveTrial();
+    equal([asks(unread.trial), unread.trial.state.trialWordingUnread], [undefined, undefined], "Check again did not clear the failed read");
+    await unread.press();
+    equal(asks(unread.trial), [false, listed([first])], "the next press did not ask with the list just read");
+
+    // The app ended meanwhile, so nothing is left to ask about.
+    const gone = await trialOf([]);
+    gone.server.live = { state: "none" };
+    await gone.press();
+    equal([asks(gone.trial), gone.trial.state.trialStart?.state], [undefined, action === "start" ? "refused" : undefined],
+      "a refused request with no app left");
+  }
 
   // 4. ProjectChannel renders a person question's service post in place, with
   // no addressed-to-you cue: the post itself is the question thread.

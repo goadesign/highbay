@@ -14,7 +14,9 @@ import {
 import type { WorkspaceActionAvailability, WorkspaceRequest } from "../../workspace-route";
 import { missingTestsNoun, verificationPassed } from "../../domain/verification";
 import { MergeReviewPane, useMergeReview } from "./merge-review";
-import { LiveTrialPanel, type LiveTrialDraft, type LiveTrialOperation, type LiveTrialStart } from "./live-trial-panel";
+import {
+  LiveTrialPanel, type LiveTrialDraft, type LiveTrialOperation, type LiveTrialQuestion, type LiveTrialStart,
+} from "./live-trial-panel";
 import { CheckAgainButton, VerificationEvidencePanel, VerificationGroups } from "./verification-evidence";
 import {
   agreementAddress, formatVerificationEnvironment, verificationAgreedFlows,
@@ -41,6 +43,8 @@ export interface VerdictLiveTrial {
   live?: LiveTargetStatus;
   nextModel?: ModelConnection;
   start?: LiveTrialStart;
+  question?: LiveTrialQuestion;
+  wordingUnread: boolean;
   cannotStart?: CannotStartResult;
   builderServices: readonly string[];
   checking: boolean;
@@ -55,7 +59,9 @@ export interface VerdictLiveTrial {
   onAsk: (text: string, service?: string) => Promise<boolean>;
   onStart: () => void;
   onCheckAgain: () => void;
-  onStop: (candidateCommit: string) => void;
+  onStop: () => void;
+  onAnswer: () => void;
+  onCloseQuestion: () => void;
   onConfigure: (model: Operations["configure_model"]["request"]) => Promise<boolean>;
 }
 
@@ -363,6 +369,8 @@ export function VerdictView({
             live={liveTrial.live}
             nextModel={liveTrial.nextModel}
             start={liveTrial.start}
+            question={liveTrial.question}
+            wordingUnread={liveTrial.wordingUnread}
             cannotStart={liveTrial.cannotStart === undefined ? undefined : (
               <p className="verdict-current-banner">
                 <span>{liveTrial.cannotStart.reason}</span>
@@ -386,6 +394,8 @@ export function VerdictView({
             onStart={liveTrial.onStart}
             onCheckAgain={liveTrial.onCheckAgain}
             onStop={liveTrial.onStop}
+            onAnswer={liveTrial.onAnswer}
+            onCloseQuestion={liveTrial.onCloseQuestion}
             onConfigure={liveTrial.onConfigure}
           />
         )}

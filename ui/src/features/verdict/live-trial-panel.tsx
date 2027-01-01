@@ -19,7 +19,7 @@ function formatProviderName(provider: string): string {
 }
 
 // RunningApp is the live target while it runs.
-type RunningApp = Extract<LiveTargetStatus["live_target"], { state: "running" }>;
+export type RunningApp = Extract<LiveTargetStatus["live_target"], { state: "running" }>;
 type TrialProvider = NonNullable<Operations["configure_model"]["request"]["provider"]>;
 export type TrialModelDraft = { kind: "direct"; provider: TrialProvider; model: string } |
   { kind: "gateway"; address: string };
@@ -32,7 +32,7 @@ export interface LiveTrialDraft {
 }
 
 // LiveTrialOperation is the tab action, other than Start, whose reply is due.
-export type LiveTrialOperation = "send_team_message" | "stop_live_target" | "configure_model";
+export type LiveTrialOperation = "send_team_message" | "stop_result" | "configure_model";
 
 // LiveTrialStart is a press of Start locally that the live target does not
 // show yet: sending has no reply so far; refused says why the server started
@@ -43,6 +43,16 @@ export type LiveTrialStart =
   | { state: "refused"; message: string; modelRequired: boolean }
   | { state: "unconfirmed" };
 
+// LiveTrialQuestion asks before starting this result or stopping its app
+// discards prompts, the changed wording the running app had when it was asked.
+// changed means an earlier request was refused because that wording was
+// different by then, so nothing was stopped.
+export interface LiveTrialQuestion {
+  action: "start" | "stop";
+  prompts: RunningApp["prompts"];
+  changed: boolean;
+}
+
 export interface LiveTrialPanelProps {
   selection: LiveTargetTrialRef;
   live?: LiveTargetStatus;
@@ -50,6 +60,11 @@ export interface LiveTrialPanelProps {
   // start is this result's latest press of Start locally, until the live
   // target shows what it did.
   start?: LiveTrialStart;
+  // question waits for the person's answer before wording is discarded.
+  question?: LiveTrialQuestion;
+  // wordingUnread means a start or stop was refused because the wording
+  // changed, and the current list could not be read.
+  wordingUnread?: boolean;
   // cannotStart says why this result can never be started, such as one from an
   // earlier version of its build, and links where to go instead. The server
   // refuses every other case itself.
@@ -70,9 +85,14 @@ export interface LiveTrialPanelProps {
   onOpenChannel?: () => void;
   onAsk: (text: string, service?: string) => Promise<boolean>;
   onStart: () => void;
-  // onCheckAgain reads the live target after a start whose reply was lost.
+  // onCheckAgain reads the live target again when the page could not tell
+  // what runs.
   onCheckAgain: () => void;
-  onStop: (candidateCommit: string) => void;
+  onStop: () => void;
+  // onAnswer agrees to the question, and onCloseQuestion leaves everything as
+  // it is.
+  onAnswer: () => void;
+  onCloseQuestion: () => void;
   // onConfigure saves the model for the next start and reports whether it did.
   onConfigure: (model: Operations["configure_model"]["request"]) => Promise<boolean>;
 }
@@ -85,15 +105,32 @@ const UNBUILT_RESULT = {
   build: "The services or acceptance tests didn’t build. Ask the Builder to fix the services, or the Tester to fix the tests. Then start the new result.",
 };
 
+// QUESTION words what each action discards. changed replaces effect after the
+// server refused an earlier request because of newer wording.
+const QUESTION = {
+  start: {
+    title: "Start this result?",
+    effect: "Another result is running with changed prompt wording. Starting this one stops it and discards any wording that isn’t committed.",
+    changed: "Prompt wording changed before the other app was stopped, so it is still running. Starting this result stops it and discards any wording that isn’t committed.",
+    agree: "Start this result",
+  },
+  stop: {
+    title: "Stop this app?",
+    effect: "Stopping this app discards any changed prompt wording that isn’t committed.",
+    changed: "Prompt wording changed before this app was stopped, so it is still running. Stopping it discards any wording that isn’t committed.",
+    agree: "Stop",
+  },
+};
+
 // LiveTrialPanel matches the observed candidate before showing its endpoints or Stop.
 // What is happening and its one action keep the same place in every state, so the
 // button the person pressed stays put, with its focus, while the app starts and runs.
 export function LiveTrialPanel({
-  selection, live, nextModel, start, cannotStart, operatorTests = false, builderServices = [], checking, verified,
-  pending, operation, error, notice, draft, onChangeDraft, onOpenChannel, onAsk, onStart, onCheckAgain, onStop, onConfigure,
+  selection, live, nextModel, start, question, wordingUnread = false, cannotStart, operatorTests = false,
+  builderServices = [], checking, verified, pending, operation, error, notice, draft, onChangeDraft, onOpenChannel,
+  onAsk, onStart, onCheckAgain, onStop, onAnswer, onCloseQuestion, onConfigure,
 }: LiveTrialPanelProps) {
   const askAudienceID = React.useId();
-  const [confirmingReplace, setConfirmingReplace] = React.useState(false);
   const serviceKey = draft.serviceKey || selection.service_key || "";
   const words = draft.words;
   const modelDraft = draft.modelDraft;
@@ -135,12 +172,7 @@ export function LiveTrialPanel({
       : undefined;
   const canStart = observed !== undefined && running === undefined && !unconfirmed && !otherStarting &&
     cannotStart === undefined && observed.state !== "not_confirmed_stopped";
-  // Starting this result discards the prompt wording the other app is trying.
-  const discarded = other?.prompts ?? [];
-  const requestStart = () => {
-    if (discarded.length > 0) setConfirmingReplace(true);
-    else onStart();
-  };
+  const asked = QUESTION[question?.action ?? "start"];
   // Saving the model a start needed closes the form, so a reader whose focus
   // was there continues at the app's own button. When saving opens the question
   // at once, closing the question does the same.
@@ -159,7 +191,11 @@ export function LiveTrialPanel({
   return (
     <section id="live-trial-panel" className="trial-panel surface-card" aria-label="Try it live">
       <div className="trial-content">
-        {error === undefined ? null : <p className="workspace-error" role="alert">{error}</p>}
+        {wordingUnread ? (
+          <Alert variant="warning" role="alert">
+            Prompt wording changed, so nothing was stopped, and Highbay couldn’t load the current list.
+          </Alert>
+        ) : error === undefined ? null : <p className="workspace-error" role="alert">{error}</p>}
         {notice === undefined ? null : <p role="status">{notice}</p>}
         {onOpenChannel === undefined || notice === undefined ? null : (
           <LinkButton variant="text" onClick={onOpenChannel}>Open Project channel</LinkButton>
@@ -194,14 +230,15 @@ export function LiveTrialPanel({
         )}
         <TrialAction
           ref={action}
-          action={running !== undefined ? "stop" : starting ? "starting" : unconfirmed ? "check" : canStart && !modelRequired ? "start" : undefined}
+          action={wordingUnread ? "check" : running !== undefined ? "stop" : starting ? "starting"
+            : unconfirmed ? "check" : canStart && !modelRequired ? "start" : undefined}
           again={failure === undefined ? undefined
             : refused !== undefined || (settled?.state === "start_failed" && settled.failed_step === "build") ? "after_fix" : "now"}
           pending={pending}
-          stopping={operation === "stop_live_target"}
-          onStart={requestStart}
+          stopping={operation === "stop_result"}
+          onStart={onStart}
           onCheckAgain={onCheckAgain}
-          onStop={() => { if (running !== undefined) onStop(running.candidate_commit); }}
+          onStop={onStop}
         />
         {starting ? (
           <p className="highbay-muted">Building and starting this result can take a few minutes. You can leave this tab and come back.</p>
@@ -293,29 +330,26 @@ export function LiveTrialPanel({
             onChangeDraft={setModelDraft}
             onConfigure={(model) => {
               // A start that waited only for the model continues once it is saved.
-              void onConfigure(model).then((saved) => { if (saved && modelRequired) requestStart(); });
+              void onConfigure(model).then((saved) => { if (saved && modelRequired) onStart(); });
             }}
           />
         )}
       </div>
       <ModalDialog
-        id="live-trial-replace"
-        open={confirmingReplace && canStart && discarded.length > 0}
-        title="Start this result?"
-        onClose={() => setConfirmingReplace(false)}
+        id="live-trial-question"
+        open={question !== undefined && (question.action === "stop" ? running !== undefined : canStart)}
+        title={asked.title}
+        onClose={onCloseQuestion}
         returnFocusTo={() => action.current}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setConfirmingReplace(false)}>Cancel</Button>
-            <WorkspaceWriteButton variant="primary" disabled={pending} onClick={() => {
-              setConfirmingReplace(false);
-              onStart();
-            }}>Start this result</WorkspaceWriteButton>
+            <Button variant="secondary" onClick={onCloseQuestion}>Cancel</Button>
+            <WorkspaceWriteButton variant="primary" disabled={pending} onClick={onAnswer}>{asked.agree}</WorkspaceWriteButton>
           </>
         }
       >
-        <p>Another result is running with changed prompt wording. Starting this one stops it and discards any wording that isn’t committed.</p>
-        <ul>{discarded.map((prompt) => <TrialPrompt key={JSON.stringify([prompt.service_key, prompt.prompt_id])} prompt={prompt} />)}</ul>
+        <p>{question?.changed === true ? asked.changed : asked.effect}</p>
+        <ul>{question?.prompts.map((prompt) => <TrialPrompt key={JSON.stringify([prompt.service_key, prompt.prompt_id])} prompt={prompt} />)}</ul>
       </ModalDialog>
     </section>
   );

@@ -2188,8 +2188,7 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	StartLiveTargetPayloadTransport struct {
-		// Owned, confirmed change of the open build: the Builder takes it from
-		// get_builder_assignment, the views page from the workspace overview.
+		// Owned, confirmed change from get_builder_assignment.
 		ChangeID *string `json:"change_id"`
 		// Full commit ID to build, in the candidate repository's object format.
 		CandidateCommit *string `json:"candidate_commit"`
@@ -4216,16 +4215,16 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	LivePromptTransport struct {
+		// When the live target first accepted the version in force. A later draft that
+		// the target answers with the same version, such as the same text sent again,
+		// keeps this time.
+		AcceptedAt *string `json:"accepted_at"`
 		// Service key owning this prompt in a multi-service live target.
 		ServiceKey *string `json:"service_key,omitempty"`
 		// Registered prompt identifier.
 		PromptID *string `json:"prompt_id"`
 		// Version of the text in force, as the live target returned it.
 		Version *string `json:"version"`
-		// When the live target first accepted the version in force. A later draft that
-		// the target answers with the same version, such as the same text sent again,
-		// keeps this time.
-		AcceptedAt *string `json:"accepted_at"`
 	}
 	// LiveServiceTargetTransport is the internal JSON transport type for LiveServiceTargetTransport.
 	// It lives in the toolset-local http package and is used only for JSON
