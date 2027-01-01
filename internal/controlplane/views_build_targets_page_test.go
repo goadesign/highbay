@@ -6,9 +6,11 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -44,6 +46,39 @@ type buildProposalPageFixture struct {
 	earlier     *genhighbay.ChangeCard
 	latest      *genhighbay.ChangeCard
 	refuseStart bool
+}
+
+// earlierAgreementPageFixture changes an earlier Agreement just before the
+// dependent confirmation arrives. All confirmations run through the server.
+type earlierAgreementPageFixture struct {
+	*buildProposalPageFixture
+	beforeDependent func()
+	fired           atomic.Bool
+}
+
+// ConfirmIntent lets the first dependent confirmation race with another tab.
+func (fixture *earlierAgreementPageFixture) ConfirmIntent(
+	ctx context.Context, payload *genhighbay.ConfirmIntentPayload,
+) (*genhighbay.ChangeCard, error) {
+	if payload.ChangeID == fixture.latest.ChangeID && fixture.fired.CompareAndSwap(false, true) {
+		fixture.beforeDependent()
+	}
+	return fixture.ControlPlane.ConfirmIntent(ctx, payload)
+}
+
+// GetWorkspace leaves an earlier request's new title out of the separate
+// workspace read, as when Studio sees the new Agreement first.
+func (fixture *earlierAgreementPageFixture) GetWorkspace(
+	ctx context.Context,
+) (*genhighbay.WorkspaceOverview, error) {
+	workspace, err := fixture.buildProposalPageFixture.GetWorkspace(ctx)
+	if err != nil || !fixture.fired.Load() {
+		return workspace, err
+	}
+	workspace.AgreementSummaries = slices.DeleteFunc(workspace.AgreementSummaries, func(item *genhighbay.AgreedChangeSummary) bool {
+		return item.ChangeID == fixture.earlier.ChangeID
+	})
+	return workspace, nil
 }
 
 // newWorkingCopyPageFixture serves one unresolved review on an accepted target.
@@ -1082,6 +1117,146 @@ page.close();
 `)
 }
 
+// TestViewsPageReviewsChangedEarlierAgreement confirms the first request,
+// refuses the dependent request against a stale Agreement, and shows the
+// current choice in both views before a new confirmation can start Build.
+func TestViewsPageReviewsChangedEarlierAgreement(t *testing.T) {
+	t.Parallel()
+	f := newDeclinedAnswersFixture(t)
+	require.NoError(t, f.cp.Close())
+	f.cp = pageControlPlane(t, f.options)
+	key := declinedNewKey
+	choice := *f.decisions[key]
+	choice.FlowKey = declinedLaterFlow
+	choice.Options = append(choice.Options[:1:1], decisionOption("Text the summary", "Text the summary when the incident closes."))
+	f.decisions[key] = &choice
+	propose := func(id, title string) *genhighbay.ChangeCard {
+		analysis := studioCP1Analysis()
+		analysis.Summary = title
+		card, err := proposeWithBriefFixture(t, f.cp, f.guide, title, &genhighbay.ProposeChangePayload{
+			ChangeID: id, StoryRefreshOpID: f.evaluate(id, key), Analysis: analysis,
+		})
+		require.NoError(t, err)
+		f.card = card
+		return card
+	}
+	review := func(card *genhighbay.ChangeCard) {
+		_, err := submitDesignReviewFixture(t, f.cp, asCaller(pageOwner, CallerSkeptic), &genhighbay.SubmitDesignReviewPayload{
+			ChangeID: card.ChangeID, ReviewedRevision: card.RequestRevision,
+			Findings: []*genhighbay.ReportedSkepticFinding{}, Rechecks: []*genhighbay.ReportedSkepticRecheck{},
+		})
+		require.NoError(t, err)
+	}
+	earlier := propose("summary", "Send an incident summary")
+	f.answer(key, 0)
+	review(earlier)
+	f.earlier = earlier
+	latest := propose("returns", "Notify customers about returns")
+	review(latest)
+	f.earlier = nil
+	fixture := &earlierAgreementPageFixture{
+		buildProposalPageFixture: &buildProposalPageFixture{ControlPlane: f.cp, earlier: earlier, latest: latest},
+		beforeDependent: func() {
+			card, err := f.cp.GetChange(f.user, &genhighbay.GetChangePayload{ChangeID: earlier.ChangeID})
+			require.NoError(t, err)
+			require.Equal(t, StatusConfirmed, card.Status)
+			f.card = card
+			revise := func(tag string) {
+				analysis := studioCP1RevisionAnalysis(f.card.Examples)
+				analysis.Summary = earlier.Summary
+				card, err := f.cp.ReviseChange(f.guide, &genhighbay.ReviseChangePayload{
+					ChangeID: earlier.ChangeID, RequestRevision: f.latest(), Prompt: f.card.Prompt,
+					RevisionNote: "Update the summary.", StoryRefreshOpID: f.evaluate(tag, key), Analysis: analysis,
+				})
+				require.NoError(t, err)
+				f.card = card
+			}
+			revise("another design")
+			require.NoError(t, f.agree())
+			revise("summary")
+			f.answer(key, 1)
+			require.NoError(t, f.agree())
+		},
+	}
+	path := f.cp.cards.path(latest.ChangeID)
+	before, err := os.ReadFile(path)
+	require.NoError(t, err)
+	ps := startPageServer(t, fixture)
+	ps.act("check-refusal", func() {
+		after, err := os.ReadFile(path)
+		assert.NoError(t, err)
+		assert.Equal(t, before, after, "the refused dependent Agreement mutated its proposal")
+	})
+	runPageScript(t, ps, map[string]any{
+		"change": latest.ChangeID, "revision": latest.RequestRevision, "title": latest.Summary,
+		"earlier": earlier.ChangeID, "earlierTitle": earlier.Summary,
+	}, `
+const search = "?change=" + input.change + "&revision=" + input.revision;
+const page = await openPage(origin, {link: input.link, search: search + "&walk=scope"});
+const panel = ".proposal-agreement";
+const walkPanel = ".walk-story " + panel;
+const button = (label, root = panel) => page.$$(root + " button").find(item => item.textContent.trim() === label && !item.disabled);
+const confirmations = () => page.sent("POST", "/changes/confirm");
+const additions = () => page.sent("POST", "/build/target");
+(await until(() => page.$('main a[aria-label^="Previous flow"]'), "Walk scope did not link to the last flow")).click();
+const agree = await until(() => button("Agree and build", walkPanel), "the last Walk flow did not offer the combined agreement");
+agree.focus();
+agree.click();
+await until(() => confirmations()[1]?.status === 409, "the dependent confirmation did not refuse the stale Agreement");
+await control(origin, "act", {key: "check-refusal"});
+const saved = JSON.parse(confirmations()[0].answer);
+expect(confirmations()[0].status === 200 && saved.change_id === input.earlier, "the earlier request did not save");
+expect(confirmations()[1].body.reviewed_predecessors[0].request_revision === saved.request_revision,
+  "the refused request did not name the exact earlier Agreement from the first confirmation");
+const reviewChanges = await until(() => button("Show updated choices", walkPanel), "the last Walk flow did not keep Show updated choices beside the attempted agreement");
+expect(!button("Agree and build") && !agree.isConnected && additions().length === 0, "the stale Agree control survived the refusal");
+expect(page.win.document.activeElement === page.$(walkPanel + " [role=alert] h3"),
+  "the interruption did not focus the review notice in the Walk flow");
+expect(page.text(walkPanel).includes("No build started."), "Walk did not explain the result of the partial save");
+expect(page.$$(walkPanel + " [role=alert] a").some(link =>
+  link.textContent === input.earlierTitle && new URL(link.href).searchParams.get("revision") === saved.request_revision),
+  "partial progress did not link to the exact Agreement that was saved");
+expect(page.win.location.search.includes(input.revision) && !page.$$(walkPanel + " [role=alert] a").some(link =>
+  new URL(link.href).searchParams.get("revision") === input.revision),
+  "the notice moved away from or added a link back to the proposal already open");
+
+page.$(".walk-bar a").click();
+await until(() => page.$("main")?.dataset.view === "proposal" && button("Show updated choices"),
+  "Overview lost the review gate after leaving Walk");
+const reviewOnOverview = button("Show updated choices");
+expect(!reviewChanges.isConnected && !button("Agree and build"), "reopening Overview offered approval before review");
+reviewOnOverview.focus();
+expect(reviewOnOverview.isConnected && page.win.document.activeElement === reviewOnOverview,
+  "the Overview review control could not receive focus: " + reviewOnOverview.outerHTML);
+reviewOnOverview.click();
+const heading = await until(() => {
+  const title = page.$(panel + " [role=status] h3");
+  return title?.textContent === "Updated choices" && title;
+}, "Show updated choices did not reveal the current choices");
+expect(page.win.document.activeElement === heading,
+  "Show updated choices left focus on " + page.win.document.activeElement?.outerHTML.slice(0, 200));
+expect(page.text(panel).includes("Text the summary when the incident closes."), "the person could not read the current commitment");
+expect(!page.text(panel).includes("Email the summary") && confirmations().length === 2 && additions().length === 0,
+  "review showed the superseded choice or sent an approval on its own");
+const read = page.sent("GET", "/studio/snapshot").filter(item =>
+  item.search.includes(input.change) && item.status === 200).at(-1);
+const current = JSON.parse(read.answer).based_on.find(item => item.change_id === input.earlier).state.agreed_revision;
+expect(page.sent("GET", "/studio/snapshot").some(item => item.status === 200 &&
+  new URLSearchParams(item.search).get("change_id") === input.earlier &&
+  new URLSearchParams(item.search).get("request_revision") === current),
+  "showing the new promise did not read the exact saved earlier revision");
+expect(current !== saved.request_revision && page.$$(panel + " [role=status] a").some(link =>
+  link.textContent.trim() === "Current version of " + input.earlierTitle && new URL(link.href).searchParams.get("revision") === current),
+  "the evidence did not name and link the distinct, current earlier Agreement");
+(await until(() => button("Agree and build"), "review did not restore the separate Agree action")).click();
+const add = await until(() => additions()[0]?.status === 200 && additions()[0], "the reviewed Agreements were not added");
+expect(confirmations().length === 3 && confirmations()[2].body.reviewed_predecessors[0].request_revision === current &&
+  add.body.agreements[0].request_revision === current, "Agree or Build sent a revision different from the review");
+await until(() => page.$("main")?.dataset.view === "build", "Build did not open with the new Agreements");
+page.close();
+`)
+}
+
 // TestViewsPageFollowsARevisedEarlierRequest keeps a proposal open while the
 // request it was designed on gets a new revision. The next workspace change
 // rereads the proposal and makes Agree unavailable, without a reload. The page
@@ -1113,7 +1288,7 @@ await control(origin, "act", {key: "revise-earlier"});
 await until(() => page.text(".proposal-agreement-earlier").includes("Revised since this design"),
   "the open proposal did not show that its earlier request was revised");
 expect(reads().length > before, "the workspace change did not reread the proposal");
-expect(agree()?.disabled === true, "Agree stayed available after the earlier request was revised");
+expect(agree() === undefined || agree().disabled, "Agree stayed available after the earlier request was revised");
 expect(page.text(".proposal-agreement-earlier").includes("You can’t agree because an earlier request below changed after this design."),
   "the panel did not say why Agree is unavailable");
 expect(!page.text("main").includes("The Architect needs to update this design before you can agree."),

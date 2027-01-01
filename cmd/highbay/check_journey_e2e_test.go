@@ -214,7 +214,7 @@ func journeyBuild(
 	require.NoError(t, err)
 	confirmCtx, cancelConfirm := context.WithTimeout(t.Context(), journeyCallTimeout)
 	defer cancelConfirm()
-	reviewID := studioWaiverReviewID(t, confirmCtx, user.GetStudioSnapshot, proposed)
+	agreement := studioWaiverAgreement(t, confirmCtx, user.GetStudioSnapshot, proposed)
 	confirmed, err := user.ConfirmIntent(confirmCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:             proposed.ChangeID,
 		RequestRevision:      proposed.RequestRevision,
@@ -222,7 +222,9 @@ func journeyBuild(
 		Answers:              map[string]string{},
 		Examples:             proposed.Examples,
 		WaiveSkeptic:         true,
-		WaiveReviewID:        reviewID,
+		WaiveReviewID:        agreement.ReviewID,
+		ReviewedChoices:      agreement.Choices,
+		ReviewedRemovals:     agreement.Removals,
 	})
 	require.NoError(t, err)
 	buildCtx, cancelBuild := context.WithTimeout(t.Context(), journeyCallTimeout)

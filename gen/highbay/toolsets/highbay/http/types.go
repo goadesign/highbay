@@ -367,6 +367,14 @@ type (
 		// agreement returned for each earlier request. Send an empty list for a
 		// standalone change.
 		ReviewedPredecessors []*ChangeRevisionTransport `json:"reviewed_predecessors"`
+		// The choices the person saw in the proposal's agreement review, or the
+		// earlier proposal's review when several requests are agreed together. Send []
+		// when there are none. Highbay refuses with conflict when agreeing would save
+		// anything else. Refining an agreement already in force does not use this list.
+		ReviewedChoices []*AgreementChoiceTransport `json:"reviewed_choices"`
+		// The earlier choices the person reviewed as ending with this Agreement,
+		// exactly as listed beside the reviewed choices. Send [] when there are none.
+		ReviewedRemovals []*DroppedChoiceTransport `json:"reviewed_removals"`
 		// Selected resolution per ambiguity question ID. Answer every current
 		// question, and give each value exactly as one string from that question's
 		// options, character for character. A decision that no option expresses, or an
@@ -2475,6 +2483,21 @@ type (
 		// Identifier of the exact saved revision.
 		RequestRevision *string `json:"request_revision"`
 	}
+	// AgreementChoiceTransport is the internal JSON transport type for AgreementChoiceTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	AgreementChoiceTransport struct {
+		// Stable key of the Decision.
+		DecisionKey *string `json:"decision_key"`
+		// The question the choice answers.
+		Question *string `json:"question"`
+		// Label of the chosen option, or the person's own words.
+		Answer *string `json:"answer"`
+		// Exact promise the Agreement authorizes. Omitted when the answer is saved
+		// without authorizing a promise, for example on an unfinished Flow.
+		Commitment *string `json:"commitment,omitempty"`
+	}
 	// AgreementIndependentReviewTransport is the internal JSON transport type for AgreementIndependentReviewTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4060,6 +4083,18 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	DropAnsweredQuestionTransport struct {
+	}
+	// DroppedChoiceTransport is the internal JSON transport type for DroppedChoiceTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DroppedChoiceTransport struct {
+		// Stable key of the Decision.
+		DecisionKey *string `json:"decision_key"`
+		// The question the person answered earlier.
+		Question *string `json:"question"`
+		// The earlier answer, its exact promise, and the revision that recorded it.
+		Previous *RecordedCommitmentTransport `json:"previous"`
 	}
 	// EarlierAnswerReviewTransport is the internal JSON transport type for EarlierAnswerReviewTransport.
 	// It lives in the toolset-local http package and is used only for JSON

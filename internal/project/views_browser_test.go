@@ -1289,6 +1289,7 @@ func checkViewsSessionInBrowser(t *testing.T) {
 	confirmBody, err := genhighbay.EncodeConfirmIntentPayload(&genhighbay.ConfirmIntentPayload{
 		ChangeID: target.ChangeID, RequestRevision: target.RequestRevision, Answers: map[string]string{}, Examples: target.Examples,
 		ReviewedPredecessors: target.BasedOn,
+		ReviewedChoices:      []*genhighbay.AgreementChoice{}, ReviewedRemovals: []*genhighbay.DroppedChoice{},
 	})
 	require.NoError(t, err)
 	invoices := proposeChange(t, origin, guide, "invoices")

@@ -20,6 +20,8 @@ interface WalkViewProps {
   flows: StudioFlow[];
   snapshot: StudioSnapshot;
   agreement?: (closing: boolean) => React.ReactNode;
+  agreementHasChoices?: boolean;
+  agreementReview?: React.ReactNode;
   agreementDescribesFlow?: boolean;
   reviewRecovery?: React.ReactNode;
   note?: React.ReactNode;
@@ -31,7 +33,7 @@ interface WalkViewProps {
 type WalkFeedback = (row: CorrectionRow, position: WalkPosition, branch?: string) => React.ReactNode;
 
 // WalkView reads a saved proposal without recording a review or changing the design.
-export function WalkView({ changeID, revision, saved, earlier, overviewAddress, position, flows, snapshot, agreement, agreementDescribesFlow, reviewRecovery, note, disabled, onNavigate, feedback }: WalkViewProps) {
+export function WalkView({ changeID, revision, saved, earlier, overviewAddress, position, flows, snapshot, agreement, agreementHasChoices, agreementReview, agreementDescribesFlow, reviewRecovery, note, disabled, onNavigate, feedback }: WalkViewProps) {
   const designAddress = (design: DesignPosition): WorkspaceAddress =>
     ({ kind: "change", id: changeID, proposal: { revision, saved, design } });
   const scope: WalkPosition = { kind: "scope" };
@@ -104,12 +106,21 @@ export function WalkView({ changeID, revision, saved, earlier, overviewAddress, 
             )) : null}
           </div>
         ) : null}
-        {agreement === undefined || (position.kind !== "scope" && nextFlow === undefined) ? null : (
-          <div className="walk-bar-end">{agreement(position.kind === "scope")}</div>
+        {position.kind !== "flow" || nextFlow === undefined || (agreement === undefined && agreementReview === undefined) ? null : (
+          <div className="walk-bar-end">
+            {agreementReview !== undefined || agreementHasChoices ? (
+              <WorkspaceLink variant="accent" address={walkAddress(scope)} onNavigate={onNavigate}>
+                {agreementReview === undefined ? "Review choices" : "Review updated choices"}
+              </WorkspaceLink>
+            ) : agreement?.(false)}
+          </div>
         )}
       </nav>
       {reviewRecovery === undefined ? null : <p className="walk-status">{reviewRecovery}</p>}
       {snapshot.stale ? <p className="walk-status" role="status">Showing the last evaluated design.</p> : null}
+      {position.kind !== "scope" || (agreementReview === undefined && agreement === undefined) ? null : (
+        <div className="walk-agreement-review">{agreementReview ?? agreement?.(true)}</div>
+      )}
       {position.kind === "scope" ? (
         <WalkReading boundary={boundary} index={index} snapshot={snapshot}
           address={designAddress} flowAddress={walkAddress} onNavigate={onNavigate}
@@ -145,7 +156,7 @@ export function WalkView({ changeID, revision, saved, earlier, overviewAddress, 
                 )}
               </nav>
             )}
-            {nextFlow === undefined ? agreement?.(true) : null}
+            {nextFlow === undefined ? agreementReview ?? agreement?.(true) : null}
             {boundary === undefined && index === undefined ? null : (
               <div className="workspace-actions">
                 {boundary === undefined ? null : (

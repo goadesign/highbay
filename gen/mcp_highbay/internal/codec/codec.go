@@ -9100,6 +9100,51 @@ func ValidateConfirmIntentPayloadAcceptanceExampleTransport(value *ConfirmIntent
 	return err
 }
 
+// ConfirmIntentPayloadAgreementChoiceTransport stores JSON fields until they have been validated.
+type ConfirmIntentPayloadAgreementChoiceTransport struct {
+	// Stable key of the Decision.
+	DecisionKey *string `json:"decision_key"`
+	// The question the choice answers.
+	Question *string `json:"question"`
+	// Label of the chosen option, or the person's own words.
+	Answer *string `json:"answer"`
+	// Exact promise the Agreement authorizes. Omitted when the answer is saved
+	// without authorizing a promise, for example on an unfinished Flow.
+	Commitment *string `json:"commitment,omitempty"`
+}
+
+// ValidateConfirmIntentPayloadAgreementChoiceTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentPayloadAgreementChoiceTransport(value *ConfirmIntentPayloadAgreementChoiceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if value.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.DecisionKey != nil {
+		if utf8.RuneCountInString(*value.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *value.DecisionKey, utf8.RuneCountInString(*value.DecisionKey), 1, true))
+		}
+	}
+	if value.Answer != nil {
+		if utf8.RuneCountInString(*value.Answer) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.answer", *value.Answer, utf8.RuneCountInString(*value.Answer), 1, true))
+		}
+	}
+	if value.Commitment != nil {
+		if utf8.RuneCountInString(*value.Commitment) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.commitment", *value.Commitment, utf8.RuneCountInString(*value.Commitment), 1, true))
+		}
+	}
+	return err
+}
+
 // ConfirmIntentPayloadChangeRevisionTransport stores JSON fields until they have been validated.
 type ConfirmIntentPayloadChangeRevisionTransport struct {
 	// Identifier of the Change Card.
@@ -9133,6 +9178,43 @@ func ValidateConfirmIntentPayloadChangeRevisionTransport(value *ConfirmIntentPay
 	return err
 }
 
+// ConfirmIntentPayloadDroppedChoiceTransport stores JSON fields until they have been validated.
+type ConfirmIntentPayloadDroppedChoiceTransport struct {
+	// Stable key of the Decision.
+	DecisionKey *string `json:"decision_key"`
+	// The question the person answered earlier.
+	Question *string `json:"question"`
+	// The earlier answer, its exact promise, and the revision that recorded it.
+	Previous *ConfirmIntentPayloadRecordedCommitmentTransport `json:"previous"`
+}
+
+// ValidateConfirmIntentPayloadDroppedChoiceTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentPayloadDroppedChoiceTransport(value *ConfirmIntentPayloadDroppedChoiceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if value.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if value.Previous == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("previous", "body"))
+	}
+	if value.DecisionKey != nil {
+		if utf8.RuneCountInString(*value.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *value.DecisionKey, utf8.RuneCountInString(*value.DecisionKey), 1, true))
+		}
+	}
+	if value.Previous != nil {
+		if err2 := ValidateConfirmIntentPayloadRecordedCommitmentTransport(value.Previous); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
 // ConfirmIntentPayloadKeepProposalArchitectureTransport stores JSON fields until they have been validated.
 type ConfirmIntentPayloadKeepProposalArchitectureTransport struct {
 }
@@ -9143,6 +9225,53 @@ func ValidateConfirmIntentPayloadKeepProposalArchitectureTransport(value *Confir
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// ConfirmIntentPayloadRecordedCommitmentTransport stores JSON fields until they have been validated.
+type ConfirmIntentPayloadRecordedCommitmentTransport struct {
+	// Label of the option the person chose.
+	Option *string `json:"option"`
+	// Exact promise the person authorized.
+	Commitment *string `json:"commitment"`
+	// Saved change and revision that recorded the choice.
+	Source *ConfirmIntentPayloadChangeRevisionTransport `json:"source"`
+	// Name of the change where this Decision belongs.
+	Summary *string `json:"summary"`
+}
+
+// ValidateConfirmIntentPayloadRecordedCommitmentTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentPayloadRecordedCommitmentTransport(value *ConfirmIntentPayloadRecordedCommitmentTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Option == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("option", "body"))
+	}
+	if value.Commitment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commitment", "body"))
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.Option != nil {
+		if utf8.RuneCountInString(*value.Option) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.option", *value.Option, utf8.RuneCountInString(*value.Option), 1, true))
+		}
+	}
+	if value.Commitment != nil {
+		if utf8.RuneCountInString(*value.Commitment) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.commitment", *value.Commitment, utf8.RuneCountInString(*value.Commitment), 1, true))
+		}
+	}
+	if value.Source != nil {
+		if err2 := ValidateConfirmIntentPayloadChangeRevisionTransport(value.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return err
 }
 
@@ -9168,6 +9297,14 @@ type ConfirmIntentPayloadTransport struct {
 	// agreement returned for each earlier request. Send an empty list for a
 	// standalone change.
 	ReviewedPredecessors []*ConfirmIntentPayloadChangeRevisionTransport `json:"reviewed_predecessors"`
+	// The choices the person saw in the proposal's agreement review, or the
+	// earlier proposal's review when several requests are agreed together. Send []
+	// when there are none. Highbay refuses with conflict when agreeing would save
+	// anything else. Refining an agreement already in force does not use this list.
+	ReviewedChoices []*ConfirmIntentPayloadAgreementChoiceTransport `json:"reviewed_choices"`
+	// The earlier choices the person reviewed as ending with this Agreement,
+	// exactly as listed beside the reviewed choices. Send [] when there are none.
+	ReviewedRemovals []*ConfirmIntentPayloadDroppedChoiceTransport `json:"reviewed_removals"`
 	// Selected resolution per ambiguity question ID. Answer every current
 	// question, and give each value exactly as one string from that question's
 	// options, character for character. A decision that no option expresses, or an
@@ -9207,6 +9344,12 @@ func ValidateConfirmIntentPayloadTransport(value *ConfirmIntentPayloadTransport)
 	if value.ReviewedPredecessors == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_predecessors", "body"))
 	}
+	if value.ReviewedChoices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_choices", "body"))
+	}
+	if value.ReviewedRemovals == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_removals", "body"))
+	}
 	if value.Answers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
 	}
@@ -9216,6 +9359,20 @@ func ValidateConfirmIntentPayloadTransport(value *ConfirmIntentPayloadTransport)
 	for _, e := range value.ReviewedPredecessors {
 		if e != nil {
 			if err2 := ValidateConfirmIntentPayloadChangeRevisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.ReviewedChoices {
+		if e != nil {
+			if err2 := ValidateConfirmIntentPayloadAgreementChoiceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.ReviewedRemovals {
+		if e != nil {
+			if err2 := ValidateConfirmIntentPayloadDroppedChoiceTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -74359,6 +74516,22 @@ func DecodeConfirmIntentPayload(data []byte) (out *highbay.ConfirmIntentPayload,
 			}
 			out.ReviewedPredecessors[i] = decodeConfirmIntentPayloadChangeRevisionTransportToChangeRevision(val)
 		}
+		out.ReviewedChoices = make([]*highbay.AgreementChoice, len(body.ReviewedChoices))
+		for i, val := range body.ReviewedChoices {
+			if val == nil {
+				out.ReviewedChoices[i] = nil
+				continue
+			}
+			out.ReviewedChoices[i] = decodeConfirmIntentPayloadAgreementChoiceTransportToAgreementChoice(val)
+		}
+		out.ReviewedRemovals = make([]*highbay.DroppedChoice, len(body.ReviewedRemovals))
+		for i, val := range body.ReviewedRemovals {
+			if val == nil {
+				out.ReviewedRemovals[i] = nil
+				continue
+			}
+			out.ReviewedRemovals[i] = decodeConfirmIntentPayloadDroppedChoiceTransportToDroppedChoice(val)
+		}
 		out.Answers = make(map[string]string, len(body.Answers))
 		for key, val := range body.Answers {
 			tk := key
@@ -78244,6 +78417,17 @@ func decodeConfirmIntentPayloadAcceptanceExampleTransportToAcceptanceExample(v *
 	return res
 }
 
+func decodeConfirmIntentPayloadAgreementChoiceTransportToAgreementChoice(v *ConfirmIntentPayloadAgreementChoiceTransport) *highbay.AgreementChoice {
+	res := &highbay.AgreementChoice{
+		DecisionKey: *v.DecisionKey,
+		Question:    *v.Question,
+		Answer:      *v.Answer,
+		Commitment:  v.Commitment,
+	}
+
+	return res
+}
+
 func decodeConfirmIntentPayloadChangeRevisionTransportToChangeRevision(v *ConfirmIntentPayloadChangeRevisionTransport) *highbay.ChangeRevision {
 	res := &highbay.ChangeRevision{
 		ChangeID:        *v.ChangeID,
@@ -78253,8 +78437,38 @@ func decodeConfirmIntentPayloadChangeRevisionTransportToChangeRevision(v *Confir
 	return res
 }
 
+func decodeConfirmIntentPayloadChangeRevisionTransportToChangeRevision2(v *ConfirmIntentPayloadChangeRevisionTransport) *highbay.ChangeRevision {
+	res := &highbay.ChangeRevision{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+	}
+
+	return res
+}
+
+func decodeConfirmIntentPayloadDroppedChoiceTransportToDroppedChoice(v *ConfirmIntentPayloadDroppedChoiceTransport) *highbay.DroppedChoice {
+	res := &highbay.DroppedChoice{
+		DecisionKey: *v.DecisionKey,
+		Question:    *v.Question,
+	}
+	res.Previous = decodeConfirmIntentPayloadRecordedCommitmentTransportToRecordedCommitment(v.Previous)
+
+	return res
+}
+
 func decodeConfirmIntentPayloadKeepProposalArchitectureTransportToKeepProposalArchitecture(v *ConfirmIntentPayloadKeepProposalArchitectureTransport) *highbay.KeepProposalArchitecture {
 	res := &highbay.KeepProposalArchitecture{}
+
+	return res
+}
+
+func decodeConfirmIntentPayloadRecordedCommitmentTransportToRecordedCommitment(v *ConfirmIntentPayloadRecordedCommitmentTransport) *highbay.RecordedCommitment {
+	res := &highbay.RecordedCommitment{
+		Option:     *v.Option,
+		Commitment: *v.Commitment,
+		Summary:    *v.Summary,
+	}
+	res.Source = decodeConfirmIntentPayloadChangeRevisionTransportToChangeRevision2(v.Source)
 
 	return res
 }

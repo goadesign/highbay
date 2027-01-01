@@ -310,6 +310,14 @@ type (
 		// agreement returned for each earlier request. Send an empty list for a
 		// standalone change.
 		ReviewedPredecessors []*ChangeRevision
+		// The choices the person saw in the proposal's agreement review, or the
+		// earlier proposal's review when several requests are agreed together. Send []
+		// when there are none. Highbay refuses with conflict when agreeing would save
+		// anything else. Refining an agreement already in force does not use this list.
+		ReviewedChoices []*AgreementChoice
+		// The earlier choices the person reviewed as ending with this Agreement,
+		// exactly as listed beside the reviewed choices. Send [] when there are none.
+		ReviewedRemovals []*DroppedChoice
 		// Selected resolution per ambiguity question ID. Answer every current
 		// question, and give each value exactly as one string from that question's
 		// options, character for character. A decision that no option expresses, or an
@@ -2121,6 +2129,18 @@ type (
 		// Identifier of the exact saved revision.
 		RequestRevision string
 	}
+	// AgreementChoice is a nested type used by the generated JSON contract.
+	AgreementChoice = struct {
+		// Stable key of the Decision.
+		DecisionKey string
+		// The question the choice answers.
+		Question string
+		// Label of the chosen option, or the person's own words.
+		Answer string
+		// Exact promise the Agreement authorizes. Omitted when the answer is saved
+		// without authorizing a promise, for example on an unfinished Flow.
+		Commitment *string
+	}
 	// AgreementIndependentReview is a nested type used by the generated JSON contract.
 	AgreementIndependentReview = struct {
 		// The change, revision and summary that the run checked.
@@ -3334,6 +3354,15 @@ type (
 	}
 	// DropAnsweredQuestion is a nested type used by the generated JSON contract.
 	DropAnsweredQuestion = struct {
+	}
+	// DroppedChoice is a nested type used by the generated JSON contract.
+	DroppedChoice = struct {
+		// Stable key of the Decision.
+		DecisionKey string
+		// The question the person answered earlier.
+		Question string
+		// The earlier answer, its exact promise, and the revision that recorded it.
+		Previous *RecordedCommitment
 	}
 	// EarlierAnswerReview is a nested type used by the generated JSON contract.
 	EarlierAnswerReview = struct {

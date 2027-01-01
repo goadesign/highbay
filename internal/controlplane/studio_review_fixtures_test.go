@@ -49,13 +49,27 @@ func submitDesignReviewFixture(
 	return cp.SubmitDesignReview(ctx, payload)
 }
 
-// confirmStudioFixture submits the exact waiver when an unrelated fixture uses it.
+// confirmStudioFixture submits the exact waiver, and the choices the waiting
+// proposal lists now, when an unrelated fixture leaves them out.
 func confirmStudioFixture(
 	t *testing.T, cp *ControlPlane, ctx context.Context, payload *genhighbay.ConfirmIntentPayload,
 ) (*genhighbay.ChangeCard, error) {
 	t.Helper()
 	if payload.WaiveSkeptic && payload.WaiveReviewID == nil {
 		payload.WaiveReviewID = new(fixtureReviewID(t, cp, payload.ChangeID, payload.RequestRevision))
+	}
+	if payload.ReviewedChoices == nil && payload.ReviewedRemovals == nil {
+		cp.mu.RLock()
+		record, found, err := cp.cards.loadWorkflow(payload.ChangeID)
+		var review *genhighbay.AgreementReview
+		if err == nil && found && record.latest().card.Status == StatusNeedsConfirmation {
+			review, err = cp.proposalAgreementReview(record, record.latest())
+		}
+		cp.mu.RUnlock()
+		require.NoError(t, err)
+		if review != nil {
+			payload.ReviewedChoices, payload.ReviewedRemovals = review.Choices, review.Removals
+		}
 	}
 	return cp.ConfirmIntent(ctx, payload)
 }

@@ -70,6 +70,10 @@
   margin-inline-start: auto;
 }
 
+.walk-agreement-review {
+  margin: var(--s4) var(--s6);
+}
+
 /* The Walk bar's gap spaces the launch choice beside Agree or below it when it wraps. */
 .walk-bar-end .model-launch {
   margin-block-start: 0;

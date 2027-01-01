@@ -446,6 +446,8 @@ func TestConfirmingAnAgreementAgainKeepsIt(t *testing.T) {
 
 	f.earlier, f.card = waiting, dependent
 	f.saveAppliedRemoval()
+	reviewed := f.terms()
+	require.Len(t, reviewed.removals, 1)
 	require.NoError(t, confirmReviewedDependency(f, earlier))
 	agreed := f.card
 	record := loadMetadataRecord(t, f.cp, agreed.ChangeID)
@@ -462,6 +464,8 @@ func TestConfirmingAnAgreementAgainKeepsIt(t *testing.T) {
 	again, err := f.cp.ConfirmIntent(f.user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision,
 		ReviewedPredecessors: agreed.BasedOn,
+		ReviewedChoices:      reviewed.choices,
+		ReviewedRemovals:     reviewed.removals,
 		Answers:              map[string]string{}, Examples: agreed.Examples,
 	})
 	require.NoError(t, err)

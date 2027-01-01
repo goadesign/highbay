@@ -113,10 +113,16 @@ func BuildConfirmIntentPayload(highbayConfirmIntentBody *string) (*highbay.Confi
 		}
 		err = json.Unmarshal([]byte(*highbayConfirmIntentBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"answers\": {\n         \"Facilis placeat quas.\": \"Nostrum repellendus suscipit inventore reprehenderit explicabo.\",\n         \"Itaque aut.\": \"Quo ipsum ipsum odit.\"\n      },\n      \"change_id\": \"Non et dicta.\",\n      \"examples\": [\n         {\n            \"expected_outcome\": \"A maiores impedit odio et nisi.\",\n            \"id\": \"Beatae est quisquam sed nisi quia.\",\n            \"input_summary\": \"Quod eum iste autem unde.\",\n            \"scenario\": \"Ut blanditiis tempora.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"A maiores impedit odio et nisi.\",\n            \"id\": \"Beatae est quisquam sed nisi quia.\",\n            \"input_summary\": \"Quod eum iste autem unde.\",\n            \"scenario\": \"Ut blanditiis tempora.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"A maiores impedit odio et nisi.\",\n            \"id\": \"Beatae est quisquam sed nisi quia.\",\n            \"input_summary\": \"Quod eum iste autem unde.\",\n            \"scenario\": \"Ut blanditiis tempora.\",\n            \"verification_kind\": \"deterministic\"\n         }\n      ],\n      \"keep_architecture\": {},\n      \"request_revision\": \"Et quod praesentium.\",\n      \"reviewed_predecessors\": [\n         {\n            \"change_id\": \"q\",\n            \"request_revision\": \"b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59\"\n         },\n         {\n            \"change_id\": \"q\",\n            \"request_revision\": \"b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59\"\n         },\n         {\n            \"change_id\": \"q\",\n            \"request_revision\": \"b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59\"\n         }\n      ],\n      \"waive_review_id\": \"review_zzfyiqx5rzacotkkrchx27jrqz\",\n      \"waive_skeptic\": false\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"answers\": {\n         \"Facilis placeat quas.\": \"Nostrum repellendus suscipit inventore reprehenderit explicabo.\",\n         \"Itaque aut.\": \"Quo ipsum ipsum odit.\"\n      },\n      \"change_id\": \"Non et dicta.\",\n      \"examples\": [\n         {\n            \"expected_outcome\": \"A maiores impedit odio et nisi.\",\n            \"id\": \"Beatae est quisquam sed nisi quia.\",\n            \"input_summary\": \"Quod eum iste autem unde.\",\n            \"scenario\": \"Ut blanditiis tempora.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"A maiores impedit odio et nisi.\",\n            \"id\": \"Beatae est quisquam sed nisi quia.\",\n            \"input_summary\": \"Quod eum iste autem unde.\",\n            \"scenario\": \"Ut blanditiis tempora.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"A maiores impedit odio et nisi.\",\n            \"id\": \"Beatae est quisquam sed nisi quia.\",\n            \"input_summary\": \"Quod eum iste autem unde.\",\n            \"scenario\": \"Ut blanditiis tempora.\",\n            \"verification_kind\": \"deterministic\"\n         }\n      ],\n      \"keep_architecture\": {},\n      \"request_revision\": \"Et quod praesentium.\",\n      \"reviewed_choices\": [\n         {\n            \"answer\": \"t9\",\n            \"commitment\": \"a\",\n            \"decision_key\": \"k83\",\n            \"question\": \"Culpa repellat et.\"\n         },\n         {\n            \"answer\": \"t9\",\n            \"commitment\": \"a\",\n            \"decision_key\": \"k83\",\n            \"question\": \"Culpa repellat et.\"\n         }\n      ],\n      \"reviewed_predecessors\": [\n         {\n            \"change_id\": \"q\",\n            \"request_revision\": \"b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59\"\n         },\n         {\n            \"change_id\": \"q\",\n            \"request_revision\": \"b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59\"\n         },\n         {\n            \"change_id\": \"q\",\n            \"request_revision\": \"b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59\"\n         }\n      ],\n      \"reviewed_removals\": [\n         {\n            \"decision_key\": \"f8\",\n            \"previous\": {\n               \"commitment\": \"u\",\n               \"option\": \"a\",\n               \"source\": {\n                  \"change_id\": \"q\",\n                  \"request_revision\": \"b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59\"\n               },\n               \"summary\": \"Corrupti fugit aut eos ea consectetur.\"\n            },\n            \"question\": \"Sunt cupiditate enim aut non illo omnis.\"\n         },\n         {\n            \"decision_key\": \"f8\",\n            \"previous\": {\n               \"commitment\": \"u\",\n               \"option\": \"a\",\n               \"source\": {\n                  \"change_id\": \"q\",\n                  \"request_revision\": \"b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59\"\n               },\n               \"summary\": \"Corrupti fugit aut eos ea consectetur.\"\n            },\n            \"question\": \"Sunt cupiditate enim aut non illo omnis.\"\n         },\n         {\n            \"decision_key\": \"f8\",\n            \"previous\": {\n               \"commitment\": \"u\",\n               \"option\": \"a\",\n               \"source\": {\n                  \"change_id\": \"q\",\n                  \"request_revision\": \"b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59\"\n               },\n               \"summary\": \"Corrupti fugit aut eos ea consectetur.\"\n            },\n            \"question\": \"Sunt cupiditate enim aut non illo omnis.\"\n         }\n      ],\n      \"waive_review_id\": \"review_zzfyiqx5rzacotkkrchx27jrqz\",\n      \"waive_skeptic\": false\n   }'")
 		}
 		if body.ReviewedPredecessors == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_predecessors", "body"))
+		}
+		if body.ReviewedChoices == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_choices", "body"))
+		}
+		if body.ReviewedRemovals == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_removals", "body"))
 		}
 		if body.Answers == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
@@ -127,6 +133,20 @@ func BuildConfirmIntentPayload(highbayConfirmIntentBody *string) (*highbay.Confi
 		for _, e := range body.ReviewedPredecessors {
 			if e != nil {
 				if err2 := validateChangeRevisionRequestBody(e, "body.reviewed_predecessors[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		for _, e := range body.ReviewedChoices {
+			if e != nil {
+				if err2 := validateAgreementChoiceRequestBody(e, "body.reviewed_choices[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		for _, e := range body.ReviewedRemovals {
+			if e != nil {
+				if err2 := validateDroppedChoiceRequestBody(e, "body.reviewed_removals[*]"); err2 != nil {
 					err = goa.MergeErrors(err, err2)
 				}
 			}
@@ -165,6 +185,30 @@ func BuildConfirmIntentPayload(highbayConfirmIntentBody *string) (*highbay.Confi
 		}
 	} else {
 		v.ReviewedPredecessors = []*highbay.ChangeRevision{}
+	}
+	if body.ReviewedChoices != nil {
+		v.ReviewedChoices = make([]*highbay.AgreementChoice, len(body.ReviewedChoices))
+		for i, val := range body.ReviewedChoices {
+			if val == nil {
+				v.ReviewedChoices[i] = nil
+				continue
+			}
+			v.ReviewedChoices[i] = marshalAgreementChoiceRequestBodyToHighbayAgreementChoice(val)
+		}
+	} else {
+		v.ReviewedChoices = []*highbay.AgreementChoice{}
+	}
+	if body.ReviewedRemovals != nil {
+		v.ReviewedRemovals = make([]*highbay.DroppedChoice, len(body.ReviewedRemovals))
+		for i, val := range body.ReviewedRemovals {
+			if val == nil {
+				v.ReviewedRemovals[i] = nil
+				continue
+			}
+			v.ReviewedRemovals[i] = marshalDroppedChoiceRequestBodyToHighbayDroppedChoice(val)
+		}
+	} else {
+		v.ReviewedRemovals = []*highbay.DroppedChoice{}
 	}
 	if body.Answers != nil {
 		v.Answers = make(map[string]string, len(body.Answers))

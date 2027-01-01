@@ -679,6 +679,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 			cmp.Or(architectureBlocker, record.designUpdateAgreementBlocker(), record.agreedObligationBlocker(), programs.blocker()),
 			dependencyBlocker,
 		)
+		res.Agreement.Review = newAgreementReview(record, targetRev, workflow, assessment)
 	}
 	populateStudioSnapshotChanges(res, targetRev, changeBaseline.comparedWith, changeBaseline.projectCommit,
 		changeBaseline.evaluation, baselineAuthored)

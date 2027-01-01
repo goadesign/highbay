@@ -202,7 +202,20 @@ func (c *ControlPlane) earlierRequestState(
 	if !found || record.owner != owner {
 		return genhighbay.NewEarlierRequestStateUnavailable(&genhighbay.UnavailableEarlierRequest{}), nil
 	}
-	return record.earlierRequestState(reference, dependentStatus)
+	state, err := record.earlierRequestState(reference, dependentStatus)
+	if err != nil {
+		return genhighbay.EarlierRequestState{}, err
+	}
+	if waiting, ok := state.AsProposal(); ok {
+		proposal := record.latest()
+		review, err := c.proposalAgreementReview(record, proposal)
+		if err != nil {
+			return genhighbay.EarlierRequestState{}, err
+		}
+		waiting.Summary = proposal.card.Summary
+		waiting.Review = review
+	}
+	return state, nil
 }
 
 // earlierRequestState compares the exact referenced proposal with the

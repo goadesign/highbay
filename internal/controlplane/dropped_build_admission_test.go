@@ -89,7 +89,7 @@ func TestDroppedBuildRecoveryKeepsTheEarlierChoice(t *testing.T) {
 			Findings: []*genhighbay.ReportedSkepticFinding{}, Rechecks: []*genhighbay.ReportedSkepticRecheck{},
 		})
 		require.NoError(t, err)
-		card, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		card, err := confirmStudioFixture(t, cp, user, &genhighbay.ConfirmIntentPayload{
 			ChangeID: changeID, RequestRevision: revision,
 			Answers: map[string]string{}, Examples: examples,
 		})

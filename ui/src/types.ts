@@ -61,10 +61,25 @@ export interface AgreedChangeSummary {
   summary: string;
 }
 
+export interface AgreementChoice {
+  answer: string;
+  commitment?: string;
+  decision_key: string;
+  question: string;
+}
+
 export interface AgreementIndependentReview {
   agreement: AgreedChangeSummary;
   followup_defects: SkepticFinding[];
   review_after_agreement?: EarlyAgreementReview;
+}
+
+export interface AgreementReview {
+  answers: Record<string, string>;
+  choices: AgreementChoice[];
+  examples: AcceptanceExample[];
+  predecessors: ChangeRevision[];
+  removals: DroppedChoice[];
 }
 
 export interface AmbiguityQuestion {
@@ -485,7 +500,9 @@ export interface ConfirmIntentPayload {
   examples: AcceptanceExample[];
   keep_architecture?: KeepProposalArchitecture;
   request_revision: string;
+  reviewed_choices: AgreementChoice[];
   reviewed_predecessors: ChangeRevision[];
+  reviewed_removals: DroppedChoice[];
   waive_review_id?: string;
   waive_skeptic?: boolean;
 }
@@ -680,6 +697,12 @@ export interface DrawingReviewStartingCommit {
   starting_commit: string;
 }
 
+export interface DroppedChoice {
+  decision_key: string;
+  previous: RecordedCommitment;
+  question: string;
+}
+
 export interface EarlierAnswerReview {
   change: "removed" | "changed_answer" | "new_options";
   previous: RecordedQuestionAnswer;
@@ -705,7 +728,7 @@ export interface EarlierRepositoryCheck {
 export interface EarlierRequest {
   change_id: string;
   request_revision: string;
-  state: ({ "agreed_revision": string; "kind": "agreed" } | { "kind": "proposal" } | { "kind": "revised" } | { "kind": "unavailable" });
+  state: ({ "agreed_revision": string; "kind": "agreed" } | { "kind": "proposal"; "review": AgreementReview; "summary": string } | { "kind": "revised" } | { "kind": "unavailable" });
 }
 
 export interface EarlyAgreementReview {
@@ -1820,6 +1843,7 @@ export interface StudioAgreementBlocker {
 
 export interface StudioAgreementReadiness {
   blockers: StudioAgreementBlocker[];
+  review: AgreementReview;
   review_id?: string;
   state: "ready" | "skeptic_running" | "blocked";
 }
@@ -5371,6 +5395,29 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "AgreementChoice": {
+    "type": "object",
+    "required": [
+      "decision_key",
+      "question",
+      "answer"
+    ],
+    "properties": {
+      "answer": {
+        "type": "string"
+      },
+      "commitment": {
+        "type": "string"
+      },
+      "decision_key": {
+        "type": "string"
+      },
+      "question": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "AgreementIndependentReview": {
     "type": "object",
     "required": [
@@ -5389,6 +5436,49 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "review_after_agreement": {
         "$ref": "#/$defs/EarlyAgreementReview"
+      }
+    },
+    "additionalProperties": false
+  },
+  "AgreementReview": {
+    "type": "object",
+    "required": [
+      "predecessors",
+      "answers",
+      "examples",
+      "choices",
+      "removals"
+    ],
+    "properties": {
+      "answers": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string"
+        }
+      },
+      "choices": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/AgreementChoice"
+        }
+      },
+      "examples": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/AcceptanceExample"
+        }
+      },
+      "predecessors": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ChangeRevision"
+        }
+      },
+      "removals": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/DroppedChoice"
+        }
       }
     },
     "additionalProperties": false
@@ -7906,6 +7996,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "change_id",
       "request_revision",
       "reviewed_predecessors",
+      "reviewed_choices",
+      "reviewed_removals",
       "answers",
       "examples"
     ],
@@ -7931,10 +8023,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "request_revision": {
         "type": "string"
       },
+      "reviewed_choices": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/AgreementChoice"
+        }
+      },
       "reviewed_predecessors": {
         "type": "array",
         "items": {
           "$ref": "#/$defs/ChangeRevision"
+        }
+      },
+      "reviewed_removals": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/DroppedChoice"
         }
       },
       "waive_review_id": {
@@ -9665,6 +9769,26 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "DroppedChoice": {
+    "type": "object",
+    "required": [
+      "decision_key",
+      "question",
+      "previous"
+    ],
+    "properties": {
+      "decision_key": {
+        "type": "string"
+      },
+      "previous": {
+        "$ref": "#/$defs/RecordedCommitment"
+      },
+      "question": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "EarlierAnswerReview": {
     "type": "object",
     "required": [
@@ -9792,6 +9916,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           {
             "type": "object",
             "required": [
+              "summary",
+              "review",
               "kind"
             ],
             "properties": {
@@ -9800,6 +9926,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 "enum": [
                   "proposal"
                 ]
+              },
+              "review": {
+                "$ref": "#/$defs/AgreementReview"
+              },
+              "summary": {
+                "type": "string"
               }
             },
             "additionalProperties": false
@@ -16292,7 +16424,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "required": [
       "state",
-      "blockers"
+      "blockers",
+      "review"
     ],
     "properties": {
       "blockers": {
@@ -16300,6 +16433,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/StudioAgreementBlocker"
         }
+      },
+      "review": {
+        "$ref": "#/$defs/AgreementReview"
       },
       "review_id": {
         "type": "string"

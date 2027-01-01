@@ -3499,7 +3499,7 @@ Decision answers:
 #### `confirm_intent`
 
 `POST /changes/confirm`. **Input:** `change_id`, `request_revision`,
-`reviewed_predecessors`, `answers`, `examples`, `waive_skeptic?` (default `false`), `waive_review_id?`,
+`reviewed_predecessors`, `reviewed_choices`, `reviewed_removals`, `answers`, `examples`, `waive_skeptic?` (default `false`), `waive_review_id?`,
 `keep_architecture?`. **Output:**
 `ChangeCard`.
 
@@ -3510,9 +3510,19 @@ Agreement shown in Studio or the draft that is still waiting. When confirming
 several requests together, use the saved Agreement returned by each earlier
 confirmation. Send `[]` for a standalone change. If an earlier request
 changes after review, Highbay returns `conflict` and keeps the proposal.
-Reopen it before agreeing. The saved Agreement uses those exact earlier
-Agreements. A draft that was still waiting supplies no authorized choice,
-even if it is agreed to later.
+Read the latest proposal and review what changed before agreeing. The saved
+Agreement uses those exact earlier Agreements. A draft that was still waiting
+supplies no authorized choice, even if it is agreed to later.
+
+The proposal's `agreement.review` in [`get_studio_snapshot`](#get_studio_snapshot)
+supplies the earlier revisions, brief answers, examples, choices and removals
+from the same read. For an earlier request agreed in the same step, use the
+review in its `proposal` state in `based_on`. Send the displayed `choices` as
+`reviewed_choices` and `removals` as `reviewed_removals`. Send `[]` for an empty
+list. If another tab changes “Email the summary” to “Text the summary” after
+the review, Highbay refuses with `conflict` and keeps the proposal available
+for review. Agreeing again to an agreement already in force saves no new
+choice, so Highbay does not compare these two lists on that replay.
 
 `answers` maps every open card question's
 `id` to exactly one of its `options`, character for character (`{}` when the
@@ -3694,7 +3704,7 @@ If Highbay knows the Skeptic could not start or stopped before submitting, the o
 | Refusal | When |
 | --- | --- |
 | `not_found` (`404`) | No card has this `change_id`. |
-| `conflict` (`409`) | A stale `request_revision`, a waiver for a different `review_id`, or an attempt to refine the agreed revision while a proposal waits. |
+| `conflict` (`409`) | A stale `request_revision`, choices or removals that differ from what agreeing would now save or end, a changed earlier request, a waiver for a different `review_id`, or an attempt to refine the agreed revision while a proposal waits. |
 | `unprocessable` (`422`) | The [agreement gate](#agreement-gate) is not met (the first blocker's message); `waive_skeptic` when the proposal has no review still owed, including designs outside Studio; or one message naming every missing answer, every answer that is not an option or differs from `draft_option`, and every unknown question `id`. A complete Studio proposal still owes its review when its Skeptic did not start. |
 
 #### `decline_revision`
@@ -3784,7 +3794,7 @@ source files, and step-through data.
 | `decision_removals` | The exact earlier choices left out of the draft that still need a response. |
 | `decision_answers` | The user's answers to Decisions on this revision (see [`answer_decisions`](#answer_decisions)). |
 | `skeptic_status`, `skeptic_findings` | The Skeptic's review of this revision; always `did_not_run` and empty for `repository_head`. |
-| `agreement` | Present only for a `proposal`: `state` (`ready`, `skeptic_running` or `blocked`) and the `blockers` of the [agreement gate](#agreement-gate), in the order `confirm_intent` checks them. |
+| `agreement` | Present only for a `proposal`. It lists the [agreement gate](#agreement-gate) state and blockers and the proposal's `review`. The review gives the earlier revisions, brief answers and examples along with `choices` the agreement would save and `removals` it would make. A choice includes its promise when the agreement authorizes one. A removal includes its previous answer, promise and revision. A declined removal or a choice made again since is absent. Send the reviewed values to [`confirm_intent`](#confirm_intent). |
 | `dependency_changes` | For the project owner reading the current proposal, `compared` names the root Go manifests changed by the proposal. An empty list means the comparison found no changes. `unavailable` gives the recovery for a comparison Highbay could not verify. Its `can_retry` field says whether the owner can retry on the same proposal after any restoration the reason names. |
 | `based_on`, `agreed_predecessors` | The earlier requests this design was made on, at the exact revisions Highbay recorded with it, in design order. `agreed_predecessors` lists the leading ones whose current agreement keeps the commitments of the recorded revision. It stops at the first earlier request without such an agreement. |
 | `trace_ticks` | The step-through moments of each flow, branch and example: the steps that fire together, with the container, relationships, contract and example value each one uses. |
@@ -3808,7 +3818,7 @@ Highbay reads the snapshot.
 | `state.kind` | Meaning |
 | --- | --- |
 | `agreed` | The request's current agreement keeps the commitments of the recorded revision. `agreed_revision` names that agreement, which can be a later revision than the recorded one. |
-| `proposal` | The request's latest revision is the recorded one, and it still waits for agreement. |
+| `proposal` | The request's latest revision is the recorded one and still waits for agreement. Its `summary` and `review` identify what to show and submit when the person agrees to this request as part of a group. |
 | `revised` | The request's latest design is a different revision, so this design needs an update. |
 | `unavailable` | The caller cannot read the request. Highbay says nothing more about it. |
 

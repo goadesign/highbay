@@ -212,7 +212,7 @@ func TestIncidentsLiveCopyAppliesADraftThroughTheProjectServer(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	reviewID := studioWaiverReviewID(t, userCtx, cp.GetStudioSnapshot, proposed)
+	agreement := studioWaiverAgreement(t, userCtx, cp.GetStudioSnapshot, proposed)
 	args, err = genhighbay.EncodeConfirmIntentPayload(&genhighbay.ConfirmIntentPayload{
 		ChangeID:             proposed.ChangeID,
 		RequestRevision:      proposed.RequestRevision,
@@ -220,7 +220,9 @@ func TestIncidentsLiveCopyAppliesADraftThroughTheProjectServer(t *testing.T) {
 		Answers:              map[string]string{},
 		Examples:             []*genhighbay.AcceptanceExample{},
 		WaiveSkeptic:         true,
-		WaiveReviewID:        reviewID,
+		WaiveReviewID:        agreement.ReviewID,
+		ReviewedChoices:      agreement.Choices,
+		ReviewedRemovals:     agreement.Removals,
 	})
 	require.NoError(t, err)
 	card, err := genhighbay.DecodeChangeCard(trustedSuiteCall(t, stepContext(t, journeyQuickWait), client, "confirm_intent", args))

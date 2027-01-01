@@ -131,10 +131,23 @@ func (record storedChangeCard) readOpenDecisions(basis decisionBasis, visit func
 		}
 	}
 	removals := record.openRemovals()
+	agreed := maps.Clone(basis.choices)
 	for _, version := range record.openVersions() {
 		// A version that applied a removal leaves the Decision out, so reading
 		// its answers afterwards cannot restore the removed choice.
+		before := maps.Clone(basis.choices)
 		clearAcceptedRemovals(removals[version], basis.choices)
+		for key, choice := range before {
+			if _, stands := basis.choices[key]; stands {
+				continue
+			}
+			// The person may have changed the agreed choice on a draft before
+			// removing it. Agreeing ends the one that was in force.
+			if inForce, found := agreed[key]; found {
+				choice = inForce
+			}
+			basis.dropped[key] = choice
+		}
 		if !visit(version) {
 			return nil
 		}
@@ -153,7 +166,7 @@ func (record *storedChangeCard) settleDecisions() error {
 	record.recordDraftAgreement()
 	saved := record.settledDecisionsAt(math.MaxUint64)
 	updates := record.openDecisionUpdates()
-	basis := decisionBasis{choices: make(map[string]earlierDecision)}
+	basis := decisionBasis{choices: make(map[string]earlierDecision), dropped: make(map[string]earlierDecision)}
 	applied := make(map[string][]string)
 	for key, state := range record.settledDecisionsAt(record.revisionDraftSeq(record.lastEvaluatedAgreement())) {
 		applied[key] = state.Updates

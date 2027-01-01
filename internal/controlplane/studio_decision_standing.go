@@ -31,6 +31,9 @@ type revisionDecisionAssessment struct {
 	// choices holds those that still stand behind this design, with this
 	// change's own earlier choices in place of the ones they replaced.
 	choices map[string]earlierDecision
+	// dropped holds the earlier choices ended by removals the person accepted
+	// on the waiting proposal. A later version can answer the question again.
+	dropped map[string]earlierDecision
 	// predecessors names the exact earlier revisions that supplied this assessment.
 	predecessors []changeRevision
 	// predecessorChanged reports that an earlier request no longer matches a proposal's review.
@@ -56,6 +59,8 @@ type earlierDecision struct {
 type decisionBasis struct {
 	// choices provides prior authorization by Decision key.
 	choices map[string]earlierDecision
+	// dropped holds the choices that accepted removals ended on the open proposal.
+	dropped map[string]earlierDecision
 	// owners routes outstanding questions to their earlier proposals.
 	owners map[string]*genhighbay.DecisionSource
 	// predecessors names the earlier revisions in the order in which they supplied decisions.
@@ -112,7 +117,7 @@ func (c *ControlPlane) assessWorkflowDecisions(
 		return revisionDecisionAssessment{}, err
 	}
 	assessment := basis.assessDecisions(revision.card.ChangeID, workflow, revision.decisionAnswers)
-	assessment.inherited, assessment.choices = inherited, basis.choices
+	assessment.inherited, assessment.choices, assessment.dropped = inherited, basis.choices, basis.dropped
 	assessment.predecessors, assessment.predecessorChanged = basis.predecessors, basis.predecessorChanged
 	if revision.card.Status != StatusConfirmed && len(revision.card.QuestionCarries) != 0 {
 		assessment.carried = make(map[string]*genhighbay.StudioDecisionOption, len(revision.card.QuestionCarries))
@@ -163,6 +168,7 @@ func (c *ControlPlane) readDecisionBasis(
 ) (decisionBasis, error) {
 	basis := decisionBasis{
 		choices: make(map[string]earlierDecision),
+		dropped: make(map[string]earlierDecision),
 		owners:  make(map[string]*genhighbay.DecisionSource),
 	}
 	for _, ref := range refs {

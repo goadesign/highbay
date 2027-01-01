@@ -163,6 +163,7 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 	confirm := &genhighbay.ConfirmIntentPayload{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 		ReviewedPredecessors: card.BasedOn, Answers: map[string]string{}, Examples: card.Examples,
+		ReviewedChoices: []*genhighbay.AgreementChoice{}, ReviewedRemovals: []*genhighbay.DroppedChoice{},
 	}
 	confirmRaw, err := genhighbay.EncodeConfirmIntentPayload(confirm)
 	require.NoError(t, err)

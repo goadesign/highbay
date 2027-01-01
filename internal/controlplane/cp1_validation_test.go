@@ -410,8 +410,8 @@ func TestChangeCardHTTPErrorsAndMCPToolPreservation(t *testing.T) {
 		{"confirm invalid answer", handler, http.MethodPost, "/changes/confirm", "alice-token", map[string]any{
 			"change_id":             "chg",
 			"request_revision":      pending.RequestRevision,
-			"reviewed_predecessors": []any{},
-			"answers":               map[string]string{"chg-ambiguity-01": "wrong"},
+			"reviewed_predecessors": []any{}, "reviewed_choices": []any{}, "reviewed_removals": []any{},
+			"answers": map[string]string{"chg-ambiguity-01": "wrong"},
 			"examples": []map[string]any{{
 				"id":                pending.Examples[0].ID,
 				"scenario":          pending.Examples[0].Scenario,

@@ -20904,6 +20904,46 @@ func unmarshalChangeRevisionRequestBodyToHighbayChangeRevision(v *ChangeRevision
 	return res
 }
 
+// unmarshalAgreementChoiceRequestBodyToHighbayAgreementChoice builds a value
+// of type *highbay.AgreementChoice from a value of type
+// *AgreementChoiceRequestBody.
+func unmarshalAgreementChoiceRequestBodyToHighbayAgreementChoice(v *AgreementChoiceRequestBody) *highbay.AgreementChoice {
+	res := &highbay.AgreementChoice{
+		DecisionKey: *v.DecisionKey,
+		Question:    *v.Question,
+		Answer:      *v.Answer,
+		Commitment:  v.Commitment,
+	}
+
+	return res
+}
+
+// unmarshalDroppedChoiceRequestBodyToHighbayDroppedChoice builds a value of
+// type *highbay.DroppedChoice from a value of type *DroppedChoiceRequestBody.
+func unmarshalDroppedChoiceRequestBodyToHighbayDroppedChoice(v *DroppedChoiceRequestBody) *highbay.DroppedChoice {
+	res := &highbay.DroppedChoice{
+		DecisionKey: *v.DecisionKey,
+		Question:    *v.Question,
+	}
+	res.Previous = unmarshalRecordedCommitmentRequestBodyToHighbayRecordedCommitment(v.Previous)
+
+	return res
+}
+
+// unmarshalRecordedCommitmentRequestBodyToHighbayRecordedCommitment builds a
+// value of type *highbay.RecordedCommitment from a value of type
+// *RecordedCommitmentRequestBody.
+func unmarshalRecordedCommitmentRequestBodyToHighbayRecordedCommitment(v *RecordedCommitmentRequestBody) *highbay.RecordedCommitment {
+	res := &highbay.RecordedCommitment{
+		Option:     *v.Option,
+		Commitment: *v.Commitment,
+		Summary:    *v.Summary,
+	}
+	res.Source = unmarshalChangeRevisionRequestBodyToHighbayChangeRevision(v.Source)
+
+	return res
+}
+
 // unmarshalAcceptanceExampleRequestBodyToHighbayAcceptanceExample builds a
 // value of type *highbay.AcceptanceExample from a value of type
 // *AcceptanceExampleRequestBody.
@@ -29313,7 +29353,105 @@ func marshalHighbayEarlierRequestAgreementToEarlierRequestAgreementResponseBody(
 // type *EarlierProposalResponseBody from a value of type
 // *highbay.EarlierProposal.
 func marshalHighbayEarlierProposalToEarlierProposalResponseBody(v *highbay.EarlierProposal) *EarlierProposalResponseBody {
-	res := &EarlierProposalResponseBody{}
+	res := &EarlierProposalResponseBody{
+		Summary: v.Summary,
+	}
+	if v.Review != nil {
+		res.Review = marshalHighbayAgreementReviewToAgreementReviewResponseBody(v.Review)
+	}
+
+	return res
+}
+
+// marshalHighbayAgreementReviewToAgreementReviewResponseBody builds a value of
+// type *AgreementReviewResponseBody from a value of type
+// *highbay.AgreementReview.
+func marshalHighbayAgreementReviewToAgreementReviewResponseBody(v *highbay.AgreementReview) *AgreementReviewResponseBody {
+	res := &AgreementReviewResponseBody{}
+	if v.Predecessors != nil {
+		res.Predecessors = make([]*ChangeRevisionResponseBody, len(v.Predecessors))
+		for i, val := range v.Predecessors {
+			if val == nil {
+				res.Predecessors[i] = nil
+				continue
+			}
+			res.Predecessors[i] = marshalHighbayChangeRevisionToChangeRevisionResponseBody(val)
+		}
+	} else {
+		res.Predecessors = []*ChangeRevisionResponseBody{}
+	}
+	if v.Answers != nil {
+		res.Answers = make(map[string]string, len(v.Answers))
+		for key, val := range v.Answers {
+			tk := key
+			tv := val
+			res.Answers[tk] = tv
+		}
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*AcceptanceExampleResponseBody, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = marshalHighbayAcceptanceExampleToAcceptanceExampleResponseBody(val)
+		}
+	} else {
+		res.Examples = []*AcceptanceExampleResponseBody{}
+	}
+	if v.Choices != nil {
+		res.Choices = make([]*AgreementChoiceResponseBody, len(v.Choices))
+		for i, val := range v.Choices {
+			if val == nil {
+				res.Choices[i] = nil
+				continue
+			}
+			res.Choices[i] = marshalHighbayAgreementChoiceToAgreementChoiceResponseBody(val)
+		}
+	} else {
+		res.Choices = []*AgreementChoiceResponseBody{}
+	}
+	if v.Removals != nil {
+		res.Removals = make([]*DroppedChoiceResponseBody, len(v.Removals))
+		for i, val := range v.Removals {
+			if val == nil {
+				res.Removals[i] = nil
+				continue
+			}
+			res.Removals[i] = marshalHighbayDroppedChoiceToDroppedChoiceResponseBody(val)
+		}
+	} else {
+		res.Removals = []*DroppedChoiceResponseBody{}
+	}
+
+	return res
+}
+
+// marshalHighbayAgreementChoiceToAgreementChoiceResponseBody builds a value of
+// type *AgreementChoiceResponseBody from a value of type
+// *highbay.AgreementChoice.
+func marshalHighbayAgreementChoiceToAgreementChoiceResponseBody(v *highbay.AgreementChoice) *AgreementChoiceResponseBody {
+	res := &AgreementChoiceResponseBody{
+		DecisionKey: v.DecisionKey,
+		Question:    v.Question,
+		Answer:      v.Answer,
+		Commitment:  v.Commitment,
+	}
+
+	return res
+}
+
+// marshalHighbayDroppedChoiceToDroppedChoiceResponseBody builds a value of
+// type *DroppedChoiceResponseBody from a value of type *highbay.DroppedChoice.
+func marshalHighbayDroppedChoiceToDroppedChoiceResponseBody(v *highbay.DroppedChoice) *DroppedChoiceResponseBody {
+	res := &DroppedChoiceResponseBody{
+		DecisionKey: v.DecisionKey,
+		Question:    v.Question,
+	}
+	if v.Previous != nil {
+		res.Previous = marshalHighbayRecordedCommitmentToRecordedCommitmentResponseBody(v.Previous)
+	}
 
 	return res
 }
@@ -29772,6 +29910,9 @@ func marshalHighbayStudioAgreementReadinessToStudioAgreementReadinessResponseBod
 		}
 	} else {
 		res.Blockers = []*StudioAgreementBlockerResponseBody{}
+	}
+	if v.Review != nil {
+		res.Review = marshalHighbayAgreementReviewToAgreementReviewResponseBody(v.Review)
 	}
 
 	return res

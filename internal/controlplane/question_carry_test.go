@@ -113,6 +113,12 @@ func TestViewsPageAuthorizesCarriedAnswersAtAgreement(t *testing.T) {
 	assert.Equal(t, agreed.RequestRevision, proposal.QuestionCarries[1].Previous.Source.RequestRevision)
 	unconfirmed := readDecisionSnapshot(t, cp, agreedUser, card.ChangeID, proposal.RequestRevision)
 	assert.Nil(t, findAnswerByKey(unconfirmed.DecisionAnswers, noticeDecision))
+	// Nothing is recorded yet, but agreeing will authorize the promise, so the
+	// proposal lists it for the person to review.
+	require.NotNil(t, unconfirmed.Agreement)
+	assert.Contains(t, unconfirmed.Agreement.Review.Choices, &genhighbay.AgreementChoice{
+		DecisionKey: noticeDecision, Question: noticeQuestion, Answer: noticeOption, Commitment: new(noticePromise),
+	})
 	basis, err := cp.readDecisionBasis(agreedOwner, []changeRevision{{ChangeID: card.ChangeID, RequestRevision: proposal.RequestRevision}}, refreshDecisionBasis)
 	require.NoError(t, err)
 	_, deferred := basis.assessDecisions("chg-later", workflowOf(evaluation), nil).standing[noticeDecision].AsDecideInPredecessor()

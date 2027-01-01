@@ -1091,9 +1091,9 @@ func TestCurrentCardAllFiveApprovalStatesAndSpanRecording(t *testing.T) {
 		body, err := json.Marshal(map[string]any{
 			"change_id":             "chg",
 			"request_revision":      card.RequestRevision,
-			"reviewed_predecessors": []any{},
-			"answers":               map[string]string{},
-			"examples":              wireExamples(card),
+			"reviewed_predecessors": []any{}, "reviewed_choices": []any{}, "reviewed_removals": []any{},
+			"answers":  map[string]string{},
+			"examples": wireExamples(card),
 		})
 		require.NoError(t, err)
 		req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, url+"/changes/confirm", bytes.NewReader(body))
@@ -1134,7 +1134,7 @@ func TestCurrentCardAllFiveApprovalStatesAndSpanRecording(t *testing.T) {
 		httpGetChange(t, srv.URL),
 		httpConfirmNoop(t, srv.URL, card),
 		mcpCallCard(t, adapter, "get_change", map[string]any{"change_id": "chg"}),
-		mcpCallCard(t, adapter, "confirm_intent", map[string]any{"change_id": "chg", "request_revision": card.RequestRevision, "reviewed_predecessors": []any{}, "answers": map[string]string{}, "examples": wireExamples(card)}),
+		mcpCallCard(t, adapter, "confirm_intent", map[string]any{"change_id": "chg", "request_revision": card.RequestRevision, "reviewed_predecessors": []any{}, "reviewed_choices": []any{}, "reviewed_removals": []any{}, "answers": map[string]string{}, "examples": wireExamples(card)}),
 	} {
 		assert.Nil(t, got.Approval)
 		assert.Nil(t, got.UnverifiedApproval)
@@ -1152,7 +1152,7 @@ func TestCurrentCardAllFiveApprovalStatesAndSpanRecording(t *testing.T) {
 		httpGetChange(t, srv.URL),
 		httpConfirmNoop(t, srv.URL, card),
 		mcpCallCard(t, adapter, "get_change", map[string]any{"change_id": "chg"}),
-		mcpCallCard(t, adapter, "confirm_intent", map[string]any{"change_id": "chg", "request_revision": card.RequestRevision, "reviewed_predecessors": []any{}, "answers": map[string]string{}, "examples": wireExamples(card)}),
+		mcpCallCard(t, adapter, "confirm_intent", map[string]any{"change_id": "chg", "request_revision": card.RequestRevision, "reviewed_predecessors": []any{}, "reviewed_choices": []any{}, "reviewed_removals": []any{}, "answers": map[string]string{}, "examples": wireExamples(card)}),
 	} {
 		assert.Equal(t, approved.Approval, got.Approval)
 		assert.Nil(t, got.UnverifiedApproval)
@@ -1166,7 +1166,7 @@ func TestCurrentCardAllFiveApprovalStatesAndSpanRecording(t *testing.T) {
 		httpGetChange(t, srv.URL),
 		httpConfirmNoop(t, srv.URL, card),
 		mcpCallCard(t, adapter, "get_change", map[string]any{"change_id": "chg"}),
-		mcpCallCard(t, adapter, "confirm_intent", map[string]any{"change_id": "chg", "request_revision": card.RequestRevision, "reviewed_predecessors": []any{}, "answers": map[string]string{}, "examples": wireExamples(card)}),
+		mcpCallCard(t, adapter, "confirm_intent", map[string]any{"change_id": "chg", "request_revision": card.RequestRevision, "reviewed_predecessors": []any{}, "reviewed_choices": []any{}, "reviewed_removals": []any{}, "answers": map[string]string{}, "examples": wireExamples(card)}),
 	} {
 		assert.Nil(t, got.Approval)
 		assert.Nil(t, got.UnverifiedApproval)
@@ -1182,7 +1182,7 @@ func TestCurrentCardAllFiveApprovalStatesAndSpanRecording(t *testing.T) {
 		httpGetChange(t, srv.URL),
 		httpConfirmNoop(t, srv.URL, card),
 		mcpCallCard(t, adapter, "get_change", map[string]any{"change_id": "chg"}),
-		mcpCallCard(t, adapter, "confirm_intent", map[string]any{"change_id": "chg", "request_revision": card.RequestRevision, "reviewed_predecessors": []any{}, "answers": map[string]string{}, "examples": wireExamples(card)}),
+		mcpCallCard(t, adapter, "confirm_intent", map[string]any{"change_id": "chg", "request_revision": card.RequestRevision, "reviewed_predecessors": []any{}, "reviewed_choices": []any{}, "reviewed_removals": []any{}, "answers": map[string]string{}, "examples": wireExamples(card)}),
 	} {
 		assert.Nil(t, got.Approval)
 		require.NotNil(t, got.UnverifiedApproval)
@@ -1226,7 +1226,7 @@ func TestCurrentCardAllFiveApprovalStatesAndSpanRecording(t *testing.T) {
 		httpGetChange(t, srvNoTarget.URL),
 		httpConfirmNoop(t, srvNoTarget.URL, card),
 		mcpCallCard(t, adapterNoTarget, "get_change", map[string]any{"change_id": "chg"}),
-		mcpCallCard(t, adapterNoTarget, "confirm_intent", map[string]any{"change_id": "chg", "request_revision": card.RequestRevision, "reviewed_predecessors": []any{}, "answers": map[string]string{}, "examples": wireExamples(card)}),
+		mcpCallCard(t, adapterNoTarget, "confirm_intent", map[string]any{"change_id": "chg", "request_revision": card.RequestRevision, "reviewed_predecessors": []any{}, "reviewed_choices": []any{}, "reviewed_removals": []any{}, "answers": map[string]string{}, "examples": wireExamples(card)}),
 	} {
 		assert.Equal(t, approved.Approval, got.Approval)
 		assert.Nil(t, got.UnverifiedApproval)

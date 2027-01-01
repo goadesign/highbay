@@ -1715,7 +1715,7 @@ func TestSelectedDraftAnswerKeepsItsAssignment(t *testing.T) {
 	_, err = reopened.ConfirmIntent(owner, confirm)
 	assertRefused(t, err, "conflict")
 	confirm.WaiveReviewID = &finalReview
-	agreed, err := reopened.ConfirmIntent(owner, confirm)
+	agreed, err := confirmStudioFixture(t, reopened, owner, confirm)
 	require.NoError(t, err)
 	snapshot, err = reopened.GetStudioSnapshot(owner, &genhighbay.GetStudioSnapshotPayload{ChangeID: &agreed.ChangeID})
 	require.NoError(t, err)

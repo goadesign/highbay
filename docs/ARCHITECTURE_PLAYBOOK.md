@@ -1136,13 +1136,18 @@ Changing a waiting answer keeps the update ID and position. Highbay checks the
 complete input again before claiming work prepared outside the write lock, and
 uses each choice's own proposal revision to verify its declared commitment.
 
-When the owner confirms a design, the control plane compares the earlier
-revisions the page reviewed with the revisions supplying its choices, under
-the same lock as the Agreement save. The Agreement stores those references in
-design order. The proposal in History keeps the earlier revisions used to
-prepare it. Studio and Builder reads of the Agreement use the saved references.
-A later Agreement can make the design need review before it enters a Build.
-It cannot change the choices on the saved Agreement.
+Before Agree, the Studio snapshot gives the page one review for the proposal
+and for each earlier proposal waiting to save. The review carries the exact
+choices and removals, the earlier revisions it depends on, and its brief
+answers and examples. The control plane compares the submitted choices,
+removals and earlier revisions with what Agree would save under the same lock
+as the save. In a group, the page replaces an earlier reference only with the
+saved revision returned for that exact proposal in the same action.
+
+The saved Agreement keeps those references in design order. The proposal in
+History keeps the earlier revisions used to prepare it. Studio and the Builder
+read the saved references. A later agreement can require another review before
+a build without changing the choices on the saved Agreement.
 
 A choice keeps the Agreement that first authorized it while its promise
 continues to stand. The control plane saves that source with the choice. A new

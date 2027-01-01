@@ -15223,6 +15223,15 @@ paths:
                                   verification_kind: deterministic
                             keep_architecture: {}
                             request_revision: Et quod praesentium.
+                            reviewed_choices:
+                                - answer: t9
+                                  commitment: a
+                                  decision_key: k83
+                                  question: Culpa repellat et.
+                                - answer: t9
+                                  commitment: a
+                                  decision_key: k83
+                                  question: Culpa repellat et.
                             reviewed_predecessors:
                                 - change_id: q
                                   request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
@@ -15230,6 +15239,34 @@ paths:
                                   request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
                                 - change_id: q
                                   request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            reviewed_removals:
+                                - decision_key: f8
+                                  previous:
+                                    commitment: u
+                                    option: a
+                                    source:
+                                        change_id: q
+                                        request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                    summary: Corrupti fugit aut eos ea consectetur.
+                                  question: Sunt cupiditate enim aut non illo omnis.
+                                - decision_key: f8
+                                  previous:
+                                    commitment: u
+                                    option: a
+                                    source:
+                                        change_id: q
+                                        request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                    summary: Corrupti fugit aut eos ea consectetur.
+                                  question: Sunt cupiditate enim aut non illo omnis.
+                                - decision_key: f8
+                                  previous:
+                                    commitment: u
+                                    option: a
+                                    source:
+                                        change_id: q
+                                        request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                    summary: Corrupti fugit aut eos ea consectetur.
+                                  question: Sunt cupiditate enim aut non illo omnis.
                             waive_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
                             waive_skeptic: false
             responses:
@@ -16751,7 +16788,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "409":
-                    description: 'conflict: The selected revision or an earlier request changed after review, or a waiting proposal prevents refinement of the confirmed revision. Reopen the proposal to review its current earlier requests. Adopt or decline a waiting proposal before refining its confirmed revision.'
+                    description: 'conflict: The selected revision, a choice the Agreement would save or end, or an earlier request changed after review, or a waiting proposal prevents refinement of the confirmed revision. Reopen the proposal to review its current earlier requests. Adopt or decline a waiting proposal before refining its confirmed revision.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -23434,6 +23471,73 @@ paths:
                                         - kind: defect
                                           message: h
                                           target_key: Eum recusandae cum magnam.
+                                    review:
+                                        answers:
+                                            Explicabo distinctio sequi provident.: Aspernatur eum dignissimos sed non perspiciatis in.
+                                        choices:
+                                            - answer: t9
+                                              commitment: a
+                                              decision_key: k83
+                                              question: Culpa repellat et.
+                                            - answer: t9
+                                              commitment: a
+                                              decision_key: k83
+                                              question: Culpa repellat et.
+                                            - answer: t9
+                                              commitment: a
+                                              decision_key: k83
+                                              question: Culpa repellat et.
+                                        examples:
+                                            - expected_outcome: A maiores impedit odio et nisi.
+                                              id: Beatae est quisquam sed nisi quia.
+                                              input_summary: Quod eum iste autem unde.
+                                              scenario: Ut blanditiis tempora.
+                                              verification_kind: deterministic
+                                            - expected_outcome: A maiores impedit odio et nisi.
+                                              id: Beatae est quisquam sed nisi quia.
+                                              input_summary: Quod eum iste autem unde.
+                                              scenario: Ut blanditiis tempora.
+                                              verification_kind: deterministic
+                                            - expected_outcome: A maiores impedit odio et nisi.
+                                              id: Beatae est quisquam sed nisi quia.
+                                              input_summary: Quod eum iste autem unde.
+                                              scenario: Ut blanditiis tempora.
+                                              verification_kind: deterministic
+                                        predecessors:
+                                            - change_id: q
+                                              request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            - change_id: q
+                                              request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            - change_id: q
+                                              request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        removals:
+                                            - decision_key: f8
+                                              previous:
+                                                commitment: u
+                                                option: a
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Corrupti fugit aut eos ea consectetur.
+                                              question: Sunt cupiditate enim aut non illo omnis.
+                                            - decision_key: f8
+                                              previous:
+                                                commitment: u
+                                                option: a
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Corrupti fugit aut eos ea consectetur.
+                                              question: Sunt cupiditate enim aut non illo omnis.
+                                            - decision_key: f8
+                                              previous:
+                                                commitment: u
+                                                option: a
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Corrupti fugit aut eos ea consectetur.
+                                              question: Sunt cupiditate enim aut non illo omnis.
                                     review_id: review_zzfyiqx5rzacotkkrchx27jrqz
                                     state: blocked
                                 areas:
@@ -38342,6 +38446,38 @@ components:
                 - summary
                 - change_id
                 - request_revision
+        AgreementChoice:
+            type: object
+            properties:
+                answer:
+                    type: string
+                    description: Label of the chosen option, or the person's own words.
+                    example: t9
+                    minLength: 1
+                commitment:
+                    type: string
+                    description: Exact promise the Agreement authorizes. Omitted when the answer is saved without authorizing a promise, for example on an unfinished Flow.
+                    example: a
+                    minLength: 1
+                decision_key:
+                    type: string
+                    description: Stable key of the Decision.
+                    example: k83
+                    minLength: 1
+                question:
+                    type: string
+                    description: The question the choice answers.
+                    example: Culpa repellat et.
+            description: One choice recorded by agreeing to a proposal, in the words shown to the person.
+            example:
+                answer: t9
+                commitment: a
+                decision_key: k83
+                question: Culpa repellat et.
+            required:
+                - decision_key
+                - question
+                - answer
         AgreementIndependentReview:
             type: object
             properties:
@@ -38549,6 +38685,175 @@ components:
             required:
                 - agreement
                 - followup_defects
+        AgreementReview:
+            type: object
+            properties:
+                answers:
+                    type: object
+                    description: The draft answers to the proposal's brief questions, as validated against that revision. Empty when there are no answers.
+                    example:
+                        Explicabo distinctio sequi provident.: Aspernatur eum dignissimos sed non perspiciatis in.
+                    additionalProperties:
+                        type: string
+                        example: Aspernatur eum dignissimos sed non perspiciatis in.
+                choices:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/AgreementChoice'
+                    description: Every choice the saved Agreement would record, in Decision key order. Empty when it would record none. Show these to the person and send the same list as reviewed_choices.
+                    example:
+                        - answer: t9
+                          commitment: a
+                          decision_key: k83
+                          question: Culpa repellat et.
+                        - answer: t9
+                          commitment: a
+                          decision_key: k83
+                          question: Culpa repellat et.
+                        - answer: t9
+                          commitment: a
+                          decision_key: k83
+                          question: Culpa repellat et.
+                examples:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/AcceptanceExample'
+                    description: The exact saved example table for this proposal.
+                    example:
+                        - expected_outcome: A maiores impedit odio et nisi.
+                          id: Beatae est quisquam sed nisi quia.
+                          input_summary: Quod eum iste autem unde.
+                          scenario: Ut blanditiis tempora.
+                          verification_kind: deterministic
+                        - expected_outcome: A maiores impedit odio et nisi.
+                          id: Beatae est quisquam sed nisi quia.
+                          input_summary: Quod eum iste autem unde.
+                          scenario: Ut blanditiis tempora.
+                          verification_kind: deterministic
+                        - expected_outcome: A maiores impedit odio et nisi.
+                          id: Beatae est quisquam sed nisi quia.
+                          input_summary: Quod eum iste autem unde.
+                          scenario: Ut blanditiis tempora.
+                          verification_kind: deterministic
+                predecessors:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ChangeRevision'
+                    description: The earlier revisions in effect when these choices and removals were read, in the order the proposal uses them.
+                    example:
+                        - change_id: q
+                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        - change_id: q
+                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        - change_id: q
+                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                removals:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/DroppedChoice'
+                    description: Every earlier choice this Agreement would end because the person accepted its removal, in Decision key order. A choice made again since then is not listed. Show these to the person and send the same list as reviewed_removals.
+                    example:
+                        - decision_key: f8
+                          previous:
+                            commitment: u
+                            option: a
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Corrupti fugit aut eos ea consectetur.
+                          question: Sunt cupiditate enim aut non illo omnis.
+                        - decision_key: f8
+                          previous:
+                            commitment: u
+                            option: a
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Corrupti fugit aut eos ea consectetur.
+                          question: Sunt cupiditate enim aut non illo omnis.
+                        - decision_key: f8
+                          previous:
+                            commitment: u
+                            option: a
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Corrupti fugit aut eos ea consectetur.
+                          question: Sunt cupiditate enim aut non illo omnis.
+            description: The reviewed values for one proposal. The page shows the choices and removals and submits these same values on Agree.
+            example:
+                answers:
+                    Explicabo distinctio sequi provident.: Aspernatur eum dignissimos sed non perspiciatis in.
+                choices:
+                    - answer: t9
+                      commitment: a
+                      decision_key: k83
+                      question: Culpa repellat et.
+                    - answer: t9
+                      commitment: a
+                      decision_key: k83
+                      question: Culpa repellat et.
+                    - answer: t9
+                      commitment: a
+                      decision_key: k83
+                      question: Culpa repellat et.
+                examples:
+                    - expected_outcome: A maiores impedit odio et nisi.
+                      id: Beatae est quisquam sed nisi quia.
+                      input_summary: Quod eum iste autem unde.
+                      scenario: Ut blanditiis tempora.
+                      verification_kind: deterministic
+                    - expected_outcome: A maiores impedit odio et nisi.
+                      id: Beatae est quisquam sed nisi quia.
+                      input_summary: Quod eum iste autem unde.
+                      scenario: Ut blanditiis tempora.
+                      verification_kind: deterministic
+                    - expected_outcome: A maiores impedit odio et nisi.
+                      id: Beatae est quisquam sed nisi quia.
+                      input_summary: Quod eum iste autem unde.
+                      scenario: Ut blanditiis tempora.
+                      verification_kind: deterministic
+                predecessors:
+                    - change_id: q
+                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    - change_id: q
+                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    - change_id: q
+                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                removals:
+                    - decision_key: f8
+                      previous:
+                        commitment: u
+                        option: a
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Corrupti fugit aut eos ea consectetur.
+                      question: Sunt cupiditate enim aut non illo omnis.
+                    - decision_key: f8
+                      previous:
+                        commitment: u
+                        option: a
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Corrupti fugit aut eos ea consectetur.
+                      question: Sunt cupiditate enim aut non illo omnis.
+                    - decision_key: f8
+                      previous:
+                        commitment: u
+                        option: a
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Corrupti fugit aut eos ea consectetur.
+                      question: Sunt cupiditate enim aut non illo omnis.
+            required:
+                - predecessors
+                - answers
+                - examples
+                - choices
+                - removals
         AmbiguityEdit:
             type: object
             properties:
@@ -48627,6 +48932,20 @@ components:
                     type: string
                     description: Reviewed CP1 request_revision digest being confirmed.
                     example: Et quod praesentium.
+                reviewed_choices:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/AgreementChoice'
+                    description: The choices the person saw in the proposal's agreement review, or the earlier proposal's review when several requests are agreed together. Send [] when there are none. Highbay refuses with conflict when agreeing would save anything else. Refining an agreement already in force does not use this list.
+                    example:
+                        - answer: t9
+                          commitment: a
+                          decision_key: k83
+                          question: Culpa repellat et.
+                        - answer: t9
+                          commitment: a
+                          decision_key: k83
+                          question: Culpa repellat et.
                 reviewed_predecessors:
                     type: array
                     items:
@@ -48639,6 +48958,39 @@ components:
                           request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
                         - change_id: q
                           request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                reviewed_removals:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/DroppedChoice'
+                    description: The earlier choices the person reviewed as ending with this Agreement, exactly as listed beside the reviewed choices. Send [] when there are none.
+                    example:
+                        - decision_key: f8
+                          previous:
+                            commitment: u
+                            option: a
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Corrupti fugit aut eos ea consectetur.
+                          question: Sunt cupiditate enim aut non illo omnis.
+                        - decision_key: f8
+                          previous:
+                            commitment: u
+                            option: a
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Corrupti fugit aut eos ea consectetur.
+                          question: Sunt cupiditate enim aut non illo omnis.
+                        - decision_key: f8
+                          previous:
+                            commitment: u
+                            option: a
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Corrupti fugit aut eos ea consectetur.
+                          question: Sunt cupiditate enim aut non illo omnis.
                 waive_review_id:
                     $ref: '#/components/schemas/ReviewID'
                 waive_skeptic:
@@ -48670,6 +49022,15 @@ components:
                       verification_kind: deterministic
                 keep_architecture: {}
                 request_revision: Et quod praesentium.
+                reviewed_choices:
+                    - answer: t9
+                      commitment: a
+                      decision_key: k83
+                      question: Culpa repellat et.
+                    - answer: t9
+                      commitment: a
+                      decision_key: k83
+                      question: Culpa repellat et.
                 reviewed_predecessors:
                     - change_id: q
                       request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
@@ -48677,12 +49038,42 @@ components:
                       request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
                     - change_id: q
                       request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                reviewed_removals:
+                    - decision_key: f8
+                      previous:
+                        commitment: u
+                        option: a
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Corrupti fugit aut eos ea consectetur.
+                      question: Sunt cupiditate enim aut non illo omnis.
+                    - decision_key: f8
+                      previous:
+                        commitment: u
+                        option: a
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Corrupti fugit aut eos ea consectetur.
+                      question: Sunt cupiditate enim aut non illo omnis.
+                    - decision_key: f8
+                      previous:
+                        commitment: u
+                        option: a
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Corrupti fugit aut eos ea consectetur.
+                      question: Sunt cupiditate enim aut non illo omnis.
                 waive_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
                 waive_skeptic: false
             required:
                 - change_id
                 - request_revision
                 - reviewed_predecessors
+                - reviewed_choices
+                - reviewed_removals
                 - answers
                 - examples
         ConfirmedAnswer:
@@ -51583,6 +51974,35 @@ components:
                 started_at: "2014-08-25T17:47:59Z"
             required:
                 - started_at
+        DroppedChoice:
+            type: object
+            properties:
+                decision_key:
+                    type: string
+                    description: Stable key of the Decision.
+                    example: f8
+                    minLength: 1
+                previous:
+                    $ref: '#/components/schemas/RecordedCommitment'
+                question:
+                    type: string
+                    description: The question the person answered earlier.
+                    example: Sunt cupiditate enim aut non illo omnis.
+            description: An earlier choice that no longer stands once the person agrees to a proposal, because they accepted its removal.
+            example:
+                decision_key: f8
+                previous:
+                    commitment: u
+                    option: a
+                    source:
+                        change_id: q
+                        request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    summary: Corrupti fugit aut eos ea consectetur.
+                question: Sunt cupiditate enim aut non illo omnis.
+            required:
+                - decision_key
+                - question
+                - previous
         EarlierAnswerReview:
             type: object
             properties:
@@ -51745,8 +52165,84 @@ components:
                                 type: string
                                 enum:
                                     - proposal
-                          example: {}
+                            review:
+                                $ref: '#/components/schemas/AgreementReview'
+                            summary:
+                                type: string
+                                description: The proposal summary that identifies this earlier request on the Agreement page.
+                                example: Eveniet adipisci facilis aut.
+                          example:
+                            review:
+                                answers:
+                                    Explicabo distinctio sequi provident.: Aspernatur eum dignissimos sed non perspiciatis in.
+                                choices:
+                                    - answer: t9
+                                      commitment: a
+                                      decision_key: k83
+                                      question: Culpa repellat et.
+                                    - answer: t9
+                                      commitment: a
+                                      decision_key: k83
+                                      question: Culpa repellat et.
+                                    - answer: t9
+                                      commitment: a
+                                      decision_key: k83
+                                      question: Culpa repellat et.
+                                examples:
+                                    - expected_outcome: A maiores impedit odio et nisi.
+                                      id: Beatae est quisquam sed nisi quia.
+                                      input_summary: Quod eum iste autem unde.
+                                      scenario: Ut blanditiis tempora.
+                                      verification_kind: deterministic
+                                    - expected_outcome: A maiores impedit odio et nisi.
+                                      id: Beatae est quisquam sed nisi quia.
+                                      input_summary: Quod eum iste autem unde.
+                                      scenario: Ut blanditiis tempora.
+                                      verification_kind: deterministic
+                                    - expected_outcome: A maiores impedit odio et nisi.
+                                      id: Beatae est quisquam sed nisi quia.
+                                      input_summary: Quod eum iste autem unde.
+                                      scenario: Ut blanditiis tempora.
+                                      verification_kind: deterministic
+                                predecessors:
+                                    - change_id: q
+                                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                    - change_id: q
+                                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                    - change_id: q
+                                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                removals:
+                                    - decision_key: f8
+                                      previous:
+                                        commitment: u
+                                        option: a
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Corrupti fugit aut eos ea consectetur.
+                                      question: Sunt cupiditate enim aut non illo omnis.
+                                    - decision_key: f8
+                                      previous:
+                                        commitment: u
+                                        option: a
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Corrupti fugit aut eos ea consectetur.
+                                      question: Sunt cupiditate enim aut non illo omnis.
+                                    - decision_key: f8
+                                      previous:
+                                        commitment: u
+                                        option: a
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Corrupti fugit aut eos ea consectetur.
+                                      question: Sunt cupiditate enim aut non illo omnis.
+                            summary: Eveniet adipisci facilis aut.
                           required:
+                            - summary
+                            - review
                             - kind
                         - type: object
                           properties:
@@ -67041,6 +67537,8 @@ components:
                         - kind: defect
                           message: h
                           target_key: Eum recusandae cum magnam.
+                review:
+                    $ref: '#/components/schemas/AgreementReview'
                 review_id:
                     $ref: '#/components/schemas/ReviewID'
                 state:
@@ -67066,11 +67564,79 @@ components:
                     - kind: defect
                       message: h
                       target_key: Eum recusandae cum magnam.
+                review:
+                    answers:
+                        Explicabo distinctio sequi provident.: Aspernatur eum dignissimos sed non perspiciatis in.
+                    choices:
+                        - answer: t9
+                          commitment: a
+                          decision_key: k83
+                          question: Culpa repellat et.
+                        - answer: t9
+                          commitment: a
+                          decision_key: k83
+                          question: Culpa repellat et.
+                        - answer: t9
+                          commitment: a
+                          decision_key: k83
+                          question: Culpa repellat et.
+                    examples:
+                        - expected_outcome: A maiores impedit odio et nisi.
+                          id: Beatae est quisquam sed nisi quia.
+                          input_summary: Quod eum iste autem unde.
+                          scenario: Ut blanditiis tempora.
+                          verification_kind: deterministic
+                        - expected_outcome: A maiores impedit odio et nisi.
+                          id: Beatae est quisquam sed nisi quia.
+                          input_summary: Quod eum iste autem unde.
+                          scenario: Ut blanditiis tempora.
+                          verification_kind: deterministic
+                        - expected_outcome: A maiores impedit odio et nisi.
+                          id: Beatae est quisquam sed nisi quia.
+                          input_summary: Quod eum iste autem unde.
+                          scenario: Ut blanditiis tempora.
+                          verification_kind: deterministic
+                    predecessors:
+                        - change_id: q
+                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        - change_id: q
+                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        - change_id: q
+                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    removals:
+                        - decision_key: f8
+                          previous:
+                            commitment: u
+                            option: a
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Corrupti fugit aut eos ea consectetur.
+                          question: Sunt cupiditate enim aut non illo omnis.
+                        - decision_key: f8
+                          previous:
+                            commitment: u
+                            option: a
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Corrupti fugit aut eos ea consectetur.
+                          question: Sunt cupiditate enim aut non illo omnis.
+                        - decision_key: f8
+                          previous:
+                            commitment: u
+                            option: a
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Corrupti fugit aut eos ea consectetur.
+                          question: Sunt cupiditate enim aut non illo omnis.
                 review_id: review_zzfyiqx5rzacotkkrchx27jrqz
                 state: blocked
             required:
                 - state
                 - blockers
+                - review
         StudioArea:
             type: object
             properties:
@@ -74928,6 +75494,73 @@ components:
                         - kind: defect
                           message: h
                           target_key: Eum recusandae cum magnam.
+                    review:
+                        answers:
+                            Explicabo distinctio sequi provident.: Aspernatur eum dignissimos sed non perspiciatis in.
+                        choices:
+                            - answer: t9
+                              commitment: a
+                              decision_key: k83
+                              question: Culpa repellat et.
+                            - answer: t9
+                              commitment: a
+                              decision_key: k83
+                              question: Culpa repellat et.
+                            - answer: t9
+                              commitment: a
+                              decision_key: k83
+                              question: Culpa repellat et.
+                        examples:
+                            - expected_outcome: A maiores impedit odio et nisi.
+                              id: Beatae est quisquam sed nisi quia.
+                              input_summary: Quod eum iste autem unde.
+                              scenario: Ut blanditiis tempora.
+                              verification_kind: deterministic
+                            - expected_outcome: A maiores impedit odio et nisi.
+                              id: Beatae est quisquam sed nisi quia.
+                              input_summary: Quod eum iste autem unde.
+                              scenario: Ut blanditiis tempora.
+                              verification_kind: deterministic
+                            - expected_outcome: A maiores impedit odio et nisi.
+                              id: Beatae est quisquam sed nisi quia.
+                              input_summary: Quod eum iste autem unde.
+                              scenario: Ut blanditiis tempora.
+                              verification_kind: deterministic
+                        predecessors:
+                            - change_id: q
+                              request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            - change_id: q
+                              request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            - change_id: q
+                              request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        removals:
+                            - decision_key: f8
+                              previous:
+                                commitment: u
+                                option: a
+                                source:
+                                    change_id: q
+                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                summary: Corrupti fugit aut eos ea consectetur.
+                              question: Sunt cupiditate enim aut non illo omnis.
+                            - decision_key: f8
+                              previous:
+                                commitment: u
+                                option: a
+                                source:
+                                    change_id: q
+                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                summary: Corrupti fugit aut eos ea consectetur.
+                              question: Sunt cupiditate enim aut non illo omnis.
+                            - decision_key: f8
+                              previous:
+                                commitment: u
+                                option: a
+                                source:
+                                    change_id: q
+                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                summary: Corrupti fugit aut eos ea consectetur.
+                              question: Sunt cupiditate enim aut non illo omnis.
                     review_id: review_zzfyiqx5rzacotkkrchx27jrqz
                     state: blocked
                 areas:
