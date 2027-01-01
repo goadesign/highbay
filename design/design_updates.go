@@ -68,7 +68,7 @@ var DesignUpdateNotApplied = Type("DesignUpdateNotApplied", func() {
 
 // DesignUpdateCancelled indicates that a saved update ended without a revision.
 var DesignUpdateCancelled = Type("DesignUpdateCancelled", func() {
-	Description("The update ended before producing a revision because the person cancelled it, withdrew their request, or declined the proposal it answered.")
+	Description("The update ended before producing a revision because the person cancelled it, withdrew their request, or declined a proposal while the update was based on one newer than the agreed design.")
 })
 
 // DesignAnswer holds the exact choice accepted for a Decision.

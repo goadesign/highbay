@@ -3675,7 +3675,10 @@ proposed revision's, 64 lowercase hex characters). **Output:**
 `ChangeCard`.
 
 The user's **Decline it**. The proposed revision is removed; the agreed revision
-stays exactly as saved.
+stays exactly as saved. Unfinished Design updates based on newer proposals stop,
+and History keeps what the person submitted. Change requests and updates based on
+the agreed design stay open. [Design history](#design-history) gives the full
+rule.
 
 | Refusal | When |
 | --- | --- |
@@ -4104,9 +4107,32 @@ opens a fresh copy after accepting newer words.
 Highbay announces the first pending update on each change. Taking it keeps
 the same work owed until the Architect applies it or asks the person for
 input. When the person resolves an update that waits for them, Highbay
-announces the work again. If the person declines a proposal while the
-Architect is applying a change request, the request can return to the
-Architect when its subject still exists. Otherwise it waits for the person.
+announces the work again.
+
+Declining a proposal settles every unfinished update, including one the
+Architect is applying. For an edit, restore, undo, project refresh or answer to
+a removal question, the version it started from decides the outcome:
+
+| The update started from | Outcome |
+| --- | --- |
+| A version saved after the agreed design | It ends. History shows **Cancelled**, or **Withdrawn** for a proposal refresh, and keeps what the person submitted. |
+| The agreed design or an earlier version | It stays open. If the Architect was applying it, or it waited for the person because of the proposal, it returns to the Architect, who starts again from the agreed design. |
+
+For example, an edit made on the proposal's notes ends, and so does one made on
+a proposal declined earlier. An edit sent from a browser tab that still shows
+the agreed notes stays open. An edit of earlier unapplied words starts where
+those words started. An undo, or an edit of applied words, starts from the
+version on which the Architect applied them. Version IDs identify content. If a
+design from before the agreement is proposed again and declined, an edit that
+names its ID ends as if it were made on the later proposal. The person finds the
+words in History and can submit them again.
+
+A question, problem or overlap review about the agreed design keeps waiting for
+the person. A reply given on a proposal moves to its own History entry as
+**Cancelled**. Responses to earlier Change Card answers, examples and preserved
+behaviors end with the proposal. Change requests stay open. One the Architect is
+applying returns to the Architect when its subject still exists. Otherwise it
+waits for the person.
 
 Declining a proposal also ends any answer update containing only choices made
 on that proposal. History keeps the saved words. For a mixed update, answers

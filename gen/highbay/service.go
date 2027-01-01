@@ -126,8 +126,11 @@ type Service interface {
 	// Decline the revision the guide proposed beside a confirmed Checkpoint 1
 	// Change Card. The proposal is removed and the confirmed revision in force
 	// stays exactly as it was, with its answers, confirmation, approval, Stories
-	// and design source. Only the user may decline; the guide replaces a proposal
-	// by revising again. The result is the change as get_change returns it.
+	// and design source. Unfinished Design updates based on proposals newer than
+	// the confirmed revision end; change requests and updates based on the
+	// confirmed revision stay open. Only the user may decline; the guide replaces
+	// a proposal by revising again. The result is the change as get_change returns
+	// it.
 	DeclineRevision(context.Context, *DeclineRevisionPayload) (res *ChangeCard, err error)
 	// Return the Checkpoint 2 C4 container topology, tool contracts, and Goa-AI
 	// guardrails of one saved Change Card revision, from the architecture its
@@ -3878,7 +3881,8 @@ type DesignUpdateAttention struct {
 }
 
 // The update ended before producing a revision because the person cancelled
-// it, withdrew their request, or declined the proposal it answered.
+// it, withdrew their request, or declined a proposal while the update was
+// based on one newer than the agreed design.
 type DesignUpdateCancelled struct {
 }
 
