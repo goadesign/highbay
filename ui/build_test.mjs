@@ -27410,11 +27410,15 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   const restartRequests = [];
   let failRestart = true;
   let failStart = false;
+  let failStartConflict = false;
+  let failRestartStart = true;
   const ctrl = agentsCtrlMod.createAgentsController({
     request: async (op, payload) => {
       restartRequests.push({ op, payload });
       if (op === "restart_team_role" && failRestart) return { ok: false, kind: "server", message: "herdr-core refused restart" };
       if (op === "start_team_role" && failStart) return { ok: false, kind: "server", message: "Could not read launch options" };
+      if (op === "start_team_role" && failStartConflict) return { ok: false, kind: "server", status: 409, message: "this agent is already running" };
+      if (op === "start_team_role" && failRestartStart) return { ok: false, kind: "server", message: "herdr-core refused restart" };
       if (op === "list_team_agent_options" || op === "list_team_installed_agents") return {
         ok: true, result: { agents: [], build_roles: ["builder", "test_writer"], suggested_choices: {} },
       };
@@ -27428,12 +27432,14 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   await ctrl.restartTerminal(crashedManagedBuilder);
   assert.deepEqual(
     JSON.parse(JSON.stringify(restartRequests[0])),
-    { op: "restart_team_role", payload: { role: "builder", service_key: "billing" } },
+    { op: "start_team_role", payload: { role: "builder", service_key: "billing" } },
+    "a stopped, startable role's Restart press starts directly with no question",
   );
   assert.equal(ctrl.state.restartingHandle, null);
   assert.equal(ctrl.state.restartFailure?.handle, "builder-billing");
   assert.equal(ctrl.state.restartFailure?.message, "herdr-core refused restart");
   failRestart = false;
+  failRestartStart = false;
   const flushRestart = () => new Promise((resolve) => setTimeout(resolve, 0));
   const requestsBeforeLiveRestart = restartRequests.length;
   await ctrl.restartTerminal(liveOscErrorBuilder);
@@ -27462,8 +27468,10 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   assert.equal(ctrl.state.restartFailure, null,
     "reconcileRoles clears restart error once role leaves error state");
   failRestart = true;
+  failRestartStart = true;
   await ctrl.restartTerminal(crashedManagedBuilder);
   assert.equal(ctrl.state.restartFailure?.handle, "builder-billing");
+  failRestartStart = false;
   await ctrl.startModelRole("builder", "orders");
   assert.equal(ctrl.state.restartFailure?.handle, "builder-billing",
     "startModelRole for a different service preserves Billing's restart error");
@@ -27587,6 +27595,68 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   await flushRestart();
   ctrl.reconcileRoles([{ ...healthyBuilder, handle: "replacement" }], []);
   assert.equal(ctrl.state.restartFailure, null);
+
+  // Restart routing under one rule — every restart_team_role comes after a
+  // yes. Running asks (above); so do unknown liveness, a stopped role with
+  // no current assignment, and a stopped Builder with no service_key. A
+  // stopped startable role starts directly, and its 409 refusal (it is in
+  // fact live) shows without any restart call. A connected role — one the
+  // person runs themselves — sends nothing.
+  failRestart = false;
+  const unknownBuilder = { ...healthyBuilder, availability: "unknown", terminal_managed: false };
+  const requestsBeforeUnknown = restartRequests.length;
+  await ctrl.restartTerminal(unknownBuilder);
+  assert.equal(ctrl.state.pendingRestart?.role.handle, unknownBuilder.handle,
+    "restarting a role whose liveness the page cannot tell asks first");
+  assert.equal(restartRequests.length, requestsBeforeUnknown,
+    "asking first sends nothing until the person confirms");
+  ctrl.confirmRestart();
+  await flushRestart();
+  assert.deepEqual(JSON.parse(JSON.stringify(restartRequests.at(-1))),
+    { op: "restart_team_role", payload: { role: "builder", service_key: "orders" } },
+    "confirming an unknown-liveness restart calls restart_team_role");
+
+  const unassignedStoppedBuilder = { ...crashedManagedBuilder, assignment: "unknown" };
+  const requestsBeforeUnassigned = restartRequests.length;
+  await ctrl.restartTerminal(unassignedStoppedBuilder);
+  assert.equal(ctrl.state.pendingRestart?.role.handle, unassignedStoppedBuilder.handle,
+    "restarting a stopped role with no current assignment asks first");
+  assert.equal(restartRequests.length, requestsBeforeUnassigned,
+    "asking first sends nothing until the person confirms");
+  ctrl.confirmRestart();
+  await flushRestart();
+  assert.deepEqual(JSON.parse(JSON.stringify(restartRequests.at(-1))),
+    { op: "restart_team_role", payload: { role: "builder", service_key: "billing" } },
+    "confirming a stopped, unassigned restart calls restart_team_role, not start");
+
+  const keylessStoppedBuilder = { ...crashedManagedBuilder, service_key: undefined };
+  await ctrl.restartTerminal(keylessStoppedBuilder);
+  assert.equal(ctrl.state.pendingRestart?.role.handle, keylessStoppedBuilder.handle,
+    "a stopped Builder with no service_key asks before restart");
+  ctrl.confirmRestart();
+  await flushRestart();
+  assert.deepEqual(JSON.parse(JSON.stringify(restartRequests.at(-1))),
+    { op: "restart_team_role", payload: { role: "builder" } },
+    "confirming a keyless stopped Builder restart calls restart_team_role, not start");
+
+  failStartConflict = true;
+  const requestsBeforeConflict = restartRequests.length;
+  await ctrl.restartTerminal(crashedManagedBuilder);
+  assert.equal(ctrl.state.pendingRestart, null, "a stopped, startable role starts without asking");
+  assert.deepEqual(JSON.parse(JSON.stringify(restartRequests.slice(requestsBeforeConflict))), [
+    { op: "start_team_role", payload: { role: "builder", service_key: "billing" } },
+  ], "a stopped, startable restart press calls start_team_role only");
+  assert.equal(ctrl.state.restartFailure?.message, "this agent is already running",
+    "the start refusal (the role is live after all) surfaces where restart failures show");
+  failStartConflict = false;
+
+  const requestsBeforeConnected = restartRequests.length;
+  await ctrl.restartTerminal(attachedErrorGuide);
+  assert.equal(ctrl.state.pendingRestart, null, "a connected role is never asked about restart");
+  assert.equal(restartRequests.length, requestsBeforeConnected,
+    "a connected restart press sends nothing");
+  assert.match(ctrl.state.restartFailure?.message ?? "", /did not start; restart it there/,
+    "a connected restart press explains locally whose session it is");
 
   // 3b. start_team_role 409 reconciliation across all four owners:
   // - Sibling service running never clears this service's Start refusal.

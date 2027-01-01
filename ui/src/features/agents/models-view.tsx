@@ -103,10 +103,12 @@ function roleStatusLabel(
   return describeRoleChip(stopped, role, [], roleAttention).statusLabel;
 }
 
-// RestartRoleDialog asks before a restart ends a live managed terminal: the
-// person's files and commits stay, the live session and scrollback do not.
-// Keeping the session is the primary action; confirming runs the pending
-// restart with the model choice its press carried.
+// RestartRoleDialog asks before a restart may end a live managed terminal:
+// the person's files and commits stay, the live session and scrollback do
+// not. When the page cannot tell whether the terminal is live, the dialog
+// says so instead of presuming. Keeping the session is the primary action;
+// confirming runs the pending restart with the model choice its press
+// carried.
 export function RestartRoleDialog({ pending, label, availability, onConfirm, onCancel }: {
   pending: PendingRestart | undefined;
   label: string;
@@ -121,7 +123,9 @@ export function RestartRoleDialog({ pending, label, availability, onConfirm, onC
       <Button variant="primary" onClick={onCancel}>Keep it running</Button>
       <Button variant="secondary" availability={writes} onClick={onConfirm}>Restart {label}</Button>
     </div>}>
-    <p>Files and commits stay intact; the live terminal session and scrollback will be cleared.</p>
+    {pending?.role.availability === "unknown"
+      ? <p>{`Highbay can't tell whether ${label} is still running. If it is, its live session and scrollback will be cleared. Files and commits stay intact.`}</p>
+      : <p>Files and commits stay intact; the live terminal session and scrollback will be cleared.</p>}
   </ModalDialog>;
 }
 

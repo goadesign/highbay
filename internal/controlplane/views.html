@@ -40151,8 +40151,8 @@ return canStartRoleSession(role) && !guideNeedsRestart;
 function canRestartErroredRole(role) {
 return role.state === "error" && isConfigurableAgentRole(role.role) && (role.availability === "running" || role.availability === "stopped");
 }
-function terminalRestartNeedsConfirmation(role) {
-return role.terminal_managed && role.availability === "running";
+function terminalRestartCanStart(role) {
+return canStartRoleSession(role) && (role.role !== "builder" || role.service_key !== void 0);
 }
 function canInspectTerminal(role) {
 return role.has_terminal || canRestartErroredRole(role) || role.state === "not_started" && canStartRoleSession(role);
@@ -133471,7 +133471,17 @@ await applyAgentChange(
 }
 async function restartTerminal(role, choice) {
 if (!(!isConfigurableAgentRole(role.role) || state.restartRole || state.pendingRestart !== null || !host.canAct())) {
-if (terminalRestartNeedsConfirmation(role)) {
+if (role.availability === "connected") {
+state.restartFailure = {
+handle: role.handle,
+role: role.role,
+serviceKey: role.service_key,
+source: state.modelsOpen ? "models" : "workspace",
+message: "that role runs in a session Highbay did not start; restart it there"
+}, host.render();
+return;
+}
+if (!terminalRestartCanStart(role)) {
 state.pendingRestart = { role, choice }, host.render();
 return;
 }
@@ -133490,7 +133500,7 @@ if (!isConfigurableAgentRole(role.role)) return;
 let roleKind = role.role, source = state.modelsOpen ? "models" : "workspace";
 if (choice !== void 0 && !await saveModelChoice(roleKind, choice, "explicit")) return;
 state.restartRole = !0, state.restartingHandle = role.handle, state.restartFailure?.handle === role.handle && (state.restartFailure = null), state.modelActionFailure !== null && matchesStart(state.modelActionFailure.target, roleKind, role.service_key) && (state.modelActionFailure = null), host.render();
-let out = await host.request("restart_team_role", { role: roleKind, service_key: role.service_key });
+let operation = terminalRestartCanStart(role) ? "start_team_role" : "restart_team_role", out = await host.request(operation, { role: roleKind, service_key: role.service_key });
 state.restartRole = !1, state.restartingHandle = null, out.ok ? (state.terminalRevisions.set(role.handle, (state.terminalRevisions.get(role.handle) ?? 0) + 1), state.modelDraft[roleKind] === choice && delete state.modelDraft[roleKind]) : state.restartFailure = { handle: role.handle, role: roleKind, serviceKey: role.service_key, source, message: out.message }, host.render(), host.refresh();
 }
 function setParallelBuilderLimit(limit) {
@@ -143200,7 +143210,7 @@ footer: /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("div", { className: "bui
 label
 ] })
 ] }),
-children: /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { children: "Files and commits stay intact; the live terminal session and scrollback will be cleared." })
+children: pending?.role.availability === "unknown" ? /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { children: "Highbay can't tell whether ".concat(label, " is still running. If it is, its live session and scrollback will be cleared. Files and commits stay intact.") }) : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { children: "Files and commits stay intact; the live terminal session and scrollback will be cleared." })
 }
 );
 }

@@ -50,17 +50,18 @@ export function canRestartErroredRole(
     (role.availability === "running" || role.availability === "stopped");
 }
 
-// terminalRestartNeedsConfirmation reports whether restarting this role ends
-// a live Highbay-managed terminal, so the person is asked first. It mirrors
-// the server's restart rule: a running managed terminal holds a live
-// conversation and scrollback; an already-stopped role holds nothing live to
-// clear and restarts directly; a user-attached terminal is refused by the
-// server either way. Unknown availability asks nothing: the page asks only
-// on its positive knowledge of live work, and the server still decides.
-export function terminalRestartNeedsConfirmation(
-  role: Pick<TeamRoleState, "availability" | "terminal_managed">,
+// terminalRestartCanStart reports whether a role's Restart press can go
+// straight to start_team_role: the role is stopped and startable, and a
+// Builder names the service_key the start call requires. The start call
+// refuses when a session is already live, so this route can never end one
+// unwarned. Every restart_team_role call sits behind a confirmation instead
+// (see restartTerminal in model-actions): running, unknown, and stopped
+// roles outside this set ask first; connected roles are not offered Restart
+// at all.
+export function terminalRestartCanStart(
+  role: Pick<TeamRoleState, "role" | "availability" | "assignment" | "service_key">,
 ): boolean {
-  return role.terminal_managed && role.availability === "running";
+  return canStartRoleSession(role) && (role.role !== "builder" || role.service_key !== undefined);
 }
 
 // canInspectTerminal keeps a live terminal and existing first-start or error
