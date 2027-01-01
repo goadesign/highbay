@@ -1,6 +1,6 @@
 // Connects Discover repository readiness, baseline test repair, and migrate-first
 // legacy cleanup cards to the adoption controller without coupling views to app state.
-import React from "react";
+import React, { useLayoutEffect, useRef } from "react";
 import { BriefView } from "./features/brief/brief-view";
 import { AdoptionPanel, ServiceBoundaryReview, ServiceChoiceSection, StrategyChoiceSection } from "./features/project/adoption-panel";
 import { ExistingRepositoryOpening, type RequestSendStatus, UnsentFeatureDraft } from "./features/project/discover-opening";
@@ -26,7 +26,7 @@ import type { PendingDesignNoteAttempt } from "./domain/design-note-storage";
 import type { DiscoverIntent, WorkspaceAddress } from "./domain/journey";
 import { migrationHoldsComposer, migrationOffersImportReview } from "./domain/migration";
 import type { Transport } from "./transport";
-import { LinkButton } from "./ui";
+import { LinkButton, WorkspaceLink } from "./ui";
 import {
   describeRoleAttention, describeRoleError, roleAttentionKind, type RoleAttentionMap,
 } from "./domain/roles";
@@ -191,6 +191,32 @@ function workerAttentionTerminal(
   };
 }
 
+// RepairDiscardFeedback survives the removal of the action's original card.
+function RepairDiscardFeedback({ message, error, onOpenWork }: {
+  message: string; error: boolean; onOpenWork: () => void;
+}) {
+  const notice = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { notice.current?.focus(); }, [message, error]);
+  return <div className="repair-copy repair-discard-notice" ref={notice} tabIndex={-1} role={error ? "alert" : "status"}>
+    <p>{message}{error ? null : <> Find its folder and branch details in{" "}
+      <WorkspaceLink address={{ kind: "project" }} onNavigate={onOpenWork}>Discarded repairs in Work</WorkspaceLink>.</>}</p>
+  </div>;
+}
+
+// ReopenedRepairFocus waits for the restored card to mount before focusing it.
+function ReopenedRepairFocus({ adoption, repairID, cleanupID }: {
+  adoption: AdoptionController; repairID?: string; cleanupID?: string;
+}) {
+  const focus = adoption.state.repairFocus;
+  useLayoutEffect(() => {
+    if (focus === undefined || focus.kind === "list") return;
+    if ((focus.kind === "repair" ? repairID : cleanupID) !== focus.id) return;
+    const card = document.querySelector<HTMLElement>(`[data-checked-review="${focus.kind}-${focus.id}"] h2`);
+    adoption.focusRepairTarget(card, focus.kind, focus.id);
+  }, [adoption, focus, repairID, cleanupID]);
+  return null;
+}
+
 // WorkspaceAdoptionCards renders active baseline repair, migrate-first workflow
 // and legacy cleanup, and repository readiness summaries whenever relevant.
 export function WorkspaceAdoptionCards({
@@ -265,8 +291,13 @@ export function WorkspaceAdoptionCards({
   // readable when no panel for that check remains. The saved request page
   // places it before its own next step instead.
   const checkNotice = options?.inFeatureBrief ? null : adoption.checkNotice();
+  const repairFeedback = adoption.discardNotice("repair");
+  const cleanupFeedback = adoption.discardNotice("cleanup");
+  const repairAlert = repairFeedback?.error && repairFeedback.id === activeRepair?.repair_id ? repairFeedback : null;
+  const cleanupAlert = cleanupFeedback?.error && showMigrationPanel &&
+    cleanupFeedback.id === migration?.cleanup?.cleanup_id && migration?.cleanup?.state !== "discarded" ? cleanupFeedback : null;
   if (checkNotice === null && unconfirmedCheck === undefined && !showAdoptionPanel && activeRepair === undefined &&
-      !showMigrationPanel && discardedNotice === undefined && !showEarlierOutput) return null;
+      !showMigrationPanel && discardedNotice === undefined && !showEarlierOutput && repairFeedback === null && cleanupFeedback === null) return null;
   const repairAttention = workerAttentionTerminal(roles, roleAttention, "test_repair", "Test repair", onOpenTerminal);
   const evidence = adoption.state.evidence;
   const cleanupAttention = workerAttentionTerminal(roles, roleAttention, "legacy_cleanup", "Legacy cleanup", onOpenTerminal);
@@ -319,7 +350,7 @@ export function WorkspaceAdoptionCards({
       migration={migration}
       disabled={disabled}
       pending={adoption.state.cleanup.pending}
-      error={adoption.state.cleanup.error}
+      error={cleanupAlert?.message ?? adoption.state.cleanup.error}
       confirmedKey={adoption.state.confirmedCleanupKey}
       diffProblem={migration.cleanup?.candidate === undefined ? undefined
         : adoption.candidateDiffProblem("cleanup", migration.cleanup.cleanup_id)}
@@ -378,15 +409,24 @@ export function WorkspaceAdoptionCards({
   );
   return (
     <>
+      {activeRepair === undefined && !showMigrationPanel ? null :
+        <ReopenedRepairFocus adoption={adoption} repairID={activeRepair?.repair_id}
+          cleanupID={showMigrationPanel ? migration?.cleanup?.cleanup_id : undefined} />}
       {checkNotice === null ? null : <CheckNotice message={checkNotice} adoption={adoption} />}
-      {discardedNotice === undefined ? null : <p className="repair-copy repair-discard-notice">{discardedNotice}</p>}
+      {repairFeedback !== null && repairAlert === null
+        ? <RepairDiscardFeedback key={repairFeedback.id} message={repairFeedback.message} error={repairFeedback.error}
+            onOpenWork={adoption.openDiscardedRepairs} />
+        : discardedNotice === undefined ? null : <p className="repair-copy repair-discard-notice">{discardedNotice}</p>}
+      {cleanupFeedback === null || cleanupAlert !== null ? null :
+        <RepairDiscardFeedback key={cleanupFeedback.id} message={cleanupFeedback.message} error={cleanupFeedback.error}
+          onOpenWork={adoption.openDiscardedRepairs} />}
       {activeRepair === undefined ? null : (
         <TestRepairPanel
           repair={activeRepair}
           underway={underway}
           disabled={disabled}
           pending={adoption.state.repair.pending}
-          error={adoption.state.repair.error}
+          error={repairAlert?.message ?? adoption.state.repair.error}
           confirmedKey={adoption.state.confirmedRepairKey}
           diffProblem={activeRepair.candidate === undefined ? undefined
             : adoption.candidateDiffProblem("repair", activeRepair.repair_id)}

@@ -99,7 +99,7 @@ export function isActiveLegacyCleanup(cleanup: LegacyCleanup | undefined): clean
 // canDiscardLegacyCleanup reports whether the owner can discard the cleanup now.
 export function canDiscardLegacyCleanup(cleanup: LegacyCleanup): boolean {
   return cleanup.state !== "merging" && cleanup.state !== "merged" &&
-    cleanup.state !== "discarding" && cleanup.state !== "discarded";
+    cleanup.state !== "discarded" && (cleanup.state !== "discarding" || cleanup.message !== undefined);
 }
 
 // migrationHoldsComposer reports whether an active migration holds the Work

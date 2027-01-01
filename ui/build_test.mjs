@@ -3713,6 +3713,8 @@ test("Discover views derive manual actions strictly from server brief.actions an
       },
       checkChangeFor: () => undefined,
       checkNotice: () => null,
+      discardNotice: () => null,
+      focusRepairTarget: noop,
       runBaseline: noop,
       openOutput: noop,
       closeEvidence: noop,
@@ -11022,7 +11024,7 @@ test("Check again and Validate's next steps follow the current build's latest at
       verdictError: null, verdictPending: false, onSelectSetAside: noop, onCheckTargetAgain: noop,
       request: async (op) => { throw new Error(`unexpected request ${op}`); },
       onNavigate: noop, onRefresh: noop, onUpdateBuild: noop, composer: () => null,
-      adoption: { checkNotice: () => null }, agents: { state: { open: false, tab: "channel" } },
+      adoption: { checkNotice: () => null, discardNotice: () => null }, agents: { state: { open: false, tab: "channel" } },
       companion: { state: {}, trialDraftFor: () => ({ serviceKey: "", words: "", modelDraft: null }), setTrialDraft: noop },
     }));
   };
@@ -11159,7 +11161,7 @@ test("a failed verdict keeps Set aside, named by its run, while a request title 
     onSelectSetAside: (selection, place) => { selected = selection; selectedPlace = place; },
     request: async (op) => { throw new Error(`unexpected request ${op}`); },
     onNavigate: noop, onRefresh: noop, onUpdateBuild: noop, composer: () => null,
-    adoption: { checkNotice: () => null }, agents: { state: { open: false, tab: "channel" } }, companion: { state: {} },
+    adoption: { checkNotice: () => null, discardNotice: () => null }, agents: { state: { open: false, tab: "channel" } }, companion: { state: {} },
     ...session,
   })));
 
@@ -13533,7 +13535,8 @@ test("repository writes stay pending until the workspace read settles", async ()
       const controller = createAdoptionController({
         closeReference: () => {},
         getCheckedReviews: () => ({
-          repair: { repair_id: "repair", candidate: { commit: "candidate", candidate_check: { op_id: "new-check" } } },
+          repair: { repair_id: "repair", reason: { type: "failed_baseline" },
+            candidate: { commit: "candidate", candidate_check: { op_id: "new-check" } } },
           cleanup: { cleanup_id: "cleanup", candidate: { commit: "candidate", module_check: { op_id: "new-check" } } },
         }),
         request: async () => {
@@ -13553,7 +13556,11 @@ test("repository writes stay pending until the workspace read settles", async ()
       assert.equal(first, "reading", `${action} must refresh after ${result.kind ?? "acceptance"}`);
       const acceptedDiscard = result.ok && (action === "discardTestRepair" || action === "discardLegacyCleanup");
       assert.deepEqual(discards, acceptedDiscard ? [result.result] : [], `${action}: effects, navigated ${navigates}`);
-      assert.equal(announced.length, result.ok && !navigates ? 1 : 0, `${action}: announcement, navigated ${navigates}`);
+      assert.equal(announced.length, result.ok && !acceptedDiscard && !navigates ? 1 : 0, `${action}: announcement, navigated ${navigates}`);
+      if (acceptedDiscard) {
+        const kind = action === "discardTestRepair" ? "repair" : "cleanup";
+        assert.equal(controller.discardNotice(kind)?.error, navigates ? undefined : false);
+      }
       const duplicate = controller[action](...args);
       assert.equal(writes, 1, `${action} is still disabled while reading after ${result.kind ?? "acceptance"}`);
       read.resolve(result.ok);
@@ -13578,6 +13585,26 @@ test("repository writes stay pending until the workspace read settles", async ()
   assert.equal(workspaceAfterDiscard(workspace, discardedCleanup).migration.cleanup, discardedCleanup);
   assert.equal(workspaceAfterDiscard(workspace, { ...discardedRepair, repair_id: "earlier" }), workspace);
   assert.equal(workspaceAfterDiscard(workspace, { ...discardedCleanup, cleanup_id: "earlier" }), workspace);
+
+  const kept = { id: "cleanup", kind: "legacy_cleanup", retention_id: "retained" };
+  const landed = [];
+  let response = { ...workspace, discarded_repairs: [kept] };
+  const lostReply = createAdoptionController({
+    getCheckedReviews: () => ({ repair: undefined, cleanup }),
+    canAct: () => true, visit: () => 0, render() {},
+    request: async () => lost, rereadAfterAction: async () => true,
+    repositoryWork: { workspace: () => response, navigate: (target) => landed.push(target) },
+  });
+  await lostReply.discardLegacyCleanup("cleanup");
+  assert.equal(lostReply.discardNotice("cleanup").error, false, "a visible retained row proves the discard");
+  await lostReply.reopenDiscardedRepair(kept);
+  assert.equal(lostReply.state.discarded.error.retentionID, kept.retention_id);
+  assert.equal(lostReply.state.discarded.error.unconfirmed, true, "a retained row cannot prove reopen");
+  response = { ...workspace, discarded_repairs: [], migration: { cleanup: { ...cleanup, reopened_from: kept.retention_id } } };
+  await lostReply.checkReopenedRepair(kept);
+  assert.equal(landed.length, 1);
+  assert.equal(landed[0].kind, "project");
+  assert.equal(lostReply.state.discarded.error, null, "the exact reopened attempt settles the lost reply");
 
   // A late request and a late read each belong to the old browser session.
   for (const resetDuringRead of [false, true]) {
@@ -22065,7 +22092,7 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
         storyReport: { open: false, runID: null, loading: false, run: null, error: null },
       },
       checkChangeFor: () => undefined,
-      checkNotice: () => null,
+      checkNotice: () => null, discardNotice: () => null,
       runBaseline: noop, openOutput: noop, closeEvidence: noop, loadMoreOutput: noop,
       isOutputOpen: () => false, openImportFile: noop, openImportPath: () => undefined,
       startTestRepair: noop, approveTestRepair: noop, discardTestRepair: noop, setRepairConfirmed: noop,
@@ -24324,7 +24351,7 @@ test("the Build tests row names who acts next on a stopped check once", async ()
       openCopyReview() {},
       onNavigate() {},
       onRefresh() {},
-      adoption: { state: { evidence: null }, checkNotice: () => null, confirmationFor: () => undefined, isCheckGuideOpen: () => false, openCheckGuide() {}, closeEvidence() {}, confirmCheckStopped() {}, openServiceFiles() {} },
+      adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null, confirmationFor: () => undefined, isCheckGuideOpen: () => false, openCheckGuide() {}, closeEvidence() {}, confirmCheckStopped() {}, openServiceFiles() {} },
       request: async () => ({ ok: true }),
       onUpdateBuild: (op) => stageActions.push(op),
       onSetAside() {},
@@ -26019,7 +26046,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   const adoptionStub = {
     state: { repair: { pending: null, error: null }, diff: { open: false } },
     checkChangeFor: () => undefined,
-    checkNotice: () => null,
+    checkNotice: () => null, discardNotice: () => null,
     candidateDiffProblem: () => undefined,
     canOpenCandidateDiff: () => false,
     runBaseline: async () => {},
@@ -26524,7 +26551,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   // WorkspaceBuildStage renders blocked service and Tester detail cards with attention (not Being built / Waiting for the Tester).
   const { WorkspaceBuildStage } = bundleModule("src/workspace-build-stage.tsx");
   const blockedBuildHtml = renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
-    adoption: { state: { evidence: null }, checkNotice: () => null },
+    adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null },
     heading: "Building the service",
     buildAddress: { kind: "change", id: "chg-orders" },
     buildVerdict: undefined,
@@ -26581,7 +26608,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   const mixedStage = (tests) => {
     const saved = { ...savedBuildFixture, slices: [{ ...savedBuildFixture.slices[0], state: "checked" }], test_writer: { read: true, report: 1, tests } };
     return renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
-      adoption: { state: { evidence: null }, checkNotice: () => null },
+      adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null },
       heading: "Verification failed", buildAddress: { kind: "change", id: "chg-orders" }, buildVerdict: undefined,
       missingAgreementTitle: false,
       agreementRow: () => ({ id: "k1", title: "Checkout order", address: { kind: "change", id: "chg-orders" } }),
@@ -27233,7 +27260,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
       waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
     },
     heading: buildModel.buildHeading(openBuild, failedAutoVerifyTarget),
-    adoption: { state: { evidence: null }, checkNotice: () => null },
+    adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null },
     buildAddress: { kind: "change", id: "chg-orders" },
     missingAgreementTitle: false,
     agreementRow: (a) => ({ id: a.change_id, title: "Orders", address: { kind: "change", id: a.change_id } }),
@@ -28207,7 +28234,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
           waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
         },
         heading: buildModel.buildHeading(openBuild, failedAutoVerifyTarget),
-        adoption: { state: { evidence: null }, checkNotice: () => null },
+        adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null },
         buildAddress: { kind: "change", id: "chg-orders" },
         missingAgreementTitle: false,
         agreementRow: (a) => ({ id: a.change_id, title: "Orders", address: { kind: "change", id: a.change_id } }),
@@ -33153,7 +33180,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     // workspace does: the work comes from buildStageWork.
     const renderBuildStage = (target, saved, roles, activity) => React.act(() => {
       root.render(React.createElement(WorkspaceBuildStage, {
-        adoption: { state: { evidence: null }, checkNotice: () => null }, heading: "Repairing",
+        adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null }, heading: "Repairing",
         buildAddress: { kind: "change", id: "chg-lib" }, missingAgreementTitle: false,
         agreementRow: () => sharedAgreement, included: [sharedAgreement], waitingAgreements: [],
         work: buildStageWork(target, saved, roles, activity),
@@ -34371,7 +34398,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
   const renderBuildStage = ({ buildDetails, workspace, ...props }) =>
     renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
       ...props,
-      adoption: { state: { evidence: null }, checkNotice: () => null },
+      adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null },
       workspace,
       work: buildStageWork(workspace.open_build?.target_progress, buildDetails, workspace.team.roles, workspace.activity ?? []),
     }));
@@ -39928,7 +39955,7 @@ export { WorkspaceReloadContext } from "./src/ui";`,
       evidence = { kind: "service_files", selection, build, opener: opener ?? (active instanceof dom.window.HTMLElement ? active : undefined) };
     },
     closeEvidence: () => { evidence = null; },
-    checkNotice: () => null,
+    checkNotice: () => null, discardNotice: () => null,
   };
   const stageCalls = [];
   const agents = {
@@ -40602,7 +40629,7 @@ test("working copy recovery uses tagged roles, names the first exit request when
           heading: "Building", buildAddress: { kind: "build" }, missingAgreementTitle, ...lists,
           onSelectSetAside: selectSetAside, openCopyReview,
           request, onNavigate: noop, onRefresh: noop, onUpdateBuild: noop, composer: () => null,
-          adoption: { checkNotice: () => null },
+          adoption: { checkNotice: () => null, discardNotice: () => null },
           agents: { state: { open: false, tab: "channel" } }, companion: { state: {} },
         })),
       ));
@@ -41486,7 +41513,7 @@ test("first-use and saved requests offer Start designing, Plan change and a plan
         cleanup: { pending: null, error: null },
         diff: { open: false },
       },
-      checkNotice: () => null,
+      checkNotice: () => null, discardNotice: () => null,
       confirmationFor: () => undefined,
       checkChangeFor: () => undefined,
       isOutputOpen: () => false,

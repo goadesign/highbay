@@ -118,7 +118,7 @@ function openWorkspace(
     announceStatus: (text: string) => { status.textContent = text; },
   };
   const adoption = createAdoptionController({
-    ...workspaceActions,
+    ...workspaceActions, repositoryWork: { workspace: () => workspace, navigate: (target) => navigate(target) },
     acceptDiscard: (attempt) => { workspace = workspaceAfterDiscard(workspace, attempt); },
     closeReference: () => { companion.state.referenceOpen = false; },
     getCheckedReviews: () => ({ repair: workspace?.test_repair, cleanup: workspace?.migration?.cleanup }),

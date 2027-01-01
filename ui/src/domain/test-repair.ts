@@ -166,7 +166,7 @@ export function canStartTestRepair(
 // canDiscardTestRepair reports whether the owner can discard the repair now.
 export function canDiscardTestRepair(repair: TestRepair): boolean {
   return repair.state !== "merging" && repair.state !== "merged" &&
-    repair.state !== "discarding" && repair.state !== "discarded";
+    repair.state !== "discarded" && (repair.state !== "discarding" || repair.message !== undefined);
 }
 
 // isRunningOriginalTestProof identifies a separate execution of the starting
