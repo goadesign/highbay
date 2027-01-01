@@ -288,9 +288,11 @@ func TestRetireSettledDesignWorkThroughWorkspaceAndTeam(t *testing.T) {
 
 	// Record a design operation activity (propose_change -> "Preparing the proposal")
 	// and completed pre-agreement reviewing checklists from Architect and Skeptic on chg-main.
-	finishPropose := cp.beginOperationActivity(t.Context(), guidePrincipal, "propose_change", &genhighbay.ProposeChangePayload{})
+	finishPropose := cp.beginOperationActivity(t.Context(), guidePrincipal, "propose_change", &genhighbay.ProposeChangePayload{
+		ChangeID: pendingCard.ChangeID,
+	})
 	require.NotNil(t, finishPropose)
-	finishPropose(pendingCard, true)
+	finishPropose(nil, true)
 	finishReview := cp.beginOperationActivity(t.Context(), skepticPrincipal, "submit_design_review", &genhighbay.SubmitDesignReviewPayload{
 		ChangeID: pendingCard.ChangeID,
 	})

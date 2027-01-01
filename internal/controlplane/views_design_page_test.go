@@ -727,7 +727,7 @@ await control(origin, "act", { key: "apply-edit" });
 await control(origin, "release", { key: wait });
 const path = "/changes/" + input.change;
 const applied = await until(() => page.sent("GET", path).filter(({ status }) => status === 200).flatMap(({ answer }) =>
-  JSON.parse(answer).design_updates?.items ?? []).find(({ update_id, status }) => update_id === input.update && status.state === "applied"),
+  JSON.parse(answer).card.design_updates.items).find(({ update_id, status }) => update_id === input.update && status.state === "applied"),
   "the browser did not read the server's applied edit");
 await until(() => page.sent("GET", "/studio/snapshot").some(({ status }) => status === 503), "the snapshot read did not fail");
 await until(() => card()?.textContent.includes("Applied · Wording only"), "the open history pane stayed pending after the one failed read");

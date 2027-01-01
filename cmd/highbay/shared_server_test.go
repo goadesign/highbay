@@ -370,11 +370,10 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 	aliceCard, err := testchange.OpenedDesignCard(genhighbay.DecodeSavedDesign(aliceCardRaw))
 	require.NoError(t, err)
 	assert.Nil(t, aliceCard.ConfirmedBy)
-	var wire map[string]json.RawMessage
-	require.NoError(t, json.Unmarshal(aliceCardRaw, &wire))
 	aliceConfirmedRaw := s3.callTool("22-confirm", "confirm_intent", map[string]any{
 		"change_id": aliceCard.ChangeID, "request_revision": aliceCard.RequestRevision,
-		"reviewed_predecessors": []any{}, "reviewed_choices": []any{}, "reviewed_removals": []any{}, "answers": map[string]string{}, "examples": wire["examples"],
+		"reviewed_predecessors": []any{}, "reviewed_choices": []any{}, "reviewed_removals": []any{},
+		"answers": map[string]string{}, "examples": marshalConfirmationExamples(aliceCard.Examples),
 	})
 	aliceCard, err = genhighbay.DecodeChangeCard(aliceConfirmedRaw)
 	require.NoError(t, err)

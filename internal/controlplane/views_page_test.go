@@ -462,7 +462,7 @@ const draftKey = (revision) => "highbay." + input.draftScope + ".proposal-answer
 const newerWords = "Send an update when the parcel leaves the depot.";
 if (input.hasNewDraft) {
   const latest = page.sent("GET", "/changes/" + input.change).filter((read) => read.status === 200).at(-1);
-  const revision = JSON.parse(latest.answer).request_revision;
+  const revision = JSON.parse(latest.answer).card.request_revision;
   expect(revision !== input.revision, "the page did not read the latest revision");
   page.win.localStorage.setItem(draftKey(revision), JSON.stringify({choice:"custom", words:newerWords}));
 }
@@ -563,7 +563,7 @@ if (input.keep && !input.fromWork) {
   expect(inputField(later)?.value === retry && !later.$(draftCard),
     "another publication lost or split the edited draft");
   const latestRead = later.sent("GET", "/changes/" + input.change).filter(({ status }) => status === 200).at(-1);
-  const laterRevision = JSON.parse(latestRead.answer).request_revision;
+  const laterRevision = JSON.parse(latestRead.answer).card.request_revision;
   const focused = await openPage(origin, {
     search: "?change=" + input.change + "&revision=" + laterRevision + "&decision=notify_delay",
     storage: later.win.localStorage,

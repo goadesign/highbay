@@ -56,12 +56,13 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 	work, err := cp.NextArchitectTask(guide)
 	require.NoError(t, err)
 	assert.Equal(t, ArchitectTask{Kind: ArchitectDesignUpdate, ChangeID: agreed.ChangeID, UpdateID: first.UpdateID}, work)
-	brief, err := testchange.OpenedRequest(cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Track the next shipment."}))
-	require.NoError(t, err)
+	// The next request must still be unread to take priority over the edit.
+	const nextRequest = "track-shipment"
+	saveBriefFixture(t, cp, studioOwner, nextRequest, "Track the next shipment.")
 	work, err = cp.NextArchitectTask(guide)
 	require.NoError(t, err)
-	assert.Equal(t, ArchitectTask{Kind: ArchitectBrief, ChangeID: brief.ChangeID}, work)
-	_, err = cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: brief.ChangeID})
+	assert.Equal(t, ArchitectTask{Kind: ArchitectBrief, ChangeID: nextRequest}, work)
+	_, err = cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: nextRequest})
 	require.NoError(t, err)
 	assignment, err := cp.TakeDesignUpdate(guide, &genhighbay.TakeDesignUpdatePayload{ChangeID: agreed.ChangeID})
 	require.NoError(t, err)

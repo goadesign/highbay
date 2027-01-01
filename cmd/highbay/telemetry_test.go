@@ -6,6 +6,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -127,13 +128,14 @@ func TestStandaloneTelemetryKeepsFullOTLPAndSafeDiagnostics(t *testing.T) {
 	}
 	var exported genotlp.ExportTraceServiceRequest
 	require.NoError(t, proto.Unmarshal(raw, &exported))
-	count := 0
+	var exportedIDs []string
 	for _, resource := range exported.ResourceSpans {
 		for _, scope := range resource.ScopeSpans {
-			count += len(scope.Spans)
+			for _, span := range scope.Spans {
+				exportedIDs = append(exportedIDs, hex.EncodeToString(span.SpanId))
+			}
 		}
 	}
-	assert.Equal(t, 5, count, "full export preserves even spans outside the caller view")
 	assert.Contains(t, string(raw), "private-storage-content")
 	assert.Contains(t, string(raw), "unowned-private-content")
 	assert.NotContains(t, string(raw), "alice@example.com")
@@ -148,11 +150,23 @@ func TestStandaloneTelemetryKeepsFullOTLPAndSafeDiagnostics(t *testing.T) {
 	assert.NotContains(t, terminal.String(), revisionRefused, "a refused analysis is not printed as a fault")
 	page, err := cp.ListTraces(auth, &genhighbay.ListTracesPayload{Status: "all", Limit: 100})
 	require.NoError(t, err)
-	require.Len(t, page.Spans, 1)
-	assert.Equal(t, "highbay.controlplane.propose_change", page.Spans[0].Name)
+	// Only the control plane records the caller's operations locally. The
+	// exporter must include those reads and writes and all four scripted spans.
+	wantIDs := []string{
+		failed.SpanContext().SpanID().String(), refused.SpanContext().SpanID().String(),
+		fault.SpanContext().SpanID().String(), unowned.SpanContext().SpanID().String(),
+	}
+	var operations []string
+	for _, span := range page.Spans {
+		wantIDs = append(wantIDs, span.SpanID)
+		operations = append(operations, span.Name)
+	}
+	assert.Contains(t, operations, "highbay.controlplane.propose_change")
+	assert.ElementsMatch(t, wantIDs, exportedIDs, "full export also preserves spans outside the caller view")
 	safe, err := json.Marshal(page)
 	require.NoError(t, err)
 	assert.NotContains(t, string(safe), "private-storage-content")
 	assert.NotContains(t, string(safe), "unowned-private-content")
 	assert.NotContains(t, string(safe), "alice@example.com")
+	assert.NotContains(t, string(safe), "private-feature-request")
 }
