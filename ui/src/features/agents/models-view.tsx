@@ -22,9 +22,10 @@ import {
   ROLE_TITLES, canStartRoleInModels, describeRoleChip, formatRoleModelBadge, formatSenderName,
   type ConfigurableAgentRole, type RoleAttentionMap,
 } from "../../domain/roles";
-import { AgentChoiceFields, Button, CheckInstalledAgentsButton, LaunchOptionsNotice, WorkspaceReloadContext,
-  workspaceWriteAvailability, type ActionAvailability } from "../../ui";
+import { AgentChoiceFields, Button, CheckInstalledAgentsButton, LaunchOptionsNotice, ModalDialog,
+  WorkspaceReloadContext, workspaceWriteAvailability, type ActionAvailability } from "../../ui";
 import type { ListTeamAgentOptionsResponseBody, RoleAgentModel, TeamRoleState, TeamSnapshot } from "../../types";
+import type { PendingRestart } from "./model-actions";
 
 interface ModelsViewProps {
   team: TeamSnapshot;
@@ -100,6 +101,28 @@ function roleStatusLabel(
   }
   const stopped = instances.find((item) => item.state === "ended");
   return describeRoleChip(stopped, role, [], roleAttention).statusLabel;
+}
+
+// RestartRoleDialog asks before a restart ends a live managed terminal: the
+// person's files and commits stay, the live session and scrollback do not.
+// Keeping the session is the primary action; confirming runs the pending
+// restart with the model choice its press carried.
+export function RestartRoleDialog({ pending, label, availability, onConfirm, onCancel }: {
+  pending: PendingRestart | undefined;
+  label: string;
+  availability: ActionAvailability;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
+  const writes = workspaceWriteAvailability(availability, requiresReload);
+  return <ModalDialog id="restart-role" open={pending !== undefined} title={`Restart ${label}?`} availability={availability} onClose={onCancel}
+    footer={<div className="build-confirm-actions">
+      <Button variant="primary" onClick={onCancel}>Keep it running</Button>
+      <Button variant="secondary" availability={writes} onClick={onConfirm}>Restart {label}</Button>
+    </div>}>
+    <p>Files and commits stay intact; the live terminal session and scrollback will be cleared.</p>
+  </ModalDialog>;
 }
 
 // ModelsView edits role preferences immediately and offers explicit restart

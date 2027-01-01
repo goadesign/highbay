@@ -14,7 +14,7 @@ import { hasProposalQuestions } from "./domain/proposal-feedback";
 import { createChannelDraft } from "./features/agents/channel-draft";
 import { createChannelReading } from "./features/agents/channel-reading";
 import { createActivityDraftActions, personReplyKey, postedFromSend, type AgentMessageDraft } from "./features/agents/message-draft";
-import { createModelActions } from "./features/agents/model-actions";
+import { createModelActions, type PendingRestart } from "./features/agents/model-actions";
 import {
   formatMessageSender, roleOwesRestart, serverRoleAttentionByHandle,
   type ConfigurableAgentRole, type RoleAttentionMap,
@@ -78,10 +78,12 @@ export function createAgentsController(host: AgentsControllerHost) {
     pendingModelAction: ModelAction | null;
     modelActionFailure: ModelActionFailure | null;
     restartFailure: AgentRestartFailure | null;
+    pendingRestart: PendingRestart | null;
   } = {
     pendingModelAction: null,
     modelActionFailure: null,
     restartFailure: null,
+    pendingRestart: null,
   };
   const state = {
     ...initialAgentActions,

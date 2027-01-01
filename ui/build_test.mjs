@@ -27372,7 +27372,21 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   assert.equal(ctrl.state.restartFailure?.handle, "builder-billing");
   assert.equal(ctrl.state.restartFailure?.message, "herdr-core refused restart");
   failRestart = false;
+  const flushRestart = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const requestsBeforeLiveRestart = restartRequests.length;
   await ctrl.restartTerminal(liveOscErrorBuilder);
+  assert.equal(ctrl.state.pendingRestart?.role.handle, "builder-orders",
+    "restarting a live managed terminal asks first");
+  assert.equal(restartRequests.length, requestsBeforeLiveRestart,
+    "asking first sends no restart request yet");
+  ctrl.cancelRestart();
+  assert.equal(ctrl.state.pendingRestart, null, "declining the question drops the pending restart");
+  assert.equal(restartRequests.length, requestsBeforeLiveRestart,
+    "declining the question sends no restart request");
+  await ctrl.restartTerminal(liveOscErrorBuilder);
+  ctrl.confirmRestart();
+  await flushRestart();
+  assert.equal(ctrl.state.pendingRestart, null);
   assert.equal(ctrl.state.restartFailure?.handle, "builder-billing",
     "restarting another role must not clear Billing's visible restart error");
   assert.equal(ctrl.state.restartFailure?.message, "herdr-core refused restart");
@@ -27481,6 +27495,10 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     "a good attached session retains its identity without obscuring the other Builder's error");
   ctrl.openModels({ focus() {} });
   await ctrl.restartTerminal(healthyBuilder);
+  assert.equal(ctrl.state.pendingRestart?.role.handle, healthyBuilder.handle,
+    "Models restart of a running Builder asks first");
+  ctrl.confirmRestart();
+  await flushRestart();
   ctrl.reconcileRoles([healthyBuilder], []);
   assert.equal(ctrl.state.restartFailure?.handle, healthyBuilder.handle);
   assert.equal(ctrl.state.restartFailure?.source, "models");
@@ -27503,6 +27521,8 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   await ctrl.startModelRole("builder", "orders");
   assert.equal(ctrl.state.modelActionFailure, null);
   await ctrl.restartTerminal(healthyBuilder);
+  ctrl.confirmRestart();
+  await flushRestart();
   ctrl.reconcileRoles([{ ...healthyBuilder, handle: "replacement" }], []);
   assert.equal(ctrl.state.restartFailure, null);
 

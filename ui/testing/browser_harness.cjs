@@ -7143,6 +7143,16 @@ async function runFirstBriefScenario(dt, input, facts) {
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
 }
 
+// confirmLiveRestart answers the confirmation a restart of a live managed
+// terminal asks first, choosing the dialog's Restart action.
+async function confirmLiveRestart(tab) {
+  if ((await until(tab, `document.querySelector("#restart-role")?.open === true`)).timed_out) {
+    throw new Error("Restarting a live terminal did not ask first");
+  }
+  await evaluate(tab, `Array.from(document.querySelectorAll("#restart-role button"))
+    .find((button) => button.textContent.trim().startsWith("Restart "))?.click(), true`);
+}
+
 // checkFirstManagedTurnRecovery uses the first request's actual managed
 // launch and restarts it through the workspace before the Architect opens it.
 async function checkFirstManagedTurnRecovery(tab, input) {
@@ -7257,6 +7267,7 @@ async function checkFirstManagedTurnRecovery(tab, input) {
   }
   await captureBriefScreens(tab, input.capture_directory, "first-turn-recovery");
   await evaluate(tab, `(${restart}).click(), true`);
+  await confirmLiveRestart(tab);
   if ((await until(tab, `(${restart}) === undefined && (${needsYou}) === null`)).timed_out) {
     const details = await evaluate(tab, `(${panel})?.innerText`);
     throw new Error("Restart Architect did not clear the recovery notice. " + details);
@@ -7303,6 +7314,7 @@ async function checkManagedLaunchRefusal(tab, input) {
     throw new Error("Models did not offer to restart the running Architect");
   }
   await evaluate(tab, `(${restartInModels}).click(), true`);
+  await confirmLiveRestart(tab);
   if ((await until(tab, `(${startArchitect})?.closest('.model-pending-line')?.querySelector('[role="alert"]')
       ?.textContent.startsWith("Couldn't restart Architect.") && !(${restartInModels})`)).timed_out) {
     const models = await evaluate(tab, `(() => {
