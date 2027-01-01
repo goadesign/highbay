@@ -129,6 +129,8 @@ const PAGE_OPERATIONS = [
   "highbay#open_design_document",
   "highbay#cancel_design_update",
   "highbay#resolve_design_update",
+  "highbay#get_design_update_conflict_file",
+  "highbay#get_design_update_conflict_text",
   "highbay#undo_design_update",
   "highbay#restore_design_revision",
   "highbay#answer_decisions",

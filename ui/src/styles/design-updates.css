@@ -196,17 +196,61 @@
 
 .request-comparison {
   display: grid;
-  gap: 6px;
+  gap: 8px;
+  min-inline-size: 0;
   margin-top: 12px;
-  padding: 9px 11px;
+  padding: 11px 12px;
   border-radius: var(--r-sm);
   background: var(--surface-2);
   font-size: 13px;
 }
 
+.request-comparison > * {
+  min-inline-size: 0;
+}
+
 .request-comparison p {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+.overlap-heading {
+  font-size: 14px;
+}
+
+.overlap-consequence {
+  color: var(--muted);
+}
+
+.overlap-file-panel {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--border);
+}
+
+.overlap-file-head {
+  font-size: 13px;
+}
+
+.overlap-file-head code {
+  overflow-wrap: anywhere;
+}
+
+.overlap-paged,
+.overlap-error {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.overlap-paging {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  color: var(--muted);
 }
 
 .request-actions {

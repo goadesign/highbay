@@ -29206,7 +29206,9 @@ test("Project channel and live workspace rows preserve reading and focus", async
         ...docEdit, update_id: "conflict-reconn",
         input: { kind: "document_edit", path: "docs/design.md", markdown: "My lines." },
         status: { state: "needs_attention", attention: {
-          kind: "conflict", base_text: "Base", user_text: "Mine", architect_text: "Theirs",
+          kind: "conflict",
+          request_revision: "2".repeat(64),
+          files: [{ path: "docs/design.md", starting_result: "file" }],
         } },
       };
       const renderReconnectUpdates = (availability, pending = false) => React.act(() => root.render(React.createElement(DesignUpdates, {
@@ -29218,7 +29220,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
       })));
       const uBtn = (text) => Array.from(host.querySelectorAll("button")).find((b) => b.textContent.trim() === text);
       renderReconnectUpdates("available");
-      for (const label of ["Withdraw request", "Undo", "Restore this version", "Use your edit", "Keep Architect’s version"]) {
+      for (const label of ["Withdraw request", "Undo", "Restore this version", "Apply merged file", "Stop edit"]) {
         const target = uBtn(label);
         target.focus();
         renderReconnectUpdates("reconnecting");
@@ -44776,6 +44778,352 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       })));
       await React.act(async () => { document.querySelector('section[aria-label="Requests and designs"] a').click(); });
       assert.deepEqual(JSON.parse(JSON.stringify(workNavs[0])), { kind: "change", id: "chg-deps", proposal: { revision: rev1 } });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  await t.test("DesignUpdates renders complete overlap review, paged large text, empty vs deleted, legacy unavailable, and 409 refresh", async () => {
+    const page = drawingReviewTestPage(extra, compiledCode);
+    const { React, document, root, findButton, cleanup, createCompanionController, DesignUpdates, ROUTES } = page;
+    const btn = (label) => findButton(label, document);
+    const tabByName = (name) => Array.from(document.querySelectorAll('[role="tab"]'))
+      .find((el) => el.textContent.trim() === name);
+    const openTab = (name) => {
+      const tab = tabByName(name);
+      assert.equal(tab !== undefined, true, `tab ${name} must exist`);
+      tab.dispatchEvent(new document.defaultView.MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+      tab.click();
+    };
+
+    // Generated routes validate the new conflict-file, conflict-text, and revision-bound resolve shapes.
+    const conflictDetail = (path, { base, current, incoming, starting, patch }) => ({
+      path,
+      base: base ?? { content: { type: "absent", value: {} } },
+      current: current ?? { content: { type: "text", value: "package stories\n// B\n" } },
+      incoming: incoming ?? { content: { type: "text", value: "package stories\n// A\n" } },
+      starting_result: starting ?? { content: { type: "text", value: "package stories\n// A\n" } },
+      patch: patch ?? { content: { type: "patch", value: "@@ -1,2 +1,2 @@\n package stories\n-// B\n+// A\n" } },
+    });
+    const flowsDetail = conflictDetail("design/stories/flows.go", {});
+    const goModDetail = conflictDetail("go.mod", {
+      base: { content: { type: "text", value: "module example.com/shop\n" } },
+      current: { content: { type: "text", value: "module example.com/shop\nexclude x v1.0.2\n" } },
+      incoming: { content: { type: "text", value: "module example.com/shop\nexclude x v1.0.1\n" } },
+      starting: { content: { type: "text", value: "module example.com/shop\nexclude x v1.0.1\n" } },
+      patch: { content: { type: "patch", value: "@@ -1,2 +1,2 @@\n module example.com/shop\n-exclude x v1.0.2\n+exclude x v1.0.1\n" } },
+    });
+    const emptyDetail = conflictDetail("design/empty.go", {
+      base: { content: { type: "text", value: "package design\n" } },
+      current: { content: { type: "text", value: "package design\n// proposal\n" } },
+      incoming: { content: { type: "text", value: "" } },
+      starting: { content: { type: "text", value: "" } },
+      patch: { content: { type: "patch", value: "@@ -1,2 +0,0 @@\n-package design\n-// proposal\n" } },
+    });
+    const deletedDetail = conflictDetail("design/removed.go", {
+      base: { content: { type: "text", value: "package design\n" } },
+      current: { content: { type: "text", value: "package design\n// proposal\n" } },
+      incoming: { content: { type: "absent", value: {} } },
+      starting: { content: { type: "absent", value: {} } },
+      patch: { content: { type: "patch", value: "@@ -1,2 +0,0 @@\n-package design\n-// proposal\n" } },
+    });
+    const largeDetail = conflictDetail("design/large.go", {
+      base: { content: { type: "text", value: "package design\n" } },
+      current: { content: { type: "omitted", value: "too_large" } },
+      incoming: { content: { type: "omitted", value: "too_large" } },
+      starting: { content: { type: "omitted", value: "too_large" } },
+      patch: { content: { type: "omitted", value: "too_large" } },
+    });
+    assert.equal(ROUTES.get_design_update_conflict_file.decode(flowsDetail), true);
+    assert.equal(ROUTES.get_design_update_conflict_text.decode({
+      content: { content: { type: "text", value: "page-1\n" } },
+      total_bytes: 14,
+      next_cursor: "cur-2",
+    }), true);
+
+    const fileRequests = [];
+    const textRequests = [];
+    let staleNextRead = false;
+    const mockRequest = async (op, payload) => {
+      if (op === "get_design_update_conflict_file") {
+        fileRequests.push(payload);
+        if (staleNextRead) {
+          staleNextRead = false;
+          return { ok: false, kind: "server", status: 409, message: "The proposal changed.", body: { name: "conflict", message: "The proposal changed." } };
+        }
+        const byPath = {
+          "design/stories/flows.go": flowsDetail,
+          "go.mod": goModDetail,
+          "design/empty.go": emptyDetail,
+          "design/removed.go": deletedDetail,
+          "design/large.go": largeDetail,
+        };
+        const found = byPath[payload.path] ?? conflictDetail(payload.path, {});
+        return { ok: true, result: found };
+      }
+      if (op === "get_design_update_conflict_text") {
+        textRequests.push(payload);
+        if (payload.cursor === undefined) {
+          return {
+            ok: true,
+            result: {
+              content: { content: { type: "text", value: "line-one\n" } },
+              total_bytes: 18,
+              next_cursor: "cur-2",
+            },
+          };
+        }
+        return {
+          ok: true,
+          result: {
+            content: { content: { type: "text", value: "line-two\n" } },
+            total_bytes: 18,
+          },
+        };
+      }
+      throw new Error(`unexpected request ${op}`);
+    };
+
+    const resolved = [];
+    let refreshes = 0;
+    const renderUpdate = async (item) => React.act(async () => {
+      root.render(React.createElement(DesignUpdates, {
+        changeID: "chg-deps", revision: rev1, open: true, error: null,
+        updates: { items: [item], pending_count: 0, attention_count: 1 },
+        request: mockRequest,
+        onRefresh: () => { refreshes += 1; },
+        onClose() {}, onNavigate() {}, onCancel() {},
+        onResolve: (id, rev, choice) => resolved.push({ id, rev, choice }),
+        onUndo() {}, onRestore() {},
+      }));
+    });
+
+    try {
+      // 1. Two-file project_refresh overlap: complete list, Changes-first default tab,
+      //    whole-file replacement label, file switch, source-specific copy, Proceed & Stop.
+      const twoFileRefresh = {
+        update_id: "upd-overlap-1", source: "request", accepted_at: "2026-12-31T20:00:00Z",
+        base: { from: { kind: "revision", request_revision: rev1 } },
+        input: { kind: "project_refresh", source: projectSource, instructions: "" },
+        status: {
+          state: "needs_attention",
+          attention: {
+            kind: "conflict",
+            request_revision: rev1,
+            files: [
+              { path: "design/stories/flows.go", starting_result: "replaced_file" },
+              { path: "go.mod", starting_result: "file" },
+            ],
+          },
+        },
+      };
+      await renderUpdate(twoFileRefresh);
+      const text1 = document.body.textContent;
+      assert.match(text1, /2 files conflict with the project/);
+      assert.match(text1, /design\/stories\/flows\.go/);
+      assert.match(text1, /go\.mod/);
+      assert.match(text1, /Replaces whole file/);
+      assert.doesNotMatch(text1, /Use your edit|Keep Architect’s version/, "must not show legacy misleading labels");
+      assert.equal(btn("Withdraw request") === undefined, true, "conflict must not show duplicate Withdraw button");
+      assert.equal(tabByName("Changes from current proposal")?.dataset.state, "active", "diff tab is active by default");
+      assert.equal(tabByName("Project commit bbbbbbb") !== undefined, true, "incoming tab carries exact commit");
+      assert.equal(fileRequests.at(-1)?.path, "design/stories/flows.go");
+
+      await React.act(async () => {
+        document.querySelector('[data-file-key="go.mod"]').click();
+      });
+      assert.equal(fileRequests.at(-1)?.path, "go.mod");
+      assert.match(document.body.textContent, /exclude x v1\.0\.1/);
+      assert.match(document.body.textContent, /Replaces whole file/, "whole-file replacement label persists after switching to go.mod");
+
+      await React.act(async () => { btn("Use these 2 starting files").click(); });
+      await React.act(async () => { btn("Stop refresh").click(); });
+      assert.deepEqual(resolved, [
+        { id: "upd-overlap-1", rev: rev1, choice: "proceed" },
+        { id: "upd-overlap-1", rev: rev1, choice: "stop" },
+      ]);
+
+      // 2. Empty file, Deleted, Restores deleted file, and Restores empty file labels stay distinct on rows and tabs.
+      await renderUpdate({
+        ...twoFileRefresh,
+        update_id: "upd-empty-del",
+        status: {
+          state: "needs_attention",
+          attention: {
+            kind: "conflict",
+            request_revision: rev1,
+            files: [
+              { path: "design/empty.go", starting_result: "empty_file" },
+              { path: "design/removed.go", starting_result: "deleted" },
+              { path: "design/restored.go", starting_result: "restored_file" },
+              { path: "design/restored-empty.go", starting_result: "restored_empty_file" },
+            ],
+          },
+        },
+      });
+      assert.match(document.body.textContent, /Leaves empty file/);
+      assert.match(document.body.textContent, /Deleted/);
+      assert.match(document.body.textContent, /Restores deleted file/);
+      assert.match(document.body.textContent, /Restores empty file/);
+      await React.act(async () => { openTab("Starting file"); });
+      assert.match(document.body.textContent, /This file is empty\./);
+      await React.act(async () => {
+        document.querySelector('[data-file-key="design/removed.go"]').click();
+      });
+      await React.act(async () => { openTab("Starting file"); });
+      assert.match(document.body.textContent, /This file will be deleted from the starting copy\./);
+
+      // 3. Large valid file (> 64 KiB): diff-too-large points to paged versions; Starting file pages via cursor.
+      await renderUpdate({
+        ...twoFileRefresh,
+        update_id: "upd-large",
+        status: {
+          state: "needs_attention",
+          attention: {
+            kind: "conflict",
+            request_revision: rev1,
+            files: [{ path: "design/large.go", starting_result: "file" }],
+          },
+        },
+      });
+      assert.match(document.body.textContent, /This diff is too large to display at once/);
+      await React.act(async () => { openTab("Starting file"); });
+      assert.equal(textRequests.length, 1);
+      assert.equal(textRequests[0].version, "starting_result");
+      assert.match(document.body.textContent, /line-one/);
+      assert.match(document.body.textContent, /Showing 9 of 18 bytes/);
+      assert.equal(btn("Load more") !== undefined, true);
+      await React.act(async () => { btn("Load more").click(); });
+      assert.equal(textRequests.length, 2);
+      assert.equal(textRequests[1].cursor, "cur-2");
+      assert.match(document.body.textContent, /line-two/);
+      assert.match(document.body.textContent, /Showing 18 of 18 bytes/);
+      assert.equal(btn("Load more") === undefined, true, "Load more clears once complete");
+
+      // 4. Undo with 16 files renders bounded list and undo-specific copy.
+      const manyFiles = Array.from({ length: 16 }, (_, idx) => ({
+        path: `docs/design/part-${String(idx + 1).padStart(2, "0")}.md`,
+        starting_result: "file",
+      }));
+      await renderUpdate({
+        update_id: "upd-undo-16", source: "undo", accepted_at: "2026-12-31T20:05:00Z",
+        base: { from: { kind: "revision", request_revision: rev1 } },
+        input: { kind: "undo", target_update_id: "upd-0" },
+        status: { state: "needs_attention", attention: { kind: "conflict", request_revision: rev1, files: manyFiles } },
+      });
+      assert.equal(document.querySelectorAll('.file-review-rows li').length, 16);
+      assert.match(document.body.textContent, /16 files conflict with the current proposal/);
+      assert.equal(btn("Continue undo (16 files)") !== undefined, true);
+      assert.equal(btn("Stop undo") !== undefined, true);
+      assert.equal(tabByName("Before undone update") !== undefined, true);
+
+      // 5. Legacy conflict_unavailable on document_edit: Stop only, no Proceed, Read saved text preserved.
+      resolved.length = 0;
+      await renderUpdate({
+        update_id: "upd-legacy-doc", source: "document", accepted_at: "2026-12-31T20:06:00Z",
+        base: { from: { kind: "revision", request_revision: rev1 } },
+        input: { kind: "document_edit", path: "docs/design/notes.md", markdown: "# Saved words\n" },
+        status: {
+          state: "needs_attention",
+          attention: {
+            kind: "conflict_unavailable",
+            request_revision: rev1,
+            path: "docs/design/notes.md",
+            reason: "This overlap was recorded before Highbay reviewed all overlapping files together.",
+          },
+        },
+      });
+      assert.match(document.body.textContent, /docs\/design\/notes\.md/);
+      assert.equal(btn("Apply merged file") === undefined, true, "unavailable overlap must not offer Proceed");
+      assert.equal(btn("Cancel update") === undefined, true, "unavailable overlap must not show duplicate Cancel");
+      assert.equal(btn("Stop edit") !== undefined, true);
+      assert.equal(btn("Read saved text") !== undefined, true, "saved document edit stays readable");
+      await React.act(async () => { btn("Read saved text").click(); });
+      assert.match(document.body.textContent, /# Saved words/);
+      await React.act(async () => { btn("Stop edit").click(); });
+      assert.deepEqual(resolved, [{ id: "upd-legacy-doc", rev: rev1, choice: "stop" }]);
+
+      // 6. Rapid file switching and same path on a new revision never display stale details.
+      let releaseSlowFlows;
+      const slowFlows = new Promise((resolve) => { releaseSlowFlows = resolve; });
+      const revNew = "9".repeat(64);
+      let pendingNewRev;
+      const newRevHold = new Promise((resolve) => { pendingNewRev = resolve; });
+      const raceRequest = async (op, payload, signal) => {
+        if (op === "get_design_update_conflict_file") {
+          if (payload.request_revision === rev1 && payload.path === "design/stories/flows.go") {
+            await slowFlows;
+            return { ok: true, result: conflictDetail("design/stories/flows.go", {
+              patch: { content: { type: "patch", value: "@@ -1,1 +1,1 @@\n-old\n+STALE_FLOWS_REV1\n" } },
+            }) };
+          }
+          if (payload.request_revision === rev1 && payload.path === "go.mod") {
+            return { ok: true, result: goModDetail };
+          }
+          if (payload.request_revision === revNew && payload.path === "go.mod") {
+            await newRevHold;
+            return { ok: true, result: conflictDetail("go.mod", {
+              patch: { content: { type: "patch", value: "@@ -1,1 +1,1 @@\n-old\n+FRESH_GOMOD_REVNEW\n" } },
+            }) };
+          }
+        }
+        return mockRequest(op, payload, signal);
+      };
+      const renderRace = async (item, rev = rev1) => React.act(async () => {
+        root.render(React.createElement(DesignUpdates, {
+          changeID: "chg-deps", revision: rev, open: true, error: null,
+          updates: { items: [item], pending_count: 0, attention_count: 1 },
+          request: raceRequest,
+          onRefresh: () => { refreshes += 1; },
+          onClose() {}, onNavigate() {}, onCancel() {}, onResolve() {}, onUndo() {}, onRestore() {},
+        }));
+      });
+      await renderRace({ ...twoFileRefresh, update_id: "upd-race" }, rev1);
+      await React.act(async () => { document.querySelector('[data-file-key="go.mod"]').click(); });
+      assert.match(document.body.textContent, /exclude x v1\.0\.1/, "fast second selection renders immediately");
+      await React.act(async () => { releaseSlowFlows(); await Promise.resolve(); });
+      assert.doesNotMatch(document.body.textContent, /STALE_FLOWS_REV1/, "aborted slow response for earlier path is ignored");
+      assert.match(document.body.textContent, /exclude x v1\.0\.1/, "active go.mod detail remains intact");
+
+      // Same path ("go.mod") on a new revision immediately clears rev1 details while loading revNew.
+      await renderRace({
+        ...twoFileRefresh,
+        update_id: "upd-race",
+        status: {
+          state: "needs_attention",
+          attention: { kind: "conflict", request_revision: revNew, files: [{ path: "go.mod", starting_result: "file" }] },
+        },
+      }, revNew);
+      assert.doesNotMatch(document.body.textContent, /exclude x v1\.0\.1/, "same path on a new revision must not flash prior revision detail");
+      assert.match(document.body.textContent, /Loading comparison…/);
+      await React.act(async () => { pendingNewRev(); await Promise.resolve(); });
+      assert.match(document.body.textContent, /FRESH_GOMOD_REVNEW/);
+
+      // 7. 409 on conflict-file read and on resolve_design_update via CompanionController both refresh.
+      staleNextRead = true;
+      await renderUpdate({ ...twoFileRefresh, update_id: "upd-stale-read" });
+      assert.equal(refreshes, 1, "409 from get_design_update_conflict_file triggers onRefresh");
+
+      let companionRefreshes = 0;
+      const companion = createCompanionController({
+        draftScope: "e".repeat(64),
+        request: async (op, payload) => {
+          assert.equal(op, "resolve_design_update");
+          assert.equal(payload.request_revision, rev1);
+          assert.equal(payload.resolution, "proceed");
+          return { ok: false, kind: "server", status: 409, message: "Already resolved in another tab." };
+        },
+        refresh: async () => { companionRefreshes += 1; return true; },
+        refreshDesign: async () => true,
+        render() {}, canAct: () => true, readError: () => null,
+        announceStatus() {}, address: () => ({ kind: "change", id: "chg-deps" }),
+        navigateDesignNote() {},
+        agents: { openChannel() {}, rememberAcceptedMessage() {} },
+      });
+      await companion.changeDesignUpdate("resolve_design_update", {
+        change_id: "chg-deps", update_id: "upd-overlap-1", request_revision: rev1, resolution: "proceed",
+      });
+      assert.equal(companionRefreshes, 1, "409 from resolve_design_update refreshes workspace state");
     } finally {
       await cleanup();
     }

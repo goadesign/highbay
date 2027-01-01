@@ -13,12 +13,14 @@ const fileTextOmission: Record<Extract<FileText["content"], { type: "omitted" }>
   too_large: "This file is too large to show here.",
 };
 
-// FileVersion shows exact text with its final newline, or says why there is
-// none. absent names what a missing file means for this version.
+// FileVersion shows exact text with its final newline, distinguishes an empty
+// file from a missing one, or says why no text is shown. absent names what a
+// missing file means for this version.
 export function FileVersion({ name, version, absent }: { name: string; version: FileText; absent: string }) {
   switch (version.content.type) {
     case "text": {
       const text = version.content.value;
+      if (text === "") return <p>This file is empty.</p>;
       const finalNewline = text.endsWith("\n");
       const lines = text.split("\n");
       if (finalNewline) lines.pop();

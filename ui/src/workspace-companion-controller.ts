@@ -791,7 +791,9 @@ export function createCompanionController(host: CompanionControllerHost) {
       if (retryKey !== undefined) saveStoredValue(retryKey, null);
       await host.refresh();
     } else {
-      if (operation === "cancel_design_update" && outcome.status === 409) await host.refresh();
+      if ((operation === "cancel_design_update" || operation === "resolve_design_update") && outcome.status === 409) {
+        await host.refresh();
+      }
       state.designUpdateError = outcome.message;
     }
     host.render();
@@ -981,7 +983,7 @@ export function createCompanionController(host: CompanionControllerHost) {
   }
 
   return {
-    state, resetSession, clearLayoutSession,
+    state, resetSession, clearLayoutSession, refresh: host.refresh,
     trialDraftFor, setTrialDraft, refreshLiveTrial, updateLiveTrial,
     openDesignNote, draftDesignNote, closeDesignNote, commitDesignNoteSwitch, stopDesignNoteSwitch,
     cancelUnbackedSend, dismissPendingDesignNoteAttempt,

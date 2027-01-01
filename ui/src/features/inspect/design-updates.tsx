@@ -5,6 +5,7 @@
 // version until the person goes back or opens the current one.
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { DesignChangeSubject, Operations, DesignUpdate, DesignUpdates as SavedDesignUpdates, RevisionDecision } from "../../types";
+import type { WorkspaceRequest } from "../../workspace-route";
 import { shortCommit } from "../../domain/adoption";
 import { designChangePosition } from "../../domain/design-path";
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
@@ -12,6 +13,7 @@ import { needsYouLabel } from "../../domain/roles";
 import { decisionRemovalLabel, exampleReviewLabel, preservedReviewLabel } from "../../review-labels";
 import { reviewableUpdateAnswers } from "../../workspace-route";
 import { DetailPane, LinkButton, WorkspaceLink, WorkspaceWriteButton, renderMessageMarkdown, useNarrowViewport, type ActionAvailability } from "../../ui";
+import { DesignUpdateConflict, DesignUpdateConflictUnavailable } from "./design-update-conflict";
 
 type ConflictChoice = Operations["resolve_design_update"]["request"]["resolution"];
 
@@ -44,8 +46,10 @@ interface DesignUpdatesProps {
   // stage. Both are optional for embedders without stage navigation.
   address?: WorkspaceAddress;
   onForceClose?: () => void;
+  request?: WorkspaceRequest;
+  onRefresh?: () => Promise<boolean> | void;
   onCancel: (updateID: string) => void;
-  onResolve: (updateID: string, resolution: ConflictChoice) => void;
+  onResolve: (updateID: string, requestRevision: string, resolution: ConflictChoice) => void;
   onUndo: (updateID: string) => void;
   onRestore: (revision: string) => void;
 }
@@ -206,7 +210,7 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
   const projectRefresh = input.kind === "project_refresh" ? input : undefined;
   const withdrawableRequest = request !== undefined || projectRefresh !== undefined;
   const canCancel = status.state === "pending" || (withdrawableRequest && status.state === "applying") ||
-    (status.state === "needs_attention" && status.attention.kind !== "conflict");
+    (status.state === "needs_attention" && status.attention.kind !== "conflict" && status.attention.kind !== "conflict_unavailable");
   const path = input.kind === "document_edit" ? input.path : undefined;
   const title = path !== undefined ? formatUpdatePath(path)
     : input.kind === "resolve_removal" || input.kind === "resolve_question_answer" ? "Earlier choice"
@@ -319,7 +323,7 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
       {input.kind !== "document_edit" || !readText ? null : (
         <div className="words"><pre tabIndex={0}><code>{input.markdown}</code></pre></div>
       )}
-      {status.state === "needs_attention" ? <UpdateAttention attention={status.attention} id={id} controls={controls} /> : null}
+      {status.state === "needs_attention" ? <UpdateAttention attention={status.attention} item={item} controls={controls} /> : null}
       {showAppliedActions && status.changes.length > 0 ? (
         <div className="what">
           <div className="chips">
@@ -383,10 +387,10 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
   );
 }
 
-/** UpdateAttention shows the saved question or the two edits and their shared base. */
-function UpdateAttention({ attention, id, controls }: {
+/** UpdateAttention shows the saved question, refusal, or complete overlap review. */
+function UpdateAttention({ attention, item, controls }: {
   attention: Extract<DesignUpdate["status"], { state: "needs_attention" }>["attention"];
-  id: string;
+  item: DesignUpdate;
   controls: DesignUpdatesProps;
 }) {
   switch (attention.kind) {
@@ -411,17 +415,28 @@ function UpdateAttention({ attention, id, controls }: {
     case "conflict": {
       const actionBusy = Boolean(controls.pending || controls.disabled);
       return (
-        <section className="request-comparison">
-          <p>Conflicting edits on the same lines.</p>
-          <div><strong>Original</strong>{renderMessageMarkdown(attention.base_text, { softBreak: "space" })}</div>
-          <div><strong>Your edit</strong>{renderMessageMarkdown(attention.user_text, { softBreak: "space" })}</div>
-          <div><strong>Architect</strong>{renderMessageMarkdown(attention.architect_text, { softBreak: "space" })}</div>
-          <div className="request-actions">
-            <WorkspaceWriteButton variant="secondary" availability={controls.availability} disabled={actionBusy} onClick={() => controls.onResolve(id, "use_user_edit")}>Use your edit</WorkspaceWriteButton>
-            <WorkspaceWriteButton variant="ghost" availability={controls.availability} disabled={actionBusy}
-              onClick={() => controls.onResolve(id, "keep_architect_version")}>Keep Architect’s version</WorkspaceWriteButton>
-          </div>
-        </section>
+        <DesignUpdateConflict
+          changeID={controls.changeID}
+          update={item}
+          attention={attention}
+          request={controls.request}
+          availability={controls.availability}
+          actionBusy={actionBusy}
+          onResolve={controls.onResolve}
+          onRefresh={controls.onRefresh}
+        />
+      );
+    }
+    case "conflict_unavailable": {
+      const actionBusy = Boolean(controls.pending || controls.disabled);
+      return (
+        <DesignUpdateConflictUnavailable
+          update={item}
+          attention={attention}
+          availability={controls.availability}
+          actionBusy={actionBusy}
+          onResolve={controls.onResolve}
+        />
       );
     }
   }

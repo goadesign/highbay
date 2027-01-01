@@ -516,11 +516,13 @@ export function WorkspaceOverlays({
           }}
           address={address}
           onForceClose={() => { companionState.openDesignUpdates = null; onRender(); }}
+          request={request}
+          onRefresh={companion.refresh}
           onCancel={(updateID) => void companion.changeDesignUpdate("cancel_design_update", {
             change_id: card.change_id, update_id: updateID,
           })}
-          onResolve={(updateID, resolution) => void companion.changeDesignUpdate("resolve_design_update", {
-            change_id: card.change_id, update_id: updateID, resolution,
+          onResolve={(updateID, requestRevision, resolution) => void companion.changeDesignUpdate("resolve_design_update", {
+            change_id: card.change_id, update_id: updateID, request_revision: requestRevision, resolution,
           })}
           onUndo={(id) => companion.requestDesignAction(card.change_id, latestRevision, "undo", id)}
           onRestore={(revision) => companion.requestDesignAction(card.change_id, latestRevision, "restore", revision)}
