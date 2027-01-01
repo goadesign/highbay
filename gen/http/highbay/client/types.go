@@ -458,6 +458,20 @@ type ReopenDiscardedRepairRequestBody struct {
 	RetentionID string `form:"retention_id" json:"retention_id" xml:"retention_id"`
 }
 
+// TrashDiscardedRepairRequestBody is the type of the "highbay" service
+// "trash_discarded_repair" endpoint HTTP request body.
+type TrashDiscardedRepairRequestBody struct {
+	// The discard shown when the owner confirmed this action.
+	RetentionID string `form:"retention_id" json:"retention_id" xml:"retention_id"`
+}
+
+// RemoveDiscardedRepairFromListRequestBody is the type of the "highbay"
+// service "remove_discarded_repair_from_list" endpoint HTTP request body.
+type RemoveDiscardedRepairFromListRequestBody struct {
+	// The discard shown when the owner confirmed this action.
+	RetentionID string `form:"retention_id" json:"retention_id" xml:"retention_id"`
+}
+
 // RestoreMissingWorkingCopyRequestBody is the type of the "highbay" service
 // "restore_missing_working_copy" endpoint HTTP request body.
 type RestoreMissingWorkingCopyRequestBody struct {
@@ -10150,6 +10164,158 @@ type ReopenDiscardedRepairNotFoundResponseBody struct {
 // service "reopen_discarded_repair" endpoint HTTP response body for the
 // "conflict" error.
 type ReopenDiscardedRepairConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// TrashDiscardedRepairForbiddenResponseBody is the type of the "highbay"
+// service "trash_discarded_repair" endpoint HTTP response body for the
+// "forbidden" error.
+type TrashDiscardedRepairForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// TrashDiscardedRepairNotFoundResponseBody is the type of the "highbay"
+// service "trash_discarded_repair" endpoint HTTP response body for the
+// "not_found" error.
+type TrashDiscardedRepairNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// TrashDiscardedRepairConflictResponseBody is the type of the "highbay"
+// service "trash_discarded_repair" endpoint HTTP response body for the
+// "conflict" error.
+type TrashDiscardedRepairConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// TrashDiscardedRepairUnavailableResponseBody is the type of the "highbay"
+// service "trash_discarded_repair" endpoint HTTP response body for the
+// "unavailable" error.
+type TrashDiscardedRepairUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// TrashDiscardedRepairTrashEntryNotRemovedResponseBody is the type of the
+// "highbay" service "trash_discarded_repair" endpoint HTTP response body for
+// the "trash_entry_not_removed" error.
+type TrashDiscardedRepairTrashEntryNotRemovedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// RemoveDiscardedRepairFromListForbiddenResponseBody is the type of the
+// "highbay" service "remove_discarded_repair_from_list" endpoint HTTP response
+// body for the "forbidden" error.
+type RemoveDiscardedRepairFromListForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// RemoveDiscardedRepairFromListNotFoundResponseBody is the type of the
+// "highbay" service "remove_discarded_repair_from_list" endpoint HTTP response
+// body for the "not_found" error.
+type RemoveDiscardedRepairFromListNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// RemoveDiscardedRepairFromListConflictResponseBody is the type of the
+// "highbay" service "remove_discarded_repair_from_list" endpoint HTTP response
+// body for the "conflict" error.
+type RemoveDiscardedRepairFromListConflictResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -21991,6 +22157,13 @@ type DiscardedRepairResponseBody struct {
 	CopyAvailable *bool `form:"copy_available,omitempty" json:"copy_available,omitempty" xml:"copy_available,omitempty"`
 	// Why the copy cannot be reopened. Omitted when the owner can reopen it.
 	ReopenBlocker *string `form:"reopen_blocker,omitempty" json:"reopen_blocker,omitempty" xml:"reopen_blocker,omitempty"`
+	// The action the owner can confirm for this discard. Trash requires a verified
+	// folder. List removal leaves the checkout alone. An unsettled discard offers
+	// neither action.
+	Removal *string `form:"removal,omitempty" json:"removal,omitempty" xml:"removal,omitempty"`
+	// What must finish before the owner can remove this entry, when removal is
+	// unavailable.
+	RemovalBlocker *string `form:"removal_blocker,omitempty" json:"removal_blocker,omitempty" xml:"removal_blocker,omitempty"`
 }
 
 // TesterCheckRecoveryResponseBody is used to define fields on response body
@@ -50464,6 +50637,25 @@ func NewReopenDiscardedRepairRequestBody(p *highbay.ReopenDiscardedRepairPayload
 	return body
 }
 
+// NewTrashDiscardedRepairRequestBody builds the HTTP request body from the
+// payload of the "trash_discarded_repair" endpoint of the "highbay" service.
+func NewTrashDiscardedRepairRequestBody(p *highbay.TrashDiscardedRepairPayload) *TrashDiscardedRepairRequestBody {
+	body := &TrashDiscardedRepairRequestBody{
+		RetentionID: p.RetentionID,
+	}
+	return body
+}
+
+// NewRemoveDiscardedRepairFromListRequestBody builds the HTTP request body
+// from the payload of the "remove_discarded_repair_from_list" endpoint of the
+// "highbay" service.
+func NewRemoveDiscardedRepairFromListRequestBody(p *highbay.RemoveDiscardedRepairFromListPayload) *RemoveDiscardedRepairFromListRequestBody {
+	body := &RemoveDiscardedRepairFromListRequestBody{
+		RetentionID: p.RetentionID,
+	}
+	return body
+}
+
 // NewRestoreMissingWorkingCopyRequestBody builds the HTTP request body from
 // the payload of the "restore_missing_working_copy" endpoint of the "highbay"
 // service.
@@ -57882,6 +58074,126 @@ func NewReopenDiscardedRepairNotFound(body *ReopenDiscardedRepairNotFoundRespons
 // NewReopenDiscardedRepairConflict builds a highbay service
 // reopen_discarded_repair endpoint conflict error.
 func NewReopenDiscardedRepairConflict(body *ReopenDiscardedRepairConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewTrashDiscardedRepairForbidden builds a highbay service
+// trash_discarded_repair endpoint forbidden error.
+func NewTrashDiscardedRepairForbidden(body *TrashDiscardedRepairForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewTrashDiscardedRepairNotFound builds a highbay service
+// trash_discarded_repair endpoint not_found error.
+func NewTrashDiscardedRepairNotFound(body *TrashDiscardedRepairNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewTrashDiscardedRepairConflict builds a highbay service
+// trash_discarded_repair endpoint conflict error.
+func NewTrashDiscardedRepairConflict(body *TrashDiscardedRepairConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewTrashDiscardedRepairUnavailable builds a highbay service
+// trash_discarded_repair endpoint unavailable error.
+func NewTrashDiscardedRepairUnavailable(body *TrashDiscardedRepairUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewTrashDiscardedRepairTrashEntryNotRemoved builds a highbay service
+// trash_discarded_repair endpoint trash_entry_not_removed error.
+func NewTrashDiscardedRepairTrashEntryNotRemoved(body *TrashDiscardedRepairTrashEntryNotRemovedResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewRemoveDiscardedRepairFromListForbidden builds a highbay service
+// remove_discarded_repair_from_list endpoint forbidden error.
+func NewRemoveDiscardedRepairFromListForbidden(body *RemoveDiscardedRepairFromListForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewRemoveDiscardedRepairFromListNotFound builds a highbay service
+// remove_discarded_repair_from_list endpoint not_found error.
+func NewRemoveDiscardedRepairFromListNotFound(body *RemoveDiscardedRepairFromListNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewRemoveDiscardedRepairFromListConflict builds a highbay service
+// remove_discarded_repair_from_list endpoint conflict error.
+func NewRemoveDiscardedRepairFromListConflict(body *RemoveDiscardedRepairFromListConflictResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -84829,6 +85141,198 @@ func ValidateReopenDiscardedRepairConflictResponseBody(body *ReopenDiscardedRepa
 	return
 }
 
+// ValidateTrashDiscardedRepairForbiddenResponseBody runs the validations
+// defined on TrashDiscardedRepairForbiddenResponseBody
+func ValidateTrashDiscardedRepairForbiddenResponseBody(body *TrashDiscardedRepairForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateTrashDiscardedRepairNotFoundResponseBody runs the validations
+// defined on TrashDiscardedRepairNotFoundResponseBody
+func ValidateTrashDiscardedRepairNotFoundResponseBody(body *TrashDiscardedRepairNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateTrashDiscardedRepairConflictResponseBody runs the validations
+// defined on TrashDiscardedRepairConflictResponseBody
+func ValidateTrashDiscardedRepairConflictResponseBody(body *TrashDiscardedRepairConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateTrashDiscardedRepairUnavailableResponseBody runs the validations
+// defined on TrashDiscardedRepairUnavailableResponseBody
+func ValidateTrashDiscardedRepairUnavailableResponseBody(body *TrashDiscardedRepairUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateTrashDiscardedRepairTrashEntryNotRemovedResponseBody runs the
+// validations defined on TrashDiscardedRepairTrashEntryNotRemovedResponseBody
+func ValidateTrashDiscardedRepairTrashEntryNotRemovedResponseBody(body *TrashDiscardedRepairTrashEntryNotRemovedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateRemoveDiscardedRepairFromListForbiddenResponseBody runs the
+// validations defined on RemoveDiscardedRepairFromListForbiddenResponseBody
+func ValidateRemoveDiscardedRepairFromListForbiddenResponseBody(body *RemoveDiscardedRepairFromListForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateRemoveDiscardedRepairFromListNotFoundResponseBody runs the
+// validations defined on RemoveDiscardedRepairFromListNotFoundResponseBody
+func ValidateRemoveDiscardedRepairFromListNotFoundResponseBody(body *RemoveDiscardedRepairFromListNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateRemoveDiscardedRepairFromListConflictResponseBody runs the
+// validations defined on RemoveDiscardedRepairFromListConflictResponseBody
+func ValidateRemoveDiscardedRepairFromListConflictResponseBody(body *RemoveDiscardedRepairFromListConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateGetWorkspaceForbiddenResponseBody runs the validations defined on
 // GetWorkspaceForbiddenResponseBody
 func ValidateGetWorkspaceForbiddenResponseBody(body *GetWorkspaceForbiddenResponseBody) (err error) {
@@ -111428,6 +111932,9 @@ func ValidateDiscardedRepairResponseBody(body *DiscardedRepairResponseBody) (err
 	if body.CopyAvailable == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("copy_available", "body"))
 	}
+	if body.Removal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("removal", "body"))
+	}
 	if body.ID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.id", *body.ID, "^[0-9a-f]{32}$"))
 	}
@@ -111437,6 +111944,11 @@ func ValidateDiscardedRepairResponseBody(body *DiscardedRepairResponseBody) (err
 	if body.Kind != nil {
 		if !(*body.Kind == "test_repair" || *body.Kind == "legacy_cleanup") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"test_repair", "legacy_cleanup"}))
+		}
+	}
+	if body.Removal != nil {
+		if !(*body.Removal == "trash" || *body.Removal == "remove_missing" || *body.Removal == "remove_present" || *body.Removal == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.removal", *body.Removal, []any{"trash", "remove_missing", "remove_present", "unavailable"}))
 		}
 	}
 	return
@@ -111463,6 +111975,9 @@ func validateDiscardedRepairResponseBody(body *DiscardedRepairResponseBody, path
 	if body.CopyAvailable == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("copy_available", path))
 	}
+	if body.Removal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("removal", path))
+	}
 	if body.ID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".id", *body.ID, "^[0-9a-f]{32}$"))
 	}
@@ -111472,6 +111987,11 @@ func validateDiscardedRepairResponseBody(body *DiscardedRepairResponseBody, path
 	if body.Kind != nil {
 		if !(*body.Kind == "test_repair" || *body.Kind == "legacy_cleanup") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"test_repair", "legacy_cleanup"}))
+		}
+	}
+	if body.Removal != nil {
+		if !(*body.Removal == "trash" || *body.Removal == "remove_missing" || *body.Removal == "remove_present" || *body.Removal == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".removal", *body.Removal, []any{"trash", "remove_missing", "remove_present", "unavailable"}))
 		}
 	}
 	return

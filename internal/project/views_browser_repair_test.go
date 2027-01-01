@@ -7,7 +7,9 @@
 package project
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -24,6 +26,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/foldertrash"
 	"github.com/goadesign/highbay/internal/hc"
 	"github.com/goadesign/highbay/internal/testbrowser"
 	"github.com/goadesign/highbay/internal/testmodule"
@@ -160,6 +163,12 @@ var additionalTotals = [][3]int{
 		ObserveWorkspace: controlplane.ObserveLocalWorkspace,
 		CheckHelper:      func() *exec.Cmd { return exec.Command(node, helperScript, checkRelease) },
 		CheckTimeout:     time.Minute,
+		MoveRepairFolderToTrash: func(_ context.Context, _ foldertrash.Folder, verify func() error) error {
+			if err := verify(); err != nil {
+				return err
+			}
+			return errors.New("this volume has no available Trash")
+		},
 	})
 	applyEdits := func(folder string) error {
 		// Edit production code, test, fixture, and manifest inside the isolated
@@ -229,6 +238,7 @@ var additionalTotals = [][3]int{
 		Link:             link,
 		TestRepair:       true,
 		CaptureDirectory: os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
+		TrashCaptureDir:  os.Getenv("HIGHBAY_TEST_TRASH_CAPTURE_DIR"),
 	})
 	require.NotNil(t, facts.TestRepair)
 	assert.True(t, facts.TestRepair.StartOffered, "Discover did not offer Prepare a fix after baseline failure")

@@ -73,11 +73,16 @@ export function WorkspaceDiscardedRepairs({ workspace, adoption, disabled }: {
   adoption: AdoptionController;
   disabled: boolean;
 }) {
-  if (workspace.discarded_repairs.length === 0 && adoption.state.discarded.error === null) return null;
+  const removalNotice = adoption.discardRemovalNotice();
+  if (workspace.discarded_repairs.length === 0 && adoption.state.discarded.error === null &&
+    adoption.state.discarded.dialog === null && removalNotice === null) return null;
   return <DiscardedRepairs copies={workspace.discarded_repairs} disabled={disabled}
     pending={adoption.state.discarded.pending} error={adoption.state.discarded.error}
+    dialog={adoption.state.discarded.dialog} removalNotice={removalNotice}
     onHeading={(node) => adoption.focusRepairTarget(node, "list")}
     onCheckAgain={(copy) => void adoption.checkReopenedRepair(copy)}
+    onOpenRemoval={adoption.openDiscardRemoval} onCloseRemoval={adoption.closeDiscardRemoval}
+    onConfirmRemoval={() => void adoption.confirmDiscardRemoval()} onCheckRemoval={() => void adoption.checkDiscardRemoval()}
     onReopen={(copy) => void adoption.reopenDiscardedRepair(copy)} />;
 }
 

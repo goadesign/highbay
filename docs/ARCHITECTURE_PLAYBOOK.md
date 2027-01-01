@@ -512,6 +512,15 @@ slot before and after restart. A later Skip or merge makes the old copy availabl
 for inspection only. A missing or replaced copy stops a reopened attempt before
 Highbay launches its agent.
 
+Work offers removal only after the active attempt has finished saving its
+discard. Both owner requests identify the exact saved discard. The control
+plane rechecks eligibility under the workspace and card locks. For **Move to
+Trash**, the host moves one verified folder using the user's Trash and keeps
+the Git branch and registration. The control plane removes the row only when
+the move succeeds. For **Remove from list**, it removes only the saved row. If
+a move's result is unknown, the next read derives the action from the saved
+row and the checkout that is present. Highbay never repeats the move on startup.
+
 `init_project` stages and checks the starter before publication and writes a
 random workspace identity token into `.git/highbay-workspace-id` (inside Git
 metadata so it never appears in the working tree) alongside the volume and

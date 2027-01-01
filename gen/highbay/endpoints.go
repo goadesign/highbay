@@ -84,6 +84,8 @@ type Endpoints struct {
 	ListServiceImportFiles          goa.Endpoint
 	GetServiceImportFile            goa.Endpoint
 	ReopenDiscardedRepair           goa.Endpoint
+	TrashDiscardedRepair            goa.Endpoint
+	RemoveDiscardedRepairFromList   goa.Endpoint
 	GetWorkspace                    goa.Endpoint
 	GetWorkingCopyUpdate            goa.Endpoint
 	GetWorkingCopyUpdateFile        goa.Endpoint
@@ -274,6 +276,8 @@ func NewEndpoints(s Service) *Endpoints {
 		ListServiceImportFiles:          NewListServiceImportFilesEndpoint(s),
 		GetServiceImportFile:            NewGetServiceImportFileEndpoint(s),
 		ReopenDiscardedRepair:           NewReopenDiscardedRepairEndpoint(s),
+		TrashDiscardedRepair:            NewTrashDiscardedRepairEndpoint(s),
+		RemoveDiscardedRepairFromList:   NewRemoveDiscardedRepairFromListEndpoint(s),
 		GetWorkspace:                    NewGetWorkspaceEndpoint(s),
 		GetWorkingCopyUpdate:            NewGetWorkingCopyUpdateEndpoint(s),
 		GetWorkingCopyUpdateFile:        NewGetWorkingCopyUpdateFileEndpoint(s),
@@ -454,6 +458,8 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ListServiceImportFiles = m(e.ListServiceImportFiles)
 	e.GetServiceImportFile = m(e.GetServiceImportFile)
 	e.ReopenDiscardedRepair = m(e.ReopenDiscardedRepair)
+	e.TrashDiscardedRepair = m(e.TrashDiscardedRepair)
+	e.RemoveDiscardedRepairFromList = m(e.RemoveDiscardedRepairFromList)
 	e.GetWorkspace = m(e.GetWorkspace)
 	e.GetWorkingCopyUpdate = m(e.GetWorkingCopyUpdate)
 	e.GetWorkingCopyUpdateFile = m(e.GetWorkingCopyUpdateFile)
@@ -1166,6 +1172,24 @@ func NewReopenDiscardedRepairEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*ReopenDiscardedRepairPayload)
 		return nil, s.ReopenDiscardedRepair(ctx, p)
+	}
+}
+
+// NewTrashDiscardedRepairEndpoint returns an endpoint function that calls the
+// method "trash_discarded_repair" of service "highbay".
+func NewTrashDiscardedRepairEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*TrashDiscardedRepairPayload)
+		return nil, s.TrashDiscardedRepair(ctx, p)
+	}
+}
+
+// NewRemoveDiscardedRepairFromListEndpoint returns an endpoint function that
+// calls the method "remove_discarded_repair_from_list" of service "highbay".
+func NewRemoveDiscardedRepairFromListEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*RemoveDiscardedRepairFromListPayload)
+		return nil, s.RemoveDiscardedRepairFromList(ctx, p)
 	}
 }
 

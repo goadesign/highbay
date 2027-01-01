@@ -12857,6 +12857,68 @@ paths:
                             timeout: false
             schemes:
                 - http
+    /workspace/discarded-repairs/{id}/remove-from-list:
+        post:
+            tags:
+                - highbay
+            summary: remove_discarded_repair_from_list highbay
+            description: Remove the exact discard the project owner confirmed from Work when Highbay cannot verify its original checkout. Leave the folder, branch and Git registration alone.
+            operationId: highbay#remove_discarded_repair_from_list
+            parameters:
+                - name: id
+                  in: path
+                  description: The repair or cleanup in Discarded repairs.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{32}$
+                - name: remove_discarded_repair_from_list_request_body
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/HighbayRemoveDiscardedRepairFromListRequestBody'
+                    required:
+                        - retention_id
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayRemoveDiscardedRepairFromListForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: There is no retained repair with this ID.'
+                    schema:
+                        $ref: '#/definitions/HighbayRemoveDiscardedRepairFromListNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The discard is changing or the confirmed list removal no longer applies.'
+                    schema:
+                        $ref: '#/definitions/HighbayRemoveDiscardedRepairFromListConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
     /workspace/discarded-repairs/{id}/reopen:
         post:
             tags:
@@ -12915,6 +12977,92 @@ paths:
                             id: 123abc
                             message: parameter 'p' must be an integer
                             name: conflict
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /workspace/discarded-repairs/{id}/trash:
+        post:
+            tags:
+                - highbay
+            summary: trash_discarded_repair highbay
+            description: Move the verified working copy of the discard the project owner confirmed to the server user's Trash, then remove its entry from Work. Keep the branch and Git registration.
+            operationId: highbay#trash_discarded_repair
+            parameters:
+                - name: id
+                  in: path
+                  description: The repair or cleanup in Discarded repairs.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{32}$
+                - name: trash_discarded_repair_request_body
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/HighbayTrashDiscardedRepairRequestBody'
+                    required:
+                        - retention_id
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayTrashDiscardedRepairForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: There is no retained repair with this ID.'
+                    schema:
+                        $ref: '#/definitions/HighbayTrashDiscardedRepairNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The discard is changing or the confirmed Trash action no longer applies.'
+                    schema:
+                        $ref: '#/definitions/HighbayTrashDiscardedRepairConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'trash_entry_not_removed: The folder moved to Trash, but Highbay could not save the removal of its entry from Work.'
+                    schema:
+                        $ref: '#/definitions/HighbayTrashDiscardedRepairTrashEntryNotRemovedResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: trash_entry_not_removed
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: The folder was not moved. The message explains why the move was refused.'
+                    schema:
+                        $ref: '#/definitions/HighbayTrashDiscardedRepairUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
                             temporary: false
                             timeout: false
             schemes:
@@ -28581,6 +28729,19 @@ definitions:
                 enum:
                     - test_repair
                     - legacy_cleanup
+            removal:
+                type: string
+                description: The action the owner can confirm for this discard. Trash requires a verified folder. List removal leaves the checkout alone. An unsettled discard offers neither action.
+                example: remove_present
+                enum:
+                    - trash
+                    - remove_missing
+                    - remove_present
+                    - unavailable
+            removal_blocker:
+                type: string
+                description: What must finish before the owner can remove this entry, when removal is unavailable.
+                example: Sed pariatur aperiam modi culpa repellendus quae.
             reopen_blocker:
                 type: string
                 description: Why the copy cannot be reopened. Omitted when the owner can reopen it.
@@ -28590,13 +28751,15 @@ definitions:
                 description: The discard the owner is reviewing. A new discard of a reopened repair has a different ID.
                 example: daf41366d22f89d563a3fe053e44c625
                 pattern: ^[0-9a-f]{32}$
-        description: A repair or legacy cleanup the project owner discarded. Its saved branch and folder can be inspected from Work.
+        description: A repair or legacy cleanup the project owner discarded. Work shows its saved branch and folder and whether the owner can reopen it or remove its entry.
         example:
             branch: Eos aut numquam.
             copy_available: false
             folder: Pariatur dolor ipsa itaque et quia facilis.
             id: fb129a104623926379519d079cca5877
             kind: legacy_cleanup
+            removal: remove_present
+            removal_blocker: Sed pariatur aperiam modi culpa repellendus quae.
             reopen_blocker: Sint eos consequatur facere.
             retention_id: daf41366d22f89d563a3fe053e44c625
         required:
@@ -28606,6 +28769,7 @@ definitions:
             - folder
             - branch
             - copy_available
+            - removal
     DraftAmbiguityAnswers:
         title: DraftAmbiguityAnswers
         type: object
@@ -50880,6 +51044,148 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayRemoveDiscardedRepairFromListConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRemoveDiscardedRepairFromListForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRemoveDiscardedRepairFromListNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRemoveDiscardedRepairFromListRequestBody:
+        title: HighbayRemoveDiscardedRepairFromListRequestBody
+        type: object
+        properties:
+            retention_id:
+                type: string
+                description: The discard shown when the owner confirmed this action.
+                example: dff51deefec408a9068237ac3168a4ee
+                pattern: ^[0-9a-f]{32}$
+        example:
+            retention_id: dff51deefec408a9068237ac3168a4ee
+        required:
+            - retention_id
     HighbayReopenDiscardedRepairConflictResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -61110,6 +61416,234 @@ definitions:
             name: bad_request
             temporary: true
             timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayTrashDiscardedRepairConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayTrashDiscardedRepairForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayTrashDiscardedRepairNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayTrashDiscardedRepairRequestBody:
+        title: HighbayTrashDiscardedRepairRequestBody
+        type: object
+        properties:
+            retention_id:
+                type: string
+                description: The discard shown when the owner confirmed this action.
+                example: 62050606b09c63e2b9405fd4bb070045
+                pattern: ^[0-9a-f]{32}$
+        example:
+            retention_id: 62050606b09c63e2b9405fd4bb070045
+        required:
+            - retention_id
+    HighbayTrashDiscardedRepairTrashEntryNotRemovedResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayTrashDiscardedRepairUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
         required:
             - name
             - id
@@ -106475,6 +107009,8 @@ definitions:
                       folder: Pariatur dolor ipsa itaque et quia facilis.
                       id: fb129a104623926379519d079cca5877
                       kind: legacy_cleanup
+                      removal: remove_present
+                      removal_blocker: Sed pariatur aperiam modi culpa repellendus quae.
                       reopen_blocker: Sint eos consequatur facere.
                       retention_id: daf41366d22f89d563a3fe053e44c625
                     - branch: Eos aut numquam.
@@ -106482,6 +107018,8 @@ definitions:
                       folder: Pariatur dolor ipsa itaque et quia facilis.
                       id: fb129a104623926379519d079cca5877
                       kind: legacy_cleanup
+                      removal: remove_present
+                      removal_blocker: Sed pariatur aperiam modi culpa repellendus quae.
                       reopen_blocker: Sint eos consequatur facere.
                       retention_id: daf41366d22f89d563a3fe053e44c625
             has_current_design:
@@ -106939,6 +107477,8 @@ definitions:
                   folder: Pariatur dolor ipsa itaque et quia facilis.
                   id: fb129a104623926379519d079cca5877
                   kind: legacy_cleanup
+                  removal: remove_present
+                  removal_blocker: Sed pariatur aperiam modi culpa repellendus quae.
                   reopen_blocker: Sint eos consequatur facere.
                   retention_id: daf41366d22f89d563a3fe053e44c625
                 - branch: Eos aut numquam.
@@ -106946,6 +107486,8 @@ definitions:
                   folder: Pariatur dolor ipsa itaque et quia facilis.
                   id: fb129a104623926379519d079cca5877
                   kind: legacy_cleanup
+                  removal: remove_present
+                  removal_blocker: Sed pariatur aperiam modi culpa repellendus quae.
                   reopen_blocker: Sint eos consequatur facere.
                   retention_id: daf41366d22f89d563a3fe053e44c625
             has_current_design: true

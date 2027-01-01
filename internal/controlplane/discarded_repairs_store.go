@@ -177,3 +177,15 @@ func (s *cardStore) saveDiscardedRepair(record discardedRepair) error {
 func (s *cardStore) discardedRepairPath(id string) string {
 	return filepath.Join(s.dir, discardedRepairPrefix+id+".json")
 }
+
+// removeDiscardedRepair removes only the row already loaded under the card
+// write lock. It never reads or changes the recorded working copy.
+func (s *cardStore) removeDiscardedRepair(record discardedRepair) error {
+	if s.lock == nil {
+		return errCardsClosed
+	}
+	if err := os.Remove(s.discardedRepairPath(record.id())); err != nil {
+		return fmt.Errorf("remove discarded repair entry: %w", err)
+	}
+	return syncDir(s.dir)
+}

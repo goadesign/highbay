@@ -36237,6 +36237,75 @@ paths:
                                 name: unavailable
                                 temporary: false
                                 timeout: false
+    /workspace/discarded-repairs/{id}/remove-from-list:
+        post:
+            tags:
+                - highbay
+            summary: remove_discarded_repair_from_list highbay
+            description: Remove the exact discard the project owner confirmed from Work when Highbay cannot verify its original checkout. Leave the folder, branch and Git registration alone.
+            operationId: highbay#remove_discarded_repair_from_list
+            parameters:
+                - name: id
+                  in: path
+                  description: The repair or cleanup in Discarded repairs.
+                  required: true
+                  schema:
+                    type: string
+                    description: The repair or cleanup in Discarded repairs.
+                    example: f4358ea0b8a5142a223394e9464ef867
+                    pattern: ^[0-9a-f]{32}$
+                  example: f4358ea0b8a5142a223394e9464ef867
+            requestBody:
+                description: Request body for remove_discarded_repair_from_list.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ReopenDiscardedRepairRequestBody'
+                        example:
+                            retention_id: dff51deefec408a9068237ac3168a4ee
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: There is no retained repair with this ID.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The discard is changing or the confirmed list removal no longer applies.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
     /workspace/discarded-repairs/{id}/reopen:
         post:
             tags:
@@ -36304,6 +36373,101 @@ paths:
                                 id: 123abc
                                 message: parameter 'p' must be an integer
                                 name: conflict
+                                temporary: false
+                                timeout: false
+    /workspace/discarded-repairs/{id}/trash:
+        post:
+            tags:
+                - highbay
+            summary: trash_discarded_repair highbay
+            description: Move the verified working copy of the discard the project owner confirmed to the server user's Trash, then remove its entry from Work. Keep the branch and Git registration.
+            operationId: highbay#trash_discarded_repair
+            parameters:
+                - name: id
+                  in: path
+                  description: The repair or cleanup in Discarded repairs.
+                  required: true
+                  schema:
+                    type: string
+                    description: The repair or cleanup in Discarded repairs.
+                    example: 196e9a095685aaf46af628cb326a8209
+                    pattern: ^[0-9a-f]{32}$
+                  example: 196e9a095685aaf46af628cb326a8209
+            requestBody:
+                description: Request body for trash_discarded_repair.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ReopenDiscardedRepairRequestBody'
+                        example:
+                            retention_id: 62050606b09c63e2b9405fd4bb070045
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: There is no retained repair with this ID.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The discard is changing or the confirmed Trash action no longer applies.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'trash_entry_not_removed: The folder moved to Trash, but Highbay could not save the removal of its entry from Work.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: trash_entry_not_removed
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: The folder was not moved. The message explains why the move was refused.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
                                 temporary: false
                                 timeout: false
     /workspace/draft/update:
@@ -36893,6 +37057,8 @@ paths:
                                       folder: Pariatur dolor ipsa itaque et quia facilis.
                                       id: fb129a104623926379519d079cca5877
                                       kind: legacy_cleanup
+                                      removal: remove_present
+                                      removal_blocker: Sed pariatur aperiam modi culpa repellendus quae.
                                       reopen_blocker: Sint eos consequatur facere.
                                       retention_id: daf41366d22f89d563a3fe053e44c625
                                     - branch: Eos aut numquam.
@@ -36900,6 +37066,8 @@ paths:
                                       folder: Pariatur dolor ipsa itaque et quia facilis.
                                       id: fb129a104623926379519d079cca5877
                                       kind: legacy_cleanup
+                                      removal: remove_present
+                                      removal_blocker: Sed pariatur aperiam modi culpa repellendus quae.
                                       reopen_blocker: Sint eos consequatur facere.
                                       retention_id: daf41366d22f89d563a3fe053e44c625
                                 has_current_design: true
@@ -55459,6 +55627,19 @@ components:
                     enum:
                         - test_repair
                         - legacy_cleanup
+                removal:
+                    type: string
+                    description: The action the owner can confirm for this discard. Trash requires a verified folder. List removal leaves the checkout alone. An unsettled discard offers neither action.
+                    example: remove_present
+                    enum:
+                        - trash
+                        - remove_missing
+                        - remove_present
+                        - unavailable
+                removal_blocker:
+                    type: string
+                    description: What must finish before the owner can remove this entry, when removal is unavailable.
+                    example: Sed pariatur aperiam modi culpa repellendus quae.
                 reopen_blocker:
                     type: string
                     description: Why the copy cannot be reopened. Omitted when the owner can reopen it.
@@ -55468,13 +55649,15 @@ components:
                     description: The discard the owner is reviewing. A new discard of a reopened repair has a different ID.
                     example: daf41366d22f89d563a3fe053e44c625
                     pattern: ^[0-9a-f]{32}$
-            description: A repair or legacy cleanup the project owner discarded. Its saved branch and folder can be inspected from Work.
+            description: A repair or legacy cleanup the project owner discarded. Work shows its saved branch and folder and whether the owner can reopen it or remove its entry.
             example:
                 branch: Eos aut numquam.
                 copy_available: false
                 folder: Pariatur dolor ipsa itaque et quia facilis.
                 id: fb129a104623926379519d079cca5877
                 kind: legacy_cleanup
+                removal: remove_present
+                removal_blocker: Sed pariatur aperiam modi culpa repellendus quae.
                 reopen_blocker: Sint eos consequatur facere.
                 retention_id: daf41366d22f89d563a3fe053e44c625
             required:
@@ -55484,6 +55667,7 @@ components:
                 - folder
                 - branch
                 - copy_available
+                - removal
         DismissTeamNoticeRequestBody:
             type: object
             properties:
@@ -103059,6 +103243,8 @@ components:
                           folder: Pariatur dolor ipsa itaque et quia facilis.
                           id: fb129a104623926379519d079cca5877
                           kind: legacy_cleanup
+                          removal: remove_present
+                          removal_blocker: Sed pariatur aperiam modi culpa repellendus quae.
                           reopen_blocker: Sint eos consequatur facere.
                           retention_id: daf41366d22f89d563a3fe053e44c625
                         - branch: Eos aut numquam.
@@ -103066,6 +103252,8 @@ components:
                           folder: Pariatur dolor ipsa itaque et quia facilis.
                           id: fb129a104623926379519d079cca5877
                           kind: legacy_cleanup
+                          removal: remove_present
+                          removal_blocker: Sed pariatur aperiam modi culpa repellendus quae.
                           reopen_blocker: Sint eos consequatur facere.
                           retention_id: daf41366d22f89d563a3fe053e44c625
                 has_current_design:
@@ -103523,6 +103711,8 @@ components:
                       folder: Pariatur dolor ipsa itaque et quia facilis.
                       id: fb129a104623926379519d079cca5877
                       kind: legacy_cleanup
+                      removal: remove_present
+                      removal_blocker: Sed pariatur aperiam modi culpa repellendus quae.
                       reopen_blocker: Sint eos consequatur facere.
                       retention_id: daf41366d22f89d563a3fe053e44c625
                     - branch: Eos aut numquam.
@@ -103530,6 +103720,8 @@ components:
                       folder: Pariatur dolor ipsa itaque et quia facilis.
                       id: fb129a104623926379519d079cca5877
                       kind: legacy_cleanup
+                      removal: remove_present
+                      removal_blocker: Sed pariatur aperiam modi culpa repellendus quae.
                       reopen_blocker: Sint eos consequatur facere.
                       retention_id: daf41366d22f89d563a3fe053e44c625
                 has_current_design: true

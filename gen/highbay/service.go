@@ -639,6 +639,14 @@ type Service interface {
 	// use the original working copy. Work shows whether a later decision or active
 	// attempt prevents reopening.
 	ReopenDiscardedRepair(context.Context, *ReopenDiscardedRepairPayload) (err error)
+	// Move the verified working copy of the discard the project owner confirmed to
+	// the server user's Trash, then remove its entry from Work. Keep the branch
+	// and Git registration.
+	TrashDiscardedRepair(context.Context, *TrashDiscardedRepairPayload) (err error)
+	// Remove the exact discard the project owner confirmed from Work when Highbay
+	// cannot verify its original checkout. Leave the folder, branch and Git
+	// registration alone.
+	RemoveDiscardedRepairFromList(context.Context, *RemoveDiscardedRepairFromListPayload) (err error)
 	// Read the project owner's saved changes, requests for the user, repository
 	// setup, open build, and team. Report unreadable Change Cards and pending
 	// briefs alongside the readable records.
@@ -1202,7 +1210,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [175]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "start_result", "stop_live_target", "stop_result", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "refresh_drawing_review", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "retry_check_cleanup", "confirm_check_stopped", "stop_repository_check", "retry_repository_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "reopen_discarded_repair", "get_workspace", "get_working_copy_update", "get_working_copy_update_file", "restore_missing_working_copy", "resolve_working_copy_update", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "continue_repository_design", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "start_repository_migration", "stop_repository_migration", "resume_repository_migration", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "recover_repository_diff", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_ignored_collision_paths", "list_build_working_copy_files", "get_build_working_copy_file", "list_service_commit_files", "get_service_commit_file", "set_aside_change", "restore_set_aside_change", "verify_build_target", "list_target_verifications", "run_checks_again", "prepare_tests_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "list_proposal_command_files", "get_proposal_command_file", "get_proposal_dependency_file", "start_architecture_repair", "abandon_architecture_repair", "continue_after_architecture_repair", "list_proposal_import_files", "get_proposal_import_file", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "retry_design_review", "submit_design_review", "record_dissent_response", "save_diagram_layout", "save_current_design_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "get_design_update_conflict_file", "get_design_update_conflict_text", "read_assigned_overlap_input", "submit_design_change_request", "request_proposal_refresh", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [177]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "start_result", "stop_live_target", "stop_result", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "refresh_drawing_review", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "retry_check_cleanup", "confirm_check_stopped", "stop_repository_check", "retry_repository_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "reopen_discarded_repair", "trash_discarded_repair", "remove_discarded_repair_from_list", "get_workspace", "get_working_copy_update", "get_working_copy_update_file", "restore_missing_working_copy", "resolve_working_copy_update", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "continue_repository_design", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "start_repository_migration", "stop_repository_migration", "resume_repository_migration", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "recover_repository_diff", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_ignored_collision_paths", "list_build_working_copy_files", "get_build_working_copy_file", "list_service_commit_files", "get_service_commit_file", "set_aside_change", "restore_set_aside_change", "verify_build_target", "list_target_verifications", "run_checks_again", "prepare_tests_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "list_proposal_command_files", "get_proposal_command_file", "get_proposal_dependency_file", "start_architecture_repair", "abandon_architecture_repair", "continue_after_architecture_repair", "list_proposal_import_files", "get_proposal_import_file", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "retry_design_review", "submit_design_review", "record_dissent_response", "save_diagram_layout", "save_current_design_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "get_design_update_conflict_file", "get_design_update_conflict_text", "read_assigned_overlap_input", "submit_design_change_request", "request_proposal_refresh", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -4264,8 +4272,8 @@ type DiscardTestRepairPayload struct {
 	ReopenedFrom *string
 }
 
-// A repair or legacy cleanup the project owner discarded. Its saved branch and
-// folder can be inspected from Work.
+// A repair or legacy cleanup the project owner discarded. Work shows its saved
+// branch and folder and whether the owner can reopen it or remove its entry.
 type DiscardedRepair struct {
 	// The original repair or cleanup attempt ID.
 	ID string
@@ -4283,6 +4291,13 @@ type DiscardedRepair struct {
 	CopyAvailable bool
 	// Why the copy cannot be reopened. Omitted when the owner can reopen it.
 	ReopenBlocker *string
+	// The action the owner can confirm for this discard. Trash requires a verified
+	// folder. List removal leaves the checkout alone. An unsettled discard offers
+	// neither action.
+	Removal string
+	// What must finish before the owner can remove this entry, when removal is
+	// unavailable.
+	RemovalBlocker *string
 }
 
 // DismissPersonQuestionPayload is the payload type of the highbay service
@@ -6762,6 +6777,15 @@ type RefusedFile struct{}
 type RefusedImport struct {
 	// The refused import path.
 	Imported string
+}
+
+// RemoveDiscardedRepairFromListPayload is the payload type of the highbay
+// service remove_discarded_repair_from_list method.
+type RemoveDiscardedRepairFromListPayload struct {
+	// The repair or cleanup in Discarded repairs.
+	ID string
+	// The discard shown when the owner confirmed this action.
+	RetentionID string
 }
 
 // The Architect removed the outcome the person asked to change.
@@ -10737,6 +10761,15 @@ type TraceTick struct {
 	Steps []*TraceStepCue
 }
 
+// TrashDiscardedRepairPayload is the payload type of the highbay service
+// trash_discarded_repair method.
+type TrashDiscardedRepairPayload struct {
+	// The repair or cleanup in Discarded repairs.
+	ID string
+	// The discard shown when the owner confirmed this action.
+	RetentionID string
+}
+
 // An assigned worker has no session available to open or restart.
 type UnavailableBuildWorker struct{}
 
@@ -12228,6 +12261,11 @@ func MakeStaleMergeReview(err error) *goa.ServiceError {
 // MakeMergeAlreadyRecorded builds a goa.ServiceError from an error.
 func MakeMergeAlreadyRecorded(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "merge_already_recorded", false, false, false)
+}
+
+// MakeTrashEntryNotRemoved builds a goa.ServiceError from an error.
+func MakeTrashEntryNotRemoved(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "trash_entry_not_removed", false, false, false)
 }
 
 // MakeWorkspaceReplaced builds a goa.ServiceError from an error.
@@ -21771,6 +21809,13 @@ type jsonDiscardedRepairTransport struct {
 	CopyAvailable *bool `json:"copy_available"`
 	// Why the copy cannot be reopened. Omitted when the owner can reopen it.
 	ReopenBlocker *string `json:"reopen_blocker,omitempty"`
+	// The action the owner can confirm for this discard. Trash requires a verified
+	// folder. List removal leaves the checkout alone. An unsettled discard offers
+	// neither action.
+	Removal *string `json:"removal"`
+	// What must finish before the owner can remove this entry, when removal is
+	// unavailable.
+	RemovalBlocker *string `json:"removal_blocker,omitempty"`
 }
 
 // validatejsonDiscardedRepairTransport checks decoded JSON before it becomes a service value.
@@ -21796,6 +21841,9 @@ func validatejsonDiscardedRepairTransport(value *jsonDiscardedRepairTransport) (
 	if value.CopyAvailable == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("copy_available", "body"))
 	}
+	if value.Removal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("removal", "body"))
+	}
 	if value.ID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.id", *value.ID, "^[0-9a-f]{32}$"))
 	}
@@ -21805,6 +21853,11 @@ func validatejsonDiscardedRepairTransport(value *jsonDiscardedRepairTransport) (
 	if value.Kind != nil {
 		if !(*value.Kind == "test_repair" || *value.Kind == "legacy_cleanup") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"test_repair", "legacy_cleanup"}))
+		}
+	}
+	if value.Removal != nil {
+		if !(*value.Removal == "trash" || *value.Removal == "remove_missing" || *value.Removal == "remove_present" || *value.Removal == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.removal", *value.Removal, []any{"trash", "remove_missing", "remove_present", "unavailable"}))
 		}
 	}
 	return err
@@ -49997,6 +50050,9 @@ func validateDiscardedRepairOriginal(value *DiscardedRepair) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.retention_id", value.RetentionID, "^[0-9a-f]{32}$"))
 	if !(value.Kind == "test_repair" || value.Kind == "legacy_cleanup") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", value.Kind, []any{"test_repair", "legacy_cleanup"}))
+	}
+	if !(value.Removal == "trash" || value.Removal == "remove_missing" || value.Removal == "remove_present" || value.Removal == "unavailable") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.removal", value.Removal, []any{"trash", "remove_missing", "remove_present", "unavailable"}))
 	}
 	return err
 }
@@ -99260,13 +99316,15 @@ func EncodeDiscardedRepair(in *DiscardedRepair) ([]byte, error) {
 	var body *jsonDiscardedRepairTransport
 	{
 		body = &jsonDiscardedRepairTransport{
-			ID:            &in.ID,
-			RetentionID:   &in.RetentionID,
-			Kind:          &in.Kind,
-			Folder:        &in.Folder,
-			Branch:        &in.Branch,
-			CopyAvailable: &in.CopyAvailable,
-			ReopenBlocker: in.ReopenBlocker,
+			ID:             &in.ID,
+			RetentionID:    &in.RetentionID,
+			Kind:           &in.Kind,
+			Folder:         &in.Folder,
+			Branch:         &in.Branch,
+			CopyAvailable:  &in.CopyAvailable,
+			ReopenBlocker:  in.ReopenBlocker,
+			Removal:        &in.Removal,
+			RemovalBlocker: in.RemovalBlocker,
 		}
 	}
 	if err := validatejsonDiscardedRepairTransport(body); err != nil {
@@ -99297,13 +99355,15 @@ func ValidateDiscardedRepairValue(in *DiscardedRepair) error {
 	var body *jsonDiscardedRepairTransport
 	{
 		body = &jsonDiscardedRepairTransport{
-			ID:            &in.ID,
-			RetentionID:   &in.RetentionID,
-			Kind:          &in.Kind,
-			Folder:        &in.Folder,
-			Branch:        &in.Branch,
-			CopyAvailable: &in.CopyAvailable,
-			ReopenBlocker: in.ReopenBlocker,
+			ID:             &in.ID,
+			RetentionID:    &in.RetentionID,
+			Kind:           &in.Kind,
+			Folder:         &in.Folder,
+			Branch:         &in.Branch,
+			CopyAvailable:  &in.CopyAvailable,
+			ReopenBlocker:  in.ReopenBlocker,
+			Removal:        &in.Removal,
+			RemovalBlocker: in.RemovalBlocker,
 		}
 	}
 	if err := validatejsonDiscardedRepairTransport(body); err != nil {
@@ -99338,13 +99398,15 @@ func DecodeDiscardedRepair(data []byte) (out *DiscardedRepair, err error) {
 	}
 	{
 		out = &DiscardedRepair{
-			ID:            *body.ID,
-			RetentionID:   *body.RetentionID,
-			Kind:          *body.Kind,
-			Folder:        *body.Folder,
-			Branch:        *body.Branch,
-			CopyAvailable: *body.CopyAvailable,
-			ReopenBlocker: body.ReopenBlocker,
+			ID:             *body.ID,
+			RetentionID:    *body.RetentionID,
+			Kind:           *body.Kind,
+			Folder:         *body.Folder,
+			Branch:         *body.Branch,
+			CopyAvailable:  *body.CopyAvailable,
+			ReopenBlocker:  body.ReopenBlocker,
+			Removal:        *body.Removal,
+			RemovalBlocker: body.RemovalBlocker,
 		}
 	}
 	return out, nil
@@ -158153,13 +158215,15 @@ func decodeDetachedWorkingCopyTransportToDetachedWorkingCopy(v *jsonDetachedWork
 
 func decodeDiscardedRepairTransportToDiscardedRepair(v *jsonDiscardedRepairTransport) *DiscardedRepair {
 	res := &DiscardedRepair{
-		ID:            *v.ID,
-		RetentionID:   *v.RetentionID,
-		Kind:          *v.Kind,
-		Folder:        *v.Folder,
-		Branch:        *v.Branch,
-		CopyAvailable: *v.CopyAvailable,
-		ReopenBlocker: v.ReopenBlocker,
+		ID:             *v.ID,
+		RetentionID:    *v.RetentionID,
+		Kind:           *v.Kind,
+		Folder:         *v.Folder,
+		Branch:         *v.Branch,
+		CopyAvailable:  *v.CopyAvailable,
+		ReopenBlocker:  v.ReopenBlocker,
+		Removal:        *v.Removal,
+		RemovalBlocker: v.RemovalBlocker,
 	}
 
 	return res
@@ -169169,13 +169233,15 @@ func encodeDetachedWorkingCopyToDetachedWorkingCopyTransport2(v *DetachedWorking
 
 func encodeDiscardedRepairToDiscardedRepairTransport(v *DiscardedRepair) *jsonDiscardedRepairTransport {
 	res := &jsonDiscardedRepairTransport{
-		ID:            &v.ID,
-		RetentionID:   &v.RetentionID,
-		Kind:          &v.Kind,
-		Folder:        &v.Folder,
-		Branch:        &v.Branch,
-		CopyAvailable: &v.CopyAvailable,
-		ReopenBlocker: v.ReopenBlocker,
+		ID:             &v.ID,
+		RetentionID:    &v.RetentionID,
+		Kind:           &v.Kind,
+		Folder:         &v.Folder,
+		Branch:         &v.Branch,
+		CopyAvailable:  &v.CopyAvailable,
+		ReopenBlocker:  v.ReopenBlocker,
+		Removal:        &v.Removal,
+		RemovalBlocker: v.RemovalBlocker,
 	}
 
 	return res
@@ -203782,6 +203848,20 @@ func validateDiscardedRepairJSONValue(path string, value any, description string
 			); err != nil {
 				return err
 			}
+		case "removal":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The action the owner can confirm for this discard. Trash requires a verified folder. List removal leaves the checkout alone. An unsettled discard offers neither action.",
+			); err != nil {
+				return err
+			}
+		case "removal_blocker":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What must finish before the owner can remove this entry, when removal is unavailable.",
+			); err != nil {
+				return err
+			}
 		case "reopen_blocker":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -203803,6 +203883,8 @@ func validateDiscardedRepairJSONValue(path string, value any, description string
 				"folder",
 				"id",
 				"kind",
+				"removal",
+				"removal_blocker",
 				"reopen_blocker",
 				"retention_id",
 			})
@@ -241333,6 +241415,14 @@ func checkDiscardedRepairDiscardedRepairValue(in *DiscardedRepair, active map[an
 		if in.ReopenBlocker != nil {
 			if !utf8.ValidString(string(*in.ReopenBlocker)) {
 				return generatedJSONChildPath("", "reopen_blocker", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+		if !utf8.ValidString(string(in.Removal)) {
+			return generatedJSONChildPath("", "removal", false), fmt.Errorf("invalid UTF-8")
+		}
+		if in.RemovalBlocker != nil {
+			if !utf8.ValidString(string(*in.RemovalBlocker)) {
+				return generatedJSONChildPath("", "removal_blocker", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
 	}

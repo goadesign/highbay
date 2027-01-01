@@ -10199,27 +10199,27 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .discarded-repair > div {
     min-width: 0;
   }
-  .discarded-repair dl {
+  .discarded-repair-details {
     margin: 6px 0 0;
   }
-  .discarded-repair dl > div {
+  .discarded-repair-details > div {
     display: flex;
     flex-wrap: wrap;
-    gap: 2px 8px;
+    gap: 6px 8px;
   }
   @media (min-width: 481px) {
-    .discarded-repair dl {
+    .discarded-repair-details {
       display: grid;
       grid-template-columns: max-content minmax(0, 1fr);
-      gap: 2px 8px;
+      gap: 6px 8px;
     }
-    .discarded-repair dl > div {
+    .discarded-repair-details > div {
       display: grid;
       grid-column: 1 / -1;
       grid-template-columns: subgrid;
     }
   }
-  .discarded-repair dd {
+  .discarded-repair-details dd {
     min-width: 0;
     margin: 0;
     overflow-wrap: anywhere;
@@ -10227,6 +10227,15 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .discarded-repair p {
     margin: 6px 0 0;
     color: var(--muted);
+  }
+  .discarded-repair-removal-details {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-wrap: anywhere;
+  }
+  .discarded-repair-removal-details :is(dl, p) {
+    margin: 0;
   }
   .workspace-rows :is(.workspace-link, .ui-link-button:where([data-variant=navigation])) {
     width: 100%;
@@ -94651,6 +94660,14 @@ function encodeReopenDiscardedRepair(request) {
 let { id: _id, ...payload } = request;
 return { path: "/workspace/discarded-repairs/" + encodeURIComponent(String(request.id)) + "/reopen", body: JSON.stringify(payload) };
 }
+function encodeTrashDiscardedRepair(request) {
+let { id: _id, ...payload } = request;
+return { path: "/workspace/discarded-repairs/" + encodeURIComponent(String(request.id)) + "/trash", body: JSON.stringify(payload) };
+}
+function encodeRemoveDiscardedRepairFromList(request) {
+let { id: _id, ...payload } = request;
+return { path: "/workspace/discarded-repairs/" + encodeURIComponent(String(request.id)) + "/remove-from-list", body: JSON.stringify(payload) };
+}
 function encodeGetTestRepairDiff(request) {
 let query = new URLSearchParams();
 request.cursor !== void 0 && query.set("cursor", String(request.cursor));
@@ -95130,6 +95147,12 @@ return isServerError(value);
 function decodeReopenDiscardedRepairFailure(_status, value) {
 return isServerError(value);
 }
+function decodeTrashDiscardedRepairFailure(_status, value) {
+return isServerError(value);
+}
+function decodeRemoveDiscardedRepairFromListFailure(_status, value) {
+return isServerError(value);
+}
 function decodeGetTestRepairDiffFailure(_status, value) {
 return isServerError(value);
 }
@@ -95434,6 +95457,8 @@ approve_test_repair: { method: "POST", success: 200, encode: encodeApproveTestRe
 recover_repository_diff: { method: "POST", success: 204, encode: encodeRecoverRepositoryDiff, decode: isNoContent, decodeFailure: decodeRecoverRepositoryDiffFailure },
 discard_test_repair: { method: "POST", success: 200, encode: encodeDiscardTestRepair, decode: isTestRepair, decodeFailure: decodeDiscardTestRepairFailure },
 reopen_discarded_repair: { method: "POST", success: 204, encode: encodeReopenDiscardedRepair, decode: isNoContent, decodeFailure: decodeReopenDiscardedRepairFailure },
+trash_discarded_repair: { method: "POST", success: 204, encode: encodeTrashDiscardedRepair, decode: isNoContent, decodeFailure: decodeTrashDiscardedRepairFailure },
+remove_discarded_repair_from_list: { method: "POST", success: 204, encode: encodeRemoveDiscardedRepairFromList, decode: isNoContent, decodeFailure: decodeRemoveDiscardedRepairFromListFailure },
 get_test_repair_diff: { method: "GET", success: 200, encode: encodeGetTestRepairDiff, decode: isRepairDiffPage, decodeFailure: decodeGetTestRepairDiffFailure },
 get_test_repair_file: { method: "GET", success: 200, encode: encodeGetTestRepairFile, decode: isRepairFileComparison, decodeFailure: decodeGetTestRepairFileFailure },
 get_test_repair_file_source: { method: "GET", success: 200, encode: encodeGetTestRepairFileSource, decode: isCheckedFileSource, decodeFailure: decodeGetTestRepairFileSourceFailure },
@@ -100364,7 +100389,8 @@ required: [
 "kind",
 "folder",
 "branch",
-"copy_available"
+"copy_available",
+"removal"
 ],
 properties: {
 branch: {
@@ -100385,6 +100411,18 @@ enum: [
 "test_repair",
 "legacy_cleanup"
 ]
+},
+removal: {
+type: "string",
+enum: [
+"trash",
+"remove_missing",
+"remove_present",
+"unavailable"
+]
+},
+removal_blocker: {
+type: "string"
 },
 reopen_blocker: {
 type: "string"
@@ -133261,12 +133299,12 @@ checkChangeFor
 
 function createDiscardedRepairActions(host) {
 let state = {
-discarded: { pending: null, error: null },
+discarded: emptyDiscardedActions(),
 discardFeedback: { repair: null, cleanup: null },
 repairFocus: void 0
 };
 function reset() {
-state.discarded = { pending: null, error: null }, state.discardFeedback = { repair: null, cleanup: null }, state.repairFocus = void 0;
+state.discarded = emptyDiscardedActions(), state.discardFeedback = { repair: null, cleanup: null }, state.repairFocus = void 0;
 }
 function discardTestRepair(repairID, reopenedFrom) {
 return discardRepositoryWork(
@@ -133335,7 +133373,7 @@ let unconfirmed = !result.ok && replyUnconfirmed(result);
 result.ok || unconfirmed && reread === !0 && showsReopenedRepair(copy) ? landReopenedRepair(copy) : action.error = {
 retentionID: copy.retention_id,
 unconfirmed,
-message: unconfirmed ? "Highbay couldn\u2019t confirm whether this copy reopened. Check again before trying again." : result.message
+message: unconfirmed ? "Highbay couldn\u2019t confirm whether this copy reopened. Check discarded repairs before trying again." : result.message
 };
 }
 host.render();
@@ -133350,8 +133388,46 @@ let reread = await host.rereadAfterAction();
 state.discarded === action && (action.pending = null, host.visit() === visit2 && (reread === !0 ? (showsReopenedRepair(copy) && landReopenedRepair(copy), action.error = null) : action.error = {
 retentionID: copy.retention_id,
 unconfirmed: !0,
-message: "Highbay couldn\u2019t check whether this copy reopened. Try Check again."
+message: "Highbay couldn\u2019t check whether this copy reopened. Try Check discarded repairs."
 }), host.render());
+}
+function openDiscardRemoval(copy) {
+let action = state.discarded;
+action.pending !== null || !host.canAct() || copy.removal === "unavailable" || (action.dialog = { copy, error: null }, action.notice = null, host.render());
+}
+function closeDiscardRemoval() {
+state.discarded.pending === null && (state.discarded.dialog = null, host.render());
+}
+async function confirmDiscardRemoval() {
+let action = state.discarded, dialog = action.dialog;
+if (dialog === null || action.pending !== null || !host.canAct()) return;
+let { copy } = dialog, visit2 = host.visit(), trash = copy.removal === "trash";
+action.pending = copy.retention_id, dialog.error = null, host.render();
+let result = await host.request(trash ? "trash_discarded_repair" : "remove_discarded_repair_from_list", {
+id: copy.id,
+retention_id: copy.retention_id
+});
+state.discarded === action && (action.pending = null, result.ok ? (host.acceptDiscardRemoval(copy.retention_id), action.error?.retentionID === copy.retention_id && (action.error = null), action.dialog = null, action.notice = { visit: visit2, check: null, message: trash ? "Moved folder to Trash. Branch ".concat(copy.branch, " stays in your repository.") : "Removed entry from Discarded repairs." }) : replyUnconfirmed(result) ? (action.dialog = null, action.notice = { visit: visit2, check: copy, message: trash ? "Highbay couldn\u2019t confirm whether ".concat(copy.folder, " moved to Trash. It may already have moved.") : "Highbay couldn\u2019t confirm whether it removed this entry. The entry may already be gone." }) : result.body !== void 0 && "name" in result.body && result.body.name === "trash_entry_not_removed" ? (action.dialog = null, action.notice = { visit: visit2, check: copy, message: result.message }) : dialog.error = result.message, host.render(), (result.ok || result.status === 404 || result.status === 409) && await host.rereadAfterAction());
+}
+async function checkDiscardRemoval() {
+let action = state.discarded, notice = discardRemovalNotice();
+if (notice?.check == null || action.pending !== null || !host.canAct()) return;
+let { check: check2 } = notice;
+action.pending = check2.retention_id, host.render();
+let read = await host.rereadAfterAction();
+if (state.discarded !== action) return;
+action.pending = null;
+let workspace = host.workspace();
+if (read === !0 && workspace !== null) {
+let remains = workspace.discarded_repairs.some((row) => row.retention_id === check2.retention_id);
+!remains && action.error?.retentionID === check2.retention_id && (action.error = null), action.notice = remains ? null : { visit: notice.visit, check: null, message: "This entry is no longer in Discarded repairs." };
+} else
+notice.message = "Highbay couldn\u2019t check Discarded repairs. Try Check discarded repairs.";
+host.render();
+}
+function discardRemovalNotice() {
+let notice = state.discarded.notice;
+return notice !== null && notice.visit === host.visit() ? notice : null;
 }
 function showsReopenedRepair(copy) {
 let workspace = host.workspace();
@@ -133375,7 +133451,20 @@ reopenDiscardedRepair,
 checkReopenedRepair,
 discardNotice,
 openDiscardedRepairs,
-focusRepairTarget
+focusRepairTarget,
+openDiscardRemoval,
+closeDiscardRemoval,
+confirmDiscardRemoval,
+checkDiscardRemoval,
+discardRemovalNotice
+};
+}
+function emptyDiscardedActions() {
+return {
+pending: null,
+error: null,
+dialog: null,
+notice: null
 };
 }
 
@@ -134279,6 +134368,11 @@ checkReopenedRepair: retained.checkReopenedRepair,
 discardNotice: retained.discardNotice,
 openDiscardedRepairs: retained.openDiscardedRepairs,
 focusRepairTarget: retained.focusRepairTarget,
+openDiscardRemoval: retained.openDiscardRemoval,
+closeDiscardRemoval: retained.closeDiscardRemoval,
+confirmDiscardRemoval: retained.confirmDiscardRemoval,
+checkDiscardRemoval: retained.checkDiscardRemoval,
+discardRemovalNotice: retained.discardRemovalNotice,
 setCleanupConfirmed,
 openCleanupStoryReport,
 retryCleanupStoryReport,
@@ -149886,17 +149980,47 @@ open2 ? children : null
 
 var import_react91 = __toESM(require_react(), 1);
 var import_jsx_runtime120 = __toESM(require_jsx_runtime(), 1);
-function DiscardedRepairs({ copies, disabled, pending, error: error62, onReopen, onCheckAgain, onHeading }) {
-let listError = error62 !== null && !copies.some((copy) => copy.retention_id === error62.retentionID) ? error62 : null, alert = (0, import_react91.useRef)(null);
+function DiscardedRepairs({
+copies,
+disabled,
+pending,
+error: error62,
+dialog,
+removalNotice,
+onReopen,
+onCheckAgain,
+onOpenRemoval,
+onCloseRemoval,
+onConfirmRemoval,
+onCheckRemoval,
+onHeading
+}) {
+let listError = error62 !== null && !copies.some((copy) => copy.retention_id === error62.retentionID) ? error62 : null, alert = (0, import_react91.useRef)(null), heading = (0, import_react91.useRef)(null), checkRemoval = removalNotice?.check ?? null;
 return (0, import_react91.useLayoutEffect)(() => {
 alert.current?.focus();
 }, [listError]), /* @__PURE__ */ (0, import_jsx_runtime120.jsxs)("section", { className: "project-band", "aria-label": "Discarded repairs", children: [
-/* @__PURE__ */ (0, import_jsx_runtime120.jsx)("h2", { ref: onHeading, tabIndex: -1, children: "Discarded repairs" }),
+/* @__PURE__ */ (0, import_jsx_runtime120.jsx)("h2", { ref: (node2) => {
+heading.current = node2, onHeading(node2);
+}, tabIndex: -1, children: "Discarded repairs" }),
 listError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime120.jsx)(Alert, { ref: alert, tabIndex: -1, role: "alert", variant: "warning", children: listError.message }),
+removalNotice === null ? null : /* @__PURE__ */ (0, import_jsx_runtime120.jsxs)(Alert, { role: "status", variant: checkRemoval === null ? "default" : "warning", children: [
+/* @__PURE__ */ (0, import_jsx_runtime120.jsx)("p", { children: removalNotice.message }),
+checkRemoval === null ? null : /* @__PURE__ */ (0, import_jsx_runtime120.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime120.jsx)(
+WorkspaceWriteButton,
+{
+variant: "secondary",
+busy: pending === checkRemoval.retention_id,
+busyLabel: "Checking\u2026",
+disabled: disabled || pending !== null && pending !== checkRemoval.retention_id,
+onClick: onCheckRemoval,
+children: "Check discarded repairs"
+}
+) })
+] }),
 copies.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime120.jsx)("ul", { className: "workspace-rows", children: copies.map((copy) => /* @__PURE__ */ (0, import_jsx_runtime120.jsxs)("li", { className: "discarded-repair", children: [
 /* @__PURE__ */ (0, import_jsx_runtime120.jsxs)("div", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime120.jsx)("strong", { children: copy.kind === "legacy_cleanup" ? "Legacy cleanup" : "Test repair" }),
-/* @__PURE__ */ (0, import_jsx_runtime120.jsxs)("dl", { children: [
+/* @__PURE__ */ (0, import_jsx_runtime120.jsxs)("dl", { className: "discarded-repair-details", children: [
 /* @__PURE__ */ (0, import_jsx_runtime120.jsxs)("div", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime120.jsx)("dt", { children: copy.copy_available ? "Folder" : "Original folder" }),
 /* @__PURE__ */ (0, import_jsx_runtime120.jsx)("dd", { children: /* @__PURE__ */ (0, import_jsx_runtime120.jsx)("code", { children: copy.folder }) })
@@ -149907,29 +150031,105 @@ copies.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime120.jsx)("ul"
 ] })
 ] }),
 copy.reopen_blocker === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime120.jsx)("p", { children: copy.reopen_blocker }),
+copy.removal_blocker === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime120.jsx)("p", { children: copy.removal_blocker }),
 error62?.retentionID !== copy.retention_id ? null : /* @__PURE__ */ (0, import_jsx_runtime120.jsx)(Alert, { role: "alert", variant: "warning", children: error62.message })
 ] }),
+/* @__PURE__ */ (0, import_jsx_runtime120.jsxs)("div", { className: "adoption-actions", children: [
 error62?.retentionID === copy.retention_id && error62.unconfirmed ? /* @__PURE__ */ (0, import_jsx_runtime120.jsx)(
 WorkspaceWriteButton,
 {
 variant: "secondary",
 busy: pending === copy.retention_id,
-disabled: disabled || pending !== null,
+busyLabel: "Checking\u2026",
+disabled: disabled || pending !== null && pending !== copy.retention_id,
 onClick: () => onCheckAgain(copy),
-children: pending === copy.retention_id ? "Checking\u2026" : "Check again"
+children: "Check discarded repairs"
 }
 ) : copy.reopen_blocker === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime120.jsx)(
 WorkspaceWriteButton,
 {
 variant: "secondary",
-busy: pending === copy.retention_id,
-disabled: disabled || pending !== null && pending !== copy.retention_id,
+busy: pending === copy.retention_id && dialog === null && checkRemoval === null,
+busyLabel: "Reopening\u2026",
+disabled: disabled || pending !== null && pending !== copy.retention_id || checkRemoval?.retention_id === copy.retention_id,
 onClick: () => onReopen(copy),
-children: pending === copy.retention_id ? "Reopening\u2026" : copy.kind === "legacy_cleanup" ? "Reopen cleanup" : "Reopen repair"
+children: copy.kind === "legacy_cleanup" ? "Reopen cleanup" : "Reopen repair"
 }
-) : null
-] }, copy.retention_id)) })
+) : null,
+copy.removal === "unavailable" || checkRemoval?.retention_id === copy.retention_id ? null : /* @__PURE__ */ (0, import_jsx_runtime120.jsx)(WorkspaceWriteButton, { variant: "secondary", disabled: disabled || pending !== null, onClick: () => onOpenRemoval(copy), children: copy.removal === "trash" ? "Move to Trash" : "Remove from list" })
+] })
+] }, copy.retention_id)) }),
+dialog === null ? null : /* @__PURE__ */ (0, import_jsx_runtime120.jsx)(
+DiscardedRepairRemovalDialog,
+{
+copy: dialog.copy,
+error: dialog.error,
+pending: pending === dialog.copy.retention_id,
+disabled: disabled || !copies.some((copy) => copy.retention_id === dialog.copy.retention_id && copy.removal === dialog.copy.removal),
+returnFocusTo: () => heading.current,
+onClose: onCloseRemoval,
+onConfirm: onConfirmRemoval
+}
+)
 ] });
+}
+function DiscardedRepairRemovalDialog({ copy, error: error62, pending, disabled, returnFocusTo, onClose, onConfirm }) {
+let cancel = (0, import_react91.useRef)(null), body = (0, import_react91.useRef)(null), trash = copy.removal === "trash";
+return (0, import_react91.useLayoutEffect)(() => {
+error62 !== null && body.current !== null && (body.current.scrollTop = 0);
+}, [error62]), /* @__PURE__ */ (0, import_jsx_runtime120.jsx)(
+ModalDialog,
+{
+id: "discarded-repair-removal",
+open: !0,
+title: trash ? "Move copy to Trash?" : "Remove from Discarded repairs?",
+bodyRef: body,
+initialFocus: cancel,
+returnFocusTo,
+dismissible: !pending,
+onClose,
+footer: /* @__PURE__ */ (0, import_jsx_runtime120.jsxs)(import_jsx_runtime120.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime120.jsx)(Button, { ref: cancel, disabled: pending, onClick: onClose, children: "Cancel" }),
+/* @__PURE__ */ (0, import_jsx_runtime120.jsx)(
+WorkspaceWriteButton,
+{
+variant: "primary",
+busy: pending,
+busyLabel: trash ? "Moving\u2026" : "Removing\u2026",
+disabled,
+onClick: onConfirm,
+children: trash ? "Move to Trash" : "Remove from list"
+}
+)
+] }),
+children: /* @__PURE__ */ (0, import_jsx_runtime120.jsxs)("div", { className: "discarded-repair-removal-details", children: [
+error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime120.jsx)(Alert, { variant: "warning", role: "alert", children: error62 }),
+trash ? /* @__PURE__ */ (0, import_jsx_runtime120.jsxs)(import_jsx_runtime120.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime120.jsxs)("dl", { className: "discarded-repair-details", children: [
+/* @__PURE__ */ (0, import_jsx_runtime120.jsxs)("div", { children: [
+/* @__PURE__ */ (0, import_jsx_runtime120.jsx)("dt", { children: "Folder" }),
+/* @__PURE__ */ (0, import_jsx_runtime120.jsx)("dd", { children: /* @__PURE__ */ (0, import_jsx_runtime120.jsx)("code", { children: copy.folder }) })
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime120.jsxs)("div", { children: [
+/* @__PURE__ */ (0, import_jsx_runtime120.jsx)("dt", { children: "Branch kept" }),
+/* @__PURE__ */ (0, import_jsx_runtime120.jsx)("dd", { children: /* @__PURE__ */ (0, import_jsx_runtime120.jsx)("code", { children: copy.branch }) })
+] })
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime120.jsx)("p", { children: "Highbay moves this folder to your system Trash so you can restore it later. The branch stays in your repository until you delete it. Close editors or terminals using this folder first." })
+] }) : copy.removal === "remove_missing" ? /* @__PURE__ */ (0, import_jsx_runtime120.jsxs)("p", { children: [
+"This removes the entry from Work. Branch ",
+/* @__PURE__ */ (0, import_jsx_runtime120.jsx)("code", { children: copy.branch }),
+" stays in your repository."
+] }) : /* @__PURE__ */ (0, import_jsx_runtime120.jsxs)("p", { children: [
+"This removes the entry from Work only. Highbay won\u2019t touch ",
+/* @__PURE__ */ (0, import_jsx_runtime120.jsx)("code", { children: copy.folder }),
+" or branch ",
+/* @__PURE__ */ (0, import_jsx_runtime120.jsx)("code", { children: copy.branch }),
+"."
+] })
+] })
+}
+);
 }
 
 var import_react92 = __toESM(require_react(), 1);
@@ -150299,15 +150499,22 @@ error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime122.jsx)("p", { 
 
 var import_jsx_runtime123 = __toESM(require_jsx_runtime(), 1);
 function WorkspaceDiscardedRepairs({ workspace, adoption, disabled }) {
-return workspace.discarded_repairs.length === 0 && adoption.state.discarded.error === null ? null : /* @__PURE__ */ (0, import_jsx_runtime123.jsx)(
+let removalNotice = adoption.discardRemovalNotice();
+return workspace.discarded_repairs.length === 0 && adoption.state.discarded.error === null && adoption.state.discarded.dialog === null && removalNotice === null ? null : /* @__PURE__ */ (0, import_jsx_runtime123.jsx)(
 DiscardedRepairs,
 {
 copies: workspace.discarded_repairs,
 disabled,
 pending: adoption.state.discarded.pending,
 error: adoption.state.discarded.error,
+dialog: adoption.state.discarded.dialog,
+removalNotice,
 onHeading: (node2) => adoption.focusRepairTarget(node2, "list"),
 onCheckAgain: (copy) => void adoption.checkReopenedRepair(copy),
+onOpenRemoval: adoption.openDiscardRemoval,
+onCloseRemoval: adoption.closeDiscardRemoval,
+onConfirmRemoval: () => void adoption.confirmDiscardRemoval(),
+onCheckRemoval: () => void adoption.checkDiscardRemoval(),
 onReopen: (copy) => void adoption.reopenDiscardedRepair(copy)
 }
 );
@@ -160617,6 +160824,12 @@ status.textContent = text;
 repositoryWork: { workspace: () => workspace, navigate: (target) => navigate(target) },
 acceptDiscard: (attempt) => {
 workspace = workspaceAfterDiscard(workspace, attempt);
+},
+acceptDiscardRemoval: (retentionID) => {
+workspace !== null && (workspace = {
+...workspace,
+discarded_repairs: workspace.discarded_repairs.filter((copy) => copy.retention_id !== retentionID)
+});
 },
 closeReference: () => {
 companion.state.referenceOpen = !1;
