@@ -12697,6 +12697,132 @@ paths:
                             timeout: false
             schemes:
                 - http
+    /workspace/discarded-repairs/{id}:
+        delete:
+            tags:
+                - highbay
+            summary: delete_discarded_repair highbay
+            description: Permanently delete one retained working copy and its private branch after the owner confirms the unchanged deletion preview.
+            operationId: highbay#delete_discarded_repair
+            parameters:
+                - name: id
+                  in: path
+                  description: The repair or cleanup whose deletion was reviewed.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{32}$
+                - name: delete_discarded_repair_request_body
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/HighbayDeleteDiscardedRepairRequestBody'
+                    required:
+                        - retention_id
+                        - version
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayDeleteDiscardedRepairForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The retained copy changed or another actor changed its Git registration. Review what remains before confirming again.'
+                    schema:
+                        $ref: '#/definitions/HighbayDeleteDiscardedRepairConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /workspace/discarded-repairs/{id}/deletion:
+        get:
+            tags:
+                - highbay
+            summary: preview_discarded_repair_deletion highbay
+            description: Show what remains of one discarded repair, including saved and unsaved work and the exact private branch. Return a version for the owner's deletion confirmation.
+            operationId: highbay#preview_discarded_repair_deletion
+            parameters:
+                - name: retention_id
+                  in: query
+                  description: The exact discard shown in Work.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{32}$
+                - name: id
+                  in: path
+                  description: The repair or cleanup in Discarded repairs.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{32}$
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/DiscardedRepairDeletion'
+                        required:
+                            - version
+                            - folder
+                            - folder_present
+                            - branch
+                            - branch_present
+                            - interrupted
+                            - staged
+                            - unstaged
+                            - untracked
+                            - ignored
+                            - nested
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayPreviewDiscardedRepairDeletionForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: There is no retained repair with this ID.'
+                    schema:
+                        $ref: '#/definitions/HighbayPreviewDiscardedRepairDeletionNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: Highbay could not verify or review the retained work safely.'
+                    schema:
+                        $ref: '#/definitions/HighbayPreviewDiscardedRepairDeletionConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
     /workspace/discarded-repairs/{id}/reopen:
         post:
             tags:
@@ -25623,6 +25749,10 @@ definitions:
                 type: boolean
                 description: Whether the saved folder and its original Git registration are still verifiable.
                 example: false
+            deletion_interrupted:
+                type: boolean
+                description: Whether the owner needs to review what remains after an interrupted deletion.
+                example: true
             folder:
                 type: string
                 description: The recorded path of the working copy.
@@ -25652,6 +25782,7 @@ definitions:
         example:
             branch: Eos aut numquam.
             copy_available: false
+            deletion_interrupted: true
             folder: Pariatur dolor ipsa itaque et quia facilis.
             id: fb129a104623926379519d079cca5877
             kind: legacy_cleanup
@@ -25664,6 +25795,128 @@ definitions:
             - folder
             - branch
             - copy_available
+            - deletion_interrupted
+    DiscardedRepairDeletion:
+        title: DiscardedRepairDeletion
+        type: object
+        properties:
+            branch:
+                type: string
+                description: The original private branch name.
+                example: Optio adipisci qui blanditiis illo maxime.
+            branch_present:
+                type: boolean
+                description: Whether the original private branch remains.
+                example: false
+            folder:
+                type: string
+                description: The original or moved working copy folder.
+                example: Magni ut.
+            folder_present:
+                type: boolean
+                description: Whether the working copy folder remains.
+                example: true
+            ignored:
+                type: array
+                items:
+                    type: string
+                    example: Soluta optio quis sit.
+                description: Paths ignored by Git.
+                example:
+                    - Soluta optio quis sit.
+                    - Maiores officiis et.
+                    - Non qui aliquid consectetur atque natus.
+            interrupted:
+                type: boolean
+                description: Whether the owner is reviewing the remainder of an interrupted deletion.
+                example: true
+            nested:
+                type: array
+                items:
+                    type: string
+                    example: Esse non reprehenderit non.
+                description: Nested Git repositories kept inside this folder.
+                example:
+                    - Esse non reprehenderit non.
+                    - Ea consectetur officiis neque magni sed.
+                    - Debitis sed id consequatur sed velit quis.
+                    - Officia dolorem porro possimus aliquam sint.
+            staged:
+                type: array
+                items:
+                    type: string
+                    example: Architecto veniam laboriosam quis aliquid.
+                description: Paths with changes in the Git index.
+                example:
+                    - Architecto veniam laboriosam quis aliquid.
+                    - Assumenda voluptatem totam.
+                    - Excepturi et qui incidunt vel rerum.
+            unstaged:
+                type: array
+                items:
+                    type: string
+                    example: Consequatur dolore dolorem voluptatem expedita qui.
+                description: Tracked paths with changes outside the Git index.
+                example:
+                    - Consequatur dolore dolorem voluptatem expedita qui.
+                    - Repellendus quibusdam optio iure soluta possimus explicabo.
+            untracked:
+                type: array
+                items:
+                    type: string
+                    example: Illo et.
+                description: Paths Git does not track.
+                example:
+                    - Illo et.
+                    - Optio esse ipsam odio dolor inventore.
+                    - Accusantium facilis a totam.
+                    - Praesentium non at.
+            version:
+                type: string
+                description: The exact files, Git state and prior operation the owner reviewed.
+                example: 816914bc36f63daa5043f071175b42220efb4200c490593f52e4cf3b6ea72846
+                pattern: ^[a-f0-9]{64}$
+        description: The retained working copy and Git reference that the project owner can permanently delete after reviewing them.
+        example:
+            branch: Optio adipisci qui blanditiis illo maxime.
+            branch_present: false
+            folder: Magni ut.
+            folder_present: true
+            ignored:
+                - Soluta optio quis sit.
+                - Maiores officiis et.
+                - Non qui aliquid consectetur atque natus.
+            interrupted: true
+            nested:
+                - Esse non reprehenderit non.
+                - Ea consectetur officiis neque magni sed.
+                - Debitis sed id consequatur sed velit quis.
+                - Officia dolorem porro possimus aliquam sint.
+            staged:
+                - Architecto veniam laboriosam quis aliquid.
+                - Assumenda voluptatem totam.
+                - Excepturi et qui incidunt vel rerum.
+            unstaged:
+                - Consequatur dolore dolorem voluptatem expedita qui.
+                - Repellendus quibusdam optio iure soluta possimus explicabo.
+            untracked:
+                - Illo et.
+                - Optio esse ipsam odio dolor inventore.
+                - Accusantium facilis a totam.
+                - Praesentium non at.
+            version: 816914bc36f63daa5043f071175b42220efb4200c490593f52e4cf3b6ea72846
+        required:
+            - version
+            - folder
+            - folder_present
+            - branch
+            - branch_present
+            - interrupted
+            - staged
+            - unstaged
+            - untracked
+            - ignored
+            - nested
     DraftAmbiguityAnswers:
         title: DraftAmbiguityAnswers
         type: object
@@ -33296,6 +33549,112 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayDeleteDiscardedRepairConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayDeleteDiscardedRepairForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayDeleteDiscardedRepairRequestBody:
+        title: HighbayDeleteDiscardedRepairRequestBody
+        type: object
+        properties:
+            retention_id:
+                type: string
+                description: The exact discard whose deletion was reviewed.
+                example: bb1ddef6f4830c7e050eb9b22aa7538e
+                pattern: ^[0-9a-f]{32}$
+            version:
+                type: string
+                description: The version from the owner's deletion preview.
+                example: da45901e56cee73d9fdbc6038b704c279faea263ccb4038923328d865b0778e6
+                pattern: ^[a-f0-9]{64}$
+        example:
+            retention_id: bb1ddef6f4830c7e050eb9b22aa7538e
+            version: da45901e56cee73d9fdbc6038b704c279faea263ccb4038923328d865b0778e6
+        required:
+            - retention_id
+            - version
     HighbayDiffForbiddenResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -45612,6 +45971,135 @@ definitions:
             name: bad_request
             temporary: false
             timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayPreviewDiscardedRepairDeletionConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayPreviewDiscardedRepairDeletionForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayPreviewDiscardedRepairDeletionNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
         required:
             - name
             - id
@@ -95995,6 +96483,7 @@ definitions:
                 example:
                     - branch: Eos aut numquam.
                       copy_available: false
+                      deletion_interrupted: true
                       folder: Pariatur dolor ipsa itaque et quia facilis.
                       id: fb129a104623926379519d079cca5877
                       kind: legacy_cleanup
@@ -96002,6 +96491,7 @@ definitions:
                       retention_id: daf41366d22f89d563a3fe053e44c625
                     - branch: Eos aut numquam.
                       copy_available: false
+                      deletion_interrupted: true
                       folder: Pariatur dolor ipsa itaque et quia facilis.
                       id: fb129a104623926379519d079cca5877
                       kind: legacy_cleanup
@@ -96459,6 +96949,7 @@ definitions:
             discarded_repairs:
                 - branch: Eos aut numquam.
                   copy_available: false
+                  deletion_interrupted: true
                   folder: Pariatur dolor ipsa itaque et quia facilis.
                   id: fb129a104623926379519d079cca5877
                   kind: legacy_cleanup
@@ -96466,6 +96957,7 @@ definitions:
                   retention_id: daf41366d22f89d563a3fe053e44c625
                 - branch: Eos aut numquam.
                   copy_available: false
+                  deletion_interrupted: true
                   folder: Pariatur dolor ipsa itaque et quia facilis.
                   id: fb129a104623926379519d079cca5877
                   kind: legacy_cleanup

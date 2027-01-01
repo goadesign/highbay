@@ -632,6 +632,16 @@ func (s *State) resetInUse() (controlplane.CheckOperations, error) {
 func (s *State) inspectReset(
 	ctx context.Context, checks controlplane.CheckOperations,
 ) (*ResetPlan, error) {
+	folder, err := controlplane.FirstDiscardedRepairForReset(s.CardsDir())
+	if err != nil {
+		return nil, err
+	}
+	if folder != "" {
+		return nil, &checkoutRefusal{
+			dir: folder, reason: "holds a discarded repair",
+			recovery: "Open Discarded repairs in Work to review what it kept",
+		}
+	}
 	pinned, err := s.stateCheckouts(ctx)
 	if err != nil {
 		return nil, err

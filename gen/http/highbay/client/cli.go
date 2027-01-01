@@ -2199,6 +2199,78 @@ func BuildReopenDiscardedRepairPayload(highbayReopenDiscardedRepairBody *string,
 	return v, nil
 }
 
+// BuildPreviewDiscardedRepairDeletionPayload builds the payload for the
+// highbay preview_discarded_repair_deletion endpoint from CLI flags.
+func BuildPreviewDiscardedRepairDeletionPayload(highbayPreviewDiscardedRepairDeletionID *string, highbayPreviewDiscardedRepairDeletionRetentionID *string) (*highbay.PreviewDiscardedRepairDeletionPayload, error) {
+	var err error
+	var id string
+	{
+		if highbayPreviewDiscardedRepairDeletionID == nil {
+			return nil, fmt.Errorf("missing required flag --id")
+		}
+		id = *highbayPreviewDiscardedRepairDeletionID
+		err = goa.MergeErrors(err, goa.ValidatePattern("id", id, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var retentionID string
+	{
+		if highbayPreviewDiscardedRepairDeletionRetentionID == nil {
+			return nil, fmt.Errorf("missing required flag --retention-id")
+		}
+		retentionID = *highbayPreviewDiscardedRepairDeletionRetentionID
+		err = goa.MergeErrors(err, goa.ValidatePattern("retention_id", retentionID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.PreviewDiscardedRepairDeletionPayload{}
+	v.ID = id
+	v.RetentionID = retentionID
+
+	return v, nil
+}
+
+// BuildDeleteDiscardedRepairPayload builds the payload for the highbay
+// delete_discarded_repair endpoint from CLI flags.
+func BuildDeleteDiscardedRepairPayload(highbayDeleteDiscardedRepairBody *string, highbayDeleteDiscardedRepairID *string) (*highbay.DeleteDiscardedRepairPayload, error) {
+	var err error
+	var body DeleteDiscardedRepairRequestBody
+	{
+		if highbayDeleteDiscardedRepairBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayDeleteDiscardedRepairBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"retention_id\": \"bb1ddef6f4830c7e050eb9b22aa7538e\",\n      \"version\": \"da45901e56cee73d9fdbc6038b704c279faea263ccb4038923328d865b0778e6\"\n   }'")
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.retention_id", body.RetentionID, "^[0-9a-f]{32}$"))
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.version", body.Version, "^[a-f0-9]{64}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var id string
+	{
+		if highbayDeleteDiscardedRepairID == nil {
+			return nil, fmt.Errorf("missing required flag --id")
+		}
+		id = *highbayDeleteDiscardedRepairID
+		err = goa.MergeErrors(err, goa.ValidatePattern("id", id, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.DeleteDiscardedRepairPayload{
+		RetentionID: body.RetentionID,
+		Version:     body.Version,
+	}
+	v.ID = id
+
+	return v, nil
+}
+
 // BuildGetWorkingCopyUpdatePayload builds the payload for the highbay
 // get_working_copy_update endpoint from CLI flags.
 func BuildGetWorkingCopyUpdatePayload(highbayGetWorkingCopyUpdateUpdateID *string, highbayGetWorkingCopyUpdatePage *string, highbayGetWorkingCopyUpdateStagedPage *string) (*highbay.GetWorkingCopyUpdatePayload, error) {

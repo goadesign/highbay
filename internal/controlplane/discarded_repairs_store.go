@@ -18,14 +18,25 @@ type (
 	// reopen exactly one repair or cleanup. The reopened record still identifies
 	// the original checkout for preparation after a server restart.
 	discardedRepair struct {
-		Phase       discardedRepairPhase `json:"phase"`
-		RetentionID string               `json:"retention_id"`
-		Repair      *testRepairRecord    `json:"repair,omitempty"`
-		Cleanup     *legacyCleanupRecord `json:"cleanup,omitempty"`
-		MigrationID string               `json:"migration_id,omitempty"`
-		Checkout    isolatedWorktree     `json:"checkout"`
-		Copy        *discardedRepairCopy `json:"copy,omitempty"`
-		Superseded  bool                 `json:"superseded,omitempty"`
+		Phase         discardedRepairPhase     `json:"phase"`
+		RetentionID   string                   `json:"retention_id"`
+		Repair        *testRepairRecord        `json:"repair,omitempty"`
+		Cleanup       *legacyCleanupRecord     `json:"cleanup,omitempty"`
+		CleanupTarget adoptionTarget           `json:"cleanup_target,omitzero"`
+		MigrationID   string                   `json:"migration_id,omitempty"`
+		Checkout      isolatedWorktree         `json:"checkout"`
+		Copy          *discardedRepairCopy     `json:"copy,omitempty"`
+		Superseded    bool                     `json:"superseded,omitempty"`
+		Deletion      *discardedRepairDeletion `json:"deletion,omitempty"`
+	}
+
+	// discardedRepairDeletion remembers the exclusive move and invalidates
+	// approvals captured before the latest deletion began.
+	discardedRepairDeletion struct {
+		Folder   string `json:"folder"`
+		Approval string `json:"approval"`
+		Backlink string `json:"backlink"`
+		Removing bool   `json:"removing"`
 	}
 
 	// discardedRepairPhase records which of the two durable records owns the
@@ -37,6 +48,7 @@ type (
 	discardedRepairCopy struct {
 		Directory    discardedDirectory `json:"directory"`
 		Registration discardedDirectory `json:"registration"`
+		Common       discardedDirectory `json:"common"`
 	}
 
 	// discardedDirectory identifies a directory without following a symlink
@@ -79,6 +91,14 @@ func (record discardedRepair) validate(id string) error {
 		!filepath.IsAbs(record.Checkout.Directory) || !filepath.IsAbs(record.Checkout.Repo) {
 		return errors.New("discarded work is missing its attempt or checkout identity")
 	}
+	if deletion := record.Deletion; deletion != nil {
+		if record.Phase != keptDiscard || !opIDPattern.MatchString(deletion.Approval) ||
+			filepath.Dir(deletion.Folder) != filepath.Dir(record.Checkout.Directory) ||
+			!strings.HasPrefix(filepath.Base(deletion.Folder), "discarded-delete-") ||
+			!opIDPattern.MatchString(strings.TrimPrefix(filepath.Base(deletion.Folder), "discarded-delete-")) {
+			return errors.New("discarded work has an invalid deletion record")
+		}
+	}
 	switch record.Phase {
 	case pendingDiscard, keptDiscard, pendingReopen, reopenedDiscard:
 		return nil
@@ -93,10 +113,15 @@ func (s *cardStore) loadDiscardedRepair(id string) (discardedRepair, bool, error
 	if s.lock == nil {
 		return discardedRepair{}, false, errCardsClosed
 	}
+	return readDiscardedRepair(s.dir, id)
+}
+
+// readDiscardedRepair reads a published retained record without changing it.
+func readDiscardedRepair(dir, id string) (discardedRepair, bool, error) {
 	if !opIDPattern.MatchString(id) {
 		return discardedRepair{}, false, errors.New("invalid discarded repair ID")
 	}
-	raw, err := os.ReadFile(s.discardedRepairPath(id))
+	raw, err := os.ReadFile(discardedRepairPath(dir, id))
 	if errors.Is(err, fs.ErrNotExist) {
 		return discardedRepair{}, false, nil
 	}
@@ -118,7 +143,15 @@ func (s *cardStore) discardedRepairs() ([]discardedRepair, error) {
 	if s.lock == nil {
 		return nil, errCardsClosed
 	}
-	entries, err := os.ReadDir(s.dir)
+	return readDiscardedRepairs(s.dir)
+}
+
+// readDiscardedRepairs reads the published records from the cards directory.
+func readDiscardedRepairs(dir string) ([]discardedRepair, error) {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, &storageError{err: fmt.Errorf("list discarded repairs: %w", err)}
 	}
@@ -129,7 +162,7 @@ func (s *cardStore) discardedRepairs() ([]discardedRepair, error) {
 		if !kept || !saved || !opIDPattern.MatchString(id) {
 			continue
 		}
-		record, found, err := s.loadDiscardedRepair(id)
+		record, found, err := readDiscardedRepair(dir, id)
 		if err != nil {
 			return nil, err
 		}
@@ -154,7 +187,7 @@ func (s *cardStore) saveDiscardedRepair(record discardedRepair) error {
 	if err != nil {
 		return fmt.Errorf("encode discarded repair: %w", err)
 	}
-	path := s.discardedRepairPath(id)
+	path := discardedRepairPath(s.dir, id)
 	staging := path + ".tmp"
 	file, err := openRegularStaging(unix.AT_FDCWD, staging)
 	if err != nil {
@@ -173,6 +206,6 @@ func (s *cardStore) saveDiscardedRepair(record discardedRepair) error {
 }
 
 // discardedRepairPath uses a validated attempt ID within the card store.
-func (s *cardStore) discardedRepairPath(id string) string {
-	return filepath.Join(s.dir, discardedRepairPrefix+id+".json")
+func discardedRepairPath(dir, id string) string {
+	return filepath.Join(dir, discardedRepairPrefix+id+".json")
 }

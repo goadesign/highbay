@@ -370,7 +370,8 @@ func (c *ControlPlane) admitLegacyCleanupDiscard(id genhighbay.LegacyCleanupID, 
 				return migrationAuthorization{}, nil, err
 			}
 			if err := c.beginDiscardedRepair(discardedRepair{
-				Cleanup: cleanup, MigrationID: start.changeID, Checkout: cleanup.checkout(c.cards.dir, *start.binding),
+				Cleanup: cleanup, CleanupTarget: start.binding.Target, MigrationID: start.changeID,
+				Checkout: cleanup.checkout(c.cards.dir, *start.binding),
 			}); err != nil {
 				return migrationAuthorization{}, nil, err
 			}
@@ -391,7 +392,8 @@ func (c *ControlPlane) finishLegacyCleanupDiscard(ctx context.Context, start *mi
 		return err
 	}
 	message, err := c.keepDiscardedRepair(ctx, discardedRepair{
-		Cleanup: cleanup, MigrationID: start.changeID, Checkout: cleanup.checkout(c.cards.dir, migration),
+		Cleanup: cleanup, CleanupTarget: migration.Target, MigrationID: start.changeID,
+		Checkout: cleanup.checkout(c.cards.dir, migration),
 	}, migration.Target)
 	if err != nil {
 		return err

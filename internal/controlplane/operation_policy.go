@@ -160,7 +160,11 @@ var operationRoles = map[string][]CallerKind{
 	"get_test_repair_file_source":    {CallerUser},
 	"get_test_repair_assignment":     {CallerTestRepair},
 	"check_test_repair":              {CallerTestRepair},
-	"get_team":                       {CallerUser}, "start_team_agents": {CallerUser},
+
+	"preview_discarded_repair_deletion": {CallerUser},
+	"delete_discarded_repair":           {CallerUser},
+
+	"get_team": {CallerUser}, "start_team_agents": {CallerUser},
 	// The conversation and the terminals are the user's alone: an agent reads
 	// and posts through Chorus, and never types into another role's terminal.
 	"get_team_conversation": {CallerUser}, "send_team_message": {CallerUser}, "dismiss_person_question": {CallerUser},
@@ -383,6 +387,8 @@ func applyOperationPolicy(
 	e.RecoverRepositoryDiff = wrap("recover_repository_diff", e.RecoverRepositoryDiff)
 	e.DiscardTestRepair = wrap("discard_test_repair", e.DiscardTestRepair)
 	e.ReopenDiscardedRepair = wrap("reopen_discarded_repair", e.ReopenDiscardedRepair)
+	e.PreviewDiscardedRepairDeletion = wrap("preview_discarded_repair_deletion", e.PreviewDiscardedRepairDeletion)
+	e.DeleteDiscardedRepair = wrap("delete_discarded_repair", e.DeleteDiscardedRepair)
 	e.GetTestRepairDiff = wrap("get_test_repair_diff", e.GetTestRepairDiff)
 	e.GetTestRepairFile = wrap("get_test_repair_file", e.GetTestRepairFile)
 	e.GetTestRepairFileSource = wrap("get_test_repair_file_source", e.GetTestRepairFileSource)

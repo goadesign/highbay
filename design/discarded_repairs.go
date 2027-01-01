@@ -13,7 +13,28 @@ var DiscardedRepair = Type("DiscardedRepair", func() {
 	Attribute("branch", String, "The original private Git branch name.")
 	Attribute("copy_available", Boolean, "Whether the saved folder and its original Git registration are still verifiable.")
 	Attribute("reopen_blocker", String, "Why the copy cannot be reopened. Omitted when the owner can reopen it.")
-	Required("id", "retention_id", "kind", "folder", "branch", "copy_available")
+	Attribute("deletion_interrupted", Boolean, "Whether the owner needs to review what remains after an interrupted deletion.")
+	Required("id", "retention_id", "kind", "folder", "branch", "copy_available", "deletion_interrupted")
+})
+
+// DiscardedRepairDeletion gives the owner the exact scope of a deletion.
+var DiscardedRepairDeletion = Type("DiscardedRepairDeletion", func() {
+	Description("The retained working copy and Git reference that the project owner can permanently delete after reviewing them.")
+	Attribute("version", String, "The exact files, Git state and prior operation the owner reviewed.", func() {
+		Pattern("^[a-f0-9]{64}$")
+	})
+	Attribute("folder", String, "The original or moved working copy folder.")
+	Attribute("folder_present", Boolean, "Whether the working copy folder remains.")
+	Attribute("branch", String, "The original private branch name.")
+	Attribute("branch_present", Boolean, "Whether the original private branch remains.")
+	Attribute("interrupted", Boolean, "Whether the owner is reviewing the remainder of an interrupted deletion.")
+	Attribute("staged", ArrayOf(String), "Paths with changes in the Git index.")
+	Attribute("unstaged", ArrayOf(String), "Tracked paths with changes outside the Git index.")
+	Attribute("untracked", ArrayOf(String), "Paths Git does not track.")
+	Attribute("ignored", ArrayOf(String), "Paths ignored by Git.")
+	Attribute("nested", ArrayOf(String), "Nested Git repositories kept inside this folder.")
+	Required("version", "folder", "folder_present", "branch", "branch_present", "interrupted",
+		"staged", "unstaged", "untracked", "ignored", "nested")
 })
 
 // discardedRepairMethods lets the owner restore a retained attempt from Work.
@@ -33,6 +54,45 @@ func discardedRepairMethods() {
 			Response(StatusNoContent)
 			Response("forbidden", StatusForbidden)
 			Response("not_found", StatusNotFound)
+			Response("conflict", StatusConflict)
+		})
+	})
+	Method("preview_discarded_repair_deletion", func() {
+		Description("Show what remains of one discarded repair, including saved and unsaved work and the exact private branch. Return a version for the owner's deletion confirmation.")
+		Payload(func() {
+			Attribute("id", String, "The repair or cleanup in Discarded repairs.", discardedRepairRetentionID)
+			Attribute("retention_id", String, "The exact discard shown in Work.", discardedRepairRetentionID)
+			Required("id", "retention_id")
+		})
+		Result(DiscardedRepairDeletion)
+		Error("forbidden")
+		Error("not_found", ErrorResult, "There is no retained repair with this ID.")
+		Error("conflict", ErrorResult, "Highbay could not verify or review the retained work safely.")
+		HTTP(func() {
+			GET("/workspace/discarded-repairs/{id}/deletion")
+			Param("retention_id")
+			Response(StatusOK)
+			Response("forbidden", StatusForbidden)
+			Response("not_found", StatusNotFound)
+			Response("conflict", StatusConflict)
+		})
+	})
+	Method("delete_discarded_repair", func() {
+		Description("Permanently delete one retained working copy and its private branch after the owner confirms the unchanged deletion preview.")
+		Payload(func() {
+			Attribute("id", String, "The repair or cleanup whose deletion was reviewed.", discardedRepairRetentionID)
+			Attribute("retention_id", String, "The exact discard whose deletion was reviewed.", discardedRepairRetentionID)
+			Attribute("version", String, "The version from the owner's deletion preview.", func() {
+				Pattern("^[a-f0-9]{64}$")
+			})
+			Required("id", "retention_id", "version")
+		})
+		Error("forbidden")
+		Error("conflict", ErrorResult, "The retained copy changed or another actor changed its Git registration. Review what remains before confirming again.")
+		HTTP(func() {
+			DELETE("/workspace/discarded-repairs/{id}")
+			Response(StatusNoContent)
+			Response("forbidden", StatusForbidden)
 			Response("conflict", StatusConflict)
 		})
 	})

@@ -35,7 +35,15 @@ func (w isolatedWorktree) captureDiscardedCopy(ctx context.Context) (*discardedR
 	if err != nil {
 		return nil, err
 	}
-	copy := &discardedRepairCopy{Directory: folder, Registration: registration}
+	commonPath, err := readDiscardedGitLink(filepath.Join(registration.Path, "commondir"), "")
+	if err != nil {
+		return nil, err
+	}
+	common, err := discardedDirectoryAt(commonPath)
+	if err != nil {
+		return nil, err
+	}
+	copy := &discardedRepairCopy{Directory: folder, Registration: registration, Common: common}
 	return copy, copy.verify(w)
 }
 
@@ -51,8 +59,8 @@ func (copy *discardedRepairCopy) verify(checkout isolatedWorktree) error {
 	if err := copy.Directory.verify(); err != nil {
 		return fmt.Errorf("the original repair folder is missing or has changed: %w", err)
 	}
-	if err := copy.Registration.verify(); err != nil {
-		return fmt.Errorf("the repair's Git registration is missing or has changed: %w", err)
+	if err := copy.verifyRegistration(checkout.Branch); err != nil {
+		return err
 	}
 	dotGit := filepath.Join(copy.Directory.Path, ".git")
 	linkedTo, err := readDiscardedGitLink(dotGit, "gitdir: ")
@@ -63,8 +71,24 @@ func (copy *discardedRepairCopy) verify(checkout isolatedWorktree) error {
 	if err != nil || linkedFrom != dotGit {
 		return errors.New("the original Git registration no longer points to the repair folder")
 	}
+	return nil
+}
+
+// verifyRegistration checks that the original administration directory still
+// uses the original repository and private branch.
+func (copy *discardedRepairCopy) verifyRegistration(branch string) error {
+	if err := copy.Registration.verify(); err != nil {
+		return fmt.Errorf("the repair's Git registration is missing or has changed: %w", err)
+	}
+	if err := copy.Common.verify(); err != nil {
+		return fmt.Errorf("the Git repository for this repair changed: %w", err)
+	}
+	common, err := readDiscardedGitLink(filepath.Join(copy.Registration.Path, "commondir"), "")
+	if err != nil || common != copy.Common.Path {
+		return errors.New("the repair's Git registration points to a different repository")
+	}
 	head, err := readDiscardedGitFile(filepath.Join(copy.Registration.Path, "HEAD"))
-	if err != nil || strings.TrimRight(head, "\r\n") != "ref: refs/heads/"+checkout.Branch {
+	if err != nil || strings.TrimRight(head, "\r\n") != "ref: refs/heads/"+branch {
 		return errors.New("the repair folder no longer has its original branch checked out")
 	}
 	return nil

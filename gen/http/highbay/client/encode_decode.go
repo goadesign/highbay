@@ -10079,6 +10079,266 @@ func DecodeReopenDiscardedRepairResponse(decoder func(*http.Response) goahttp.De
 	}
 }
 
+// BuildPreviewDiscardedRepairDeletionRequest instantiates a HTTP request
+// object with method and path set to call the "highbay" service
+// "preview_discarded_repair_deletion" endpoint
+func (c *Client) BuildPreviewDiscardedRepairDeletionRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		id string
+	)
+	{
+		p, ok := v.(*highbay.PreviewDiscardedRepairDeletionPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "preview_discarded_repair_deletion", "*highbay.PreviewDiscardedRepairDeletionPayload", v)
+		}
+		id = p.ID
+	}
+
+	rawPath := fmt.Sprintf("/workspace/discarded-repairs/%v/deletion", url.PathEscape(fmt.Sprint(id)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: PreviewDiscardedRepairDeletionHighbayPath(id), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "preview_discarded_repair_deletion", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodePreviewDiscardedRepairDeletionRequest returns an encoder for requests
+// sent to the highbay preview_discarded_repair_deletion server.
+func EncodePreviewDiscardedRepairDeletionRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.PreviewDiscardedRepairDeletionPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "preview_discarded_repair_deletion", "*highbay.PreviewDiscardedRepairDeletionPayload", v)
+		}
+		values := req.URL.Query()
+		values.Add("retention_id", p.RetentionID)
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodePreviewDiscardedRepairDeletionResponse returns a decoder for responses
+// returned by the highbay preview_discarded_repair_deletion endpoint.
+// restoreBody controls whether the response body should be restored after
+// having been read.
+// DecodePreviewDiscardedRepairDeletionResponse may return the following errors:
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - error: internal error
+func DecodePreviewDiscardedRepairDeletionResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "preview_discarded_repair_deletion", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "preview_discarded_repair_deletion", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body PreviewDiscardedRepairDeletionResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "preview_discarded_repair_deletion", err)
+			}
+			err = ValidatePreviewDiscardedRepairDeletionResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "preview_discarded_repair_deletion", err)
+			}
+			res := NewPreviewDiscardedRepairDeletionDiscardedRepairDeletionOK(&body)
+			return res, nil
+		case http.StatusForbidden:
+			var (
+				body PreviewDiscardedRepairDeletionForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "preview_discarded_repair_deletion", err)
+			}
+			err = ValidatePreviewDiscardedRepairDeletionForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "preview_discarded_repair_deletion", err)
+			}
+			return nil, NewPreviewDiscardedRepairDeletionForbidden(&body)
+		case http.StatusNotFound:
+			var (
+				body PreviewDiscardedRepairDeletionNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "preview_discarded_repair_deletion", err)
+			}
+			err = ValidatePreviewDiscardedRepairDeletionNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "preview_discarded_repair_deletion", err)
+			}
+			return nil, NewPreviewDiscardedRepairDeletionNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body PreviewDiscardedRepairDeletionConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "preview_discarded_repair_deletion", err)
+			}
+			err = ValidatePreviewDiscardedRepairDeletionConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "preview_discarded_repair_deletion", err)
+			}
+			return nil, NewPreviewDiscardedRepairDeletionConflict(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "preview_discarded_repair_deletion", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "preview_discarded_repair_deletion", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildDeleteDiscardedRepairRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service "delete_discarded_repair"
+// endpoint
+func (c *Client) BuildDeleteDiscardedRepairRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		id string
+	)
+	{
+		p, ok := v.(*highbay.DeleteDiscardedRepairPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "delete_discarded_repair", "*highbay.DeleteDiscardedRepairPayload", v)
+		}
+		id = p.ID
+	}
+
+	rawPath := fmt.Sprintf("/workspace/discarded-repairs/%v", url.PathEscape(fmt.Sprint(id)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: DeleteDiscardedRepairHighbayPath(id), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("DELETE", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "delete_discarded_repair", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeDeleteDiscardedRepairRequest returns an encoder for requests sent to
+// the highbay delete_discarded_repair server.
+func EncodeDeleteDiscardedRepairRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.DeleteDiscardedRepairPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "delete_discarded_repair", "*highbay.DeleteDiscardedRepairPayload", v)
+		}
+		body := NewDeleteDiscardedRepairRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "delete_discarded_repair", err)
+		}
+		return nil
+	}
+}
+
+// DecodeDeleteDiscardedRepairResponse returns a decoder for responses returned
+// by the highbay delete_discarded_repair endpoint. restoreBody controls
+// whether the response body should be restored after having been read.
+// DecodeDeleteDiscardedRepairResponse may return the following errors:
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - error: internal error
+func DecodeDeleteDiscardedRepairResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "delete_discarded_repair", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "delete_discarded_repair", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusNoContent:
+			return nil, nil
+		case http.StatusForbidden:
+			var (
+				body DeleteDiscardedRepairForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "delete_discarded_repair", err)
+			}
+			err = ValidateDeleteDiscardedRepairForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "delete_discarded_repair", err)
+			}
+			return nil, NewDeleteDiscardedRepairForbidden(&body)
+		case http.StatusConflict:
+			var (
+				body DeleteDiscardedRepairConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "delete_discarded_repair", err)
+			}
+			err = ValidateDeleteDiscardedRepairConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "delete_discarded_repair", err)
+			}
+			return nil, NewDeleteDiscardedRepairConflict(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "delete_discarded_repair", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "delete_discarded_repair", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildGetWorkspaceRequest instantiates a HTTP request object with method and
 // path set to call the "highbay" service "get_workspace" endpoint
 func (c *Client) BuildGetWorkspaceRequest(ctx context.Context, v any) (*http.Request, error) {
@@ -32667,13 +32927,14 @@ func unmarshalRepairApprovalUnavailableResponseBodyToHighbayRepairApprovalUnavai
 // *DiscardedRepairResponseBody.
 func unmarshalDiscardedRepairResponseBodyToHighbayDiscardedRepair(v *DiscardedRepairResponseBody) *highbay.DiscardedRepair {
 	res := &highbay.DiscardedRepair{
-		ID:            *v.ID,
-		RetentionID:   *v.RetentionID,
-		Kind:          *v.Kind,
-		Folder:        *v.Folder,
-		Branch:        *v.Branch,
-		CopyAvailable: *v.CopyAvailable,
-		ReopenBlocker: v.ReopenBlocker,
+		ID:                  *v.ID,
+		RetentionID:         *v.RetentionID,
+		Kind:                *v.Kind,
+		Folder:              *v.Folder,
+		Branch:              *v.Branch,
+		CopyAvailable:       *v.CopyAvailable,
+		ReopenBlocker:       v.ReopenBlocker,
+		DeletionInterrupted: *v.DeletionInterrupted,
 	}
 
 	return res
