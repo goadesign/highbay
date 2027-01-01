@@ -40234,7 +40234,7 @@ let scoped = activity === void 0 ? void 0 : new Set(activity.flatMap(({ work }) 
 return new Set(roles.filter((role) => role.agent_state.type === "working" && (scoped === void 0 || scoped.has(role.handle))).map((role) => role.handle));
 }
 function terminalActivityNotice(role) {
-return role.has_terminal && role.agent_state.type === "working" ? "Terminal active" : void 0;
+return role.has_terminal && role.state === "working" ? "Terminal active" : void 0;
 }
 function hasAgentAttentionWaiting(waiting) {
 return waiting.some(({ request }) => request.type === "person_question" || request.type === "agent");
@@ -41047,7 +41047,7 @@ actor.type === "agent" ? reports.set(actor.value.handle, actor) : actor.type ===
 let { testerRole, testerBlocker } = workers, tester = workers.testerStatus?.ready === !0 || testerRole === void 0 ? void 0 : reports.get(testerRole.handle), testerReport = workers.testerStatus?.state === "reported" ? void 0 : tester;
 testerReport !== void 0 && displayed.add(testerReport);
 let testerActivity = tester?.value ?? (testerRole !== void 0 && testerBlocker?.worker.handle === testerRole.handle ? live.get(testerRole.handle) : void 0), rows = buildServices(target, saved, roles), services = rows.map((row) => {
-let blocked = row.blocker === void 0 ? void 0 : roles.find(({ handle }) => handle === row.blocker?.worker.handle), builder = blocked ?? builderRoleForSlice(roles, row, rows.length), report = (blocked !== void 0 || builder !== void 0 && (builder.service_key === void 0 ? builder.handle === row.workerHandle || rows.length === 1 : builder.service_key === row.id)) && builder !== void 0 && !row.checked ? reports.get(builder.handle) : void 0;
+let blocked = row.blocker === void 0 ? void 0 : roles.find(({ handle }) => handle === row.blocker?.worker.handle), builder = blocked ?? builderRoleForSlice(roles, row, rows.length), candidate = (blocked !== void 0 || builder !== void 0 && (builder.service_key === void 0 ? builder.handle === row.workerHandle || rows.length === 1 : builder.service_key === row.id)) && builder !== void 0 && !row.checked ? reports.get(builder.handle) : void 0, report = row.state === "checked" && candidate?.value.state.type !== "current" ? void 0 : candidate;
 report !== void 0 && displayed.add(report);
 let activity2 = report?.value ?? (blocked === void 0 ? void 0 : live.get(blocked.handle));
 return { ...row, builder, activity: activity2, report: report?.value };

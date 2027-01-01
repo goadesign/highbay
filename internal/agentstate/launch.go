@@ -58,11 +58,15 @@ func RestartRefusal(facts LaunchFacts) string {
 		return "operation_owned"
 	}
 	switch {
-	case facts.Launching:
-		return "launch_in_progress"
 	case facts.Availability == "connected":
 		return "attached_session"
-	case facts.Availability == "running" || facts.Availability == "stopped":
+	case facts.Availability == "running":
+		// The owner can replace the exact observed terminal even before the
+		// program reports its first status. The write checks its identity again.
+		return ""
+	case facts.Launching:
+		return "launch_in_progress"
+	case facts.Availability == "stopped":
 		return ""
 	default:
 		return "observation_unavailable"

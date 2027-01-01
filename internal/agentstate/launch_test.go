@@ -30,6 +30,16 @@ func TestLaunchAction(t *testing.T) {
 			kind:  genhighbay.AgentLaunchActionKindRestart, start: "already_running",
 		},
 		{
+			name:  "an observed managed terminal can restart before reporting a first status",
+			facts: LaunchFacts{Role: "guide", Availability: "running", Launching: true},
+			kind:  genhighbay.AgentLaunchActionKindRestart, start: "already_running",
+		},
+		{
+			name:  "an accepted launch with no observed terminal cannot restart",
+			facts: LaunchFacts{Role: "guide", Availability: "unknown", Launching: true},
+			kind:  genhighbay.AgentLaunchActionKindBlocked, start: "launch_in_progress", restart: "launch_in_progress",
+		},
+		{
 			name:  "owner's attached worker is external",
 			facts: LaunchFacts{Role: "builder", Availability: "connected", HasAssignment: true},
 			kind:  genhighbay.AgentLaunchActionKindBlocked, start: "attached_session", restart: "attached_session",

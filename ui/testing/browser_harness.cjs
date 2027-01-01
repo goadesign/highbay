@@ -1420,6 +1420,10 @@ async function runMilestonesScenario(dt, input, facts) {
     ["Review the design"],
     "The recorded milestone rows",
   );
+  if (!await evaluate(tab, `Array.from(document.querySelectorAll('main button'))
+    .some(button => button.textContent.includes('shop') && button.textContent.includes('Checked'))`)) {
+    throw new Error("A stale Builder assignment hid the saved slice check in Build");
+  }
   const initialText = await panelText();
   facts.milestones = {
     tests_accepted: initialText.includes("Tests accepted"),
@@ -1470,6 +1474,10 @@ async function runMilestonesScenario(dt, input, facts) {
 
   await act("milestone-attempt-failed");
   await waitForPanel(["Did not pass"], [], "The failed verification row");
+  if (!await evaluate(tab, `Array.from(document.querySelectorAll('main button'))
+    .some(button => button.textContent.includes('shop') && button.textContent.includes('Repair assigned'))`)) {
+    throw new Error("Build did not show the newly assigned repair beside the failed verification in Activity");
+  }
   facts.milestones.verification_failed = true;
   await captureBriefScreens(tab, input.capture_directory, "milestones-verification-failed", expandPanel);
 
@@ -6209,13 +6217,18 @@ async function runFirstBriefScenario(dt, input, facts) {
   const id = await evaluate(tab, "new URLSearchParams(location.search).get('change')");
   if (!id) throw new Error("The submitted request has no address");
   await checkBriefReadingAcrossFirstRead(dt, tab, input, id);
+  await checkActivityReceiptFit(tab, "Message sent");
+  const runningTurn = await fetch(input.origin + "/__test/start-architect-turn", { method: "POST" });
+  if (!runningTurn.ok) throw new Error("The managed Architect could not report a working turn");
   const read = await until(tab, `document.querySelector('main .architect-work')?.innerText.includes('Reading your request')`);
   const readHeading = await briefHeadingPositions(tab);
-  await checkActivityReceiptFit(tab, "Message sent");
   await captureBriefScreens(tab, input.capture_directory, "brief-reading");
   await reportBriefActivity(input.origin, input.brief_guide, id);
   const step = await until(tab, `document.querySelector('main .architect-work')?.innerText.includes('Check the requested behavior')`);
-  if (step.timed_out) throw new Error("The Architect's current step did not appear with the saved request");
+  if (step.timed_out) {
+    if (input.capture_directory) await captureScreenshot(tab, input.capture_directory + "/brief-progress-debug.png");
+    throw new Error("The Architect's current step did not appear with the saved request");
+  }
   const progressHeading = await briefHeadingPositions(tab);
   if (JSON.stringify(savedHeading) !== JSON.stringify(readHeading) ||
       JSON.stringify(savedHeading) !== JSON.stringify(progressHeading)) {
@@ -7333,8 +7346,8 @@ async function checkManagedLaunchRefusal(tab, input) {
     })()`);
     throw new Error(`The restart refusal did not follow the stopped Architect to Start in Models: ${JSON.stringify(models)}`);
   }
-  if (!await evaluate(tab, `${modelsPanel}?.querySelector('[aria-label="Architect"] .model-status')?.textContent === "Stopped"`)) {
-    throw new Error("Models did not report the same confirmed stop as Activity");
+  if (!await evaluate(tab, `${modelsPanel}?.querySelector('[aria-label="Architect"] .model-status')?.textContent === "Couldn’t start"`)) {
+    throw new Error("Models did not report the confirmed launch refusal");
   }
   await captureBriefScreens(tab, input.capture_directory, "models-restart-refused");
   await setViewport(tab, 1440, 900);
@@ -7372,8 +7385,8 @@ async function checkManagedLaunchRefusal(tab, input) {
     throw new Error("Activity did not have a Start control for the stopped Architect");
   }
   const activityStatus = await evaluate(tab, `(${activityRole}).querySelector(".activity-panel-state")?.textContent`);
-  if (!activityStatus?.includes("Last report") || (activityStatus.match(/Stopped/g) ?? []).length !== 1) {
-    throw new Error("Activity repeated the stop before the Architect’s last report: " + activityStatus);
+  if (!activityStatus?.includes("Last report") || (activityStatus.match(/Couldn’t start/g) ?? []).length !== 1) {
+    throw new Error("Activity did not show the launch refusal once before the Architect’s last report: " + activityStatus);
   }
   const toggleQuickMessage = async () => {
     const key = { key: "j", code: "KeyJ", windowsVirtualKeyCode: 74, modifiers: 2 };

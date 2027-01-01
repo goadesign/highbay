@@ -606,12 +606,17 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 			State: "needs_you", Attention: "auth", Assignment: "unread"},
 		{Role: "builder", Handle: "builder-2-abc", State: "unknown", Assignment: "unread"},
 	}}}
+	managed := observed.Snapshot.Roles[0]
+	observed.ObservedWork = map[string]ObservedWorkspaceWork{
+		managed.Handle: withFixturePrompt(managed, ObservedWorkspaceWork{}),
+	}
 	beforeRepair, err := cp.targetProgress(
 		t.Context(), cp.currentWorkspaceDir(), projectBuilds{Current: &saved}, testerCheckReading{},
 		rec, observed, history, genhighbay.BuildDispositionKindBuilding,
 	)
 	require.NoError(t, err)
 	assert.Equal(t, "verification_failed", beforeRepair.Phase)
+	require.Len(t, beforeRepair.AssignedWorkers, 2, "the saved acceptance failure assigns both checked slices for repair")
 	require.Len(t, beforeRepair.WorkerBlockers, 1, "a missing terminal observation is not a recovery action")
 	attention, ok := beforeRepair.WorkerBlockers[0].Blocker.AsNeedsAttention()
 	require.True(t, ok, "a managed session needing attention has the same recovery as an attached one")

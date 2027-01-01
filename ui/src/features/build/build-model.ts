@@ -605,7 +605,10 @@ export function buildStageWork(
     const assigned = blocked !== undefined || (builder !== undefined && (builder.service_key === undefined
       ? builder.handle === row.workerHandle || rows.length === 1
       : builder.service_key === row.id));
-    const report = assigned && builder !== undefined && !row.checked ? reports.get(builder.handle) : undefined;
+    const candidate = assigned && builder !== undefined && !row.checked ? reports.get(builder.handle) : undefined;
+    // Assigning a repair to a checked slice does not move its milestones or
+    // dated report out of Activity. The service shows the current repair.
+    const report = row.state === "checked" && candidate?.value.state.type !== "current" ? undefined : candidate;
     if (report !== undefined) displayed.add(report);
     const activity = report?.value ?? (blocked === undefined ? undefined : live.get(blocked.handle));
     return { ...row, builder, activity, report: report?.value };

@@ -1612,6 +1612,7 @@ test("the workspace architecture check rejects broken imports, controls, and sty
     [feature, 'const view = <Button>New change</Button>;', /use "request" for the person's work/],
     [feature, 'const view = <Button aria-disabled={state === "reconnecting" || undefined} />;', /pass availability to Button/],
     [feature, 'const view = <Button onClick={availability === "available" ? run : undefined} />;', /pass availability to Button/],
+    [feature, 'const working = role?.state === "working";', /use agent_state instead of raw agent observation/],
     ["src/styles/invalid.css", ".unused {}", /No workspace element uses \.unused/],
     [feature, 'document.getElementById("highbay-checkpoint-view");', /use a highbay-workspace- ID/],
     ["src/styles/invalid.css", "#highbay-checkpoint-view {}", /use a highbay-workspace- ID/],
@@ -15838,7 +15839,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const activeSkeptic = { ...finishedSkeptic, state: "working", assignment: "no_work" };
   const unassignedBuilder = { ...builderRole, assignment: "no_work", channel_read_seq: 9 };
   const terminalOnlyActivity = renderProjectActivity(finishedReview, [activeSkeptic, unassignedBuilder], true);
-  assert.match(terminalOnlyActivity, /Review submitted[\s\S]*>Open terminal</);
+  assert.match(terminalOnlyActivity, /Review submitted[\s\S]*>Open terminal · Active</);
   assert.match(terminalOnlyActivity, />Open Builder · Orders terminal · Active</);
   assert.doesNotMatch(terminalOnlyActivity, /data-activity-working|1 working/);
   for (const [role, name] of [[activeSkeptic, "Skeptic"], [unassignedBuilder, "Builder · Orders"]]) {
@@ -15848,7 +15849,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     }));
     const activeReceipt = receiptMarkup(role);
     assert.ok(activeReceipt.includes(`Read by ${name}`));
-    assert.equal(activeReceipt.includes("Terminal active"), role.agent_state.type === "working");
+    assert.ok(activeReceipt.includes("Terminal active"));
     assert.doesNotMatch(activeReceipt, /data-animated|Working|reply in progress/);
     const waitingReceipt = receiptMarkup({ ...role, state: "waiting", agent_state: { type: "idle", value: { session: "waiting" } }, });
     assert.ok(waitingReceipt.includes(`Read by ${name}</strong>`));

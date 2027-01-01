@@ -231,19 +231,11 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 					break
 				}
 			}
-			if failed := c.builderRepairRun(build, runs); failed != nil && !targetLatestUnknown(runs, damaged, saved) {
-				design, err := c.buildDesign(saved, build.record)
+			if !targetLatestUnknown(runs, damaged, saved) {
+				repairUnread, err = c.builderRepairAssignments(buildState, build, runs)
 				if err != nil {
 					return TeamAssignments{}, err
 				}
-				repairUnread, err = studioVerificationRepairUnread(saved, design, *failed)
-				if err != nil {
-					return TeamAssignments{}, err
-				}
-				repairUnread = slices.DeleteFunc(repairUnread, func(notice AssignmentGeneration) bool {
-					slot, assigned := resolveBuilderSlot(saved, notice.Handle)
-					return assigned && buildState.copyUpdate(slot) != nil
-				})
 				builderWork = builderWork || len(repairUnread) > 0
 			}
 		}

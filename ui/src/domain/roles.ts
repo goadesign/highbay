@@ -111,10 +111,10 @@ export function workingAgentHandles(
     (scoped === undefined || scoped.has(role.handle))).map((role) => role.handle));
 }
 
-// terminalActivityNotice describes a working terminal without attributing its
-// activity to a particular request or message.
+// terminalActivityNotice describes the observed terminal turn. A turn may
+// continue after the agent's saved work is complete.
 export function terminalActivityNotice(role: TeamRoleState): string | undefined {
-  return role.has_terminal && role.agent_state.type === "working" ? "Terminal active" : undefined;
+  return role.has_terminal && role.state === "working" ? "Terminal active" : undefined;
 }
 
 // hasAgentAttentionWaiting reports whether the server has an agent request or an open question.

@@ -239,7 +239,7 @@ func (build buildFile) workerWaitReason() string {
 // The project owner can distinguish a paused build from a user-owned process
 // whose terminal the server can only observe.
 func (build buildFile) targetProgress(
-	team WorkspaceTeam, testerOwesWork bool,
+	team WorkspaceTeam, testerOwesWork bool, repairs []AssignmentGeneration,
 ) *genhighbay.BuildTargetProgress {
 	accepted := build.newestAcceptedTarget()
 	if accepted == nil {
@@ -327,7 +327,16 @@ func (build buildFile) targetProgress(
 		worker := &genhighbay.BuildWorker{Role: role.Role, Handle: role.Handle, ServiceKey: role.ServiceKey}
 		observed := team.ObservedWork[role.Handle]
 		owed := roleHasAssignment(role) && workerBelongsToTarget(role, observed, attentionCtx)
-		if owed && (role.Role != "test_writer" || testerOwesWork) {
+		if role.Role == "builder" {
+			// The latest saved slice can pass before terminal observation picks
+			// up the change. Only a saved task or a current repair reopens it.
+			slot, registered := resolveBuilderSlot(build, role.Handle)
+			owed = owed && (registered && activeSliceIndexForSlot(build, slot) >= 0 ||
+				slices.ContainsFunc(repairs, func(repair AssignmentGeneration) bool { return repair.Handle == role.Handle }))
+		} else {
+			owed = owed && testerOwesWork
+		}
+		if owed {
 			progress.AssignedWorkers = append(progress.AssignedWorkers, worker)
 		}
 		if build.Paused && role.Availability == "connected" {

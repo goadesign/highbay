@@ -26,11 +26,11 @@ func (c *ControlPlane) targetProgress(
 	}
 	build := *state.Current
 	if build.TargetSetup.State != "ready" {
-		return build.targetProgress(team, false), nil
+		return build.targetProgress(team, false, nil), nil
 	}
 	if disposition == genhighbay.BuildDispositionKindVerificationUnreadable {
 		testerOwesWork := c.testerAbsencePreventsProgress(state, tester, nil)
-		progress := build.targetProgress(team, testerOwesWork)
+		progress := build.targetProgress(team, testerOwesWork, nil)
 		progress.Phase = "verification_unreadable"
 		return progress, nil
 	}
@@ -43,7 +43,14 @@ func (c *ControlPlane) targetProgress(
 	activeDisposition := disposition != genhighbay.BuildDispositionKindDropped &&
 		disposition != genhighbay.BuildDispositionKindMerged
 	testerOwesWork := activeDisposition && c.testerAbsencePreventsProgress(state, tester, startup)
-	progress := build.targetProgress(team, testerOwesWork)
+	var repairs []AssignmentGeneration
+	if activeDisposition && !build.Paused && !reviewReady {
+		repairs, err = c.builderRepairAssignments(state, heldBuild{file: build, record: record}, runs)
+		if err != nil {
+			return nil, err
+		}
+	}
+	progress := build.targetProgress(team, testerOwesWork, repairs)
 	progress.ServiceStartup = startup
 	var latest, repair *genhighbay.VerificationAttempt
 	var currentRunning, currentFailed bool

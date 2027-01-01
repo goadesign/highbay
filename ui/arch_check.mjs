@@ -171,9 +171,6 @@ function checkTypeScript(file, source, classes, docs, errors) {
   if (/\.state\s*===\s*["']needs_you["']/.test(source)) {
     errors.push(`${file}: use agent_state for a terminal block`);
   }
-  if (/\b(?:agent|architect|builder|candidate|instance|matching|role|roleState|testerRole|worker)\??\.(?:state|attention)\b/.test(source)) {
-    errors.push(`${file}: use agent_state instead of raw agent observation`);
-  }
   const checkImport = (node, specifier) => {
     const target = path.posix.normalize(path.posix.join(path.posix.dirname(file), specifier));
     const otherFeature = target.match(/^features\/([^/]+)/)?.[1];
@@ -196,6 +193,13 @@ function checkTypeScript(file, source, classes, docs, errors) {
     }
   };
   const visit = (node) => {
+    if (ts.isPropertyAccessExpression(node) && /^(state|attention)$/.test(node.name.text) &&
+      ts.isIdentifier(node.expression) && /^(agent|architect|builder|candidate|instance|matching|role|roleState|testerRole|worker)$/.test(node.expression.text)) {
+      // A terminal can be active while its saved assignment is complete.
+      const terminalNotice = file === "domain/roles.ts" && node.name.text === "state" &&
+        ts.findAncestor(node, ts.isFunctionDeclaration)?.name?.text === "terminalActivityNotice";
+      if (!terminalNotice) report(node, "use agent_state instead of raw agent observation");
+    }
     const copy = authoredCopy(node);
     if (copy !== undefined && retiredRequestCopy.some((pattern) => pattern.test(copy))) {
       report(node, "use \"request\" for the person's work in visible copy");

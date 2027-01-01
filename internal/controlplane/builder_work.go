@@ -242,6 +242,31 @@ func (c *ControlPlane) builderRepairRun(held heldBuild, runs []verifyrun.Run) *v
 	return c.selectUnrepairedStudioFailedRun(runs, saved, held.record)
 }
 
+// builderRepairAssignments names the Builders whose exact saved verification
+// failure still gives them work. Assignment reads and the Build view use the
+// same routing, and a pending copy update keeps its slot out of both results.
+func (c *ControlPlane) builderRepairAssignments(
+	state projectBuilds, held heldBuild, runs []verifyrun.Run,
+) ([]AssignmentGeneration, error) {
+	failed := c.builderRepairRun(held, runs)
+	if failed == nil {
+		return nil, nil
+	}
+	saved := held.file
+	design, err := c.buildDesign(saved, held.record)
+	if err != nil {
+		return nil, err
+	}
+	repairs, err := studioVerificationRepairUnread(saved, design, *failed)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(repairs, func(repair AssignmentGeneration) bool {
+		slot, assigned := resolveBuilderSlot(saved, repair.Handle)
+		return assigned && state.copyUpdate(slot) != nil
+	}), nil
+}
+
 // builderAfterCheck reports who can advance a checked build. The open saved
 // inputs identify both a running verification and a pass waiting for review.
 // While the newest target's latest result is unknown (a damaged run naming

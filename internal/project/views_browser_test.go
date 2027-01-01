@@ -1118,7 +1118,7 @@ func checkFirstBriefInBrowser(t *testing.T) {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-		if r.Method != http.MethodPost || r.URL.Path != "/__test/finish-first-agent-turn" {
+		if r.Method != http.MethodPost || (r.URL.Path != "/__test/finish-first-agent-turn" && r.URL.Path != "/__test/start-architect-turn") {
 			upstream.ServeHTTP(w, r)
 			return
 		}
@@ -1128,6 +1128,12 @@ func checkFirstBriefInBrowser(t *testing.T) {
 			return
 		}
 		terminal := terminals[0]
+		if r.URL.Path == "/__test/start-architect-turn" {
+			terminal.Status, terminal.Reported = &hc.Status{State: "working"}, true
+			terminalCore.change(terminal, hc.StatusChanged{Status: terminal.Status, Reported: true})
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		firstTerminal.Store(new(terminal.Address))
 		terminal.Status, terminal.Reported = &hc.Status{State: "done"}, true
 		terminalCore.change(terminal, hc.StatusChanged{Status: terminal.Status, Reported: true})
