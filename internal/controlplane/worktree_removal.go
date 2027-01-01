@@ -50,6 +50,8 @@ type (
 		// detached reports a working tree whose HEAD names a commit rather
 		// than a branch, as during a rebase or bisect.
 		detached bool
+		// bare reports the repository entry for a Git directory with no main worktree.
+		bare bool
 		// locked reports a lock the repository holds on the working tree.
 		locked bool
 		// prunable reports a working tree Git would prune because its
@@ -177,8 +179,9 @@ func InspectWorktreeRemoval(ctx context.Context, dir string) (WorktreeRemoval, e
 // A folder Git still lists after it was deleted is included. It returns the
 // error of the Git query, diagnostics that leave the list unconfirmed, or a
 // listing that does not start each entry with its folder.
-func listWorktrees(ctx context.Context, dir string) ([]listedWorktree, error) {
-	listing, diagnostics, err := runGitReadWithDiagnostics(ctx, dir, nil, "worktree", "list", "--porcelain", "-z")
+func listWorktrees(ctx context.Context, dir string, gitOptions ...string) ([]listedWorktree, error) {
+	args := append(gitOptions, "worktree", "list", "--porcelain", "-z")
+	listing, diagnostics, err := runGitReadWithDiagnostics(ctx, dir, nil, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -200,6 +203,8 @@ func listWorktrees(ctx context.Context, dir string) ([]listedWorktree, error) {
 			switch {
 			case field == "detached":
 				listed.detached = true
+			case field == "bare":
+				listed.bare = true
 			case field == "locked" || strings.HasPrefix(field, "locked "):
 				listed.locked = true
 			case field == "prunable" || strings.HasPrefix(field, "prunable "):

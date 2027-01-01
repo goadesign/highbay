@@ -2146,6 +2146,21 @@ only. A missing or replaced copy cannot reopen. Returns `204 No Content`,
 `not_found` (`404`) for an unknown attempt, or `conflict` (`409`) when the copy,
 discard, or available slot changed. Read `get_workspace` for the saved result.
 
+#### `trash_discarded_repair` and `remove_discarded_repair_from_list`
+
+The project owner sends `POST /workspace/discarded-repairs/{id}/trash` when
+the row's `removal` is `trash`, or `POST /workspace/discarded-repairs/{id}/remove-from-list`
+when it is `remove_missing` or `remove_present`. Both take the `retention_id`
+from that row. An `unavailable` row explains what must finish in `removal_blocker`.
+
+Trash moves the verified folder and removes the entry. List removal removes
+only the entry. Both preserve the Git branch and registration. Success returns
+`204 No Content`. `not_found` (`404`) means the row is gone. `conflict` (`409`)
+means the discard or the allowed action changed. For Trash, `unavailable`
+(`503`) names a reason the folder could not move and `trash_entry_not_removed`
+(`422`) means the move finished but the entry's removal could not be saved.
+Read `get_workspace` after a lost reply to see the current list.
+
 #### `get_test_repair_diff`
 
 `GET /workspace/adoption/repairs/{repair_id}/diff?cursor=...`, the browser user.
@@ -6601,11 +6616,15 @@ of a Git error, that slice stays `active` and its Builder's next
 assembled commit fails, the next `get_builder_assignment` reopens slices for
 repair, judging only from the Builder view of the report (hidden scenarios
 appear as `holdout-N`). A Story scenario's failure reopens the services of
-its flow and the services they depend on through the C4 model and Pulse; a
-failure whose checks name only `services/<svc>/` paths reopens those
-services; and any failure that cannot be attributed, a scenario that did
-not run or a harness error, or a failure of hidden scenarios only reopens
-every slice. A reopened slice keeps its branch's commits and waits in the
+its flow and the services they depend on through the C4 model and Pulse. The
+design saved with the build's `request_revision` names those services, also
+after the user agrees to a newer one. A failure whose checks name only
+`services/<svc>/` paths reopens those services. Any failure that cannot be
+attributed, a scenario that did not run or a harness error, or a failure of
+hidden scenarios only reopens every slice. Highbay wakes only the Builders of
+the services to reopen.
+
+A reopened slice keeps its branch's commits and waits in the
 queue if its Builder already holds another service. If a newer base arrives
 first, Build shows that the repair is waiting to update. Highbay carries the
 branch onto that base when the Builder reads the assignment and the branch
@@ -7130,7 +7149,7 @@ the current agreed revision, including its target and passed run.
 | `request_revision`, `started_at` | The revision built and when. |
 | `in_force` | `true` while that revision is the agreed one, including while a proposed revision waits; `false` when adoption or confirmation changes the agreed `request_revision`. Adopting a refreshed draft with unchanged content can keep it `true`. The build is not redone by itself: its Builder and Tester continue on the build's revision until the user updates or replaces the build. |
 | `taking` | How the open build stands with the project folder's branch: `building`, `verification_unreadable` when damage makes the current result unknown, `passed` (with `run_id`, `candidate_commit`, `candidate_branch`, `tests`, and `base_in_branch`), `merged` when Git already holds the passed run, or `dropped` (with `kept_branches`). |
-| `approval` | `none` before approval, `verified` when the recorded approval still has matching evidence, or `evidence_unreadable` when the approval remains on record but its run cannot prove it. |
+| `approval` | The approval of this build's own `request_revision`, also after a newer agreement: `none` before approval, `verified` when the recorded approval still has matching evidence, or `evidence_unreadable` when the approval remains on record but its run cannot prove it. |
 | `early_agreement_review` | The waived review of this build's Agreement, even when a newer Agreement is in force. `proposal_revision` names the proposal the Skeptic inspected. `reported` indicates the review was submitted. `late_findings` records those observations, with an empty array after a completed review that filed none. The workspace verdict reports this same review. Validate reads independent review evidence for all Agreements the selected run checked. |
 | `required_test_count` | Finished flows in the saved Story; `0` means no test was required. It counts entries; it does not judge what the tests assert. |
 | `required_tests` | Required for every caller: one `RequiredTest` per finished flow in the saved build Story, in declaration order (`story`, `flow_key`, `scenario`, `hook`, and `example_ids`, the flow's example IDs, when it declares any); empty when none. Later agreement edits do not replace this list. It names requirements, not a mapping from findings to tests or proof of evaluator coverage. |

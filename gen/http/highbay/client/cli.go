@@ -2376,6 +2376,80 @@ func BuildReopenDiscardedRepairPayload(highbayReopenDiscardedRepairBody *string,
 	return v, nil
 }
 
+// BuildTrashDiscardedRepairPayload builds the payload for the highbay
+// trash_discarded_repair endpoint from CLI flags.
+func BuildTrashDiscardedRepairPayload(highbayTrashDiscardedRepairBody *string, highbayTrashDiscardedRepairID *string) (*highbay.TrashDiscardedRepairPayload, error) {
+	var err error
+	var body TrashDiscardedRepairRequestBody
+	{
+		if highbayTrashDiscardedRepairBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayTrashDiscardedRepairBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"retention_id\": \"62050606b09c63e2b9405fd4bb070045\"\n   }'")
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.retention_id", body.RetentionID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var id string
+	{
+		if highbayTrashDiscardedRepairID == nil {
+			return nil, fmt.Errorf("missing required flag --id")
+		}
+		id = *highbayTrashDiscardedRepairID
+		err = goa.MergeErrors(err, goa.ValidatePattern("id", id, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.TrashDiscardedRepairPayload{
+		RetentionID: body.RetentionID,
+	}
+	v.ID = id
+
+	return v, nil
+}
+
+// BuildRemoveDiscardedRepairFromListPayload builds the payload for the highbay
+// remove_discarded_repair_from_list endpoint from CLI flags.
+func BuildRemoveDiscardedRepairFromListPayload(highbayRemoveDiscardedRepairFromListBody *string, highbayRemoveDiscardedRepairFromListID *string) (*highbay.RemoveDiscardedRepairFromListPayload, error) {
+	var err error
+	var body RemoveDiscardedRepairFromListRequestBody
+	{
+		if highbayRemoveDiscardedRepairFromListBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayRemoveDiscardedRepairFromListBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"retention_id\": \"dff51deefec408a9068237ac3168a4ee\"\n   }'")
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.retention_id", body.RetentionID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var id string
+	{
+		if highbayRemoveDiscardedRepairFromListID == nil {
+			return nil, fmt.Errorf("missing required flag --id")
+		}
+		id = *highbayRemoveDiscardedRepairFromListID
+		err = goa.MergeErrors(err, goa.ValidatePattern("id", id, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.RemoveDiscardedRepairFromListPayload{
+		RetentionID: body.RetentionID,
+	}
+	v.ID = id
+
+	return v, nil
+}
+
 // BuildGetWorkingCopyUpdatePayload builds the payload for the highbay
 // get_working_copy_update endpoint from CLI flags.
 func BuildGetWorkingCopyUpdatePayload(highbayGetWorkingCopyUpdateUpdateID *string, highbayGetWorkingCopyUpdatePage *string, highbayGetWorkingCopyUpdateStagedPage *string) (*highbay.GetWorkingCopyUpdatePayload, error) {

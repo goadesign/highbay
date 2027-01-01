@@ -26,6 +26,7 @@ import (
 	"github.com/goadesign/highbay/internal/depinstall"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/diff"
+	"github.com/goadesign/highbay/internal/foldertrash"
 	"github.com/goadesign/highbay/internal/project"
 	"github.com/goadesign/highbay/internal/selfexe"
 	"github.com/goadesign/highbay/internal/verify"
@@ -630,6 +631,7 @@ func projectServeOptions(state *project.State, environ []string) (controlplane.O
 		live.Command = ws.verification.Command
 		live.StartTimeout = ws.verification.Timeout
 	}
+	trash := foldertrash.New(os.Getenv("HOME"), os.Getenv("XDG_DATA_HOME"))
 	return controlplane.Options{
 		CardsDir:               ws.cardsDir,
 		WorkspaceDir:           ws.workspaceDir,
@@ -649,6 +651,7 @@ func projectServeOptions(state *project.State, environ []string) (controlplane.O
 		ResolveProtobuf: func(ctx context.Context) (string, error) {
 			return depinstall.ResolveBuildTools(ctx, ws.toolsDir, depinstall.Protobuf, depinstall.Options{})
 		},
+		MoveRepairFolderToTrash: trash.Move,
 	}, nil
 }
 

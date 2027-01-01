@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
 
@@ -62,8 +63,12 @@ func (c *ControlPlane) verificationReplySource(
 	if err != nil {
 		return VerificationReplySource{}, errors.New("Highbay could not read the saved verification result.")
 	}
+	design, err := c.buildDesign(build, record)
+	if err != nil {
+		return VerificationReplySource{}, err
+	}
 	run := verifyrun.Run{Request: request, State: state}
-	builder, err := c.verificationRepairBuilder(build, &record, run, reply.Check.ScenarioID)
+	builder, err := verificationRepairBuilder(build, record.owner, design, run, reply.Check.ScenarioID)
 	if err != nil {
 		return VerificationReplySource{}, err
 	}
@@ -82,33 +87,29 @@ func (c *ControlPlane) verificationReplySource(
 	return VerificationReplySource{}, stale
 }
 
-// verificationRepairBuilder derives one current assignee from a public
-// scenario's agreed service scope. Text that happens to name a service path
-// cannot establish the recipient. The saved assignment is definitive.
-func (c *ControlPlane) verificationRepairBuilder(
-	build buildFile, record *storedChangeCard, run verifyrun.Run, scenarioID string,
+// verificationRepairBuilder derives one current assignee from the service scope
+// a public scenario has in the build's design, which buildDesign returned for
+// the same build. Text that happens to name a service path cannot establish
+// the recipient. The saved assignment is definitive. The result is nil when no
+// single Builder of owner's build is repairing the scenario.
+func verificationRepairBuilder(
+	build buildFile, owner string, design *designeval.SystemEvaluation, run verifyrun.Run, scenarioID string,
 ) (*genhighbay.VerificationRepairBuilder, error) {
 	req := run.Request
 	story := req.StoryContext
-	if run.State.Kind != verifyrun.StateCompleted || run.State.Report.Passed || req.ReplaysRunID != "" ||
-		build.LastRepairedRunID != req.RunID || req.Owner != record.owner || req.ChangeID != build.ChangeID ||
+	if design == nil || run.State.Kind != verifyrun.StateCompleted || run.State.Report.Passed || req.ReplaysRunID != "" ||
+		build.LastRepairedRunID != req.RunID || req.Owner != owner || req.ChangeID != build.ChangeID ||
 		story.BuildNumber != build.Number || !story.BuildStartedAt.Equal(build.StartedAt) ||
 		!build.isPublishedRepairTarget(story.TargetID) || req.AcceptedAt.Before(build.StartedAt) ||
-		req.Plan.RequestRevision != build.RequestRevision || record.card.RequestRevision != build.RequestRevision {
-		return nil, nil
-	}
-	if err := c.cards.readBoundEvaluation(&record.systemEval, &record.evaluation); err != nil {
-		return nil, err
-	}
-	if record.systemEval == nil {
+		req.Plan.RequestRevision != build.RequestRevision {
 		return nil, nil
 	}
 	sliceServices := make(map[string]bool, len(build.Slices))
 	for _, slice := range build.Slices {
 		sliceServices[slice.ServiceKey] = true
 	}
-	topology := buildStudioServiceTopology(record.systemEval)
-	scope := studioScenarioServices(build, *record, sliceServices, &topology)[scenarioID]
+	topology := buildStudioServiceTopology(design)
+	scope := studioScenarioServices(build, design, sliceServices, &topology)[scenarioID]
 	if len(scope) != 1 {
 		return nil, nil
 	}
