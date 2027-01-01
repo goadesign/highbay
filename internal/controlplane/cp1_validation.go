@@ -712,6 +712,17 @@ func (c *ControlPlane) confirm(
 		base.dependencyReview = review
 		baseline.recoversDroppedAgreement = keepsPrior
 	}
+	// A proposal can still have this revision after another tab records an
+	// answer. Agree may supply an answer only where none was recorded.
+	if existing.Status != StatusConfirmed && record.answers != nil {
+		for id, saved := range record.answers.answers {
+			if p.Answers[id] != saved {
+				return storedChangeCard{}, false, genhighbay.MakeConflict(errors.New(
+					"An answer in this proposal changed after you opened it. This proposal wasn’t agreed—review the updated answers before agreeing.",
+				))
+			}
+		}
+	}
 	if err := validateAmbiguityAnswers(existing.Ambiguities, p.Answers); err != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(err)
 	}

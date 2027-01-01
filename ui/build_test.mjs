@@ -1794,7 +1794,7 @@ test("a build opens only when the workspace can show all exact agreements", asyn
   assert.equal(designBuildRecovery({ ready_agreements: [earlier, latest] }, latest, reloadAdmission).retry, undefined);
 });
 
-test("an answer that changes within the reviewed proposal needs a new look before Agreement", async () => {
+test("Agreement needs the proposal revision and answers shown when the button was drawn", async () => {
   const bundle = buildSync({
     entryPoints: [path.join(dirname, "src/workspace-agreement-review.ts")],
     bundle: true, platform: "node", format: "cjs", write: false,
@@ -1803,10 +1803,10 @@ test("an answer that changes within the reviewed proposal needs a new look befor
   vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports, URL, URLSearchParams });
   const { createProposalAgreement } = module.exports;
   const subject = { change_id: "notice", request_revision: "same-revision" };
-  const proposal = (answer, includeLink) => ({
+  const proposal = (answer, includeLink, revision = subject.request_revision) => ({
     brief: { change_id: subject.change_id },
     design: {
-      revision: { ...subject, summary: "Send a notice" },
+      revision: { ...subject, request_revision: revision, summary: "Send a notice" },
       snapshot: {
         subject_kind: "proposal", based_on: [],
         agreement: { review: { ...emptyAgreementReview, answers: [{
@@ -1829,15 +1829,16 @@ test("an answer that changes within the reviewed proposal needs a new look befor
     finish() {}, navigate() {}, showError() {}, render() {}, refresh: async () => true,
   });
   controller.observe(page.selected, page.address);
+  const pressOldAgreement = () => controller.agree({}, undefined, [], subject);
 
   page.selected = proposal("Email", "No");
-  await controller.agree({}, undefined, []);
+  await pressOldAgreement();
   assert.deepEqual(submissions, [], "a changed brief answer also requires another review");
   assert.equal(controller.action().changes[0].before.answers[0].answer, "Yes");
   assert.equal(controller.action().changes[0].after.answers[0].answer, "No");
 
   page.selected = proposal("Text", "No");
-  await controller.agree({}, undefined, []);
+  await pressOldAgreement();
   assert.deepEqual(submissions, [], "an updated background snapshot cannot supply consent");
   const changes = controller.action();
   assert.equal(changes.phase, "review");
@@ -1847,10 +1848,20 @@ test("an answer that changes within the reviewed proposal needs a new look befor
   changes.act();
   assert.equal(controller.action().phase, "shown");
   assert.deepEqual(submissions, [], "Show updated choices does not send Agreement");
-  await controller.agree({}, undefined, []);
+  await pressOldAgreement();
   assert.equal(submissions.length, 1);
   assert.equal(submissions[0].reviewed_choices[0].answer, "Text");
   assert.deepEqual(submissions[0].answers, { "include-link": "No" });
+
+  const nextSubject = { ...subject, request_revision: "new-revision" };
+  page.selected = proposal("Letter", "Yes", nextSubject.request_revision);
+  controller.observe(page.selected, page.address);
+  await pressOldAgreement();
+  assert.equal(submissions.length, 1, "the old button cannot agree to a new revision before it renders");
+  await controller.agree({}, undefined, [], nextSubject);
+  assert.equal(submissions.length, 2);
+  assert.equal(submissions[1].request_revision, nextSubject.request_revision);
+  assert.equal(submissions[1].reviewed_choices[0].answer, "Letter");
 });
 
 test("Activity keeps the Tester's recovery after acceptance tests are submitted", () => {

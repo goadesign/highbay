@@ -464,9 +464,10 @@ remove the question or ask the Architect to restore your earlier choice.
 **Agree and build** also agrees each earlier proposal the design builds on,
 in order, when they are all ready. Otherwise the agreement lists what it waits
 for and links to the current version of any earlier request that changed.
-The Agreement panel and the last step of the Walk show the choices you are
-accepting and the earlier choices you are ending. If a choice or an earlier
-request changes while you read, select **Review changes** before agreeing.
+The Agreement panel and the last step of the Walk show the answers and choices
+you are accepting and the earlier choices you are ending. If another tab saves
+a different answer while you read, review that answer before agreeing. If a
+choice or an earlier request changes, check the updated proposal before agreeing.
 When several requests are ready together, Highbay saves them in the order
 shown. If it stops partway, it links to the agreements it saved and names
 where to continue. If all agreements saved but the build did not start,

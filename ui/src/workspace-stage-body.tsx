@@ -149,6 +149,7 @@ export interface WorkspaceStageBodyProps {
     options: AgreementOptions,
     addTo: AddAgreements["base"] | undefined,
     approved: readonly BuildAgreement[],
+    subject: ChangeRevision,
   ) => void;
   onDeferProposal: (revision: ChangeRevision, next: WorkspaceAddress) => void;
   onUpdateProposal: <K extends "answer_decisions" | "change_design_answer" | "decline_revision" | "send_team_message">(
@@ -732,9 +733,11 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       onAgree: (waivedReviewID, keepArchitecture) => onAgreeProposal({
         ...(keepArchitecture ? { keep_architecture: {} } : {}),
         ...(waivedReviewID === undefined ? {} : { waive_skeptic: true, waive_review_id: waivedReviewID }),
-      }, addTo, readyPredecessors),
+      }, addTo, readyPredecessors, confirmationSubject),
       onHold: buildAction.kind === "update_current"
-        ? (keepArchitecture) => onAgreeProposal(keepArchitecture ? { keep_architecture: {} } : {}, undefined, readyPredecessors)
+        ? (keepArchitecture) => onAgreeProposal(
+          keepArchitecture ? { keep_architecture: {} } : {}, undefined, readyPredecessors, confirmationSubject,
+        )
         : undefined,
     };
     const showsCommitStart = currentDesign && selected.newerProposal === undefined && workspaceAdoption !== undefined &&

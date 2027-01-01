@@ -858,7 +858,7 @@ function openWorkspace(
             buildLaunchDraft = { ...currentDraft, choices: { ...currentDraft.choices, [role]: choice } };
             render();
           }}
-          onAgreeProposal={(options, addTo, approved) => void proposalAgreement.agree(options, addTo, approved)}
+          onAgreeProposal={(options, addTo, approved, subject) => void proposalAgreement.agree(options, addTo, approved, subject)}
           onUpdateProposal={updateProposal}
           onDeferProposal={(revision, next) => {
             if (proposalActionPending() || !canSendChanges()) return;

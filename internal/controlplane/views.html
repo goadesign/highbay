@@ -137522,11 +137522,11 @@ current.attention = changes.length > 0 ? { phase: "review", changes, next, notic
 host.render();
 }
 }
-async function agree(options, addTo, approved) {
+async function agree(options, addTo, approved, subject) {
 let opened = host.current();
 observe(opened.selected, opened.address);
 let pressed = state;
-if (!host.canStart() || opened.readFailed || pressed === void 0 || proposalOnPage(opened.selected, opened.address) === void 0 || pressed.attention !== void 0 && pressed.attention.phase !== "shown") return;
+if (!host.canStart() || opened.readFailed || pressed === void 0 || !sameProposal(subject, pressed.reviewed.current.subject) || proposalOnPage(opened.selected, opened.address) === void 0 || pressed.attention !== void 0 && pressed.attention.phase !== "shown") return;
 let { visit: visit2 } = opened, { current, earlier } = pressed.reviewed, payload = confirmationFor(current, options), pending = earlier.map((proposal) => ({ confirmation: confirmationFor(proposal), title: proposal.title })), known = new Set([...approved, ...pressed.saved].map(changeRevisionKey)), ready = payload.reviewed_predecessors.filter((ref) => known.has(changeRevisionKey(ref))), { active, from } = host.start(payload, addTo);
 host.showError(null), host.render();
 let refreshAfter = !0, conflict;
@@ -137554,7 +137554,7 @@ predecessors: confirmedEarlierRevisions(proposal.review.predecessors, previous)
 pressed.reviewed = {
 ...pressed.reviewed,
 current: align(current),
-earlier: earlier.filter(({ subject }) => !acknowledged.has(changeRevisionKey(subject))).map(align)
+earlier: earlier.filter(({ subject: subject2 }) => !acknowledged.has(changeRevisionKey(subject2))).map(align)
 };
 }
 saved.conflict !== void 0 && state === pressed ? conflict = notice : host.current().visit === visit2 && host.showError(notice);
@@ -158384,8 +158384,13 @@ holdFirst: targetProgress?.verification?.latest_attempt?.state === "running",
 onAgree: (waivedReviewID, keepArchitecture) => onAgreeProposal({
 ...keepArchitecture ? { keep_architecture: {} } : {},
 ...waivedReviewID === void 0 ? {} : { waive_skeptic: !0, waive_review_id: waivedReviewID }
-}, addTo, readyPredecessors),
-onHold: buildAction.kind === "update_current" ? (keepArchitecture) => onAgreeProposal(keepArchitecture ? { keep_architecture: {} } : {}, void 0, readyPredecessors) : void 0
+}, addTo, readyPredecessors, confirmationSubject),
+onHold: buildAction.kind === "update_current" ? (keepArchitecture) => onAgreeProposal(
+keepArchitecture ? { keep_architecture: {} } : {},
+void 0,
+readyPredecessors,
+confirmationSubject
+) : void 0
 }, showsCommitStart = currentDesign && selected.newerProposal === void 0 && workspaceAdoption !== void 0 && !workspace.merged.some((item) => item.change_id === changeID) && (isConfirmed || !shownVersion.saved && design.snapshot.subject_kind === "proposal"), firstUseLeads = showsCommitStart && buildAction.kind === "wait_for_first_use" && workspaceAdoption.repository.commit !== void 0, hasProposalAction = showsCommitStart && (isConfirmed ? !firstUseLeads && readyKeys.has(changeRevisionKey({ change_id: changeID, request_revision: requestRevision })) && buildRecovery === void 0 : recovery !== void 0 || questionsToAnswer.size > 0 || !firstUseLeads && canOfferAgreementAction(readiness)), prominentAgreement = !firstUseLeads, commitStart = showsCommitStart ? /* @__PURE__ */ (0, import_jsx_runtime147.jsx)(
 WorkspaceProposalCommitStart,
 {
@@ -159312,7 +159317,7 @@ buildLaunchDraft,
 onChangeBuildLaunchChoice: (currentDraft, role, choice) => {
 buildLaunchDraft = { ...currentDraft, choices: { ...currentDraft.choices, [role]: choice } }, render();
 },
-onAgreeProposal: (options, addTo, approved) => void proposalAgreement.agree(options, addTo, approved),
+onAgreeProposal: (options, addTo, approved, subject2) => void proposalAgreement.agree(options, addTo, approved, subject2),
 onUpdateProposal: updateProposal,
 onDeferProposal: (revision, next) => {
 proposalActionPending() || !canSendChanges() || (proposalError = null, placement.defer(revision, next, view.querySelector(".stage-lead")?.getBoundingClientRect()));

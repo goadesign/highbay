@@ -245,11 +245,17 @@ export function createProposalAgreement(host: ProposalAgreementHost) {
     host.render();
   }
 
-  async function agree(options: AgreementOptions, addTo: AddAgreements["base"] | undefined, approved: readonly BuildAgreement[]) {
+  // A background refresh can select a newer revision before React redraws
+  // the Agree button. The press still belongs to the revision it showed.
+  async function agree(
+    options: AgreementOptions, addTo: AddAgreements["base"] | undefined,
+    approved: readonly BuildAgreement[], subject: ChangeRevision,
+  ) {
     const opened = host.current();
     observe(opened.selected, opened.address);
     const pressed = state;
     if (!host.canStart() || opened.readFailed || pressed === undefined ||
+      !sameProposal(subject, pressed.reviewed.current.subject) ||
       proposalOnPage(opened.selected, opened.address) === undefined ||
       (pressed.attention !== undefined && pressed.attention.phase !== "shown")) return;
     const { visit } = opened;

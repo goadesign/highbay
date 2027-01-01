@@ -1139,10 +1139,12 @@ uses each choice's own proposal revision to verify its declared commitment.
 Before Agree, the Studio snapshot gives the page one review for the proposal
 and for each earlier proposal waiting to save. The review carries the exact
 choices and removals, the earlier revisions it depends on, and its brief
-answers and examples. The control plane compares the submitted choices,
-removals and earlier revisions with what Agree would save under the same lock
-as the save. In a group, the page replaces an earlier reference only with the
-saved revision returned for that exact proposal in the same action.
+answers and examples. The Agree button carries the revision it showed. Under
+the same lock it uses to save an agreement, the control plane checks the
+submitted choices, removals, earlier revisions, and any brief answers already
+recorded for the waiting proposal. In a group, the page replaces an earlier
+reference only with the saved revision returned for that exact proposal in
+the same action.
 
 The saved Agreement keeps those references in design order. The proposal in
 History keeps the earlier revisions used to prepare it. Studio and the Builder

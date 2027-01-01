@@ -3527,7 +3527,11 @@ choice, so Highbay does not compare these two lists on that replay.
 
 `answers` maps every open card question's
 `id` to exactly one of its `options`, character for character (`{}` when the
-card has none). For a Studio change, `examples` must match the saved revision's
+card has none). When confirming a waiting proposal, send the saved answer if
+one exists. If another tab recorded a different answer after you read the
+proposal, Highbay returns `conflict` without saving the agreement. Review the
+updated answer before agreeing. You can supply an answer to a question that
+has none recorded. For a Studio change, `examples` must match the saved revision's
 table. It may be `[]` when the examples live on Story flows. If you send a
 different table, Highbay refuses the confirmation with `unprocessable` before
 saving anything. Use **Request a design change** to give the Architect your

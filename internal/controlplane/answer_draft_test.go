@@ -363,6 +363,36 @@ func TestReviseChangeImplementsTheAnswersTheUserWaitsFor(t *testing.T) {
 	assert.Nil(t, read.PendingAnswers)
 }
 
+// TestAgreementRefusesAChangedDraftAnswer keeps the proposal revision fixed
+// while another tab records a newer answer. Only the newer answer can agree.
+func TestAgreementRefusesAChangedDraftAnswer(t *testing.T) {
+	t.Parallel()
+	cp, _, card := answerFixture(t)
+	payout, notice := card.Ambiguities[0].ID, card.Ambiguities[1].ID
+	require.NoError(t, sendAnswers(cp, card.RequestRevision, map[string]string{notice: "The customer"}))
+	opened := readChange(t, cp)
+	require.Equal(t, "The customer", opened.DraftAnswers[notice])
+	require.NoError(t, sendAnswers(cp, card.RequestRevision, map[string]string{notice: "Nobody"}))
+	current := readChange(t, cp)
+	require.Equal(t, opened.RequestRevision, current.RequestRevision)
+	require.Equal(t, "Nobody", current.DraftAnswers[notice])
+
+	// Confirm can still supply the payout answer that neither tab saved.
+	payload := &genhighbay.ConfirmIntentPayload{
+		ChangeID: card.ChangeID, RequestRevision: opened.RequestRevision, Examples: opened.Examples,
+		Answers: map[string]string{payout: payoutDraft, notice: opened.DraftAnswers[notice]},
+	}
+	_, err := cp.ConfirmIntent(agreedUser, payload)
+	assertServiceError(t, err, "conflict")
+	assert.ErrorContains(t, err, "review the updated answers")
+	require.Equal(t, current, readChange(t, cp), "a stale agreement must preserve the newer answer")
+
+	payload.Answers[notice] = current.DraftAnswers[notice]
+	confirmed, err := cp.ConfirmIntent(agreedUser, payload)
+	require.NoError(t, err)
+	assert.Equal(t, payload.Answers, confirmed.Answers)
+}
+
 // TestARevisionKeepsTheAnswersTheUserChose asks for another option and then
 // takes the request back by choosing the draft's option again, so both
 // recorded answers are ones the revision accepts. A revision made from the
