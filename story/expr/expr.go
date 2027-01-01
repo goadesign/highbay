@@ -69,13 +69,14 @@ type (
 	// StepKind identifies a step's causal role in its flow.
 	StepKind string
 
-	// StepExpr describes one trigger, domain fact, or automated reaction.
+	// StepExpr describes one trigger, domain fact, or reaction.
 	// Key remains unchanged when Summary or declaration order changes.
 	StepExpr struct {
 		eval.DSLFunc
 		// Key is the Flow-scoped stable step identifier.
 		Key string
-		// ActorKey names the Story Actor that initiates a Trigger.
+		// ActorKey names the Story Actor that starts a Trigger or performs
+		// a step that declares ByActor.
 		ActorKey string
 		// Summary is the plain-English timeline sentence.
 		Summary string
@@ -97,8 +98,10 @@ type (
 		SeesText string
 		// ChapterTitle groups adjacent timeline steps under a human-readable phase heading.
 		ChapterTitle string
-		// AgentKey names the Goa-AI Agent executing a Reaction step when agent-driven.
+		// AgentKey names the Goa-AI Agent that performs the step when agent-driven.
 		AgentKey string
+		// ToolIDs lists the agent tool IDs declared by UsesTool in declaration order.
+		ToolIDs []string
 		// RequiresConfirmation records whether a person must confirm the step.
 		RequiresConfirmation bool
 		// Calls lists cross-layer service method or MCP tool invocations in declaration order.
@@ -287,10 +290,12 @@ func (f *FlowExpr) Validate() error {
 
 	validateStep := func(step *StepExpr, inBranch bool) {
 		validateKey(&verr, step, step.Key, steps)
-		if step.InitiatesFlow() {
+		if step.InitiatesFlow() || step.ActorKey != "" {
 			if _, ok := actors[step.ActorKey]; !ok {
 				verr.Add(step, "actor %q is not declared in %s", step.ActorKey, f.Story.EvalName())
 			}
+		}
+		if step.InitiatesFlow() {
 			if inBranch {
 				verr.Add(step, "%s %q is not allowed inside a branch; reference the trunk divergence step with After(...) or When(...)", step.Kind, step.Key)
 			} else {
