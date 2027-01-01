@@ -95,7 +95,7 @@ func TestCardsSurviveANewControlPlane(t *testing.T) {
 	assert.Equal(t, confirmed.RequestRevision, again.RequestRevision, "the design source is saved, so the revision is reproduced")
 
 	run, err := restarted.VerifyChange(asCaller("alice@example.com", CallerBuilder), &genhighbay.VerifyChangePayload{
-		ChangeID: "chg", RequestRevision: confirmed.RequestRevision, CandidateCommit: candidate,
+		ChangeID: "chg", CandidateCommit: candidate,
 	})
 	require.NoError(t, err)
 	_, running := run.State.AsRunning()

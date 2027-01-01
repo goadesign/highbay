@@ -498,7 +498,7 @@ func BuildVerifyChangePayload(highbayVerifyChangeBody *string, highbayVerifyChan
 		}
 		err = json.Unmarshal([]byte(*highbayVerifyChangeBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"candidate_commit\": \"3551ecdf1046ae9441e98df8077eee5d637bd5e4\",\n      \"request_revision\": \"Quos quibusdam quia omnis eaque possimus.\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"candidate_commit\": \"3551ecdf1046ae9441e98df8077eee5d637bd5e4\"\n   }'")
 		}
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 		if err != nil {
@@ -513,7 +513,6 @@ func BuildVerifyChangePayload(highbayVerifyChangeBody *string, highbayVerifyChan
 		changeID = *highbayVerifyChangeChangeID
 	}
 	v := &highbay.VerifyChangePayload{
-		RequestRevision: body.RequestRevision,
 		CandidateCommit: body.CandidateCommit,
 	}
 	v.ChangeID = changeID

@@ -42,44 +42,43 @@ type artifactTextFixture struct {
 // scenario's artifact name or digest, such as a holdout scenario's name.
 const plantedArtifactText = "FAKE_HOLDOUT_refund_over_limit_417"
 
-func TestVerifyChangeAcceptsOnlyTheOwnersCurrentConfirmedRevision(t *testing.T) {
+func TestVerifyChangeAcceptsOnlyTheOwnersAgreedRequest(t *testing.T) {
 	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	bob := WithPrincipal(context.Background(), Principal{ID: "bob@example.com", CallerID: "bob@example.com", Kind: CallerUser})
 	cp, card, cfg := verificationSetup(t)
 	commit := commitBuilderCandidateFixture(t, cp, card)
 
-	start := func(ctx context.Context, revision string) (*genhighbay.VerificationRun, error) {
-		return cp.VerifyChange(ctx, &genhighbay.VerifyChangePayload{ChangeID: "chg", RequestRevision: revision, CandidateCommit: commit})
+	start := func(ctx context.Context) (*genhighbay.VerificationRun, error) {
+		return cp.VerifyChange(ctx, &genhighbay.VerifyChangePayload{ChangeID: "chg", CandidateCommit: commit})
 	}
-	for _, tc := range []struct {
-		name    string
-		ctx     context.Context
-		rev     string
-		wantErr string
-	}{
-		{"another principal", bob, card.RequestRevision, "is not the owner"},
-		{"stale revision", alice, "rev-old", "request_revision mismatch"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			_, err := start(tc.ctx, tc.rev)
-			assert.ErrorContains(t, err, tc.wantErr)
+	t.Run("another principal", func(t *testing.T) {
+		_, err := start(bob)
+		assert.ErrorContains(t, err, "is not the owner")
+	})
+	t.Run("request that was never agreed", func(t *testing.T) {
+		waiting := saveProposedCardFixture(t, cp, "alice@example.com", "waiting", "Refunds need a manager.",
+			refundAnalysis("Refunds need a manager."))
+		_, err := cp.VerifyChange(asCaller("alice@example.com", CallerBuilder), &genhighbay.VerifyChangePayload{
+			ChangeID: waiting.ChangeID, CandidateCommit: commit,
 		})
-	}
+		assertServiceError(t, err, "conflict")
+		assert.EqualError(t, err, "The current version of this request is not agreed yet, so its results can't be verified or started. The user agrees to it in Design.")
+	})
 	t.Run("unknown change", func(t *testing.T) {
-		_, err := cp.VerifyChange(alice, &genhighbay.VerifyChangePayload{ChangeID: "nope", RequestRevision: "r", CandidateCommit: commit})
+		_, err := cp.VerifyChange(alice, &genhighbay.VerifyChangePayload{ChangeID: "nope", CandidateCommit: commit})
 		assert.ErrorContains(t, err, `unknown change_id "nope"`)
 	})
 	t.Run("no verification configured", func(t *testing.T) {
 		unconfigured := newControlPlane(t, Options{})
-		_, err := unconfigured.VerifyChange(alice, &genhighbay.VerifyChangePayload{ChangeID: "chg", RequestRevision: "r", CandidateCommit: commit})
+		_, err := unconfigured.VerifyChange(alice, &genhighbay.VerifyChangePayload{ChangeID: "chg", CandidateCommit: commit})
 		assert.ErrorIs(t, err, errVerificationUnavailable)
 		_, err = unconfigured.GetVerification(alice, &genhighbay.GetVerificationPayload{RunID: verifyrun.NewRunID()})
 		assert.ErrorIs(t, err, errVerificationUnavailable)
 	})
 
-	t.Run("accepted run carries the operator's suite and the caller's commit and revision", func(t *testing.T) {
-		started, err := start(asCaller("alice@example.com", CallerBuilder), card.RequestRevision)
+	t.Run("accepted run carries the operator's suite, the caller's commit and the build's revision", func(t *testing.T) {
+		started, err := start(asCaller("alice@example.com", CallerBuilder))
 		require.NoError(t, err)
 		assert.Equal(t, "chg", started.ChangeID)
 		assert.Equal(t, card.RequestRevision, started.RequestRevision)

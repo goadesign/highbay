@@ -343,8 +343,8 @@ var CopyOffBranch = Type("CopyOffBranch", func() {
 var BuilderAssignment = Type("BuilderAssignment", func() {
 	Description("The Builder's actionable work on the open build. Work on this agreed revision in the assigned folder and branch, where generate_code, check_project and update_dependencies operate.")
 	Attribute("change_id", String, "Change Card to build; get_change takes it.")
-	Attribute("request_revision", String, "Change Card revision to build; verify_change takes it.")
-	Attribute("in_force", Boolean, "True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; verify_change refuses this earlier revision, and the assignment stays as it is until the user builds again.")
+	Attribute("request_revision", String, "Change Card revision to build. It stays this one while the build is open, until the user updates or replaces the build.")
+	Attribute("in_force", Boolean, "True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; the assignment and every call you make for it stay on this revision until the user updates or replaces the build.")
 	Attribute("read", Boolean, "True once you read this assignment in full with get_builder_assignment.")
 	OneOf("written_tests", "Where the test writer's tests for this build stand: not_used when no test writer is used because the project has stored verification settings; otherwise accepted, with the commit and time, when the build records accepted tests, and not_yet_accepted when it records none.", func() {
 		TypeName("AcceptedTestSnapshot")

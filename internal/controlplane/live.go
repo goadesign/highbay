@@ -415,9 +415,10 @@ func (c *ControlPlane) startLive(
 	}, nil
 }
 
-// livePlan authorizes the confirmed change, selects its current revision and
-// tests together, and enforces Studio candidate contract invariants when a
-// Studio build is in force. Both live targets and verification use testsChoice
+// livePlan authorizes the confirmed change, selects the version and tests of
+// its open build together, and enforces that build's candidate contract
+// invariants. Operator tests need no build: without one, the change's agreed
+// version runs. Both live targets and verification use testsChoice
 // and verificationPlanForTests, so builder edits never replace accepted test
 // code. The returned key identifies the inputs whose contracts were compiled;
 // passed back as checked, it saves compiling the same ones again.
@@ -437,8 +438,7 @@ func (c *ControlPlane) livePlan(
 		c.mu.RUnlock()
 		return verify.Plan{}, livePlanKey{}, err
 	}
-	revision := record.card.RequestRevision
-	selection, err := c.testsChoice(principal, changeID, revision)
+	selection, err := c.testsChoice(principal, changeID)
 	var studioBuild buildFile
 	hasStudioBuild := selection.build.Number > 0
 	if hasStudioBuild {
@@ -449,7 +449,7 @@ func (c *ControlPlane) livePlan(
 			c.mu.RUnlock()
 			return verify.Plan{}, livePlanKey{}, loadErr
 		}
-		if found && open.ChangeID == changeID && open.RequestRevision == revision {
+		if found && open.ChangeID == changeID {
 			active, actErr := c.activeBuildFound(open, found)
 			if actErr != nil {
 				c.mu.RUnlock()
@@ -462,6 +462,10 @@ func (c *ControlPlane) livePlan(
 		}
 	}
 	c.mu.RUnlock()
+	revision := record.card.RequestRevision
+	if hasStudioBuild {
+		revision = studioBuild.RequestRevision
+	}
 	ready, readinessErr := c.runReadiness(ctx, c.currentWorkspaceDir(), studioBuild, candidateCommit)
 	if readinessErr != nil {
 		if errors.Is(readinessErr, errStartupReviewNeeded) {

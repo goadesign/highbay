@@ -761,13 +761,22 @@ func TestStudioBuildReadyTriggerVerification(t *testing.T) {
 //     mocks after the Builder updates services/<svc>/clients/<ext>/client.go;
 //   - check_project rejects a compiling but stale external mock (and forbidden
 //     cross-service imports) in both working-tree and clean-commit modes
-//     without modifying the stale mock or sealing the slice; and
-//   - regenerating via generate_code causes check_project to pass and seal.
+//     without modifying the stale mock or sealing the slice;
+//   - regenerating via generate_code causes check_project to pass and seal; and
+//   - a repair of this build still regenerates its mock after the user agrees
+//     to a newer version of the request.
 func TestStudioSliceGenerateCodeRefreshesExternalMocksOnly(t *testing.T) {
 
 	daemon := newFakeCheckGo(t)
+	runsDir, reportDir := realTempDir(t), realTempDir(t)
 
-	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) { opts.CheckHelper = daemon.checkHelper(t) })
+	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
+		opts.CheckHelper = daemon.checkHelper(t)
+		opts.RunsDir = runsDir
+		opts.WrittenTestRuns = &WrittenTestRuns{
+			ReportDir: reportDir, Command: []string{"/bin/sh", "-c", "exit 0", "sh"}, Timeout: time.Hour,
+		}
+	})
 	const platform = "example.com/studiobuild/platform"
 	const platformDir = "services/alpha/platform"
 	const independentDir = "services/alpha/proof"
@@ -1194,6 +1203,88 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	betaGen, err := cp.GenerateCode(builderCtx, &genhighbay.GenerateCodePayload{})
 	require.NoError(t, err)
 	assert.Empty(t, betaGen.FilesWritten, "service without external clients writes zero mock files")
+
+	// 7. The user agrees to a newer version while this build is open, and then
+	// its verification fails. The build keeps its own version, so its Builder
+	// can change the external client and refresh the mock to repair it.
+	betaCheck, err := cp.CheckProject(builderCtx)
+	require.NoError(t, err)
+	betaDone := requireCheckCompleted(t, betaCheck)
+	require.True(t, betaDone.Passed, betaDone.Message)
+	newer := agreeNewerFixture(t, cp, buildAgreement{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision})
+	saveFailedRunFixture(t, cp, runsDir, reportDir)
+	// Both services reopen. The one in the working copy comes first and needs
+	// no change; the other follows.
+	first, err := getBuilderMaterial(cp, builderCtx)
+	require.NoError(t, err)
+	require.NotNil(t, first.ServiceKey)
+	require.Equal(t, "beta", *first.ServiceKey)
+	firstCheck, err := cp.CheckProject(builderCtx)
+	require.NoError(t, err)
+	firstDone := requireCheckCompleted(t, firstCheck)
+	require.True(t, firstDone.Passed, firstDone.Message)
+	repair, err := getBuilderMaterial(cp, builderCtx)
+	require.NoError(t, err)
+	require.NotNil(t, repair.ServiceKey)
+	require.Equal(t, "alpha", *repair.ServiceKey)
+	require.Equal(t, card.RequestRevision, repair.RequestRevision, "the repair is for the build's version")
+	require.NotEqual(t, newer.RequestRevision, repair.RequestRevision)
+	require.False(t, repair.InForce, "a newer version is agreed")
+
+	repairedClient := strings.Replace(updatedClient, "id string)", "id string, retry bool)", 1)
+	repairedPath := filepath.Join(repair.WorkingFolder, "services", "alpha", "clients", "ledger", "client.go")
+	require.NoError(t, os.WriteFile(repairedPath, []byte(repairedClient), 0o600))
+	staleRepair, err := cp.CheckProject(builderCtx)
+	require.NoError(t, err)
+	staleRepairDone := requireCheckCompleted(t, staleRepair)
+	require.False(t, staleRepairDone.Passed)
+	require.Contains(t, staleRepairDone.Message, "Run generate_code before checking again")
+	repairGen, err := cp.GenerateCode(builderCtx, &genhighbay.GenerateCodePayload{})
+	require.NoError(t, err, "the call the check names works for the build's version")
+	assert.Equal(t, []string{"services/alpha/clients/ledger/mocks/mock_gen.go"}, repairGen.FilesWritten)
+	repairCheck, err := cp.CheckProject(builderCtx)
+	require.NoError(t, err)
+	repairDone := requireCheckCompleted(t, repairCheck)
+	assert.True(t, repairDone.Passed, repairDone.Message)
+}
+
+// saveFailedRunFixture accepts the open build's tests and saves a completed
+// verification run of its assembled commit that failed, so the Builder's next
+// assignment read reopens the build's services for repair.
+func saveFailedRunFixture(t *testing.T, cp *ControlPlane, runsDir, reportDir string) {
+	t.Helper()
+	build := mustOpenBuildFile(t, cp)
+	require.NotEmpty(t, build.AssembledCommit, "every service passed its check")
+	checkedAt := time.Now().UTC()
+	build.ReportNumber = 1
+	build.TestWriter = testWriterAssignment{
+		State: testsAccepted, Commit: strings.Repeat("b", 40), CheckedAt: checkedAt, Read: true,
+	}
+	report := failingReport(t, build.RequestRevision, build.AssembledCommit, reportSpec{
+		SuiteID: "repair_suite", SuiteCommit: build.TestWriter.Commit, Environment: "sim",
+		Artifacts: map[string]string{"alpha": strings.Repeat("a", 64)},
+	})
+	// The run is on disk before the tests count as accepted, so Highbay finds
+	// its result instead of starting a run of its own.
+	writeStudioRunOnDisk(t, runsDir, reportDir, verifyrun.Run{
+		Request: verifyrun.Request{
+			RunID: verifyrun.NewRunID(), Owner: studioOwner, ChangeID: build.ChangeID,
+			AcceptedAt: checkedAt, Timeout: time.Minute,
+			Plan: verify.Plan{
+				Tests: verify.TestsWritten, BaseCommit: build.testsBaseCommit(), CandidateCommit: build.AssembledCommit,
+				RequestRevision: build.RequestRevision, SuiteCommit: build.TestWriter.Commit, ReportDir: reportDir,
+			},
+			StoryContext: verifyrun.StoryContext{
+				State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
+				TargetID: build.newestAcceptedTarget().ID, BaseGeneration: &build.BaseGeneration,
+			},
+		},
+		State: verifyrun.State{Kind: verifyrun.StateCompleted, Report: report},
+	})
+	cp.mu.Lock()
+	err := cp.cards.saveOpenBuild(build)
+	cp.mu.Unlock()
+	require.NoError(t, err)
 }
 
 // TestStudioBuildAutoVerifyRestartDedupeAndFailure proves the level-triggered

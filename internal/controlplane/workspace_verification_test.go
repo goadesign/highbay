@@ -130,7 +130,7 @@ func TestVerificationAndLiveTargetsUseTheAcceptedTests(t *testing.T) {
 	first := newBuildControlPlane(t, options())
 
 	card := buildableChange(t, first, "chg")
-	verifyPayload := &genhighbay.VerifyChangePayload{ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: repo.candidate}
+	verifyPayload := &genhighbay.VerifyChangePayload{ChangeID: "chg", CandidateCommit: repo.candidate}
 	livePayload := &genhighbay.StartLiveTargetPayload{ChangeID: "chg", CandidateCommit: repo.candidate}
 	_, err = first.VerifyChange(builder, verifyPayload)
 	assertRefusalSays(t, err, "no_build", "change \"chg\" has no build with a test writer")
@@ -139,9 +139,9 @@ func TestVerificationAndLiveTargetsUseTheAcceptedTests(t *testing.T) {
 	build := saveAssignedBuildFixture(t, first, card)
 	readBuilderCandidateFixture(t, first, card, repo.candidate)
 	_, err = first.VerifyChange(builder, verifyPayload)
-	assertRefusalSays(t, err, "tests_not_accepted", "The tests of this build are not accepted (assigned).")
+	assertRefusalSays(t, err, "tests_not_accepted", "This build's tests aren't accepted yet. The Tester writes the required tests and reports them finished.")
 	_, err = first.StartLiveTarget(builder, livePayload)
-	assertRefusalSays(t, err, "tests_not_accepted", "The tests of this build are not accepted (assigned).")
+	assertRefusalSays(t, err, "tests_not_accepted", "This build's tests aren't accepted yet. The Tester writes the required tests and reports them finished.")
 	// The Tester's entry point differs from the untouched copy in the
 	// assembled candidate. Both execution paths must pin the accepted tip.
 	acceptedTests := commitStudioMutation(t, repoRoot, build.testsBaseCommit(),
@@ -161,11 +161,12 @@ func TestVerificationAndLiveTargetsUseTheAcceptedTests(t *testing.T) {
 		open func(t *testing.T) *ControlPlane
 	}{
 		{name: "server that accepted the tests", open: func(*testing.T) *ControlPlane { return first }},
-		{name: "server reopened from the same card store", open: func(t *testing.T) *ControlPlane {
+		{name: "server reopened after the user agreed to a newer version", open: func(t *testing.T) *ControlPlane {
 			require.NoError(t, first.Close())
 			reopened, err := newControlPlaneFixture(options())
 			require.NoError(t, err)
 			t.Cleanup(func() { assert.NoError(t, reopened.Close()) })
+			agreeNewerFixture(t, reopened, buildAgreement{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision})
 			return reopened
 		}},
 	} {
@@ -215,7 +216,7 @@ func TestVerificationAndLiveTargetsUseTheAcceptedTests(t *testing.T) {
 			require.NoError(t, err)
 			require.NotEmpty(t, listed.Runs)
 			assert.Equal(t, writtenTests, listed.Runs[0].TestSource, "list_verifications")
-			if server.name == "server reopened from the same card store" {
+			if cp != first {
 				build, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
 				require.NoError(t, err)
 				open, ok := build.Build.AsStarted()
@@ -262,7 +263,6 @@ func TestVerifyChangeRefusesWhatItCannotRunWithItsStep(t *testing.T) {
 		loseGit   bool
 		build     int
 		tests     string
-		otherRev  bool
 		candidate string
 		refusal   string
 		reason    string
@@ -270,27 +270,22 @@ func TestVerifyChangeRefusesWhatItCannotRunWithItsStep(t *testing.T) {
 	}{
 		{
 			name: "no build", build: noBuild, candidate: repo.candidate,
-			refusal: "no_build", reason: `change "chg" has no build with a test writer, so no tests are accepted for revision`,
+			refusal: "no_build", reason: `change "chg" has no build with a test writer, so no tests are accepted: `,
 			step: "the user starts a build on the views page",
 		},
 		{
 			name: "build started without a test writer", build: withoutTestWriter, candidate: repo.candidate,
-			refusal: "no_build", reason: `change "chg" has no build with a test writer, so no tests are accepted for revision`,
+			refusal: "no_build", reason: `change "chg" has no build with a test writer, so no tests are accepted: `,
 			step: "the user starts a build on the views page",
 		},
 		{
-			name: "build of another revision", build: accepted, tests: repo.tests, otherRev: true, candidate: repo.candidate,
-			refusal: "no_build", reason: "This build is from an earlier version of this request, and a newer version has since been agreed.",
-			step: "the user starts a build for it from Work.",
-		},
-		{
 			name: "tests not accepted", build: assigned, candidate: repo.candidate,
-			refusal: "tests_not_accepted", reason: "The tests of this build are not accepted (assigned).",
+			refusal: "tests_not_accepted", reason: "This build's tests aren't accepted yet. The Tester writes the required tests and reports them finished.",
 			step: assignedStep,
 		},
 		{
 			name: "tests not accepted for a candidate with a Go workspace file", build: assigned, candidate: repo.goWork,
-			refusal: "tests_not_accepted", reason: "The tests of this build are not accepted (assigned).",
+			refusal: "tests_not_accepted", reason: "This build's tests aren't accepted yet. The Tester writes the required tests and reports them finished.",
 			step: assignedStep,
 		},
 		{
@@ -362,23 +357,20 @@ func TestVerifyChangeRefusesWhatItCannotRunWithItsStep(t *testing.T) {
 				readBuilderCandidateFixture(t, cp, card, assembled)
 				require.Equal(t, assembled, mustOpenBuildFile(t, cp).AssembledCommit, "the saved build's assembled commit")
 			}
-			if tc.otherRev {
-				card = saveBuildStoryCard(t, cp, "chg", StatusConfirmed, refundStory("Refund over the limit waits for a manager"))
-			}
 			if tc.loseGit {
 				repoRoot := filepath.Dir(filepath.Dir(repo.workspace))
 				require.NoError(t, os.Rename(filepath.Join(repoRoot, ".git"), filepath.Join(t.TempDir(), "git-metadata")))
 			}
 			srv := roleServer(t, cp)
 			candidate := tc.candidate
-			body := `{"request_revision":"` + card.RequestRevision + `","candidate_commit":"` + candidate + `"}`
+			body := `{"candidate_commit":"` + candidate + `"}`
 			refusal, reason, step := tc.refusal, tc.reason, tc.step
 			if candidate == unknown {
 				reason = "candidate_commit " + unknown + " does not match this Studio build's assembled candidate commit " + repo.candidate
 				step = "see the assembled commit in the build view"
 			}
 
-			_, err = cp.VerifyChange(builder, &genhighbay.VerifyChangePayload{ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: candidate})
+			_, err = cp.VerifyChange(builder, &genhighbay.VerifyChangePayload{ChangeID: "chg", CandidateCommit: candidate})
 			assertRefusalSays(t, err, refusal, reason)
 			status, raw := httpCall(t, srv.URL, "builder", http.MethodPost, "/changes/chg/verifications", body)
 			assert.Equal(t, http.StatusConflict, status, raw)
@@ -391,7 +383,7 @@ func TestVerifyChangeRefusesWhatItCannotRunWithItsStep(t *testing.T) {
 			assert.Contains(t, refused.Message, reason, "over HTTP")
 			assert.True(t, strings.HasSuffix(refused.Message, step), "over HTTP the message ends with its step: %s", refused.Message)
 			failure, _ := mcpToolCall(t, srv.URL, "builder", "verify_change",
-				`{"change_id":"chg","request_revision":"`+card.RequestRevision+`","candidate_commit":"`+candidate+`"}`)
+				`{"change_id":"chg","candidate_commit":"`+candidate+`"}`)
 			assert.Contains(t, failure, reason, "through the MCP tool")
 			assert.Contains(t, failure, step, "through the MCP tool")
 			runs, _, err := verifyrun.List(runsDir, "alice@example.com", "chg")
@@ -456,7 +448,7 @@ func TestANewAcceptanceChangesOnlyTheTestsCommit(t *testing.T) {
 	verifyAfterAccepting := func(commit string) verify.Plan {
 		acceptTests(t, cp, "chg", commit)
 		run, err := cp.VerifyChange(asCaller("alice@example.com", CallerBuilder), &genhighbay.VerifyChangePayload{
-			ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: repo.candidate,
+			ChangeID: "chg", CandidateCommit: repo.candidate,
 		})
 		require.NoError(t, err)
 		var req verifyrun.Request
@@ -492,18 +484,18 @@ func TestVerifyChangeSaysWhoActsUntilTheTestsAreAccepted(t *testing.T) {
 	}{
 		{
 			name: "reported", tw: testWriterAssignment{State: testsReported, Findings: []string{}},
-			want: "(reported). Highbay is checking the Tester's report. The Builder continues its assigned work, or waits for Highbay if none remains. Trying a result live needs accepted tests. Highbay starts verification automatically when the build is ready.",
+			want: "Highbay is checking the Tester's report. The Builder continues its assigned work, or waits for Highbay if none remains. Trying a result live needs accepted tests. Highbay starts verification automatically when the build is ready.",
 		},
 		{
 			name: "needs changes", tw: testWriterAssignment{State: testsNeedChanges, Findings: []string{"refund_over_limit is missing"}, CheckedAt: time.Now()},
-			want: "(needs changes). The Tester fixes Highbay's findings and reports again. The Builder continues its assigned work, or waits for Highbay if none remains. Trying a result live needs accepted tests. Highbay starts verification automatically when the build is ready.",
+			want: "The Tester fixes Highbay's findings and reports again. The Builder continues its assigned work, or waits for Highbay if none remains. Trying a result live needs accepted tests. Highbay starts verification automatically when the build is ready.",
 		},
 		{
 			name: "could not run", tw: testWriterAssignment{
 				State: testsCouldNotRun, Findings: []string{}, Reason: "git could not write the tests branch",
 				Step: "Free disk space, then report again.", CheckedAt: time.Now(),
 			},
-			want: "(could not run). Highbay's check could not run (git could not write the tests branch). Build shows who acts next. The Builder continues its assigned work, or waits for Highbay if none remains. Trying a result live needs accepted tests. Highbay starts verification automatically when the build is ready.",
+			want: "Highbay's check could not run (git could not write the tests branch). Build shows who acts next. The Builder continues its assigned work, or waits for Highbay if none remains. Trying a result live needs accepted tests. Highbay starts verification automatically when the build is ready.",
 		},
 	}
 	for _, tc := range cases {
@@ -524,9 +516,9 @@ func TestVerifyChangeSaysWhoActsUntilTheTestsAreAccepted(t *testing.T) {
 			readBuilderCandidateFixture(t, cp, card, repo.candidate)
 
 			_, err := cp.VerifyChange(asCaller("alice@example.com", CallerBuilder), &genhighbay.VerifyChangePayload{
-				ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: repo.candidate,
+				ChangeID: "chg", CandidateCommit: repo.candidate,
 			})
-			assertRefusalSays(t, err, "tests_not_accepted", "The tests of this build are not accepted "+tc.want)
+			assertRefusalSays(t, err, "tests_not_accepted", "This build's tests aren't accepted yet. "+tc.want)
 			_, err = os.Stat(runsDir)
 			assert.ErrorIs(t, err, os.ErrNotExist, "no run is accepted")
 		})
@@ -554,7 +546,7 @@ func TestTestsNotAcceptedIsWordedForEachReader(t *testing.T) {
 	readBuilderCandidateFixture(t, cp, card, repo.candidate)
 
 	_, verifyErr := cp.VerifyChange(asCaller("alice@example.com", CallerBuilder), &genhighbay.VerifyChangePayload{
-		ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: repo.candidate,
+		ChangeID: "chg", CandidateCommit: repo.candidate,
 	})
 	target := mustOpenBuildFile(t, cp).newestAcceptedTarget()
 	_, approveErr := cp.ApproveMerge(asCaller("alice@example.com", CallerUser), &genhighbay.ApproveMergePayload{
@@ -566,8 +558,8 @@ func TestTestsNotAcceptedIsWordedForEachReader(t *testing.T) {
 		err    error
 		want   string
 	}{
-		{"builder", verifyErr, "The tests of this build are not accepted (reported). Highbay is checking the Tester's report. The Builder continues its assigned work, or waits for Highbay if none remains. Trying a result live needs accepted tests. Highbay starts verification automatically when the build is ready."},
-		{"user", approveErr, "the tests of this build are not accepted; their state is reported: Highbay is checking the test writer's report; Highbay starts verification automatically when the build is ready"},
+		{"builder", verifyErr, "This build's tests aren't accepted yet. Highbay is checking the Tester's report. The Builder continues its assigned work, or waits for Highbay if none remains. Trying a result live needs accepted tests. Highbay starts verification automatically when the build is ready."},
+		{"user", approveErr, "This build's tests aren't accepted yet. Highbay is checking the Tester's report. Highbay starts verification automatically when the build is ready."},
 	} {
 		t.Run(tc.reader, func(t *testing.T) {
 			var refusal *goa.ServiceError
@@ -790,7 +782,7 @@ func TestWrittenTestLayoutAcrossRegenerationMergeAndNextBuild(t *testing.T) {
 
 	saveAssembledCandidateFixture(t, cp, restored)
 	run, err := cp.VerifyChange(builder, &genhighbay.VerifyChangePayload{
-		ChangeID: card2.ChangeID, RequestRevision: card2.RequestRevision, CandidateCommit: restored,
+		ChangeID: card2.ChangeID, CandidateCommit: restored,
 	})
 	require.NoError(t, err)
 	assert.Equal(t, restored, run.CandidateCommit)
@@ -1222,7 +1214,7 @@ func startRunFor(t *testing.T, cp *ControlPlane, verifiable bool, card *genhighb
 	t.Helper()
 	if verifiable {
 		run, err := cp.VerifyChange(asCaller("alice@example.com", CallerBuilder), &genhighbay.VerifyChangePayload{
-			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, CandidateCommit: repo.candidate,
+			ChangeID: card.ChangeID, CandidateCommit: repo.candidate,
 		})
 		require.NoError(t, err)
 		return run.RunID

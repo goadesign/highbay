@@ -1433,11 +1433,11 @@ func TestCP1WorkspaceDesignSourceProvenanceAcrossProposeReviseAndReopen(t *testi
 	inForce, err := second.PreviewArchitecture(user, &genhighbay.PreviewArchitecturePayload{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision})
 	require.NoError(t, err)
 	assert.Equal(t, "orders", inForce.SystemName, "the confirmed revision keeps its own architecture while a proposal waits")
-	_, err = second.PreviewArchitecture(user, &genhighbay.PreviewArchitecturePayload{
+	replacedPreview, err := second.PreviewArchitecture(user, &genhighbay.PreviewArchitecturePayload{
 		ChangeID: card.ChangeID, RequestRevision: kept.ProposedRevision.RequestRevision,
 	})
-	assertServiceError(t, err, "conflict")
-	assert.ErrorContains(t, err, "neither the revision in force nor the proposed revision", "a replaced proposal is refused")
+	require.NoError(t, err)
+	assert.Equal(t, "orders", replacedPreview.SystemName, "a replaced proposal shows its own architecture")
 	adopted, err := second.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: card.ChangeID, RequestRevision: revised.ProposedRevision.RequestRevision,
 		Answers: map[string]string{}, Examples: revised.ProposedRevision.Examples,
@@ -1446,6 +1446,12 @@ func TestCP1WorkspaceDesignSourceProvenanceAcrossProposeReviseAndReopen(t *testi
 	finalPreview, err := second.PreviewArchitecture(guide, &genhighbay.PreviewArchitecturePayload{ChangeID: card.ChangeID, RequestRevision: adopted.RequestRevision})
 	require.NoError(t, err)
 	assert.Equal(t, "shipping", finalPreview.SystemName)
+	earlier, err := second.PreviewArchitecture(asCaller("alice@example.com", CallerBuilder), &genhighbay.PreviewArchitecturePayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+	})
+	require.NoError(t, err, "a Builder whose build is from the earlier version can still read it")
+	assert.Equal(t, card.RequestRevision, earlier.RequestRevision)
+	assert.Equal(t, "orders", earlier.SystemName)
 	require.NoError(t, second.Close())
 	third := newControlPlane(t, opts)
 	reopened, err := third.PreviewArchitecture(guide, &genhighbay.PreviewArchitecturePayload{ChangeID: card.ChangeID, RequestRevision: adopted.RequestRevision})

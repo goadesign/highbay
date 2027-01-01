@@ -5014,15 +5014,15 @@ included, belongs to the Tester; Highbay regenerates `eval/gen/` in
 `.highbay-tests` when `get_test_writer_assignment` marks an assigned build's
 assignment read and on each report.
 
-Every call requires an open, undropped build in force with the Builder's
-slice assignment read. It writes the mocks only; call
+Every call requires an open, undropped build with the Builder's slice
+assignment read. It writes the mocks only; call
 [`check_project`](#check_project) to build and test before committing. An
 error means nothing was written; a warning means the mocks were written.
 
 | Refusal | When |
 | --- | --- |
 | `no_build` (`409`) | No build is open, the open build was dropped, or the Studio build changes only flows or examples and has no Builder slice (`This Studio build updates Flows or Examples only and has no Builder slice to check.`). |
-| `conflict` (`409`) | The open build is of an earlier revision (`in_force: false`); the user builds the agreed revision first. Also when every slice of the Builder's slot is already checked (`All slices assigned to your Builder slot are already verified. Highbay runs verification once all slices and tests are ready and will tell you in Project channel if it needs a repair.`), the Builder has no active slice (`generate_code requires an active service slice assignment. Call get_builder_assignment first.`), or the base commit has no import inventory or `go.mod` (`start the build again from the views page`). |
+| `conflict` (`409`) | Every slice of the Builder's slot is already checked (`All slices assigned to your Builder slot are already verified. Highbay runs verification once all slices and tests are ready and will tell you in Project channel if it needs a repair.`), the Builder has no active slice (`generate_code requires an active service slice assignment. Call get_builder_assignment first.`), or the base commit has no import inventory or `go.mod` (`start the build again from the views page`). |
 | `assignment_unread` (`409`) | The Builder has not read the open build's assignment, or its current slice; call `get_builder_assignment` first. Also after a failed verification reopened slices for repair. |
 | `copy_off_branch` (`409`) | Git state prevents using the working copy. The refusal names the observed condition and who acts. When changes need the owner's review, the copy stays in place and the owner sees the same evidence in Build. |
 | `working_folder_missing` (`409`) | The Builder's working folder is missing or not a directory. |
@@ -5453,8 +5453,9 @@ original capture.
 
 Pass `change_id` and `request_revision` to either `POST /changes/preview`
 or the MCP tool `preview_architecture`. Both read the architecture saved
-with the revision in force or the proposal beside a confirmed revision.
-The user reads it before agreeing and starting work.
+with that revision: the one in force, a proposal, or an earlier one, such as
+the revision an open build was started from. The user reads a proposal's
+architecture before agreeing and starting work.
 
 HTTP returns the full `ArchitecturePreviewResult` with C4 containers and
 relationships, agent policies, and evaluated tool contracts. MCP returns
@@ -5475,7 +5476,7 @@ and review status.
 | Refusal | When |
 | --- | --- |
 | `not_found` (`404`) | No card has this `change_id`. |
-| `conflict` (`409`) | `request_revision` names neither the revision in force nor the proposed revision, for example a proposal another proposal replaced. |
+| `conflict` (`409`) | `request_revision` names no saved revision of the change. |
 | `unprocessable` (`422`) | The revision holds no saved architecture (the Architect calls `refresh_story`, then `revise_change` with its `op_id`), the design declares no Goa API or service container, or an agent declares no positive `TimeBudget` and `DefaultCaps(MaxToolCalls)`. |
 
 #### `diff`
@@ -5499,8 +5500,10 @@ it with [`start_live_target`](#start_live_target) to try prompt wording with
 **Output:** `LiveTargetRecord` (`candidate_commit`, `url`, `message`).
 
 Checks the owner's confirmed change and builds the candidate as verification
-does. Without stored verification settings, the current revision must have a
-build whose tests Highbay accepted. The candidate's programs come from
+does. Without stored verification settings, the change must have an open
+build whose tests Highbay accepted. An open build runs at its own
+`request_revision`, also after the user agrees to a newer one. The candidate's
+programs come from
 `candidate_commit`. The test program comes from the accepted tests commit
 and starts them with `--live`. When that generated command declares it needs
 no model gateway, Highbay starts the services without a model connection.
@@ -5541,7 +5544,7 @@ building continues if the caller disconnects. When an accepted start fails,
 | --- | --- |
 | `not_found` (`404`), `forbidden` (`403`) | The change does not exist or belongs to another owner. Take `change_id` from the Builder's assignments. |
 | `conflict` (`409`) | The change is not confirmed, the commit is not in the repository, or the project folder was replaced. Without stored verification settings, a candidate that changes hand-written files of the test module or shares no history with the accepted tests is also refused. Follow the named user or builder step; after restoring and committing the test module, retry the intended verification or live-target start. |
-| `no_build` (`409`), `tests_not_accepted` (`409`) | Without stored settings, the current revision has no build or its tests are not accepted. The message names who acts. For `tests_not_accepted`, the Builder continues its assigned work or waits for Highbay; `start_live_target` requires accepted tests, and Highbay starts verification automatically when the build is ready. |
+| `no_build` (`409`), `tests_not_accepted` (`409`) | Without stored settings, the change has no open build or the build's tests are not accepted. The message names who acts. For `tests_not_accepted`, the Builder continues its assigned work or waits for Highbay; `start_live_target` requires accepted tests, and Highbay starts verification automatically when the build is ready. |
 | `no_test_layout` (`409`) | The required Highbay test module is missing. Follow the same layout step as verification. |
 | `live_model_required` (`409`) | The accepted tests need a model and none is chosen. Nothing changed. Choose one on **Try it live** or with [`configure_model`](#configure_model), or run `highbay` from a shell with the provider's API key, then start again. |
 | `live_target_failed` (`422`) | Building or starting failed. For written tests, the Builder fixes the candidate's startup, or the Tester corrects its acceptance package and reports again. If the earlier target's processes could not be confirmed stopped, restart Highbay before another start. |
@@ -5802,8 +5805,10 @@ module replacements.
 #### `verify_change`
 
 `POST /changes/{change_id}/verifications`. **Input:** `change_id`,
-`request_revision`, `candidate_commit`. **Output:**
-`VerificationRun`.
+`candidate_commit`. **Output:** `VerificationRun`. Its `request_revision` is
+the one the open build was started from. When the user agrees to a newer one
+while the build is open, the Builder keeps working on the build's revision and
+verifies it, until the user updates or replaces the build.
 
 Highbay starts verification automatically when the candidate is assembled
 and its tests are ready. An explicit call with that candidate commit starts
@@ -5816,8 +5821,8 @@ Which tests run depends on the project:
 
 | The project has | Tests that run |
 | --- | --- |
-| No stored verification settings | The tests Highbay accepted for the user's build of this revision, at their tests commit (`get_build` shows `tests.state == "accepted"`). The run builds the application's programs from `candidate_commit` and the [evaluator command](#system-test-module) from the tests commit. It reads both from Git. The build's base commit lists the program packages in `gen/highbay_imports.json`, and each must exist in the candidate. Services without a command have no binary in this list. Both commits need `go.mod` and `eval/go.mod`. The tests commit must also include the generated evaluator command. |
-| Stored verification settings | The evaluator the settings name, at their `suite_commit`, starting the binaries the settings name. The change's open, undropped build of the agreed revision is still required for the Builder's working copy and branch. |
+| No stored verification settings | The tests Highbay accepted for the open build, at their tests commit (`get_build` shows `tests.state == "accepted"`). The run builds the application's programs from `candidate_commit` and the [evaluator command](#system-test-module) from the tests commit. It reads both from Git. The build's base commit lists the program packages in `gen/highbay_imports.json`, and each must exist in the candidate. Services without a command have no binary in this list. Both commits need `go.mod` and `eval/go.mod`. The tests commit must also include the generated evaluator command. |
+| Stored verification settings | The evaluator the settings name, at their `suite_commit`, starting the binaries the settings name. The change's open, undropped build is still required for the Builder's working copy and branch. |
 
 For an explicit call, read `assembled_commit` in the
 build's target progress and pass it as `candidate_commit`. A build that
@@ -5857,12 +5862,12 @@ provider's settings.
 
 | Refusal (all `409`) | When and the step |
 | --- | --- |
-| `no_build` | No build is open, the open build belongs to another change or is of an earlier revision, the user dropped the build, or the build was started without a Tester while verification settings were stored and they have since been removed. The user builds again. |
+| `no_build` | No build is open, the open build belongs to another change, the user dropped the build, or the build was started without a Tester while verification settings were stored and they have since been removed. The user builds again. |
 | `build_branch_mismatch` | `candidate_commit` is not on the open build's branch `highbay/build-<n>`, does not descend from the project commit the build started from, is that commit itself, or holds commits from another build's branch. |
 | `design_changed_outside` | A design file at `candidate_commit`'s merge base with the project's commit was changed outside Highbay. |
-| `tests_not_accepted` | Highbay has not accepted the build's tests. The message names their state (assigned, reported, needs changes, could not run) and who acts next, and ends with the Builder's own step, for example `The tests of this build are not accepted (reported). Highbay is checking the Tester's report. The Builder continues its assigned work, or waits for Highbay if none remains. Trying a result live needs accepted tests. Highbay starts verification automatically when the build is ready.`. |
+| `tests_not_accepted` | Highbay has not accepted the build's tests. The message says what is happening to them and who acts next, and ends with the Builder's own step, for example `This build's tests aren't accepted yet. Highbay is checking the Tester's report. The Builder continues its assigned work, or waits for Highbay if none remains. Trying a result live needs accepted tests. Highbay starts verification automatically when the build is ready.`. |
 | `no_test_layout` | A commit lacks the layout, naming what is missing (in a system, also a service's `./services/<svc>/cmd/<svc>`): the Builder fixes its commit, or the Tester reports again for the tests commit. Also an accepted tests commit the repository does not hold (the Tester reports again, or the user builds again), and a project folder in no Git repository (make it one and commit). |
-| `conflict` | The card is not confirmed or `request_revision` is stale; on a Studio build, not every slice is checked and assembled (`Highbay starts Studio verification once every service slice has passed check_project and the tests are ready.`), `candidate_commit` is not the assembled commit (`… see the assembled commit in the build view`), or a [contract check](#studio-candidate-checks) fails; Highbay is using the Builder's working copy (call `verify_change` again when that operation has ended); `candidate_commit` is not in the repository (commit it and try again) or shares no history with the project's current commit; without stored verification settings, `candidate_commit` changes the Tester's files in `eval/` (see below) or shares no commit with the accepted tests commit (build the change again from the project's current commit, then read the new assignments and verify again); or the project folder was replaced after the server started (stop and start Highbay). |
+| `conflict` | The card is not confirmed; on a Studio build, not every slice is checked and assembled (`Highbay starts Studio verification once every service slice has passed check_project and the tests are ready.`), `candidate_commit` is not the assembled commit (`… see the assembled commit in the build view`), or a [contract check](#studio-candidate-checks) fails; Highbay is using the Builder's working copy (call `verify_change` again when that operation has ended); `candidate_commit` is not in the repository (commit it and try again) or shares no history with the project's current commit; without stored verification settings, `candidate_commit` changes the Tester's files in `eval/` (see below) or shares no commit with the accepted tests commit (build the change again from the project's current commit, then read the new assignments and verify again); or the project folder was replaced after the server started (stop and start Highbay). |
 
 When Highbay uses the project's tests, verification and live targets compare
 the candidate's `eval/` files with the last commit it shares with the accepted
@@ -7138,7 +7143,7 @@ the current agreed revision, including its target and passed run.
 | Field | Meaning |
 | --- | --- |
 | `request_revision`, `started_at` | The revision built and when. |
-| `in_force` | `true` while that revision is the agreed one, including while a proposed revision waits; `false` when adoption or confirmation changes the agreed `request_revision`. Adopting a refreshed draft with unchanged content can keep it `true`. The build is not redone by itself. |
+| `in_force` | `true` while that revision is the agreed one, including while a proposed revision waits; `false` when adoption or confirmation changes the agreed `request_revision`. Adopting a refreshed draft with unchanged content can keep it `true`. The build is not redone by itself: its Builder and Tester continue on the build's revision until the user updates or replaces the build. |
 | `taking` | How the open build stands with the project folder's branch: `building`, `verification_unreadable` when damage makes the current result unknown, `passed` (with `run_id`, `candidate_commit`, `candidate_branch`, `tests`, and `base_in_branch`), `merged` when Git already holds the passed run, or `dropped` (with `kept_branches`). |
 | `approval` | `none` before approval, `verified` when the recorded approval still has matching evidence, or `evidence_unreadable` when the approval remains on record but its run cannot prove it. |
 | `early_agreement_review` | The waived review of this build's Agreement, even when a newer Agreement is in force. `proposal_revision` names the proposal the Skeptic inspected. `reported` indicates the review was submitted. `late_findings` records those observations, with an empty array after a completed review that filed none. The workspace verdict reports this same review. Validate reads independent review evidence for all Agreements the selected run checked. |

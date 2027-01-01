@@ -10902,6 +10902,8 @@ async function checkRetainedRepairInBrowser(tab, input, { retained, savedAddress
     document.querySelector('[aria-label="Discarded repairs"]')?.textContent.includes('Removed entry from Discarded repairs.')`,
   "Removing the last entry did not keep a visible confirmation");
   if (captureDirectory) await setViewport(tab, 1440, 900);
+  await navigate(tab, savedAddress);
+  await must(saved, "Removing the discarded entry changed the saved request or active repair");
 }
 
 // captureRepairDiff waits for the sheet's finite transitions at each viewport.

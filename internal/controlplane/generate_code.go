@@ -80,9 +80,6 @@ func (c *ControlPlane) GenerateCode(
 	if err != nil {
 		return nil, recordBuildError(span, err, "read builder working copy")
 	}
-	if !ready.build.inForce {
-		return nil, genhighbay.MakeConflict(errors.New("The open build is for an earlier agreed revision; ask the user to build the current agreed revision on the views page."))
-	}
 	if ready.sliceServiceKey == "" {
 		return nil, genhighbay.MakeConflict(errors.New(
 			"generate_code requires an active service slice assignment. Call get_builder_assignment first.",

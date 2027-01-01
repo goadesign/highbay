@@ -201,7 +201,9 @@ export function createDiscardedRepairActions(host: DiscardedRepairActionsHost) {
       dialog.error = result.message;
     }
     host.render();
-    if (!result.ok && (result.status === 404 || result.status === 409)) await host.rereadAfterAction();
+    // A read started before the write can still hold the old row. A fresh
+    // read replaces it after a confirmed removal or a stale-row refusal.
+    if (result.ok || result.status === 404 || result.status === 409) await host.rereadAfterAction();
   }
 
   // A lost reply authorizes exactly one fresh read per click. A missing entry

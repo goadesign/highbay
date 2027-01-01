@@ -29,17 +29,17 @@ func TestTestsNotAcceptedEndsWithBuilderStep(t *testing.T) {
 	t.Parallel()
 	step := " The Builder continues its assigned work, or waits for Highbay if none remains. Trying a result live needs accepted tests. Highbay starts verification automatically when the build is ready."
 	sentences := map[string]string{
-		testsAssigned:    "(assigned). The Tester writes the required tests and reports them finished." + step,
-		testsReported:    "(reported). Highbay is checking the Tester's report." + step,
-		testsNeedChanges: "(needs changes). The Tester fixes Highbay's findings and reports again." + step,
-		testsCouldNotRun: "(could not run). Highbay's check could not run (git could not write the tests branch). Build shows who acts next." + step,
+		testsAssigned:    "The Tester writes the required tests and reports them finished." + step,
+		testsReported:    "Highbay is checking the Tester's report." + step,
+		testsNeedChanges: "The Tester fixes Highbay's findings and reports again." + step,
+		testsCouldNotRun: "Highbay's check could not run (git could not write the tests branch). Build shows who acts next." + step,
 	}
 	for _, saved := range notAcceptedStates {
 		t.Run(saved.State, func(t *testing.T) {
 			var refusal *goa.ServiceError
 			require.ErrorAs(t, refuseTestsNotAccepted(saved), &refusal)
 			assert.Equal(t, "tests_not_accepted", refusal.Name)
-			assert.Equal(t, "The tests of this build are not accepted "+sentences[saved.State], refusal.Message)
+			assert.Equal(t, "This build's tests aren't accepted yet. "+sentences[saved.State], refusal.Message)
 		})
 	}
 }

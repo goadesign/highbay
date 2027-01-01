@@ -808,7 +808,7 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"stop_result", "POST", "/live-target/result/stop", fmt.Sprintf(`{"app_id":%q,"discard_prompts":[]}`, strings.Repeat("a", 64))},
 		{"get_live_target", "GET", "/live-target", ""},
 		{"get_model_connection", "GET", "/cp1/model", ""},
-		{"verify_change", "POST", "/changes/change/verifications", fmt.Sprintf(`{"request_revision":%q,"candidate_commit":%q}`, revision, commit)},
+		{"verify_change", "POST", "/changes/change/verifications", fmt.Sprintf(`{"candidate_commit":%q}`, commit)},
 		{"get_verification", "GET", "/verifications/run", ""},
 		{"review_verification", "GET", "/verifications/run/review", ""},
 		{"prepare_merge_review", http.MethodPost, "/verifications/" + mergeRun + "/merge-review", ""},

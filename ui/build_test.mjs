@@ -13765,6 +13765,7 @@ test("discard removal sends the confirmed action once and checks a lost reply by
   reply = { ok: true, result: undefined };
   await removal.confirmDiscardRemoval();
   assert.equal(workspace.discarded_repairs.length, 0);
+  assert.equal(reads, 3, "a confirmed removal replaces the overview after the write");
   assert.equal(removal.discardRemovalNotice().message, "Moved folder to Trash. Branch repairs/attempt stays in your repository.");
 });
 
