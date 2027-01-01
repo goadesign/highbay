@@ -75,6 +75,7 @@ export function createVerdictActions(host: VerdictActionsHost) {
     }
     if (verdict === null) return "unreadable";
     const history = verdict.history;
+    if (history.unreadable_runs.some((item) => !attempt.knownRunIDs.has(item.run_id))) return "unreadable";
     const runs = history.runs.filter((item) =>
       item.target_id === attempt.targetID && !attempt.knownRunIDs.has(item.run_id));
     if (runs.length === 1) {
@@ -82,8 +83,7 @@ export function createVerdictActions(host: VerdictActionsHost) {
       navigate({ kind: "verdict", id: run.change_id, runID: run.run_id });
       return "saved";
     }
-    const hasUnreadableNewRun = history.unreadable_runs.some((item) => !attempt.knownRunIDs.has(item.run_id));
-    return runs.length === 0 && !hasUnreadableNewRun ? "missing" : "unreadable";
+    return runs.length === 0 ? "missing" : "unreadable";
   }
 
   async function checkReply() {

@@ -160229,13 +160229,14 @@ let merged = host.getWorkspace()?.merged.find((item) => item.change_id === attem
 return merged?.landing !== void 0 ? (host.showMerged({ summary: merged.summary, branch: merged.landing.branch, commit: merged.landing.head_commit }), navigate({ kind: "project" }), "saved") : verdict === null || merged !== void 0 ? "unreadable" : "missing";
 }
 if (verdict === null) return "unreadable";
-let history = verdict.history, runs = history.runs.filter((item) => item.target_id === attempt.targetID && !attempt.knownRunIDs.has(item.run_id));
+let history = verdict.history;
+if (history.unreadable_runs.some((item) => !attempt.knownRunIDs.has(item.run_id))) return "unreadable";
+let runs = history.runs.filter((item) => item.target_id === attempt.targetID && !attempt.knownRunIDs.has(item.run_id));
 if (runs.length === 1) {
 let [run] = runs;
 return navigate({ kind: "verdict", id: run.change_id, runID: run.run_id }), "saved";
 }
-let hasUnreadableNewRun = history.unreadable_runs.some((item) => !attempt.knownRunIDs.has(item.run_id));
-return runs.length === 0 && !hasUnreadableNewRun ? "missing" : "unreadable";
+return runs.length === 0 ? "missing" : "unreadable";
 }
 async function checkReply() {
 if (state.pending || recovery === void 0 || getAddress() !== recovery.before) return;

@@ -11463,6 +11463,10 @@ test("lost merge and verification replies settle through exact saved results wit
   actions.recoveryNotice().check();
   await nextTurn();
   assert.equal(actions.recoveryNotice()?.phase, "unreadable", "a newly unreadable run prevents a conclusive empty check");
+  afterRead = { history: { runs: [newer, otherTarget, restored, first], unreadable_runs: [{ run_id: "another-new-run" }] } };
+  actions.recoveryNotice().check();
+  await nextTurn();
+  assert.equal(visible, before, "a readable run and a newly unreadable run cannot identify a unique result");
   afterRead = { history: { runs: [newer, otherTarget, restored, first], unreadable_runs: [] } };
   actions.recoveryNotice().check();
   await nextTurn();
