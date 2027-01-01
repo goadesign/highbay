@@ -57,7 +57,7 @@ export function workspaceAfterDiscard(
 
 // ActionState is one Discover action group's step waiting for its reply, or
 // the error its last failed reply left.
-type ActionState<Step> = { pending: Step | null; error: string | null };
+type ActionState<Step> = { pending: Step | null; error: string | null; warning?: string };
 
 function actionState<Step>(): ActionState<Step> {
   return { pending: null, error: null };
@@ -215,13 +215,14 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     step: NonNullable<(typeof state)[Group]["pending"]>,
     request: () => Promise<Outcome<Result>>,
     accept: (result: Result) => string,
-    settle: (failure: Failure, reread: boolean | "outdated") => string | null = (failure) => failure.message,
+    settle: (failure: Failure, reread: boolean | "outdated") => string | { warning: string } | null = (failure) => failure.message,
   ) {
     const action: ActionState<typeof step> = state[group];
     if (action.pending !== null || !host.canAct()) return;
     if (group === "baseline") checks.beginAction();
     action.pending = step;
     action.error = null;
+    action.warning = undefined;
     const visit = host.visit();
     host.render();
     const result = await request();
@@ -235,7 +236,11 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     const reread = await host.rereadAfterAction();
     if (state[group] !== action) return;
     action.pending = null;
-    if (!result.ok) action.error = settle(result, reread);
+    if (!result.ok) {
+      const feedback = settle(result, reread);
+      if (typeof feedback === "string") action.error = feedback;
+      else action.warning = feedback?.warning;
+    }
     host.render();
     return result;
   }
@@ -260,13 +265,14 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     if (!replyUnconfirmed(failure)) return failure.message;
     const saved = reread ? host.getAdoption()?.baseline : undefined;
     if (saved !== undefined && saved.commit === commit && saved.op_id !== before) return null;
-    return "Highbay didn’t get a reply. The baseline check may already have started.";
+    return { warning: "Highbay didn’t get a reply. The baseline check may already have started." };
   }
 
   // A fresh check and cleanup retry both act on the displayed baseline.
   function retryBaselineCleanup(opID: string) {
     if (state.baseline.pending !== null) return;
     state.baseline.error = null;
+    state.baseline.warning = undefined;
     return checks.retryCleanup(opID);
   }
 
@@ -781,7 +787,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
         return null;
       }
       if (sameCandidate && repair.message === failure.message) return null;
-      return replyUnconfirmed(failure) ? "Highbay didn’t get a reply. The repair may already be applying." : failure.message;
+      return replyUnconfirmed(failure) ? { warning: "Highbay didn’t get a reply. The repair may already be applying." } : failure.message;
     });
     await readEvidence(result);
   }
@@ -842,7 +848,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
         return null;
       }
       if (sameCandidate && cleanup.message === failure.message) return null;
-      return replyUnconfirmed(failure) ? "Highbay didn’t get a reply. The cleanup may already be applying." : failure.message;
+      return replyUnconfirmed(failure) ? { warning: "Highbay didn’t get a reply. The cleanup may already be applying." } : failure.message;
     });
     await readEvidence(result);
   }

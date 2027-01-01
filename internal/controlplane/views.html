@@ -133478,7 +133478,7 @@ reportSeq += 1, state.storyReport = emptyStoryReport(), host.render();
 async function runAction(group, step, request, accept, settle2 = (failure2) => failure2.message) {
 let action = state[group];
 if (action.pending !== null || !host.canAct()) return;
-group === "baseline" && checks.beginAction(), action.pending = step, action.error = null;
+group === "baseline" && checks.beginAction(), action.pending = step, action.error = null, action.warning = void 0;
 let visit2 = host.visit();
 host.render();
 let result = await request();
@@ -133488,8 +133488,13 @@ let status = accept(result.result);
 host.visit() === visit2 && host.announceStatus(status);
 }
 let reread = await host.rereadAfterAction();
-if (state[group] === action)
-return action.pending = null, result.ok || (action.error = settle2(result, reread)), host.render(), result;
+if (state[group] === action) {
+if (action.pending = null, !result.ok) {
+let feedback = settle2(result, reread);
+typeof feedback == "string" ? action.error = feedback : action.warning = feedback?.warning;
+}
+return host.render(), result;
+}
 }
 function runBaseline(commit) {
 let before = host.getAdoption()?.baseline?.op_id;
@@ -133515,11 +133520,11 @@ return runAction(
 function baselineStartReply(failure2, reread, before, commit) {
 if (!replyUnconfirmed(failure2)) return failure2.message;
 let saved = reread ? host.getAdoption()?.baseline : void 0;
-return saved !== void 0 && saved.commit === commit && saved.op_id !== before ? null : "Highbay didn\u2019t get a reply. The baseline check may already have started.";
+return saved !== void 0 && saved.commit === commit && saved.op_id !== before ? null : { warning: "Highbay didn\u2019t get a reply. The baseline check may already have started." };
 }
 function retryBaselineCleanup(opID) {
 if (state.baseline.pending === null)
-return state.baseline.error = null, checks.retryCleanup(opID);
+return state.baseline.error = null, state.baseline.warning = void 0, checks.retryCleanup(opID);
 }
 function openCheckGuide(opID) {
 let subject = checks.confirmationSubject(opID);
@@ -133798,7 +133803,7 @@ candidate_commit: candidateCommit,
 check_op_id: checkOpID
 }), (repair) => (clearCandidateReview("repair", repairID), repair.reason.type === "failed_baseline" ? "Baseline test repair merged." : "Update applied."), (failure2, reread) => {
 let { repair } = host.getCheckedReviews(), sameCandidate = reread === !0 && repair?.repair_id === repairID && repair.candidate?.commit === candidateCommit && repair.candidate.candidate_check.op_id === checkOpID;
-return sameCandidate && (repair.state === "merging" || repair.state === "merged") ? (clearCandidateReview("repair", repairID), null) : sameCandidate && repair.message === failure2.message ? null : replyUnconfirmed(failure2) ? "Highbay didn\u2019t get a reply. The repair may already be applying." : failure2.message;
+return sameCandidate && (repair.state === "merging" || repair.state === "merged") ? (clearCandidateReview("repair", repairID), null) : sameCandidate && repair.message === failure2.message ? null : replyUnconfirmed(failure2) ? { warning: "Highbay didn\u2019t get a reply. The repair may already be applying." } : failure2.message;
 });
 await readEvidence(result);
 }
@@ -133861,7 +133866,7 @@ candidate_commit: candidateCommit,
 check_op_id: checkOpID
 }), () => (clearCandidateReview("cleanup", cleanupID), "Legacy cleanup applied."), (failure2, reread) => {
 let { cleanup } = host.getCheckedReviews(), sameCandidate = reread === !0 && cleanup?.cleanup_id === cleanupID && cleanup.candidate?.commit === candidateCommit && cleanup.candidate.module_check.op_id === checkOpID;
-return sameCandidate && (cleanup.state === "merging" || cleanup.state === "merged") ? (clearCandidateReview("cleanup", cleanupID), null) : sameCandidate && cleanup.message === failure2.message ? null : replyUnconfirmed(failure2) ? "Highbay didn\u2019t get a reply. The cleanup may already be applying." : failure2.message;
+return sameCandidate && (cleanup.state === "merging" || cleanup.state === "merged") ? (clearCandidateReview("cleanup", cleanupID), null) : sameCandidate && cleanup.message === failure2.message ? null : replyUnconfirmed(failure2) ? { warning: "Highbay didn\u2019t get a reply. The cleanup may already be applying." } : failure2.message;
 });
 await readEvidence(result);
 }
@@ -134019,7 +134024,11 @@ function edit(draft) {
 state.sendingMessage || (clearChoice(), write(draft));
 }
 function setFiles(files) {
-state.sendingMessage || (clearChoice(), state.channelFiles = files);
+state.sendingMessage || (clearChoice(), state.channelFiles = files, clearUnconfirmedIfEmpty());
+}
+function clearUnconfirmedIfEmpty() {
+let draft = state.channelDraft;
+draft.unconfirmed && draft.words.trim() === "" && state.channelFiles.length === 0 && (state.channelDraft = { ...draft, unconfirmed: void 0 });
 }
 function clearChoice() {
 state.channelReplyChoice = null, state.channelDraftNotice = null;
@@ -134027,14 +134036,19 @@ state.channelReplyChoice = null, state.channelDraftNotice = null;
 function startSend() {
 clearChoice(), state.sendingMessage = !0;
 }
-function finishSend(posted) {
+function finishSend(delivery) {
 let choice = state.channelReplyChoice;
-if (state.sendingMessage = !1, clearChoice(), !!posted)
+if (state.sendingMessage = !1, clearChoice(), delivery !== void 0) {
+if (delivery !== "posted") {
+state.channelDraft = { ...state.channelDraft, unconfirmed: delivery === "unconfirmed" };
+return;
+}
 if (state.channelFiles = [], choice?.kind === "next") {
 let { recipient, replyTo } = choice.reply;
 write({ ...emptyDraft, recipient, replyTo });
 } else
 write(emptyDraft);
+}
 }
 function occupied() {
 return hasDraftContent() || state.channelDraft.replyTo !== void 0;
@@ -134059,7 +134073,7 @@ return sameDraft(restore(), state.channelDraft) ? "" : state.channelDraft.words;
 }
 function write(draft) {
 let canSave = !anotherTabHasDraft();
-if (state.channelDraft = draft, !canSave) return;
+if (state.channelDraft = draft, clearUnconfirmedIfEmpty(), !canSave) return;
 saveStoredValue(wordsKey, draft.words === "" ? null : draft.words), saveStoredValue(replyKey, draft.replyTo === void 0 ? null : String(draft.replyTo));
 let recipient = encodeRecipient(draft.recipient);
 saveStoredValue(recipientKey, recipient === "team" ? null : recipient);
@@ -134303,7 +134317,7 @@ storedValue(draft.storageKey) === storedAgentReply(draft) && saveStoredValue(dra
 function setAgentMessageWords(key, words) {
 let draft = state.agentMessageDrafts.get(key);
 if (draft === void 0 || draft.sending) return;
-let next = { ...draft, words, error: void 0 };
+let next = { ...draft, words, error: void 0, unconfirmed: words.trim() === "" ? void 0 : draft.unconfirmed };
 state.agentMessageDrafts.set(key, next), saveStoredValue(next.storageKey, storedAgentReply(next)), host.render();
 }
 async function sendAgentMessage(role) {
@@ -134959,7 +134973,6 @@ return reading.inboxHasPost(this.conversation?.messages ?? []);
 quickMessageOpen: !1,
 quickMessageOpener: null,
 channelError: null,
-channelSendUnconfirmed: !1,
 channelReadError: null,
 terminal: null,
 terminalExpanded: !1,
@@ -135259,7 +135272,7 @@ async function sendChannelMessage() {
 let draft = state.channelDraft, files = state.channelFiles;
 if (state.sendingMessage || !host.canAct() || draft.words.trim() === "" && files.length === 0) return;
 channel.startSend(), state.channelError = null, host.render();
-let wasPosted = !1;
+let delivery;
 try {
 let attachments = await encodeAttachments(files), recipient = draft.recipient, text = draft.words;
 recipient.to === "team" && recipient.broadcast && !/(?:^|\s)@all\b/i.test(text) && (text = text.trim() === "" ? "@all" : "@all ".concat(text));
@@ -135270,11 +135283,11 @@ text,
 attachments,
 reply_to: draft.replyTo
 }), posted = postedFromSend(result);
-posted !== void 0 && (wasPosted = !0, rememberAcceptedMessage(posted), resetChannelReadingToLatest()), state.channelSendUnconfirmed = !result.ok && posted === void 0 && replyUnconfirmed(result), !result.ok && !state.channelSendUnconfirmed && (state.channelError = result.message);
+posted !== void 0 ? (delivery = "posted", rememberAcceptedMessage(posted), resetChannelReadingToLatest()) : delivery = !result.ok && replyUnconfirmed(result) ? "unconfirmed" : "refused", !result.ok && delivery !== "unconfirmed" && (state.channelError = result.message);
 } catch {
 state.channelError = "A selected file could not be read. Remove it and attach it again.";
 } finally {
-channel.finishSend(wasPosted), host.render(), wasPosted ? host.refresh() : state.channelSendUnconfirmed && forceChannelRefresh();
+channel.finishSend(delivery), host.render(), delivery === "posted" ? host.refresh() : delivery === "unconfirmed" && forceChannelRefresh();
 }
 }
 function openTerminal(role, opener) {
@@ -136940,6 +136953,7 @@ disabled,
 availability,
 startingBaseline,
 baselineError,
+baselineWarning,
 checkControls,
 canStartRepair = !1,
 startingRepair = !1,
@@ -137050,7 +137064,7 @@ children: outputButtonLabel
 function focusBaselineNotice(event) {
 document.activeElement === event.currentTarget && document.getElementById(baselineNoticeID)?.focus();
 }
-let showBaselineSection = importReviewEvidence !== void 0 || !omitBaseline && showBaseline && (!firstCommitTest || baselineError !== null), showDependencyCheck = checkControls !== void 0 && (adoption.next_action === "checking_design_dependencies" || dependencyRestart);
+let showBaselineSection = importReviewEvidence !== void 0 || !omitBaseline && showBaseline && (!firstCommitTest || baselineError !== null || baselineWarning !== void 0), showDependencyCheck = checkControls !== void 0 && (adoption.next_action === "checking_design_dependencies" || dependencyRestart);
 return discoverOpening && !compactRecovery && repositoryFindings === null && !showHomeServiceFailure && !showDependencyCheck && !showBaselineSection && next !== "resolve_findings" ? null : /* @__PURE__ */ (0, import_jsx_runtime80.jsxs)(
 "section",
 {
@@ -137136,7 +137150,7 @@ disabled,
 recoverFocus: discoverOpening ? void 0 : recoverFocus
 }
 ),
-importReviewEvidence ?? (!omitBaseline && showBaseline && (!firstCommitTest || baselineError !== null) ? /* @__PURE__ */ (0, import_jsx_runtime80.jsxs)("div", { className: "adoption-baseline", "data-recovery": compactRecovery || void 0, children: [
+importReviewEvidence ?? (!omitBaseline && showBaseline && (!firstCommitTest || baselineError !== null || baselineWarning !== void 0) ? /* @__PURE__ */ (0, import_jsx_runtime80.jsxs)("div", { className: "adoption-baseline", "data-recovery": compactRecovery || void 0, children: [
 compactRecovery ? /* @__PURE__ */ (0, import_jsx_runtime80.jsxs)("p", { ref: setHeading, id: baselineNoticeID, className: "adoption-baseline-copy", tabIndex: -1, children: [
 openRequest === "other_commit" && baseline !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime80.jsxs)(import_jsx_runtime80.Fragment, { children: [
 "Checked commit ",
@@ -137184,6 +137198,7 @@ onOpenTest: (failure2, opener) => onOpenFailedTest(baseline.op_id, outputPaneTit
 }
 ) : null,
 baselineError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime80.jsx)("p", { className: "workspace-error", role: "alert", children: baselineError }),
+baselineWarning === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime80.jsx)(Alert, { variant: "warning", role: "status", children: baselineWarning }),
 baselineChangeError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime80.jsx)("p", { className: "workspace-error", role: "alert", children: baselineChangeError }),
 canStartRepair && repairError !== null ? /* @__PURE__ */ (0, import_jsx_runtime80.jsx)("p", { className: "workspace-error", role: "alert", children: repairError }) : null,
 repairHelp === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime80.jsx)("p", { className: "adoption-baseline-copy", children: repairHelp }),
@@ -138272,14 +138287,13 @@ choice: { type: "selected_option", value: recorded.answer }
 } };
 }
 function submittedInUpdate(update, revision, key) {
-for (let saved of savedUpdateAnswers(update))
-if (!(saved.decision_key !== key || saved.seen_revision !== revision))
-return {
+let { input: input2, reply } = update, saved = reply?.decision_key === key ? reply : input2.kind === "answer" ? input2.choices.find((choice) => choice.decision_key === key) : void 0;
+if (saved !== void 0)
+return saved.seen_revision !== revision ? void 0 : {
 answer: { type: saved.selection, value: saved.answer },
 accepted: { seen_revision: revision, choice: { type: saved.selection, value: saved.answer } }
 };
-if (update.base.from.kind !== "revision" || update.base.from.request_revision !== revision) return;
-let { input: input2 } = update;
+if (!(update.base.from.kind !== "revision" || update.base.from.request_revision !== revision))
 switch (input2.kind) {
 case "resolve_removal":
 return input2.decision_key !== key ? void 0 : {
@@ -138783,15 +138797,16 @@ trialDraft: { serviceKey: "", words: "", modelDraft: null }
 };
 }
 function createLiveTrialActions(state, host) {
+let messageDraftVersion = 0;
 function resetLiveTrial() {
-Object.assign(state, { ...emptyLiveTrial(), trialPending: state.trialPending });
+messageDraftVersion++, Object.assign(state, { ...emptyLiveTrial(), trialPending: state.trialPending });
 }
 function trialDraftFor(result) {
 return state.trialDraftResult !== result.app_id ? { serviceKey: "", words: "", modelDraft: null } : state.trialDraft;
 }
 function setTrialDraft(result, patch) {
 let base = trialDraftFor(result);
-state.trialDraftResult = result.app_id, state.trialDraft = { ...base, ...patch }, host.render();
+(state.trialDraftResult !== result.app_id || patch.words?.trim() === "") && (messageDraftVersion++, state.trialMessageUnconfirmed = void 0), state.trialDraftResult = result.app_id, state.trialDraft = { ...base, ...patch }, "modelDraft" in patch && (state.trialDraft.modelWarning = void 0), host.render();
 }
 async function refreshLiveTrial(result, signal) {
 if (result === void 0)
@@ -138827,25 +138842,24 @@ state.trialQuestion !== question || state.trialPending !== void 0 || !host.canAc
 }
 async function updateLiveTrial(result, operation, payload, notice) {
 if (state.trialPending !== void 0 || !host.canAct()) return !1;
-let key = result.app_id;
-state.trialResult = key, state.trialPending = operation, state.trialActionError = void 0, state.trialNotice = void 0, host.render();
-let before = runningApp(state.trialLive), updated = await host.request(operation, payload), unconfirmedModel = operation === "configure_model" && !updated.ok && replyUnconfirmed(updated), saved = updated.ok;
+let key = result.app_id, draftVersion = messageDraftVersion;
+state.trialResult = key, state.trialPending = operation, state.trialActionError = void 0, state.trialNotice = void 0;
+let previousModel = state.trialModel;
+operation === "configure_model" && state.trialDraftResult === key && (state.trialDraft.modelWarning = void 0), host.render();
+let before = runningApp(state.trialLive), updated = await host.request(operation, payload), unconfirmedModel = operation === "configure_model" && !updated.ok && replyUnconfirmed(updated), modelWarning = "Highbay didn\u2019t get a reply. Your model choice may already be saved.", saved = updated.ok;
 if (unconfirmedModel && state.trialResult === key) {
 let current = await host.request("get_model_connection", {});
 if (current.ok && state.trialResult === key) {
 state.trialModel = current.result;
-let { connection } = current.result;
-if (connection.kind !== "none") {
-let choice = connection.kind === "gateway" ? { kind: "gateway", address: connection.gateway_addr } : { kind: "direct", provider: connection.provider, model: connection.model_name };
-saved = modelDraftMatchesPayload(choice, payload);
-}
+let choice = trialModelChoice(current.result);
+saved = modelDraftMatchesPayload(choice, payload), modelWarning = previousModel !== void 0 && JSON.stringify(trialModelChoice(previousModel)) === JSON.stringify(choice) ? "Highbay didn\u2019t get a reply, and the saved model hasn\u2019t changed yet. Your draft is still here." : "The saved model differs from your choice. Your draft is still here.";
 }
 }
 if (wordingChanged(updated))
 await askAgain({ action: "stop", result }, before);
 else if (state.trialResult === key && ((updated.ok || updated.status === 409) && await host.refresh(), state.trialResult === key)) {
-let unconfirmedMessage = operation === "send_team_message" && !updated.ok && replyUnconfirmed(updated);
-operation === "send_team_message" && (state.trialMessageUnconfirmed = unconfirmedMessage ? key : void 0), saved ? (state.trialNotice = notice, operation === "configure_model" && state.trialStart?.state === "refused" && state.trialStart.modelRequired && (state.trialStart = void 0), operation === "configure_model" && state.trialDraftResult === key && modelDraftMatchesPayload(state.trialDraft.modelDraft, payload) ? state.trialDraft = { ...state.trialDraft, modelDraft: null } : operation === "send_team_message" && state.trialDraftResult === key && "text" in payload && state.trialDraft.words === payload.text && (state.trialDraft = { ...state.trialDraft, words: "" })) : !updated.ok && updated.kind !== "session" && !unconfirmedMessage && (state.trialActionError = unconfirmedModel ? "Highbay didn\u2019t get a reply. Your model choice may already be saved." : updated.message);
+let unconfirmedMessage = operation === "send_team_message" && !updated.ok && replyUnconfirmed(updated), sameMessageDraft = state.trialDraftResult === key && messageDraftVersion === draftVersion;
+operation === "send_team_message" && sameMessageDraft && (state.trialMessageUnconfirmed = unconfirmedMessage ? key : void 0), saved ? (state.trialNotice = notice, operation === "configure_model" && state.trialStart?.state === "refused" && state.trialStart.modelRequired && (state.trialStart = void 0), operation === "configure_model" && state.trialDraftResult === key && modelDraftMatchesPayload(state.trialDraft.modelDraft, payload) ? state.trialDraft = { ...state.trialDraft, modelDraft: null } : operation === "send_team_message" && sameMessageDraft && "text" in payload && state.trialDraft.words === payload.text && (state.trialDraft = { ...state.trialDraft, words: "" })) : unconfirmedModel ? state.trialDraftResult === key && modelDraftMatchesPayload(state.trialDraft.modelDraft, payload) && (state.trialDraft.modelWarning = modelWarning) : !updated.ok && updated.kind !== "session" && !unconfirmedMessage && (state.trialActionError = updated.message);
 }
 return state.trialPending = void 0, host.render(), saved;
 }
@@ -138896,6 +138910,9 @@ closeTrialQuestion,
 checkLiveTrial,
 resetLiveTrial
 };
+}
+function trialModelChoice({ connection }) {
+return connection.kind === "none" ? null : connection.kind === "gateway" ? { kind: "gateway", address: connection.gateway_addr } : { kind: "direct", provider: connection.provider, model: connection.model_name };
 }
 function modelDraftMatchesPayload(draft, payload) {
 return draft === null ? !1 : draft.kind === "gateway" ? "gateway_addr" in payload && payload.gateway_addr !== void 0 && draft.address.trim() === payload.gateway_addr : !("gateway_addr" in payload && payload.gateway_addr !== void 0) && "provider" in payload && draft.provider === payload.provider && "model_name" in payload && draft.model.trim() === (payload.model_name ?? "");
@@ -139018,7 +139035,8 @@ words,
 closeGuard: void 0,
 unbackedConfirm: void 0,
 error: edited ? null : note.error,
-errorHint: edited ? void 0 : note.errorHint
+errorHint: edited ? void 0 : note.errorHint,
+messageUnconfirmed: words.trim() === "" ? void 0 : note.messageUnconfirmed
 }, host.render();
 }
 function closeDesignNote(action) {
@@ -142210,6 +142228,7 @@ underway = !1,
 disabled,
 pending,
 error: error62,
+warning: warning2,
 confirmedKey,
 diffProblem,
 diffOpen = !1,
@@ -142339,6 +142358,7 @@ children: pending === "discard" ? "Discarding\u2026" : "Discard ".concat(workNam
 }
 ) : null
 ] }) : null,
+warning2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(Alert, { variant: "warning", role: "status", children: warning2 }),
 !canApproveNow && error62 !== null ? /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }) : null,
 candidate !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)("div", { className: "repair-evidence", children: [
 checkingCandidate && (dependencyUpdate || running !== void 0) ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)("div", { className: "repair-checks", children: [
@@ -142639,6 +142659,7 @@ migration,
 disabled,
 pending,
 error: error62,
+warning: warning2,
 confirmedKey,
 diffProblem,
 diffOpen = !1,
@@ -142922,6 +142943,7 @@ children: pending === "discard" ? "Discarding\u2026" : "Discard cleanup"
 }
 ) : null
 ] }) : null,
+warning2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime93.jsx)(Alert, { variant: "warning", role: "status", children: warning2 }),
 !canApproveCleanup && error62 !== null ? /* @__PURE__ */ (0, import_jsx_runtime93.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }) : null,
 candidate !== void 0 && retainedCleanup !== void 0 && storySummary !== null ? /* @__PURE__ */ (0, import_jsx_runtime93.jsxs)("div", { className: "repair-evidence", children: [
 /* @__PURE__ */ (0, import_jsx_runtime93.jsxs)("div", { className: "repair-checks", children: [
@@ -147668,7 +147690,7 @@ cancel: agents.cancelChannelReply
 busy: agentsState.sendingMessage,
 actionAvailability,
 error: agentsState.channelError,
-sendUnconfirmed: agentsState.channelSendUnconfirmed,
+sendUnconfirmed: agentsState.channelDraft.unconfirmed,
 tracker: deliveryTracker,
 offline: disconnected,
 serviceTitles,
@@ -147733,7 +147755,7 @@ onRead: agents.markRead,
 busy: agentsState.sendingMessage,
 disabled: disabled || agentsState.channelReadError !== null,
 message: agentsState.channelError,
-sendUnconfirmed: agentsState.channelSendUnconfirmed,
+sendUnconfirmed: agentsState.channelDraft.unconfirmed,
 readError: agentsState.channelReadError,
 onRefresh: agents.forceChannelRefresh,
 replyTo: agentsState.channelDraft.replyTo,
@@ -150120,6 +150142,7 @@ migration,
 disabled,
 pending: adoption.state.cleanup.pending,
 error: cleanupAlert?.message ?? adoption.state.cleanup.error,
+warning: adoption.state.cleanup.warning,
 confirmedKey: adoption.state.confirmedCleanupKey,
 diffProblem: migration.cleanup?.candidate === void 0 ? void 0 : adoption.candidateDiffProblem("cleanup", migration.cleanup.cleanup_id),
 diffOpen: diff.open && diff.kind === "cleanup" && diff.subjectID === migration.cleanup?.cleanup_id,
@@ -150203,6 +150226,7 @@ underway,
 disabled,
 pending: adoption.state.repair.pending,
 error: repairAlert?.message ?? adoption.state.repair.error,
+warning: adoption.state.repair.warning,
 confirmedKey: adoption.state.confirmedRepairKey,
 diffProblem: activeRepair.candidate === void 0 ? void 0 : adoption.candidateDiffProblem("repair", activeRepair.repair_id),
 diffOpen: diff.open && diff.kind === "repair" && diff.subjectID === activeRepair.repair_id,
@@ -150246,6 +150270,7 @@ disabled,
 availability,
 startingBaseline: adoption.state.baseline.pending === "start",
 baselineError: adoption.state.baseline.error,
+baselineWarning: adoption.state.baseline.warning,
 checkControls: {
 changeFor: adoption.checkChangeFor,
 // While a migration holds the request, its panel presents the
@@ -154596,10 +154621,20 @@ setPreparation({ key, state: "loading" }), setAttempt((value) => value + 1);
 invalidate: () => setPreparation((previous) => previous?.key === key ? { key, state: "blocked", message: "The merge comparison changed. Reopen Review changes." } : previous)
 };
 }
-function VerdictReplyNotice({ message, checking, check: check2 }) {
-return /* @__PURE__ */ (0, import_jsx_runtime137.jsxs)(Alert, { variant: "warning", children: [
+function VerdictReplyNotice({ kind, phase, message, checking, check: check2 }) {
+return phase === "missing" ? /* @__PURE__ */ (0, import_jsx_runtime137.jsx)("p", { role: "status", children: message }) : /* @__PURE__ */ (0, import_jsx_runtime137.jsxs)(Alert, { variant: "warning", children: [
 /* @__PURE__ */ (0, import_jsx_runtime137.jsx)("p", { role: "status", children: message }),
-/* @__PURE__ */ (0, import_jsx_runtime137.jsx)(Button, { variant: "secondary", busy: checking, busyLabel: "Checking\u2026", onClick: check2, children: "Check again" })
+/* @__PURE__ */ (0, import_jsx_runtime137.jsx)(
+Button,
+{
+variant: "primary",
+"data-verdict-reply-check": kind,
+busy: checking,
+busyLabel: "Checking\u2026",
+onClick: check2,
+children: kind === "merge" ? "Check merge status" : "Check verification"
+}
+)
 ] });
 }
 var fileChanges = {
@@ -155170,6 +155205,7 @@ required: modelRequired,
 pending,
 saving: operation === "configure_model",
 draft: modelDraft,
+warning: draft.modelWarning,
 onChangeDraft: setModelDraft,
 onConfigure: (model) => {
 onConfigure(model).then((saved) => {
@@ -155230,7 +155266,7 @@ prompt.confirmed ? null : " \xB7 may not be in use yet"
 function trialBuilder(service) {
 return service === void 0 ? "Builder" : "Builder \xB7 " + service;
 }
-function TrialModel({ model, active, required: required2, pending, saving, draft, onChangeDraft, onConfigure }) {
+function TrialModel({ model, active, required: required2, pending, saving, draft, warning: warning2, onChangeDraft, onConfigure }) {
 let saved = model.connection, setDraft = onChangeDraft, choice = draft ?? (saved.kind === "gateway" ? { kind: "gateway", address: saved.gateway_addr } : { kind: "direct", provider: saved.kind === "direct" ? saved.provider : "anthropic", model: saved.kind === "direct" ? saved.model_name : "" }), current = active?.connection, savedLabel = saved.kind === "none" ? "None chosen" : saved.kind === "gateway" ? saved.gateway_addr : "".concat(formatProviderName(saved.provider), " \xB7 ").concat(saved.model_name), currentLabel = current === void 0 ? void 0 : current.kind === "none" ? "None" : current.kind === "gateway" ? current.gateway_addr : "".concat(formatProviderName(current.provider), " \xB7 ").concat(current.model_name), valid = choice.kind === "gateway" ? choice.address.trim() !== "" : choice.model.trim() !== "", requiresReload = import_react105.default.useContext(WorkspaceReloadContext) !== void 0, canSave = valid && !pending && !requiresReload, editing = required2 || draft !== null, form = import_react105.default.useRef(null), change = import_react105.default.useRef(null), shown2 = import_react105.default.useRef({ editing: editing && !required2, required: !1 });
 return import_react105.default.useEffect(() => {
 let last = shown2.current;
@@ -155324,6 +155360,7 @@ onChange: (event) => setDraft({ ...choice, model: event.target.value })
 /* @__PURE__ */ (0, import_jsx_runtime138.jsx)("small", { className: "highbay-muted", children: "Uses the API key in Highbay\u2019s environment; keys are never entered or shown here." })
 ] })
 ] }),
+warning2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime138.jsx)(Alert, { variant: "warning", role: "status", children: warning2 }),
 /* @__PURE__ */ (0, import_jsx_runtime138.jsxs)("div", { className: "trial-model-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime138.jsx)(WorkspaceWriteButton, { type: "submit", variant: required2 ? "primary" : "secondary", disabled: !canSave, children: saving ? "Saving\u2026" : required2 ? "Use this model and start" : "Use for next start" }),
 required2 ? null : /* @__PURE__ */ (0, import_jsx_runtime138.jsx)(Button, { variant: "ghost", onClick: () => setDraft(null), children: "Cancel" })
@@ -155373,8 +155410,19 @@ error62 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime139.jsx)("p", 
 }
 
 var import_jsx_runtime140 = __toESM(require_jsx_runtime(), 1);
-function CheckAgainButton({ onCheckAgain, availability, pending, currentRunID, resultRunID }) {
-return /* @__PURE__ */ (0, import_jsx_runtime140.jsx)(WorkspaceWriteButton, { variant: "secondary", availability, busy: pending, onClick: onCheckAgain, children: pending ? "Starting check\u2026" : currentRunID !== void 0 && resultRunID !== void 0 && currentRunID !== resultRunID ? "Check current build" : "Check again" });
+function CheckAgainButton({ onCheckAgain, availability, pending, currentRunID, resultRunID, replyPhase }) {
+return /* @__PURE__ */ (0, import_jsx_runtime140.jsx)(
+WorkspaceWriteButton,
+{
+variant: replyPhase === "missing" ? "primary" : "secondary",
+"data-verdict-reply-trigger": "verify",
+"aria-disabled": replyPhase !== void 0 && replyPhase !== "missing" || void 0,
+availability,
+busy: pending,
+onClick: onCheckAgain,
+children: pending ? "Starting check\u2026" : currentRunID !== void 0 && resultRunID !== void 0 && currentRunID !== resultRunID ? "Check current build" : "Check again"
+}
+);
 }
 function VerificationEvidencePanel({
 address,
@@ -155387,6 +155435,7 @@ onNavigate,
 onCheckAgain,
 availability,
 pending,
+replyPhase,
 error: error62
 }) {
 let verdictBase = { kind: "verdict", id: address.id, runID: address.runID }, matchesPageHeader = originRunID !== void 0 && originRunID === result.run_id, [replyLookup, setReplyLookup] = (0, import_react107.useState)();
@@ -155449,7 +155498,8 @@ onCheckAgain,
 availability,
 pending,
 currentRunID: currentResult?.runID,
-resultRunID: result.run_id
+resultRunID: result.run_id,
+replyPhase
 }
 ),
 /* @__PURE__ */ (0, import_jsx_runtime140.jsx)(CopyTechnicalDetails, { result }, result.run_id)
@@ -155731,11 +155781,26 @@ pending,
 error: error62,
 replyRecovery
 }) {
-let [confirmPrevious, setConfirmPrevious] = (0, import_react108.useState)(), [reviewPane, setReviewPane] = (0, import_react108.useState)(), destination = (0, import_react108.useRef)(null), reviewAction = (0, import_react108.useRef)(null), reviewRunID = onMerge !== void 0 ? result.run_id : previous?.runID, offer = merged !== void 0 || reviewRunID === void 0 || branch === void 0 || branchCommit === void 0 ? void 0 : { runID: reviewRunID, branch, head: branchCommit }, preparation = useMergeReview(request, offer, offline), reviewOpener = !preparation.recorded && reviewPane?.runID === offer?.runID ? reviewPane?.opener : void 0, review = preparation.review, showDecision = merged === void 0 && (onMerge !== void 0 || previous !== void 0), mergeRecovery = replyRecovery?.kind === "merge" ? replyRecovery : void 0, mergeControl = {
+let [confirmPrevious, setConfirmPrevious] = (0, import_react108.useState)(), [reviewPane, setReviewPane] = (0, import_react108.useState)(), destination = (0, import_react108.useRef)(null), reviewAction = (0, import_react108.useRef)(null), reviewRunID = onMerge !== void 0 ? result.run_id : previous?.runID, offer = merged !== void 0 || reviewRunID === void 0 || branch === void 0 || branchCommit === void 0 ? void 0 : { runID: reviewRunID, branch, head: branchCommit }, preparation = useMergeReview(request, offer, offline), reviewOpener = !preparation.recorded && reviewPane?.runID === offer?.runID ? reviewPane?.opener : void 0, review = preparation.review, showDecision = merged === void 0 && (onMerge !== void 0 || previous !== void 0), mergeRecovery = replyRecovery?.kind === "merge" ? replyRecovery : void 0, verifyRecovery = replyRecovery?.kind === "verify" ? replyRecovery : void 0, mergeNeedsCheck = mergeRecovery !== void 0 && mergeRecovery.phase !== "missing", replyTrigger = (0, import_react108.useRef)(null), replyKind = replyRecovery?.kind, replyPhase = replyRecovery?.phase;
+(0, import_react108.useLayoutEffect)(() => {
+if (replyKind === void 0) {
+replyTrigger.current = null;
+return;
+}
+let active = document.activeElement, trigger = '[data-verdict-reply-trigger="'.concat(replyKind, '"]'), check2 = '[data-verdict-reply-check="'.concat(replyKind, '"]');
+if (replyPhase === "missing") {
+if (active === document.body || active?.matches(check2)) {
+let previous2 = replyTrigger.current;
+(previous2?.isConnected && previous2.closest("dialog:not([open])") === null ? previous2 : document.querySelector('main[data-view="verdict"] '.concat(trigger)))?.focus({ preventScroll: !0 });
+}
+} else (active === document.body || active?.matches(trigger)) && (active?.matches(trigger) && (replyTrigger.current = active.closest(trigger)), document.querySelector(check2)?.focus({ preventScroll: !0 }));
+}, [replyKind, replyPhase]);
+let mergeControl = {
 availability,
-busy: pending,
+busy: pending && replyRecovery === void 0,
 disabled: preparation.message !== void 0,
-"aria-disabled": review === void 0 || void 0
+"aria-disabled": review === void 0 || mergeNeedsCheck || void 0,
+"data-verdict-reply-trigger": "merge"
 }, preparingDestination = preparation.loading && reviewOpener === void 0, reload = import_react108.default.useContext(WorkspaceReloadContext), offersEarlier = offer !== void 0 && offer.runID !== result.run_id, destinationStatus = offline ? reload === void 0 ? "Reconnect to check the merge destination." : "The merge destination is unavailable." : preparation.conflict && reviewOpener !== void 0 ? offersEarlier ? "Highbay can't merge the last verified result." : "Highbay can't merge this result." : preparation.message ?? "The merge destination is unavailable.", previousReview = confirmPrevious?.runID === offer?.runID ? confirmPrevious : void 0;
 function closeReview() {
 setReviewPane(void 0), preparation.loading && window.requestAnimationFrame(() => {
@@ -155818,7 +155883,8 @@ replyDraftScope,
 onNavigate,
 onCheckAgain,
 availability,
-pending,
+pending: pending && replyRecovery === void 0,
+replyPhase: verifyRecovery?.phase,
 error: error62
 }
 )
@@ -155965,7 +156031,8 @@ CheckAgainButton,
 {
 onCheckAgain,
 availability,
-pending,
+pending: pending && replyRecovery === void 0,
+replyPhase: verifyRecovery?.phase,
 currentRunID: currentResult?.runID,
 resultRunID: result.run_id
 }
@@ -156110,7 +156177,7 @@ review === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime141.jsx)("small
 reviewOpener === void 0 ? conflictEvidence : null,
 mergeRecovery === void 0 || reviewOpener !== void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime141.jsx)(VerdictReplyNotice, { ...mergeRecovery }),
 preparation.recorded ? null : /* @__PURE__ */ (0, import_jsx_runtime141.jsxs)("div", { className: "verdict-decide-actions", children: [
-onMerge === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime141.jsx)(WorkspaceWriteButton, { variant: "primary", ...mergeControl, onClick: () => void applyReview(onMerge), children: pending && replyRecovery === void 0 ? "Merging\u2026" : approvalSaved ? "Merge" : "Approve and merge" }),
+onMerge === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime141.jsx)(WorkspaceWriteButton, { variant: mergeNeedsCheck ? "secondary" : "primary", ...mergeControl, onClick: () => void applyReview(onMerge), children: pending && replyRecovery === void 0 ? "Merging\u2026" : approvalSaved ? "Merge" : "Approve and merge" }),
 onMerge === void 0 || review === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime141.jsxs)("span", { className: "verdict-merge-destination", children: [
 "into ",
 /* @__PURE__ */ (0, import_jsx_runtime141.jsx)("code", { children: review.destination.branch }),
@@ -156353,6 +156420,7 @@ disabled,
 previewOption,
 onPreview,
 reviewLater,
+obligationRecovery,
 onDraft,
 onAnswer,
 onNavigate,
@@ -156391,7 +156459,9 @@ onNavigate: (address) => onNavigate(address, snapshot.request_revision)
 }
 )
 ] }),
-obligations.examples.map((review) => /* @__PURE__ */ (0, import_jsx_runtime142.jsxs)("div", { className: "ui-question-box", children: [
+obligations.examples.map((review) => {
+let key = review.previous.example_id, recovery = obligationRecovery?.(key);
+return /* @__PURE__ */ (0, import_jsx_runtime142.jsxs)("div", { className: "ui-question-box", "data-obligation-answer": !0, children: [
 /* @__PURE__ */ (0, import_jsx_runtime142.jsxs)("p", { className: "ui-question-current", children: [
 /* @__PURE__ */ (0, import_jsx_runtime142.jsxs)("strong", { children: [
 review.previous.scenario,
@@ -156413,14 +156483,16 @@ review.current?.expected_outcome,
 review.current?.verification_kind !== review.previous.verification_kind ? " This proposal changes how it is checked." : ""
 ] })
 ] }),
+recovery?.notice,
 /* @__PURE__ */ (0, import_jsx_runtime142.jsxs)("div", { className: "workspace-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime142.jsx)(
 Button,
 {
 variant: "secondary",
-disabled: cannotSend,
+"data-obligation-action": !0,
+disabled: cannotSend || recovery?.blocked,
 onClick: () => onAnswer(
-{ ...active, key: review.previous.example_id },
+{ ...active, key },
 { type: "resolve_example", value: { action: "keep" } }
 ),
 children: exampleReviewLabel.keep
@@ -156430,34 +156502,40 @@ children: exampleReviewLabel.keep
 Button,
 {
 variant: "secondary",
-disabled: cannotSend,
+"data-obligation-action": !0,
+disabled: cannotSend || recovery?.blocked,
 onClick: () => onAnswer(
-{ ...active, key: review.previous.example_id },
+{ ...active, key },
 { type: "resolve_example", value: { action: "accept" } }
 ),
 children: review.change === "removed" ? exampleReviewLabel.acceptRemoval : exampleReviewLabel.accept
 }
 )
 ] })
-] }, review.previous.example_id)),
+] }, key);
+}),
 additions === void 0 || additions.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime142.jsxs)("div", { className: "ui-question-current ui-question-additions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime142.jsx)("h3", { children: "Also in this proposal" }),
 /* @__PURE__ */ (0, import_jsx_runtime142.jsx)("ul", { children: additions.map((text, index3) => /* @__PURE__ */ (0, import_jsx_runtime142.jsx)("li", { children: text }, "".concat(index3, ":").concat(text))) })
 ] }),
-obligations.preserved.map((review) => /* @__PURE__ */ (0, import_jsx_runtime142.jsxs)("div", { className: "ui-question-box", children: [
+obligations.preserved.map((review) => {
+let key = review.previous.text, recovery = obligationRecovery?.(key);
+return /* @__PURE__ */ (0, import_jsx_runtime142.jsxs)("div", { className: "ui-question-box", "data-obligation-answer": !0, children: [
 /* @__PURE__ */ (0, import_jsx_runtime142.jsxs)("p", { className: "ui-question-current", children: [
 /* @__PURE__ */ (0, import_jsx_runtime142.jsx)("strong", { children: "This proposal drops:" }),
 " ",
 review.previous.text
 ] }),
+recovery?.notice,
 /* @__PURE__ */ (0, import_jsx_runtime142.jsxs)("div", { className: "workspace-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime142.jsx)(
 Button,
 {
 variant: "secondary",
-disabled: cannotSend,
+"data-obligation-action": !0,
+disabled: cannotSend || recovery?.blocked,
 onClick: () => onAnswer(
-{ ...active, key: review.previous.text },
+{ ...active, key },
 { type: "resolve_preserved", value: { action: "keep" } }
 ),
 children: preservedReviewLabel.keep
@@ -156467,16 +156545,18 @@ children: preservedReviewLabel.keep
 Button,
 {
 variant: "secondary",
-disabled: cannotSend,
+"data-obligation-action": !0,
+disabled: cannotSend || recovery?.blocked,
 onClick: () => onAnswer(
-{ ...active, key: review.previous.text },
+{ ...active, key },
 { type: "resolve_preserved", value: { action: "accept" } }
 ),
 children: preservedReviewLabel.accept
 }
 )
 ] })
-] }, review.previous.text)),
+] }, key);
+}),
 onLeaveRemoval === void 0 && reviewLater === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime142.jsx)("div", { className: "ui-question-skip", children: onLeaveRemoval === void 0 ? reviewLater : /* @__PURE__ */ (0, import_jsx_runtime142.jsx)(Button, { variant: "ghost", onClick: onLeaveRemoval, children: "Not now" }) })
 ] }) });
 }
@@ -157820,12 +157900,13 @@ draft.check.state === "current" && (setDraft(void 0), onNavigate({ kind: "change
 }, children: "Review saved answer" }) : draft.value.unconfirmed === "answer" ? /* @__PURE__ */ (0, import_jsx_runtime146.jsx)(
 Button,
 {
-variant: "secondary",
+variant: "primary",
 availability: draftAvailability,
 busy: draft.sending,
 busyLabel: "Checking\u2026",
+"data-receipt-draft-action": !0,
 onClick: (event) => void checkSavedDraft(event.currentTarget),
-children: "Check again"
+children: "Check saved answer"
 }
 ) : /* @__PURE__ */ (0, import_jsx_runtime146.jsx)(
 WorkspaceWriteButton,
@@ -157896,7 +157977,10 @@ return "Changed " + new Intl.ListFormat(void 0, { type: "conjunction" }).format(
 var import_react113 = __toESM(require_react(), 1);
 var import_jsx_runtime147 = __toESM(require_jsx_runtime(), 1);
 function useDeclineProposal(decline, key, replacingBuild, openUpdates, availability, writes) {
-let [confirming, setConfirming] = (0, import_react113.useState)(!1), [reply, setReply] = (0, import_react113.useState)(), visible = reply?.key === key ? reply.state : void 0, canDecline = decline !== void 0 && (visible === void 0 || visible === "waiting"), label = replacingBuild ? "Discard update" : "Decline proposal";
+let [confirming, setConfirming] = (0, import_react113.useState)(!1), [reply, setReply] = (0, import_react113.useState)(), visible = reply?.key === key ? reply.state : void 0, canDecline = decline !== void 0 && (visible === void 0 || visible === "waiting"), label = replacingBuild ? "Discard update" : "Decline proposal", declineButton = (0, import_react113.useRef)(null), checkButton = (0, import_react113.useRef)(null);
+(0, import_react113.useLayoutEffect)(() => {
+visible === "unconfirmed" && document.activeElement === document.body && checkButton.current?.focus({ preventScroll: !0 }), visible === "waiting" && document.activeElement === document.body && declineButton.current?.focus({ preventScroll: !0 });
+}, [visible]);
 async function send2() {
 if (decline === void 0 || !canDecline) return;
 setConfirming(!1), setReply(void 0);
@@ -157909,7 +157993,7 @@ setReply({ key, state: "checking" });
 let state = await decline.check(decline.next);
 setReply(state === "saved" ? void 0 : { key, state });
 }
-return { action: canDecline ? /* @__PURE__ */ (0, import_jsx_runtime147.jsx)(Button, { variant: "ghost", availability: writes, onClick: () => setConfirming(!0), children: label }) : void 0, dialog: /* @__PURE__ */ (0, import_jsx_runtime147.jsx)(
+return { action: canDecline ? /* @__PURE__ */ (0, import_jsx_runtime147.jsx)(Button, { ref: declineButton, variant: "ghost", availability: writes, onClick: () => setConfirming(!0), children: label }) : void 0, dialog: /* @__PURE__ */ (0, import_jsx_runtime147.jsx)(
 ModalDialog,
 {
 id: "workspace-decline-proposal",
@@ -157920,17 +158004,18 @@ onClose: () => setConfirming(!1),
 footer: /* @__PURE__ */ (0, import_jsx_runtime147.jsx)(Button, { variant: "primary", availability: writes, onClick: () => void send2(), children: label }),
 children: /* @__PURE__ */ (0, import_jsx_runtime147.jsx)("p", { children: openUpdates ? "Your agreed design stays in place. Work based on newer proposals stops. Change requests and work on the agreed design stay open. History keeps what you submitted." : "Continue with the design you already agreed to." })
 }
-), notice: visible === void 0 ? void 0 : visible === "waiting" ? /* @__PURE__ */ (0, import_jsx_runtime147.jsx)("p", { role: "status", children: "This proposal is still waiting." }) : visible === "changed" ? /* @__PURE__ */ (0, import_jsx_runtime147.jsx)("p", { role: "status", children: "The proposal changed. Review the current design." }) : /* @__PURE__ */ (0, import_jsx_runtime147.jsxs)(Alert, { variant: "warning", children: [
-/* @__PURE__ */ (0, import_jsx_runtime147.jsx)("p", { role: "status", children: visible === "unreadable" ? "Still couldn\u2019t check whether the proposal was declined." : "Highbay didn\u2019t get a reply. This proposal may already have been declined." }),
+), notice: visible === void 0 ? void 0 : visible === "waiting" ? /* @__PURE__ */ (0, import_jsx_runtime147.jsx)("p", { role: "status", children: replacingBuild ? "This update is still waiting." : "This proposal is still waiting." }) : visible === "changed" ? /* @__PURE__ */ (0, import_jsx_runtime147.jsx)("p", { role: "status", children: "The proposal changed. Review the current design." }) : /* @__PURE__ */ (0, import_jsx_runtime147.jsxs)(Alert, { variant: "warning", children: [
+/* @__PURE__ */ (0, import_jsx_runtime147.jsx)("p", { role: "status", children: replacingBuild ? visible === "unreadable" ? "Still couldn\u2019t check whether this update was discarded." : "Highbay didn\u2019t get a reply. This update may already have been discarded." : visible === "unreadable" ? "Still couldn\u2019t check whether the proposal was declined." : "Highbay didn\u2019t get a reply. This proposal may already have been declined." }),
 decline === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime147.jsx)(
 Button,
 {
+ref: checkButton,
 variant: "secondary",
 availability,
 busy: visible === "checking",
 busyLabel: "Checking\u2026",
 onClick: () => void check2(),
-children: "Check again"
+children: replacingBuild ? "Check update" : "Check proposal"
 }
 )
 ] }) };
@@ -157942,7 +158027,7 @@ function useAnswerRecovery() {
 let checking = (0, import_react114.useRef)(void 0), [feedback, setFeedback] = (0, import_react114.useState)();
 async function check2(key, opener, read, settled) {
 if (checking.current !== void 0) return;
-let section2 = opener.closest("[data-activity-question]");
+let section2 = opener.closest("[data-obligation-answer], [data-activity-question]");
 checking.current = key, setFeedback({ key, checking: !0 });
 let result = await read();
 switch (checking.current = void 0, settled(result), result.kind) {
@@ -157962,23 +158047,29 @@ break;
 }
 window.requestAnimationFrame(() => {
 if (document.activeElement !== document.body && document.activeElement !== opener) return;
-(section2?.querySelector('[data-saved-answer-review], button[type="submit"]:not(:disabled), button[data-save-answer]:not(:disabled)') ?? section2?.querySelector(".ui-question-pick:not(:disabled)"))?.focus({ preventScroll: !0 });
+(section2?.querySelector('[data-saved-answer-review], button[type="submit"]:not(:disabled), button[data-save-answer]:not(:disabled)') ?? section2?.querySelector(".ui-question-pick:not(:disabled), [data-obligation-action]:not(:disabled)"))?.focus({ preventScroll: !0 });
 });
 }
 return { feedback, setFeedback, check: check2 };
 }
 function AnswerRecoveryNotice({ unconfirmed, feedback, attempt, disabled, onCheck, onOpenChannel, onSendAgain, onReview }) {
-if (unconfirmed === "answer") return /* @__PURE__ */ (0, import_jsx_runtime148.jsxs)(Alert, { variant: "warning", children: [
+let check2 = (0, import_react114.useRef)(null);
+if ((0, import_react114.useLayoutEffect)(() => {
+if (unconfirmed !== "answer" || disabled) return;
+let focused = document.activeElement, item = check2.current?.closest("[data-obligation-answer], [data-activity-question]");
+(focused === document.body || item?.contains(focused) && focused?.matches('button[type="submit"], .ui-question-pick, [data-answer-choice], [data-obligation-action]')) && check2.current?.focus({ preventScroll: !0 });
+}, [unconfirmed, disabled]), unconfirmed === "answer") return /* @__PURE__ */ (0, import_jsx_runtime148.jsxs)(Alert, { variant: "warning", children: [
 /* @__PURE__ */ (0, import_jsx_runtime148.jsx)("p", { role: "status", children: feedback?.message ?? "Highbay didn\u2019t get a reply. Your answer may already be saved." }),
 /* @__PURE__ */ (0, import_jsx_runtime148.jsx)(
 Button,
 {
-variant: "secondary",
+ref: check2,
+variant: "primary",
 disabled,
 busy: feedback?.checking,
 busyLabel: "Checking\u2026",
 onClick: (event) => onCheck(event.currentTarget),
-children: "Check again"
+children: "Check saved answer"
 }
 )
 ] });
@@ -158335,7 +158426,7 @@ return;
 if (requiresReload) return;
 let key = answerStorage(question.key), unconfirmed = answerPostsToChannel(question) && (answer.type === "custom_answer" || answer.type === "selected_option") ? "message" : "answer";
 setAnswerFeedback(void 0);
-let saved = draftChoice(question.key, exactDraft, { ...activeDraft, attempt, unconfirmed }, void 0, carriedDraft ?? exactDraft.earlier), result = await onAnswer(
+let shown2 = question.key === activeQuestionKey ? exactDraft : loadDraft(key), carriedSource = question.key === activeQuestionKey ? carriedDraft : void 0, saved = draftChoice(question.key, shown2, { ...carriedSource ?? shown2, attempt, unconfirmed }, void 0, carriedSource ?? shown2.earlier), result = await onAnswer(
 question,
 answer,
 nextUnansweredDecisionKey(unanswered, question.key),
@@ -158365,7 +158456,7 @@ return;
 forgetDraft(key, activeDraft), finishEdit(opener, saveProblem === "clear_changed"), editingAnswer === void 0 && focusQuestionAfterDiscard(questionIdentity, opener);
 }
 async function saveEditedAnswer(against, retryMessage = !1) {
-if (disabled || requiresReload || attempted === void 0 || activeQuestion === void 0 || editingAnswer === void 0 || editingUpdate !== void 0 && against === void 0 || visibleAnswerFeedback?.recorded !== void 0 || activeDraft.unconfirmed !== (retryMessage ? "message" : void 0)) return;
+if (disabled || requiresReload || attempted === void 0 || activeQuestion === void 0 || editingAnswer === void 0 || editingUpdate !== void 0 && against === void 0 || replyNotice.recorded !== void 0 || activeDraft.unconfirmed !== (retryMessage ? "message" : void 0)) return;
 let submittedFrom = document.activeElement?.closest(".answer-receipt-editor") != null ? document.activeElement : null;
 openEdit !== void 0 && setAnswerEdit(openEdit);
 let key = answerStorage(editingAnswer, editingUpdate);
@@ -158373,10 +158464,10 @@ setAnswerFeedback(void 0);
 let sendsAnswer = editingUpdate === void 0 || laterAnswer !== void 0, unconfirmed = sendsAnswer && answerPostsToChannel(activeQuestion) && (attempted.answer.type === "custom_answer" || attempted.answer.type === "selected_option") ? "message" : "answer", saved = draftChoice(editingAnswer, exactDraft, { ...activeDraft, attempt: attempted, previous: against, unconfirmed }, editingUpdate), submitted = proposalAnswerSource(key, saved), result = sendsAnswer ? await onAnswer(activeQuestion, attempted.answer, void 0, submitted) : against === void 0 ? void 0 : await onChangeAnswer(editingUpdate, against, attempted, submitted);
 settleDraftReply(key, saved, result), result?.ok ? finishEdit(submittedFrom) : result !== void 0 && !result.ok && (isAnswerChangeConflict(result.body) ? (queueAnswerFocus("comparison", submittedFrom), setAnswerEdit((current) => current?.scope !== editScope || current.key !== editingAnswer ? current : { ...current, error: void 0, later: void 0 })) : replyUnconfirmed(result) || setAnswerEdit((current) => current?.scope !== editScope || current.key !== editingAnswer ? current : result.body?.name === "answer_update_started" ? { ...current, later: attempted, error: void 0 } : { ...current, error: result.message }));
 }
-function checkAnswer(opener) {
-if (disabled || attempted === void 0 || activeQuestionKey === void 0) return;
-let key = answerStorage(activeQuestionKey, editingUpdate), shown2 = activeDraft;
-readAnswer(key, opener, () => onCheckSavedAnswer(attempted, proposalAnswerSource(key, shown2), editingUpdate, shown2.previous), (result) => {
+function checkAnswer(opener, attempt, shown2, updateID) {
+if (disabled) return;
+let key = answerStorage(attempt.decision_key, updateID);
+readAnswer(key, opener, () => onCheckSavedAnswer(attempt, proposalAnswerSource(key, shown2), updateID, shown2.previous), (result) => {
 result.kind === "saved" ? forgetDraft(key, shown2) : result.kind === "changed" ? (queueAnswerFocus("comparison", opener), recordAnswerRefusal(key, shown2, result.conflict)) : result.kind !== "unreadable" && showSettledDraft(key, shown2, saveProposalAnswerOutcome(key, shown2, {}));
 });
 }
@@ -158401,18 +158492,35 @@ disabled,
 onReview: () => reviewSavedAnswer(pendingAnswerConflict),
 draftNotice: draftSaveNotice,
 onDiscard: editingAnswer === void 0 ? () => discardDraft(answerStorage(pendingAnswerConflict.decision_key)) : void 0
-}), visibleAnswerFeedback = activeQuestionKey === void 0 || answerFeedback?.key !== answerStorage(activeQuestionKey, editingUpdate) ? void 0 : answerFeedback, replyNotice = /* @__PURE__ */ (0, import_jsx_runtime150.jsx)(
+});
+function replyNoticeFor(key, shown2, attempt, updateID, onSendAgain) {
+let feedback2 = key === void 0 || answerFeedback?.key !== answerStorage(key, updateID) ? void 0 : answerFeedback;
+return {
+blocked: shown2.unconfirmed !== void 0 || feedback2?.recorded !== void 0,
+recorded: feedback2?.recorded,
+notice: /* @__PURE__ */ (0, import_jsx_runtime150.jsx)(
 AnswerRecoveryNotice,
 {
-unconfirmed: activeDraft.unconfirmed,
-feedback: visibleAnswerFeedback,
-attempt: attempted,
+unconfirmed: shown2.unconfirmed,
+feedback: feedback2,
+attempt,
 disabled,
-onCheck: checkAnswer,
+onCheck: (opener) => {
+attempt !== void 0 && checkAnswer(opener, attempt, shown2, updateID);
+},
 onOpenChannel: onRecoverMessage,
-onSendAgain: activeQuestion === void 0 || attempted === void 0 ? void 0 : () => void (editingAnswer === void 0 ? sendAnswer(activeQuestion, attempted.answer) : saveEditedAnswer(currentAnswer ?? previous, !0)),
+onSendAgain,
 onReview: (receipt2) => onNavigate({ kind: "change", id: changeID, proposal: { revision: revision.request_revision, receipt: receipt2 } })
 }
+)
+};
+}
+let replyNotice = replyNoticeFor(
+activeQuestionKey,
+activeDraft,
+attempted,
+editingUpdate,
+activeQuestion === void 0 || attempted === void 0 ? void 0 : () => void (editingAnswer === void 0 ? sendAnswer(activeQuestion, attempted.answer) : saveEditedAnswer(currentAnswer ?? previous, !0))
 ), renderQuestion = (edit) => showInlineStepper && activeQuestionKey !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime150.jsx)(
 DecisionStepper,
 {
@@ -158423,13 +158531,17 @@ activeKey: activeQuestionKey,
 draft: activeDraft,
 draftSaveNotice: pendingNotice === void 0 ? draftSaveNotice : void 0,
 draftSource: carriedDraft === void 0 ? void 0 : { changeId: changeID, revision: carriedDraft.revision },
-disabled: disabled || pendingAnswerConflict !== void 0 || laterAnswer !== void 0 || activeDraft.unconfirmed !== void 0 || visibleAnswerFeedback?.recorded !== void 0,
+disabled: disabled || pendingAnswerConflict !== void 0 || laterAnswer !== void 0 || replyNotice.blocked,
 previewOption,
 onPreview: openPreview,
 answerField,
 reviewLater: edit === void 0 ? reviewLater : void 0,
 edit,
-submissionNotice: pendingNotice ?? replyNotice,
+submissionNotice: pendingNotice ?? replyNotice.notice,
+obligationRecovery: (key) => {
+let shown2 = loadDraft(answerStorage(key));
+return replyNoticeFor(key, shown2, shown2.attempt);
+},
 onDraft: (nextDraft) => {
 let earlier2 = carriedDraft ?? exactDraft.earlier;
 editingAnswer !== void 0 ? draftChoice(activeQuestionKey, exactDraft, { ...activeDraft, ...nextDraft, attempt: void 0, previous }, editingUpdate, earlier2) : decisionKey === activeQuestionKey && activeQuestion !== void 0 ? (forgetDraft(answerStorage(activeQuestionKey), activeDraft), onDraft(nextDraft, activeQuestion.text, earlier2)) : draftChoice(activeQuestionKey, exactDraft, nextDraft, editingUpdate, earlier2);
@@ -158477,7 +158589,7 @@ ReceiptEditorActions,
 save: () => void saveEditedAnswer(currentAnswer ?? previous),
 cancel: keepSavedAnswer,
 discard: activeDraftKey !== void 0 && (hasProposalAnswerDraft(activeDraft) || activeDraft.saveProblem === "clear_storage") ? () => discardDraft(activeDraftKey) : void 0,
-saveDisabled: disabled || requiresReload || attempted === void 0 || activeDraft.unconfirmed !== void 0 || visibleAnswerFeedback?.recorded !== void 0,
+saveDisabled: disabled || requiresReload || attempted === void 0 || activeDraft.unconfirmed !== void 0 || replyNotice.recorded !== void 0,
 taken: laterAnswer !== void 0,
 replacing: currentAnswer !== void 0,
 pending: pendingAnswerConflict !== void 0 || activeQuestion === void 0
@@ -160107,36 +160219,41 @@ let summary = new Intl.ListFormat("en").format(landing.merged_agreements.map((it
 host.showMerged({ summary, branch: landing.branch, commit: landing.head_commit, designDocPath: landing.design_doc_path }), navigate({ kind: "project" });
 }
 async function readReply(attempt) {
-if (!await refresh() || getAddress() !== attempt.before) return;
+if (!await refresh() || getAddress() !== attempt.before) return "unreadable";
 let verdict = host.getVerdict();
 if (attempt.kind === "merge") {
 let landing = verdict?.history.merged_branch;
-if (landing?.run_id === attempt.runID && landing.merged_agreements.some((agreement) => agreement.change_id === attempt.changeID)) {
-openMerged(landing);
-return;
-}
+if (landing?.run_id === attempt.runID && landing.merged_agreements.some((agreement) => agreement.change_id === attempt.changeID))
+return openMerged(landing), "saved";
 let merged = host.getWorkspace()?.merged.find((item) => item.change_id === attempt.changeID && item.run_id === attempt.runID);
-merged?.landing !== void 0 && (host.showMerged({ summary: merged.summary, branch: merged.landing.branch, commit: merged.landing.head_commit }), navigate({ kind: "project" }));
-return;
+return merged?.landing !== void 0 ? (host.showMerged({ summary: merged.summary, branch: merged.landing.branch, commit: merged.landing.head_commit }), navigate({ kind: "project" }), "saved") : verdict === null || merged !== void 0 ? "unreadable" : "missing";
 }
-let seen = new Set(attempt.seenRuns.map((item) => item.run_id)), latestSeen = attempt.seenRuns.reduce((latest, item) => Math.max(latest, Date.parse(item.accepted_at)), 0), run = verdict?.history.runs.find((item) => item.target_id === attempt.targetID && !seen.has(item.run_id) && Date.parse(item.accepted_at) >= latestSeen);
-run !== void 0 && navigate({ kind: "verdict", id: run.change_id, runID: run.run_id });
+if (verdict === null) return "unreadable";
+let history = verdict.history, runs = history.runs.filter((item) => item.target_id === attempt.targetID && !attempt.knownRunIDs.has(item.run_id));
+if (runs.length === 1) {
+let [run] = runs;
+return navigate({ kind: "verdict", id: run.change_id, runID: run.run_id }), "saved";
+}
+let hasUnreadableNewRun = history.unreadable_runs.some((item) => !attempt.knownRunIDs.has(item.run_id));
+return runs.length === 0 && !hasUnreadableNewRun ? "missing" : "unreadable";
 }
 async function checkReply() {
-if (!(state.pending || recovery === void 0 || getAddress() !== recovery.before)) {
+if (state.pending || recovery === void 0 || getAddress() !== recovery.before) return;
 state.pending = !0, render();
+let attempt = recovery;
 try {
-await readReply(recovery);
+let result = await readReply(attempt);
+result !== "saved" && recovery === attempt && getAddress() === attempt.before && (attempt.phase = result);
 } finally {
 state.pending = !1, render();
-}
 }
 }
 function recoveryNotice() {
 if (!(recovery === void 0 || getAddress() !== recovery.before))
 return {
 kind: recovery.kind,
-message: recovery.kind === "merge" ? "Highbay didn\u2019t get a reply. Check whether this change already merged before trying again." : "Highbay didn\u2019t get a reply. Verification may already have started.",
+phase: recovery.phase,
+message: recovery.kind === "merge" ? mergeReplyMessage[recovery.phase] : verificationReplyMessage[recovery.phase],
 checking: state.pending,
 check: () => {
 checkReply();
@@ -160144,23 +160261,35 @@ checkReply();
 };
 }
 async function merge2(operation, payload, before) {
-if (state.pending || !canAct()) return "settled";
+if (state.pending || !canAct() || needsReplyCheck("merge", before)) return "settled";
 state.pending = !0, state.error = void 0, recovery = void 0, render();
 let merged = await request(operation, payload), stale = !merged.ok && merged.body?.name === "stale_merge_review";
-return getAddress() === before && merged.ok ? openMerged(merged.result) : getAddress() === before && !merged.ok && replyUnconfirmed(merged) ? (recovery = { kind: "merge", changeID: payload.change_id, runID: payload.run_id, before }, await readReply(recovery)) : getAddress() === before && !merged.ok && merged.kind !== "session" && (await refresh(), getAddress() === before && !stale && (state.error = merged.message)), state.pending = !1, render(), stale ? "stale" : "settled";
+return getAddress() === before && merged.ok ? openMerged(merged.result) : getAddress() === before && !merged.ok && replyUnconfirmed(merged) ? (recovery = { kind: "merge", changeID: payload.change_id, runID: payload.run_id, before, phase: "unconfirmed" }, await readReply(recovery)) : getAddress() === before && !merged.ok && merged.kind !== "session" && (await refresh(), getAddress() === before && !stale && (state.error = merged.message)), state.pending = !1, render(), stale ? "stale" : "settled";
 }
 async function checkTargetAgain(targetID, before) {
-if (state.pending || !canAct()) return;
-let seenRuns = host.getVerdict()?.history.runs.filter((item) => item.target_id === targetID) ?? [];
+if (state.pending || !canAct() || needsReplyCheck("verify", before)) return;
+let history = host.getVerdict()?.history, knownRunIDs = new Set(history === void 0 ? [] : [...history.runs, ...history.unreadable_runs].map((run) => run.run_id));
 state.pending = !0, state.error = void 0, recovery = void 0, render();
 let accepted = await request("verify_build_target", { target_id: targetID });
-getAddress() === before && accepted.ok ? navigate({ kind: "verdict", id: accepted.result.change_id, runID: accepted.result.run_id }) : getAddress() === before && !accepted.ok && replyUnconfirmed(accepted) ? (recovery = { kind: "verify", targetID, seenRuns, before }, await readReply(recovery)) : getAddress() === before && !accepted.ok && accepted.kind !== "session" && (state.error = accepted.message), state.pending = !1, render();
+getAddress() === before && accepted.ok ? navigate({ kind: "verdict", id: accepted.result.change_id, runID: accepted.result.run_id }) : getAddress() === before && !accepted.ok && replyUnconfirmed(accepted) ? (recovery = { kind: "verify", targetID, knownRunIDs, before, phase: "unconfirmed" }, await readReply(recovery)) : getAddress() === before && !accepted.ok && accepted.kind !== "session" && (state.error = accepted.message), state.pending = !1, render();
+}
+function needsReplyCheck(kind, before) {
+return recovery?.kind === kind && recovery.before === before && recovery.phase !== "missing";
 }
 function clear() {
 state.error = void 0, recovery = void 0;
 }
 return { state, merge: merge2, checkTargetAgain, recoveryNotice, clear };
 }
+var mergeReplyMessage = {
+unconfirmed: "Highbay didn\u2019t get a reply. Check whether this change already merged before trying again.",
+unreadable: "Still couldn\u2019t check whether this change merged.",
+missing: "This change hasn\u2019t merged yet."
+}, verificationReplyMessage = {
+unconfirmed: "Highbay didn\u2019t get a reply. Verification may already have started.",
+unreadable: "Still couldn\u2019t check whether verification started.",
+missing: "No new verification run found."
+};
 
 var import_jsx_runtime153 = __toESM(require_jsx_runtime(), 1), waitRetryMS = 4e3;
 function openWorkspace(sessionCtrl, draftScope, { root, view, status, notices, viewRoot }) {

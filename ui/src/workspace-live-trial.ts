@@ -145,9 +145,12 @@ export function emptyLiveTrial(): LiveTrialState {
 // createLiveTrialActions creates the tab's read, its draft edits, and its
 // actions, backed by the shared companion state object.
 export function createLiveTrialActions(state: LiveTrialState, host: LiveTrialHost) {
+  // Emptying a message or moving to another app starts a different draft.
+  let messageDraftVersion = 0;
   // resetLiveTrial forgets the tab when the session ends. An action whose
   // reply is still due keeps the other buttons closed until it settles.
   function resetLiveTrial() {
+    messageDraftVersion++;
     Object.assign(state, { ...emptyLiveTrial(), trialPending: state.trialPending });
   }
 
@@ -160,8 +163,13 @@ export function createLiveTrialActions(state: LiveTrialState, host: LiveTrialHos
 
   function setTrialDraft(result: TrialResult, patch: Partial<LiveTrialDraft>) {
     const base = trialDraftFor(result);
+    if (state.trialDraftResult !== result.app_id || patch.words?.trim() === "") {
+      messageDraftVersion++;
+      state.trialMessageUnconfirmed = undefined;
+    }
     state.trialDraftResult = result.app_id;
     state.trialDraft = { ...base, ...patch };
+    if ("modelDraft" in patch) state.trialDraft.modelWarning = undefined;
     host.render();
   }
 
@@ -261,25 +269,28 @@ export function createLiveTrialActions(state: LiveTrialState, host: LiveTrialHos
   ): Promise<boolean> {
     if (state.trialPending !== undefined || !host.canAct()) return false;
     const key = result.app_id;
+    const draftVersion = messageDraftVersion;
     state.trialResult = key;
     state.trialPending = operation;
     state.trialActionError = undefined;
     state.trialNotice = undefined;
+    const previousModel = state.trialModel;
+    if (operation === "configure_model" && state.trialDraftResult === key) state.trialDraft.modelWarning = undefined;
     host.render();
     const before = runningApp(state.trialLive);
     const updated = await host.request(operation, payload);
     const unconfirmedModel = operation === "configure_model" && !updated.ok && replyUnconfirmed(updated);
+    let modelWarning = "Highbay didn’t get a reply. Your model choice may already be saved.";
     let saved = updated.ok;
     if (unconfirmedModel && state.trialResult === key) {
       const current = await host.request("get_model_connection", {});
       if (current.ok && state.trialResult === key) {
         state.trialModel = current.result;
-        const { connection } = current.result;
-        if (connection.kind !== "none") {
-          const choice: TrialModelDraft = connection.kind === "gateway" ? { kind: "gateway", address: connection.gateway_addr }
-            : { kind: "direct", provider: connection.provider, model: connection.model_name };
-          saved = modelDraftMatchesPayload(choice, payload);
-        }
+        const choice = trialModelChoice(current.result);
+        saved = modelDraftMatchesPayload(choice, payload);
+        modelWarning = previousModel !== undefined && JSON.stringify(trialModelChoice(previousModel)) === JSON.stringify(choice)
+          ? "Highbay didn’t get a reply, and the saved model hasn’t changed yet. Your draft is still here."
+          : "The saved model differs from your choice. Your draft is still here.";
       }
     }
     if (wordingChanged(updated)) {
@@ -288,7 +299,10 @@ export function createLiveTrialActions(state: LiveTrialState, host: LiveTrialHos
       if (updated.ok || updated.status === 409) await host.refresh();
       if (state.trialResult === key) {
         const unconfirmedMessage = operation === "send_team_message" && !updated.ok && replyUnconfirmed(updated);
-        if (operation === "send_team_message") state.trialMessageUnconfirmed = unconfirmedMessage ? key : undefined;
+        const sameMessageDraft = state.trialDraftResult === key && messageDraftVersion === draftVersion;
+        if (operation === "send_team_message" && sameMessageDraft) {
+          state.trialMessageUnconfirmed = unconfirmedMessage ? key : undefined;
+        }
         if (saved) {
           state.trialNotice = notice;
           // A saved model answers a start refused for having none.
@@ -297,12 +311,16 @@ export function createLiveTrialActions(state: LiveTrialState, host: LiveTrialHos
           if (operation === "configure_model" && state.trialDraftResult === key &&
             modelDraftMatchesPayload(state.trialDraft.modelDraft, payload)) {
             state.trialDraft = { ...state.trialDraft, modelDraft: null };
-          } else if (operation === "send_team_message" && state.trialDraftResult === key &&
+          } else if (operation === "send_team_message" && sameMessageDraft &&
             "text" in payload && state.trialDraft.words === payload.text) {
             state.trialDraft = { ...state.trialDraft, words: "" };
           }
+        } else if (unconfirmedModel) {
+          if (state.trialDraftResult === key && modelDraftMatchesPayload(state.trialDraft.modelDraft, payload)) {
+            state.trialDraft.modelWarning = modelWarning;
+          }
         } else if (!updated.ok && updated.kind !== "session" && !unconfirmedMessage) {
-          state.trialActionError = unconfirmedModel ? "Highbay didn’t get a reply. Your model choice may already be saved." : updated.message;
+          state.trialActionError = updated.message;
         }
       }
     }
@@ -380,6 +398,13 @@ export function createLiveTrialActions(state: LiveTrialState, host: LiveTrialHos
     trialDraftFor, setTrialDraft, refreshLiveTrial, updateLiveTrial, startLiveTrial, stopLiveTrial,
     answerTrialQuestion, closeTrialQuestion, checkLiveTrial, resetLiveTrial,
   };
+}
+
+// trialModelChoice reads the exact provider and model or gateway chosen for the next start.
+function trialModelChoice({ connection }: ModelConnection): TrialModelDraft | null {
+  if (connection.kind === "none") return null;
+  return connection.kind === "gateway" ? { kind: "gateway", address: connection.gateway_addr }
+    : { kind: "direct", provider: connection.provider, model: connection.model_name };
 }
 
 // modelDraftMatchesPayload reports whether the edited model is still the one

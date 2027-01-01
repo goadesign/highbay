@@ -156,7 +156,7 @@ export function createActivityDraftActions(state: ActivityDraftState, host: Acti
   function setAgentMessageWords(key: string, words: string) {
     const draft = state.agentMessageDrafts.get(key);
     if (draft === undefined || draft.sending) return;
-    const next = { ...draft, words, error: undefined };
+    const next = { ...draft, words, error: undefined, unconfirmed: words.trim() === "" ? undefined : draft.unconfirmed };
     state.agentMessageDrafts.set(key, next);
     saveStoredValue(next.storageKey, storedAgentReply(next));
     host.render();

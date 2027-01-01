@@ -592,8 +592,8 @@ export function AnswerReceipt({
               onNavigate({ kind: "change", id: changeID, proposal: { revision: draft.check.revision, receipt: draft.review } });
             }}>Review saved answer</Button>
           ) : draft.value.unconfirmed === "answer" ? (
-            <Button variant="secondary" availability={draftAvailability} busy={draft.sending} busyLabel="Checking…"
-              onClick={(event) => void checkSavedDraft(event.currentTarget)}>Check again</Button>
+            <Button variant="primary" availability={draftAvailability} busy={draft.sending} busyLabel="Checking…" data-receipt-draft-action
+              onClick={(event) => void checkSavedDraft(event.currentTarget)}>Check saved answer</Button>
           ) : (
             <WorkspaceWriteButton variant="primary" availability={draftAvailability} busy={draft.sending} data-receipt-draft-action
               disabled={draft.value.words.trim() === "" && draft.value.attempt === undefined}

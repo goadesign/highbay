@@ -122,10 +122,13 @@ interface MergeReviewPaneProps {
 }
 
 // VerdictReplyNotice shows the saved-state check next to the action whose reply was lost.
-export function VerdictReplyNotice({ message, checking, check }: VerdictReplyRecovery) {
+export function VerdictReplyNotice({ kind, phase, message, checking, check }: VerdictReplyRecovery) {
+  if (phase === "missing") return <p role="status">{message}</p>;
+  const label = kind === "merge" ? "Check merge status" : "Check verification";
   return <Alert variant="warning">
     <p role="status">{message}</p>
-    <Button variant="secondary" busy={checking} busyLabel="Checking…" onClick={check}>Check again</Button>
+    <Button variant="primary" data-verdict-reply-check={kind}
+      busy={checking} busyLabel="Checking…" onClick={check}>{label}</Button>
   </Alert>;
 }
 

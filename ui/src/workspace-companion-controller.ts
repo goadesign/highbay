@@ -192,6 +192,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     state.designNote = {
       ...note, ...updated, words, closeGuard: undefined, unbackedConfirm: undefined,
       error: edited ? null : note.error, errorHint: edited ? undefined : note.errorHint,
+      messageUnconfirmed: words.trim() === "" ? undefined : note.messageUnconfirmed,
     };
     host.render();
   }

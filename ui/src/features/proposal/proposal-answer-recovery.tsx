@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import type { AnswerReceiptAddress } from "../../domain/journey";
 import type { DecisionSubmission } from "../../types";
 import { Alert, Button, MessageReplyUnconfirmed } from "../../ui";
@@ -22,7 +22,7 @@ export function useAnswerRecovery() {
     key: string, opener: HTMLButtonElement, read: () => Promise<SavedAnswerReply>, settled: (result: SavedAnswerReply) => void,
   ) {
     if (checking.current !== undefined) return;
-    const section = opener.closest("[data-activity-question]");
+    const section = opener.closest("[data-obligation-answer], [data-activity-question]");
     checking.current = key;
     setFeedback({ key, checking: true });
     const result = await read();
@@ -46,7 +46,7 @@ export function useAnswerRecovery() {
     window.requestAnimationFrame(() => {
       if (document.activeElement !== document.body && document.activeElement !== opener) return;
       const action = section?.querySelector<HTMLElement>('[data-saved-answer-review], button[type="submit"]:not(:disabled), button[data-save-answer]:not(:disabled)')
-        ?? section?.querySelector<HTMLElement>(".ui-question-pick:not(:disabled)");
+        ?? section?.querySelector<HTMLElement>(".ui-question-pick:not(:disabled), [data-obligation-action]:not(:disabled)");
       action?.focus({ preventScroll: true });
     });
   }
@@ -63,10 +63,20 @@ export function AnswerRecoveryNotice({ unconfirmed, feedback, attempt, disabled,
   onSendAgain?: () => void;
   onReview: (receipt: AnswerReceiptAddress) => void;
 }) {
+  const check = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (unconfirmed !== "answer" || disabled) return;
+    const focused = document.activeElement;
+    const item = check.current?.closest("[data-obligation-answer], [data-activity-question]");
+    if (focused === document.body || item?.contains(focused) &&
+      focused?.matches('button[type="submit"], .ui-question-pick, [data-answer-choice], [data-obligation-action]')) {
+      check.current?.focus({ preventScroll: true });
+    }
+  }, [unconfirmed, disabled]);
   if (unconfirmed === "answer") return <Alert variant="warning">
     <p role="status">{feedback?.message ?? "Highbay didn’t get a reply. Your answer may already be saved."}</p>
-    <Button variant="secondary" disabled={disabled} busy={feedback?.checking} busyLabel="Checking…"
-      onClick={(event) => onCheck(event.currentTarget)}>Check again</Button>
+    <Button ref={check} variant="primary" disabled={disabled} busy={feedback?.checking} busyLabel="Checking…"
+      onClick={(event) => onCheck(event.currentTarget)}>Check saved answer</Button>
   </Alert>;
   if (unconfirmed === "message" && onSendAgain !== undefined) return <>
     <MessageReplyUnconfirmed action="open-channel" onAction={onOpenChannel} />

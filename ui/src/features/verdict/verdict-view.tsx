@@ -1,6 +1,6 @@
 // Validate organizes the verified result into three inline tabs — Overview,
 // Try it live, and Evidence & runs — keeping Approve and merge clear above the fold.
-import React, { useRef, useState } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
 import { changeRevisionKey, workspaceURL, type VerdictAddress, type VerdictTab, type WorkspaceAddress } from "../../domain/journey";
 import type {
@@ -174,11 +174,37 @@ export function VerdictView({
   const review = preparation.review;
   const showDecision = merged === undefined && (onMerge !== undefined || previous !== undefined);
   const mergeRecovery = replyRecovery?.kind === "merge" ? replyRecovery : undefined;
+  const verifyRecovery = replyRecovery?.kind === "verify" ? replyRecovery : undefined;
+  const mergeNeedsCheck = mergeRecovery !== undefined && mergeRecovery.phase !== "missing";
+  const replyTrigger = useRef<HTMLButtonElement | null>(null);
+  const replyKind = replyRecovery?.kind;
+  const replyPhase = replyRecovery?.phase;
+  useLayoutEffect(() => {
+    if (replyKind === undefined) {
+      replyTrigger.current = null;
+      return;
+    }
+    const active = document.activeElement;
+    const trigger = `[data-verdict-reply-trigger="${replyKind}"]`;
+    const check = `[data-verdict-reply-check="${replyKind}"]`;
+    if (replyPhase === "missing") {
+      if (active === document.body || active?.matches(check)) {
+        const previous = replyTrigger.current;
+        const next = previous?.isConnected && previous.closest("dialog:not([open])") === null
+          ? previous : document.querySelector<HTMLButtonElement>(`main[data-view="verdict"] ${trigger}`);
+        next?.focus({ preventScroll: true });
+      }
+    } else if (active === document.body || active?.matches(trigger)) {
+      if (active?.matches(trigger)) replyTrigger.current = active.closest<HTMLButtonElement>(trigger);
+      document.querySelector<HTMLButtonElement>(check)?.focus({ preventScroll: true });
+    }
+  }, [replyKind, replyPhase]);
   // A merge waits, keeping focus, until the destination comparison is ready,
   // and is unavailable only while that comparison is blocked.
   const mergeControl = {
-    availability, busy: pending, disabled: preparation.message !== undefined,
-    "aria-disabled": review === undefined || undefined,
+    availability, busy: pending && replyRecovery === undefined, disabled: preparation.message !== undefined,
+    "aria-disabled": review === undefined || mergeNeedsCheck || undefined,
+    "data-verdict-reply-trigger": "merge",
   };
   const preparingDestination = preparation.loading && reviewOpener === undefined;
   const reload = React.useContext(WorkspaceReloadContext);
@@ -346,7 +372,8 @@ export function VerdictView({
           onNavigate={onNavigate}
           onCheckAgain={onCheckAgain}
           availability={availability}
-          pending={pending}
+          pending={pending && replyRecovery === undefined}
+          replyPhase={verifyRecovery?.phase}
           error={error}
         />
       </WorkspaceStage>
@@ -520,7 +547,8 @@ export function VerdictView({
                   <p className="verdict-unreadable-note" role="status">
                     <span>The latest verification run couldn't be read. Check again before you approve.</span>
                     {onCheckAgain === undefined ? null : (
-                      <CheckAgainButton onCheckAgain={onCheckAgain} availability={availability} pending={pending}
+                      <CheckAgainButton onCheckAgain={onCheckAgain} availability={availability} pending={pending && replyRecovery === undefined}
+                        replyPhase={verifyRecovery?.phase}
                         currentRunID={currentResult?.runID} resultRunID={result.run_id} />
                     )}
                   </p>
@@ -705,7 +733,7 @@ export function VerdictView({
             {mergeRecovery === undefined || reviewOpener !== undefined ? null : <VerdictReplyNotice {...mergeRecovery} />}
             {preparation.recorded ? null : <div className="verdict-decide-actions">
               {onMerge === undefined ? null : (
-                <WorkspaceWriteButton variant="primary" {...mergeControl} onClick={() => void applyReview(onMerge)}>
+                <WorkspaceWriteButton variant={mergeNeedsCheck ? "secondary" : "primary"} {...mergeControl} onClick={() => void applyReview(onMerge)}>
                   {pending && replyRecovery === undefined ? "Merging…" : approvalSaved ? "Merge" : "Approve and merge"}
                 </WorkspaceWriteButton>
               )}

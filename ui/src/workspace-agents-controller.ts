@@ -11,7 +11,7 @@ import {
 import type { AgentModels, AgentRestartFailure, ModelAction, ModelActionFailure, UnconfirmedAgentLaunch } from "./domain/launch-choices";
 import type { WorkspaceAddress } from "./domain/journey";
 import { hasProposalQuestions } from "./domain/proposal-feedback";
-import { createChannelDraft } from "./features/agents/channel-draft";
+import { createChannelDraft, type ChannelSendResult } from "./features/agents/channel-draft";
 import { createChannelReading } from "./features/agents/channel-reading";
 import { createActivityDraftActions, personReplyKey, postedFromSend, type AgentMessageDraft } from "./features/agents/message-draft";
 import { createModelActions, type PendingRestart } from "./features/agents/model-actions";
@@ -137,7 +137,6 @@ export function createAgentsController(host: AgentsControllerHost) {
     quickMessageOpen: false,
     quickMessageOpener: null as HTMLElement | null,
     channelError: null as string | null,
-    channelSendUnconfirmed: false,
     channelReadError: null as string | null,
     terminal: null as TeamRoleState | null,
     terminalExpanded: false,
@@ -781,7 +780,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     channel.startSend();
     state.channelError = null;
     host.render();
-    let wasPosted = false;
+    let delivery: ChannelSendResult | undefined;
     try {
       const attachments = await encodeAttachments(files);
       const recipient = draft.recipient;
@@ -798,19 +797,18 @@ export function createAgentsController(host: AgentsControllerHost) {
       });
       const posted = postedFromSend(result);
       if (posted !== undefined) {
-        wasPosted = true;
+        delivery = "posted";
         rememberAcceptedMessage(posted);
         resetChannelReadingToLatest();
-      }
-      state.channelSendUnconfirmed = !result.ok && posted === undefined && replyUnconfirmed(result);
-      if (!result.ok && !state.channelSendUnconfirmed) state.channelError = result.message;
+      } else delivery = !result.ok && replyUnconfirmed(result) ? "unconfirmed" : "refused";
+      if (!result.ok && delivery !== "unconfirmed") state.channelError = result.message;
     } catch {
       state.channelError = "A selected file could not be read. Remove it and attach it again.";
     } finally {
-      channel.finishSend(wasPosted);
+      channel.finishSend(delivery);
       host.render();
-      if (wasPosted) void host.refresh();
-      else if (state.channelSendUnconfirmed) forceChannelRefresh();
+      if (delivery === "posted") void host.refresh();
+      else if (delivery === "unconfirmed") forceChannelRefresh();
     }
   }
 

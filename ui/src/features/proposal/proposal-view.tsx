@@ -467,7 +467,9 @@ export function ProposalView({
     const unconfirmed = answerPostsToChannel(question) && (answer.type === "custom_answer" || answer.type === "selected_option")
       ? "message" : "answer";
     setAnswerFeedback(undefined);
-    const saved = draftChoice(question.key, exactDraft, { ...activeDraft, attempt, unconfirmed }, undefined, carriedDraft ?? exactDraft.earlier);
+    const shown = question.key === activeQuestionKey ? exactDraft : loadDraft(key);
+    const carriedSource = question.key === activeQuestionKey ? carriedDraft : undefined;
+    const saved = draftChoice(question.key, shown, { ...(carriedSource ?? shown), attempt, unconfirmed }, undefined, carriedSource ?? shown.earlier);
     const result = await onAnswer(question, answer, nextUnansweredDecisionKey(unanswered, question.key),
       proposalAnswerSource(key, saved));
     settleDraftReply(key, saved, result);
@@ -515,7 +517,7 @@ export function ProposalView({
   async function saveEditedAnswer(against: AcceptedDecisionAnswer | undefined, retryMessage = false) {
     if (disabled || requiresReload || attempted === undefined || activeQuestion === undefined || editingAnswer === undefined) return;
     if (editingUpdate !== undefined && against === undefined) return;
-    if (visibleAnswerFeedback?.recorded !== undefined ||
+    if (replyNotice.recorded !== undefined ||
         activeDraft.unconfirmed !== (retryMessage ? "message" : undefined)) return;
     const submittedFrom = document.activeElement?.closest(".answer-receipt-editor") != null ? document.activeElement : null;
     if (openEdit !== undefined) setAnswerEdit(openEdit);
@@ -545,11 +547,10 @@ export function ProposalView({
     }
   }
 
-  function checkAnswer(opener: HTMLButtonElement) {
-    if (disabled || attempted === undefined || activeQuestionKey === undefined) return;
-    const key = answerStorage(activeQuestionKey, editingUpdate);
-    const shown = activeDraft;
-    void readAnswer(key, opener, () => onCheckSavedAnswer(attempted, proposalAnswerSource(key, shown), editingUpdate, shown.previous), (result) => {
+  function checkAnswer(opener: HTMLButtonElement, attempt: DecisionSubmission, shown: StoredProposalAnswer, updateID?: string) {
+    if (disabled) return;
+    const key = answerStorage(attempt.decision_key, updateID);
+    void readAnswer(key, opener, () => onCheckSavedAnswer(attempt, proposalAnswerSource(key, shown), updateID, shown.previous), (result) => {
       if (result.kind === "saved") forgetDraft(key, shown);
       else if (result.kind === "changed") {
         queueAnswerFocus("comparison", opener);
@@ -588,24 +589,30 @@ export function ProposalView({
     draftNotice: draftSaveNotice,
     onDiscard: editingAnswer === undefined ? () => discardDraft(answerStorage(pendingAnswerConflict.decision_key)) : undefined,
   });
-  const visibleAnswerFeedback = activeQuestionKey === undefined || answerFeedback?.key !== answerStorage(activeQuestionKey, editingUpdate)
-    ? undefined : answerFeedback;
-  const replyNotice = <AnswerRecoveryNotice unconfirmed={activeDraft.unconfirmed} feedback={visibleAnswerFeedback}
-    attempt={attempted} disabled={disabled} onCheck={checkAnswer} onOpenChannel={onRecoverMessage}
-    onSendAgain={activeQuestion === undefined || attempted === undefined ? undefined : () => void (editingAnswer === undefined
-      ? sendAnswer(activeQuestion, attempted.answer) : saveEditedAnswer(currentAnswer ?? previous, true))}
-    onReview={(receipt) => onNavigate({ kind: "change", id: changeID, proposal: { revision: revision.request_revision, receipt } })} />;
+  function replyNoticeFor(key: string | undefined, shown: StoredProposalAnswer, attempt?: DecisionSubmission, updateID?: string, onSendAgain?: () => void) {
+    const feedback = key === undefined || answerFeedback?.key !== answerStorage(key, updateID) ? undefined : answerFeedback;
+    return { blocked: shown.unconfirmed !== undefined || feedback?.recorded !== undefined, recorded: feedback?.recorded,
+      notice: <AnswerRecoveryNotice unconfirmed={shown.unconfirmed} feedback={feedback} attempt={attempt} disabled={disabled}
+        onCheck={(opener) => { if (attempt !== undefined) checkAnswer(opener, attempt, shown, updateID); }}
+        onOpenChannel={onRecoverMessage} onSendAgain={onSendAgain}
+        onReview={(receipt) => onNavigate({ kind: "change", id: changeID, proposal: { revision: revision.request_revision, receipt } })} /> };
+  }
+  const replyNotice = replyNoticeFor(activeQuestionKey, activeDraft, attempted, editingUpdate,
+    activeQuestion === undefined || attempted === undefined ? undefined : () => void (editingAnswer === undefined
+      ? sendAnswer(activeQuestion, attempted.answer) : saveEditedAnswer(currentAnswer ?? previous, true)));
   const renderQuestion = (edit?: React.ComponentProps<typeof DecisionStepper>["edit"]) => showInlineStepper && activeQuestionKey !== undefined ? (
     <DecisionStepper
       questionIdentity={questionIdentity}
       snapshot={snapshot} questions={editorQuestions} activeKey={activeQuestionKey} draft={activeDraft}
       draftSaveNotice={pendingNotice === undefined ? draftSaveNotice : undefined}
       draftSource={carriedDraft === undefined ? undefined : { changeId: changeID, revision: carriedDraft.revision }}
-      disabled={disabled || pendingAnswerConflict !== undefined || laterAnswer !== undefined ||
-        activeDraft.unconfirmed !== undefined || visibleAnswerFeedback?.recorded !== undefined}
+      disabled={disabled || pendingAnswerConflict !== undefined || laterAnswer !== undefined || replyNotice.blocked}
       previewOption={previewOption} onPreview={openPreview}
       answerField={answerField} reviewLater={edit === undefined ? reviewLater : undefined}
-      edit={edit} submissionNotice={pendingNotice ?? replyNotice}
+      edit={edit} submissionNotice={pendingNotice ?? replyNotice.notice} obligationRecovery={(key) => {
+        const shown = loadDraft(answerStorage(key));
+        return replyNoticeFor(key, shown, shown.attempt);
+      }}
       onDraft={(nextDraft) => {
         const earlier = carriedDraft ?? exactDraft.earlier;
         if (editingAnswer !== undefined) {
@@ -638,7 +645,7 @@ export function ProposalView({
           discard={activeDraftKey !== undefined && (hasProposalAnswerDraft(activeDraft) || activeDraft.saveProblem === "clear_storage")
             ? () => discardDraft(activeDraftKey) : undefined}
           saveDisabled={disabled || requiresReload || attempted === undefined || activeDraft.unconfirmed !== undefined ||
-            visibleAnswerFeedback?.recorded !== undefined} taken={laterAnswer !== undefined}
+            replyNotice.recorded !== undefined} taken={laterAnswer !== undefined}
           replacing={currentAnswer !== undefined} pending={pendingAnswerConflict !== undefined || activeQuestion === undefined} />,
       }) }}
       onChange={(key) => {

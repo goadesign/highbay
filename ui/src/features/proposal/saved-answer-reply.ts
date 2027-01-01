@@ -4,7 +4,6 @@ import type { AnswerReceiptAddress } from "../../domain/journey";
 import type {
   AcceptedDecisionAnswer, AnswerChangeConflict, ChangeCard, DecisionSubmission, DesignUpdate, StudioSnapshot,
 } from "../../types";
-import { savedUpdateAnswers } from "../../workspace-route";
 
 export type SavedAnswerReply =
   | { kind: "saved"; receipt: AnswerReceiptAddress }
@@ -62,15 +61,17 @@ export function savedAnswerReply(
 function submittedInUpdate(update: DesignUpdate, revision: string, key: string): {
   answer: AnswerChoice; accepted?: AcceptedDecisionAnswer;
 } | undefined {
-  for (const saved of savedUpdateAnswers(update)) {
-    if (saved.decision_key !== key || saved.seen_revision !== revision) continue;
+  const { input, reply } = update;
+  const saved = reply?.decision_key === key ? reply
+    : input.kind === "answer" ? input.choices.find((choice) => choice.decision_key === key) : undefined;
+  if (saved !== undefined) {
+    if (saved.seen_revision !== revision) return;
     return {
       answer: { type: saved.selection, value: saved.answer },
       accepted: { seen_revision: revision, choice: { type: saved.selection, value: saved.answer } },
     };
   }
   if (update.base.from.kind !== "revision" || update.base.from.request_revision !== revision) return;
-  const { input } = update;
   switch (input.kind) {
     case "resolve_removal":
       if (input.decision_key !== key) return;

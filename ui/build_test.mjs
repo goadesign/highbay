@@ -11395,6 +11395,8 @@ test("lost merge and verification replies settle through exact saved results wit
   const before = { kind: "verdict", id: "change-a", runID: "run-1" };
   const first = { change_id: "change-a", target_id: "target-a", run_id: "run-1", accepted_at: "2026-12-01T10:00:00Z" };
   const newer = { ...first, run_id: "run-2", accepted_at: "2026-12-01T10:01:00Z" };
+  const restored = { ...first, run_id: "restored", accepted_at: "2026-12-01T10:00:30Z" };
+  const otherTarget = { ...newer, run_id: "run-other", target_id: "target-b" };
   const landing = {
     ...first, branch: "main", head_commit: "abc123", design_doc_path: "docs/design.md",
     merged_agreements: [{ change_id: "change-a", summary: "Change A" }],
@@ -11403,6 +11405,7 @@ test("lost merge and verification replies settle through exact saved results wit
   const notices = [];
   let visible = before;
   let passes = 0;
+  let readable = true;
   let verdict = { history: { runs: [first] } };
   let afterRead = verdict;
   const actions = createVerdictActions({
@@ -11410,7 +11413,7 @@ test("lost merge and verification replies settle through exact saved results wit
       sent.push({ operation, payload });
       return { ok: false, status: 502, kind: "server", message: "Bad gateway" };
     },
-    refresh: async () => { passes++; verdict = afterRead; return true; },
+    refresh: async () => { passes++; if (readable) verdict = afterRead; return readable; },
     getAddress: () => visible,
     getWorkspace: () => null,
     getVerdict: () => verdict,
@@ -11428,17 +11431,44 @@ test("lost merge and verification replies settle through exact saved results wit
   assert.deepEqual(sent.map(({ operation }) => operation), ["approve_and_merge"]);
 
   visible = before;
-  verdict = { history: { runs: [first] } };
-  afterRead = { history: { runs: [{ ...newer, target_id: "target-b" }, first] } };
+  actions.clear();
+  readable = false;
+  const approve = () => actions.merge("approve_and_merge", { change_id: before.id, run_id: before.runID, review_id: "review-a" }, before);
+  await approve();
+  await approve();
+  assert.equal(sent.length, 2, "the original merge cannot repeat while its reply needs a check");
+  actions.recoveryNotice().check();
+  await nextTurn();
+  assert.equal(actions.recoveryNotice()?.phase, "unreadable");
+  assert.equal(actions.recoveryNotice()?.message, "Still couldn’t check whether this change merged.");
+  readable = true;
+  afterRead = { history: { runs: [first] } };
+  actions.recoveryNotice().check();
+  await nextTurn();
+  assert.equal(actions.recoveryNotice()?.phase, "missing");
+  assert.equal(actions.recoveryNotice()?.message, "This change hasn’t merged yet.");
+  assert.equal(sent.length, 2, "both explicit checks read without resending the merge");
+
+  verdict = { history: { runs: [first], unreadable_runs: [{ run_id: restored.run_id }] } };
+  afterRead = { history: { runs: [otherTarget, restored, first], unreadable_runs: [{ run_id: newer.run_id }] } };
   await actions.checkTargetAgain("target-a", before);
-  assert.equal(visible, before, "a newer run for another target does not settle this request");
+  assert.equal(visible, before, "neither a restored run nor a new run for another target settles this request");
   assert.equal(actions.recoveryNotice()?.kind, "verify");
-  afterRead = { history: { runs: [newer, first] } };
+  readable = false;
+  actions.recoveryNotice().check();
+  await nextTurn();
+  assert.equal(actions.recoveryNotice()?.phase, "unreadable");
+  assert.equal(actions.recoveryNotice()?.message, "Still couldn’t check whether verification started.");
+  readable = true;
+  actions.recoveryNotice().check();
+  await nextTurn();
+  assert.equal(actions.recoveryNotice()?.phase, "unreadable", "a newly unreadable run prevents a conclusive empty check");
+  afterRead = { history: { runs: [newer, otherTarget, restored, first], unreadable_runs: [] } };
   actions.recoveryNotice().check();
   await nextTurn();
   assert.equal(visible.runID, "run-2");
   assert.equal(actions.state.error, undefined);
-  assert.deepEqual(sent.map(({ operation }) => operation), ["approve_and_merge", "verify_build_target"]);
+  assert.deepEqual(sent.map(({ operation }) => operation), ["approve_and_merge", "approve_and_merge", "verify_build_target"]);
 });
 
 test("a lost model configuration reply checks the saved connection without configuring it twice", async () => {
@@ -11449,6 +11479,7 @@ test("a lost model configuration reply checks the saved connection without confi
     const state = emptyLiveTrial();
     const result = { run_id: "checked-run", app_id: "checked-app" };
     state.trialDraftResult = result.app_id;
+    state.trialModel = { connection: { kind: "direct", provider: payload.provider, model_name: "another-model" } };
     const draft = { kind: "direct", provider: payload.provider, model: payload.model_name };
     state.trialDraft.modelDraft = draft;
 
@@ -11467,7 +11498,11 @@ test("a lost model configuration reply checks the saved connection without confi
     assert.deepEqual(calls, ["configure_model", "get_model_connection"]);
     assert.equal(state.trialModel.connection.model_name, savedModel);
     assert.equal(state.trialDraft.modelDraft, matches ? null : draft);
-    assert.equal(state.trialActionError, matches ? undefined : "Highbay didn’t get a reply. Your model choice may already be saved.");
+    assert.equal(state.trialActionError, undefined);
+    assert.equal(state.trialDraft.modelWarning, matches ? undefined
+      : "Highbay didn’t get a reply, and the saved model hasn’t changed yet. Your draft is still here.");
+    actions.setTrialDraft(result, { modelDraft: { ...draft, model: "different-choice" } });
+    assert.equal(state.trialDraft.modelWarning, undefined);
   }
 });
 
@@ -16624,6 +16659,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
         }
         assert.equal(op, "send_team_message");
         sends.push(payload);
+        if (sends.length === 3) return { ok: false, kind: "network", message: "Lost reply" };
         return sends.length === 1 ? { ok: false, message: "Project channel disconnected" }
           : { ok: true, result: post(9, "you") };
       },
@@ -16667,6 +16703,16 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     })));
     assert.equal(controller.state.agentMessageDrafts.has(role.handle), false);
     assert.equal(controller.state.channelDraft.words, "Unsent channel note");
+
+    controller.openAgentMessage(updated, role);
+    controller.setAgentMessageWords(role.handle, "Check the refund limit.");
+    await controller.sendAgentMessage(role);
+    assert.equal(controller.state.agentMessageDrafts.get(role.handle).unconfirmed, true);
+    controller.setAgentMessageWords(role.handle, "Check the retry limit too.");
+    assert.equal(controller.state.agentMessageDrafts.get(role.handle).unconfirmed, true);
+    controller.setAgentMessageWords(role.handle, "");
+    controller.setAgentMessageWords(role.handle, "How should errors be reported?");
+    assert.equal(controller.state.agentMessageDrafts.get(role.handle).unconfirmed, undefined);
   });
 });
 
@@ -16688,6 +16734,14 @@ test("checking a lost answer reply uses the saved choices on the exact revision 
   const match = savedAnswerReply(card([saved, successor]), snapshot, "revision-a", answer);
   assert.equal(match.kind, "saved");
   assert.equal(match.receipt.updateID, "original");
+
+  const replied = { ...different, reply: saved.input.choices[0] };
+  assert.equal(savedAnswerReply(card([replied]), snapshot, "revision-a", answer, replied.update_id).kind, "saved",
+    "the receipt's accepted reply takes precedence over its first choice");
+  const revisedReply = { ...replied, reply: { ...replied.reply, seen_revision: "revision-b" } };
+  const oldChoice = { ...answer, answer: { ...answer.answer, value: "Fourteen days" } };
+  assert.equal(savedAnswerReply(card([revisedReply]), snapshot, "revision-a", oldChoice, replied.update_id).kind, "missing",
+    "a reply on a different revision cannot restore its earlier input");
 
   const conflict = savedAnswerReply(card([saved, different]), snapshot, "revision-a", answer);
   assert.equal(conflict.kind, "changed");
@@ -17271,6 +17325,23 @@ test("Project channel shortcuts preserve the draft until the person chooses wher
       assert.deepEqual([...storage], saved, "send settlement preserves the other tab's saved draft");
     });
   }
+
+  await t.test("emptying the channel composer ends its lost-reply warning", async () => {
+    const { open } = fixture(async () => ({ ok: false, kind: "network", message: "Lost reply" }));
+    const controller = open();
+    controller.setChannelWords("Check the refund limit.");
+    await controller.sendChannelMessage();
+    assert.equal(controller.state.channelDraft.unconfirmed, true);
+    controller.setChannelWords("Check the retry limit too.");
+    assert.equal(controller.state.channelDraft.unconfirmed, true);
+    controller.setChannelFiles([new File(["example"], "limit.txt")]);
+    controller.setChannelWords("");
+    assert.equal(controller.state.channelDraft.unconfirmed, true, "the attachment is still part of the current draft");
+    controller.setChannelFiles([]);
+    controller.setChannelWords("How should errors be reported?");
+    controller.openQuickMessage();
+    assert.equal(controller.state.channelDraft.unconfirmed, undefined, "both composers now hold a fresh message");
+  });
 
   await t.test("a shortcut in one tab cannot write over another tab's saved draft", () => {
     const { open, storage } = fixture();
@@ -18264,6 +18335,7 @@ test("proposal feedback keeps exact question threads and retries a change reques
   const { earlierCorrectionFilter, earlierCorrectionKeys } = bundleChannelModule("src/domain/corrections.ts", storage);
   let nextID = 0;
   let failFirstRequest = true;
+  let loseQuestionReply = false;
   const { createCompanionController } = bundleChannelModule("src/workspace-companion-controller.ts", storage, {
     crypto: { randomUUID: () => "request-" + ++nextID },
   });
@@ -18289,6 +18361,7 @@ test("proposal feedback keeps exact question threads and retries a change reques
           return { ok: true, result: { update_id: "accepted-" + sent.length, input: { kind: "change_request" }, status: { state: "pending" } } };
         }
         assert.equal(op, "send_team_message");
+        if (loseQuestionReply) return { ok: false, kind: "network", status: 0, message: "Lost reply." };
         const seq = sent.length * 10;
         return { ok: true, result: {
           id: team.channel + ":" + seq, target: team.channel, seq, sender_role: "you",
@@ -18386,6 +18459,17 @@ test("proposal feedback keeps exact question threads and retries a change reques
   const earlier = [...earlierCorrectionKeys(earlierCorrectionFilter("original", "orders", { kind: "proposal", revision }))]
     .map((key) => storage.get(key)).sort();
   assert.deepEqual(earlier, ["Check the delivery address.", "Unsent Walk correction."]);
+
+  loseQuestionReply = true;
+  ask.openDesignNote("orders", "Notify customers", { ...context, mode: "ask", location: location(path), team });
+  ask.draftDesignNote("How long can delivery take?");
+  await ask.sendDesignNote();
+  assert.equal(ask.state.designNote.messageUnconfirmed, true);
+  ask.draftDesignNote("How long can delivery take on Sunday?");
+  assert.equal(ask.state.designNote.messageUnconfirmed, true);
+  ask.draftDesignNote("");
+  ask.draftDesignNote("When do we send the receipt?");
+  assert.equal(ask.state.designNote.messageUnconfirmed, undefined);
 });
 
 test("design-note draft safety across tabs, storage failures, replays, and legacy entries", async (t) => {
@@ -33722,7 +33806,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           await React.act(() => unsentDlg.querySelector(`button[aria-label="Close Unsent change"]`).click());
           await React.act(() => modalHost.querySelector('button[data-answer-key="q1"]').click());
           assert.equal(answerChecks.length, 0, "reopening leaves the uncertain draft in place without a read or resend");
-          await React.act(async () => btnNamed(unsentDlg, "Check again").click());
+          await React.act(async () => btnNamed(unsentDlg, "Check saved answer").click());
           assert.equal(answerChecks.length, 1);
           assert.equal(answerChecks[0].revision, "rev-2", "check the revision the answer was sent to, not its earlier receipt");
           assert.equal(answerChecks[0].attempt.answer.value, "Use 30 seconds");
@@ -34595,7 +34679,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   let resolveConfig;
   const inflightCompanion = createCompanionController({
     request: (op) => new Promise((resolve) => {
-      if (op === "send_team_message") resolveSend = () => resolve({ ok: true, result: {} });
+      if (op === "send_team_message") resolveSend = (reply = { ok: true, result: {} }) => resolve(reply);
       else if (op === "configure_model") resolveConfig = () => resolve({ ok: true, result: {} });
       else resolve({ ok: true, result: {} });
     }),
@@ -34624,6 +34708,24 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   await clearSendPromise;
   assert.equal(inflightCompanion.trialDraftFor(result).words, "",
     "unedited Ask a Builder draft clears cleanly when send succeeds");
+
+  const lostMessageReply = { ok: false, kind: "network", status: 0, message: "Lost reply." };
+  inflightCompanion.setTrialDraft(result, { words: "Try ordering a book." });
+  let sending = inflightCompanion.updateLiveTrial(result, "send_team_message", { to: "builder", text: "Try ordering a book." });
+  resolveSend(lostMessageReply);
+  await sending;
+  assert.equal(inflightCompanion.state.trialMessageUnconfirmed, result.app_id);
+  inflightCompanion.setTrialDraft(result, { words: "Try returning the book." });
+  assert.equal(inflightCompanion.state.trialMessageUnconfirmed, result.app_id);
+  inflightCompanion.setTrialDraft(result, { words: "" });
+  inflightCompanion.setTrialDraft(result, { words: "Try ordering two books." });
+  assert.equal(inflightCompanion.state.trialMessageUnconfirmed, undefined);
+  sending = inflightCompanion.updateLiveTrial(result, "send_team_message", { to: "builder", text: "Try ordering two books." });
+  inflightCompanion.setTrialDraft(result, { words: "" });
+  inflightCompanion.setTrialDraft(result, { words: "Try ordering two books." });
+  resolveSend(lostMessageReply);
+  await sending;
+  assert.equal(inflightCompanion.state.trialMessageUnconfirmed, undefined, "a late reply belongs to the draft that was cleared");
 
   const configPromise = inflightCompanion.updateLiveTrial(result, "configure_model", { provider: "anthropic", model_name: "claude-sonnet-4-5" });
   inflightCompanion.setTrialDraft(result, { modelDraft: { kind: "direct", provider: "openai", model: "gpt-5" } });

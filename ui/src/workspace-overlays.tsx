@@ -654,7 +654,7 @@ export function WorkspaceOverlays({
         busy={agentsState.sendingMessage}
         actionAvailability={actionAvailability}
         error={agentsState.channelError}
-        sendUnconfirmed={agentsState.channelSendUnconfirmed}
+        sendUnconfirmed={agentsState.channelDraft.unconfirmed}
         tracker={deliveryTracker}
         offline={disconnected}
         serviceTitles={serviceTitles}
@@ -715,7 +715,7 @@ export function WorkspaceOverlays({
             busy={agentsState.sendingMessage}
             disabled={disabled || agentsState.channelReadError !== null}
             message={agentsState.channelError}
-            sendUnconfirmed={agentsState.channelSendUnconfirmed}
+            sendUnconfirmed={agentsState.channelDraft.unconfirmed}
             readError={agentsState.channelReadError}
             onRefresh={agents.forceChannelRefresh}
             replyTo={agentsState.channelDraft.replyTo}
