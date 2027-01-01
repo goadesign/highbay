@@ -2,44 +2,12 @@
 package controlplane
 
 import (
-	"encoding/json"
 	"errors"
 	"io/fs"
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
-
-// UnmarshalJSON keeps old one-file waits readable without treating their
-// incomplete choice as an approval of the complete set.
-func (u *savedDesignUpdate) UnmarshalJSON(data []byte) error {
-	type savedUpdate savedDesignUpdate
-	if err := json.Unmarshal(data, (*savedUpdate)(u)); err != nil {
-		return err
-	}
-	review := u.waitingOverlap()
-	if review == nil || review.RequestRevision != "" || !cardFileDigestPattern.MatchString(u.LegacyResolveAgainst) {
-		return nil
-	}
-	var legacy struct {
-		Item struct {
-			Status struct {
-				Attention struct {
-					Path *string
-				}
-			}
-		}
-	}
-	if err := json.Unmarshal(data, &legacy); err != nil {
-		return err
-	}
-	u.Item.Status = unavailableDesignOverlap(
-		u.LegacyResolveAgainst, legacy.Item.Status.Attention.Path,
-		"This update was paused on an older one-file review. Stop it to keep the current proposal, then request the update again to review all affected files.",
-	)
-	u.LegacyResolveAgainst = ""
-	return nil
-}
 
 // validateSavedDesignUpdates checks the historical identity and typed inputs
 // before callers use them to open a document or update.

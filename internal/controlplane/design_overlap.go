@@ -49,7 +49,7 @@ func designFileAt(files map[string]string, path string) designFile {
 }
 
 // readOverlapProposalFile opens one allowed path at a pinned internal design
-// commit. A legacy intent without an evaluated design has no such file.
+// commit. A revision without an evaluated design has no such file.
 func (s *cardStore) readOverlapProposalFile(ctx context.Context, commit, path string) (designFile, error) {
 	if commit == "" {
 		return designFile{}, nil
@@ -233,26 +233,9 @@ func (u *savedDesignUpdate) waitingOverlap() *genhighbay.DesignOverlapReview {
 	return review
 }
 
-// legacyOverlapApplying holds an old assignment that might contain choices
-// the person never saw. Its files remain available until the owner recovers it.
-func (u *savedDesignUpdate) legacyOverlapApplying() bool {
-	return u.LegacyResolveAgainst != "" && u.Item.Status.Kind() == genhighbay.DesignUpdateStateKindApplying
-}
-
-// keepLegacyOverlapInputs preserves the private files of a stopped old
-// assignment, including any edits the Architect made before upgrading.
-func (u *savedDesignUpdate) keepLegacyOverlapInputs() bool {
-	return u.LegacyResolveAgainst != "" && u.AppliedFrom != "" &&
-		u.Item.Status.Kind() == genhighbay.DesignUpdateStateKindNotApplied
-}
-
-// overlapStatusFor tells the owner when an old decision is no longer safe
-// to apply. The stored assignment is kept intact for recovery.
+// overlapStatusFor lets the owner stop a waiting update against the current
+// proposal when a newer revision makes its review unavailable.
 func (u *savedDesignUpdate) overlapStatusFor(revision string) genhighbay.DesignUpdateState {
-	if u.legacyOverlapApplying() {
-		return unavailableDesignOverlap(revision, nil,
-			"This assignment followed an older incomplete overlap review. Stop the update and start again from the saved proposal. The previous assigned files remain available for recovery.")
-	}
 	if waiting, ok := u.Item.Status.AsNeedsAttention(); ok {
 		if review, ok := waiting.Attention.AsConflict(); ok && review.RequestRevision != revision {
 			return unavailableDesignOverlap(revision, nil,

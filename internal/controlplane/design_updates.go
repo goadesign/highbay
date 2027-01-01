@@ -37,9 +37,6 @@ type savedDesignUpdate struct {
 	AppliedFrom string `json:"applied_from,omitempty"`
 	// ApprovedOverlap is the complete overlap review the owner accepted.
 	ApprovedOverlap *genhighbay.DesignOverlapReview `json:"approved_overlap,omitempty"`
-	// LegacyResolveAgainst identifies a saved decision from the old one-file
-	// review. It never authorizes a new assignment or a new proposal.
-	LegacyResolveAgainst string `json:"resolve_against,omitempty"`
 	// ReturnID names the update's latest return to the Architect's queue
 	// after the Architect took it or it waited for the person. Empty until
 	// the first return; see returnToQueue.
@@ -113,9 +110,6 @@ func (c *ControlPlane) CancelDesignUpdate(
 	ctx context.Context, p *genhighbay.CancelDesignUpdatePayload,
 ) (*genhighbay.DesignUpdate, error) {
 	return c.transitionDesignUpdate(ctx, p.ChangeID, p.UpdateID, func(update *savedDesignUpdate, _ storedChangeCard) (bool, error) {
-		if update.legacyOverlapApplying() {
-			return false, genhighbay.MakeConflict(errors.New("open History to stop the incomplete overlap review"))
-		}
 		switch update.Item.Status.Kind() {
 		case genhighbay.DesignUpdateStateKindPending:
 			update.Item.Status = genhighbay.NewDesignUpdateStateCancelled(&genhighbay.DesignUpdateCancelled{})
@@ -189,7 +183,6 @@ func (c *ControlPlane) ResolveDesignUpdate(
 				return false, genhighbay.MakeConflict(errors.New("This overlap review changed. Your choice wasn’t applied. Check the update in History."))
 			}
 			update.ApprovedOverlap = review
-			update.LegacyResolveAgainst = ""
 			update.returnToQueue()
 		case "stop":
 			if !update.canStopOverlap(p.RequestRevision) {
@@ -388,7 +381,7 @@ func (c *ControlPlane) transitionDesignUpdate(
 	if err := c.cards.save(record); err != nil {
 		return nil, err
 	}
-	if wasApplying && !update.keepLegacyOverlapInputs() && update.Item.Status.Kind() != genhighbay.DesignUpdateStateKindApplying {
+	if wasApplying && update.Item.Status.Kind() != genhighbay.DesignUpdateStateKindApplying {
 		c.retireDesignUpdateInputs(ctx, changeID, update)
 	}
 	notifyAssignmentsChanged(c.cards.assignmentsChanged)
@@ -563,8 +556,7 @@ func answersForUpdate(update savedDesignUpdate) iter.Seq[*genhighbay.DesignAnswe
 // sameDesignUpdatePreparation guards the accepted input and the person's
 // conflict or question resolution while preparation runs outside the lock.
 func sameDesignUpdatePreparation(before, after *savedDesignUpdate) bool {
-	return before.LegacyResolveAgainst == after.LegacyResolveAgainst &&
-		before.ReturnID == after.ReturnID && reflect.DeepEqual(before.ApprovedOverlap, after.ApprovedOverlap) &&
+	return before.ReturnID == after.ReturnID && reflect.DeepEqual(before.ApprovedOverlap, after.ApprovedOverlap) &&
 		reflect.DeepEqual(before.Item.Input, after.Item.Input) &&
 		reflect.DeepEqual(before.Item.Reply, after.Item.Reply)
 }
@@ -612,9 +604,6 @@ func designUpdateForRevision(record storedChangeCard, p *genhighbay.ReviseChange
 	}
 	if p.DesignUpdateID == nil || first.Item.UpdateID != *p.DesignUpdateID || first.AppliedFrom != p.RequestRevision {
 		return nil, genhighbay.MakeConflict(errors.New("finish the assigned Design update on its current revision before replacing the proposal"))
-	}
-	if first.legacyOverlapApplying() {
-		return nil, genhighbay.MakeConflict(errors.New("this update was prepared after an incomplete overlap review; open History to stop it before starting another update"))
 	}
 	if p.StoryRefreshOpID == nil && designUpdateNeedsStoryRefresh(record, *first) {
 		if withdrawableDesignRequest(first.Item.Input) || record.latest().madeFrom.reviewedProjectCommit() != "" {

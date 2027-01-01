@@ -115,9 +115,6 @@ func (c *ControlPlane) takeDesignUpdate(
 		}
 	}
 	if update.Item.Status.Kind() == genhighbay.DesignUpdateStateKindApplying {
-		if update.legacyOverlapApplying() {
-			return waitingDesignUpdate(update.Item.UpdateID), nil
-		}
 		if update.AppliedFrom != revision {
 			return nil, genhighbay.MakeConflict(errors.New("the proposal changed after this Design update was taken; reopen the update"))
 		}
@@ -215,7 +212,7 @@ func (c *ControlPlane) takeDesignUpdate(
 		}
 	}
 	if attention != nil {
-		first.ApprovedOverlap, first.LegacyResolveAgainst = nil, ""
+		first.ApprovedOverlap = nil
 		first.Item.Status = genhighbay.NewDesignUpdateStateNeedsAttention(&genhighbay.DesignUpdateAttention{
 			Attention: *attention,
 		})
@@ -234,7 +231,6 @@ func (c *ControlPlane) takeDesignUpdate(
 		return nil, err
 	}
 	first.AppliedFrom = revision
-	first.LegacyResolveAgainst = ""
 	if first.ApprovedOverlap != nil && first.ApprovedOverlap.RequestRevision != revision {
 		first.ApprovedOverlap = nil
 	}
@@ -274,9 +270,6 @@ func (c *ControlPlane) ReportDesignUpdateAttention(
 	}
 	update, err := c.transitionDesignUpdate(ctx, p.ChangeID, p.UpdateID, func(update *savedDesignUpdate, record storedChangeCard) (bool, error) {
 		revision := record.latest()
-		if update.legacyOverlapApplying() {
-			return false, genhighbay.MakeConflict(errors.New("this assignment is held for a complete overlap review"))
-		}
 		if revision.card.RequestRevision != p.RequestRevision || update.AppliedFrom != p.RequestRevision ||
 			update.Item.Status.Kind() != genhighbay.DesignUpdateStateKindApplying {
 			return false, genhighbay.MakeConflict(errors.New("this Design update is not assigned against that revision"))
@@ -661,12 +654,6 @@ func (s *cardStore) recoverDesignUpdateInputs() (retErr error) {
 					path := s.designUpdateInputPath(record.card.ChangeID, update.Item.UpdateID, update.AppliedFrom)
 					active[filepath.Base(path)] = true
 				}
-			}
-		}
-		for _, update := range record.designUpdates {
-			if update.keepLegacyOverlapInputs() {
-				path := s.designUpdateInputPath(record.card.ChangeID, update.Item.UpdateID, update.AppliedFrom)
-				active[filepath.Base(path)] = true
 			}
 		}
 		update := record.firstUnfinishedDesignUpdate()
