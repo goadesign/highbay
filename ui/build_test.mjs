@@ -27551,12 +27551,24 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     "the only live Builder reports its error instead of a running count");
   assert.doesNotMatch(erroredModels, />Restart(?: Architect| Orders)<|>Start(?: Architect| Builder)/,
     "an error on a completed assignment offers no recovery action in Models");
-  const unknownDialog = renderToStaticMarkup(React.createElement(models.RestartRoleDialog, {
-    pending: { role: { ...healthyBuilder, availability: "unknown" } },
+  const renderRestartDialog = (role) => renderToStaticMarkup(React.createElement(models.RestartRoleDialog, {
+    pending: { role },
     label: "Builder · Orders", availability: "available", onConfirm: () => {}, onCancel: () => {},
   }));
-  assert.match(unknownDialog, /Highbay can&#x27;t tell whether Builder · Orders is still running\. If it is, its live session and scrollback will be cleared\. Files and commits stay intact\./,
+  const unknownDialog = renderRestartDialog({ ...healthyBuilder, availability: "unknown" });
+  assert.match(unknownDialog, /Highbay can’t tell whether Builder · Orders is still running\. If it is, its live terminal session and scrollback will be cleared\. Files and commits stay intact\./,
     "the question for a restart whose liveness the page cannot tell says so");
+  assert.match(unknownDialog, />Cancel</, "the primary button for an unknown-liveness restart is Cancel");
+  assert.doesNotMatch(unknownDialog, /Keep it running/,
+    "an unknown-liveness restart never claims a session is running");
+  const stoppedDialog = renderRestartDialog({ ...healthyBuilder, availability: "stopped" });
+  assert.match(stoppedDialog, /If Builder · Orders has a live terminal session, it and its scrollback will be cleared\. Files and commits stay intact\./,
+    "the stopped restart question speaks conditionally");
+  assert.match(stoppedDialog, />Cancel</, "the primary button for a stopped-agent restart is Cancel");
+  const runningDialog = renderRestartDialog(healthyBuilder);
+  assert.match(runningDialog, /Files and commits stay intact; the live terminal session and scrollback will be cleared\./,
+    "the running restart question names the live terminal outright");
+  assert.match(runningDialog, />Keep it running</, "only a running terminal is kept by name");
   const anotherRunningBuilder = { ...healthyBuilder, handle: "builder-billing", service_key: "billing" };
   assert.ok(modelStatuses(renderModelSettings([launchingBuilder, anotherRunningBuilder]))
     .includes("1 running · 1 starting"), "a pending launch leaves the running count truthful");

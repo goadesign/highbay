@@ -143194,7 +143194,7 @@ let stopped = instances.find((item) => item.state === "ended");
 return describeRoleChip(stopped, role, [], roleAttention).statusLabel;
 }
 function RestartRoleDialog({ pending, label, availability, onConfirm, onCancel }) {
-let requiresReload = (0, import_react74.useContext)(WorkspaceReloadContext) !== void 0, writes = workspaceWriteAvailability(availability, requiresReload);
+let requiresReload = (0, import_react74.useContext)(WorkspaceReloadContext) !== void 0, writes = workspaceWriteAvailability(availability, requiresReload), pendingAvailability = pending?.role.availability, body = pendingAvailability === "unknown" ? "Highbay can\u2019t tell whether ".concat(label, " is still running. If it is, its live terminal session and scrollback will be cleared. Files and commits stay intact.") : pendingAvailability === "stopped" ? "If ".concat(label, " has a live terminal session, it and its scrollback will be cleared. Files and commits stay intact.") : "Files and commits stay intact; the live terminal session and scrollback will be cleared.", cancelLabel = pendingAvailability === "running" || pendingAvailability === void 0 ? "Keep it running" : "Cancel";
 return /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
 ModalDialog,
 {
@@ -143204,13 +143204,13 @@ title: "Restart ".concat(label, "?"),
 availability,
 onClose: onCancel,
 footer: /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("div", { className: "build-confirm-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime100.jsx)(Button, { variant: "primary", onClick: onCancel, children: "Keep it running" }),
+/* @__PURE__ */ (0, import_jsx_runtime100.jsx)(Button, { variant: "primary", onClick: onCancel, children: cancelLabel }),
 /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(Button, { variant: "secondary", availability: writes, onClick: onConfirm, children: [
 "Restart ",
 label
 ] })
 ] }),
-children: pending?.role.availability === "unknown" ? /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { children: "Highbay can't tell whether ".concat(label, " is still running. If it is, its live session and scrollback will be cleared. Files and commits stay intact.") }) : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { children: "Files and commits stay intact; the live terminal session and scrollback will be cleared." })
+children: /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { children: body })
 }
 );
 }
