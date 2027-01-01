@@ -425,6 +425,56 @@ func TestRepeatedDraftLeavesAgreementsAlone(t *testing.T) {
 	}
 }
 
+// TestConfirmingAnAgreementAgainKeepsIt confirms an agreed design a second time
+// after the earlier request it was proposed on agreed to another design. The
+// choice the agreement dropped no longer applies, but the agreement keeps its
+// ID. Drafts declined before and after still open, also after a restart.
+func TestConfirmingAnAgreementAgainKeepsIt(t *testing.T) {
+	t.Parallel()
+	f := newDeclinedAnswersFixture(t)
+	f.propose("earlier design", declinedNewKey)
+	f.answer(declinedNewKey, 0)
+	waiting := f.card
+	f.earlier = waiting
+	f.proposeChange("chg-dependent", "dependent design")
+	dependent := f.card
+	f.earlier, f.card = nil, waiting
+	require.NoError(t, f.agree())
+	earlier := f.card
+
+	f.earlier, f.card = waiting, dependent
+	f.saveAppliedRemoval()
+	require.NoError(t, f.agree())
+	agreed := f.card
+	record := loadMetadataRecord(t, f.cp, agreed.ChangeID)
+	require.Len(t, record.decisionChanges, 1)
+	require.NotNil(t, record.decisionChanges[0].Ended)
+	f.revise("declined before", declinedNewKey)
+	f.decline()
+
+	f.earlier, f.card = nil, earlier
+	f.revise("another earlier design", declinedNewKey)
+	require.NoError(t, f.agree())
+
+	f.earlier = waiting
+	again, err := f.cp.ConfirmIntent(f.user, &genhighbay.ConfirmIntentPayload{
+		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision,
+		Answers: map[string]string{}, Examples: agreed.Examples,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, agreed.RequestRevision, again.RequestRevision)
+	assert.Equal(t, record.decisionChanges, loadMetadataRecord(t, f.cp, agreed.ChangeID).decisionChanges)
+
+	f.card = again
+	f.revise("declined after", declinedNewKey)
+	f.decline()
+	f.restart()
+	_, err = f.cp.GetChange(f.user, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, []savedDraftAgreement{{DraftSeq: record.draftSeq, RequestRevision: agreed.RequestRevision}},
+		loadMetadataRecord(t, f.cp, agreed.ChangeID).draftAgreements)
+}
+
 // TestRepeatedAgreementKeepsEarlierChoices agrees to a design, to another one,
 // and then to the first design again. Equal choices of this change give the
 // same ID, and different ones get their own.

@@ -712,8 +712,9 @@ func (c *ControlPlane) confirm(
 			"the submitted examples differ from the saved Studio design. Request a design change so the Architect can save the examples in a revision for review, then agree to that revision.",
 		))
 	}
-	// Changed answers or examples produce a new revision; an unchanged
-	// submission returns existing below.
+	// Without an evaluated design, changed answers or examples produce a new
+	// revision. An agreed Studio design keeps its ID even when an earlier
+	// request's choices have since changed, so only a new proposal replaces it.
 	confirmedBy := principal.ID
 	confirmed := &genhighbay.ChangeCard{
 		EarlierAnswerReviews:    []*genhighbay.EarlierAnswerReview{},
@@ -745,11 +746,14 @@ func (c *ControlPlane) confirm(
 	}
 	confirmedChoices, finalizedChoices := agreementDecisionAnswers(base, decisions)
 	decisionChanges := agreementDecisionChanges(p.ChangeID, decisions, confirmedChoices)
-	rev, err := record.confirmedRevisionIdentity(
-		confirmed, &base, confirmedChoices, decisionChanges, baseline.recoversDroppedAgreement,
-	)
-	if err != nil {
-		return storedChangeCard{}, false, err
+	rev := existing.RequestRevision
+	if workflow == nil || existing.Status != StatusConfirmed {
+		rev, err = record.confirmedRevisionIdentity(
+			confirmed, &base, confirmedChoices, decisionChanges, baseline.recoversDroppedAgreement,
+		)
+		if err != nil {
+			return storedChangeCard{}, false, err
+		}
 	}
 	for _, choice := range confirmedChoices {
 		if _, finalized := finalizedChoices[choice.DecisionKey]; finalized {

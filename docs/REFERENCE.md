@@ -3534,7 +3534,9 @@ Confirmation saves the agreement at its exact revision and keeps the
 finalized Story choices readable at that revision. If the person chooses
 a different finalized option during Drop recovery, the new agreement gets
 its own revision even when the evaluated design is unchanged. Agreeing
-again to the same content and choices keeps its revision. The owner can add
+again to the same content and choices keeps its revision. Confirming an agreed
+Studio change by its own `request_revision` also keeps that agreement, even if a
+choice in an earlier request has changed since. The owner can add
 an eligible prefix of agreements to a build. Agreements left outside the
 current target stay visible in the project workspace.
 
@@ -4152,10 +4154,11 @@ count.
 
 When the person agrees to or declines a proposal, Highbay records the Decisions
 behind each of its versions. `get_studio_snapshot` reads that record, so nothing
-proposed afterwards changes what an agreement or a declined version shows. Each
-version shows answers and removals from the versions before it and nothing from
-later ones. Choices from an earlier request still come from that request's own
-record. A request proposed on a version that was still waiting reads the earlier
+this change proposes afterwards changes the answers an agreement or a declined
+version shows from it. Each version shows answers and removals from the versions
+before it and nothing from later ones. Choices from an earlier request still come
+from that request's own record, so they can change when that request is agreed
+again. A request proposed on a version that was still waiting reads the earlier
 request's current agreement to that design.
 
 A version ID identifies content, so a later proposal can repeat one. The ID then
@@ -4166,8 +4169,7 @@ Agreeing twice to the same design with the same answers gives the same ID. If
 the person's answers differ, the new agreement gets its own ID. For example, they
 may have dropped a choice made in an earlier request. On a Flow that is not
 finished, they may have typed "Send it on Friday" where they first typed "Send it
-on Monday". The first agreement keeps its answers, and so does a request whose
-saved `based_on` names that agreement.
+on Monday". The first agreement keeps the answers the person gave on this change.
 
 Each applied update reports the person's decision in `proposal_outcome`:
 
