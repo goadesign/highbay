@@ -3514,7 +3514,7 @@ Read the latest proposal and review what changed before agreeing. The saved
 Agreement uses those exact earlier Agreements. A draft that was still waiting
 supplies no authorized choice, even if it is agreed to later.
 
-The proposal's `agreement.review` in [`get_studio_snapshot`](#get_studio_snapshot)
+The proposal's `agreement.review` from the HTTP `GET /studio/snapshot` route
 supplies the earlier revisions, brief answers, examples, choices and removals
 from the same read. Show each brief question with its answer and submit the
 answers keyed by `question_id`. For an earlier request agreed in the same step,
