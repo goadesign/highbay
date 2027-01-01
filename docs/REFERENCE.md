@@ -5586,9 +5586,11 @@ you can stop the app.
 **Output:** `StopLiveTargetResult`.
 
 **Try it live** stops the running result with this operation. `app_id` comes from
-[`get_live_target`](#get_live_target). It has the refusals of
-[`stop_live_target`](#stop_live_target), and refuses with
-`prompt_wording_changed` (`409`) as [`start_result`](#start_result) does.
+[`get_live_target`](#get_live_target). It refuses with `conflict` (`409`) when
+another result is running, which can be one of the same commit. It also refuses
+with `prompt_wording_changed` (`409`) as [`start_result`](#start_result) does,
+and with `live_target_stop_failed` (`500`) as
+[`stop_live_target`](#stop_live_target) does.
 
 #### `get_live_target`
 

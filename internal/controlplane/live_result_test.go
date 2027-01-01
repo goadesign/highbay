@@ -407,7 +407,9 @@ func TestUserStartsWhatTheCheckRan(t *testing.T) {
 	live.Plan.WorkDir, live.Plan.ReportDir, live.Plan.RequestRevision = plan.WorkDir, plan.ReportDir, plan.RequestRevision
 	assert.Equal(t, plan, live.Plan, "the app runs exactly what the check ran")
 
-	assert.Equal(t, "conflict", goaErrorName(stop(second)), "the later result of this commit doesn't run")
+	err = stop(second)
+	assert.Equal(t, "conflict", goaErrorName(err), "the later result of this commit doesn't run")
+	assert.EqualError(t, err, msgOtherResultRuns)
 	assert.Equal(t, running, readRunning(t, cp))
 	saveProjectTargetFixture(t, cp, projectBuilds{})
 	require.NoError(t, start(second), "the build has ended")

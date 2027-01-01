@@ -1078,6 +1078,7 @@ func TestGetLiveTargetFollowsEachTransition(t *testing.T) {
 	assert.True(t, parseLiveTime(t, running.StartedAt).After(firstStart), "a later target has a later start time")
 	_, err = cp.StopLiveTarget(alice, &genhighbay.StopLiveTargetPayload{CandidateCommit: strings.Repeat("a", 40)})
 	assert.Equal(t, "conflict", goaErrorName(err), "the stop for the earlier candidate must refuse the replacement")
+	assert.ErrorContains(t, err, "Candidate "+running.CandidateCommit+" is running now")
 	assert.Equal(t, running.CandidateCommit, readRunning(t, cp).CandidateCommit)
 	stopped, err := cp.StopLiveTarget(alice, &genhighbay.StopLiveTargetPayload{CandidateCommit: strings.Repeat("b", 40)})
 	require.NoError(t, err)

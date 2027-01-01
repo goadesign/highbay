@@ -513,15 +513,21 @@ func (c *ControlPlane) livePlan(
 func (c *ControlPlane) StopLiveTarget(
 	ctx context.Context, p *genhighbay.StopLiveTargetPayload,
 ) (*genhighbay.StopLiveTargetResult, error) {
-	named := func(commit string, _ genhighbay.LiveAppID) bool { return commit == p.CandidateCommit }
-	return c.stopLive(ctx, named, discardAnyDraft)
+	return c.stopLive(ctx, func(commit string, _ genhighbay.LiveAppID) error {
+		if commit == p.CandidateCommit {
+			return nil
+		}
+		return genhighbay.MakeConflict(fmt.Errorf(
+			"Candidate %s is running now, so nothing was stopped. Read get_live_target before stopping it.", commit))
+	}, discardAnyDraft)
 }
 
-// stopLive stops the running target when it is the one the caller named and
-// discard allows losing its drafts. When nothing runs, it clears the ended
-// notice of the named one.
+// stopLive stops the running target when named accepts it as the one the
+// caller named and discard allows losing its drafts. For any other target,
+// named returns the refusal in that caller's words. When nothing runs, stopLive
+// clears the ended notice of the named one.
 func (c *ControlPlane) stopLive(
-	ctx context.Context, named func(commit string, appID genhighbay.LiveAppID) bool, discard draftDiscard,
+	ctx context.Context, named func(commit string, appID genhighbay.LiveAppID) error, discard draftDiscard,
 ) (*genhighbay.StopLiveTargetResult, error) {
 	if _, ok := PrincipalFromContext(ctx); !ok {
 		return nil, errors.New("authenticated principal is required")
@@ -533,7 +539,7 @@ func (c *ControlPlane) stopLive(
 	if c.owned == nil {
 		c.bindMu.Lock()
 		defer c.bindMu.Unlock()
-		if c.ended != nil && named(c.ended.CandidateCommit, c.ended.AppID) {
+		if c.ended != nil && named(c.ended.CandidateCommit, c.ended.AppID) == nil {
 			c.ended = nil
 			return &genhighbay.StopLiveTargetResult{
 				Stopped: false, Message: "No live target was running; the ended notice was cleared.",
@@ -541,10 +547,8 @@ func (c *ControlPlane) stopLive(
 		}
 		return &genhighbay.StopLiveTargetResult{Stopped: false, Message: "No live target was running."}, nil
 	}
-	if !named(c.owned.commit, c.owned.appID) {
-		return nil, genhighbay.MakeConflict(fmt.Errorf(
-			"Candidate %s is running. Refresh the trial before stopping it.", c.owned.commit,
-		))
+	if err := named(c.owned.commit, c.owned.appID); err != nil {
+		return nil, err
 	}
 	if err := c.unbindLocked(discard); err != nil {
 		return nil, err

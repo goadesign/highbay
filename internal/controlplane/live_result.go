@@ -32,6 +32,9 @@ const (
 	// msgWordingChanged tells the user why a start or a stop did nothing. The
 	// page asks again with the current list when it can read one.
 	msgWordingChanged = "Prompt wording changed, so nothing was stopped. Try again."
+	// msgOtherResultRuns refuses to stop an app that replaced the one the user
+	// saw. It names no commit, because both can run the same one.
+	msgOtherResultRuns = "Another result is running now, so nothing was stopped."
 	// msgResultNotPassed refuses a run that has nothing to try: it still runs,
 	// failed, or ended without a report.
 	msgResultNotPassed = "Only a result that passed can be started."
@@ -64,8 +67,12 @@ func (c *ControlPlane) StartResult(
 func (c *ControlPlane) StopResult(
 	ctx context.Context, p *genhighbay.StopResultPayload,
 ) (*genhighbay.StopLiveTargetResult, error) {
-	named := func(_ string, appID genhighbay.LiveAppID) bool { return appID == p.AppID }
-	return c.stopLive(ctx, named, discardReviewed(p.DiscardPrompts))
+	return c.stopLive(ctx, func(_ string, appID genhighbay.LiveAppID) error {
+		if appID == p.AppID {
+			return nil
+		}
+		return genhighbay.MakeConflict(errors.New(msgOtherResultRuns))
+	}, discardReviewed(p.DiscardPrompts))
 }
 
 // checkedResult returns the plan that runID's check passed, saved when Highbay
