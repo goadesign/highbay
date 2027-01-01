@@ -10943,9 +10943,15 @@ paths:
             tags:
                 - highbay
             summary: discard_legacy_cleanup highbay
-            description: Stop the cleanup worker and discard the attempt. If a checkout replacement prevents verification of the isolated copy, the result reports where Highbay left its files. The migration stays in place and the feature waits for a cleanup decision.
+            description: Stop the cleanup worker and keep its folder and branch in Discarded repairs. The migration stays in place and the feature waits for a cleanup decision.
             operationId: highbay#discard_legacy_cleanup
             parameters:
+                - name: reopened_from
+                  in: query
+                  description: The value shown on the active cleanup if it was reopened.
+                  required: false
+                  type: string
+                  pattern: ^[0-9a-f]{32}$
                 - name: cleanup_id
                   in: path
                   description: Server-issued identifier for an isolated legacy cleanup.
@@ -11846,9 +11852,15 @@ paths:
             tags:
                 - highbay
             summary: discard_test_repair highbay
-            description: Stop the repair worker and discard the attempt. If a checkout replacement prevents verification of the isolated copy, the result reports where Highbay left its files. The project branch and any saved feature request are preserved.
+            description: Stop the repair worker and keep its folder and branch in Discarded repairs. The project branch and saved feature requests are preserved.
             operationId: highbay#discard_test_repair
             parameters:
+                - name: reopened_from
+                  in: query
+                  description: The value shown on the active repair if it was reopened.
+                  required: false
+                  type: string
+                  pattern: ^[0-9a-f]{32}$
                 - name: repair_id
                   in: path
                   description: Server-issued identifier for one baseline test repair.
@@ -12821,6 +12833,68 @@ paths:
                             timeout: false
             schemes:
                 - http
+    /workspace/discarded-repairs/{id}/reopen:
+        post:
+            tags:
+                - highbay
+            summary: reopen_discarded_repair highbay
+            description: Restore the exact discarded attempt the project owner reviewed. It can only use the original working copy. Work shows whether a later decision or active attempt prevents reopening.
+            operationId: highbay#reopen_discarded_repair
+            parameters:
+                - name: id
+                  in: path
+                  description: The repair or cleanup in Discarded repairs.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{32}$
+                - name: reopen_discarded_repair_request_body
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/HighbayReopenDiscardedRepairRequestBody'
+                    required:
+                        - retention_id
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayReopenDiscardedRepairForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: There is no retained repair with this ID.'
+                    schema:
+                        $ref: '#/definitions/HighbayReopenDiscardedRepairNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The copy changed, a later decision settled the work, or another operation holds its slot.'
+                    schema:
+                        $ref: '#/definitions/HighbayReopenDiscardedRepairConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
     /workspace/draft/update:
         post:
             tags:
@@ -13072,6 +13146,7 @@ paths:
                             - waiting
                             - unreadable
                             - working_copy_updates
+                            - discarded_repairs
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     schema:
@@ -28244,6 +28319,59 @@ definitions:
             - modified_declarations
             - version_deltas
             - summary
+    DiscardedRepair:
+        title: DiscardedRepair
+        type: object
+        properties:
+            branch:
+                type: string
+                description: The original private Git branch name.
+                example: Eos aut numquam.
+            copy_available:
+                type: boolean
+                description: Whether the saved folder and its original Git registration are still verifiable.
+                example: false
+            folder:
+                type: string
+                description: The recorded path of the working copy.
+                example: Pariatur dolor ipsa itaque et quia facilis.
+            id:
+                type: string
+                description: The original repair or cleanup attempt ID.
+                example: fb129a104623926379519d079cca5877
+                pattern: ^[0-9a-f]{32}$
+            kind:
+                type: string
+                description: The kind of work the attempt performed.
+                example: legacy_cleanup
+                enum:
+                    - test_repair
+                    - legacy_cleanup
+            reopen_blocker:
+                type: string
+                description: Why the copy cannot be reopened. Omitted when the owner can reopen it.
+                example: Sint eos consequatur facere.
+            retention_id:
+                type: string
+                description: The discard the owner is reviewing. A new discard of a reopened repair has a different ID.
+                example: daf41366d22f89d563a3fe053e44c625
+                pattern: ^[0-9a-f]{32}$
+        description: A repair or legacy cleanup the project owner discarded. Its saved branch and folder can be inspected from Work.
+        example:
+            branch: Eos aut numquam.
+            copy_available: false
+            folder: Pariatur dolor ipsa itaque et quia facilis.
+            id: fb129a104623926379519d079cca5877
+            kind: legacy_cleanup
+            reopen_blocker: Sint eos consequatur facere.
+            retention_id: daf41366d22f89d563a3fe053e44c625
+        required:
+            - id
+            - retention_id
+            - kind
+            - folder
+            - branch
+            - copy_available
     DraftAmbiguityAnswers:
         title: DraftAmbiguityAnswers
         type: object
@@ -50501,6 +50629,148 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayReopenDiscardedRepairConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayReopenDiscardedRepairForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayReopenDiscardedRepairNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayReopenDiscardedRepairRequestBody:
+        title: HighbayReopenDiscardedRepairRequestBody
+        type: object
+        properties:
+            retention_id:
+                type: string
+                description: The exact discard shown when the owner opened the retained attempt.
+                example: 33a0f90b20d0df532b45019a8a50802b
+                pattern: ^[0-9a-f]{32}$
+        example:
+            retention_id: 33a0f90b20d0df532b45019a8a50802b
+        required:
+            - retention_id
     HighbayReportDesignUpdateAttentionConflictResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -62785,6 +63055,11 @@ definitions:
                 type: string
                 description: 'Actionable detail for the owner: why the current operation cannot continue, where a discard left files, or which working copy or branch Highbay kept after the merge and why.'
                 example: Harum aut nobis cumque expedita non.
+            reopened_from:
+                type: string
+                description: The discard this active cleanup was reopened from, present only for a reopened cleanup.
+                example: 6fda28a0b3ee01aae5c2a81a5bc23e18
+                pattern: ^[0-9a-f]{32}$
             state:
                 type: string
                 description: Current progress of the isolated cleanup.
@@ -62842,6 +63117,7 @@ definitions:
             cleanup_id: 358c772fba4fc858d00f5adc045b9885
             diff_available: false
             message: Harum aut nobis cumque expedita non.
+            reopened_from: 6fda28a0b3ee01aae5c2a81a5bc23e18
             state: preparing
             worker_action: resume
         required:
@@ -72273,6 +72549,7 @@ definitions:
                 cleanup_id: 358c772fba4fc858d00f5adc045b9885
                 diff_available: false
                 message: Harum aut nobis cumque expedita non.
+                reopened_from: 6fda28a0b3ee01aae5c2a81a5bc23e18
                 state: preparing
                 worker_action: resume
             feature_change_id: Et dolorem.
@@ -95425,6 +95702,11 @@ definitions:
                       required:
                         - type
                         - value
+            reopened_from:
+                type: string
+                description: The discard this active repair was reopened from, present only for a reopened repair.
+                example: d59e89512b1b1379f42fc453ee0c2860
+                pattern: ^[0-9a-f]{32}$
             repair_id:
                 type: string
                 description: Identifier for reading the diff, approving, or discarding this repair.
@@ -95547,6 +95829,7 @@ definitions:
                         - floor: cs1
                           module: "35"
                           resolved_version: o
+            reopened_from: d59e89512b1b1379f42fc453ee0c2860
             repair_id: 7704542efcce2b9fb23190347d0a500a
             running_check:
                 last_completed:
@@ -105529,6 +105812,26 @@ definitions:
                             starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                       state: proposal
                       summary: Nesciunt odit rerum molestias quos temporibus.
+            discarded_repairs:
+                type: array
+                items:
+                    $ref: '#/definitions/DiscardedRepair'
+                description: Discarded repairs and legacy cleanups retained for this owner. Empty when there are no retained attempts.
+                example:
+                    - branch: Eos aut numquam.
+                      copy_available: false
+                      folder: Pariatur dolor ipsa itaque et quia facilis.
+                      id: fb129a104623926379519d079cca5877
+                      kind: legacy_cleanup
+                      reopen_blocker: Sint eos consequatur facere.
+                      retention_id: daf41366d22f89d563a3fe053e44c625
+                    - branch: Eos aut numquam.
+                      copy_available: false
+                      folder: Pariatur dolor ipsa itaque et quia facilis.
+                      id: fb129a104623926379519d079cca5877
+                      kind: legacy_cleanup
+                      reopen_blocker: Sint eos consequatur facere.
+                      retention_id: daf41366d22f89d563a3fe053e44c625
             has_current_design:
                 type: boolean
                 description: Offers Current design after the first merge or when a committed Golden Path design already declares services.
@@ -105978,6 +106281,21 @@ definitions:
                         starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                   state: proposal
                   summary: Nesciunt odit rerum molestias quos temporibus.
+            discarded_repairs:
+                - branch: Eos aut numquam.
+                  copy_available: false
+                  folder: Pariatur dolor ipsa itaque et quia facilis.
+                  id: fb129a104623926379519d079cca5877
+                  kind: legacy_cleanup
+                  reopen_blocker: Sint eos consequatur facere.
+                  retention_id: daf41366d22f89d563a3fe053e44c625
+                - branch: Eos aut numquam.
+                  copy_available: false
+                  folder: Pariatur dolor ipsa itaque et quia facilis.
+                  id: fb129a104623926379519d079cca5877
+                  kind: legacy_cleanup
+                  reopen_blocker: Sint eos consequatur facere.
+                  retention_id: daf41366d22f89d563a3fe053e44c625
             has_current_design: true
             initializing_phase: Suscipit odit dicta repellendus laborum.
             merged:
@@ -106040,6 +106358,7 @@ definitions:
                     cleanup_id: 358c772fba4fc858d00f5adc045b9885
                     diff_available: false
                     message: Harum aut nobis cumque expedita non.
+                    reopened_from: 6fda28a0b3ee01aae5c2a81a5bc23e18
                     state: preparing
                     worker_action: resume
                 feature_change_id: Et dolorem.
@@ -106725,6 +107044,7 @@ definitions:
                             - floor: cs1
                               module: "35"
                               resolved_version: o
+                reopened_from: d59e89512b1b1379f42fc453ee0c2860
                 repair_id: 7704542efcce2b9fb23190347d0a500a
                 running_check:
                     last_completed:
@@ -106832,6 +107152,7 @@ definitions:
             - waiting
             - unreadable
             - working_copy_updates
+            - discarded_repairs
     WorkspaceProposal:
         title: WorkspaceProposal
         type: object

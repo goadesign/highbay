@@ -98,7 +98,9 @@ const checkRecovery = async (tab) => {
 await checkRecovery(page);
 overlapObserver.disconnect();
 expect(!recoveryOverlap, "the replaced-folder notice overlapped with the reconnecting banner");
-await until(() => page.$$(".repair-discard-notice").filter((notice) => notice.textContent.endsWith("\n" + input.retained)).length === 1,
+await until(() => page.$$(".repair-discard-notice").length === 1 &&
+  page.text(".repair-discard-notice").includes("\n" + input.retained) &&
+  page.text(".repair-discard-notice a") === "Discarded repairs",
   "the old page did not show exactly one saved recovery notice after its refresh failed");
 expect(discard() === undefined, "the old page still shows a discard action for the completed repair");
 const reloaded = await openPage(origin, { storage: page.win.localStorage });

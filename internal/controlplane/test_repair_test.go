@@ -994,6 +994,31 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	assert.Equal(t, string(base), adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
 	require.NoError(t, os.Remove(attributes))
 
+	adoptionTestGit(t, repo, "switch", "-c", "newer-tip")
+	adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Advance the project")
+	newerTip := adoptionTestGit(t, repo, "rev-parse", "HEAD")
+	_, err = cp.ApproveTestRepair(user, approval)
+	require.ErrorContains(t, err, "Expected commit "+string(base))
+	require.ErrorContains(t, err, "Found commit "+newerTip)
+	adoptionTestGit(t, repo, "switch", "main")
+
+	_, err = cp.DiscardTestRepair(user, &genhighbay.DiscardTestRepairPayload{RepairID: approval.RepairID})
+	require.NoError(t, err)
+	keptView, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Len(t, keptView.DiscardedRepairs, 1)
+	kept := keptView.DiscardedRepairs[0]
+	require.NoError(t, cp.ReopenDiscardedRepair(user, &genhighbay.ReopenDiscardedRepairPayload{ID: kept.ID, RetentionID: kept.RetentionID}))
+	originalCopy := worktree + "-original"
+	require.NoError(t, os.Rename(worktree, originalCopy))
+	require.NoError(t, os.CopyFS(worktree, os.DirFS(originalCopy)))
+	require.NoError(t, checked.checkout(cp.cards.dir).inspect(user))
+	_, err = cp.ApproveTestRepair(user, approval)
+	require.ErrorContains(t, err, "original repair copy")
+	assert.Equal(t, string(base), adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
+	require.NoError(t, os.Rename(worktree, worktree+"-replacement"))
+	require.NoError(t, os.Rename(originalCopy, worktree))
+
 	notes := filepath.Join(repo, "notes.txt")
 	require.NoError(t, os.WriteFile(notes, []byte("untracked project notes"), 0o600))
 	merged, err := cp.ApproveTestRepair(user, approval)

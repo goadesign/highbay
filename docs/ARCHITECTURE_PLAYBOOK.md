@@ -498,14 +498,14 @@ checks the Git settings and the original branch before every attempt to write.
 Recovery at the exact landed commit completes the saved approval without
 another Git write.
 
-When the owner discards a repair or cleanup, Highbay
-stops its worker and removes its verified linked worktree and private branch.
-If the workspace identity changed and the isolated folder no longer has a
-verified Git link, Highbay ends the attempt, leaves Git refs alone, and reports
-where the owner can recover the retained files. When the isolated folder is
-absent, Highbay requires the original workspace identity to remove the private
-branch. A discard that encounters an inspection error without evidence of a
-changed workspace remains pending for retry.
+When the owner discards a repair or cleanup, the cards store saves the original
+attempt before changing its active phase. Highbay stops its task and agent,
+revokes the agent's credential, and records the retained linked worktree and
+branch in **Discarded repairs**. A restart completes an accepted discard by
+attempt ID. Reopening uses the same copy and registration, and checks the active
+slot before and after restart. A later Skip or merge makes the old copy available
+for inspection only. A missing or replaced copy stops a reopened attempt before
+Highbay launches its agent.
 
 `init_project` stages and checks the starter before publication and writes a
 random workspace identity token into `.git/highbay-workspace-id` (inside Git
@@ -858,7 +858,7 @@ design once and connects its parts in this order:
 1. **Goa services**: each service's methods, agents and tools.
 2. **Pulse**: the streams, pools and their payload types.
 3. **C4 model**: each container bound to its Goa service, and each relationship's transport and called operations checked against that service.
-4. **Story**: each Area bound to its container, and each step's `Calls`, `Publishes`, `Dispatches`, `Processes` and `ByAgent` resolved against the contracts and the model.
+4. **Story**: each Area's container and each step's calls, publications and jobs are checked against the contracts and Model. A later `ByActor` step needs a relationship from the actor for its calls. Highbay checks each `UsesTool` against the step's `ByAgent` agent and any `RequiresConfirmation` declaration.
 5. **Design doc**: each `@` anchor resolved, and the required files present.
 
 Go loads the authored packages with the supplied `go.mod` and `go.sum`.
@@ -883,8 +883,8 @@ entries copied from the agreed system.
 
 The evaluator reports `succeeded` when there are no findings,
 `succeeded_with_diagnostics` when the design compiles with findings, and
-`failed` when evaluation fails. Each diagnostic names its file, line, flow
-or target key when known, and a plain-English fix:
+`failed` when evaluation fails. Each diagnostic names its file, line, flow,
+step or target key when known, and explains how to fix the problem:
 
 | Code | Example cause |
 | --- | --- |

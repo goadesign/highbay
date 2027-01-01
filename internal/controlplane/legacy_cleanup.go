@@ -35,6 +35,15 @@ func (c *ControlPlane) StartLegacyCleanup(
 	if migration.Cleanup != nil && migration.Cleanup.settled() {
 		return nil, genhighbay.MakeConflict(errors.New("the owner already settled this migration's cleanup"))
 	}
+	if cleanup := migration.Cleanup; cleanup != nil && cleanup.State != "discarded" {
+		pending, err := c.discardPending(string(cleanup.ID))
+		if err != nil {
+			return nil, err
+		}
+		if pending || cleanup.State == "discarding" {
+			return nil, genhighbay.MakeConflict(errors.New("wait for the cleanup to finish discarding before starting another"))
+		}
+	}
 	landing, _, err := c.migrationLanding(start)
 	if err != nil {
 		return nil, err
@@ -132,11 +141,9 @@ func (c *ControlPlane) prepareLegacyCleanup(ctx context.Context, start migration
 	migration := *start.binding
 	cleanup := *migration.Cleanup
 	checkout := cleanup.checkout(c.cards.dir, migration)
-	message := repositoryWorkerLaunchFailure
-	err := checkout.create(work, string(cleanup.Base))
-	if err != nil {
-		message = isolatedCheckoutFailure(err)
-	} else {
+	message, err := c.prepareRepositoryCheckout(work, string(cleanup.ID), checkout, string(cleanup.Base))
+	if err == nil {
+		message = repositoryWorkerLaunchFailure
 		folder := filepath.Join(checkout.Directory, filepath.FromSlash(migration.Prefix))
 		err = c.team.Service.StartLegacyCleanupWorker(work, cleanup.workerHandle(), folder)
 	}
@@ -178,11 +185,22 @@ func (c *ControlPlane) ownedLegacyCleanup(ctx context.Context) (migrationAuthori
 	if !ok || principal.Kind != CallerLegacyCleanup || principal.ID != c.team.Owner {
 		return migrationAuthorization{}, genhighbay.MakeNotFound(errors.New("this credential has no cleanup assignment"))
 	}
-	return c.findLegacyCleanup(func(cleanup legacyCleanupRecord) bool {
+	start, err := c.findLegacyCleanup(func(cleanup legacyCleanupRecord) bool {
 		return cleanup.workerHandle() == principal.CallerID &&
 			cleanup.State != "discarding" && cleanup.State != "discarded" && cleanup.State != "merging" &&
 			!cleanup.settled()
 	})
+	if err != nil {
+		return migrationAuthorization{}, err
+	}
+	pending, err := c.discardPending(string(start.binding.Cleanup.ID))
+	if err != nil {
+		return migrationAuthorization{}, err
+	}
+	if pending {
+		return migrationAuthorization{}, genhighbay.MakeNotFound(errors.New("this credential has no cleanup assignment"))
+	}
+	return start, nil
 }
 
 // updateLegacyCleanup commits a helper's result only while its saved attempt

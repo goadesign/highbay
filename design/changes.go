@@ -128,6 +128,7 @@ var ChangeListVersion = Type("ChangeListVersion", func() {
 // waiting read. The waiting read is HTTP-only: only the views page uses it.
 func changeListMethods() {
 	adoptionMethods()
+	discardedRepairMethods()
 	Method("get_workspace", func() {
 		Description("Read the project owner's saved changes, requests for the user, repository setup, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.")
 		Result(WorkspaceOverview)
