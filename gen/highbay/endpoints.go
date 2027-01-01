@@ -925,7 +925,7 @@ func NewSetTeamAgentChoiceEndpoint(s Service) goa.Endpoint {
 func NewRestartTeamRoleEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*RestartTeamRolePayload)
-		return nil, s.RestartTeamRole(ctx, p)
+		return s.RestartTeamRole(ctx, p)
 	}
 }
 

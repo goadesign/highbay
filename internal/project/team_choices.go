@@ -155,17 +155,22 @@ func (s *Server) PrepareAgentModels(
 		return nil, err
 	}
 	return func() error {
-		return s.writeChoices(ctx, func(saved map[string]roleChoice) error {
-			for role, choice := range choices {
-				permission := genhighbay.NewRolePermissionProjectDefault(&genhighbay.ProjectDefaultPermission{})
-				if current, configured := saved[role]; configured {
-					permission = current.Permission
-				}
-				saved[role] = recordChoice(choice, permission)
-			}
-			return nil
-		})
+		return s.saveAgentModels(ctx, choices)
 	}, nil
+}
+
+// saveAgentModels writes model preferences while keeping each role's saved permission.
+func (s *Server) saveAgentModels(ctx context.Context, models map[string]*genhighbay.RoleAgentChoice) error {
+	return s.writeChoices(ctx, func(saved map[string]roleChoice) error {
+		for role, model := range models {
+			permission := genhighbay.NewRolePermissionProjectDefault(&genhighbay.ProjectDefaultPermission{})
+			if current, configured := saved[role]; configured {
+				permission = current.Permission
+			}
+			saved[role] = recordChoice(model, permission)
+		}
+		return nil
+	})
 }
 
 // SetAgentPermissions stores the user's explicit permission edit for the
@@ -264,7 +269,14 @@ func (s *Server) resolveChoices(
 	if err != nil {
 		return nil, err
 	}
-	preferences := s.agentPreferences(roster)
+	return s.resolveInstalledChoices(ctx, roster, agents, s.agentPreferences(roster), requested)
+}
+
+// resolveInstalledChoices selects and validates launch flags from one installed inventory.
+func (s *Server) resolveInstalledChoices(
+	ctx context.Context, roster []teamRole, agents []InstalledAgent, preferences agentPreferences,
+	requested map[string]*genhighbay.RoleAgentChoice,
+) (map[string]roleLaunch, error) {
 	roles := make([]string, 0, len(roster))
 	for _, role := range roster {
 		roles = append(roles, role.Role)
@@ -293,6 +305,30 @@ func (s *Server) resolveChoices(
 		resolved[role] = roleLaunch{choice: choice, launchArgs: slices.Clone(agent.LaunchArgs)}
 	}
 	return resolved, nil
+}
+
+// resolveRestartChoice checks the requested model and resolves its permission
+// from the current role preference, without storing either as a side effect.
+func (s *Server) resolveRestartChoice(
+	ctx context.Context, role teamRole, model *genhighbay.RoleAgentChoice,
+) (roleLaunch, error) {
+	roster := []teamRole{role}
+	agents, err := s.installedAgents(ctx)
+	if err != nil {
+		return roleLaunch{}, err
+	}
+	preferences := s.agentPreferences(roster)
+	if model != nil {
+		if err := s.validateAgentChoices(ctx, map[string]*genhighbay.RoleAgentChoice{role.Role: model}, nil, nil, agents); err != nil {
+			return roleLaunch{}, err
+		}
+		saved := make(map[string]roleChoice, len(preferences.saved)+1)
+		maps.Copy(saved, preferences.saved)
+		saved[role.Role] = recordChoice(model, saved[role.Role].Permission)
+		preferences.saved = saved
+	}
+	choices, err := s.resolveInstalledChoices(ctx, roster, agents, preferences, nil)
+	return choices[role.Role], err
 }
 
 // agentPreferences reads the current preferences and whether any of the

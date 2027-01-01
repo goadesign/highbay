@@ -8939,7 +8939,7 @@ paths:
             tags:
                 - highbay
             summary: restart_team_role highbay
-            description: Atomically stop and remove a role's existing managed herdr-core terminal (when present) and launch a fresh managed herdr-core terminal for that role using the supplied choice, saved choice, or installed default. External non-managed sessions are never replaced.
+            description: End the listed managed terminals still running for this role. Start one new session if no other managed terminal is live, or report that the one unlisted session was kept. Refuse when several unlisted terminals are live or the role uses a session the owner attached.
             operationId: highbay#restart_team_role
             parameters:
                 - name: service_key
@@ -8963,9 +8963,15 @@ paths:
                   required: true
                   schema:
                     $ref: '#/definitions/HighbayRestartTeamRoleRequestBody'
+                    required:
+                        - managed_terminal_ids
             responses:
-                "204":
-                    description: No Content response.
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/HighbayRestartTeamRoleResponseBody'
+                        required:
+                            - outcome
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     schema:
@@ -8979,15 +8985,18 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: 'role_not_running: The requested role is attached to an external non-managed session rather than a managed herdr-core terminal.'
+                    description: |-
+                        conflict: More than one unlisted terminal is still live, or Highbay could not confirm the Skeptic stopped. Refresh the role before confirming another restart.
+
+                        role_not_running: The requested role is attached to an external non-managed session rather than a managed herdr-core terminal.
                     schema:
-                        $ref: '#/definitions/HighbayRestartTeamRoleRoleNotRunningResponseBody'
+                        $ref: '#/definitions/HighbayRestartTeamRoleConflictResponseBody'
                     examples:
                         application/vnd.goa.error:
                             fault: false
                             id: 123abc
                             message: parameter 'p' must be an integer
-                            name: role_not_running
+                            name: conflict
                             temporary: false
                             timeout: false
                 "422":
@@ -9003,15 +9012,18 @@ paths:
                             temporary: false
                             timeout: false
                 "503":
-                    description: 'team_unavailable: Highbay could not check the chosen client''s launch options, stop its current terminal, or start its replacement.'
+                    description: |-
+                        unavailable: The replacement did not start because launch options could not be read or herdr-core refused to start it. A terminal already ended stays stopped.
+
+                        team_unavailable: Highbay could not confirm terminal state, shutdown, or startup.
                     schema:
-                        $ref: '#/definitions/HighbayRestartTeamRoleTeamUnavailableResponseBody'
+                        $ref: '#/definitions/HighbayRestartTeamRoleUnavailableResponseBody'
                     examples:
                         application/vnd.goa.error:
                             fault: false
                             id: 123abc
                             message: parameter 'p' must be an integer
-                            name: team_unavailable
+                            name: unavailable
                             temporary: false
                             timeout: false
             schemes:
@@ -9085,15 +9097,18 @@ paths:
                             temporary: false
                             timeout: false
                 "503":
-                    description: 'team_unavailable: Highbay could not check the chosen client''s launch options, read the assignments, or start the terminal.'
+                    description: |-
+                        unavailable: The requested terminal did not start because launch options could not be read or herdr-core refused to start it.
+
+                        team_unavailable: Highbay could not read the assignments or confirm terminal startup.
                     schema:
-                        $ref: '#/definitions/HighbayStartTeamRoleTeamUnavailableResponseBody'
+                        $ref: '#/definitions/HighbayStartTeamRoleUnavailableResponseBody'
                     examples:
                         application/vnd.goa.error:
                             fault: false
                             id: 123abc
                             message: parameter 'p' must be an integer
-                            name: team_unavailable
+                            name: unavailable
                             temporary: false
                             timeout: false
             schemes:
@@ -52442,6 +52457,49 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayRestartTeamRoleConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayRestartTeamRoleForbiddenResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -52490,14 +52548,45 @@ definitions:
         type: object
         properties:
             choice:
-                $ref: '#/definitions/RoleAgentChoice'
+                $ref: '#/definitions/RoleAgentModel'
+            managed_terminal_ids:
+                type: array
+                items:
+                    type: string
+                    example: 0ar
+                    minLength: 1
+                description: Exact managed terminals the owner saw and authorized Highbay to end. Use an empty list when none were shown.
+                example:
+                    - 0ar
+                    - xce
+                    - i
         example:
             choice:
                 client: antigravity
-                model: Et voluptates occaecati consequatur eos.
-                program: f
-                thinking: Sapiente vero ut impedit.
-                yolo: true
+                model: Fugiat occaecati repudiandae aut.
+                program: nh3
+                thinking: Consequatur rerum corporis excepturi vero placeat autem.
+            managed_terminal_ids:
+                - 0ar
+                - xce
+                - i
+        required:
+            - managed_terminal_ids
+    HighbayRestartTeamRoleResponseBody:
+        title: HighbayRestartTeamRoleResponseBody
+        type: object
+        properties:
+            outcome:
+                type: string
+                description: Whether Highbay launched a new session using the selected choice or kept an unlisted session without saving the choice.
+                example: kept_running
+                enum:
+                    - launched
+                    - kept_running
+        example:
+            outcome: kept_running
+        required:
+            - outcome
     HighbayRestartTeamRoleRoleNotRunningResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -52542,6 +52631,49 @@ definitions:
             - timeout
             - fault
     HighbayRestartTeamRoleTeamUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRestartTeamRoleUnavailableResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
         properties:
@@ -58739,6 +58871,49 @@ definitions:
             message: parameter 'p' must be an integer
             name: bad_request
             temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayStartTeamRoleUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
             timeout: true
         required:
             - name
@@ -94132,6 +94307,15 @@ definitions:
                 example: false
             launched:
                 $ref: '#/definitions/ManagedAgentLaunch'
+            managed_terminal_ids:
+                type: array
+                items:
+                    type: string
+                    example: c
+                    minLength: 1
+                description: Observed terminals Highbay started that still hold this role. The page sends this list back to authorize ending those sessions. Empty when none hold the role.
+                example:
+                    - c
             milestones:
                 type: array
                 items:
@@ -94228,6 +94412,8 @@ definitions:
                 model: "9"
                 skip_permissions: true
                 thinking: 7yt
+            managed_terminal_ids:
+                - c
             milestones:
                 - detail: sh
                   kind: slice_check_passed
@@ -94278,6 +94464,7 @@ definitions:
             state_since: "1997-11-01T16:28:56Z"
             terminal_managed: false
         required:
+            - managed_terminal_ids
             - availability
             - first_turn_without_tools
             - role
@@ -94440,6 +94627,8 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      managed_terminal_ids:
+                        - c
                       milestones:
                         - detail: sh
                           kind: slice_check_passed
@@ -94513,6 +94702,8 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      managed_terminal_ids:
+                        - c
                       milestones:
                         - detail: sh
                           kind: slice_check_passed
@@ -94586,6 +94777,8 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      managed_terminal_ids:
+                        - c
                       milestones:
                         - detail: sh
                           kind: slice_check_passed
@@ -94659,6 +94852,8 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      managed_terminal_ids:
+                        - c
                       milestones:
                         - detail: sh
                           kind: slice_check_passed
@@ -94847,6 +95042,8 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
+                  managed_terminal_ids:
+                    - c
                   milestones:
                     - detail: sh
                       kind: slice_check_passed
@@ -94920,6 +95117,8 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
+                  managed_terminal_ids:
+                    - c
                   milestones:
                     - detail: sh
                       kind: slice_check_passed
@@ -94993,6 +95192,8 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
+                  managed_terminal_ids:
+                    - c
                   milestones:
                     - detail: sh
                       kind: slice_check_passed
@@ -95066,6 +95267,8 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
+                  managed_terminal_ids:
+                    - c
                   milestones:
                     - detail: sh
                       kind: slice_check_passed
@@ -106791,6 +106994,8 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      managed_terminal_ids:
+                        - c
                       milestones:
                         - detail: sh
                           kind: slice_check_passed
@@ -106864,6 +107069,8 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      managed_terminal_ids:
+                        - c
                       milestones:
                         - detail: sh
                           kind: slice_check_passed

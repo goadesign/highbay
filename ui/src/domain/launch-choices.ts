@@ -32,6 +32,20 @@ export interface AgentRestartFailure {
   message: string;
 }
 
+// UnconfirmedAgentLaunch identifies the role and service whose reply was lost.
+// For a restart, only the terminals the person confirmed may be replaced.
+export type UnconfirmedAgentLaunch = {
+  role: ConfigurableAgentRole;
+  serviceKey: string | undefined;
+} & ({ kind: "start" } | { kind: "restart"; previousTerminalIDs: readonly string[] });
+
+// unconfirmedLaunchMessage explains the outcome the browser could not read.
+export function unconfirmedLaunchMessage(launch: UnconfirmedAgentLaunch, name: string): string {
+  return launch.kind === "restart"
+    ? `Highbay didn’t get a reply. ${name} may already have restarted. Pressing Restart again won’t stop a new session.`
+    : `Highbay didn’t get a reply. ${name} may already have started.`;
+}
+
 // matchesStart keeps launch feedback with the same role, service, and message
 // when the person used Start beside a sent message.
 export function matchesStart(

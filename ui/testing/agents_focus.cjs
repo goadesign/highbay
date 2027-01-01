@@ -27,7 +27,7 @@ const view = `
   }];
   const role = {
     handle: "architect", role: "guide", availability: "stopped", state: "error",
-    attention: "none", has_terminal: false, terminal_managed: false, assignment: "unread",
+    attention: "none", has_terminal: false, managed_terminal_ids: [], terminal_managed: false, assignment: "unread",
   };
   const alternateRole = { ...role, handle: "skeptic", role: "skeptic" };
   const replyMessage = {

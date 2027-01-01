@@ -4174,6 +4174,19 @@ func EncodeStartTeamRoleError(encoder func(context.Context, http.ResponseWriter)
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusUnprocessableEntity)
 			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStartTeamRoleUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
 		case "team_unavailable":
 			var res *goa.ServiceError
 			errors.As(v, &res)
@@ -4411,8 +4424,11 @@ func EncodeSetTeamAgentChoiceError(encoder func(context.Context, http.ResponseWr
 // the highbay restart_team_role endpoint.
 func EncodeRestartTeamRoleResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
 	return func(ctx context.Context, w http.ResponseWriter, v any) error {
-		w.WriteHeader(http.StatusNoContent)
-		return nil
+		res, _ := v.(*highbay.RestartTeamRoleResult)
+		enc := encoder(ctx, w)
+		body := NewRestartTeamRoleResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
 	}
 }
 
@@ -4479,6 +4495,19 @@ func EncodeRestartTeamRoleError(encoder func(context.Context, http.ResponseWrite
 			return encodeError(ctx, w, v)
 		}
 		switch en.GoaErrorName() {
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRestartTeamRoleConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
 		case "role_not_running":
 			var res *goa.ServiceError
 			errors.As(v, &res)
@@ -4504,6 +4533,19 @@ func EncodeRestartTeamRoleError(encoder func(context.Context, http.ResponseWrite
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRestartTeamRoleUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
 			return enc.Encode(body)
 		case "team_unavailable":
 			var res *goa.ServiceError
@@ -22685,6 +22727,14 @@ func marshalHighbayTeamRoleStateToTeamRoleStateResponseBody(v *highbay.TeamRoleS
 	if v.ReviewDelivery != nil {
 		reviewDelivery := string(*v.ReviewDelivery)
 		res.ReviewDelivery = &reviewDelivery
+	}
+	if v.ManagedTerminalIDs != nil {
+		res.ManagedTerminalIDs = make([]string, len(v.ManagedTerminalIDs))
+		for i, val := range v.ManagedTerminalIDs {
+			res.ManagedTerminalIDs[i] = val
+		}
+	} else {
+		res.ManagedTerminalIDs = []string{}
 	}
 	if v.Choice != nil {
 		res.Choice = marshalHighbaySavedAgentChoiceToSavedAgentChoiceResponseBody(v.Choice)

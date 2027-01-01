@@ -1448,7 +1448,8 @@ second.win.fetch = async (path, init) => {
 await until(() => release, "the browser did not check the interrupted request");
 second.win.location.hash = "link=" + input.link + "-replacement";
 await until(() => second.text("main h1") === "Your request", "the browser did not reopen the accepted brief");
-expect(second.text("#highbay-workspace-status") === "Request saved.", "recovering the saved request claimed Architect delivery");
+expect(second.text("#highbay-workspace-status") === "Request was already saved.", "recovering the saved request claimed Architect delivery");
+expect(second.win.document.activeElement === second.$("main h1"), "recovering an ordinary brief did not focus its heading");
 expect(second.sent("POST", "/changes/briefs").length === 0, "reloading submitted another brief");
 expect(second.sent("GET", recovery).length === 2, "both recoveries must use the interrupted submission key");
 expect(second.text(".brief-original").includes("notes.txt"), "recovery lost the submitted file");
