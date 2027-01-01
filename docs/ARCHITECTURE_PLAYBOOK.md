@@ -1364,7 +1364,9 @@ control plane decides which slices to reopen using only the Builders' view of
 the report, in which each hidden scenario is renamed `holdout-1`,
 `holdout-2` and so on. A failure of public scenarios that trace cleanly, through
 their flows, Areas, calls and Pulse jobs, to some services reopens only those
-slices. Any other failure, including one of hidden scenarios only, reopens
+slices and wakes only their Builders. The trace uses the design saved with the
+build's own revision, so a newer agreement doesn't change who repairs it. Any
+other failure, including one of hidden scenarios only, reopens
 every slice and wakes every Builder alike, so no Builder learns which hidden
 scenario failed.
 

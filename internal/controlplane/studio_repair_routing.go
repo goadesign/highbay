@@ -7,6 +7,7 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -17,6 +18,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/abspath"
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
@@ -55,8 +57,12 @@ func (c *ControlPlane) readBuilderRepairMaterial(held heldBuild, slot int) (buil
 	if state.Kind != verifyrun.StateNotCompleted && (state.Kind != verifyrun.StateCompleted || state.Report.Passed) {
 		return builderRepairMaterial{}, errors.New("the Builder repair requires a finished verification that did not pass")
 	}
+	design, err := c.buildDesign(held.file, held.record)
+	if err != nil {
+		return builderRepairMaterial{}, err
+	}
 	run := verifyrun.Run{Request: req, State: state}
-	_, services, _ := studioFailedRepairTargets(held.file, held.record, run)
+	_, services, _ := studioFailedRepairTargets(held.file, design, run)
 	if slices.Contains(services, work.ServiceKey) {
 		material.findings, err = verificationFailureReasons(held.file, run)
 		if err != nil {
@@ -64,6 +70,25 @@ func (c *ControlPlane) readBuilderRepairMaterial(held heldBuild, slot int) (buil
 		}
 	}
 	return material, nil
+}
+
+// buildDesign returns the design saved with the version build was started from,
+// which decides which service owns a failed flow. The design of a newer
+// agreement doesn't describe the code this build's Builders wrote. The result
+// is nil when the build's version was saved without an evaluated design. The
+// Story alone can't say which services a failed flow belongs to, so only the
+// service paths that failed checks name can then narrow a repair. record is the
+// build's change. Saved designs never change, so a caller needs no lock beyond
+// the one it read record under.
+func (c *ControlPlane) buildDesign(build buildFile, record storedChangeCard) (*designeval.SystemEvaluation, error) {
+	revision, err := buildRevision(build, record)
+	if err != nil {
+		return nil, err
+	}
+	if err := c.cards.readBoundEvaluation(&revision.systemEval, &revision.evaluation); err != nil {
+		return nil, fmt.Errorf("read the design of the open build of change %q: %w", build.ChangeID, err)
+	}
+	return revision.systemEval, nil
 }
 
 // isPublishedRepairTarget checks whether a failed run's target is still in
@@ -86,8 +111,9 @@ func (build buildFile) isPublishedRepairTarget(targetID string) bool {
 
 // studioFailedRepairTargets classifies a failed current verification run of an
 // assembled Studio build using ONLY run.State.Kind, verify.Report.ForBuilders(),
-// and agreed Story flow / C4 transitive service ownership (never raw holdout
-// scenario names, evidence, or operator diagnostics). It returns the fixed
+// and the Story flow / C4 transitive service ownership in design, which
+// buildDesign returned for the same build (never raw holdout scenario names,
+// evidence, or operator diagnostics). It returns the fixed
 // wakeup notice kind, the service keys to reopen for repair, and the registered
 // Builder slots to wake. Holdout-only failures always reopen every slice and
 // wake every Builder slot identically so zero holdout detail or failing service
@@ -95,7 +121,7 @@ func (build buildFile) isPublishedRepairTarget(targetID string) bool {
 // independent check attributes cleanly; any non-assertion outcome (not_run or
 // harness_error) or unattributed failure falls back to every slice and slot.
 func studioFailedRepairTargets(
-	saved buildFile, record storedChangeCard, run verifyrun.Run,
+	saved buildFile, design *designeval.SystemEvaluation, run verifyrun.Run,
 ) (noticeKind string, targetServices []string, targetSlots []savedBuilderWorkerSlot) {
 	noticeKind = NoticeVerificationRepair
 	allServices := make([]string, 0, len(saved.Slices))
@@ -129,7 +155,7 @@ func studioFailedRepairTargets(
 			noticeKind = NoticeVerificationHoldout
 		} else if suiteClean && nonPassedPublic > 0 {
 			locations := run.Request.StoryContext.ServiceLocations
-			if matchedSvcs, matchedSlots := matchPublicFailureTargets(saved, record, builderView, locations); len(matchedSvcs) > 0 && len(matchedSlots) > 0 {
+			if matchedSvcs, matchedSlots := matchPublicFailureTargets(saved, design, builderView, locations); len(matchedSvcs) > 0 && len(matchedSlots) > 0 {
 				targetServices = matchedSvcs
 				targetSlots = matchedSlots
 			}
@@ -162,12 +188,12 @@ func studioRepairGeneration(saved buildFile, runID, noticeKind string, slot int)
 // studioVerificationRepairUnread derives Builder wakeup generations for a
 // failed current verification run of an assembled Studio build.
 func studioVerificationRepairUnread(
-	saved buildFile, record storedChangeCard, run verifyrun.Run,
+	saved buildFile, design *designeval.SystemEvaluation, run verifyrun.Run,
 ) ([]AssignmentGeneration, error) {
 	if saved.TestWriterOnly || len(saved.WorkerSlots) == 0 || saved.AssembledCommit == "" {
 		return nil, nil
 	}
-	noticeKind, _, targetSlots := studioFailedRepairTargets(saved, record, run)
+	noticeKind, _, targetSlots := studioFailedRepairTargets(saved, design, run)
 
 	out := make([]AssignmentGeneration, 0, len(targetSlots))
 	for _, ws := range targetSlots {
@@ -202,11 +228,12 @@ func studioVerificationRepairUnread(
 //     when EVERY independent failed check and non-empty scenario error names at
 //     least one slice at a recorded path. An unattributed check or error
 //     returns (nil, nil) so the caller reopens and wakes every slice and slot.
-//   - Whenever record carries the matching 4-layer SystemEvaluation, all
-//     attributed services expand transitively across C4/Pulse serviceDeps so a
-//     caller path on a non-Story scenario never strands a broken downstream slice.
+//   - With a design, all attributed services expand transitively across
+//     C4/Pulse serviceDeps so a caller path on a non-Story scenario never
+//     strands a broken downstream slice.
 func matchPublicFailureTargets(
-	saved buildFile, record storedChangeCard, report verify.BuilderReport, locations map[string]importguard.ServiceLocation,
+	saved buildFile, design *designeval.SystemEvaluation, report verify.BuilderReport,
+	locations map[string]importguard.ServiceLocation,
 ) ([]string, []savedBuilderWorkerSlot) {
 	sliceServices := make(map[string]bool, len(saved.Slices))
 	for _, sl := range saved.Slices {
@@ -219,11 +246,12 @@ func matchPublicFailureTargets(
 	}
 
 	var topo *studioServiceTopology
-	if record.systemEval != nil && record.card != nil && record.card.RequestRevision == saved.RequestRevision {
-		t := buildStudioServiceTopology(record.systemEval)
+	var scenarioServices map[string]map[string]bool
+	if design != nil {
+		t := buildStudioServiceTopology(design)
 		topo = &t
+		scenarioServices = studioScenarioServices(saved, design, sliceServices, topo)
 	}
-	scenarioServices := studioScenarioServices(saved, record, sliceServices, topo)
 	matchedServices := make(map[string]bool)
 
 	for _, s := range report.Scenarios {
@@ -565,14 +593,20 @@ func (c *ControlPlane) slotHasUnrepairedStudioFailure(
 	if err != nil || failed == nil {
 		return false, err
 	}
-	return studioSlotNeedsRepair(saved, record, *failed, slot), nil
+	return c.studioSlotNeedsRepair(saved, record, *failed, slot)
 }
 
 // studioSlotNeedsRepair reports whether the same scoped recipients used for
 // the verification-repair notice include this Builder's slot.
-func studioSlotNeedsRepair(saved buildFile, record storedChangeCard, failed verifyrun.Run, slot int) bool {
-	_, _, targets := studioFailedRepairTargets(saved, record, failed)
-	return slices.ContainsFunc(targets, func(worker savedBuilderWorkerSlot) bool { return worker.Slot == slot })
+func (c *ControlPlane) studioSlotNeedsRepair(
+	saved buildFile, record storedChangeCard, failed verifyrun.Run, slot int,
+) (bool, error) {
+	design, err := c.buildDesign(saved, record)
+	if err != nil {
+		return false, err
+	}
+	_, _, targets := studioFailedRepairTargets(saved, design, failed)
+	return slices.ContainsFunc(targets, func(worker savedBuilderWorkerSlot) bool { return worker.Slot == slot }), nil
 }
 
 // reopenStudioSlicesForRepair transitions failing (or all, on holdout-only
@@ -653,7 +687,11 @@ func (c *ControlPlane) reopenStudioSlicesForRepair(
 	if failed == nil {
 		return nil
 	}
-	noticeKind, targetServices, _ := studioFailedRepairTargets(saved, lockedRec, *failed)
+	design, err := c.buildDesign(saved, lockedRec)
+	if err != nil {
+		return err
+	}
+	noticeKind, targetServices, _ := studioFailedRepairTargets(saved, design, *failed)
 	if len(targetServices) == 0 {
 		return nil
 	}
