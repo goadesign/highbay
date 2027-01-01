@@ -5247,6 +5247,10 @@ async function runDiagramExportScenario(dt, input, facts) {
   })()`);
   const exported = await until(tab, "Boolean(window.exportedDiagramName === 'highbay-diagram.svg' && window.exportedDiagram?.includes('<svg') && !document.querySelector('figure [role=alert]'))");
   facts.diagram = { width, retained: retained.value === true, exported: exported.value === true };
+  // The file must carry the font the page drew with, so it looks the same on another computer.
+  if (exported.value === true && !await evaluate(tab, `/@font-face\\s*\\{[^}]*url\\(["']?data:font\\//.test(window.exportedDiagram)`)) {
+    throw new Error("the downloaded diagram did not include the font the page draws with");
+  }
 
   // Verify maximized diagram modal focus trap (Tab / Shift+Tab wrap) and Escape return,
   // plus phone collapsed-shelf two-Escape behavior (1st clears selection, 2nd restores).
