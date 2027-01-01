@@ -3,7 +3,7 @@ module example.com/story-design
 go 1.27.3
 
 require (
-	github.com/goadesign/highbay/story v0.0.0-20261215084349-5da7ea3d2d23
+	github.com/goadesign/highbay/story v0.0.0-20270101173349-fbc8c51a5e1f
 	goa.design/goa/v3 v3.35.1-0.20261103205041-35e789e8f9b1
 )
 

@@ -132,8 +132,8 @@ github.com/goadesign/chorus v1.19.4 h1:MbwgB/rxxJbBeUYI+Og22kmjC49jKbhHfFfOFQuO7
 github.com/goadesign/chorus v1.19.4/go.mod h1:0KFj9S6xhj17T+sQi3DuA/Shyh4Ugiumo66cRGymmpw=
 github.com/goadesign/chorus v1.19.5 h1:03vxZo979Jf6DzVQ2OlMq635Qdn+oq4RI6Psapzo7gI=
 github.com/goadesign/chorus v1.19.5/go.mod h1:lalhvgHyr+Ju0/9aTxA4ysnBMFQchwR5owfiWLp16SQ=
-github.com/goadesign/highbay/story v0.0.0-20261215084349-5da7ea3d2d23 h1:J8mH9ahDiwFMkt0FV8SehJZeSk8n+xV35D2BneD6g0w=
-github.com/goadesign/highbay/story v0.0.0-20261215084349-5da7ea3d2d23/go.mod h1:Ijn8jDMbkUcZ9c6laGxwA1lWJvR/L0TZZHTtqO7t2qs=
+github.com/goadesign/highbay/story v0.0.0-20270101173349-fbc8c51a5e1f h1:VJL/twU4M750LfvMvBP+AMDpF5nEBcQh3iAbX2P4rxQ=
+github.com/goadesign/highbay/story v0.0.0-20270101173349-fbc8c51a5e1f/go.mod h1:Ijn8jDMbkUcZ9c6laGxwA1lWJvR/L0TZZHTtqO7t2qs=
 github.com/gobwas/httphead v0.1.0 h1:exrUm0f4YX0L7EBwZHuCF4GDp8aJfVeBrlLQrs6NqWU=
 github.com/gobwas/httphead v0.1.0/go.mod h1:O/RXo79gxV8G+RqlR/otEwx4Q36zl9rqC5u12GKvMCM=
 github.com/gobwas/pool v0.2.1 h1:xfeeEhW7pwmX8nuLVlqbzVc7udMDrwetjEv+TZIz1og=

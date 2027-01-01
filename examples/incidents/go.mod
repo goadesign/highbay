@@ -4,7 +4,7 @@ go 1.27.3
 
 require (
 	github.com/goadesign/highbay v0.0.0-20261201101518-b38f95fd223b
-	github.com/goadesign/highbay/story v0.0.0-20261215084349-5da7ea3d2d23
+	github.com/goadesign/highbay/story v0.0.0-20270101173349-fbc8c51a5e1f
 	github.com/google/uuid v1.6.0
 	github.com/redis/go-redis/v9 v9.24.0
 	github.com/stretchr/testify v1.12.1

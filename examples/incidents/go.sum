@@ -92,6 +92,8 @@ github.com/goadesign/highbay v0.0.0-20261201101518-b38f95fd223b h1:iBlnK8Fkifdul
 github.com/goadesign/highbay v0.0.0-20261201101518-b38f95fd223b/go.mod h1:uxrixtDm7XOTGuoPLbFttf7XVkLiSM2cH64KLwStPPE=
 github.com/goadesign/highbay/story v0.0.0-20261215084349-5da7ea3d2d23 h1:J8mH9ahDiwFMkt0FV8SehJZeSk8n+xV35D2BneD6g0w=
 github.com/goadesign/highbay/story v0.0.0-20261215084349-5da7ea3d2d23/go.mod h1:Ijn8jDMbkUcZ9c6laGxwA1lWJvR/L0TZZHTtqO7t2qs=
+github.com/goadesign/highbay/story v0.0.0-20270101173349-fbc8c51a5e1f h1:VJL/twU4M750LfvMvBP+AMDpF5nEBcQh3iAbX2P4rxQ=
+github.com/goadesign/highbay/story v0.0.0-20270101173349-fbc8c51a5e1f/go.mod h1:Ijn8jDMbkUcZ9c6laGxwA1lWJvR/L0TZZHTtqO7t2qs=
 github.com/gogo/protobuf v1.3.2 h1:Ov1cvc58UF3b5XjBnZv7+opcTcQFZebYjWzi34vdm4Q=
 github.com/gogo/protobuf v1.3.2/go.mod h1:P1XiOD3dCwIKUDQYPy72D8LYyHL2YPYrpS2s69NZV8Q=
 github.com/gohugoio/hashstructure v1.1.0 h1:38yUfZBca6qXSbUpteLhjDGLNskclHaguFBYpjaRjf4=
