@@ -11,6 +11,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhighbayhttp "github.com/goadesign/highbay/gen/http/highbay/server"
+	"github.com/goadesign/highbay/internal/testchange"
 )
 
 // TestStudioDraftOptionUsesCurrentCommitment checks a renamed option and an
@@ -152,11 +153,11 @@ func TestConfirmIntentRecordsAppliedFinalizedCommitment(t *testing.T) {
 		if updateID != nil {
 			bindSeededRefreshToAssignment(t, cp, guide, parent.ChangeID, *updateID, parent.RequestRevision, op)
 		}
-		result, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		result, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 			ChangeID: parent.ChangeID, RequestRevision: parent.RequestRevision, Prompt: parent.Prompt,
 			RevisionNote: note, StoryRefreshOpID: &op, DesignUpdateID: updateID,
 			Analysis: studioCP1RevisionAnalysis(parent.Examples),
-		})
+		}))
 		require.NoError(t, err)
 		return result
 	}
@@ -165,10 +166,21 @@ func TestConfirmIntentRecordsAppliedFinalizedCommitment(t *testing.T) {
 	assert.Equal(t, decisionStatusDraft, appliedAnswer.Status)
 	assert.Nil(t, appliedAnswer.Commitment, "refresh never writes the finalized commitment")
 	second := revise(applied, "3", "The draft deletes expired invitations at once.", secondPromise, nil)
-	confirmed, err := confirmStudioFixture(t, cp, user, &genhighbay.ConfirmIntentPayload{
-		ChangeID: second.ChangeID, RequestRevision: second.RequestRevision,
-		Answers: second.Answers, Examples: second.Examples, WaiveSkeptic: true,
-	})
+	listed := readDecisionSnapshot(t, cp, user, second.ChangeID, second.RequestRevision).Agreement.Review.Choices
+	require.Len(t, listed, 1)
+	assert.Equal(t, secondPromise, derefStr(listed[0].Commitment), "the person reads the promise Agreement will save")
+	confirm := func(promise string) (*genhighbay.ChangeCard, error) {
+		choice := *listed[0]
+		choice.Commitment = &promise
+		return confirmStudioFixture(t, cp, user, &genhighbay.ConfirmIntentPayload{
+			ChangeID: second.ChangeID, RequestRevision: second.RequestRevision,
+			ReviewedChoices: []*genhighbay.AgreementChoice{&choice},
+			Answers:         second.Answers, Examples: second.Examples, WaiveSkeptic: true,
+		})
+	}
+	_, err = confirm(firstPromise)
+	assertServiceError(t, err, "conflict")
+	confirmed, err := confirm(secondPromise)
 	require.NoError(t, err)
 	agreed := findAnswerByKey(readDecisionSnapshot(t, cp, user, confirmed.ChangeID, confirmed.RequestRevision).DecisionAnswers, decisionKey)
 	require.NotNil(t, agreed.Commitment)
@@ -344,11 +356,11 @@ func TestViewsPageStudioDraftOptionTracksAppliedAnswer(t *testing.T) {
 		if updateID != nil {
 			bindSeededRefreshToAssignment(t, cp, guide, parent.ChangeID, *updateID, parent.RequestRevision, op)
 		}
-		result, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		result, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 			ChangeID: parent.ChangeID, RequestRevision: parent.RequestRevision, Prompt: parent.Prompt,
 			RevisionNote: note, StoryRefreshOpID: &op, DesignUpdateID: updateID,
 			Analysis: studioCP1RevisionAnalysis(parent.Examples),
-		})
+		}))
 		require.NoError(t, err)
 		return result
 	}

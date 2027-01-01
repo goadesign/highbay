@@ -73,7 +73,7 @@ var (
 	errStartupReviewChanged = errors.New("The launch setup changed. Open the current setup before approving it.")
 	// errStartupReviewNeeded holds automatic verification until the project
 	// has approved the exact commands and cited files this run would use.
-	errStartupReviewNeeded = errors.New("Review service startup before running verification.")
+	errStartupReviewNeeded = errors.New("Review service startup on Build before Highbay runs this result.")
 	// errInvalidStartupSetup distinguishes input validation from failed reads.
 	errInvalidStartupSetup = errors.New("invalid launch setup")
 )
@@ -226,7 +226,7 @@ func (c *ControlPlane) checkStartupApproval(setup *verify.ServiceStartup) error 
 		return err
 	}
 	if record.Approved == nil || record.Approved.Setup.ID != setup.ID {
-		return genhighbay.MakeConflict(errors.New("The approved launch setup changed while Highbay prepared verification. Review the current setup and verify again."))
+		return genhighbay.MakeConflict(errors.New("Service startup changed while Highbay prepared this run. Review the current startup on Build, then try again."))
 	}
 	return nil
 }

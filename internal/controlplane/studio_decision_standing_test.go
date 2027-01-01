@@ -8,6 +8,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	goa "goa.design/goa/v3/pkg"
@@ -145,11 +146,11 @@ page.close();
 	removedOp := seedRemoval("33333333333333333333333333333333", agreed, second)
 	removalAnalysis := studioCP1RevisionAnalysis(second.Examples)
 	removalAnalysis.Summary = second.Summary
-	removedFromSecond, err := reopened.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	removedFromSecond, err := testchange.OpenedDesignCard(reopened.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: second.ChangeID, RequestRevision: second.RequestRevision, Prompt: second.Prompt,
 		RevisionNote: "Remove the timeline policy choice", StoryRefreshOpID: &removedOp,
 		Analysis: removalAnalysis,
-	})
+	}))
 	require.NoError(t, err)
 	thirdOp := seedRemoval("44444444444444444444444444444444", agreed, removedFromSecond)
 	thirdAnalysis := studioCP1Analysis()
@@ -241,8 +242,7 @@ func TestDependentSnapshotRefusesAnUnavailableEarlierRequest(t *testing.T) {
 			// Goa reports an error the service did not name as a fault.
 			var named *goa.ServiceError
 			assert.False(t, errors.As(err, &named), "the refusal is not a named service error")
-			card, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: dependent.ChangeID})
-			require.NoError(t, err)
+			card := mustGetChange(t, cp, user, dependent.ChangeID)
 			assert.Equal(t, basis, card.BasedOn, "the dependent's own card still names the exact earlier revision")
 		})
 	}
@@ -446,7 +446,8 @@ func checkRestoredProposalDecision(t *testing.T, choseShorter, unrelatedEdit, ne
 	agree := func(card *genhighbay.ChangeCard) (*genhighbay.ChangeCard, error) {
 		return confirmStudioFixture(t, cp, user, &genhighbay.ConfirmIntentPayload{
 			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Answers: card.Answers,
-			Examples: card.Examples, WaiveSkeptic: true,
+			ReviewedPredecessors: card.BasedOn,
+			Examples:             card.Examples, WaiveSkeptic: true,
 		})
 	}
 	shortOption := genhighbay.StudioDecisionOption{Label: shorter, Commitment: new(shortCommitment), NoStructuralChange: true}
@@ -482,10 +483,10 @@ func checkRestoredProposalDecision(t *testing.T, choseShorter, unrelatedEdit, ne
 		t.Helper()
 		analysis := studioCP1RevisionAnalysis(previous.Examples)
 		analysis.Summary = first.Summary
-		result, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		result, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 			ChangeID: previous.ChangeID, RequestRevision: previous.RequestRevision, Prompt: previous.Prompt,
 			RevisionNote: note, StoryRefreshOpID: &op, Analysis: analysis,
-		})
+		}))
 		require.NoError(t, err)
 		return result
 	}

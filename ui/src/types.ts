@@ -61,10 +61,31 @@ export interface AgreedChangeSummary {
   summary: string;
 }
 
+export interface AgreementAnswer {
+  answer: string;
+  question: string;
+  question_id: string;
+}
+
+export interface AgreementChoice {
+  answer: string;
+  commitment?: string;
+  decision_key: string;
+  question: string;
+}
+
 export interface AgreementIndependentReview {
   agreement: AgreedChangeSummary;
   followup_defects: SkepticFinding[];
   review_after_agreement?: EarlyAgreementReview;
+}
+
+export interface AgreementReview {
+  answers: AgreementAnswer[];
+  choices: AgreementChoice[];
+  examples: AcceptanceExample[];
+  predecessors: ChangeRevision[];
+  removals: DroppedChoice[];
 }
 
 export interface AmbiguityQuestion {
@@ -419,6 +440,11 @@ export interface ChangeDesignAnswerRequestBody {
   request_revision: string;
 }
 
+export interface ChangeDetail {
+  card: ChangeCard;
+  verification?: ChangeVerification;
+}
+
 export interface ChangeListVersion {
   version: string;
 }
@@ -435,6 +461,11 @@ export interface ChangeRevision2 {
 export interface ChangeRevisionRef {
   change_id: string;
   request_revision: string;
+}
+
+export interface ChangeVerification {
+  latest_verification?: VerificationRunSummary;
+  verification_unreadable: boolean;
 }
 
 export interface CheckOutputPage {
@@ -485,6 +516,9 @@ export interface ConfirmIntentPayload {
   examples: AcceptanceExample[];
   keep_architecture?: KeepProposalArchitecture;
   request_revision: string;
+  reviewed_choices: AgreementChoice[];
+  reviewed_predecessors: ChangeRevision[];
+  reviewed_removals: DroppedChoice[];
   waive_review_id?: string;
   waive_skeptic?: boolean;
 }
@@ -679,6 +713,12 @@ export interface DrawingReviewStartingCommit {
   starting_commit: string;
 }
 
+export interface DroppedChoice {
+  decision_key: string;
+  previous: RecordedCommitment;
+  question: string;
+}
+
 export interface EarlierAnswerReview {
   change: "removed" | "changed_answer" | "new_options";
   previous: RecordedQuestionAnswer;
@@ -704,7 +744,7 @@ export interface EarlierRepositoryCheck {
 export interface EarlierRequest {
   change_id: string;
   request_revision: string;
-  state: ({ "agreed_revision": string; "kind": "agreed" } | { "kind": "proposal" } | { "kind": "revised" } | { "kind": "unavailable" });
+  state: ({ "agreed_revision": string; "kind": "agreed" } | { "kind": "proposal"; "review": AgreementReview; "summary": string } | { "kind": "revised" } | { "kind": "unavailable" });
 }
 
 export interface EarlyAgreementReview {
@@ -770,6 +810,10 @@ export interface FileText {
 
 export interface GetRepositoryDocumentResponseBody {
   markdown: string;
+}
+
+export interface GetVerificationPayload {
+  run_id: string;
 }
 
 export interface GoSourceLocation {
@@ -894,8 +938,9 @@ export interface ListTeamInstalledAgentsResponseBody {
 }
 
 export interface LivePrompt {
-  accepted_at: string;
+  confirmed: boolean;
   prompt_id: string;
+  sent_at: string;
   service_key?: string;
   version: string;
 }
@@ -906,8 +951,14 @@ export interface LiveServiceTarget {
   url: string;
 }
 
+export interface LiveTargetRecord {
+  candidate_commit: string;
+  message: string;
+  url: string;
+}
+
 export interface LiveTargetStatus {
-  live_target: ({ "state": "none" } | { "candidate_commit": string; "since": string; "state": "starting" } | { "active_model": ModelConnection; "candidate_commit": string; "environment"?: string; "prompts": LivePrompt[]; "services"?: LiveServiceTarget[]; "started_at": string; "state": "running"; "target_id"?: string; "url": string } | { "candidate_commit": string; "message": string; "state": "not_confirmed_stopped" } | { "candidate_commit": string; "ended_at": string; "message": string; "started_at": string; "state": "ended" });
+  live_target: ({ "state": "none" } | { "candidate_commit": string; "since": string; "state": "starting" } | { "active_model": ModelConnection; "candidate_commit": string; "environment"?: string; "prompts": LivePrompt[]; "services"?: LiveServiceTarget[]; "started_at": string; "state": "running"; "target_id"?: string; "url": string } | { "candidate_commit": string; "message": string; "state": "not_confirmed_stopped" } | { "candidate_commit": string; "ended_at": string; "message": string; "started_at": string; "state": "ended" } | { "candidate_commit": string; "failed_at": string; "failed_step": "prepare" | "build" | "start"; "message": string; "state": "start_failed" });
 }
 
 export interface LiveTargetTrialRef {
@@ -1095,6 +1146,12 @@ export interface PromotionApproval {
   suite_id: string;
   target_id: string;
   test_source: ({ "source": "evaluator" } | { "commit": string; "notice": string; "source": "written_tests" });
+}
+
+export interface PromptVersion {
+  prompt_id: string;
+  service_key?: string;
+  version: string;
 }
 
 export interface ProposalArchitecture {
@@ -1721,6 +1778,12 @@ export interface StartRepositoryMigrationRequestBody {
   submission_key: string;
 }
 
+export interface StartResultPayload {
+  candidate_commit: string;
+  change_id: string;
+  discard_prompts: PromptVersion[];
+}
+
 export interface StartSavedRepositoryBriefRequestBody {
   commit: string;
   import_check_op_id?: string;
@@ -1765,6 +1828,11 @@ export interface StartupValuePart {
 export interface StopLiveTargetResult {
   message: string;
   stopped: boolean;
+}
+
+export interface StopResultPayload {
+  candidate_commit: string;
+  discard_prompts: PromptVersion[];
 }
 
 export interface StoppedAgentActivity {
@@ -1819,6 +1887,7 @@ export interface StudioAgreementBlocker {
 
 export interface StudioAgreementReadiness {
   blockers: StudioAgreementBlocker[];
+  review: AgreementReview;
   review_id?: string;
   state: "ready" | "skeptic_running" | "blocked";
 }
@@ -2555,6 +2624,7 @@ export interface VerificationActivitySubject {
 export interface VerificationAttempt {
   accepted_at: string;
   failure_reasons: VerificationFailure[];
+  get_verification?: GetVerificationPayload;
   inputs_current: boolean;
   missing_required_test_count?: number;
   number: number;
@@ -2658,6 +2728,15 @@ export interface VerificationRun {
   suite_commit: string;
   target_id: string;
   test_source: ({ "source": "evaluator" } | { "commit": string; "notice": string; "source": "written_tests" });
+}
+
+export interface VerificationRunSummary {
+  accepted_at: string;
+  get_verification?: GetVerificationPayload;
+  inputs_current: boolean;
+  progress?: ({ "type": "preparing"; "value": VerificationPreparation } | { "type": "running_scenarios"; "value": VerificationScenarios });
+  run_id: string;
+  state: "running" | "passed" | "failed" | "not_completed";
 }
 
 export interface VerificationRunning {
@@ -3222,9 +3301,9 @@ export type MergeChangeRequest = MergeChangePayload & { "change_id": string };
 
 export type GetLiveTargetRequest = Record<string, never>;
 
-export interface StopLiveTargetRequest {
-  "candidate_commit": string;
-}
+export type StartResultRequest = StartResultPayload;
+
+export type StopResultRequest = StopResultPayload;
 
 export type GetModelConnectionRequest = Record<string, never>;
 
@@ -3433,7 +3512,7 @@ export interface Operations {
   withdraw_brief_correction: { request: WithdrawBriefCorrectionRequest; result: BriefCorrection; failure: ServerError };
   send_brief_to_architect: { request: SendBriefToArchitectRequest; result: undefined; failure: ServerError };
   confirm_intent: { request: ConfirmIntentRequest; result: ChangeCard; failure: ServerError };
-  get_change: { request: GetChangeRequest; result: ChangeCard; failure: ServerError };
+  get_change: { request: GetChangeRequest; result: ChangeDetail; failure: ServerError };
   get_build: { request: GetBuildRequest; result: ChangeBuild; failure: ServerError };
   get_test_findings: { request: GetTestFindingsRequest; result: TestFindings; failure: ServerError };
   add_to_build: { request: AddToBuildRequest; result: BuildTargetProgress; failure: ServerError | BuildTargetChanged };
@@ -3462,7 +3541,8 @@ export interface Operations {
   approve_and_merge: { request: ApproveAndMergeRequest; result: MergedBranch; failure: ServerError };
   merge_change: { request: MergeChangeRequest; result: MergedBranch; failure: ServerError };
   get_live_target: { request: GetLiveTargetRequest; result: LiveTargetStatus; failure: ServerError };
-  stop_live_target: { request: StopLiveTargetRequest; result: StopLiveTargetResult; failure: ServerError };
+  start_result: { request: StartResultRequest; result: LiveTargetRecord; failure: ServerError };
+  stop_result: { request: StopResultRequest; result: StopLiveTargetResult; failure: ServerError };
   get_model_connection: { request: GetModelConnectionRequest; result: ModelConnection; failure: ServerError };
   configure_model: { request: ConfigureModelRequest; result: ModelConfig; failure: ServerError };
   get_studio_snapshot: { request: GetStudioSnapshotRequest; result: StudioSnapshot; failure: ServerError };
@@ -4002,11 +4082,12 @@ function encodeGetLiveTarget(_request: GetLiveTargetRequest): EncodedRequest {
   return { path: "/live-target", body: undefined };
 }
 
-function encodeStopLiveTarget(request: StopLiveTargetRequest): EncodedRequest {
-  const query = new URLSearchParams();
-  query.set("candidate_commit", String(request.candidate_commit));
-  const search = query.toString();
-  return { path: "/live-target" + (search === "" ? "" : "?" + search), body: undefined };
+function encodeStartResult(request: StartResultRequest): EncodedRequest {
+  return { path: "/live-target/result", body: JSON.stringify(request) };
+}
+
+function encodeStopResult(request: StopResultRequest): EncodedRequest {
+  return { path: "/live-target/result/stop", body: JSON.stringify(request) };
 }
 
 function encodeGetModelConnection(_request: GetModelConnectionRequest): EncodedRequest {
@@ -4623,7 +4704,11 @@ function decodeGetLiveTargetFailure(_status: number, value: unknown): value is O
   return isServerError(value);
 }
 
-function decodeStopLiveTargetFailure(_status: number, value: unknown): value is Operations["stop_live_target"]["failure"] {
+function decodeStartResultFailure(_status: number, value: unknown): value is Operations["start_result"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeStopResultFailure(_status: number, value: unknown): value is Operations["stop_result"]["failure"] {
   return isServerError(value);
 }
 
@@ -4865,7 +4950,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   withdraw_brief_correction: { method: "DELETE", success: 200, encode: encodeWithdrawBriefCorrection, decode: isBriefCorrection, decodeFailure: decodeWithdrawBriefCorrectionFailure },
   send_brief_to_architect: { method: "POST", success: 204, encode: encodeSendBriefToArchitect, decode: isNoContent, decodeFailure: decodeSendBriefToArchitectFailure },
   confirm_intent: { method: "POST", success: 200, encode: encodeConfirmIntent, decode: isChangeCard, decodeFailure: decodeConfirmIntentFailure },
-  get_change: { method: "GET", success: 200, encode: encodeGetChange, decode: isChangeCard, decodeFailure: decodeGetChangeFailure },
+  get_change: { method: "GET", success: 200, encode: encodeGetChange, decode: isChangeDetail, decodeFailure: decodeGetChangeFailure },
   get_build: { method: "GET", success: 200, encode: encodeGetBuild, decode: isChangeBuild, decodeFailure: decodeGetBuildFailure },
   get_test_findings: { method: "GET", success: 200, encode: encodeGetTestFindings, decode: isTestFindings, decodeFailure: decodeGetTestFindingsFailure },
   add_to_build: { method: "POST", success: 200, encode: encodeAddToBuild, decode: isBuildTargetProgress, decodeFailure: decodeAddToBuildFailure },
@@ -4894,7 +4979,8 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   approve_and_merge: { method: "POST", success: 200, encode: encodeApproveAndMerge, decode: isMergedBranch, decodeFailure: decodeApproveAndMergeFailure },
   merge_change: { method: "POST", success: 200, encode: encodeMergeChange, decode: isMergedBranch, decodeFailure: decodeMergeChangeFailure },
   get_live_target: { method: "GET", success: 200, encode: encodeGetLiveTarget, decode: isLiveTargetStatus, decodeFailure: decodeGetLiveTargetFailure },
-  stop_live_target: { method: "DELETE", success: 200, encode: encodeStopLiveTarget, decode: isStopLiveTargetResult, decodeFailure: decodeStopLiveTargetFailure },
+  start_result: { method: "POST", success: 200, encode: encodeStartResult, decode: isLiveTargetRecord, decodeFailure: decodeStartResultFailure },
+  stop_result: { method: "POST", success: 200, encode: encodeStopResult, decode: isStopLiveTargetResult, decodeFailure: decodeStopResultFailure },
   get_model_connection: { method: "GET", success: 200, encode: encodeGetModelConnection, decode: isModelConnection, decodeFailure: decodeGetModelConnectionFailure },
   configure_model: { method: "POST", success: 200, encode: encodeConfigureModel, decode: isModelConfig, decodeFailure: decodeConfigureModelFailure },
   get_studio_snapshot: { method: "GET", success: 200, encode: encodeGetStudioSnapshot, decode: isStudioSnapshot, decodeFailure: decodeGetStudioSnapshotFailure },
@@ -5372,6 +5458,49 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "AgreementAnswer": {
+    "type": "object",
+    "required": [
+      "question_id",
+      "question",
+      "answer"
+    ],
+    "properties": {
+      "answer": {
+        "type": "string"
+      },
+      "question": {
+        "type": "string"
+      },
+      "question_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "AgreementChoice": {
+    "type": "object",
+    "required": [
+      "decision_key",
+      "question",
+      "answer"
+    ],
+    "properties": {
+      "answer": {
+        "type": "string"
+      },
+      "commitment": {
+        "type": "string"
+      },
+      "decision_key": {
+        "type": "string"
+      },
+      "question": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "AgreementIndependentReview": {
     "type": "object",
     "required": [
@@ -5390,6 +5519,49 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "review_after_agreement": {
         "$ref": "#/$defs/EarlyAgreementReview"
+      }
+    },
+    "additionalProperties": false
+  },
+  "AgreementReview": {
+    "type": "object",
+    "required": [
+      "predecessors",
+      "answers",
+      "examples",
+      "choices",
+      "removals"
+    ],
+    "properties": {
+      "answers": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/AgreementAnswer"
+        }
+      },
+      "choices": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/AgreementChoice"
+        }
+      },
+      "examples": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/AcceptanceExample"
+        }
+      },
+      "predecessors": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ChangeRevision"
+        }
+      },
+      "removals": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/DroppedChoice"
+        }
       }
     },
     "additionalProperties": false
@@ -7525,6 +7697,21 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "ChangeDetail": {
+    "type": "object",
+    "required": [
+      "card"
+    ],
+    "properties": {
+      "card": {
+        "$ref": "#/$defs/ChangeCard"
+      },
+      "verification": {
+        "$ref": "#/$defs/ChangeVerification"
+      }
+    },
+    "additionalProperties": false
+  },
   "ChangeListVersion": {
     "type": "object",
     "required": [
@@ -7577,6 +7764,21 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "request_revision": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ChangeVerification": {
+    "type": "object",
+    "required": [
+      "verification_unreadable"
+    ],
+    "properties": {
+      "latest_verification": {
+        "$ref": "#/$defs/VerificationRunSummary"
+      },
+      "verification_unreadable": {
+        "type": "boolean"
       }
     },
     "additionalProperties": false
@@ -7906,6 +8108,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "required": [
       "change_id",
       "request_revision",
+      "reviewed_predecessors",
+      "reviewed_choices",
+      "reviewed_removals",
       "answers",
       "examples"
     ],
@@ -7930,6 +8135,24 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "request_revision": {
         "type": "string"
+      },
+      "reviewed_choices": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/AgreementChoice"
+        }
+      },
+      "reviewed_predecessors": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ChangeRevision"
+        }
+      },
+      "reviewed_removals": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/DroppedChoice"
+        }
       },
       "waive_review_id": {
         "type": "string"
@@ -9659,6 +9882,26 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "DroppedChoice": {
+    "type": "object",
+    "required": [
+      "decision_key",
+      "question",
+      "previous"
+    ],
+    "properties": {
+      "decision_key": {
+        "type": "string"
+      },
+      "previous": {
+        "$ref": "#/$defs/RecordedCommitment"
+      },
+      "question": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "EarlierAnswerReview": {
     "type": "object",
     "required": [
@@ -9786,6 +10029,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           {
             "type": "object",
             "required": [
+              "summary",
+              "review",
               "kind"
             ],
             "properties": {
@@ -9794,6 +10039,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 "enum": [
                   "proposal"
                 ]
+              },
+              "review": {
+                "$ref": "#/$defs/AgreementReview"
+              },
+              "summary": {
+                "type": "string"
               }
             },
             "additionalProperties": false
@@ -10194,6 +10445,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     ],
     "properties": {
       "markdown": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "GetVerificationPayload": {
+    "type": "object",
+    "required": [
+      "run_id"
+    ],
+    "properties": {
+      "run_id": {
         "type": "string"
       }
     },
@@ -10757,17 +11020,21 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "LivePrompt": {
     "type": "object",
     "required": [
+      "sent_at",
+      "confirmed",
       "prompt_id",
-      "version",
-      "accepted_at"
+      "version"
     ],
     "properties": {
-      "accepted_at": {
-        "type": "string",
-        "format": "date-time"
+      "confirmed": {
+        "type": "boolean"
       },
       "prompt_id": {
         "type": "string"
+      },
+      "sent_at": {
+        "type": "string",
+        "format": "date-time"
       },
       "service_key": {
         "type": "string"
@@ -10793,6 +11060,26 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         }
       },
       "service_key": {
+        "type": "string"
+      },
+      "url": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "LiveTargetRecord": {
+    "type": "object",
+    "required": [
+      "candidate_commit",
+      "url",
+      "message"
+    ],
+    "properties": {
+      "candidate_commit": {
+        "type": "string"
+      },
+      "message": {
         "type": "string"
       },
       "url": {
@@ -10951,6 +11238,43 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 "type": "string",
                 "enum": [
                   "ended"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "candidate_commit",
+              "failed_at",
+              "failed_step",
+              "message",
+              "state"
+            ],
+            "properties": {
+              "candidate_commit": {
+                "type": "string"
+              },
+              "failed_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "failed_step": {
+                "type": "string",
+                "enum": [
+                  "prepare",
+                  "build",
+                  "start"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "start_failed"
                 ]
               }
             },
@@ -11758,6 +12082,25 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
             "additionalProperties": false
           }
         ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "PromptVersion": {
+    "type": "object",
+    "required": [
+      "prompt_id",
+      "version"
+    ],
+    "properties": {
+      "prompt_id": {
+        "type": "string"
+      },
+      "service_key": {
+        "type": "string"
+      },
+      "version": {
+        "type": "string"
       }
     },
     "additionalProperties": false
@@ -15697,6 +16040,29 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "StartResultPayload": {
+    "type": "object",
+    "required": [
+      "change_id",
+      "candidate_commit",
+      "discard_prompts"
+    ],
+    "properties": {
+      "candidate_commit": {
+        "type": "string"
+      },
+      "change_id": {
+        "type": "string"
+      },
+      "discard_prompts": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/PromptVersion"
+        }
+      }
+    },
+    "additionalProperties": false
+  },
   "StartSavedRepositoryBriefRequestBody": {
     "type": "object",
     "required": [
@@ -16041,6 +16407,25 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "StopResultPayload": {
+    "type": "object",
+    "required": [
+      "candidate_commit",
+      "discard_prompts"
+    ],
+    "properties": {
+      "candidate_commit": {
+        "type": "string"
+      },
+      "discard_prompts": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/PromptVersion"
+        }
+      }
+    },
+    "additionalProperties": false
+  },
   "StoppedAgentActivity": {
     "type": "object",
     "required": [
@@ -16286,7 +16671,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "required": [
       "state",
-      "blockers"
+      "blockers",
+      "review"
     ],
     "properties": {
       "blockers": {
@@ -16294,6 +16680,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/StudioAgreementBlocker"
         }
+      },
+      "review": {
+        "$ref": "#/$defs/AgreementReview"
       },
       "review_id": {
         "type": "string"
@@ -20088,6 +20477,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "$ref": "#/$defs/VerificationFailure"
         }
       },
+      "get_verification": {
+        "$ref": "#/$defs/GetVerificationPayload"
+      },
       "inputs_current": {
         "type": "boolean"
       },
@@ -21054,6 +21446,83 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
             },
             "additionalProperties": false
           }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "VerificationRunSummary": {
+    "type": "object",
+    "required": [
+      "run_id",
+      "state",
+      "inputs_current",
+      "accepted_at"
+    ],
+    "properties": {
+      "accepted_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "get_verification": {
+        "$ref": "#/$defs/GetVerificationPayload"
+      },
+      "inputs_current": {
+        "type": "boolean"
+      },
+      "progress": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "preparing"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/VerificationPreparation"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "running_scenarios"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/VerificationScenarios"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "run_id": {
+        "type": "string"
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "running",
+          "passed",
+          "failed",
+          "not_completed"
         ]
       }
     },
@@ -23163,6 +23632,11 @@ export function isChangeCard(value: unknown): value is ChangeCard {
   return matchesSchema(value, { $ref: "#/$defs/ChangeCard" });
 }
 
+// isChangeDetail validates a parsed answer against the generated ChangeDetail schema.
+export function isChangeDetail(value: unknown): value is ChangeDetail {
+  return matchesSchema(value, { $ref: "#/$defs/ChangeDetail" });
+}
+
 // isChangeListVersion validates a parsed answer against the generated ChangeListVersion schema.
 export function isChangeListVersion(value: unknown): value is ChangeListVersion {
   return matchesSchema(value, { $ref: "#/$defs/ChangeListVersion" });
@@ -23241,6 +23715,11 @@ export function isListTeamAgentOptionsResponseBody(value: unknown): value is Lis
 // isListTeamInstalledAgentsResponseBody validates a parsed answer against the generated ListTeamInstalledAgentsResponseBody schema.
 export function isListTeamInstalledAgentsResponseBody(value: unknown): value is ListTeamInstalledAgentsResponseBody {
   return matchesSchema(value, { $ref: "#/$defs/ListTeamInstalledAgentsResponseBody" });
+}
+
+// isLiveTargetRecord validates a parsed answer against the generated LiveTargetRecord schema.
+export function isLiveTargetRecord(value: unknown): value is LiveTargetRecord {
+  return matchesSchema(value, { $ref: "#/$defs/LiveTargetRecord" });
 }
 
 // isLiveTargetStatus validates a parsed answer against the generated LiveTargetStatus schema.

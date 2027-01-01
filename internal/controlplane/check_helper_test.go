@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/stretchr/testify/assert"
@@ -173,10 +174,9 @@ func TestCheckHelperFinishesTheOperationWhenItsServerIsKilled(t *testing.T) {
 	assert.FileExists(t, filepath.Join(dir, outputMetaFile))
 }
 
-// TestSavedDependencyCheckStopsGoWhenItsServerIsKilled verifies that the Go
-// command resolving a saved request's dependencies stops when the project
-// server dies mid-check, and that it leaves the check's folder idle for the
-// next server to read.
+// TestSavedDependencyCheckStopsGoWhenItsServerIsKilled starts a request on
+// an API-only project without an adoption choice. The dependency command stops
+// when the server dies, leaving its folder idle for the next server to read.
 func TestSavedDependencyCheckStopsGoWhenItsServerIsKilled(t *testing.T) {
 	t.Parallel()
 	checkGo, bin := newFakeEvaluatorGo(t)
@@ -721,13 +721,13 @@ func dependencyCheckHost(cardsDir, workspace string) int {
 		return 2
 	}
 	user := WithPrincipal(context.Background(), Principal{ID: team.Owner, Kind: CallerUser})
-	insp, target, err := cp.inspectAdoption(user)
+	_, target, err := cp.inspectAdoption(user)
 	if err == nil {
-		cp.workspaceMu.RLock()
-		cp.mu.Lock()
-		err = cp.claimAdoptionDependencyCheck(user, insp, target, "")
-		cp.mu.Unlock()
-		cp.workspaceMu.RUnlock()
+		_, err = cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
+			Progress: "start", SubmissionKey: "113a042a-aff9-46d1-8074-f67e1358062c",
+			Commit: target.Commit, Brief: "Add a catalog lookup.",
+			Attachments: []*genhighbay.TeamMessageAttachment{},
+		})
 		cp.work.wait(checkWork)
 	}
 	fmt.Println("result:", errors.Join(err, cp.Close()))

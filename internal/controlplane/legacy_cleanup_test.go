@@ -13,6 +13,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhighbayhttp "github.com/goadesign/highbay/gen/http/highbay/server"
 	"github.com/goadesign/highbay/internal/repoclass"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
 	"github.com/stretchr/testify/assert"
@@ -732,9 +733,9 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	sent := slicesCount(fixture.calls, "wake:"+feature.ChangeID)
 
 	guide := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerGuide, CallerID: "architect"})
-	replayed, err := cp.BeginMigrationChange(guide, &genhighbay.BeginMigrationChangePayload{
+	replayed, err := testchange.OpenedRequest(cp.BeginMigrationChange(guide, &genhighbay.BeginMigrationChangePayload{
 		ChangeID: migrationID, StartingCommit: initial, Brief: scope.Brief,
-	})
+	}))
 	require.NoError(t, err)
 	assert.Equal(t, migrationID, replayed.ChangeID)
 	require.NoError(t, cp.Close())

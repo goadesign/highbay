@@ -13,6 +13,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/repoclass"
+	"github.com/goadesign/highbay/internal/testchange"
 )
 
 // TestFirstUseDraftWaitsForAStartOnTheCheckout covers the Architect's draft
@@ -98,11 +99,16 @@ func TestFirstUseDraftWaitsForAStartOnTheCheckout(t *testing.T) {
 	assertRefusalSays(t, err, "unprocessable", "the person starts a request, or a migration, on this commit")
 	begin := &genhighbay.BeginChangePayload{Brief: "Add an order report."}
 	for _, call := range []string{"begin", "replay"} {
-		begun, err := cp.BeginChange(guide, begin)
+		result, err := cp.BeginChange(guide, begin)
 		require.NoError(t, err, call)
+		begun, ok := result.Request.AsOpened()
+		require.True(t, ok, call)
 		waitsForStart(begun.NextAction, call)
+		view, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: begun.ChangeID})
+		require.NoError(t, err)
+		assert.Nil(t, view.ArchitectReadAt, "the person still has to start this request")
 	}
-	begun, err := cp.BeginChange(guide, begin)
+	begun, err := testchange.OpenedRequest(cp.BeginChange(guide, begin))
 	require.NoError(t, err)
 	planned, err := cp.RecordBriefOutcomes(guide, healthOutcomes(begun.ChangeID))
 	require.NoError(t, err, "planning needs no evaluation")
@@ -127,7 +133,7 @@ func TestFirstUseDraftWaitsForAStartOnTheCheckout(t *testing.T) {
 	assert.Equal(t, []string{"wake:" + begun.ChangeID}, architectNotices())
 	// The outcomes recorded before the Start are the Architect's to recheck
 	// on the started commit before it drafts.
-	started, err := cp.BeginChange(guide, begin)
+	started, err := testchange.OpenedRequest(cp.BeginChange(guide, begin))
 	require.NoError(t, err)
 	assert.Equal(t, [2]any{"architect", genhighbay.BriefNextActionKindRecheckOutcomes},
 		[2]any{started.NextAction.Actor, started.NextAction.Action.Kind()})

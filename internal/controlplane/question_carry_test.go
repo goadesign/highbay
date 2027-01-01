@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -52,7 +53,7 @@ func TestViewsPageAuthorizesCarriedAnswersAtAgreement(t *testing.T) {
 	revise := func(revision string, update *string, edits ...*genhighbay.AmbiguityEdit) (*genhighbay.ChangeCard, error) {
 		payload := answerRevision(revision, edits...)
 		payload.StoryRefreshOpID, payload.DesignUpdateID = &op, update
-		return cp.ReviseChange(agreedGuide, payload)
+		return testchange.OpenedDesignCard(cp.ReviseChange(agreedGuide, payload))
 	}
 
 	_, err = revise(agreed.RequestRevision, nil,
@@ -113,7 +114,13 @@ func TestViewsPageAuthorizesCarriedAnswersAtAgreement(t *testing.T) {
 	assert.Equal(t, agreed.RequestRevision, proposal.QuestionCarries[1].Previous.Source.RequestRevision)
 	unconfirmed := readDecisionSnapshot(t, cp, agreedUser, card.ChangeID, proposal.RequestRevision)
 	assert.Nil(t, findAnswerByKey(unconfirmed.DecisionAnswers, noticeDecision))
-	basis, err := cp.readDecisionBasis(agreedOwner, []changeRevision{{ChangeID: card.ChangeID, RequestRevision: proposal.RequestRevision}}, true)
+	// Nothing is recorded yet, but agreeing will authorize the promise, so the
+	// proposal lists it for the person to review.
+	require.NotNil(t, unconfirmed.Agreement)
+	assert.Contains(t, unconfirmed.Agreement.Review.Choices, &genhighbay.AgreementChoice{
+		DecisionKey: noticeDecision, Question: noticeQuestion, Answer: noticeOption, Commitment: new(noticePromise),
+	})
+	basis, err := cp.readDecisionBasis(agreedOwner, []changeRevision{{ChangeID: card.ChangeID, RequestRevision: proposal.RequestRevision}}, refreshDecisionBasis)
 	require.NoError(t, err)
 	_, deferred := basis.assessDecisions("chg-later", workflowOf(evaluation), nil).standing[noticeDecision].AsDecideInPredecessor()
 	assert.True(t, deferred, "stacked work still waits for the person to authorize the Story commitment")
@@ -144,7 +151,7 @@ view.close();
 	assert.Equal(t, decisionStatusConfirmed, answer.Status)
 	assert.Equal(t, new(noticePromise), answer.Commitment)
 	assert.Equal(t, &confirmed.RequestRevision, answer.VerifiedAtRevision)
-	basis, err = cp.readDecisionBasis(agreedOwner, []changeRevision{{ChangeID: card.ChangeID, RequestRevision: confirmed.RequestRevision}}, true)
+	basis, err = cp.readDecisionBasis(agreedOwner, []changeRevision{{ChangeID: card.ChangeID, RequestRevision: confirmed.RequestRevision}}, refreshDecisionBasis)
 	require.NoError(t, err)
 	settled, ok := basis.assessDecisions("chg-later", workflowOf(evaluation), nil).standing[noticeDecision].AsSettledInPredecessor()
 	require.True(t, ok)
@@ -228,7 +235,7 @@ func TestChooseWithRefreshedDesignCarriesTheChosenAnswerIntoStory(t *testing.T) 
 	revise := func(edits ...*genhighbay.AmbiguityEdit) (*genhighbay.ChangeCard, error) {
 		p := answerRevision(proposal.RequestRevision, edits...)
 		p.StoryRefreshOpID, p.DesignUpdateID = &op, &queued.UpdateID
-		return cp.ReviseChange(agreedGuide, p)
+		return testchange.OpenedDesignCard(cp.ReviseChange(agreedGuide, p))
 	}
 	_, err = revise(removeQuestionEdit(payout), removeQuestionEdit(notice))
 	assertServiceError(t, err, "unprocessable")
@@ -336,12 +343,12 @@ func TestChooseCarryAttributesTheArchivedDraftAnswer(t *testing.T) {
 		},
 	}
 	op := seedStudioRefreshOp(t, cp, agreedOwner, "44444444444444444444444444444444", "choose-two-choices", evaluation)
-	updated, err := cp.ReviseChange(agreedGuide, func() *genhighbay.ReviseChangePayload {
+	updated, err := testchange.OpenedDesignCard(cp.ReviseChange(agreedGuide, func() *genhighbay.ReviseChangePayload {
 		p := answerRevision(proposal.RequestRevision,
 			carryQuestionEdit(payout, "payment_method", bankTransferOption), removeQuestionEdit(notice))
 		p.StoryRefreshOpID, p.DesignUpdateID = &op, &queued.UpdateID
 		return p
-	}())
+	}()))
 	require.NoError(t, err)
 	next := updated.ProposedRevision
 	require.NotNil(t, next)

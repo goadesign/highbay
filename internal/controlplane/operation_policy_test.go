@@ -34,7 +34,12 @@ func TestOperationActivity(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, new("Preparing the proposal"), snapshot.Roles[0].Activity)
 		assert.Nil(t, snapshot.Roles[0].ActiveChangeID, "the proposal has not saved yet")
-		return &genhighbay.ChangeCard{ChangeID: req.(*genhighbay.ProposeChangePayload).ChangeID}, nil
+		return &genhighbay.SavedDesign{
+			Design: genhighbay.NewDesignOpeningSavedOnly(&genhighbay.UnopenedCard{
+				GetChange:       &genhighbay.GetChangePayload{ChangeID: req.(*genhighbay.ProposeChangePayload).ChangeID},
+				RequestRevision: strings.Repeat("1", 64),
+			}),
+		}, nil
 	}, recorder, cp.beginOperationActivity, ignoreOperation)
 	p := &genhighbay.ProposeChangePayload{ChangeID: "proposal-1"}
 	_, err := propose(asCaller(owner, CallerUser), p)
@@ -82,9 +87,7 @@ func TestOperationActivity(t *testing.T) {
 	// publishes none for the program the session attached with.
 	f.replacedProgram = strings.Repeat("a", 32)
 	stale := WithPrincipal(t.Context(), Principal{ID: owner, Kind: CallerGuide, Program: f.replacedProgram})
-	staleProposal := authorizeOperation("propose_change", func(_ context.Context, req any) (any, error) {
-		return &genhighbay.ChangeCard{ChangeID: req.(*genhighbay.ProposeChangePayload).ChangeID}, nil
-	}, recorder, cp.beginOperationActivity, ignoreOperation)
+	staleProposal := authorizeOperation("propose_change", accepted, recorder, cp.beginOperationActivity, ignoreOperation)
 	_, err = staleProposal(stale, &genhighbay.ProposeChangePayload{ChangeID: "proposal-2"})
 	assert.NoError(t, err)
 	team, err = f.ReadTeam(t.Context())
@@ -159,6 +162,8 @@ func TestArchitectStepEndsWithItsResult(t *testing.T) {
 	ready := next("architect", genhighbay.NewBriefNextActionReadyToDraft(&genhighbay.ReadyToDraft{}))
 	continueDesign := next("architect", genhighbay.NewBriefNextActionContinueDesign(&genhighbay.ContinueDesign{Commit: current}))
 	payloads := map[string]any{
+		"begin_change":             &genhighbay.BeginChangePayload{Brief: "Track refund requests."},
+		"begin_migration_change":   &genhighbay.BeginMigrationChangePayload{ChangeID: id},
 		"get_brief":                &genhighbay.GetBriefPayload{ChangeID: id},
 		"record_brief_outcomes":    &genhighbay.RecordBriefOutcomesPayload{ChangeID: id},
 		"address_brief_correction": &genhighbay.AddressBriefCorrectionPayload{ChangeID: id},
@@ -168,9 +173,11 @@ func TestArchitectStepEndsWithItsResult(t *testing.T) {
 		next                     *genhighbay.BriefNextActionOutcome // nil refuses the operation
 		want                     string                             // the step afterwards, "" for none
 	}{
+		{"new request waiting on Start", "begin_change", "Reading the brief", startRequest, ""},
+		{"migration ready for outcomes", "begin_migration_change", "Reading the brief", record, "Reading the brief"},
 		{"read told to restart at the current commit", "get_brief", "Reading the brief", restart, ""},
 		{"read with outcomes to record", "get_brief", "Reading the brief", record, "Reading the brief"},
-		{"refused read", "get_brief", "Reading the brief", nil, "Updating the design draft"},
+		{"refused read", "get_brief", "Reading the brief", nil, "Preparing the proposal"},
 		{"outcomes recorded while the checks run", "record_brief_outcomes", "Defining outcomes", checks, ""},
 		{"outcomes recorded before the person's Start", "record_brief_outcomes", "Defining outcomes", startRequest, ""},
 		{"outcomes recorded, ready to draft", "record_brief_outcomes", "Defining outcomes", ready, "Drafting the proposal"},
@@ -198,12 +205,12 @@ func TestArchitectStepEndsWithItsResult(t *testing.T) {
 				require.NoError(t, err)
 				return *snapshot.Roles[0]
 			}
-			// An earlier accepted step, which a refusal restores and a wait does not.
-			draft := authorizeOperation("update_draft", func(context.Context, any) (any, error) {
-				return nil, nil
-			}, recorder, cp.beginOperationActivity, ignoreOperation)
-			_, err := draft(guide, nil)
-			require.NoError(t, err)
+			// Only a refusal restores the earlier request's accepted step.
+			previous := cp.beginOperationActivity(guide, Principal{ID: owner, Kind: CallerGuide},
+				"propose_change", &genhighbay.ProposeChangePayload{ChangeID: "earlier"})
+			require.NotNil(t, previous)
+			previous(nil, true)
+			require.Equal(t, new("earlier"), architect().ActiveChangeID)
 
 			var running genhighbay.TeamRoleState
 			operation := authorizeOperation(tt.operation, func(context.Context, any) (any, error) {
@@ -211,18 +218,25 @@ func TestArchitectStepEndsWithItsResult(t *testing.T) {
 				switch {
 				case tt.next == nil:
 					return nil, genhighbay.MakeNotFound(errors.New("no such request"))
+				case tt.operation == "begin_change" || tt.operation == "begin_migration_change":
+					return &genhighbay.BegunChange{Request: genhighbay.NewRequestOpeningOpened(
+						&genhighbay.ArchitectBrief{ChangeID: id, NextAction: tt.next},
+					)}, nil
 				case tt.operation == "get_brief":
 					return &genhighbay.ArchitectBrief{ChangeID: id, NextAction: tt.next}, nil
 				default:
 					return &genhighbay.BriefDirectionStatus{NextAction: tt.next}, nil
 				}
 			}, recorder, cp.beginOperationActivity, ignoreOperation)
-			_, err = operation(guide, payloads[tt.operation])
+			_, err := operation(guide, payloads[tt.operation])
 			assert.Equal(t, tt.next == nil, err != nil)
 			assert.Equal(t, new(tt.running), running.Activity, "the operation's step while it runs")
 			after := architect()
 			if tt.want != "" {
 				assert.Equal(t, new(tt.want), after.Activity)
+				if tt.operation == "begin_migration_change" {
+					assert.Equal(t, new(id), after.ActiveChangeID)
+				}
 				return
 			}
 			assert.Nil(t, after.Activity)
@@ -414,14 +428,14 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"address_brief_correction":  {CallerGuide},
 		"propose_change":            {CallerGuide}, "revise_change": {CallerGuide}, "refresh_story": {CallerGuide}, "init_project": {CallerGuide},
 		"refresh_design_update": {CallerGuide}, "refresh_drawing_review": {CallerGuide},
-		"generate_code": {CallerBuilder}, "check_project": {CallerBuilder}, "update_dependencies": {CallerBuilder}, "start_live_target": {CallerBuilder}, "draft_override": {CallerBuilder}, "verify_change": {CallerBuilder}, "verify_build_target": {CallerUser}, "list_target_verifications": {CallerUser},
+		"generate_code": {CallerBuilder}, "check_project": {CallerBuilder}, "update_dependencies": {CallerBuilder}, "start_live_target": {CallerBuilder}, "start_result": {CallerUser}, "stop_result": {CallerUser}, "draft_override": {CallerBuilder}, "verify_change": {CallerBuilder}, "verify_build_target": {CallerUser}, "list_target_verifications": {CallerUser},
 		"check_build_working_copy":           {CallerUser},
 		"list_build_ignored_collision_paths": {CallerUser},
 		"list_build_working_copy_files":      {CallerUser},
 		"get_build_working_copy_file":        {CallerUser},
 		"list_service_commit_files":          {CallerUser},
 		"get_service_commit_file":            {CallerUser},
-		"stop_live_target":                   {CallerUser, CallerBuilder}, "get_live_target": {CallerUser, CallerBuilder}, "get_model_connection": {CallerUser},
+		"stop_live_target":                   {CallerBuilder}, "get_live_target": {CallerUser, CallerBuilder}, "get_model_connection": {CallerUser},
 		"get_change": designReads, "preview_architecture": designReads, "get_architecture_overview": designReads, "diff": designReads, "get_verification": runReads, "list_verifications": runReads, "list_traces": common, "get_story_refresh": designReads,
 		"read_check_output": {CallerUser, CallerGuide, CallerBuilder, CallerTestRepair, CallerLegacyCleanup},
 		"list_changes":      designReads, "get_workspace": {CallerUser}, "wait_for_changes": {CallerUser}, "decline_revision": {CallerUser},

@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
 
@@ -81,10 +82,11 @@ func (fixture earlyReviewPageFixture) ReviewVerification(
 	if payload.RunID != "passed-build" {
 		return nil, genhighbay.MakeNotFound(errors.New("The selected run does not exist."))
 	}
-	card, err := fixture.ControlPlane.GetChange(ctx, &genhighbay.GetChangePayload{ChangeID: fixture.build.ChangeID})
+	detail, err := fixture.ControlPlane.GetChange(ctx, &genhighbay.GetChangePayload{ChangeID: fixture.build.ChangeID})
 	if err != nil {
 		return nil, err
 	}
+	card := detail.Card
 	progress, agreements := viewsBuildTargetFixture(card.ChangeID, fixture.build.RequestRevision, card.Summary, "main")
 	checked := append([]verifyrun.AgreementEvidence{}, fixture.otherAgreements...)
 	for _, agreement := range agreements {
@@ -174,10 +176,11 @@ func (fixture failedCurrentVerificationFixture) ReviewVerification(
 	if payload.RunID != "failed-build" && payload.RunID != "passed-build" {
 		return nil, genhighbay.MakeNotFound(errors.New("The selected run does not exist."))
 	}
-	card, err := fixture.ControlPlane.GetChange(ctx, &genhighbay.GetChangePayload{ChangeID: fixture.build.ChangeID})
+	detail, err := fixture.ControlPlane.GetChange(ctx, &genhighbay.GetChangePayload{ChangeID: fixture.build.ChangeID})
 	if err != nil {
 		return nil, err
 	}
+	card := detail.Card
 	progress, agreements := viewsBuildTargetFixture(card.ChangeID, fixture.build.RequestRevision, card.Summary, "main")
 	passed := payload.RunID == "passed-build"
 	result := pageVerification(payload.RunID, progress.Target.ID, agreements, passed)
@@ -260,10 +263,10 @@ func TestViewsPageShowsReviewAfterAgreement(t *testing.T) {
 				op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("b", 32), "approval-current", design)
 				analysis := studioCP1RevisionAnalysis(agreed.Examples)
 				analysis.Summary = nextTitle
-				next, err := cp.ReviseChange(asCaller(pageOwner, CallerGuide), &genhighbay.ReviseChangePayload{
+				next, err := testchange.OpenedDesignCard(cp.ReviseChange(asCaller(pageOwner, CallerGuide), &genhighbay.ReviseChangePayload{
 					ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: agreed.Prompt,
 					RevisionNote: analysis.Summary, Analysis: analysis, StoryRefreshOpID: &op,
-				})
+				}))
 				require.NoError(t, err)
 				require.NotNil(t, next.ProposedRevision)
 				nextRevision = next.ProposedRevision.RequestRevision

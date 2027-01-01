@@ -20,6 +20,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/designversion"
+	"github.com/goadesign/highbay/internal/testchange"
 )
 
 // TestComputeStudioChangesCoversAllLayersAndServiceContainerPropagation verifies
@@ -657,14 +658,14 @@ func TestStudioSnapshotChangesAcrossLifecycle(t *testing.T) {
 	require.NoError(t, err)
 
 	opAtC1 := seedEvaluatedStoryRefreshOp(t, cp1, "rev-c1", day2Base, day2Files, goMod, twoDeps, day2Eval)
-	revAtC1, err := cp1.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+	revAtC1, err := testchange.OpenedDesignCard(cp1.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:         unconfirmed.ChangeID,
 		RequestRevision:  unconfirmed.RequestRevision,
 		Prompt:           "Draft Day-2 change at C1",
 		RevisionNote:     "Attach C1 4-layer refresh",
 		StoryRefreshOpID: &opAtC1,
 		Analysis:         studioCP1RevisionAnalysis(unconfirmed.Examples),
-	})
+	}))
 	require.NoError(t, err)
 
 	snapAtC1, err := cp1.GetStudioSnapshot(userCtx, &genhighbay.GetStudioSnapshotPayload{

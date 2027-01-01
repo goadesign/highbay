@@ -809,7 +809,7 @@ func TestRunChecksAgain(t *testing.T) {
 
 	testRequest := &genhighbay.VerifyBuildTargetPayload{TargetID: result.Target.ID}
 	_, err = cp.VerifyBuildTarget(user, testRequest)
-	assertRefusalSays(t, err, "conflict", "the tests of this build are not accepted")
+	assertRefusalSays(t, err, "conflict", "The tests of this build are not accepted (assigned).")
 	testsCopy, err := testwriter.MakeCopy(user, repo, testwriter.TestsRole, testwriter.TestsRole.Branch(current.Number), commit)
 	require.NoError(t, err)
 	writeWorkspaceFiles(t, testsCopy.Project(), map[string]string{"eval/acceptance/recheck.go": "package acceptance\n"})

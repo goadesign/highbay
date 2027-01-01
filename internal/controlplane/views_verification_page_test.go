@@ -10,6 +10,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -32,6 +33,9 @@ type verificationPageFixture struct {
 
 	// prepareUnavailable makes the first preparation fail before the destination is confirmed.
 	prepareUnavailable bool
+
+	// startFailure makes the next accepted live start fail with this message.
+	startFailure string
 }
 
 // TestViewsPageKeepsApprovalOnTheExactRun selects an earlier report, then
@@ -42,11 +46,10 @@ func TestViewsPageKeepsApprovalOnTheExactRun(t *testing.T) {
 	fixture.prepareUnavailable = true
 	user := asCaller(pageOwner, CallerUser)
 	guide := asCaller(pageOwner, CallerGuide)
-	agreed, err := fixture.GetChange(user, &genhighbay.GetChangePayload{ChangeID: fixture.current.ChangeID})
-	require.NoError(t, err)
+	agreed := mustGetChange(t, fixture.ControlPlane, user, fixture.current.ChangeID)
 	require.NotEmpty(t, agreed.Examples)
 	payload := revisionPayload(agreed.ChangeID, agreed.RequestRevision, "Record the delivery location", agreed.Examples[0].ID)
-	revised, err := fixture.ReviseChange(guide, payload)
+	revised, err := testchange.OpenedDesignCard(fixture.ReviseChange(guide, payload))
 	require.NoError(t, err)
 	require.NotNil(t, revised.ProposedRevision)
 	err = fixture.DeferProposal(user, &genhighbay.ChangeRevision{
@@ -471,14 +474,28 @@ page.close();
 `)
 }
 
-// TestViewsPageOnlyTriesTheObservedCandidate refuses to show another result's
-// services and qualifies Stop with the candidate the owner actually saw.
+// TestViewsPageOnlyTriesTheObservedCandidate starts the selected result from
+// the page without posting a message: it asks before discarding the prompt
+// wording another result tries, shows none of that result's services, asks for
+// a model only after the server requires one, keeps a failed start's reason
+// across a reload, and names the candidate and the wording the owner saw when
+// it stops.
 func TestViewsPageOnlyTriesTheObservedCandidate(t *testing.T) {
 	t.Parallel()
 	fixture := newVerificationPageFixture(t)
+	fixture.current.TestSource = genhighbay.NewVerificationTestSourceWrittenTests(&genhighbay.AgentWrittenTests{
+		Commit: fixture.current.SuiteCommit, Notice: writtenTestsNotice,
+	})
+	fixture.live = genhighbay.NewLiveTargetLifecycleRunning(&genhighbay.RunningLiveTarget{
+		CandidateCommit: strings.Repeat("f", 40), URL: "http://127.0.0.1:8100", StartedAt: fixture.current.AcceptedAt,
+		ActiveModel: fixture.model,
+		Prompts:     []*genhighbay.LivePrompt{{PromptID: "chat-assist", Version: "rev-one", SentAt: fixture.current.AcceptedAt, Confirmed: true}},
+	})
+	fixture.model = &genhighbay.ModelConnection{Connection: genhighbay.NewModelEndpointNone(&genhighbay.ModelNone{})}
+	fixture.startFailure = "The service or accepted test module did not build."
 	ps := startPageServer(t, fixture)
 	runPageScript(t, ps, map[string]any{
-		"change": fixture.current.ChangeID, "run": fixture.current.RunID,
+		"change": fixture.current.ChangeID, "run": fixture.current.RunID, "failure": fixture.startFailure,
 		"target": fixture.current.TargetID, "candidate": fixture.current.CandidateCommit,
 	}, `
 const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&verdict=" + input.run});
@@ -487,21 +504,50 @@ const panel = '#live-trial-panel';
 const open = await until(() => page.$$(".verdict-tabs a").find(link => link.textContent.trim() === "Try it live"),
   "the passed verdict did not offer to try its result");
 open.click();
-await until(() => page.$(panel) && page.text(panel).includes("A different result is running."), "the different running candidate was not distinguished");
-expect(!page.text(panel).includes("127.0.0.1") && !button("Stop running result", panel), "the trial exposed another candidate");
-const startAudience = page.text(panel + " .ui-channel-audience");
+await until(() => page.$(panel) && page.text(panel).includes("Another result is running locally. Starting this one stops it."),
+  "the different running candidate was not distinguished");
+expect(!page.text(panel).includes("127.0.0.1") && !button("Stop", panel), "the trial exposed another candidate");
 const describedText = (control) => page.doc.getElementById(control?.getAttribute("aria-describedby") ?? "")?.textContent;
-expect(describedText(button("Ask a Builder to start it", panel)) === startAudience,
-  "the start request button was not described by who reads and is notified by the request");
-button("Ask a Builder to start it", panel).click();
-const request = await until(() => page.sent("POST", "/team/messages")[0], "the browser did not ask the Builder to start the result");
-const startedService = request.body.context.value.service_key;
-expect(startAudience === "Notify " + (startedService === undefined ? "Builder" : "Builder · " + startedService) +
-  ". Everyone in Project channel can read your message.",
-  "the start request did not name the Builder it notifies");
-expect(request.body.to === "builder" && request.body.context.type === "live_target" &&
-  request.body.context.value.target_id === input.target && request.body.context.value.candidate_commit === input.candidate,
-  "the trial request did not name the selected build and candidate");
+const starts = () => page.sent("POST", "/live-target/result");
+button("Start locally", panel).click();
+// The closed question stays in the document, so only an open one counts.
+const question = "#live-trial-question[open]";
+await until(() => page.text(question).includes("chat-assist") && page.text(question).includes("isn’t committed"),
+  "starting over another result's prompt wording did not ask first");
+button("Cancel", question).click();
+await until(() => page.$(question) === null, "Cancel did not close the question");
+expect(starts().length === 0, "opening or cancelling the question started the result");
+button("Start locally", panel).click();
+(await until(() => button("Start this result", question), "the question did not open again")).click();
+const request = await until(() => starts()[0], "the browser did not start the result");
+expect(request.body.change_id === input.change && request.body.candidate_commit === input.candidate,
+  "the start did not name the open build's request and the selected candidate");
+expect(JSON.stringify(request.body.discard_prompts) === JSON.stringify([{prompt_id: "chat-assist", version: "rev-one"}]),
+  "the start did not list the wording the question showed");
+
+// The server refuses the first start because the app needs a model. Saving
+// one continues the start. That start then fails on the server.
+const modelName = await until(() => page.$(panel + " .trial-model input"), "the required model could not be chosen");
+expect(page.text(panel).includes("This app uses a model. Choose one to start it.") && !button("Start locally", panel),
+  "the tab did not say that the start waits for a model");
+const setValue = Object.getOwnPropertyDescriptor(page.win.HTMLInputElement.prototype, "value").set;
+setValue.call(modelName, "test-model");
+modelName.dispatchEvent(new page.win.Event("input", {bubbles: true}));
+// A browser focuses the button a person presses; this document does not.
+const press = (control) => { control.focus(); control.click(); };
+press(await until(() => button("Use this model and start", panel), "the chosen model could not be saved"));
+press(await until(() => button("Start this result", question),
+  "the other result still runs with its changed wording, so continuing the start did not ask again"));
+await until(() => page.sent("POST", "/cp1/model").length === 1 && starts().length === 2, "saving the model did not continue the start");
+await until(() => page.doc.activeElement === button("Try again", panel), "closing the model form lost the keyboard's place");
+await until(() => page.text(panel).includes("Couldn’t start locally") && page.text(panel).includes(input.failure) && button("Try again", panel),
+  "the failed start did not say why");
+const reopened = await openPage(origin, {search: page.win.location.search, storage: page.win.localStorage});
+await until(() => reopened.text(panel).includes(input.failure), "reopening the page lost why the start failed");
+reopened.close();
+button("Try again", panel).click();
+await until(() => starts().length === 3, "Try again did not start the result");
+expect(page.sent("POST", "/team/messages").length === 0, "starting the result posted a message in the person's name");
 await until(() => page.text(panel).includes("http://127.0.0.1:8101") && page.text(panel).includes("chat-assist") &&
   page.text(panel).includes("rev-two") && page.text(panel).includes("test-model"), "the observed result's service, prompt and active model did not appear");
 const service = await until(() => page.$(panel + ' .trial-form [role="combobox"][aria-label="Service"]'), "the running services could not be selected");
@@ -520,29 +566,39 @@ expect(page.text(panel + " .trial-form .ui-channel-audience") ===
   describedText(message) === page.text(panel + " .trial-form .ui-channel-audience"),
   "the request did not name the selected service's Builder or describe the field with it");
 ask.click();
-const selected = await until(() => page.sent("POST", "/team/messages")[1], "the selected service was not sent");
+const selected = await until(() => page.sent("POST", "/team/messages")[0], "the selected service was not sent");
+expect(selected.body.to === "builder" && selected.body.context.type === "live_target" &&
+  selected.body.context.value.target_id === input.target && selected.body.context.value.candidate_commit === input.candidate,
+  "the trial request did not name the selected build and candidate");
 expect(selected.body.service_key === undefined && selected.body.context.value.service_key === "receipts",
   "the trial request must select its service only inside the trial context");
 await until(() => page.text(panel).includes("Request sent to the Builder.") &&
   page.text(panel).includes("Open Project channel"), "the selected service request was refused");
+expect(page.$(panel + " .trial-model input") === null, "the model form opened without a request to change it");
+button("Change", panel + " .trial-model").click();
 const model = await until(() => page.$(panel + " .trial-model input"), "the next-start model form did not open");
-const setValue = Object.getOwnPropertyDescriptor(page.win.HTMLInputElement.prototype, "value").set;
 setValue.call(model, "next-model");
 model.dispatchEvent(new page.win.Event("input", {bubbles: true}));
 const saveModel = await until(() => button("Use for next start", panel), "the next-start model could not be saved");
 saveModel.click();
-const configured = await until(() => page.sent("POST", "/cp1/model")[0], "the next-start model was not sent");
+const configured = await until(() => page.sent("POST", "/cp1/model")[1], "the next-start model was not sent");
 expect(configured.body.model_name === "next-model" && configured.body.provider === "anthropic",
   "the model form did not send the selected provider and model");
 await until(() => page.text(panel).includes("Model saved for the next start.") &&
   page.text(panel).includes("In use · Anthropic · test-model") &&
   page.text(panel).includes("Next start · Anthropic · next-model"), "saving the next model changed the running model");
-const stop = await until(() => button("Stop running result", panel), "the observed candidate could not be stopped");
+const stop = await until(() => button("Stop", panel), "the observed candidate could not be stopped");
 stop.click();
-const requestStop = await until(() => page.sent("DELETE", "/live-target")[0], "the browser did not send Stop");
-expect(new page.win.URLSearchParams(requestStop.search).get("candidate_commit") === input.candidate,
-  "Stop did not name the observed candidate");
-await until(() => !page.text(panel).includes("http://127.0.0.1:8101") && button("Ask a Builder to start it", panel),
+await until(() => page.text(question).includes("Stop this app?") && page.text(question).includes("rev-two"),
+  "stopping an app with changed wording did not ask first");
+const stops = () => page.sent("POST", "/live-target/result/stop");
+expect(stops().length === 0, "opening the question stopped the app");
+button("Stop", question).click();
+const requestStop = await until(() => stops()[0], "the browser did not send Stop");
+expect(requestStop.body.candidate_commit === input.candidate && JSON.stringify(requestStop.body.discard_prompts) ===
+  JSON.stringify([{service_key: "refunds", prompt_id: "chat-assist", version: "rev-two"}]),
+  "Stop did not name the observed candidate and the wording the question showed");
+await until(() => !page.text(panel).includes("http://127.0.0.1:8101") && button("Start locally", panel),
   "the stopped candidate remained visible as running");
 page.close();
 `)
@@ -632,7 +688,9 @@ func TestViewsPageRecognizesAnEarlierRunningCandidate(t *testing.T) {
 		Services: []*genhighbay.LiveServiceTarget{{ServiceKey: "refunds", URL: "http://127.0.0.1:8103", AvailablePrompts: []string{}}},
 	})
 	ps := startPageServer(t, fixture)
-	runPageScript(t, ps, map[string]any{"change": fixture.earlier.ChangeID, "run": fixture.earlier.RunID}, `
+	runPageScript(t, ps, map[string]any{
+		"change": fixture.earlier.ChangeID, "run": fixture.earlier.RunID, "current": fixture.current.RunID,
+	}, `
 const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&verdict=" + input.run});
 const button = (text, root = "") => page.$$(root + " button").find(item => item.textContent.trim() === text && !item.disabled);
 const panel = '#live-trial-panel';
@@ -640,9 +698,20 @@ const open = await until(() => page.$$(".verdict-tabs a").find(link => link.text
   "the earlier passed verdict did not offer a trial");
 open.click();
 await until(() => page.$(panel) && (page.text(panel).includes("http://127.0.0.1:8103") ||
-  page.text(panel).includes("A different result is running.")), "the browser never observed the running candidate");
-expect(page.text(panel).includes("http://127.0.0.1:8103") && button("Stop running result", panel),
+  page.text(panel).includes("Another result is running locally.")), "the browser never observed the running candidate");
+expect(page.text(panel).includes("http://127.0.0.1:8103") && button("Stop", panel),
   "the earlier running candidate did not show its services and Stop without a target ID");
+button("Stop", panel).focus();
+button("Stop", panel).click();
+const current = await until(() => page.$$(panel + " a").find(link => link.textContent.trim() === "Open current result"),
+  "the stopped earlier result did not link the result that can be started");
+expect(page.text(panel).includes("This result is from an earlier version of the build, so it can’t be started.") &&
+  !button("Start locally", panel), "the earlier result offered a start the server refuses");
+expect(page.doc.activeElement !== page.doc.body && page.doc.activeElement.contains(current), "pressing Stop left the reader outside the tab");
+current.click();
+await until(() => button("Start locally", panel) &&
+  new page.win.URLSearchParams(page.win.location.search).get("verdict") === input.current,
+  "the link did not open the current result's trial");
 page.close();
 `)
 }
@@ -1016,17 +1085,37 @@ func (fixture *verificationPageFixture) ConfigureModel(
 	return &genhighbay.ModelConfig{Provider: payload.Provider, ModelName: payload.ModelName}, nil
 }
 
-// SendTeamMessage acknowledges the request and lets the subsequent read observe
-// the Builder's response as a running candidate.
+// SendTeamMessage acknowledges a request to try something in the running result.
 func (fixture *verificationPageFixture) SendTeamMessage(
 	_ context.Context, payload *genhighbay.SendTeamMessagePayload,
 ) (*genhighbay.TeamMessage, error) {
 	if payload.ServiceKey != nil {
 		return nil, genhighbay.MakeUnprocessable(errors.New("Select the service in the trial context."))
 	}
+	return fixtureTeamMessage(payload.Text), nil
+}
+
+// StartResult refuses a start without a model, as an app with agents does,
+// keeps startFailure readable once, then runs the selected result.
+func (fixture *verificationPageFixture) StartResult(
+	_ context.Context, payload *genhighbay.StartResultPayload,
+) (*genhighbay.LiveTargetRecord, error) {
 	fixture.mu.Lock()
 	defer fixture.mu.Unlock()
 	run := fixture.current
+	if payload.ChangeID != run.ChangeID || payload.CandidateCommit != run.CandidateCommit {
+		return nil, genhighbay.MakeConflict(errors.New("Start the current result."))
+	}
+	if fixture.model.Connection.Kind() == genhighbay.ModelEndpointKindNone {
+		return nil, genhighbay.MakeLiveModelRequired(errors.New(msgLiveModelRequired))
+	}
+	if message := fixture.startFailure; message != "" {
+		fixture.startFailure = ""
+		fixture.live = genhighbay.NewLiveTargetLifecycleStartFailed(&genhighbay.LiveTargetStartFailure{
+			CandidateCommit: run.CandidateCommit, FailedAt: run.AcceptedAt, FailedStep: "start", Message: message,
+		})
+		return nil, genhighbay.MakeLiveTargetFailed(errors.New(message))
+	}
 	const service = "refunds"
 	fixture.live = genhighbay.NewLiveTargetLifecycleRunning(&genhighbay.RunningLiveTarget{
 		CandidateCommit: run.CandidateCommit, TargetID: &run.TargetID, URL: "http://127.0.0.1:8101",
@@ -1035,15 +1124,16 @@ func (fixture *verificationPageFixture) SendTeamMessage(
 			{ServiceKey: service, URL: "http://127.0.0.1:8101", AvailablePrompts: []string{"chat-assist"}},
 			{ServiceKey: "receipts", URL: "http://127.0.0.1:8102", AvailablePrompts: []string{}},
 		},
-		Prompts: []*genhighbay.LivePrompt{{ServiceKey: new(service), PromptID: "chat-assist", Version: "rev-two", AcceptedAt: run.AcceptedAt}},
+		Prompts: []*genhighbay.LivePrompt{{ServiceKey: new(service), PromptID: "chat-assist", Version: "rev-two", SentAt: run.AcceptedAt, Confirmed: true}},
 	})
-	message := fixtureTeamMessage("Start the selected result.")
-	return message, nil
+	return &genhighbay.LiveTargetRecord{
+		CandidateCommit: run.CandidateCommit, URL: "http://127.0.0.1:8101", Message: "The selected result is running.",
+	}, nil
 }
 
-// StopLiveTarget removes the observed process from the fixture's subsequent reads.
-func (fixture *verificationPageFixture) StopLiveTarget(
-	context.Context, *genhighbay.StopLiveTargetPayload,
+// StopResult removes the observed process from the fixture's subsequent reads.
+func (fixture *verificationPageFixture) StopResult(
+	context.Context, *genhighbay.StopResultPayload,
 ) (*genhighbay.StopLiveTargetResult, error) {
 	fixture.mu.Lock()
 	defer fixture.mu.Unlock()

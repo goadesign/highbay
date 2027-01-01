@@ -4,7 +4,6 @@ package controlplane
 
 import (
 	"regexp"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -21,28 +20,26 @@ var notAcceptedStates = []testWriterAssignment{
 	{State: testsCouldNotRun, Reason: "git could not write the tests branch", Step: "Free disk space, then report again."},
 }
 
-// TestTestsNotAcceptedEndsWithBuilderStep verifies that the refusal keeps each
-// state's own first clause and ends, in all four states, with the one step the
+// TestTestsNotAcceptedEndsWithBuilderStep verifies that the refusal names each
+// state and who acts on it, and ends, in all four states, with the one step the
 // builder can take now: continue its assigned work or wait for Highbay, because
 // a live target needs accepted tests and Highbay starts verification
 // automatically when the build is ready.
 func TestTestsNotAcceptedEndsWithBuilderStep(t *testing.T) {
 	t.Parallel()
-	step := "; your step: continue your assigned work. If none remains, wait for Highbay. start_live_target requires accepted tests. Highbay starts verification automatically when the build is ready"
-	firstClauses := map[string]string{
-		testsAssigned:    "their state is assigned: the test writer writes the required tests and reports them finished" + step,
-		testsReported:    "their state is reported: Highbay is checking the test writer's report" + step,
-		testsNeedChanges: "their state is needs changes: the test writer fixes Highbay's findings and reports again" + step,
-		testsCouldNotRun: "their state is could not run: Highbay's check could not run (git could not write the tests branch); Build shows who acts next" + step,
+	step := " The Builder continues its assigned work, or waits for Highbay if none remains. Trying a result live needs accepted tests. Highbay starts verification automatically when the build is ready."
+	sentences := map[string]string{
+		testsAssigned:    "(assigned). The Tester writes the required tests and reports them finished." + step,
+		testsReported:    "(reported). Highbay is checking the Tester's report." + step,
+		testsNeedChanges: "(needs changes). The Tester fixes Highbay's findings and reports again." + step,
+		testsCouldNotRun: "(could not run). Highbay's check could not run (git could not write the tests branch). Build shows who acts next." + step,
 	}
 	for _, saved := range notAcceptedStates {
 		t.Run(saved.State, func(t *testing.T) {
 			var refusal *goa.ServiceError
 			require.ErrorAs(t, refuseTestsNotAccepted(saved), &refusal)
 			assert.Equal(t, "tests_not_accepted", refusal.Name)
-			assert.Contains(t, refusal.Message, "start_live_target")
-			assert.True(t, strings.HasSuffix(refusal.Message, firstClauses[saved.State]), refusal.Message)
-			assert.True(t, strings.HasPrefix(refusal.Message, "the tests of this build are not accepted; "), refusal.Message)
+			assert.Equal(t, "The tests of this build are not accepted "+sentences[saved.State], refusal.Message)
 		})
 	}
 }

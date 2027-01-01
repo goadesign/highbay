@@ -179,9 +179,9 @@ valid, and no keyword rule refuses one.
 A system's design imports the language, so its `go.mod` must require the
 Story module.
 
-A new system's Story, `design/stories/story.go`, declares no flow yet, so
-its test module requires no Story test; its one scenario, `starts_and_listens`,
-checks that the service starts. The worked example's Story declares the
+A new system's Story, `design/stories/story.go`, starts empty. The first
+draft adds the test module, and a finished flow gives the Tester a scenario
+to implement. The worked example's Story declares the
 finished flow `prices-cookie` (scenario `prices_cookie`), and its test module adds the scenarios
 `prices_tea` and `unknown_item`.
 

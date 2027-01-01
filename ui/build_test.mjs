@@ -26,6 +26,7 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 const requirePageTestDependency = createRequire(import.meta.url);
 const openApiPath = path.resolve(dirname, "../gen/http/openapi3.json");
 const openDecisionAssessment = { standing: { kind: "open" } };
+const emptyAgreementReview = { predecessors: [], answers: [], examples: [], choices: [], removals: [] };
 const noFindingFiles = { type: "none", value: {} };
 const refusal = {
   name: "replay_conflict",
@@ -1691,6 +1692,8 @@ test("a build opens only when the workspace can show all exact agreements", asyn
   const refused = admissionNotice(request, { body: { name: "working_copy_busy" }, message: "Build is busy" });
   assert.equal(refused.externalBranchRecovery, undefined);
   assert.equal(designBuildRecovery({ ready_agreements: [earlier, latest] }, latest, refused).retry, request);
+  assert.equal(designBuildRecovery({ ready_agreements: [] }, latest, refused).retry, request,
+    "a refused Build can retry the saved agreements before Work lists them");
   assert.equal(designBuildRecovery({ ready_agreements: [earlier, latest] }, earlier, refused).retry, undefined);
   assert.equal(designBuildRecovery({ ready_agreements: [base, earlier, latest] }, latest, refused).retry, undefined);
   assert.equal(designBuildRecovery({ ready_agreements: [], open_build: open(accepted) }, latest, refused), undefined);
@@ -1714,7 +1717,15 @@ test("a build opens only when the workspace can show all exact agreements", asyn
     message: "Reload this page before sending changes.",
     body: { name: "ui_build_changed", message: "Reload this page before sending changes." },
   };
-  const currentConfirm = { change_id: "latest", request_revision: "latest-saved", summary: "Latest", base_commit: "a".repeat(40) };
+  const currentConfirm = {
+    change_id: "latest", request_revision: "latest-saved", reviewed_predecessors: [],
+    reviewed_choices: [], reviewed_removals: [], answers: {}, examples: [],
+  };
+  const earlierConfirm = {
+    ...currentConfirm, ...earlier,
+    reviewed_choices: [{ decision_key: "channel", question: "Where should the summary go?", answer: "Email" }],
+  };
+  const pending = [{ confirmation: earlierConfirm, title: "Earlier work" }];
   const singleReload = await confirmBuildAgreements(
     async (op) => {
       assert.equal(op, "confirm_intent");
@@ -1726,41 +1737,51 @@ test("a build opens only when the workspace can show all exact agreements", asyn
     "zero-save confirm_intent reload signals reload without duplicate alert text");
 
   let confirmCalls = 0;
+  const agreedEarlier = { ...earlier, request_revision: "earlier-agreed" };
   const partialReload = await confirmBuildAgreements(
     async (op, payload) => {
-      if (op === "get_change") {
-        return {
-          ok: true,
-          result: {
-            change_id: payload.change_id, summary: "Earlier", prompt: "Earlier", status: "needs_confirmation",
-            request_revision: earlier.request_revision,
-          },
-        };
-      }
-      if (op === "get_studio_snapshot") {
-        return { ok: true, result: { base_commit: "a".repeat(40), repository_document_commit: "a".repeat(40) } };
-      }
-      assert.equal(op, "confirm_intent");
+      assert.equal(op, "confirm_intent", "the group makes no extra read after the click");
       confirmCalls += 1;
-      if (confirmCalls === 1) return { ok: true, result: earlier };
+      if (confirmCalls === 1) {
+        assert.deepEqual(structuredClone(payload), earlierConfirm, "send the earlier proposal as reviewed");
+        return { ok: true, result: agreedEarlier };
+      }
+      assert.deepEqual(structuredClone(payload.reviewed_predecessors), [agreedEarlier],
+        "the dependent confirmation uses the exact earlier Agreement that just saved");
       return reloadFailure;
     },
-    currentConfirm, [], [earlier], () => true,
+    { ...currentConfirm, reviewed_predecessors: [earlier] }, [], pending, () => true,
   );
-  assert.deepEqual(structuredClone(partialReload), { message: "Highbay saved your agreement on earlier requests." },
+  const earlierReceipt = { ...agreedEarlier, proposal: earlier, title: "Earlier work" };
+  assert.deepEqual(structuredClone(partialReload), {
+    message: "This tab could not agree to the remaining requests.", savedEarlier: [earlierReceipt],
+  },
     "partial-save reload keeps the truthful earlier-save note without repeating Reload");
+
+  const olderRef = { ...earlier, request_revision: "another-version" };
+  const lostReply = await confirmBuildAgreements(
+    async (op, payload) => {
+      assert.equal(op, "confirm_intent");
+      if (payload.change_id === earlier.change_id) return { ok: true, result: agreedEarlier };
+      assert.deepEqual(structuredClone(payload.reviewed_predecessors), [olderRef],
+        "a different proposal for the same request cannot be replaced by the one that just saved");
+      return { ok: false, kind: "network", status: 0, message: "No reply" };
+    },
+    { ...currentConfirm, reviewed_predecessors: [olderRef] }, [], pending, () => true,
+  );
+  assert.deepEqual(structuredClone(lostReply), {
+    message: "Highbay couldn’t confirm whether it saved this agreement. Check the latest design before continuing.",
+    savedEarlier: [earlierReceipt],
+  }, "a known earlier save and a lost later reply have different outcomes");
 
   const comparisonMessage = "Highbay couldn’t read the dependency comparison. Try again to review this proposal.";
   const comparisonFailure = await confirmBuildAgreements(
     async (op, payload) => {
-      if (op === "get_change") {
-        return { ok: true, result: { ...earlier, summary: "Earlier work", status: "needs_confirmation" } };
-      }
       assert.equal(op, "confirm_intent");
       assert.equal(payload.change_id, earlier.change_id, "the later Agreement is never sent after the failed read");
       return { ok: false, kind: "server", status: 503, message: comparisonMessage, body: { name: "unavailable" } };
     },
-    currentConfirm, [], [earlier], () => true,
+    currentConfirm, [], pending, () => true,
   );
   assert.deepEqual(structuredClone(comparisonFailure), {
     message: comparisonMessage, earlier: { ...earlier, title: "Earlier work" },
@@ -1771,6 +1792,76 @@ test("a build opens only when the workspace can show all exact agreements", asyn
   assert.doesNotMatch(reloadAdmission.message, /Reload this page/,
     "outdated-tab admission notice does not repeat the workspace bar Reload alert");
   assert.equal(designBuildRecovery({ ready_agreements: [earlier, latest] }, latest, reloadAdmission).retry, undefined);
+});
+
+test("Agreement needs the proposal revision and answers shown when the button was drawn", async () => {
+  const bundle = buildSync({
+    entryPoints: [path.join(dirname, "src/workspace-agreement-review.ts")],
+    bundle: true, platform: "node", format: "cjs", write: false,
+  });
+  const module = { exports: {} };
+  vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports, URL, URLSearchParams });
+  const { createProposalAgreement } = module.exports;
+  const subject = { change_id: "notice", request_revision: "same-revision" };
+  const proposal = (answer, includeLink, revision = subject.request_revision) => ({
+    brief: { change_id: subject.change_id },
+    design: {
+      revision: { ...subject, request_revision: revision, summary: "Send a notice" },
+      snapshot: {
+        subject_kind: "proposal", based_on: [],
+        agreement: { review: { ...emptyAgreementReview, answers: [{
+          question_id: "include-link", question: "Include a link?", answer: includeLink,
+        }], choices: [{
+          decision_key: "channel", question: "How should we send the notice?", answer,
+        }] } },
+      },
+    },
+  });
+  const page = { visit: 1, address: { kind: "change", id: subject.change_id }, selected: proposal("Email", "Yes") };
+  const submissions = [];
+  const controller = createProposalAgreement({
+    request: async (operation, payload) => {
+      assert.equal(operation, "confirm_intent");
+      submissions.push(structuredClone(payload));
+      return { ok: true, result: { ...subject, request_revision: "agreed" } };
+    },
+    current: () => page, canStart: () => true, start: () => ({ active: () => true }),
+    finish() {}, navigate() {}, showError() {}, render() {}, refresh: async () => true,
+  });
+  controller.observe(page.selected, page.address);
+  const pressOldAgreement = () => controller.agree({}, undefined, [], subject);
+
+  page.selected = proposal("Email", "No");
+  await pressOldAgreement();
+  assert.deepEqual(submissions, [], "a changed brief answer also requires another review");
+  assert.equal(controller.action().changes[0].before.answers[0].answer, "Yes");
+  assert.equal(controller.action().changes[0].after.answers[0].answer, "No");
+
+  page.selected = proposal("Text", "No");
+  await pressOldAgreement();
+  assert.deepEqual(submissions, [], "an updated background snapshot cannot supply consent");
+  const changes = controller.action();
+  assert.equal(changes.phase, "review");
+  assert.equal(changes.changes[0].before.choices[0].answer, "Email");
+  assert.equal(changes.changes[0].after.choices[0].answer, "Text");
+
+  changes.act();
+  assert.equal(controller.action().phase, "shown");
+  assert.deepEqual(submissions, [], "Show updated choices does not send Agreement");
+  await pressOldAgreement();
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].reviewed_choices[0].answer, "Text");
+  assert.deepEqual(submissions[0].answers, { "include-link": "No" });
+
+  const nextSubject = { ...subject, request_revision: "new-revision" };
+  page.selected = proposal("Letter", "Yes", nextSubject.request_revision);
+  controller.observe(page.selected, page.address);
+  await pressOldAgreement();
+  assert.equal(submissions.length, 1, "the old button cannot agree to a new revision before it renders");
+  await controller.agree({}, undefined, [], nextSubject);
+  assert.equal(submissions.length, 2);
+  assert.equal(submissions[1].request_revision, nextSubject.request_revision);
+  assert.equal(submissions[1].reviewed_choices[0].answer, "Letter");
 });
 
 test("Activity keeps the Tester's recovery after acceptance tests are submitted", () => {
@@ -1831,7 +1922,7 @@ test("workspace reads explain known recovery failures and preserve other errors"
   const diagnostics = "Server diagnostic.";
   const result = {
     read_submitted_brief: {},
-    get_change: { change_id: change.id, request_revision: change.proposal.revision },
+    get_change: { card: { change_id: change.id, request_revision: change.proposal.revision } },
     get_build: {
       build: {
         state: "started", target_progress: build.target_progress,
@@ -1887,12 +1978,12 @@ test("workspace reads explain known recovery failures and preserve other errors"
   });
   await t.test("design read failure keeps what the requested revision builds on", async () => {
     const basedOn = [{ change_id: "earlier", request_revision: "earlier-1" }];
-    const card = { ...result.get_change, based_on: basedOn };
+    const card = { ...result.get_change.card, based_on: basedOn };
     // Goa encodes an error the service did not name as a fault (500).
     let body = { name: "fault", id: "a1", message: diagnostics, fault: true, temporary: false, timeout: false };
     const failing = async (op) => op === "get_studio_snapshot"
       ? { ok: false, kind: "server", status: body.fault ? 500 : 400, message: diagnostics, body }
-      : { ok: true, result: op === "get_change" ? card : result[op] };
+      : { ok: true, result: op === "get_change" ? { card } : result[op] };
     const designRead = (address, latest) => readSelectedChange(address, latest, null, signal, failing,
       { editingProposal: () => false, observeUpdates: () => {} });
     const current = await designRead(change, { unreadable: [], designing: [] });
@@ -1926,7 +2017,7 @@ test("workspace reads explain known recovery failures and preserve other errors"
     const listed = { designing: [], agreement_summaries: [{ ...agreement, summary: "Email a pickup code" }],
       ready_proposals: [], merged: [], unreadable: [] };
     const basedOn = [
-      { change_id: "lookup", request_revision: "lookup@1", state: { kind: "proposal" } },
+      { change_id: "lookup", request_revision: "lookup@1", state: { kind: "proposal", summary: "Lookup", review: emptyAgreementReview } },
       { change_id: "pickup", request_revision: "pickup@1", state: { kind: "agreed", agreed_revision: "pickup@2" } },
     ];
     const agreed = { change_id: "pickup", request_revision: "pickup@2", status: "confirmed", based_on: [] };
@@ -1946,7 +2037,7 @@ test("workspace reads explain known recovery failures and preserve other errors"
       assert.equal(title, "Email a pickup code", name);
       const requested = [];
       const reading = async (op, payload) => {
-        if (op === "get_change") return { ok: true, result: card };
+        if (op === "get_change") return { ok: true, result: { card } };
         if (op !== "get_studio_snapshot") return { ok: true, result: {} };
         requested.push(payload.request_revision);
         return { ok: true, result: { request_revision: payload.request_revision, based_on: [], agreed_predecessors: [] } };
@@ -1996,7 +2087,7 @@ test("workspace reads explain known recovery failures and preserve other errors"
     const newer = { change_id: "refunds", brief: "Cap refunds", actions: { start: false, plan: false, notice: "none" } };
     const older = { change_id: "refunds", brief: "Cap refunds", actions: { start: false, plan: false, notice: "continue" } };
     const card = { change_id: "refunds", request_revision: "refunds@2", status: "needs_confirmation", based_on: [] };
-    const reading = async (op) => ({ ok: true, result: op === "read_submitted_brief" ? newer : card });
+    const reading = async (op) => ({ ok: true, result: op === "read_submitted_brief" ? newer : { card } });
     const page = { kind: "change", id: "refunds" };
     for (const [name, at, existing, shown] of [
       ["the request page shows the request its reply changed", page, { brief: older }, true],
@@ -2020,7 +2111,7 @@ test("workspace reads explain known recovery failures and preserve other errors"
     const calls = [];
     const reading = async (op, payload) => {
       calls.push([op, payload]);
-      if (op === "get_change") return { ok: true, result: card };
+      if (op === "get_change") return { ok: true, result: { card } };
       if (op === "read_submitted_brief") return { ok: true, result: { change_id: "refunds" } };
       return { ok: true, result: { request_revision: payload.request_revision } };
     };
@@ -9521,7 +9612,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
           },
         },
       }));
-    const readyProposalHtml = renderMovedStage({ revision: "rev-1" }, { skeptic_status: "reviewed", agreement: { state: "ready", blockers: [] } });
+    const readyProposalHtml = renderMovedStage({ revision: "rev-1" }, { skeptic_status: "reviewed", agreement: { review: emptyAgreementReview, state: "ready", blockers: [] } });
     const visibleReadyHtml = readyProposalHtml.replace(/<dialog[\s\S]*?<\/dialog>/g, "");
     assert.match(visibleReadyHtml, new RegExp(`This proposal is based on commit <code title="${startCommit}">${startShort}<\\/code>`));
     assert.match(visibleReadyHtml, /data-variant="secondary"[^>]*>(?:<[^>]+>)*Allow current commit/);
@@ -9532,7 +9623,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     // (never Agree and build) and explains why building waits.
     const gatedFirstUseHtml = renderMovedStage(
       { revision: "rev-1" },
-      { skeptic_status: "reviewed", agreement: { state: "ready", blockers: [] } },
+      { skeptic_status: "reviewed", agreement: { review: emptyAgreementReview, state: "ready", blockers: [] } },
       { adoption: { ...firstUseOnMigration, next_action: "fix_tests" } },
     ).replace(/<dialog[\s\S]*?<\/dialog>/g, "");
     assert.match(gatedFirstUseHtml, /Agree to design/);
@@ -9540,7 +9631,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     assert.match(gatedFirstUseHtml, new RegExp(`Saves your agreement\\. Starting a build waits until the project checks pass on commit ${migrationShort}\\.`));
     const startedStageHtml = renderMovedStage(
       { revision: "rev-1" },
-      { skeptic_status: "reviewed", agreement: { state: "ready", blockers: [] } },
+      { skeptic_status: "reviewed", agreement: { review: emptyAgreementReview, state: "ready", blockers: [] } },
       {},
       { brief: startedOnCurrentBrief },
     );
@@ -9557,7 +9648,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     assert.doesNotMatch(supersededStageHtml, /This proposal is based on commit/,
       "newerProposal hides commit-basis card so ProposalVersionNotice is not duplicated");
     const blockedProposalHtml = renderMovedStage({ revision: "rev-1" }, {
-      agreement: { state: "blocked", blockers: [{ kind: "pending_design_updates", message: "Update pending" }] },
+      agreement: { review: emptyAgreementReview, state: "blocked", blockers: [{ kind: "pending_design_updates", message: "Update pending" }] },
     });
     assert.match(blockedProposalHtml, new RegExp(`This proposal is based on commit <code title="${startCommit}">${startShort}<\\/code>`));
     assert.match(blockedProposalHtml, /data-variant="primary"[^>]*>(?:<[^>]+>)*Allow current commit/);
@@ -14394,7 +14485,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     defects_to_recheck: [],
     skeptic_status: "pending",
     skeptic_findings: [],
-    agreement: { state: "blocked", blockers: [{ kind: "decision", target_key: "q1", message: "Answer q1" }] },
+    agreement: { review: emptyAgreementReview, state: "blocked", blockers: [{ kind: "decision", target_key: "q1", message: "Answer q1" }] },
     areas: [],
     decisions: [
       { key: "q1", prompt: "First question?", assessment: openDecisionAssessment, architect_view: "Why 1", options: [{ label: "Yes", no_structural_change: true, in_draft: true }] },
@@ -14455,7 +14546,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     snapshot: {
       ...proposalSnapshot,
       refresh_state: "running",
-      agreement: { state: "blocked", blockers: [{ kind: "evaluation_running", message: "system design evaluation is currently running; wait for it to finish before confirming Agreement" }] },
+      agreement: { review: emptyAgreementReview, state: "blocked", blockers: [{ kind: "evaluation_running", message: "system design evaluation is currently running; wait for it to finish before confirming Agreement" }] },
     },
     questionsToAnswer: new Set(),
   }));
@@ -14471,7 +14562,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     snapshot: {
       ...proposalSnapshot,
       refresh_state: "failed",
-      agreement: { state: "blocked", blockers: [{ kind: "evaluation_failed", message: "system design evaluation failed: compile error in design/refunds.go" }] },
+      agreement: { review: emptyAgreementReview, state: "blocked", blockers: [{ kind: "evaluation_failed", message: "system design evaluation failed: compile error in design/refunds.go" }] },
     },
     questionsToAnswer: new Set(),
   }));
@@ -14486,7 +14577,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     ...proposalBaseProps,
     snapshot: {
       ...proposalSnapshot,
-      agreement: { state: "blocked", blockers: [{ kind: "existing_program", message: programMessage }] },
+      agreement: { review: emptyAgreementReview, state: "blocked", blockers: [{ kind: "existing_program", message: programMessage }] },
     },
     agreement: { ...proposalBaseProps.agreement, blocker: { message: programMessage } },
     questionsToAnswer: new Set(),
@@ -14530,7 +14621,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
       refresh_state: row.refresh_state, stale: false,
       service_contracts: [], pulse_streams: [], pulse_pools: [],
       design_docs: { files: [], source_files: {}, markdown_files: {}, service_docs: {} },
-      agreement: { state: "blocked", blockers: [row.blocker] },
+      agreement: { review: emptyAgreementReview, state: "blocked", blockers: [row.blocker] },
     };
     const rowProposalHtml = renderToStaticMarkup(React.createElement(ProposalView, {
       ...proposalBaseProps, snapshot: rowSnapshot, questionsToAnswer: new Set(),
@@ -14673,7 +14764,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     ...proposalBaseProps,
     snapshot: {
       ...proposalSnapshot,
-      agreement: { state: "blocked", blockers: [
+      agreement: { review: emptyAgreementReview, state: "blocked", blockers: [
         { kind: "decision", target_key: "q1", message: "First answer required" },
         { kind: "decision", target_key: "q2", message: "Second answer required" },
       ] },
@@ -16149,7 +16240,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
           skeptic_view: "The expiry check releases the hold before the next request.", rechecks: [],
         },
       ],
-      agreement: { state: "blocked", blockers: [{ kind: "review_note", target_key: "f-card" }] },
+      agreement: { review: emptyAgreementReview, state: "blocked", blockers: [{ kind: "review_note", target_key: "f-card" }] },
       defects_to_recheck: [],
     },
     onOpenLinkedQuestion: () => {},
@@ -16166,7 +16257,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const stageMod = bundleModule("src/workspace-stage-body.tsx");
   const sentTrialCalls = [];
   const trialCommit = "a".repeat(40);
-  const verdictEl = stageMod.WorkspaceStageBody({
+  const stageProps = {
     projectName: "Demo",
     address: { kind: "verdict", id: "chg-1", runID: "run-1", tab: "try" },
     stage: "Validate",
@@ -16279,7 +16370,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
         trialReadError: undefined,
         trialActionError: undefined,
         trialNotice: undefined,
-        trialPending: false,
+        trialPending: undefined,
+        trialStart: undefined,
         designNote: null,
         sentProposalRequest: null,
         sendingDesignNote: false,
@@ -16296,7 +16388,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     onRefresh: () => {},
     onRender: () => {},
     onUpdateBuild: () => {},
-  });
+  };
+  const verdictEl = stageMod.WorkspaceStageBody(stageProps);
   assert.ok(verdictEl.props.liveTrial && typeof verdictEl.props.liveTrial.onAsk === "function",
     "Validate Try it live passes inline liveTrial controller");
   await verdictEl.props.liveTrial.onAsk("Please inspect beta timeout", "beta");
@@ -16307,6 +16400,43 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     "B2: inline LiveTrialPanel must not duplicate top-level service_key alongside live_target context");
   assert.equal(sentTrialCalls[0].payload.context.value.service_key, "beta",
     "B2: live_target context carries the selected second Builder service");
+
+  // The tab answers and closes the question its dialog shows, even after a newer
+  // one opened. It starts only the commit that the open build assembled last.
+  const trialTab = (trialQuestion, assembled_commit) => {
+    const calls = [];
+    const call = (name) => (...args) => void calls.push([name, ...args]);
+    const companion = {
+      ...stageProps.companion, state: { ...stageProps.companion.state, trialQuestion },
+      answerTrialQuestion: call("answer"), closeTrialQuestion: call("close"), startLiveTrial: call("start"),
+    };
+    const workspace = { ...stageProps.workspace, open_build: {
+      change_id: "chg-1", request_revision: "rev-1", started_at: "2026-12-09T18:00:00Z", total_slices: 1, checked_slices: 1,
+      target_progress: {
+        target: { id: "tgt-1", agreements: stageProps.verdict.result.agreements }, paused: false, phase: "implementing",
+        setup: { progress: { state: "ready" } }, worker_blockers: [], assembled_commit, verification: {},
+      },
+    } };
+    const verdict = { ...stageProps.verdict, history: { ...stageProps.verdict.history, current_target_id: "tgt-1" } };
+    const { liveTrial } = stageMod.WorkspaceStageBody({ ...stageProps, companion, workspace, verdict }).props;
+    return { calls, companion, liveTrial };
+  };
+  const shownQuestion = { action: "stop", commit: trialCommit, changed: false, prompts: [] };
+  const current = trialTab(shownQuestion, trialCommit);
+  current.companion.state.trialQuestion = { ...shownQuestion, changed: true };
+  current.liveTrial.onAnswer();
+  current.liveTrial.onCloseQuestion();
+  current.liveTrial.onStart();
+  assert.deepEqual(current.calls.map(([name]) => name), ["answer", "close", "start"]);
+  assert.ok(current.calls[0][1] === shownQuestion && current.calls[1][1] === shownQuestion,
+    "a button of the dialog on screen acts on the question that replaced it");
+  assert.equal(current.liveTrial.cannotStart, undefined);
+  for (const [name, assembled] of [["newer code", "d".repeat(40)], ["code not assembled yet", undefined]]) {
+    const outdated = trialTab(undefined, assembled);
+    outdated.liveTrial.onStart();
+    assert.deepEqual([name, outdated.calls], [name, []]);
+    assert.ok(outdated.liveTrial.cannotStart?.reason.includes("earlier version of the build"), name);
+  }
 
   await t.test("Activity reads the channel transcript and keeps the exact parent and words of an unsent reply", async () => {
     const storage = new Map();
@@ -19414,7 +19544,7 @@ test("cross-view recovery uses keyed mounted editors, retained source addresses,
     decision_removals: [], skeptic_findings: [{ id: "f1", kind: "reviewed", title: "Audit check", skeptic_view: "Checked audit log", rechecks: [] }], defects_to_recheck: [],
     changes: [], services_views: [], system_context_views: [], landscape_views: [], service_contracts: [],
     design_docs: { files: [], markdown_files: {}, source_files: {}, decision_docs: {}, service_docs: {} },
-    agreement: { state: "ready", blockers: [] },
+    agreement: { review: emptyAgreementReview, state: "ready", blockers: [] },
   });
   let snapshot = makeSnapshot();
   const team = { team: "t1", channel: "c1", roles: [], recent_messages: [] };
@@ -20817,7 +20947,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
       skeptic_view: "Retries could double-charge without a key.",
       rechecks: [],
     }],
-    agreement: {
+    agreement: { review: emptyAgreementReview,
       state: "blocked",
       blockers: [
         { kind: "decision", target_key: "dec-queue", message: "Answer retry strategy" },
@@ -22104,30 +22234,78 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     "every link from a saved proposal keeps its saved revision");
   assert.ok(savedLinks.length >= liveLinks.length, savedLinks.join("\n"));
 
-  const renderAgreementWalk = (agreement, saved, position = flow, affectedFlows = snapshot.proposal_flow_keys) => renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
+  const renderAgreementWalk = (agreement, saved, position = flow, {
+    affectedFlows = snapshot.proposal_flow_keys, flows = snapshot.flows, agreementReview,
+  } = {}) => renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
     ...proposalStageProps,
+    agreementReview,
     address: { kind: "change", id: "chg-orders", proposal: { revision: "rev-1", saved, walk: position } },
     selected: {
       ...proposalStageProps.selected,
       card: { change_id: "chg-orders", request_revision: "rev-1", status: "needs_confirmation" },
-      design: { ...proposalStageProps.selected.design, snapshot: { ...snapshot, agreement, proposal_flow_keys: affectedFlows } },
+      design: { ...proposalStageProps.selected.design, snapshot: {
+        ...snapshot, flows, agreement: { review: emptyAgreementReview, ...agreement }, proposal_flow_keys: affectedFlows,
+      } },
     },
   }));
-  const eligible = renderAgreementWalk({ state: "ready", blockers: [] }, undefined);
+  const readyWithChoice = { state: "ready", blockers: [], review: {
+    ...emptyAgreementReview,
+    answers: [
+      { question_id: "include-link", question: "Include a link?", answer: "Yes" },
+      { question_id: "include-summary", question: "Include a summary?", answer: "Yes" },
+    ],
+    choices: [{ decision_key: "receipt", question: "How do we send the receipt?", answer: "Email the receipt" }],
+  } };
+  const eligible = renderAgreementWalk(readyWithChoice, undefined);
   assert.match(eligible, /data-primary-action="true"[^>]*>Agree and build<\/button>/,
     "the existing Agreement action is primary on the current proposal's last flow");
+  assert.match(eligible, /Choices to save.*How do we send the receipt\?.*Email the receipt.*Agree and build/,
+    "the Walk shows the reviewed answer before the Agree control");
+  const scopeWithChoice = renderAgreementWalk(readyWithChoice, undefined, scope);
+  assert.match(scopeWithChoice, /<div class="walk-agreement-review">.*Choices to save.*Email the receipt.*Agree and build/,
+    "the scope shows reviewed choices before the button in the full-width content");
+  assert.match(scopeWithChoice, /Include a link\?<\/div><strong>Yes<\/strong>.*Include a summary\?<\/div><strong>Yes<\/strong>/,
+    "the Walk pairs identical brief answers with their own questions");
+  assert.doesNotMatch(scopeWithChoice.match(/<nav class="walk-bar"[^>]*>.*?<\/nav>/)?.[0] ?? "", /Choices to save|Email the receipt/,
+    "the Walk bar leaves room for navigation");
+  const unfinished = [
+    { ...snapshot.flows[0], complete: false },
+    { ...snapshot.flows[0], key: "notify_owner", title: "Notify the owner", complete: false },
+  ];
+  const unfinishedOptions = { flows: unfinished, affectedFlows: unfinished.map(({ key }) => key) };
+  const intermediateWithChoices = renderAgreementWalk(readyWithChoice, undefined, flow, unfinishedOptions);
+  const intermediateWithoutChoices = renderAgreementWalk({ state: "ready", blockers: [] }, undefined, flow, unfinishedOptions);
+  const intermediateWithUpdatedChoices = renderAgreementWalk(readyWithChoice, undefined, flow, {
+    ...unfinishedOptions,
+    agreementReview: {
+      subject: { change_id: "chg-orders", request_revision: "rev-1" }, phase: "review", changes: [], disabled: false, act: noop,
+    },
+  });
+  const lastWithChoices = renderAgreementWalk(readyWithChoice, undefined, { kind: "flow", flowKey: "notify_owner" }, unfinishedOptions);
+  for (const [state, html] of Object.entries({ intermediateWithChoices, intermediateWithoutChoices, intermediateWithUpdatedChoices, lastWithChoices })) {
+    assert.equal([...html.matchAll(/Highbay won’t generate (?:a test|tests) for this unfinished flow/g)].length, 1, state);
+  }
+  const choicesBar = intermediateWithChoices.match(/<nav class="walk-bar"[^>]*>.*?<\/nav>/)?.[0] ?? "";
+  assert.doesNotMatch(choicesBar, /Highbay won’t generate|Choices to save/, "the Walk bar omits the agreement context when the flow shows it");
+  assert.match(choicesBar, /Review choices<\/a>/);
+  assert.doesNotMatch(intermediateWithChoices, /proposal-agreement-coverage|role="list" aria-label="Unfinished flows"/);
+  assert.doesNotMatch(intermediateWithChoices, /Agree and build<\/button>/);
+  assert.match(intermediateWithUpdatedChoices, /Review updated choices<\/a>/);
+  assert.doesNotMatch(intermediateWithUpdatedChoices, /proposal-agreement-coverage|role="list" aria-label="Unfinished flows"/);
+  assert.doesNotMatch(intermediateWithUpdatedChoices, /Agree and build<\/button>/);
+  assert.match(lastWithChoices, /proposal-agreement-coverage.*1 other flow/);
   const pendingChange = renderAgreementWalk({ state: "blocked", blockers: [{ kind: "pending_design_updates" }] }, undefined);
   assert.match(pendingChange, /Available when the Architect finishes your design update\./);
   assert.match(pendingChange, /<button[^>]*disabled[^>]*>Agree and build<\/button>/,
     "the last flow preserves the existing pending-update decision");
   assert.doesNotMatch(renderAgreementWalk({ state: "ready", blockers: [] }, true), /Agree and build/,
     "bookmarking a revision keeps its Walk read-only");
-  const scopeWithoutFlows = renderAgreementWalk({ state: "ready", blockers: [] }, undefined, scope, []);
+  const scopeWithoutFlows = renderAgreementWalk({ state: "ready", blockers: [] }, undefined, scope, { affectedFlows: [] });
   assert.equal([...scopeWithoutFlows.matchAll(/data-primary-action="true"[^>]*>Agree and build<\/button>/g)].length, 1,
     "a current Scope bookmark offers the Agreement once even when the proposal affects no flows");
-  assert.doesNotMatch(renderAgreementWalk({ state: "ready", blockers: [] }, true, scope, []), /Agree and build/,
+  assert.doesNotMatch(renderAgreementWalk({ state: "ready", blockers: [] }, true, scope, { affectedFlows: [] }), /Agree and build/,
     "opening the same Scope as a saved revision is read-only");
-  const scopeWithPendingEdit = renderAgreementWalk({ state: "blocked", blockers: [{ kind: "pending_design_updates" }] }, undefined, scope, []);
+  const scopeWithPendingEdit = renderAgreementWalk({ state: "blocked", blockers: [{ kind: "pending_design_updates" }] }, undefined, scope, { affectedFlows: [] });
   assert.match(scopeWithPendingEdit, /<button[^>]*disabled[^>]*>Agree and build<\/button>/,
     "the Scope bookmark reports the same pending Design update as the final flow");
 
@@ -25423,9 +25601,9 @@ test("earlier requests say what Agree needs and what a failed design read builds
   // beside that agreement.
   const [later, after] = ["8e9f", "9a0b"].map(change);
   const laterPending = [
-    { change_id: lookup, request_revision: lookup + "@1", state: { kind: "proposal" } },
+    { change_id: lookup, request_revision: lookup + "@1", state: { kind: "proposal", summary: "Lookup", review: emptyAgreementReview } },
     { change_id: later, request_revision: later + "@1", state: { kind: "agreed", agreed_revision: later + "@2" } },
-    { change_id: after, request_revision: after + "@1", state: { kind: "proposal" } },
+    { change_id: after, request_revision: after + "@1", state: { kind: "proposal", summary: "Later request", review: emptyAgreementReview } },
   ];
   const laterWorkspace = {
     ...workspace,
@@ -25544,7 +25722,7 @@ test("earlier requests say what Agree needs and what a failed design read builds
       address: savedAgreement, restore: () => resumed.push(agreement.request_revision) });
     const program = (setAside, target = later, others = [], earlier = agreedLater) => existingProgramBlocker({
       based_on: laterPending,
-      agreement: { state: "blocked", blockers: [{ kind: "existing_program", target_key: target, message: "The program is held." }, ...others] },
+      agreement: { review: emptyAgreementReview, state: "blocked", blockers: [{ kind: "existing_program", target_key: target, message: "The program is held." }, ...others] },
     }, earlier, setAside.map((revision) => row({ change_id: later, request_revision: later + revision })), row, "available");
     render(none, program(["@3", "@2"]));
     React.act(() => host.querySelector("[aria-label='Resume Email a pickup code']").click());
@@ -25654,6 +25832,41 @@ test("earlier requests say what Agree needs and what a failed design read builds
   }
 });
 
+test("saving the model a start waits for continues at the app's button", () => {
+  const React = requirePageTestDependency("react");
+  const { JSDOM } = requirePageTestDependency("jsdom");
+  const dom = new JSDOM("<!doctype html><html><body><div id=\"root\"></div></body></html>", { url: "http://localhost/views" });
+  const runtime = { window: dom.window, IS_REACT_ACT_ENVIRONMENT: true, queueMicrotask };
+  for (const key of ["document", "HTMLElement", "HTMLFormElement", "HTMLSelectElement", "HTMLInputElement", "Element",
+    "Node", "NodeFilter", "DocumentFragment", "CustomEvent", "Event", "MutationObserver", "getComputedStyle"]) {
+    runtime[key] = dom.window[key];
+  }
+  const prevGlobals = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  const root = createRoot(dom.window.document.getElementById("root"));
+  try {
+    const { LiveTrialPanel } = bundleChannelModule("src/features/verdict/live-trial-panel.tsx", new Map(), runtime);
+    const show = (start) => React.act(() => root.render(React.createElement(LiveTrialPanel, {
+      selection: { target_id: "tgt-1", candidate_commit: "abc1234" },
+      live: { live_target: { state: "none" } }, nextModel: { connection: { kind: "none" } }, start,
+      checking: false, verified: true, pending: false, draft: { serviceKey: "", words: "", modelDraft: null },
+      onChangeDraft: () => {}, onAsk: async () => true, onStart: () => {}, onCheckAgain: () => {},
+      onStop: () => {}, onConfigure: async () => true,
+    })));
+    show({ state: "refused", message: "This app needs a model.", modelRequired: true });
+    const name = dom.window.document.querySelector(".trial-model input");
+    name.focus();
+    assert.equal(dom.window.document.activeElement === name, true, "the model form takes focus");
+    show({ state: "sending" });
+    assert.equal(dom.window.document.activeElement.textContent, "Starting…",
+      "the closed form left the keyboard nowhere");
+  } finally {
+    React.act(() => root.unmount());
+    Object.assign(globalThis, prevGlobals);
+    dom.window.close();
+  }
+});
+
 test("LiveTrialPanel stays truthful about verification state and formats environments, providers, and pending actions", () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
@@ -25702,8 +25915,10 @@ test("LiveTrialPanel stays truthful about verification state and formats environ
     draft: { serviceKey: "", words: "", modelDraft: null },
     onChangeDraft: () => {},
     onAsk: async () => true,
+    onStart: () => {},
+    onCheckAgain: () => {},
     onStop: () => {},
-    onConfigure: () => {},
+    onConfigure: async () => true,
   };
 
   const unverifiedHtml = renderToStaticMarkup(React.createElement(LiveTrialPanel, { ...commonProps, verified: false }));
@@ -25718,9 +25933,103 @@ test("LiveTrialPanel stays truthful about verification state and formats environ
   assert.ok(verifiedHtml.includes("The verified result is running locally (simulated dependencies)."),
     "verified trial displays verified wording");
 
-  const pendingHtml = renderToStaticMarkup(React.createElement(LiveTrialPanel, { ...commonProps, verified: false, pending: true }));
-  assert.ok(pendingHtml.includes("Sending…") && pendingHtml.includes("Stopping…") && pendingHtml.includes("Saving…"),
-    "pending state surfaces explicit busy copy on Ask, Stop, and Save buttons");
+  const shown = (props) => {
+    const html = renderToStaticMarkup(React.createElement(LiveTrialPanel, { ...commonProps, verified: true, ...props }));
+    return {
+      html, text: html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " "),
+      buttons: [...html.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(([, label]) => label.replace(/<[^>]+>/g, "").trim()),
+    };
+  };
+  // Only the pressed button says that it waits for its reply.
+  const modelDraft = { serviceKey: "", words: "", modelDraft: { kind: "direct", provider: "openai", model: "gpt-5" } };
+  for (const [operation, label] of [
+    ["send_team_message", "Sending…"], ["stop_result", "Stopping…"], ["configure_model", "Saving…"],
+  ]) {
+    const { buttons } = shown({ pending: true, operation, draft: modelDraft });
+    assert.deepEqual([operation, buttons.filter((text) => text.endsWith("…"))], [operation, [label]]);
+  }
+
+  // Every state says what is happening and offers the one action that helps.
+  const none = { connection: { kind: "none" } };
+  const at = (live_target, props = {}) => shown({ live: { live_target }, nextModel: none, ...props });
+  const actions = ({ buttons }) => buttons.filter((label) =>
+    ["Start locally", "Starting…", "Check again", "Stop", "Try again", "Use this model and start"].includes(label));
+  const other = { ...baseLive.live_target, candidate_commit: "fff9999" };
+  const failed = {
+    state: "start_failed", candidate_commit: "abc1234", failed_at: "2026-12-09T19:00:00Z", failed_step: "start",
+    message: "The service stopped. Use check_project.",
+  };
+  for (const [name, view, text, action] of [
+    ["not running", at({ state: "none" }), "This result isn’t running.", ["Start locally"]],
+    ["another result runs", at(other), "Another result is running locally. Starting this one stops it.", ["Start locally"]],
+    ["another result starts", at({ state: "starting", candidate_commit: "fff9999", since: "" }), "Another result is starting.", []],
+    ["pressed", at({ state: "none" }, { start: { state: "sending" } }), "Starting locally…", ["Starting…"]],
+    ["starting", at({ state: "starting", candidate_commit: "abc1234", since: "" }), "You can leave this tab and come back.", ["Starting…"]],
+    ["running", at({ ...baseLive.live_target, active_model: none }), "is running locally", ["Stop"]],
+    ["start failed", at(failed), "Couldn’t start locally The service stopped.", ["Try again"]],
+    ["build failed", at({ ...failed, failed_step: "build" }),
+      "Couldn’t start locally The services or acceptance tests didn’t build. Ask the Builder to fix the services", ["Try again"]],
+    ["files not prepared", at({ ...failed, failed_step: "prepare" }),
+      "Couldn’t start locally Highbay couldn’t prepare this result’s files. Try again.", ["Try again"]],
+    ["another result failed to start", at({ ...failed, candidate_commit: "fff9999" }), "This result isn’t running.", ["Start locally"]],
+    ["ended", at({ state: "ended", candidate_commit: "abc1234", started_at: "", ended_at: "", message: "" }),
+      "The running app stopped on its own.", ["Start locally"]],
+    ["refused", at({ state: "none" }, { start: { state: "refused", message: "The change is not confirmed.", modelRequired: false } }),
+      "Couldn’t start locally The change is not confirmed.", ["Try again"]],
+    ["model required", at({ state: "none" }, { start: { state: "refused", message: "", modelRequired: true } }),
+      "This app uses a model. Choose one to start it.", ["Use this model and start"]],
+    ["reply lost", at({ state: "none" }, { start: { state: "unconfirmed" } }), "Highbay couldn’t confirm whether it started.", ["Check again"]],
+    ["not confirmed stopped", at({ state: "not_confirmed_stopped", candidate_commit: "abc1234", message: "Restart Highbay to clear it." }),
+      "Restart Highbay to clear it.", []],
+    ["cannot start", at({ state: "none" }, { cannotStart: "This build has ended." }), "This build has ended.", []],
+    ["cannot start, after the server refused an old tab's press",
+      at({ state: "none" }, { cannotStart: "This build has ended.", start: { state: "refused", message: "Ended.", modelRequired: false } }),
+      "This build has ended.", []],
+    ["wording changed and unread, starting", at(other, { wordingUnread: true }),
+      "Prompt wording changed, so nothing was stopped, and Highbay couldn’t load the current list.", ["Check again"]],
+    ["wording changed and unread, stopping", at({ ...baseLive.live_target, active_model: none }, { wordingUnread: true }),
+      "Prompt wording changed, so nothing was stopped, and Highbay couldn’t load the current list.", ["Check again"]],
+  ]) {
+    assert.ok(view.text.includes(text), `${name}: ${view.text}`);
+    assert.deepEqual([name, actions(view)], [name, action]);
+    assert.ok(!name.startsWith("cannot start") || !view.text.includes("Couldn’t start locally"), `${name}: one sentence says why`);
+    assert.equal(view.text.includes("Model for agents in your app"), name === "model required",
+      `${name}: an app shows its model only when one is chosen or needed`);
+  }
+  const prompts = [{ service_key: "refunds", prompt_id: "chat", version: "rev-two", sent_at: "", confirmed: true }];
+  for (const [action, changed, live, title, effect] of [
+    ["start", false, other, "Start this result?", "Another result is running with changed prompt wording."],
+    ["start", true, other, "Start this result?", "Prompt wording changed before the other app was stopped, so it is still running."],
+    ["stop", false, baseLive.live_target, "Stop this app?", "Stopping this app discards any changed prompt wording"],
+    ["stop", true, baseLive.live_target, "Stop this app?", "Prompt wording changed before this app was stopped, so it is still running."],
+  ]) {
+    // The list is the question's own, not the app's newer wording.
+    const newer = { ...live, prompts: [{ ...prompts[0], version: "rev-three" }] };
+    const dialog = at(newer, { question: { action, changed, prompts } }).html.match(/<dialog id="live-trial-question"[^]*<\/dialog>/)?.[0] ?? "";
+    assert.ok(dialog !== "" && !/^<dialog[^>]* inert/.test(dialog), `${action} ${changed}: the question is open`);
+    for (const words of [title, effect, "isn’t committed", "rev-two"]) assert.ok(dialog.includes(words), `${action} ${changed}: ${words}`);
+    assert.ok(!dialog.includes("rev-three"), `${action} ${changed}: a later read changed the list under the question`);
+    // Both lists say when the app may not use the wording they name.
+    const unsure = "rev-two · may not be in use yet";
+    const sent = [{ ...prompts[0], confirmed: false }];
+    assert.ok(at({ ...live, prompts: sent }, { question: { action, changed, prompts } }).text.includes(unsure) === (action === "stop") &&
+      at({ ...live, prompts }, { question: { action, changed, prompts: sent } }).text.includes(unsure) &&
+      !dialog.includes("may not be"), `${action} ${changed}: unconfirmed wording`);
+  }
+  assert.ok(!at(other).text.includes("isn’t running"), "one sentence says what runs when it is another result");
+  for (const failed_step of ["build", "prepare"]) {
+    assert.ok(!at({ ...failed, failed_step }).text.includes("check_project"), `${failed_step}: the page names none of the Builder's tools`);
+    assert.ok(at({ ...failed, failed_step }, { operatorTests: true }).text.includes(failed.message),
+      `${failed_step}: the message about an operator's own evaluator is the person's`);
+  }
+  const emphasized = (view) => /data-primary-action="true"[^>]*>(?:<[^>]+>)*Try again/.test(view.html);
+  assert.ok(emphasized(at(failed)) && emphasized(at({ ...failed, failed_step: "prepare" })) &&
+    !emphasized(at({ ...failed, failed_step: "build" })) &&
+    !emphasized(at({ state: "none" }, { start: { state: "refused", message: "", modelRequired: false } })),
+    "trying again is the step to emphasize only when nothing has to be fixed or changed first");
+  assert.ok(at({ state: "none" }, { nextModel: commonProps.nextModel }).text.includes("OpenAI · gpt-5"), "a saved model stays in view");
+  assert.ok(at({ state: "none" }, { operatorTests: true }).text.includes("None chosen"),
+    "Highbay cannot tell whether an operator's evaluator needs a model, so the choice stays offered");
 });
 
 test("Whole-surface polish deduplicates branch labels and Pulse calls, hides empty Walk panes and silent banners, and keeps QuickMessage honest", () => {
@@ -26180,7 +26489,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
         stale_target: false,
         rechecks: [],
       }],
-      agreement: {
+      agreement: { review: emptyAgreementReview,
         state: "blocked",
         blockers: [{ kind: "review_note", target_key: "f-decline", message: "Needs linked decision" }],
       },
@@ -26779,7 +27088,7 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
     revision: { change_id: "chg-orders", request_revision: "rev-1", summary: "Checkout order", status: "proposed", earlier_answer_reviews: [], question_carries: [] },
     snapshot: {
       ...baseSnapshot,
-      agreement: { state: "ready", blockers: [] },
+      agreement: { review: emptyAgreementReview, state: "ready", blockers: [] },
     },
     decisionKey: undefined,
     designUpdates: [],
@@ -32279,7 +32588,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
             status: "needs_confirmation", refresh_state: "succeeded",
             decisions: [], decision_answers: [], decision_removals: [], skeptic_findings: [],
             services: [], flows: [], changes: [], design_docs: [], design_checks: [], story_sources: [],
-            agreement: { state: "ready", blockers: [] },
+            agreement: { review: emptyAgreementReview, state: "ready", blockers: [] },
           };
           const declineUpdate = (id, status) => ({
             update_id: id,
@@ -33559,8 +33868,10 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     onChangeDraft: () => {},
     onOpenChannel: () => {},
     onAsk: async () => true,
+    onStart: () => {},
+    onCheckAgain: () => {},
     onStop: () => {},
-    onConfigure: () => {},
+    onConfigure: async () => true,
   };
   // 3a. verificationAgreedFlows never makes false uncovered or waiting claims.
   assert.equal(verificationEarlierFailures(passedResult, { current_target_id: "tgt-1", runs: [passedResult, earlierFailed, earlierStopped] }).length, 1,
@@ -33863,10 +34174,21 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     onNavigate: () => {},
     pending: false,
   }));
-  assert.ok(tryTabHtml.includes('id="live-trial-panel"') && tryTabHtml.includes("Ask a Builder to start it") && tryTabHtml.includes('value="gpt-5"'),
+  assert.ok(tryTabHtml.includes('id="live-trial-panel"') && tryTabHtml.includes("Start locally") && tryTabHtml.includes('value="gpt-5"'),
     "Validate Try it live tab renders LiveTrialPanel inline and restores preserved draft state");
   assert.match(tryTabHtml, /<h3 class="trial-model-heading">Model for agents in your app<\/h3>/);
   assert.doesNotMatch(tryTabHtml, /<details/);
+  const { cannotStartResult } = bundleModule("src/workspace-live-trial.ts");
+  const currentResult = { kind: "verdict", id: "chg-1", runID: "run-3" };
+  for (const [name, runID, buildOpen, current, label, address] of [
+    ["the current version has a result", "run-1", true, currentResult, "Open current result", { ...currentResult, tab: "try" }],
+    ["the current version has none yet", "run-1", true, undefined, "Open build", { kind: "build" }],
+    ["the build's newer code has no result yet", "run-3", true, currentResult, "Open build", { kind: "build" }],
+    ["no build is open", "run-1", false, undefined, "Open Work", { kind: "project" }],
+  ]) {
+    const { next } = cannotStartResult(runID, buildOpen, current);
+    assert.deepEqual([name, next.label, { ...next.address }], [name, label, address]);
+  }
   const { createCompanionController } = bundleModule("src/workspace-companion-controller.ts");
   let configureCalls = 0;
   const companion = createCompanionController({
@@ -33952,6 +34274,170 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   await clearConfigPromise;
   assert.equal(inflightCompanion.trialDraftFor(commit).modelDraft, null,
     "unedited model draft clears cleanly when configure_model succeeds");
+
+  // 3g. A press of Start locally follows the live target, and keeps its own
+  // reply only for what that read cannot show.
+  const startCase = async (reply, next, options = {}) => {
+    let live = { state: "none" };
+    const sent = [];
+    const starting = createCompanionController({
+      request: async (op, payload) => {
+        if (op === "get_live_target") return { ok: true, result: { live_target: live } };
+        if (op === "get_model_connection") return { ok: true, result: { connection: { kind: "none" } } };
+        sent.push([op, JSON.parse(JSON.stringify(payload))]);
+        if (op !== "start_result") return { ok: true, result: {} };
+        live = next;
+        return reply;
+      },
+      refresh: () => starting.refreshLiveTrial(commit, ac.signal),
+      render: () => {}, canAct: () => true, readError: () => null, announceStatus: () => {}, openChannel: () => {},
+    });
+    await starting.refreshLiveTrial(commit, ac.signal);
+    await starting.startLiveTrial(commit, "chg-1");
+    assert.deepEqual(sent, [["start_result", { change_id: "chg-1", candidate_commit: commit, discard_prompts: [] }]]);
+    const settled = starting.state.trialStart;
+    if (options.later !== undefined) live = options.later;
+    await options.then?.(starting);
+    await starting.refreshLiveTrial(commit, ac.signal);
+    return [settled?.state, settled?.modelRequired, starting.state.trialStart?.state];
+  };
+  const declared = (name, status) => ({ ok: false, kind: "error", status, message: name,
+    body: { name, id: "1", message: name, temporary: false, timeout: false, fault: false } });
+  const lostReply = { ok: false, kind: "network", message: "" };
+  const runs = { state: "running", candidate_commit: commit, url: "", started_at: "1", prompts: [], active_model: { connection: { kind: "none" } } };
+  const drafted = { ...runs, candidate_commit: "d".repeat(40) };
+  for (const [name, expected, ...run] of [
+    ["started", [undefined, undefined, undefined], { ok: true, result: {} }, runs],
+    ["a failed start is read from the server", [undefined, undefined, undefined], declared("live_target_failed", 422),
+      { state: "start_failed", candidate_commit: commit, failed_at: "1", failed_step: "build", message: "" }],
+    ["a refusal stays until the app changes", ["refused", false, "refused"], declared("conflict", 409), { state: "none" }],
+    ["a refusal declared with 501 is not a lost reply", ["refused", false, "refused"], declared("live_target_unavailable", 501), { state: "none" }],
+    ["a refusal ends once an app runs", ["refused", false, undefined], declared("conflict", 409), { state: "none" }, { later: runs }],
+    ["changed prompt wording keeps a refusal", ["refused", false, "refused"], declared("conflict", 409), drafted,
+      { later: { ...drafted, prompts: [{ prompt_id: "chat", version: "2", sent_at: "1", confirmed: true }] } }],
+    ["saving a model answers a start that needed one", ["refused", true, undefined], declared("live_model_required", 409), { state: "none" },
+      { then: (trial) => trial.updateLiveTrial(commit, "configure_model", { provider: "openai", model_name: "gpt-5" }) }],
+    ["a lost reply the server shows is not in doubt", [undefined, undefined, undefined], lostReply, runs],
+    ["a lost reply stays in doubt", ["unconfirmed", undefined, "unconfirmed"], lostReply, { state: "none" }],
+    ["a later read answers a lost reply", ["unconfirmed", undefined, undefined], lostReply, { state: "none" }, { later: runs }],
+    ["Check again answers a lost reply", ["unconfirmed", undefined, undefined], lostReply, { state: "none" }, { then: (trial) => trial.checkLiveTrial() }],
+  ]) assert.deepEqual([name, await startCase(...run)], [name, expected]);
+
+  // 3h. Start and Stop never discard wording the person did not agree to lose.
+  // The stub compares a request's list with the app's wording as the server does.
+  for (const action of ["start", "stop"]) {
+    const draftOf = (version, prompt_id = "chat") => ({ prompt_id, version, sent_at: "1", confirmed: true });
+    const listed = (prompts) => prompts.map(({ prompt_id, version }) => ({ prompt_id, version }));
+    const app = { ...runs, candidate_commit: action === "start" ? "d".repeat(40) : commit };
+    const trialOf = async (prompts) => {
+      const server = { live: { ...app, prompts }, readable: true, sent: [] };
+      const trial = createCompanionController({
+        request: async (op, payload) => {
+          if (op === "get_live_target") return server.readable ? { ok: true, result: { live_target: server.live } } : lostReply;
+          if (op === "get_model_connection") return { ok: true, result: { connection: { kind: "none" } } };
+          const reviewed = JSON.parse(JSON.stringify(payload.discard_prompts));
+          server.sent.push([op, reviewed]);
+          const current = server.live.state === "running" ? listed(server.live.prompts) : [{ prompt_id: "gone", version: "1" }];
+          if (!current.every((item) => reviewed.some((seen) => JSON.stringify(seen) === JSON.stringify(item)))) {
+            return declared("prompt_wording_changed", 409);
+          }
+          server.live = action === "start" ? { ...runs, started_at: "2" } : { state: "none" };
+          return { ok: true, result: {} };
+        },
+        refresh: () => trial.refreshLiveTrial(commit, ac.signal),
+        render: () => {}, canAct: () => true, readError: () => null, announceStatus: () => {}, openChannel: () => {},
+      });
+      await trial.refreshLiveTrial(commit, ac.signal);
+      const press = () => action === "start" ? trial.startLiveTrial(commit, "chg-1") : trial.stopLiveTrial(commit);
+      return { server, trial, press };
+    };
+    const asks = ({ state }) => state.trialQuestion && [state.trialQuestion.changed, listed(state.trialQuestion.prompts)];
+    const equal = (got, want, why) => assert.equal(JSON.stringify(got), JSON.stringify(want), `${action}: ${why}`);
+    const first = draftOf("1");
+    const second = draftOf("2");
+
+    // The page read no changed wording. A Builder added some before the press.
+    const { server, trial, press } = await trialOf([]);
+    server.live = { ...app, prompts: [first] };
+    await press();
+    equal(server.sent, [[action + "_result", []]], "the press lists what the page showed");
+    equal(asks(trial), [true, listed([first])], "the refusal did not ask with the current list");
+    server.live = { ...app, prompts: [second] };
+    await trial.refreshLiveTrial(commit, ac.signal);
+    equal(asks(trial), [true, listed([first])], "a later read changed the list under the question");
+    const shown = trial.state.trialQuestion;
+    await trial.answerTrialQuestion(shown);
+    equal(server.sent.at(-1)[1], listed([first]), "the answer listed wording the question did not show");
+    equal(asks(trial), [true, listed([second])], "newer wording did not ask again");
+    // The dialog's buttons stay those of the first question until the page is
+    // drawn again. Pressing them answers and closes nothing.
+    await trial.answerTrialQuestion(shown);
+    trial.closeTrialQuestion(shown);
+    equal([server.sent.length, asks(trial)], [2, [true, listed([second])]], "a press in the earlier dialog answered the newer question");
+    await trial.answerTrialQuestion(trial.state.trialQuestion);
+    equal([trial.state.trialQuestion, trial.state.trialStart, trial.state.trialLive.live_target.state],
+      [undefined, undefined, action === "start" ? "running" : "none"], "agreeing to the current list did not finish");
+
+    // Wording on screen is asked about before anything is sent.
+    const asked = await trialOf([first]);
+    await asked.press();
+    equal([asked.server.sent, asks(asked.trial)], [[], [false, listed([first])]], "wording on screen was not asked about first");
+    asked.trial.closeTrialQuestion(asked.trial.state.trialQuestion);
+    equal([asked.server.sent, asks(asked.trial)], [[], undefined], "Cancel sent something or kept the question");
+    await asked.press();
+    asked.server.live = { state: "none" };
+    await asked.trial.refreshLiveTrial(commit, ac.signal);
+    equal(asks(asked.trial), undefined, "the question outlived its app");
+
+    // Without a new read there is no current list to ask about.
+    const unread = await trialOf([]);
+    unread.server.live = { ...app, prompts: [first] };
+    unread.server.readable = false;
+    await unread.press();
+    equal([asks(unread.trial), unread.trial.state.trialWordingUnread], [undefined, commit], "a failed read asked from an outdated list");
+    unread.server.readable = true;
+    await unread.trial.checkLiveTrial();
+    equal([asks(unread.trial), unread.trial.state.trialWordingUnread], [undefined, undefined], "Check again did not clear the failed read");
+    await unread.press();
+    equal(asks(unread.trial), [false, listed([first])], "the next press did not ask with the list just read");
+
+    // The app ended meanwhile, so nothing is left to ask about.
+    const gone = await trialOf([]);
+    gone.server.live = { state: "none" };
+    await gone.press();
+    equal([asks(gone.trial), gone.trial.state.trialStart?.state], [undefined, action === "start" ? "refused" : undefined],
+      "a refused request with no app left");
+  }
+
+  // A start of one result is under way while the person opens the running
+  // result and presses Stop. Its refusal keeps their open question, and its own
+  // tab says that nothing started.
+  {
+    const app = "d".repeat(40);
+    let refuse;
+    const live = { ...runs, candidate_commit: app, prompts: [{ prompt_id: "chat", version: "1", sent_at: "1", confirmed: true }] };
+    let observed = { ...live, prompts: [] };
+    const trial = createCompanionController({
+      request: async (op) => {
+        if (op === "get_live_target") return { ok: true, result: { live_target: observed } };
+        if (op === "get_model_connection") return { ok: true, result: { connection: { kind: "none" } } };
+        return new Promise((resolve) => { refuse = () => resolve(declared("prompt_wording_changed", 409)); });
+      },
+      refresh: async () => true,
+      render: () => {}, canAct: () => true, readError: () => null, announceStatus: () => {}, openChannel: () => {},
+    });
+    await trial.refreshLiveTrial(commit, ac.signal);
+    const start = trial.startLiveTrial(commit, "chg-1");
+    observed = live;
+    await trial.refreshLiveTrial(app, ac.signal);
+    await trial.stopLiveTrial(app);
+    const open = trial.state.trialQuestion;
+    refuse();
+    await start;
+    assert.equal(open?.action, "stop");
+    assert.equal(trial.state.trialQuestion, open, "a refused start replaced the question the person had open");
+    assert.deepEqual([trial.state.trialStart?.commit, trial.state.trialStart?.state], [commit, "refused"]);
+  }
 
   // 4. ProjectChannel renders a person question's service post in place, with
   // no addressed-to-you cue: the post itself is the question thread.
@@ -42343,7 +42829,7 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
       architecture: agreementArchitectureForProposal({
         currentDesign: true,
         snapshot: {
-          agreement: { blockers },
+          agreement: { review: emptyAgreementReview, blockers },
           proposal_architecture: includeEvidence ? evidence : undefined,
           repository_document_commit: expectedCommit,
           system_context_views: [],

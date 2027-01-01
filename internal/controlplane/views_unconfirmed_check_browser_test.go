@@ -40,11 +40,12 @@ func TestViewsPageConfirmsAnUnconfirmedCheckInARealBrowser(t *testing.T) {
 	if err != nil {
 		missingPageTool(t, "node is required to drive the browser through DevTools")
 	}
-	// The checkout is a Goa design module, the only kind of project whose
-	// first use runs a dependency check, with resolved manifests.
+	// The checkout has a Goa design and application code, so Discover offers
+	// an adoption choice before running the dependency check.
 	const module = "example.com/orders/services/a-very-long-module-path-that-has-to-wrap/inside-the-card"
 	repo := realTempDir(t)
 	writeWorkspaceFiles(t, repo, testmodule.Module(t, module, "", map[string]string{
+		"app.go":           "package orders\n",
 		"design/design.go": "package design\nimport . \"goa.design/goa/v3/dsl\"\nvar _ = API(\"orders\", func() {})\n",
 	}))
 	require.NoError(t, initCommittedFixtureGit(repo))

@@ -14,6 +14,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/testchange"
 )
 
 const (
@@ -113,8 +114,8 @@ func TestProposalReportsDroppedAndEditedAgreedExamples(t *testing.T) {
 	t.Run("dropped example", func(t *testing.T) {
 		cp, _ := obligationsControlPlane(t)
 		agreed := confirmObligationsFixture(t, cp)
-		revised, err := cp.ReviseChange(agreedGuide, obligationsRevision(
-			agreed.RequestRevision, nil, []string{"check_02"}, nil))
+		revised, err := testchange.OpenedDesignCard(cp.ReviseChange(agreedGuide, obligationsRevision(
+			agreed.RequestRevision, nil, []string{"check_02"}, nil)))
 		require.NoError(t, err)
 		proposal := revised.ProposedRevision
 		require.NotNil(t, proposal)
@@ -138,12 +139,12 @@ func TestProposalReportsDroppedAndEditedAgreedExamples(t *testing.T) {
 	t.Run("edited example", func(t *testing.T) {
 		cp, _ := obligationsControlPlane(t)
 		agreed := confirmObligationsFixture(t, cp)
-		revised, err := cp.ReviseChange(agreedGuide, obligationsRevision(
+		revised, err := testchange.OpenedDesignCard(cp.ReviseChange(agreedGuide, obligationsRevision(
 			agreed.RequestRevision,
 			[]*genhighbay.CP1RevisionAnalysisExample{
 				obligationsExample("check_01", obligationsEditedOutcome),
 				obligationsExample("check_02", "Card refund in 3 days"),
-			}, nil, nil))
+			}, nil, nil)))
 		require.NoError(t, err)
 		proposal := revised.ProposedRevision
 		require.NotNil(t, proposal)
@@ -164,12 +165,12 @@ func TestProposalReportsDroppedPreservedBehavior(t *testing.T) {
 	t.Parallel()
 	cp, _ := obligationsControlPlane(t)
 	agreed := confirmObligationsFixture(t, cp)
-	revised, err := cp.ReviseChange(agreedGuide, obligationsRevision(
+	revised, err := testchange.OpenedDesignCard(cp.ReviseChange(agreedGuide, obligationsRevision(
 		agreed.RequestRevision,
 		[]*genhighbay.CP1RevisionAnalysisExample{
 			obligationsExample("check_01", "Instant store credit"),
 			obligationsExample("check_02", "Card refund in 3 days"),
-		}, nil, []string{obligationsPreservedTwo, obligationsPreservedNew}))
+		}, nil, []string{obligationsPreservedTwo, obligationsPreservedNew})))
 	require.NoError(t, err)
 	proposal := revised.ProposedRevision
 	require.NotNil(t, proposal)
@@ -195,9 +196,9 @@ func TestAgreementGateCountsEveryUnresolvedKind(t *testing.T) {
 		Question: payoutQuestion, Options: []string{"Store credit", "Gift card"},
 		DraftOption: &storeCredit,
 	}
-	revised, err := cp.ReviseChange(agreedGuide, obligationsRevision(
+	revised, err := testchange.OpenedDesignCard(cp.ReviseChange(agreedGuide, obligationsRevision(
 		agreed.RequestRevision, nil, []string{"check_02"},
-		[]string{obligationsPreservedTwo}, reviseQuestionEdit(payout, changedQuestion)))
+		[]string{obligationsPreservedTwo}, reviseQuestionEdit(payout, changedQuestion))))
 	require.NoError(t, err)
 	proposal := revised.ProposedRevision
 	require.NotNil(t, proposal)
@@ -274,12 +275,12 @@ func TestAcceptedExampleEditCarriesOnlyWhileTextsAreUnchanged(t *testing.T) {
 	t.Parallel()
 	cp, opts := obligationsControlPlane(t)
 	agreed := confirmObligationsFixture(t, cp)
-	revised, err := cp.ReviseChange(agreedGuide, obligationsRevision(
+	revised, err := testchange.OpenedDesignCard(cp.ReviseChange(agreedGuide, obligationsRevision(
 		agreed.RequestRevision,
 		[]*genhighbay.CP1RevisionAnalysisExample{
 			obligationsExample("check_01", obligationsEditedOutcome),
 			obligationsExample("check_02", "Card refund in 3 days"),
-		}, nil, nil))
+		}, nil, nil)))
 	require.NoError(t, err)
 	proposal := revised.ProposedRevision
 	require.NotNil(t, proposal)
@@ -308,7 +309,7 @@ func TestAcceptedExampleEditCarriesOnlyWhileTextsAreUnchanged(t *testing.T) {
 			obligationsExample("check_02", "Card refund in 3 days"),
 		}, nil, nil)
 	reviseAgain.RevisionNote = "Edit the example outcome again."
-	again, err := reopened.ReviseChange(agreedGuide, reviseAgain)
+	again, err := testchange.OpenedDesignCard(reopened.ReviseChange(agreedGuide, reviseAgain))
 	require.NoError(t, err)
 	require.Len(t, again.ProposedRevision.EarlierExampleReviews, 1,
 		"accepting one edit does not approve a different edit")
@@ -324,9 +325,9 @@ func TestKeptExampleAndAcceptedPreservedRemovalClearTheGate(t *testing.T) {
 	t.Parallel()
 	cp, _ := obligationsControlPlane(t)
 	agreed := confirmObligationsFixture(t, cp)
-	revised, err := cp.ReviseChange(agreedGuide, obligationsRevision(
+	revised, err := testchange.OpenedDesignCard(cp.ReviseChange(agreedGuide, obligationsRevision(
 		agreed.RequestRevision, nil, []string{"check_02"},
-		[]string{obligationsPreservedTwo}))
+		[]string{obligationsPreservedTwo})))
 	require.NoError(t, err)
 	proposal := revised.ProposedRevision
 	require.NotNil(t, proposal)
@@ -434,7 +435,7 @@ func TestSavedStudioProposalKeepsAgreementReadersConsistent(t *testing.T) {
 		agreed.RequestRevision, []*genhighbay.CP1RevisionAnalysisExample{}, []string{"check_01", "check_02"}, nil,
 	)
 	revision.StoryRefreshOpID = &refresh
-	changed, err := cp.ReviseChange(agreedGuide, revision)
+	changed, err := testchange.OpenedDesignCard(cp.ReviseChange(agreedGuide, revision))
 	require.NoError(t, err)
 	require.NotNil(t, changed.ProposedRevision)
 	requestRevision := changed.ProposedRevision.RequestRevision
@@ -456,8 +457,7 @@ func TestSavedStudioProposalKeepsAgreementReadersConsistent(t *testing.T) {
 	}
 	require.NotNil(t, detail.Agreement)
 	require.Equal(t, "skeptic_running", detail.Agreement.State, "%+v", detail.Agreement.Blockers)
-	guideView, err := cp.GetChange(agreedGuide, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
-	require.NoError(t, err)
+	guideView := mustGetChange(t, cp, agreedGuide, card.ChangeID)
 	require.NotNil(t, guideView.ProposedRevision)
 	assert.Empty(t, guideView.ProposedRevision.EarlierExampleReviews)
 
@@ -498,8 +498,7 @@ func acceptAllObligations(
 ) *genhighbay.ChangeCard {
 	t.Helper()
 	for range 10 {
-		current, err := cp.GetChange(ctx, &genhighbay.GetChangePayload{ChangeID: changeID})
-		require.NoError(t, err)
+		current := mustGetChange(t, cp, ctx, changeID)
 		proposal := current.ProposedRevision
 		if proposal == nil {
 			return current
@@ -522,7 +521,7 @@ func acceptAllObligations(
 		if len(submissions) == 0 {
 			return current
 		}
-		_, err = cp.AnswerDecisions(ctx, &genhighbay.AnswerDecisionsPayload{
+		_, err := cp.AnswerDecisions(ctx, &genhighbay.AnswerDecisionsPayload{
 			ChangeID: changeID, RequestRevision: proposal.RequestRevision, Answers: submissions,
 		})
 		require.NoError(t, err)
@@ -581,7 +580,7 @@ func applyObligationUpdate(
 	payload.RequestRevision = work.RequestRevision
 	updateID := work.UpdateID
 	payload.DesignUpdateID = &updateID
-	applied, err := cp.ReviseChange(agreedGuide, payload)
+	applied, err := testchange.OpenedDesignCard(cp.ReviseChange(agreedGuide, payload))
 	require.NoError(t, err)
 	require.NotNil(t, applied.ProposedRevision)
 	return applied

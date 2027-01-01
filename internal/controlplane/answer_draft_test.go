@@ -10,6 +10,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -48,6 +49,8 @@ func TestSendTeamMessageRecordsTheUsersAnswers(t *testing.T) {
 		sent []RequestedAnswer
 		// draft and pending are what a read reports afterwards.
 		draft, pending map[string]string
+		// reviewed pairs each accepted answer with the question shown at Agreement.
+		reviewed []*genhighbay.AgreementAnswer
 	}{
 		{
 			// Text that equals an option apart from surrounding spaces is
@@ -59,6 +62,7 @@ func TestSendTeamMessageRecordsTheUsersAnswers(t *testing.T) {
 				{QuestionID: notice, Question: noticeQuestion, Answer: "Nobody", Option: true, Implemented: true},
 			},
 			draft: map[string]string{notice: "Nobody"}, pending: map[string]string{payout: "Store credit"},
+			reviewed: []*genhighbay.AgreementAnswer{{QuestionID: notice, Question: noticeQuestion, Answer: "Nobody"}},
 		},
 		{
 			name:    "the user's own text waits for the guide, without surrounding spaces, beside the answer recorded earlier",
@@ -71,6 +75,7 @@ func TestSendTeamMessageRecordsTheUsersAnswers(t *testing.T) {
 			answers: map[string]string{payout: payoutDraft},
 			sent:    []RequestedAnswer{{QuestionID: payout, Question: payoutQuestion, Answer: payoutDraft, Option: true, Implemented: true}},
 			draft:   map[string]string{payout: payoutDraft}, pending: map[string]string{notice: "Only the store manager"},
+			reviewed: []*genhighbay.AgreementAnswer{{QuestionID: payout, Question: payoutQuestion, Answer: payoutDraft}},
 		},
 	} {
 		t.Run(step.name, func(t *testing.T) {
@@ -80,6 +85,10 @@ func TestSendTeamMessageRecordsTheUsersAnswers(t *testing.T) {
 			assert.Equal(t, step.draft, read.DraftAnswers)
 			assert.Equal(t, step.pending, read.PendingAnswers)
 			assert.Equal(t, card.RequestRevision, read.RequestRevision, "recorded answers are not part of the revision")
+			snapshot := readDecisionSnapshot(t, cp, agreedUser, card.ChangeID, card.RequestRevision)
+			require.NotNil(t, snapshot.Agreement)
+			require.NotNil(t, snapshot.Agreement.Review)
+			assert.Equal(t, nonNilSlice(step.reviewed), snapshot.Agreement.Review.Answers)
 		})
 	}
 }
@@ -355,6 +364,36 @@ func TestReviseChangeImplementsTheAnswersTheUserWaitsFor(t *testing.T) {
 	assert.Nil(t, read.PendingAnswers)
 }
 
+// TestAgreementRefusesAChangedDraftAnswer keeps the proposal revision fixed
+// while another tab records a newer answer. Only the newer answer can agree.
+func TestAgreementRefusesAChangedDraftAnswer(t *testing.T) {
+	t.Parallel()
+	cp, _, card := answerFixture(t)
+	payout, notice := card.Ambiguities[0].ID, card.Ambiguities[1].ID
+	require.NoError(t, sendAnswers(cp, card.RequestRevision, map[string]string{notice: "The customer"}))
+	opened := readChange(t, cp)
+	require.Equal(t, "The customer", opened.DraftAnswers[notice])
+	require.NoError(t, sendAnswers(cp, card.RequestRevision, map[string]string{notice: "Nobody"}))
+	current := readChange(t, cp)
+	require.Equal(t, opened.RequestRevision, current.RequestRevision)
+	require.Equal(t, "Nobody", current.DraftAnswers[notice])
+
+	// Confirm can still supply the payout answer that neither tab saved.
+	payload := &genhighbay.ConfirmIntentPayload{
+		ChangeID: card.ChangeID, RequestRevision: opened.RequestRevision, Examples: opened.Examples,
+		Answers: map[string]string{payout: payoutDraft, notice: opened.DraftAnswers[notice]},
+	}
+	_, err := cp.ConfirmIntent(agreedUser, payload)
+	assertServiceError(t, err, "conflict")
+	assert.ErrorContains(t, err, "review the updated answers")
+	require.Equal(t, current, readChange(t, cp), "a stale agreement must preserve the newer answer")
+
+	payload.Answers[notice] = current.DraftAnswers[notice]
+	confirmed, err := cp.ConfirmIntent(agreedUser, payload)
+	require.NoError(t, err)
+	assert.Equal(t, payload.Answers, confirmed.Answers)
+}
+
 // TestARevisionKeepsTheAnswersTheUserChose asks for another option and then
 // takes the request back by choosing the draft's option again, so both
 // recorded answers are ones the revision accepts. A revision made from the
@@ -582,7 +621,7 @@ view.close();
 	payload := answerRevision(work.RequestRevision)
 	payload.RevisionNote = "Apply the user's approval to remove the notification question."
 	payload.DesignUpdateID = &work.UpdateID
-	applied, err := cp.ReviseChange(agreedGuide, payload)
+	applied, err := testchange.OpenedDesignCard(cp.ReviseChange(agreedGuide, payload))
 	require.NoError(t, err)
 	require.NotNil(t, applied.ProposedRevision)
 	assert.Empty(t, applied.ProposedRevision.EarlierAnswerReviews)
@@ -694,8 +733,7 @@ func sendAnswers(cp *ControlPlane, revision string, answers map[string]string) e
 // readChange reads "chg" as its owner.
 func readChange(t *testing.T, cp *ControlPlane) *genhighbay.ChangeCard {
 	t.Helper()
-	card, err := cp.GetChange(agreedUser, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
+	card := mustGetChange(t, cp, agreedUser, "chg")
 	return card
 }
 
@@ -704,7 +742,7 @@ func readChange(t *testing.T, cp *ControlPlane) *genhighbay.ChangeCard {
 func reviseAnswered(
 	cp *ControlPlane, revision string, edits ...*genhighbay.AmbiguityEdit,
 ) (*genhighbay.ChangeCard, error) {
-	return cp.ReviseChange(agreedGuide, answerRevision(revision, edits...))
+	return testchange.OpenedDesignCard(cp.ReviseChange(agreedGuide, answerRevision(revision, edits...)))
 }
 
 // answerRevision prepares a revision of "chg" using its existing example.

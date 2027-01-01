@@ -245,7 +245,7 @@ func (c *ControlPlane) liveLaunch(use liveModelUse) ([]string, []modelsettings.S
 	c.modelMu.Lock()
 	defer c.modelMu.Unlock()
 	if use == liveModelRequired && c.liveModel.Kind() == genhighbay.ModelEndpointKindNone {
-		return nil, nil, genhighbay.ModelEndpoint{}, genhighbay.MakeLiveTargetUnavailable(errors.New(msgLiveModelRequired))
+		return nil, nil, genhighbay.ModelEndpoint{}, genhighbay.MakeLiveModelRequired(errors.New(msgLiveModelRequired))
 	}
 	env := liveTargetEnv(c.liveBaseEnv, c.liveModel)
 	if direct, ok := c.liveModel.AsDirect(); ok {

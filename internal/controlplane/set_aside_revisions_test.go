@@ -68,8 +68,7 @@ func TestSetAsideHoldsTheCurrentAgreement(t *testing.T) {
 				basis = []buildAgreement{orderedAgreementFixture(t, cp, "a-receipts")}
 			}
 			older := orderedAgreementFixture(t, cp, "b-refunds", basis...)
-			card, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: older.ChangeID})
-			require.NoError(t, err)
+			card := mustGetChange(t, cp, user, older.ChangeID)
 			build := numberedTargetFixture(t, cp, card, 1)
 			build.Targets[0].Agreements = append(slices.Clone(basis), older)
 			state := projectBuilds{Current: &build}
@@ -169,7 +168,7 @@ func TestEarlierRequestStandingUsesTheCurrentAgreement(t *testing.T) {
 	}{
 		{"older agreement saved", buildAgreement(ref), agreed, programPending},
 		{"current agreement set aside", current, agreed, programWithdrawn},
-		{"proposal beside an older agreement", current, proposalState, programPending},
+		{"proposal beside an older agreement", current, waitingAt("Review larger refunds", nil), programPending},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

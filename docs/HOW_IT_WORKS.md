@@ -39,6 +39,8 @@ Run `highbay` in an empty folder, a Git repository, or an existing Highbay
 project. In a folder without source code, the browser asks what you would like
 to build. If the folder has a Git repository with no commits, Highbay adds the
 starter as the first commit on your current branch and keeps your notes.
+The starter has a design, diagram, and empty Story. The first change adds
+services and tests. **Current design** appears after the first merge.
 Unstage files you want to keep in the working tree. If you make an initial
 commit, commit only documentation. Describe the outcome, who needs it, and
 constraints or existing systems the Architect should know about. You can add
@@ -374,7 +376,7 @@ observed repository class, module path, commit, and any readiness findings:
   migration's branch to continue.
 
 In an attached coding session using `/highbay` or `$highbay`, `begin_change`
-saves your request and returns the current setup state. Finish any baseline
+saves your request and opens it for the Architect. Finish any baseline
 check, boundary review, or service selection in Discover before the Architect
 saves its first proposal. Until the project's first change merges, the
 Architect can plan each request from the committed files but runs no design
@@ -464,6 +466,19 @@ remove the question or ask the Architect to restore your earlier choice.
 **Agree and build** also agrees each earlier proposal the design builds on,
 in order, when they are all ready. Otherwise the agreement lists what it waits
 for and links to the current version of any earlier request that changed.
+The Agreement panel and the last step of the Walk show the answers and choices
+you are accepting and the earlier choices you are ending. If another tab saves
+a different answer while you read, review that answer before agreeing. If a
+choice or an earlier request changes, check the updated proposal before agreeing.
+When several requests are ready together, Highbay saves them in the order
+shown. If it stops partway, it links to the agreements it saved and names
+where to continue. If all agreements saved but the build did not start,
+retry the build from the saved agreement without agreeing again.
+
+An agreement keeps the choices and removals you reviewed. If you change a
+choice from email to text and later choose email again, Highbay shows the new
+choice on proposals that rely on it. Your earlier agreement keeps the choice
+you made there.
 When Highbay offers **Review earlier requests**, open it to see
 the exact revisions in order, including any additional request the new design
 needs. Add any instructions and select **Request updated proposal**. If an
@@ -991,13 +1006,25 @@ for input in its terminal).
 
 ## Trying prompt wording on a live target
 
-Open the **Try it live** tab in **Validate** to see whether that candidate is
-running. The panel shows its services, environment, prompts, and the model
-chosen when it started. If a different candidate is running, ask a Builder to
-start or try the one you selected. Choose a service to send the request to its
-Builder. Everyone in Project channel can read the request. Changes to the
-app's model settings apply on its next start. A generated test program that
-starts without a model gateway runs locally without choosing a model.
+Open the **Try it live** tab in **Validate** and press **Start locally** to run
+that result on your computer. Building and starting it can take a few minutes,
+and it continues if you leave the tab. Once it runs, the tab lists each
+service's address, the environment, and the prompts and model in use. **Stop**
+ends it. If it couldn't start, the tab says why until the next start.
+
+Highbay runs one result at a time, so starting another one stops the first. If
+the running app has changed prompt wording, Highbay lists it and asks before you
+stop that app or start another result, because wording that isn't committed is
+lost. Wording marked **may not be in use yet** was sent to the app, but the app
+hasn't confirmed it. Only the current version of an open build can be started.
+
+If the app has agents, choose their model when the tab asks for one. A later
+change to the model applies on the next start. An app whose tests run without a
+model starts without that step.
+
+To have a Builder try something for you, describe it in the form on the same
+tab and choose the service whose Builder should do it. Everyone in Project
+channel can read the request.
 
 The Builder can try a prompt draft in the running candidate. Commit the prompt
 change and check again to include it in the verified result.

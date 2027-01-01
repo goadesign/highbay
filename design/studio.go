@@ -525,7 +525,10 @@ var EarlierRequestAgreement = Type("EarlierRequestAgreement", func() {
 
 // EarlierProposal is an earlier request still waiting at the recorded revision.
 var EarlierProposal = Type("EarlierProposal", func() {
-	Description("The earlier request's latest revision is the recorded one, and it still waits for agreement.")
+	Description("The earlier request's latest revision is the recorded one, and it still waits for agreement. Agreeing to it first saves these choices and ends these earlier ones.")
+	Attribute("summary", String, "The proposal summary that identifies this earlier request on the Agreement page.")
+	Attribute("review", AgreementReview, "The values shown before agreeing to the earlier request as part of a group.")
+	Required("summary", "review")
 })
 
 // RevisedEarlierRequest is an earlier request revised after this design.

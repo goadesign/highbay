@@ -253,7 +253,7 @@ func TestVerificationPinsApprovedServiceStartup(t *testing.T) {
 	require.NoError(t, cp.cards.saveServiceStartup(record))
 	require.NoError(t, bindStartupForTest(t.Context(), cp, repo, build, &changedPlan))
 	assert.Equal(t, &second.Setup, changedPlan.Startup)
-	assert.ErrorContains(t, cp.checkStartupApproval(plan.Startup), "approved launch setup changed")
+	assert.ErrorContains(t, cp.checkStartupApproval(plan.Startup), "Service startup changed while Highbay prepared this run.")
 	assert.Equal(t, &first.Setup, plan.Startup, "the accepted plan retains its own startup snapshot")
 
 	writeWorkspaceFiles(t, repo, map[string]string{inventory: `{

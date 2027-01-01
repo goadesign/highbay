@@ -122,12 +122,12 @@ func (c *ControlPlane) savedSkepticLaunches(work []skepticOwedWork) ([]skepticLa
 }
 
 // startSkepticReview starts the exact pending review the caller saved. It
-// returns the card with its saved launch status when that status changed.
+// returns the stored card only when that launch changed the saved status.
 func (c *ControlPlane) startSkepticReview(
 	ctx context.Context, owner string, review skepticLaunch,
-) (*genhighbay.ChangeCard, bool) {
+) *storedChangeCard {
 	if review.reviewID == "" || c.team.Service == nil || c.team.Owner != owner {
-		return nil, false
+		return nil
 	}
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.start_design_review")
 	defer span.End()
@@ -150,16 +150,7 @@ func (c *ControlPlane) startSkepticReview(
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "start the current proposal review")
 	}
-	if updated == nil {
-		return nil, false
-	}
-	result, err := c.changeResult(ctx, *updated)
-	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "read the proposal after starting its review")
-		return nil, false
-	}
-	return result, true
+	return updated
 }
 
 // recordSkepticLaunch runs the project launcher once and publishes its outcome

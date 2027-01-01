@@ -223,12 +223,11 @@ func TestReadAfterABuildAction(t *testing.T) {
 	cp := newBuildControlPlane(t, Options{Team: &TeamBinding{Owner: "alice@example.com", Service: team}})
 	user := asCaller("alice@example.com", CallerUser)
 	a := orderedAgreementFixture(t, cp, "a-refunds")
-	card, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: a.ChangeID})
-	require.NoError(t, err)
+	card := mustGetChange(t, cp, user, a.ChangeID)
 	saved := numberedTargetFixture(t, cp, card, 1)
 	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
 
-	_, err = cp.readBuildTarget(t.Context(), failingTeamRead{team}, saved.AttemptID)
+	_, err := cp.readBuildTarget(t.Context(), failingTeamRead{team}, saved.AttemptID)
 	assertRefusalSays(t, err, "fault", buildReadAfterAction)
 	_, err = cp.readBuildTarget(t.Context(), team, strings.Repeat("f", 32))
 	var changed *genhighbay.BuildTargetChanged

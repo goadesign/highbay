@@ -35,6 +35,7 @@ import (
 	"github.com/goadesign/highbay/internal/scaffold"
 	genpromptshttp "github.com/goadesign/highbay/internal/targetprompt/gen/http/prompts/client"
 	genprompts "github.com/goadesign/highbay/internal/targetprompt/gen/prompts"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
@@ -151,8 +152,9 @@ func TestStarterLiveTargetAppliesADraftToTheNextModelRequest(t *testing.T) {
 				require.NoError(t, err)
 				assert.NotEmpty(t, drafted.PromptVersion)
 				assert.Equal(t, "SYSTEM="+text, askLive(t, started.URL), "the next model request carries the drafted text")
-				afterDraft, err := cp.GetChange(builder, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
+				afterDraftDetail, err := cp.GetChange(builder, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
 				require.NoError(t, err)
+				afterDraft := afterDraftDetail.Card
 				assert.Equal(t, card.RequestRevision, afterDraft.RequestRevision, "a runtime draft never changes the card")
 				assert.Equal(t, controlplane.StatusConfirmed, afterDraft.Status)
 			}
@@ -258,9 +260,9 @@ func confirmCard(
 	require.Equal(t, "succeeded", refresh.State, "Story evaluation failed: %v", refresh.Diagnostic)
 	require.NotNil(t, refresh.OpID)
 	require.Equal(t, opID, *refresh.OpID)
-	brief, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Answer price questions in a friendlier tone."})
+	brief, err := testchange.OpenedRequest(cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Answer price questions in a friendlier tone."}))
 	require.NoError(t, err)
-	card, err := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
+	card, err := testchange.OpenedDesignCard(cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
 		ChangeID: brief.ChangeID, StoryRefreshOpID: &opID,
 		Analysis: &genhighbay.CP1Analysis{
 			Summary:     "Answer price questions in a friendlier tone.",
@@ -271,7 +273,7 @@ func confirmCard(
 			}},
 			PreservedBehaviors: []string{"Prices come only from lookup_price."},
 		},
-	})
+	}))
 	require.NoError(t, err)
 	// This starter journey has no Skeptic agent, so the owner waives the assigned review.
 	snapshot, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
@@ -285,6 +287,7 @@ func confirmCard(
 	card, err = cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: brief.ChangeID, RequestRevision: card.RequestRevision, Answers: map[string]string{}, Examples: card.Examples,
 		WaiveSkeptic: true, WaiveReviewID: snapshot.Agreement.ReviewID,
+		ReviewedChoices: snapshot.Agreement.Review.Choices, ReviewedRemovals: snapshot.Agreement.Review.Removals,
 	})
 	require.NoError(t, err)
 	require.Equal(t, controlplane.StatusConfirmed, card.Status)

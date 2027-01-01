@@ -4080,9 +4080,11 @@ type ApproveMergeResultTransport struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*ApproveMergeResultStorySummaryTransport `json:"stories,omitempty"`
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
+	// Earlier design revisions in design order. A proposal names the revisions
+	// used to prepare it. An agreement names the exact earlier agreements it used
+	// and any drafts that were still waiting when it was saved. A waiting draft
+	// supplies no authorized choice. Empty for a standalone change. Highbay checks
+	// the earlier commitments before adding this agreement to a build.
 	BasedOn []*ApproveMergeResultChangeRevisionTransport `json:"based_on"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `json:"confirmed_by,omitempty"`
@@ -4643,6 +4645,126 @@ func ValidateBeginChangePayloadTransport(value *BeginChangePayloadTransport) (er
 	return err
 }
 
+// BeginChangeResultArchitectBriefFileTransport stores JSON fields until they have been validated.
+type BeginChangeResultArchitectBriefFileTransport struct {
+	// Original file name supplied by the person.
+	Name *string `json:"name"`
+	// Absolute path to the saved file.
+	Path *string `json:"path"`
+}
+
+// ValidateBeginChangeResultArchitectBriefFileTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultArchitectBriefFileTransport(value *BeginChangeResultArchitectBriefFileTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	return err
+}
+
+// BeginChangeResultArchitectBriefTransport stores JSON fields until they have been validated.
+type BeginChangeResultArchitectBriefTransport struct {
+	// Server-issued identity of the change the person described.
+	ChangeID *string `json:"change_id"`
+	// The person's submitted words.
+	Brief *string `json:"brief"`
+	// The local files submitted with the brief, in attachment order.
+	Attachments []*BeginChangeResultArchitectBriefFileTransport `json:"attachments"`
+	// Current repository facts and the permitted next step during first-use
+	// repository setup.
+	Adoption *BeginChangeResultWorkspaceAdoptionTransport `json:"adoption,omitempty"`
+	// Who acts next on this brief and the exact step, derived from its pending
+	// corrections and repository setup. Available to the Architect when the brief
+	// has a next step. The Skeptic's read does not return it.
+	NextAction *BeginChangeResultBriefNextActionOutcomeTransport `json:"next_action,omitempty"`
+	// The repository commit and any service the owner selected for this request.
+	// For a selected plain Go program, name its package_dir as commandPackage in
+	// the service's Model container and name a free implementationPackage for the
+	// new service.
+	RepositoryScope *BeginChangeResultRepositoryScopeTransport `json:"repository_scope,omitempty"`
+	// Committed Markdown references for the Architect, using the authorized
+	// repository scope when present.
+	RepositoryDocuments *BeginChangeResultRepositoryDocumentWindowTransport `json:"repository_documents,omitempty"`
+	// For an active separate drawing review, the exact starting gaps, the proposal
+	// to use when continuing the catalog, and the private draft folder for the
+	// Architect.
+	RepairDrawings *BeginChangeResultRepairDrawingEvidenceTransport `json:"repair_drawings,omitempty"`
+	// The saved design direction, returned to the Architect after they report it.
+	Outcomes *BeginChangeResultBriefOutcomesTransport `json:"outcomes,omitempty"`
+	// Pass as previous_revision to record_brief_outcomes and as outcomes_revision
+	// to propose_change. It changes whenever the direction or its corrections
+	// change, and whenever the request's repository scope changes, such as a start
+	// on another commit.
+	Revision *int64 `json:"revision"`
+}
+
+// ValidateBeginChangeResultArchitectBriefTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultArchitectBriefTransport(value *BeginChangeResultArchitectBriefTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.Brief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("brief", "body"))
+	}
+	if value.Attachments == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attachments", "body"))
+	}
+	if value.Revision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("revision", "body"))
+	}
+	for _, e := range value.Attachments {
+		if e != nil {
+			if err2 := ValidateBeginChangeResultArchitectBriefFileTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.Adoption != nil {
+		if err2 := ValidateBeginChangeResultWorkspaceAdoptionTransport(value.Adoption); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.NextAction != nil {
+		if err2 := ValidateBeginChangeResultBriefNextActionOutcomeTransport(value.NextAction); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.RepositoryScope != nil {
+		if err2 := ValidateBeginChangeResultRepositoryScopeTransport(value.RepositoryScope); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.RepositoryDocuments != nil {
+		if err2 := ValidateBeginChangeResultRepositoryDocumentWindowTransport(value.RepositoryDocuments); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.RepairDrawings != nil {
+		if err2 := ValidateBeginChangeResultRepairDrawingEvidenceTransport(value.RepairDrawings); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Outcomes != nil {
+		if err2 := ValidateBeginChangeResultBriefOutcomesTransport(value.Outcomes); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Revision != nil {
+		if *value.Revision < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.revision", *value.Revision, 0, true))
+		}
+	}
+	return err
+}
+
 // BeginChangeResultBaselineCheckTransport stores JSON fields until they have been validated.
 type BeginChangeResultBaselineCheckTransport struct {
 	// Server-issued operation ID. Use it to open the check's recorded output.
@@ -4995,6 +5117,53 @@ func ValidateBeginChangeResultBriefCorrectionTransport(value *BeginChangeResultB
 	return err
 }
 
+// BeginChangeResultBriefDesignDirectionTransport stores JSON fields until they have been validated.
+type BeginChangeResultBriefDesignDirectionTransport struct {
+	// One sentence about what the system in this project is responsible for.
+	SystemScope *string `json:"system_scope"`
+	// What the proposed design should let people or other systems do.
+	Outcomes []string `json:"outcomes"`
+	// Private evidence of sources the Architect consulted. A report may add newly
+	// consulted sources. A saved direction includes the earlier reads too.
+	SourceReads []*BeginChangeResultBriefSourceReadTransport `json:"source_reads,omitempty"`
+}
+
+// ValidateBeginChangeResultBriefDesignDirectionTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultBriefDesignDirectionTransport(value *BeginChangeResultBriefDesignDirectionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.SystemScope == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_scope", "body"))
+	}
+	if value.Outcomes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcomes", "body"))
+	}
+	if value.SystemScope != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.system_scope", *value.SystemScope, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.SystemScope) > 400 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.system_scope", *value.SystemScope, utf8.RuneCountInString(*value.SystemScope), 400, false))
+		}
+	}
+	if len(value.Outcomes) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.outcomes", value.Outcomes, len(value.Outcomes), 1, true))
+	}
+	for _, e := range value.Outcomes {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.outcomes[*]", e, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(e) > 400 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.outcomes[*]", e, utf8.RuneCountInString(e), 400, false))
+		}
+	}
+	for _, e := range value.SourceReads {
+		if e != nil {
+			if err2 := ValidateBeginChangeResultBriefSourceReadTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // BeginChangeResultBriefNextActionOutcomeTransport stores JSON fields until they have been validated.
 type BeginChangeResultBriefNextActionOutcomeTransport struct {
 	// The person, the Architect, or Highbay when the server is still finishing a
@@ -5126,6 +5295,45 @@ func ValidateBeginChangeResultBriefOutcomeNumberTransport(value *BeginChangeResu
 	return err
 }
 
+// BeginChangeResultBriefOutcomesTransport stores JSON fields until they have been validated.
+type BeginChangeResultBriefOutcomesTransport struct {
+	// Version to use when replacing this direction.
+	Revision *int64 `json:"revision"`
+	// The system's scope and the outcomes the Architect plans to cover.
+	Direction *BeginChangeResultBriefDesignDirectionTransport `json:"direction"`
+	// The request's commit when the Architect recorded this direction. Absent when
+	// Highbay holds no commit for it. On a request with a commit, design waits
+	// until the direction is recorded on that commit.
+	PlannedCommit *BeginChangeResultRepositoryCommitTransport `json:"planned_commit,omitempty"`
+}
+
+// ValidateBeginChangeResultBriefOutcomesTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultBriefOutcomesTransport(value *BeginChangeResultBriefOutcomesTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Revision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("revision", "body"))
+	}
+	if value.Direction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("direction", "body"))
+	}
+	if value.Revision != nil {
+		if *value.Revision < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.revision", *value.Revision, 1, true))
+		}
+	}
+	if value.Direction != nil {
+		if err2 := ValidateBeginChangeResultBriefDesignDirectionTransport(value.Direction); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.PlannedCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.planned_commit", string(*value.PlannedCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
 // BeginChangeResultBriefScopeTransport stores JSON fields until they have been validated.
 type BeginChangeResultBriefScopeTransport struct {
 }
@@ -5136,6 +5344,56 @@ func ValidateBeginChangeResultBriefScopeTransport(value *BeginChangeResultBriefS
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// BeginChangeResultBriefSourceReadTransport stores JSON fields until they have been validated.
+type BeginChangeResultBriefSourceReadTransport struct {
+	// Short name the person can recognize.
+	Label *string `json:"label"`
+	// Private path or reference that identifies what the Architect read.
+	Locator *string `json:"locator"`
+	// When the Architect read it, if the source read recorded a time.
+	ReadAt *string `json:"read_at,omitempty"`
+	// The information from this source that matters to this change.
+	Observed *string `json:"observed"`
+}
+
+// ValidateBeginChangeResultBriefSourceReadTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultBriefSourceReadTransport(value *BeginChangeResultBriefSourceReadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Label == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("label", "body"))
+	}
+	if value.Locator == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("locator", "body"))
+	}
+	if value.Observed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("observed", "body"))
+	}
+	if value.Label != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.label", *value.Label, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Label) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.label", *value.Label, utf8.RuneCountInString(*value.Label), 200, false))
+		}
+	}
+	if value.Locator != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.locator", *value.Locator, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Locator) > 2048 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.locator", *value.Locator, utf8.RuneCountInString(*value.Locator), 2048, false))
+		}
+	}
+	if value.ReadAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.read_at", *value.ReadAt, goa.FormatDateTime))
+	}
+	if value.Observed != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.observed", *value.Observed, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Observed) > 1000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.observed", *value.Observed, utf8.RuneCountInString(*value.Observed), 1000, false))
+		}
+	}
 	return err
 }
 
@@ -5301,6 +5559,96 @@ func ValidateBeginChangeResultDependencyFloorBlockTransport(value *BeginChangeRe
 	return err
 }
 
+// BeginChangeResultDesignEvidenceKindTransport stores JSON fields until they have been validated.
+type BeginChangeResultDesignEvidenceKindTransport string
+
+// ValidateBeginChangeResultDesignEvidenceKindTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultDesignEvidenceKindTransport(value BeginChangeResultDesignEvidenceKindTransport) (err error) {
+	if !(string(value) == "agreement_blockers" || string(value) == "diagnostics" || string(value) == "flows" || string(value) == "changes" || string(value) == "decisions" || string(value) == "decision_removals" || string(value) == "decision_answers" || string(value) == "findings" || string(value) == "areas" || string(value) == "services" || string(value) == "operations" || string(value) == "types" || string(value) == "containers" || string(value) == "relationships" || string(value) == "agent_policies" || string(value) == "agent_tools" || string(value) == "service_policies" || string(value) == "service_tools" || string(value) == "streams" || string(value) == "pools" || string(value) == "documents" || string(value) == "dependency_floor" || string(value) == "verification_plan" || string(value) == "trace_ticks" || string(value) == "embedded_files" || string(value) == "model" || string(value) == "design_predecessors" || string(value) == "architecture_summary" || string(value) == "architecture_repair_gaps" || string(value) == "source_files" || string(value) == "agreed_predecessors" || string(value) == "clients" || string(value) == "published_events" || string(value) == "subscribed_events" || string(value) == "dispatched_jobs" || string(value) == "processed_jobs" || string(value) == "service_placements" || string(value) == "document_references") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+	}
+	return err
+}
+
+// BeginChangeResultDesignEvidencePageTransport stores JSON fields until they have been validated.
+type BeginChangeResultDesignEvidencePageTransport struct {
+	// References to items in this page.
+	Items []*BeginChangeResultDesignEvidenceReferenceTransport `json:"items"`
+	// Continuation for this collection and scope. Absent at the end.
+	NextCursor *string `json:"next_cursor,omitempty"`
+}
+
+// ValidateBeginChangeResultDesignEvidencePageTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultDesignEvidencePageTransport(value *BeginChangeResultDesignEvidencePageTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Items == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("items", "body"))
+	}
+	for _, e := range value.Items {
+		if e != nil {
+			if err2 := ValidateBeginChangeResultDesignEvidenceReferenceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// BeginChangeResultDesignEvidenceReferenceTransport stores JSON fields until they have been validated.
+type BeginChangeResultDesignEvidenceReferenceTransport struct {
+	// Collection containing the item.
+	Kind *BeginChangeResultDesignEvidenceKindTransport `json:"kind"`
+	// Owner-issued identity to pass unchanged when opening this item.
+	Reference *string `json:"reference"`
+	// Authored or server-assigned key, when it fits in the index page.
+	Key *string `json:"key,omitempty"`
+	// Enclosing Flow, service or container key, when applicable and it fits in the
+	// index page.
+	Scope *string `json:"scope,omitempty"`
+	// Short item label, when it fits in the index page.
+	Label *string `json:"label,omitempty"`
+	// Flow coverage in generated Story tests, when the item is a Flow.
+	Verification *string `json:"verification,omitempty"`
+	// Number of Examples declared on the Flow.
+	ExampleCount *int `json:"example_count,omitempty"`
+}
+
+// ValidateBeginChangeResultDesignEvidenceReferenceTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultDesignEvidenceReferenceTransport(value *BeginChangeResultDesignEvidenceReferenceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Reference == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reference", "body"))
+	}
+	if value.Kind != nil {
+		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "architecture_repair_gaps" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		}
+	}
+	if value.Reference != nil {
+		if utf8.RuneCountInString(*value.Reference) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reference", *value.Reference, utf8.RuneCountInString(*value.Reference), 120, false))
+		}
+	}
+	if value.Verification != nil {
+		if !(*value.Verification == "included" || *value.Verification == "unfinished" || *value.Verification == "generation_blocked" || *value.Verification == "not_generated") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.verification", *value.Verification, []any{"included", "unfinished", "generation_blocked", "not_generated"}))
+		}
+	}
+	if value.ExampleCount != nil {
+		if *value.ExampleCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.example_count", *value.ExampleCount, 0, true))
+		}
+	}
+	return err
+}
+
 // BeginChangeResultEarlierRepositoryCheckTransport stores JSON fields until they have been validated.
 type BeginChangeResultEarlierRepositoryCheckTransport struct {
 	// Which check holds the slot: dependencies selects Go modules, baseline runs
@@ -5334,6 +5682,31 @@ func ValidateBeginChangeResultEarlierRepositoryCheckTransport(value *BeginChange
 	}
 	if value.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
+// BeginChangeResultExistingServiceTransport stores JSON fields until they have been validated.
+type BeginChangeResultExistingServiceTransport struct {
+	// Module-relative directory of the main package from the repository inspection.
+	PackageDir *string `json:"package_dir"`
+}
+
+// ValidateBeginChangeResultExistingServiceTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultExistingServiceTransport(value *BeginChangeResultExistingServiceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.PackageDir == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("package_dir", "body"))
+	}
+	if value.PackageDir != nil {
+		if utf8.RuneCountInString(*value.PackageDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package_dir", *value.PackageDir, utf8.RuneCountInString(*value.PackageDir), 1, true))
+		}
+		if utf8.RuneCountInString(*value.PackageDir) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package_dir", *value.PackageDir, utf8.RuneCountInString(*value.PackageDir), 4096, false))
+		}
 	}
 	return err
 }
@@ -5392,6 +5765,29 @@ func ValidateBeginChangeResultFailedBaselineTransport(value *BeginChangeResultFa
 	if value.Capture != nil {
 		if !(*value.Capture == "complete" || *value.Capture == "partial" || *value.Capture == "unavailable") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.capture", *value.Capture, []any{"complete", "partial", "unavailable"}))
+		}
+	}
+	return err
+}
+
+// BeginChangeResultGetBriefPayloadTransport stores JSON fields until they have been validated.
+type BeginChangeResultGetBriefPayloadTransport struct {
+	// Server-issued change identifier from begin_change, list_changes, or a notice
+	// in the project channel.
+	ChangeID *string `json:"change_id"`
+}
+
+// ValidateBeginChangeResultGetBriefPayloadTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultGetBriefPayloadTransport(value *BeginChangeResultGetBriefPayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
 		}
 	}
 	return err
@@ -5495,6 +5891,19 @@ func ValidateBeginChangeResultModuleFloorBlockTransport(value *BeginChangeResult
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.floor", *value.Floor, utf8.RuneCountInString(*value.Floor), 1, true))
 		}
 	}
+	return err
+}
+
+// BeginChangeResultNewServiceTransport stores JSON fields until they have been validated.
+type BeginChangeResultNewServiceTransport struct {
+}
+
+// ValidateBeginChangeResultNewServiceTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultNewServiceTransport(value *BeginChangeResultNewServiceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
 	return err
 }
 
@@ -5625,6 +6034,48 @@ func ValidateBeginChangeResultRemovedBriefOutcomeTransport(value *BeginChangeRes
 	return err
 }
 
+// BeginChangeResultRepairDrawingEvidenceTransport stores JSON fields until they have been validated.
+type BeginChangeResultRepairDrawingEvidenceTransport struct {
+	// The feature proposal whose exact starting design established the repair.
+	Proposal *BeginChangeResultStudioSourceRevisionTransport `json:"proposal"`
+	// First references for the missing drawings, service containers, and
+	// connections. Open an item for its full keys or continue the catalog if a
+	// cursor is present.
+	Gaps *BeginChangeResultDesignEvidencePageTransport `json:"gaps"`
+	// The writable design source for this drawing review, prepared from its
+	// starting commit. Only the Architect receives this path.
+	DraftFolder *string `json:"draft_folder,omitempty"`
+}
+
+// ValidateBeginChangeResultRepairDrawingEvidenceTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultRepairDrawingEvidenceTransport(value *BeginChangeResultRepairDrawingEvidenceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Proposal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal", "body"))
+	}
+	if value.Gaps == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("gaps", "body"))
+	}
+	if value.Proposal != nil {
+		if err2 := ValidateBeginChangeResultStudioSourceRevisionTransport(value.Proposal); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Gaps != nil {
+		if err2 := ValidateBeginChangeResultDesignEvidencePageTransport(value.Gaps); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.DraftFolder != nil {
+		if utf8.RuneCountInString(*value.DraftFolder) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.draft_folder", *value.DraftFolder, utf8.RuneCountInString(*value.DraftFolder), 1, true))
+		}
+	}
+	return err
+}
+
 // BeginChangeResultRepositoryCheckPreparationTransport stores JSON fields until they have been validated.
 type BeginChangeResultRepositoryCheckPreparationTransport struct {
 	// The preparation the check reported last.
@@ -5737,6 +6188,121 @@ type BeginChangeResultRepositoryCommitTransport string
 // ValidateBeginChangeResultRepositoryCommitTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginChangeResultRepositoryCommitTransport(value BeginChangeResultRepositoryCommitTransport) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	return err
+}
+
+// BeginChangeResultRepositoryDocumentCatalogTransport stores JSON fields until they have been validated.
+type BeginChangeResultRepositoryDocumentCatalogTransport struct {
+	// Commit whose paths are listed. Omitted when Git could not identify a commit.
+	Commit *BeginChangeResultRepositoryCommitTransport `json:"commit,omitempty"`
+	// Whether Git completed the listing.
+	State *string `json:"state"`
+	// Paths relative to the project folder, ordered by directory depth, then path.
+	// Empty if there are none or the listing is unavailable.
+	Paths []string `json:"paths"`
+}
+
+// ValidateBeginChangeResultRepositoryDocumentCatalogTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultRepositoryDocumentCatalogTransport(value *BeginChangeResultRepositoryDocumentCatalogTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.Paths == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("paths", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.State != nil {
+		if !(*value.State == "listed" || *value.State == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"listed", "unavailable"}))
+		}
+	}
+	return err
+}
+
+// BeginChangeResultRepositoryDocumentFolderTransport stores JSON fields until they have been validated.
+type BeginChangeResultRepositoryDocumentFolderTransport struct {
+	// Folder relative to the project folder, or . for the project folder itself.
+	Folder *string `json:"folder"`
+	// Additional paths directly in this folder.
+	Count *int `json:"count"`
+}
+
+// ValidateBeginChangeResultRepositoryDocumentFolderTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultRepositoryDocumentFolderTransport(value *BeginChangeResultRepositoryDocumentFolderTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if value.Count == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("count", "body"))
+	}
+	if value.Count != nil {
+		if *value.Count < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.count", *value.Count, 1, true))
+		}
+	}
+	return err
+}
+
+// BeginChangeResultRepositoryDocumentWindowTransport stores JSON fields until they have been validated.
+type BeginChangeResultRepositoryDocumentWindowTransport struct {
+	// The first paths, up to 40 paths and 4 KiB in the serialized path array.
+	Catalog *BeginChangeResultRepositoryDocumentCatalogTransport `json:"catalog"`
+	// Exact number of paths after the shown paths.
+	Remaining *int `json:"remaining"`
+	// Folders containing additional paths, up to 20 folders and 2 KiB in the
+	// serialized array.
+	Folders []*BeginChangeResultRepositoryDocumentFolderTransport `json:"folders"`
+	// Number of additional folders omitted from the folder counts.
+	RemainingFolders *int `json:"remaining_folders"`
+}
+
+// ValidateBeginChangeResultRepositoryDocumentWindowTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultRepositoryDocumentWindowTransport(value *BeginChangeResultRepositoryDocumentWindowTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Catalog == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("catalog", "body"))
+	}
+	if value.Remaining == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining", "body"))
+	}
+	if value.Folders == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folders", "body"))
+	}
+	if value.RemainingFolders == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining_folders", "body"))
+	}
+	if value.Catalog != nil {
+		if err2 := ValidateBeginChangeResultRepositoryDocumentCatalogTransport(value.Catalog); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Remaining != nil {
+		if *value.Remaining < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.remaining", *value.Remaining, 0, true))
+		}
+	}
+	for _, e := range value.Folders {
+		if e != nil {
+			if err2 := ValidateBeginChangeResultRepositoryDocumentFolderTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.RemainingFolders != nil {
+		if *value.RemainingFolders < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.remaining_folders", *value.RemainingFolders, 0, true))
+		}
+	}
 	return err
 }
 
@@ -5983,6 +6549,66 @@ func ValidateBeginChangeResultRepositoryInspectionTransport(value *BeginChangeRe
 		if err2 := ValidateBeginChangeResultDependencyFloorBlockTransport(value.DependencyFloorBlock); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	return err
+}
+
+// BeginChangeResultRepositoryScopeTransport stores JSON fields until they have been validated.
+type BeginChangeResultRepositoryScopeTransport struct {
+	// For review_service_imports choose leave_as_is, or migrate_first when
+	// service_imports.migration is available. Omit after review of this commit.
+	// Without a review choose adopt_with_request or migrate_first outside Golden
+	// Path and omit for Golden Path.
+	Strategy *BeginChangeResultRepositoryStrategyTransport `json:"strategy,omitempty"`
+	// Commit shown in Discover when the owner requests design or a migration.
+	Commit *BeginChangeResultRepositoryCommitTransport `json:"commit"`
+	// Adopt an existing process or add a new service.
+	Service *BeginChangeResultAdoptionServiceTransport `json:"service,omitempty"`
+}
+
+// ValidateBeginChangeResultRepositoryScopeTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultRepositoryScopeTransport(value *BeginChangeResultRepositoryScopeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Strategy != nil {
+		if !(string(*value.Strategy) == "adopt_with_request" || string(*value.Strategy) == "migrate_first" || string(*value.Strategy) == "leave_as_is") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", string(*value.Strategy), []any{"adopt_with_request", "migrate_first", "leave_as_is"}))
+		}
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.Service != nil {
+
+		if err2 := value.Service.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Service.Kind()) {
+			case "existing":
+				actual, _ := value.Service.AsExisting()
+				if actual != nil {
+					if err2 := ValidateBeginChangeResultExistingServiceTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// BeginChangeResultRepositoryStrategyTransport stores JSON fields until they have been validated.
+type BeginChangeResultRepositoryStrategyTransport string
+
+// ValidateBeginChangeResultRepositoryStrategyTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultRepositoryStrategyTransport(value BeginChangeResultRepositoryStrategyTransport) (err error) {
+	if !(string(value) == "adopt_with_request" || string(value) == "migrate_first" || string(value) == "leave_as_is") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"adopt_with_request", "migrate_first", "leave_as_is"}))
 	}
 	return err
 }
@@ -6282,16 +6908,40 @@ func ValidateBeginChangeResultStartRequestTransport(value *BeginChangeResultStar
 	return err
 }
 
+// BeginChangeResultStudioSourceRevisionTransport stores JSON fields until they have been validated.
+type BeginChangeResultStudioSourceRevisionTransport struct {
+	// Change Card that owns the saved Go files.
+	ChangeID *string `json:"change_id"`
+	// Exact saved revision displayed in the workspace.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateBeginChangeResultStudioSourceRevisionTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultStudioSourceRevisionTransport(value *BeginChangeResultStudioSourceRevisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
 // BeginChangeResultTransport stores JSON fields until they have been validated.
 type BeginChangeResultTransport struct {
-	// Server-issued identity to name in propose_change.
-	ChangeID *string `json:"change_id"`
-	// Current setup and next action for a first-use repository.
-	Adoption *BeginChangeResultWorkspaceAdoptionTransport `json:"adoption,omitempty"`
-	// Who acts next on this change and the exact step, derived like get_brief's: a
-	// repository setup step, the person's start of this same saved request, or the
-	// Architect's own step.
-	NextAction *BeginChangeResultBriefNextActionOutcomeTransport `json:"next_action,omitempty"`
+	// The saved request or the call to open it if the read failed.
+	Request *BeginChangeResultRequestOpeningTransport `json:"request"`
 }
 
 // ValidateBeginChangeResultTransport checks decoded JSON before it becomes a service value.
@@ -6299,18 +6949,32 @@ func ValidateBeginChangeResultTransport(value *BeginChangeResultTransport) (err 
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-	if value.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	if value.Request == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request", "body"))
 	}
-	if value.Adoption != nil {
-		if err2 := ValidateBeginChangeResultWorkspaceAdoptionTransport(value.Adoption); err2 != nil {
+	if value.Request != nil {
+
+		if err2 := value.Request.Validate(); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Request.Kind()) {
+			case "opened":
+				actual, _ := value.Request.AsOpened()
+				if actual != nil {
+					if err2 := ValidateBeginChangeResultArchitectBriefTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "saved_only":
+				actual, _ := value.Request.AsSavedOnly()
+				if actual != nil {
+					if err2 := ValidateBeginChangeResultUnopenedBriefTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
 		}
-	}
-	if value.NextAction != nil {
-		if err2 := ValidateBeginChangeResultBriefNextActionOutcomeTransport(value.NextAction); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
+
 	}
 	return err
 }
@@ -6386,6 +7050,38 @@ func ValidateBeginChangeResultUnobservedRepositoryCheckTransport(value *BeginCha
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// BeginChangeResultUnopenedBriefTransport stores JSON fields until they have been validated.
+type BeginChangeResultUnopenedBriefTransport struct {
+	// Revision of the saved request.
+	Revision *int64 `json:"revision"`
+	// Arguments to call get_brief with the saved change_id.
+	GetBrief *BeginChangeResultGetBriefPayloadTransport `json:"get_brief"`
+}
+
+// ValidateBeginChangeResultUnopenedBriefTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultUnopenedBriefTransport(value *BeginChangeResultUnopenedBriefTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Revision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("revision", "body"))
+	}
+	if value.GetBrief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("get_brief", "body"))
+	}
+	if value.Revision != nil {
+		if *value.Revision < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.revision", *value.Revision, 0, true))
+		}
+	}
+	if value.GetBrief != nil {
+		if err2 := ValidateBeginChangeResultGetBriefPayloadTransport(value.GetBrief); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return err
 }
 
@@ -6615,6 +7311,126 @@ func ValidateBeginMigrationChangePayloadTransport(value *BeginMigrationChangePay
 	}
 	if value.StartingCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.starting_commit", string(*value.StartingCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
+// BeginMigrationChangeResultArchitectBriefFileTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultArchitectBriefFileTransport struct {
+	// Original file name supplied by the person.
+	Name *string `json:"name"`
+	// Absolute path to the saved file.
+	Path *string `json:"path"`
+}
+
+// ValidateBeginMigrationChangeResultArchitectBriefFileTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultArchitectBriefFileTransport(value *BeginMigrationChangeResultArchitectBriefFileTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	return err
+}
+
+// BeginMigrationChangeResultArchitectBriefTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultArchitectBriefTransport struct {
+	// Server-issued identity of the change the person described.
+	ChangeID *string `json:"change_id"`
+	// The person's submitted words.
+	Brief *string `json:"brief"`
+	// The local files submitted with the brief, in attachment order.
+	Attachments []*BeginMigrationChangeResultArchitectBriefFileTransport `json:"attachments"`
+	// Current repository facts and the permitted next step during first-use
+	// repository setup.
+	Adoption *BeginMigrationChangeResultWorkspaceAdoptionTransport `json:"adoption,omitempty"`
+	// Who acts next on this brief and the exact step, derived from its pending
+	// corrections and repository setup. Available to the Architect when the brief
+	// has a next step. The Skeptic's read does not return it.
+	NextAction *BeginMigrationChangeResultBriefNextActionOutcomeTransport `json:"next_action,omitempty"`
+	// The repository commit and any service the owner selected for this request.
+	// For a selected plain Go program, name its package_dir as commandPackage in
+	// the service's Model container and name a free implementationPackage for the
+	// new service.
+	RepositoryScope *BeginMigrationChangeResultRepositoryScopeTransport `json:"repository_scope,omitempty"`
+	// Committed Markdown references for the Architect, using the authorized
+	// repository scope when present.
+	RepositoryDocuments *BeginMigrationChangeResultRepositoryDocumentWindowTransport `json:"repository_documents,omitempty"`
+	// For an active separate drawing review, the exact starting gaps, the proposal
+	// to use when continuing the catalog, and the private draft folder for the
+	// Architect.
+	RepairDrawings *BeginMigrationChangeResultRepairDrawingEvidenceTransport `json:"repair_drawings,omitempty"`
+	// The saved design direction, returned to the Architect after they report it.
+	Outcomes *BeginMigrationChangeResultBriefOutcomesTransport `json:"outcomes,omitempty"`
+	// Pass as previous_revision to record_brief_outcomes and as outcomes_revision
+	// to propose_change. It changes whenever the direction or its corrections
+	// change, and whenever the request's repository scope changes, such as a start
+	// on another commit.
+	Revision *int64 `json:"revision"`
+}
+
+// ValidateBeginMigrationChangeResultArchitectBriefTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultArchitectBriefTransport(value *BeginMigrationChangeResultArchitectBriefTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.Brief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("brief", "body"))
+	}
+	if value.Attachments == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attachments", "body"))
+	}
+	if value.Revision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("revision", "body"))
+	}
+	for _, e := range value.Attachments {
+		if e != nil {
+			if err2 := ValidateBeginMigrationChangeResultArchitectBriefFileTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.Adoption != nil {
+		if err2 := ValidateBeginMigrationChangeResultWorkspaceAdoptionTransport(value.Adoption); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.NextAction != nil {
+		if err2 := ValidateBeginMigrationChangeResultBriefNextActionOutcomeTransport(value.NextAction); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.RepositoryScope != nil {
+		if err2 := ValidateBeginMigrationChangeResultRepositoryScopeTransport(value.RepositoryScope); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.RepositoryDocuments != nil {
+		if err2 := ValidateBeginMigrationChangeResultRepositoryDocumentWindowTransport(value.RepositoryDocuments); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.RepairDrawings != nil {
+		if err2 := ValidateBeginMigrationChangeResultRepairDrawingEvidenceTransport(value.RepairDrawings); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Outcomes != nil {
+		if err2 := ValidateBeginMigrationChangeResultBriefOutcomesTransport(value.Outcomes); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Revision != nil {
+		if *value.Revision < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.revision", *value.Revision, 0, true))
+		}
 	}
 	return err
 }
@@ -6971,6 +7787,53 @@ func ValidateBeginMigrationChangeResultBriefCorrectionTransport(value *BeginMigr
 	return err
 }
 
+// BeginMigrationChangeResultBriefDesignDirectionTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultBriefDesignDirectionTransport struct {
+	// One sentence about what the system in this project is responsible for.
+	SystemScope *string `json:"system_scope"`
+	// What the proposed design should let people or other systems do.
+	Outcomes []string `json:"outcomes"`
+	// Private evidence of sources the Architect consulted. A report may add newly
+	// consulted sources. A saved direction includes the earlier reads too.
+	SourceReads []*BeginMigrationChangeResultBriefSourceReadTransport `json:"source_reads,omitempty"`
+}
+
+// ValidateBeginMigrationChangeResultBriefDesignDirectionTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultBriefDesignDirectionTransport(value *BeginMigrationChangeResultBriefDesignDirectionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.SystemScope == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_scope", "body"))
+	}
+	if value.Outcomes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcomes", "body"))
+	}
+	if value.SystemScope != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.system_scope", *value.SystemScope, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.SystemScope) > 400 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.system_scope", *value.SystemScope, utf8.RuneCountInString(*value.SystemScope), 400, false))
+		}
+	}
+	if len(value.Outcomes) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.outcomes", value.Outcomes, len(value.Outcomes), 1, true))
+	}
+	for _, e := range value.Outcomes {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.outcomes[*]", e, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(e) > 400 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.outcomes[*]", e, utf8.RuneCountInString(e), 400, false))
+		}
+	}
+	for _, e := range value.SourceReads {
+		if e != nil {
+			if err2 := ValidateBeginMigrationChangeResultBriefSourceReadTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // BeginMigrationChangeResultBriefNextActionOutcomeTransport stores JSON fields until they have been validated.
 type BeginMigrationChangeResultBriefNextActionOutcomeTransport struct {
 	// The person, the Architect, or Highbay when the server is still finishing a
@@ -7102,6 +7965,45 @@ func ValidateBeginMigrationChangeResultBriefOutcomeNumberTransport(value *BeginM
 	return err
 }
 
+// BeginMigrationChangeResultBriefOutcomesTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultBriefOutcomesTransport struct {
+	// Version to use when replacing this direction.
+	Revision *int64 `json:"revision"`
+	// The system's scope and the outcomes the Architect plans to cover.
+	Direction *BeginMigrationChangeResultBriefDesignDirectionTransport `json:"direction"`
+	// The request's commit when the Architect recorded this direction. Absent when
+	// Highbay holds no commit for it. On a request with a commit, design waits
+	// until the direction is recorded on that commit.
+	PlannedCommit *BeginMigrationChangeResultRepositoryCommitTransport `json:"planned_commit,omitempty"`
+}
+
+// ValidateBeginMigrationChangeResultBriefOutcomesTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultBriefOutcomesTransport(value *BeginMigrationChangeResultBriefOutcomesTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Revision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("revision", "body"))
+	}
+	if value.Direction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("direction", "body"))
+	}
+	if value.Revision != nil {
+		if *value.Revision < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.revision", *value.Revision, 1, true))
+		}
+	}
+	if value.Direction != nil {
+		if err2 := ValidateBeginMigrationChangeResultBriefDesignDirectionTransport(value.Direction); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.PlannedCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.planned_commit", string(*value.PlannedCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
 // BeginMigrationChangeResultBriefScopeTransport stores JSON fields until they have been validated.
 type BeginMigrationChangeResultBriefScopeTransport struct {
 }
@@ -7112,6 +8014,56 @@ func ValidateBeginMigrationChangeResultBriefScopeTransport(value *BeginMigration
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// BeginMigrationChangeResultBriefSourceReadTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultBriefSourceReadTransport struct {
+	// Short name the person can recognize.
+	Label *string `json:"label"`
+	// Private path or reference that identifies what the Architect read.
+	Locator *string `json:"locator"`
+	// When the Architect read it, if the source read recorded a time.
+	ReadAt *string `json:"read_at,omitempty"`
+	// The information from this source that matters to this change.
+	Observed *string `json:"observed"`
+}
+
+// ValidateBeginMigrationChangeResultBriefSourceReadTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultBriefSourceReadTransport(value *BeginMigrationChangeResultBriefSourceReadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Label == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("label", "body"))
+	}
+	if value.Locator == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("locator", "body"))
+	}
+	if value.Observed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("observed", "body"))
+	}
+	if value.Label != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.label", *value.Label, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Label) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.label", *value.Label, utf8.RuneCountInString(*value.Label), 200, false))
+		}
+	}
+	if value.Locator != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.locator", *value.Locator, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Locator) > 2048 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.locator", *value.Locator, utf8.RuneCountInString(*value.Locator), 2048, false))
+		}
+	}
+	if value.ReadAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.read_at", *value.ReadAt, goa.FormatDateTime))
+	}
+	if value.Observed != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.observed", *value.Observed, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Observed) > 1000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.observed", *value.Observed, utf8.RuneCountInString(*value.Observed), 1000, false))
+		}
+	}
 	return err
 }
 
@@ -7277,6 +8229,96 @@ func ValidateBeginMigrationChangeResultDependencyFloorBlockTransport(value *Begi
 	return err
 }
 
+// BeginMigrationChangeResultDesignEvidenceKindTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultDesignEvidenceKindTransport string
+
+// ValidateBeginMigrationChangeResultDesignEvidenceKindTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultDesignEvidenceKindTransport(value BeginMigrationChangeResultDesignEvidenceKindTransport) (err error) {
+	if !(string(value) == "agreement_blockers" || string(value) == "diagnostics" || string(value) == "flows" || string(value) == "changes" || string(value) == "decisions" || string(value) == "decision_removals" || string(value) == "decision_answers" || string(value) == "findings" || string(value) == "areas" || string(value) == "services" || string(value) == "operations" || string(value) == "types" || string(value) == "containers" || string(value) == "relationships" || string(value) == "agent_policies" || string(value) == "agent_tools" || string(value) == "service_policies" || string(value) == "service_tools" || string(value) == "streams" || string(value) == "pools" || string(value) == "documents" || string(value) == "dependency_floor" || string(value) == "verification_plan" || string(value) == "trace_ticks" || string(value) == "embedded_files" || string(value) == "model" || string(value) == "design_predecessors" || string(value) == "architecture_summary" || string(value) == "architecture_repair_gaps" || string(value) == "source_files" || string(value) == "agreed_predecessors" || string(value) == "clients" || string(value) == "published_events" || string(value) == "subscribed_events" || string(value) == "dispatched_jobs" || string(value) == "processed_jobs" || string(value) == "service_placements" || string(value) == "document_references") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+	}
+	return err
+}
+
+// BeginMigrationChangeResultDesignEvidencePageTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultDesignEvidencePageTransport struct {
+	// References to items in this page.
+	Items []*BeginMigrationChangeResultDesignEvidenceReferenceTransport `json:"items"`
+	// Continuation for this collection and scope. Absent at the end.
+	NextCursor *string `json:"next_cursor,omitempty"`
+}
+
+// ValidateBeginMigrationChangeResultDesignEvidencePageTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultDesignEvidencePageTransport(value *BeginMigrationChangeResultDesignEvidencePageTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Items == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("items", "body"))
+	}
+	for _, e := range value.Items {
+		if e != nil {
+			if err2 := ValidateBeginMigrationChangeResultDesignEvidenceReferenceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// BeginMigrationChangeResultDesignEvidenceReferenceTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultDesignEvidenceReferenceTransport struct {
+	// Collection containing the item.
+	Kind *BeginMigrationChangeResultDesignEvidenceKindTransport `json:"kind"`
+	// Owner-issued identity to pass unchanged when opening this item.
+	Reference *string `json:"reference"`
+	// Authored or server-assigned key, when it fits in the index page.
+	Key *string `json:"key,omitempty"`
+	// Enclosing Flow, service or container key, when applicable and it fits in the
+	// index page.
+	Scope *string `json:"scope,omitempty"`
+	// Short item label, when it fits in the index page.
+	Label *string `json:"label,omitempty"`
+	// Flow coverage in generated Story tests, when the item is a Flow.
+	Verification *string `json:"verification,omitempty"`
+	// Number of Examples declared on the Flow.
+	ExampleCount *int `json:"example_count,omitempty"`
+}
+
+// ValidateBeginMigrationChangeResultDesignEvidenceReferenceTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultDesignEvidenceReferenceTransport(value *BeginMigrationChangeResultDesignEvidenceReferenceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Reference == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reference", "body"))
+	}
+	if value.Kind != nil {
+		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "architecture_repair_gaps" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		}
+	}
+	if value.Reference != nil {
+		if utf8.RuneCountInString(*value.Reference) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reference", *value.Reference, utf8.RuneCountInString(*value.Reference), 120, false))
+		}
+	}
+	if value.Verification != nil {
+		if !(*value.Verification == "included" || *value.Verification == "unfinished" || *value.Verification == "generation_blocked" || *value.Verification == "not_generated") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.verification", *value.Verification, []any{"included", "unfinished", "generation_blocked", "not_generated"}))
+		}
+	}
+	if value.ExampleCount != nil {
+		if *value.ExampleCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.example_count", *value.ExampleCount, 0, true))
+		}
+	}
+	return err
+}
+
 // BeginMigrationChangeResultEarlierRepositoryCheckTransport stores JSON fields until they have been validated.
 type BeginMigrationChangeResultEarlierRepositoryCheckTransport struct {
 	// Which check holds the slot: dependencies selects Go modules, baseline runs
@@ -7310,6 +8352,31 @@ func ValidateBeginMigrationChangeResultEarlierRepositoryCheckTransport(value *Be
 	}
 	if value.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
+// BeginMigrationChangeResultExistingServiceTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultExistingServiceTransport struct {
+	// Module-relative directory of the main package from the repository inspection.
+	PackageDir *string `json:"package_dir"`
+}
+
+// ValidateBeginMigrationChangeResultExistingServiceTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultExistingServiceTransport(value *BeginMigrationChangeResultExistingServiceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.PackageDir == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("package_dir", "body"))
+	}
+	if value.PackageDir != nil {
+		if utf8.RuneCountInString(*value.PackageDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package_dir", *value.PackageDir, utf8.RuneCountInString(*value.PackageDir), 1, true))
+		}
+		if utf8.RuneCountInString(*value.PackageDir) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package_dir", *value.PackageDir, utf8.RuneCountInString(*value.PackageDir), 4096, false))
+		}
 	}
 	return err
 }
@@ -7368,6 +8435,29 @@ func ValidateBeginMigrationChangeResultFailedBaselineTransport(value *BeginMigra
 	if value.Capture != nil {
 		if !(*value.Capture == "complete" || *value.Capture == "partial" || *value.Capture == "unavailable") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.capture", *value.Capture, []any{"complete", "partial", "unavailable"}))
+		}
+	}
+	return err
+}
+
+// BeginMigrationChangeResultGetBriefPayloadTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultGetBriefPayloadTransport struct {
+	// Server-issued change identifier from begin_change, list_changes, or a notice
+	// in the project channel.
+	ChangeID *string `json:"change_id"`
+}
+
+// ValidateBeginMigrationChangeResultGetBriefPayloadTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultGetBriefPayloadTransport(value *BeginMigrationChangeResultGetBriefPayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
 		}
 	}
 	return err
@@ -7471,6 +8561,19 @@ func ValidateBeginMigrationChangeResultModuleFloorBlockTransport(value *BeginMig
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.floor", *value.Floor, utf8.RuneCountInString(*value.Floor), 1, true))
 		}
 	}
+	return err
+}
+
+// BeginMigrationChangeResultNewServiceTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultNewServiceTransport struct {
+}
+
+// ValidateBeginMigrationChangeResultNewServiceTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultNewServiceTransport(value *BeginMigrationChangeResultNewServiceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
 	return err
 }
 
@@ -7601,6 +8704,48 @@ func ValidateBeginMigrationChangeResultRemovedBriefOutcomeTransport(value *Begin
 	return err
 }
 
+// BeginMigrationChangeResultRepairDrawingEvidenceTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultRepairDrawingEvidenceTransport struct {
+	// The feature proposal whose exact starting design established the repair.
+	Proposal *BeginMigrationChangeResultStudioSourceRevisionTransport `json:"proposal"`
+	// First references for the missing drawings, service containers, and
+	// connections. Open an item for its full keys or continue the catalog if a
+	// cursor is present.
+	Gaps *BeginMigrationChangeResultDesignEvidencePageTransport `json:"gaps"`
+	// The writable design source for this drawing review, prepared from its
+	// starting commit. Only the Architect receives this path.
+	DraftFolder *string `json:"draft_folder,omitempty"`
+}
+
+// ValidateBeginMigrationChangeResultRepairDrawingEvidenceTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultRepairDrawingEvidenceTransport(value *BeginMigrationChangeResultRepairDrawingEvidenceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Proposal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal", "body"))
+	}
+	if value.Gaps == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("gaps", "body"))
+	}
+	if value.Proposal != nil {
+		if err2 := ValidateBeginMigrationChangeResultStudioSourceRevisionTransport(value.Proposal); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Gaps != nil {
+		if err2 := ValidateBeginMigrationChangeResultDesignEvidencePageTransport(value.Gaps); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.DraftFolder != nil {
+		if utf8.RuneCountInString(*value.DraftFolder) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.draft_folder", *value.DraftFolder, utf8.RuneCountInString(*value.DraftFolder), 1, true))
+		}
+	}
+	return err
+}
+
 // BeginMigrationChangeResultRepositoryCheckPreparationTransport stores JSON fields until they have been validated.
 type BeginMigrationChangeResultRepositoryCheckPreparationTransport struct {
 	// The preparation the check reported last.
@@ -7713,6 +8858,121 @@ type BeginMigrationChangeResultRepositoryCommitTransport string
 // ValidateBeginMigrationChangeResultRepositoryCommitTransport checks decoded JSON before it becomes a service value.
 func ValidateBeginMigrationChangeResultRepositoryCommitTransport(value BeginMigrationChangeResultRepositoryCommitTransport) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	return err
+}
+
+// BeginMigrationChangeResultRepositoryDocumentCatalogTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultRepositoryDocumentCatalogTransport struct {
+	// Commit whose paths are listed. Omitted when Git could not identify a commit.
+	Commit *BeginMigrationChangeResultRepositoryCommitTransport `json:"commit,omitempty"`
+	// Whether Git completed the listing.
+	State *string `json:"state"`
+	// Paths relative to the project folder, ordered by directory depth, then path.
+	// Empty if there are none or the listing is unavailable.
+	Paths []string `json:"paths"`
+}
+
+// ValidateBeginMigrationChangeResultRepositoryDocumentCatalogTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultRepositoryDocumentCatalogTransport(value *BeginMigrationChangeResultRepositoryDocumentCatalogTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.Paths == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("paths", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.State != nil {
+		if !(*value.State == "listed" || *value.State == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"listed", "unavailable"}))
+		}
+	}
+	return err
+}
+
+// BeginMigrationChangeResultRepositoryDocumentFolderTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultRepositoryDocumentFolderTransport struct {
+	// Folder relative to the project folder, or . for the project folder itself.
+	Folder *string `json:"folder"`
+	// Additional paths directly in this folder.
+	Count *int `json:"count"`
+}
+
+// ValidateBeginMigrationChangeResultRepositoryDocumentFolderTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultRepositoryDocumentFolderTransport(value *BeginMigrationChangeResultRepositoryDocumentFolderTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if value.Count == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("count", "body"))
+	}
+	if value.Count != nil {
+		if *value.Count < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.count", *value.Count, 1, true))
+		}
+	}
+	return err
+}
+
+// BeginMigrationChangeResultRepositoryDocumentWindowTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultRepositoryDocumentWindowTransport struct {
+	// The first paths, up to 40 paths and 4 KiB in the serialized path array.
+	Catalog *BeginMigrationChangeResultRepositoryDocumentCatalogTransport `json:"catalog"`
+	// Exact number of paths after the shown paths.
+	Remaining *int `json:"remaining"`
+	// Folders containing additional paths, up to 20 folders and 2 KiB in the
+	// serialized array.
+	Folders []*BeginMigrationChangeResultRepositoryDocumentFolderTransport `json:"folders"`
+	// Number of additional folders omitted from the folder counts.
+	RemainingFolders *int `json:"remaining_folders"`
+}
+
+// ValidateBeginMigrationChangeResultRepositoryDocumentWindowTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultRepositoryDocumentWindowTransport(value *BeginMigrationChangeResultRepositoryDocumentWindowTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Catalog == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("catalog", "body"))
+	}
+	if value.Remaining == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining", "body"))
+	}
+	if value.Folders == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folders", "body"))
+	}
+	if value.RemainingFolders == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining_folders", "body"))
+	}
+	if value.Catalog != nil {
+		if err2 := ValidateBeginMigrationChangeResultRepositoryDocumentCatalogTransport(value.Catalog); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Remaining != nil {
+		if *value.Remaining < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.remaining", *value.Remaining, 0, true))
+		}
+	}
+	for _, e := range value.Folders {
+		if e != nil {
+			if err2 := ValidateBeginMigrationChangeResultRepositoryDocumentFolderTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.RemainingFolders != nil {
+		if *value.RemainingFolders < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.remaining_folders", *value.RemainingFolders, 0, true))
+		}
+	}
 	return err
 }
 
@@ -7959,6 +9219,66 @@ func ValidateBeginMigrationChangeResultRepositoryInspectionTransport(value *Begi
 		if err2 := ValidateBeginMigrationChangeResultDependencyFloorBlockTransport(value.DependencyFloorBlock); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	return err
+}
+
+// BeginMigrationChangeResultRepositoryScopeTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultRepositoryScopeTransport struct {
+	// For review_service_imports choose leave_as_is, or migrate_first when
+	// service_imports.migration is available. Omit after review of this commit.
+	// Without a review choose adopt_with_request or migrate_first outside Golden
+	// Path and omit for Golden Path.
+	Strategy *BeginMigrationChangeResultRepositoryStrategyTransport `json:"strategy,omitempty"`
+	// Commit shown in Discover when the owner requests design or a migration.
+	Commit *BeginMigrationChangeResultRepositoryCommitTransport `json:"commit"`
+	// Adopt an existing process or add a new service.
+	Service *BeginMigrationChangeResultAdoptionServiceTransport `json:"service,omitempty"`
+}
+
+// ValidateBeginMigrationChangeResultRepositoryScopeTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultRepositoryScopeTransport(value *BeginMigrationChangeResultRepositoryScopeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Strategy != nil {
+		if !(string(*value.Strategy) == "adopt_with_request" || string(*value.Strategy) == "migrate_first" || string(*value.Strategy) == "leave_as_is") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", string(*value.Strategy), []any{"adopt_with_request", "migrate_first", "leave_as_is"}))
+		}
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.Service != nil {
+
+		if err2 := value.Service.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Service.Kind()) {
+			case "existing":
+				actual, _ := value.Service.AsExisting()
+				if actual != nil {
+					if err2 := ValidateBeginMigrationChangeResultExistingServiceTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// BeginMigrationChangeResultRepositoryStrategyTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultRepositoryStrategyTransport string
+
+// ValidateBeginMigrationChangeResultRepositoryStrategyTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultRepositoryStrategyTransport(value BeginMigrationChangeResultRepositoryStrategyTransport) (err error) {
+	if !(string(value) == "adopt_with_request" || string(value) == "migrate_first" || string(value) == "leave_as_is") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"adopt_with_request", "migrate_first", "leave_as_is"}))
 	}
 	return err
 }
@@ -8258,16 +9578,40 @@ func ValidateBeginMigrationChangeResultStartRequestTransport(value *BeginMigrati
 	return err
 }
 
+// BeginMigrationChangeResultStudioSourceRevisionTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultStudioSourceRevisionTransport struct {
+	// Change Card that owns the saved Go files.
+	ChangeID *string `json:"change_id"`
+	// Exact saved revision displayed in the workspace.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateBeginMigrationChangeResultStudioSourceRevisionTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultStudioSourceRevisionTransport(value *BeginMigrationChangeResultStudioSourceRevisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
 // BeginMigrationChangeResultTransport stores JSON fields until they have been validated.
 type BeginMigrationChangeResultTransport struct {
-	// Server-issued identity to name in propose_change.
-	ChangeID *string `json:"change_id"`
-	// Current setup and next action for a first-use repository.
-	Adoption *BeginMigrationChangeResultWorkspaceAdoptionTransport `json:"adoption,omitempty"`
-	// Who acts next on this change and the exact step, derived like get_brief's: a
-	// repository setup step, the person's start of this same saved request, or the
-	// Architect's own step.
-	NextAction *BeginMigrationChangeResultBriefNextActionOutcomeTransport `json:"next_action,omitempty"`
+	// The saved request or the call to open it if the read failed.
+	Request *BeginMigrationChangeResultRequestOpeningTransport `json:"request"`
 }
 
 // ValidateBeginMigrationChangeResultTransport checks decoded JSON before it becomes a service value.
@@ -8275,18 +9619,32 @@ func ValidateBeginMigrationChangeResultTransport(value *BeginMigrationChangeResu
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-	if value.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	if value.Request == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request", "body"))
 	}
-	if value.Adoption != nil {
-		if err2 := ValidateBeginMigrationChangeResultWorkspaceAdoptionTransport(value.Adoption); err2 != nil {
+	if value.Request != nil {
+
+		if err2 := value.Request.Validate(); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Request.Kind()) {
+			case "opened":
+				actual, _ := value.Request.AsOpened()
+				if actual != nil {
+					if err2 := ValidateBeginMigrationChangeResultArchitectBriefTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "saved_only":
+				actual, _ := value.Request.AsSavedOnly()
+				if actual != nil {
+					if err2 := ValidateBeginMigrationChangeResultUnopenedBriefTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
 		}
-	}
-	if value.NextAction != nil {
-		if err2 := ValidateBeginMigrationChangeResultBriefNextActionOutcomeTransport(value.NextAction); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
+
 	}
 	return err
 }
@@ -8362,6 +9720,38 @@ func ValidateBeginMigrationChangeResultUnobservedRepositoryCheckTransport(value 
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// BeginMigrationChangeResultUnopenedBriefTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultUnopenedBriefTransport struct {
+	// Revision of the saved request.
+	Revision *int64 `json:"revision"`
+	// Arguments to call get_brief with the saved change_id.
+	GetBrief *BeginMigrationChangeResultGetBriefPayloadTransport `json:"get_brief"`
+}
+
+// ValidateBeginMigrationChangeResultUnopenedBriefTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultUnopenedBriefTransport(value *BeginMigrationChangeResultUnopenedBriefTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Revision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("revision", "body"))
+	}
+	if value.GetBrief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("get_brief", "body"))
+	}
+	if value.Revision != nil {
+		if *value.Revision < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.revision", *value.Revision, 0, true))
+		}
+	}
+	if value.GetBrief != nil {
+		if err2 := ValidateBeginMigrationChangeResultGetBriefPayloadTransport(value.GetBrief); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return err
 }
 
@@ -9098,6 +10488,121 @@ func ValidateConfirmIntentPayloadAcceptanceExampleTransport(value *ConfirmIntent
 	return err
 }
 
+// ConfirmIntentPayloadAgreementChoiceTransport stores JSON fields until they have been validated.
+type ConfirmIntentPayloadAgreementChoiceTransport struct {
+	// Stable key of the Decision.
+	DecisionKey *string `json:"decision_key"`
+	// The question the choice answers.
+	Question *string `json:"question"`
+	// Label of the chosen option, or the person's own words.
+	Answer *string `json:"answer"`
+	// Exact promise the Agreement authorizes. Omitted when the answer is saved
+	// without authorizing a promise, for example on an unfinished Flow.
+	Commitment *string `json:"commitment,omitempty"`
+}
+
+// ValidateConfirmIntentPayloadAgreementChoiceTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentPayloadAgreementChoiceTransport(value *ConfirmIntentPayloadAgreementChoiceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if value.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.DecisionKey != nil {
+		if utf8.RuneCountInString(*value.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *value.DecisionKey, utf8.RuneCountInString(*value.DecisionKey), 1, true))
+		}
+	}
+	if value.Answer != nil {
+		if utf8.RuneCountInString(*value.Answer) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.answer", *value.Answer, utf8.RuneCountInString(*value.Answer), 1, true))
+		}
+	}
+	if value.Commitment != nil {
+		if utf8.RuneCountInString(*value.Commitment) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.commitment", *value.Commitment, utf8.RuneCountInString(*value.Commitment), 1, true))
+		}
+	}
+	return err
+}
+
+// ConfirmIntentPayloadChangeRevisionTransport stores JSON fields until they have been validated.
+type ConfirmIntentPayloadChangeRevisionTransport struct {
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateConfirmIntentPayloadChangeRevisionTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentPayloadChangeRevisionTransport(value *ConfirmIntentPayloadChangeRevisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
+// ConfirmIntentPayloadDroppedChoiceTransport stores JSON fields until they have been validated.
+type ConfirmIntentPayloadDroppedChoiceTransport struct {
+	// Stable key of the Decision.
+	DecisionKey *string `json:"decision_key"`
+	// The question the person answered earlier.
+	Question *string `json:"question"`
+	// The earlier answer, its exact promise, and the revision that recorded it.
+	Previous *ConfirmIntentPayloadRecordedCommitmentTransport `json:"previous"`
+}
+
+// ValidateConfirmIntentPayloadDroppedChoiceTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentPayloadDroppedChoiceTransport(value *ConfirmIntentPayloadDroppedChoiceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if value.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if value.Previous == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("previous", "body"))
+	}
+	if value.DecisionKey != nil {
+		if utf8.RuneCountInString(*value.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *value.DecisionKey, utf8.RuneCountInString(*value.DecisionKey), 1, true))
+		}
+	}
+	if value.Previous != nil {
+		if err2 := ValidateConfirmIntentPayloadRecordedCommitmentTransport(value.Previous); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
 // ConfirmIntentPayloadKeepProposalArchitectureTransport stores JSON fields until they have been validated.
 type ConfirmIntentPayloadKeepProposalArchitectureTransport struct {
 }
@@ -9108,6 +10613,53 @@ func ValidateConfirmIntentPayloadKeepProposalArchitectureTransport(value *Confir
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// ConfirmIntentPayloadRecordedCommitmentTransport stores JSON fields until they have been validated.
+type ConfirmIntentPayloadRecordedCommitmentTransport struct {
+	// Label of the option the person chose.
+	Option *string `json:"option"`
+	// Exact promise the person authorized.
+	Commitment *string `json:"commitment"`
+	// Saved change and revision that recorded the choice.
+	Source *ConfirmIntentPayloadChangeRevisionTransport `json:"source"`
+	// Name of the change where this Decision belongs.
+	Summary *string `json:"summary"`
+}
+
+// ValidateConfirmIntentPayloadRecordedCommitmentTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentPayloadRecordedCommitmentTransport(value *ConfirmIntentPayloadRecordedCommitmentTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Option == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("option", "body"))
+	}
+	if value.Commitment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commitment", "body"))
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.Option != nil {
+		if utf8.RuneCountInString(*value.Option) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.option", *value.Option, utf8.RuneCountInString(*value.Option), 1, true))
+		}
+	}
+	if value.Commitment != nil {
+		if utf8.RuneCountInString(*value.Commitment) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.commitment", *value.Commitment, utf8.RuneCountInString(*value.Commitment), 1, true))
+		}
+	}
+	if value.Source != nil {
+		if err2 := ValidateConfirmIntentPayloadChangeRevisionTransport(value.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return err
 }
 
@@ -9126,12 +10678,28 @@ type ConfirmIntentPayloadTransport struct {
 	ChangeID *string `json:"change_id"`
 	// Reviewed CP1 request_revision digest being confirmed.
 	RequestRevision *string `json:"request_revision"`
+	// The exact earlier agreements or waiting drafts the person reviewed, in the
+	// order of the proposal's earlier requests. Use the earlier request's agreed
+	// revision when Studio reports one, and the recorded revision while it still
+	// awaits agreement. When agreeing to several requests together, use the saved
+	// agreement returned for each earlier request. Send an empty list for a
+	// standalone change.
+	ReviewedPredecessors []*ConfirmIntentPayloadChangeRevisionTransport `json:"reviewed_predecessors"`
+	// The choices the person saw in the proposal's agreement review, or the
+	// earlier proposal's review when several requests are agreed together. Send []
+	// when there are none. Highbay refuses with conflict when agreeing would save
+	// anything else. Refining an agreement already in force does not use this list.
+	ReviewedChoices []*ConfirmIntentPayloadAgreementChoiceTransport `json:"reviewed_choices"`
+	// The earlier choices the person reviewed as ending with this Agreement,
+	// exactly as listed beside the reviewed choices. Send [] when there are none.
+	ReviewedRemovals []*ConfirmIntentPayloadDroppedChoiceTransport `json:"reviewed_removals"`
 	// Selected resolution per ambiguity question ID. Answer every current
 	// question, and give each value exactly as one string from that question's
-	// options, character for character. A decision that no option expresses, or an
-	// option other than a question's draft_option, goes to the guide first
-	// (send_team_message with a revise_answers context); the user confirms the
-	// revision that implements it.
+	// options, character for character. On a waiting proposal, an answer must
+	// match any answer already recorded for that question. A decision that no
+	// option expresses, or an option other than a question's draft_option, goes to
+	// the guide first (send_team_message with a revise_answers context); the user
+	// confirms the revision that implements it.
 	Answers map[string]string `json:"answers"`
 	// The complete example table. For a Studio change, send the saved revision's
 	// exact table, which may be empty when its examples are on Story flows. To
@@ -9162,11 +10730,41 @@ func ValidateConfirmIntentPayloadTransport(value *ConfirmIntentPayloadTransport)
 	if value.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
+	if value.ReviewedPredecessors == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_predecessors", "body"))
+	}
+	if value.ReviewedChoices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_choices", "body"))
+	}
+	if value.ReviewedRemovals == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_removals", "body"))
+	}
 	if value.Answers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
 	}
 	if value.Examples == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("examples", "body"))
+	}
+	for _, e := range value.ReviewedPredecessors {
+		if e != nil {
+			if err2 := ValidateConfirmIntentPayloadChangeRevisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.ReviewedChoices {
+		if e != nil {
+			if err2 := ValidateConfirmIntentPayloadAgreementChoiceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.ReviewedRemovals {
+		if e != nil {
+			if err2 := ValidateConfirmIntentPayloadDroppedChoiceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	for _, e := range value.Examples {
 		if e != nil {
@@ -11971,9 +13569,11 @@ type ConfirmIntentResultTransport struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*ConfirmIntentResultStorySummaryTransport `json:"stories,omitempty"`
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
+	// Earlier design revisions in design order. A proposal names the revisions
+	// used to prepare it. An agreement names the exact earlier agreements it used
+	// and any drafts that were still waiting when it was saved. A waiting draft
+	// supplies no authorized choice. Empty for a standalone change. Highbay checks
+	// the earlier commitments before adding this agreement to a build.
 	BasedOn []*ConfirmIntentResultChangeRevisionTransport `json:"based_on"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `json:"confirmed_by,omitempty"`
@@ -15041,9 +16641,11 @@ type DeclineRevisionResultTransport struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*DeclineRevisionResultStorySummaryTransport `json:"stories,omitempty"`
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
+	// Earlier design revisions in design order. A proposal names the revisions
+	// used to prepare it. An agreement names the exact earlier agreements it used
+	// and any drafts that were still waiting when it was saved. A waiting draft
+	// supplies no authorized choice. Empty for a standalone change. Highbay checks
+	// the earlier commitments before adding this agreement to a build.
 	BasedOn []*DeclineRevisionResultChangeRevisionTransport `json:"based_on"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `json:"confirmed_by,omitempty"`
@@ -19217,6 +20819,23 @@ func ValidateGetBuildResultEndedManagedWorkerTransport(value *GetBuildResultEnde
 	return err
 }
 
+// GetBuildResultGetVerificationPayloadTransport stores JSON fields until they have been validated.
+type GetBuildResultGetVerificationPayloadTransport struct {
+	// Verification run identifier returned by verify_change.
+	RunID *string `json:"run_id"`
+}
+
+// ValidateGetBuildResultGetVerificationPayloadTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultGetVerificationPayloadTransport(value *GetBuildResultGetVerificationPayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	return err
+}
+
 // GetBuildResultLocalDependencyLaunchTransport stores JSON fields until they have been validated.
 type GetBuildResultLocalDependencyLaunchTransport struct {
 	// Image pinned by its SHA-256 digest, such as name@sha256: followed by 64
@@ -21102,6 +22721,9 @@ type GetBuildResultVerificationAttemptTransport struct {
 	InputsCurrent *bool `json:"inputs_current"`
 	// When the server accepted the verification run.
 	AcceptedAt *string `json:"accepted_at"`
+	// Arguments to call get_verification for this run. Present only if the run
+	// failed or did not finish and the agent can inspect it.
+	GetVerification *GetBuildResultGetVerificationPayloadTransport `json:"get_verification,omitempty"`
 	// The recorded stage of a running verification. The scenario total becomes
 	// known after the suite declares it. In a run summary or attempt, this field
 	// is present exactly when state is running.
@@ -21169,6 +22791,11 @@ func ValidateGetBuildResultVerificationAttemptTransport(value *GetBuildResultVer
 	}
 	if value.AcceptedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
+	}
+	if value.GetVerification != nil {
+		if err2 := ValidateGetBuildResultGetVerificationPayloadTransport(value.GetVerification); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	if value.Progress != nil {
 
@@ -22570,6 +24197,273 @@ func ValidateGetChangeResultBuildTargetIDTransport(value GetChangeResultBuildTar
 	return err
 }
 
+// GetChangeResultChangeCardTransport stores JSON fields until they have been validated.
+type GetChangeResultChangeCardTransport struct {
+	// Change identifier.
+	ChangeID *string `json:"change_id"`
+	// Checkpoint status (needs_confirmation or confirmed).
+	Status *string `json:"status"`
+	// The change's complete feature request as this revision states it.
+	Prompt *string `json:"prompt"`
+	// What this revision changes and why, as revise_change recorded it. Absent on
+	// the initial proposal. Confirming or adopting keeps it. It is saved with the
+	// revision but is not part of request_revision, which covers prompt and the
+	// rest of the card's content.
+	RevisionNote *string `json:"revision_note,omitempty"`
+	// Plain-English summary of the proposed change from propose_change or
+	// revise_change. confirm_intent does not rewrite this text; when status is
+	// confirmed, answers records the owner's resolutions for ambiguities.
+	Summary *string `json:"summary"`
+	// Domain questions surfaced at CP1, retained for audit after confirmation.
+	Ambiguities []*GetChangeResultAmbiguityQuestionTransport `json:"ambiguities,omitempty"`
+	// Earlier Change Card answers shown beside the Story options that carry them,
+	// in question order.
+	QuestionCarries []*GetChangeResultQuestionCarryTransport `json:"question_carries"`
+	// Earlier answers the unconfirmed revision changes or drops. A pending
+	// proposal reports its reviews inside proposed_revision.
+	EarlierAnswerReviews []*GetChangeResultEarlierAnswerReviewTransport `json:"earlier_answer_reviews"`
+	// Agreed acceptance examples the unconfirmed revision drops or edits. A
+	// pending proposal reports its reviews inside proposed_revision.
+	EarlierExampleReviews []*GetChangeResultEarlierExampleReviewTransport `json:"earlier_example_reviews"`
+	// Agreed preserved behaviors the unconfirmed revision no longer lists. A
+	// pending proposal reports its reviews inside proposed_revision.
+	EarlierPreservedReviews []*GetChangeResultEarlierPreservedReviewTransport `json:"earlier_preserved_reviews"`
+	// Owner-confirmed answers keyed by ambiguity question ID when status is
+	// confirmed and ambiguities is non-empty (empty when a confirmed card has no
+	// ambiguity questions). Each answer equals one of its question's declared
+	// options and takes precedence over open phrasing in summary.
+	Answers map[string]string `json:"answers,omitempty"`
+	// Concrete examples mapped to evaluator checks.
+	Examples []*GetChangeResultAcceptanceExampleTransport `json:"examples"`
+	// Existing contract invariants preserved by this change.
+	PreservedBehaviors []string `json:"preserved_behaviors"`
+	// Evaluated domain Stories adopted from refresh_story for this Change Card
+	// revision in declaration order; omitted when the card has no Stories.
+	// Included in request_revision.
+	Stories []*GetChangeResultStorySummaryTransport `json:"stories,omitempty"`
+	// Earlier design revisions in design order. A proposal names the revisions
+	// used to prepare it. An agreement names the exact earlier agreements it used
+	// and any drafts that were still waiting when it was saved. A waiting draft
+	// supplies no authorized choice. Empty for a standalone change. Highbay checks
+	// the earlier commitments before adding this agreement to a build.
+	BasedOn []*GetChangeResultChangeRevisionTransport `json:"based_on"`
+	// User who confirmed the Change Card.
+	ConfirmedBy *string `json:"confirmed_by,omitempty"`
+	// SHA-256 digest of the canonical versioned Change Card.
+	RequestRevision *string `json:"request_revision"`
+	// Skeptic review state for this revision: pending, running, reviewed,
+	// same_model_family, waived_while_running, or did_not_run.
+	SkepticStatus *string `json:"skeptic_status,omitempty"`
+	// Findings submitted by the Skeptic for this revision or carried forward by
+	// target key.
+	SkepticFindings []*GetChangeResultSkepticFindingTransport `json:"skeptic_findings,omitempty"`
+	// Checkpoint 5 approval of this revision, present while suite_commit is still
+	// the tests' commit chosen for this revision and (when a promotion target is
+	// configured) the promotion target's current binary digests still equal
+	// artifacts on this read. It is absent before approve_merge succeeds, whenever
+	// the chosen tests' commit or the staged binary digests have changed since,
+	// and whenever a configured promotion target's staged binaries cannot be
+	// verified (see unverified_approval). It is never hashed into request_revision.
+	Approval *GetChangeResultPromotionApprovalTransport `json:"approval,omitempty"`
+	// Saved Checkpoint 5 approval of this revision when suite_commit still matches
+	// the chosen tests' commit and promotion settings are configured, but the
+	// staged binaries could not be verified on this read. At most one of approval
+	// or unverified_approval is set. It is never saved to disk or hashed into
+	// request_revision.
+	UnverifiedApproval *GetChangeResultUnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
+	// The latest landing Highbay recorded for this change, returned by get_change
+	// when available. It may name an earlier request_revision. get_build reports
+	// the open build's own result.
+	LastMerge *GetChangeResultMergedChangeTransport `json:"last_merge,omitempty"`
+	// The owner's recorded approval of the exact target and run in last_merge,
+	// returned by get_change when the change has that approval saved. This
+	// describes a past decision and grants no authorization for a new candidate or
+	// promotion.
+	LandedApproval *GetChangeResultPromotionApprovalTransport `json:"landed_approval,omitempty"`
+	// Answers the user chose on this revision and has not confirmed, keyed by
+	// ambiguity question ID, that the revision already implements: each is one of
+	// its question's options, and is that question's draft_option when it names
+	// one, so confirm_intent accepts it as it stands. Reported on the change's
+	// latest revision: here while no proposal waits, otherwise on
+	// proposed_revision. send_team_message records them from a revise_answers
+	// context. A revision that keeps the question must still accept the answer,
+	// and carries it over unless it adds other options to the question, which the
+	// user then answers again; on an agreed revision an answer here can equal the
+	// confirmed one, when the user took back a change they had asked for. Never
+	// part of request_revision.
+	DraftAnswers map[string]string `json:"draft_answers,omitempty"`
+	// Answers the user asked the guide to implement on this revision, keyed by
+	// ambiguity question ID, that the revision does not implement yet: the user's
+	// own text, or an option other than the question's draft_option. Reported on
+	// the change's latest revision: here while no proposal waits, otherwise on
+	// proposed_revision. revise_change accepts a new revision only when it keeps
+	// each of these questions with the answer as its draft_option; they then
+	// appear in that revision's draft_answers. Never part of request_revision.
+	PendingAnswers map[string]string `json:"pending_answers,omitempty"`
+	// The revision the guide proposed beside this confirmed revision, while it
+	// waits for the user to adopt or decline it; absent otherwise. This card's own
+	// fields describe the revision in force.
+	ProposedRevision *GetChangeResultProposedRevisionTransport `json:"proposed_revision,omitempty"`
+	// The accepted proposal's waived review. When reported is false, the Skeptic
+	// reads and reports on proposal_revision even if another proposal is waiting.
+	EarlyAgreementReview *GetChangeResultEarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
+	// The change owner's current Design updates history, available when the user
+	// reads this change with get_change.
+	DesignUpdates *GetChangeResultDesignUpdatesTransport `json:"design_updates,omitempty"`
+}
+
+// ValidateGetChangeResultChangeCardTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultChangeCardTransport(value *GetChangeResultChangeCardTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if value.Prompt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.QuestionCarries == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_carries", "body"))
+	}
+	if value.EarlierAnswerReviews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_answer_reviews", "body"))
+	}
+	if value.EarlierExampleReviews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_example_reviews", "body"))
+	}
+	if value.EarlierPreservedReviews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_preserved_reviews", "body"))
+	}
+	if value.Examples == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("examples", "body"))
+	}
+	if value.PreservedBehaviors == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
+	}
+	if value.BasedOn == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("based_on", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Status != nil {
+		if !(*value.Status == "needs_confirmation" || *value.Status == "confirmed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"needs_confirmation", "confirmed"}))
+		}
+	}
+	for _, e := range value.Ambiguities {
+		if e != nil {
+			if err2 := ValidateGetChangeResultAmbiguityQuestionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.QuestionCarries {
+		if e != nil {
+			if err2 := ValidateGetChangeResultQuestionCarryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.EarlierAnswerReviews {
+		if e != nil {
+			if err2 := ValidateGetChangeResultEarlierAnswerReviewTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.EarlierExampleReviews {
+		if e != nil {
+			if err2 := ValidateGetChangeResultEarlierExampleReviewTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.EarlierPreservedReviews {
+		if e != nil {
+			if err2 := ValidateGetChangeResultEarlierPreservedReviewTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Examples {
+		if e != nil {
+			if err2 := ValidateGetChangeResultAcceptanceExampleTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Stories {
+		if e != nil {
+			if err2 := ValidateGetChangeResultStorySummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.BasedOn {
+		if e != nil {
+			if err2 := ValidateGetChangeResultChangeRevisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.SkepticStatus != nil {
+		if !(*value.SkepticStatus == "pending" || *value.SkepticStatus == "running" || *value.SkepticStatus == "reviewed" || *value.SkepticStatus == "same_model_family" || *value.SkepticStatus == "waived_while_running" || *value.SkepticStatus == "did_not_run") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.skeptic_status", *value.SkepticStatus, []any{"pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run"}))
+		}
+	}
+	for _, e := range value.SkepticFindings {
+		if e != nil {
+			if err2 := ValidateGetChangeResultSkepticFindingTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.Approval != nil {
+		if err2 := ValidateGetChangeResultPromotionApprovalTransport(value.Approval); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.UnverifiedApproval != nil {
+		if err2 := ValidateGetChangeResultUnverifiedApprovalTransport(value.UnverifiedApproval); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.LastMerge != nil {
+		if err2 := ValidateGetChangeResultMergedChangeTransport(value.LastMerge); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.LandedApproval != nil {
+		if err2 := ValidateGetChangeResultPromotionApprovalTransport(value.LandedApproval); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.ProposedRevision != nil {
+		if err2 := ValidateGetChangeResultProposedRevisionTransport(value.ProposedRevision); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.EarlyAgreementReview != nil {
+		if err2 := ValidateGetChangeResultEarlyAgreementReviewTransport(value.EarlyAgreementReview); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.DesignUpdates != nil {
+		if err2 := ValidateGetChangeResultDesignUpdatesTransport(value.DesignUpdates); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
 // GetChangeResultChangeRevisionTransport stores JSON fields until they have been validated.
 type GetChangeResultChangeRevisionTransport struct {
 	// Identifier of the Change Card.
@@ -22599,6 +24493,32 @@ func ValidateGetChangeResultChangeRevisionTransport(value *GetChangeResultChange
 	}
 	if value.RequestRevision != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
+// GetChangeResultChangeVerificationTransport stores JSON fields until they have been validated.
+type GetChangeResultChangeVerificationTransport struct {
+	// The latest run, absent if none was started or the latest run could not be
+	// read.
+	LatestVerification *GetChangeResultVerificationRunSummaryTransport `json:"latest_verification,omitempty"`
+	// True when Highbay cannot read the verification history or the build records
+	// needed to check the latest run's inputs. An older run cannot replace it.
+	VerificationUnreadable *bool `json:"verification_unreadable"`
+}
+
+// ValidateGetChangeResultChangeVerificationTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultChangeVerificationTransport(value *GetChangeResultChangeVerificationTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.VerificationUnreadable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("verification_unreadable", "body"))
+	}
+	if value.LatestVerification != nil {
+		if err2 := ValidateGetChangeResultVerificationRunSummaryTransport(value.LatestVerification); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return err
 }
@@ -23939,6 +25859,23 @@ func ValidateGetChangeResultEarlyAgreementReviewTransport(value *GetChangeResult
 	return err
 }
 
+// GetChangeResultGetVerificationPayloadTransport stores JSON fields until they have been validated.
+type GetChangeResultGetVerificationPayloadTransport struct {
+	// Verification run identifier returned by verify_change.
+	RunID *string `json:"run_id"`
+}
+
+// ValidateGetChangeResultGetVerificationPayloadTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultGetVerificationPayloadTransport(value *GetChangeResultGetVerificationPayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	return err
+}
+
 // GetChangeResultMergedChangeTransport stores JSON fields until they have been validated.
 type GetChangeResultMergedChangeTransport struct {
 	// Change Card identifier.
@@ -25106,115 +27043,11 @@ func ValidateGetChangeResultStudioChangeTransport(value *GetChangeResultStudioCh
 
 // GetChangeResultTransport stores JSON fields until they have been validated.
 type GetChangeResultTransport struct {
-	// Change identifier.
-	ChangeID *string `json:"change_id"`
-	// Checkpoint status (needs_confirmation or confirmed).
-	Status *string `json:"status"`
-	// The change's complete feature request as this revision states it.
-	Prompt *string `json:"prompt"`
-	// What this revision changes and why, as revise_change recorded it. Absent on
-	// the initial proposal. Confirming or adopting keeps it. It is saved with the
-	// revision but is not part of request_revision, which covers prompt and the
-	// rest of the card's content.
-	RevisionNote *string `json:"revision_note,omitempty"`
-	// Plain-English summary of the proposed change from propose_change or
-	// revise_change. confirm_intent does not rewrite this text; when status is
-	// confirmed, answers records the owner's resolutions for ambiguities.
-	Summary *string `json:"summary"`
-	// Domain questions surfaced at CP1, retained for audit after confirmation.
-	Ambiguities []*GetChangeResultAmbiguityQuestionTransport `json:"ambiguities,omitempty"`
-	// Earlier Change Card answers shown beside the Story options that carry them,
-	// in question order.
-	QuestionCarries []*GetChangeResultQuestionCarryTransport `json:"question_carries"`
-	// Earlier answers the unconfirmed revision changes or drops. A pending
-	// proposal reports its reviews inside proposed_revision.
-	EarlierAnswerReviews []*GetChangeResultEarlierAnswerReviewTransport `json:"earlier_answer_reviews"`
-	// Agreed acceptance examples the unconfirmed revision drops or edits. A
-	// pending proposal reports its reviews inside proposed_revision.
-	EarlierExampleReviews []*GetChangeResultEarlierExampleReviewTransport `json:"earlier_example_reviews"`
-	// Agreed preserved behaviors the unconfirmed revision no longer lists. A
-	// pending proposal reports its reviews inside proposed_revision.
-	EarlierPreservedReviews []*GetChangeResultEarlierPreservedReviewTransport `json:"earlier_preserved_reviews"`
-	// Owner-confirmed answers keyed by ambiguity question ID when status is
-	// confirmed and ambiguities is non-empty (empty when a confirmed card has no
-	// ambiguity questions). Each answer equals one of its question's declared
-	// options and takes precedence over open phrasing in summary.
-	Answers map[string]string `json:"answers,omitempty"`
-	// Concrete examples mapped to evaluator checks.
-	Examples []*GetChangeResultAcceptanceExampleTransport `json:"examples"`
-	// Existing contract invariants preserved by this change.
-	PreservedBehaviors []string `json:"preserved_behaviors"`
-	// Evaluated domain Stories adopted from refresh_story for this Change Card
-	// revision in declaration order; omitted when the card has no Stories.
-	// Included in request_revision.
-	Stories []*GetChangeResultStorySummaryTransport `json:"stories,omitempty"`
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
-	BasedOn []*GetChangeResultChangeRevisionTransport `json:"based_on"`
-	// User who confirmed the Change Card.
-	ConfirmedBy *string `json:"confirmed_by,omitempty"`
-	// SHA-256 digest of the canonical versioned Change Card.
-	RequestRevision *string `json:"request_revision"`
-	// Skeptic review state for this revision: pending, running, reviewed,
-	// same_model_family, waived_while_running, or did_not_run.
-	SkepticStatus *string `json:"skeptic_status,omitempty"`
-	// Findings submitted by the Skeptic for this revision or carried forward by
-	// target key.
-	SkepticFindings []*GetChangeResultSkepticFindingTransport `json:"skeptic_findings,omitempty"`
-	// Checkpoint 5 approval of this revision, present while suite_commit is still
-	// the tests' commit chosen for this revision and (when a promotion target is
-	// configured) the promotion target's current binary digests still equal
-	// artifacts on this read. It is absent before approve_merge succeeds, whenever
-	// the chosen tests' commit or the staged binary digests have changed since,
-	// and whenever a configured promotion target's staged binaries cannot be
-	// verified (see unverified_approval). It is never hashed into request_revision.
-	Approval *GetChangeResultPromotionApprovalTransport `json:"approval,omitempty"`
-	// Saved Checkpoint 5 approval of this revision when suite_commit still matches
-	// the chosen tests' commit and promotion settings are configured, but the
-	// staged binaries could not be verified on this read. At most one of approval
-	// or unverified_approval is set. It is never saved to disk or hashed into
-	// request_revision.
-	UnverifiedApproval *GetChangeResultUnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
-	// The latest landing Highbay recorded for this change, returned by get_change
-	// when available. It may name an earlier request_revision. get_build reports
-	// the open build's own result.
-	LastMerge *GetChangeResultMergedChangeTransport `json:"last_merge,omitempty"`
-	// The owner's recorded approval of the exact target and run in last_merge,
-	// returned by get_change when the change has that approval saved. This
-	// describes a past decision and grants no authorization for a new candidate or
-	// promotion.
-	LandedApproval *GetChangeResultPromotionApprovalTransport `json:"landed_approval,omitempty"`
-	// Answers the user chose on this revision and has not confirmed, keyed by
-	// ambiguity question ID, that the revision already implements: each is one of
-	// its question's options, and is that question's draft_option when it names
-	// one, so confirm_intent accepts it as it stands. Reported on the change's
-	// latest revision: here while no proposal waits, otherwise on
-	// proposed_revision. send_team_message records them from a revise_answers
-	// context. A revision that keeps the question must still accept the answer,
-	// and carries it over unless it adds other options to the question, which the
-	// user then answers again; on an agreed revision an answer here can equal the
-	// confirmed one, when the user took back a change they had asked for. Never
-	// part of request_revision.
-	DraftAnswers map[string]string `json:"draft_answers,omitempty"`
-	// Answers the user asked the guide to implement on this revision, keyed by
-	// ambiguity question ID, that the revision does not implement yet: the user's
-	// own text, or an option other than the question's draft_option. Reported on
-	// the change's latest revision: here while no proposal waits, otherwise on
-	// proposed_revision. revise_change accepts a new revision only when it keeps
-	// each of these questions with the answer as its draft_option; they then
-	// appear in that revision's draft_answers. Never part of request_revision.
-	PendingAnswers map[string]string `json:"pending_answers,omitempty"`
-	// The revision the guide proposed beside this confirmed revision, while it
-	// waits for the user to adopt or decline it; absent otherwise. This card's own
-	// fields describe the revision in force.
-	ProposedRevision *GetChangeResultProposedRevisionTransport `json:"proposed_revision,omitempty"`
-	// The accepted proposal's waived review. When reported is false, the Skeptic
-	// reads and reports on proposal_revision even if another proposal is waiting.
-	EarlyAgreementReview *GetChangeResultEarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
-	// The change owner's current Design updates history, available when the user
-	// reads this change with get_change.
-	DesignUpdates *GetChangeResultDesignUpdatesTransport `json:"design_updates,omitempty"`
+	// The Change Card, including any waiting proposal.
+	Card *GetChangeResultChangeCardTransport `json:"card"`
+	// For coding agents, the most recently accepted run and whether its inputs are
+	// still current.
+	Verification *GetChangeResultChangeVerificationTransport `json:"verification,omitempty"`
 }
 
 // ValidateGetChangeResultTransport checks decoded JSON before it becomes a service value.
@@ -25222,147 +27055,16 @@ func ValidateGetChangeResultTransport(value *GetChangeResultTransport) (err erro
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-	if value.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	if value.Card == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("card", "body"))
 	}
-	if value.Status == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
-	}
-	if value.Prompt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
-	}
-	if value.Summary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
-	}
-	if value.QuestionCarries == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("question_carries", "body"))
-	}
-	if value.EarlierAnswerReviews == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_answer_reviews", "body"))
-	}
-	if value.EarlierExampleReviews == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_example_reviews", "body"))
-	}
-	if value.EarlierPreservedReviews == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_preserved_reviews", "body"))
-	}
-	if value.Examples == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("examples", "body"))
-	}
-	if value.PreservedBehaviors == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
-	}
-	if value.BasedOn == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("based_on", "body"))
-	}
-	if value.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
-	}
-	if value.Status != nil {
-		if !(*value.Status == "needs_confirmation" || *value.Status == "confirmed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"needs_confirmation", "confirmed"}))
-		}
-	}
-	for _, e := range value.Ambiguities {
-		if e != nil {
-			if err2 := ValidateGetChangeResultAmbiguityQuestionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range value.QuestionCarries {
-		if e != nil {
-			if err2 := ValidateGetChangeResultQuestionCarryTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range value.EarlierAnswerReviews {
-		if e != nil {
-			if err2 := ValidateGetChangeResultEarlierAnswerReviewTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range value.EarlierExampleReviews {
-		if e != nil {
-			if err2 := ValidateGetChangeResultEarlierExampleReviewTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range value.EarlierPreservedReviews {
-		if e != nil {
-			if err2 := ValidateGetChangeResultEarlierPreservedReviewTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range value.Examples {
-		if e != nil {
-			if err2 := ValidateGetChangeResultAcceptanceExampleTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range value.Stories {
-		if e != nil {
-			if err2 := ValidateGetChangeResultStorySummaryTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range value.BasedOn {
-		if e != nil {
-			if err2 := ValidateGetChangeResultChangeRevisionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	if value.SkepticStatus != nil {
-		if !(*value.SkepticStatus == "pending" || *value.SkepticStatus == "running" || *value.SkepticStatus == "reviewed" || *value.SkepticStatus == "same_model_family" || *value.SkepticStatus == "waived_while_running" || *value.SkepticStatus == "did_not_run") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.skeptic_status", *value.SkepticStatus, []any{"pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run"}))
-		}
-	}
-	for _, e := range value.SkepticFindings {
-		if e != nil {
-			if err2 := ValidateGetChangeResultSkepticFindingTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	if value.Approval != nil {
-		if err2 := ValidateGetChangeResultPromotionApprovalTransport(value.Approval); err2 != nil {
+	if value.Card != nil {
+		if err2 := ValidateGetChangeResultChangeCardTransport(value.Card); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if value.UnverifiedApproval != nil {
-		if err2 := ValidateGetChangeResultUnverifiedApprovalTransport(value.UnverifiedApproval); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if value.LastMerge != nil {
-		if err2 := ValidateGetChangeResultMergedChangeTransport(value.LastMerge); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if value.LandedApproval != nil {
-		if err2 := ValidateGetChangeResultPromotionApprovalTransport(value.LandedApproval); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if value.ProposedRevision != nil {
-		if err2 := ValidateGetChangeResultProposedRevisionTransport(value.ProposedRevision); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if value.EarlyAgreementReview != nil {
-		if err2 := ValidateGetChangeResultEarlyAgreementReviewTransport(value.EarlyAgreementReview); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if value.DesignUpdates != nil {
-		if err2 := ValidateGetChangeResultDesignUpdatesTransport(value.DesignUpdates); err2 != nil {
+	if value.Verification != nil {
+		if err2 := ValidateGetChangeResultChangeVerificationTransport(value.Verification); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -25393,6 +27095,154 @@ func ValidateGetChangeResultUnverifiedApprovalTransport(value *GetChangeResultUn
 		if err2 := ValidateGetChangeResultPromotionApprovalTransport(value.Approval); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	return err
+}
+
+// GetChangeResultVerificationPreparationTransport stores JSON fields until they have been validated.
+type GetChangeResultVerificationPreparationTransport struct {
+	// Current work before the scenario total is known.
+	Stage *GetChangeResultVerificationStageTransport `json:"stage"`
+}
+
+// ValidateGetChangeResultVerificationPreparationTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultVerificationPreparationTransport(value *GetChangeResultVerificationPreparationTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Stage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stage", "body"))
+	}
+	if value.Stage != nil {
+		if !(string(*value.Stage) == "checkout" || string(*value.Stage) == "build" || string(*value.Stage) == "compile" || string(*value.Stage) == "describe") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"checkout", "build", "compile", "describe"}))
+		}
+	}
+	return err
+}
+
+// GetChangeResultVerificationRunSummaryTransport stores JSON fields until they have been validated.
+type GetChangeResultVerificationRunSummaryTransport struct {
+	// Verification run identifier; get_verification takes it.
+	RunID *string `json:"run_id"`
+	// running while the run builds or evaluates the candidate; passed or failed
+	// when its report's verdict is known; not_completed when it stopped without a
+	// report.
+	State *string `json:"state"`
+	// Whether this run names the agreed request_revision and the tests selected
+	// now: the accepted test commit of the usable build in force, or the evaluator
+	// suite in the stored verification settings. For a Studio build, the run must
+	// also name the saved assembled commit and accepted target. It does not say
+	// whether the candidate working tree, deployment or approval is current.
+	InputsCurrent *bool `json:"inputs_current"`
+	// When the server accepted the verification run.
+	AcceptedAt *string `json:"accepted_at"`
+	// Arguments to call get_verification for this run. Present only if the run
+	// failed or did not finish and the agent can inspect it.
+	GetVerification *GetChangeResultGetVerificationPayloadTransport `json:"get_verification,omitempty"`
+	// The recorded stage of a running verification. The scenario total becomes
+	// known after the suite declares it. In a run summary or attempt, this field
+	// is present exactly when state is running.
+	Progress *GetChangeResultVerificationProgressTransport `json:"progress,omitempty"`
+}
+
+// ValidateGetChangeResultVerificationRunSummaryTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultVerificationRunSummaryTransport(value *GetChangeResultVerificationRunSummaryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.InputsCurrent == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("inputs_current", "body"))
+	}
+	if value.AcceptedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
+	}
+	if value.State != nil {
+		if !(*value.State == "running" || *value.State == "passed" || *value.State == "failed" || *value.State == "not_completed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "passed", "failed", "not_completed"}))
+		}
+	}
+	if value.AcceptedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
+	}
+	if value.GetVerification != nil {
+		if err2 := ValidateGetChangeResultGetVerificationPayloadTransport(value.GetVerification); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Progress != nil {
+
+		if err2 := value.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Progress.Kind()) {
+			case "preparing":
+				actual, _ := value.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := ValidateGetChangeResultVerificationPreparationTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "running_scenarios":
+				actual, _ := value.Progress.AsRunningScenarios()
+				if actual != nil {
+					if err2 := ValidateGetChangeResultVerificationScenariosTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// GetChangeResultVerificationScenariosTransport stores JSON fields until they have been validated.
+type GetChangeResultVerificationScenariosTransport struct {
+	// Current work after reading the scenario declaration.
+	Stage *GetChangeResultVerificationStageTransport `json:"stage"`
+	// Number of declared scenarios, including hidden scenarios. This count does
+	// not identify any scenario.
+	ScenarioTotal *int `json:"scenario_total"`
+}
+
+// ValidateGetChangeResultVerificationScenariosTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultVerificationScenariosTransport(value *GetChangeResultVerificationScenariosTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Stage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stage", "body"))
+	}
+	if value.ScenarioTotal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
+	}
+	if value.Stage != nil {
+		if !(string(*value.Stage) == "startup" || string(*value.Stage) == "suite" || string(*value.Stage) == "report") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"startup", "suite", "report"}))
+		}
+	}
+	if value.ScenarioTotal != nil {
+		if *value.ScenarioTotal < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.scenario_total", *value.ScenarioTotal, 0, true))
+		}
+	}
+	return err
+}
+
+// GetChangeResultVerificationStageTransport stores JSON fields until they have been validated.
+type GetChangeResultVerificationStageTransport string
+
+// ValidateGetChangeResultVerificationStageTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultVerificationStageTransport(value GetChangeResultVerificationStageTransport) (err error) {
+	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "startup" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "startup", "suite", "report", "supervise"}))
 	}
 	return err
 }
@@ -25892,16 +27742,18 @@ func ValidateGetLiveTargetResultBuildTargetIDTransport(value GetLiveTargetResult
 
 // GetLiveTargetResultLivePromptTransport stores JSON fields until they have been validated.
 type GetLiveTargetResultLivePromptTransport struct {
+	// When this version was sent. Sending the same text again keeps this time.
+	SentAt *string `json:"sent_at"`
+	// Whether the live target accepted this version. It is false while the update
+	// is under way and after its answer was lost: the target may use this version,
+	// or still the wording before it.
+	Confirmed *bool `json:"confirmed"`
 	// Service key owning this prompt in a multi-service live target.
 	ServiceKey *string `json:"service_key,omitempty"`
 	// Registered prompt identifier.
 	PromptID *string `json:"prompt_id"`
-	// Version of the text in force, as the live target returned it.
+	// Version of the wording, as get_live_target reports it.
 	Version *string `json:"version"`
-	// When the live target first accepted the version in force. A later draft that
-	// the target answers with the same version, such as the same text sent again,
-	// keeps this time.
-	AcceptedAt *string `json:"accepted_at"`
 }
 
 // ValidateGetLiveTargetResultLivePromptTransport checks decoded JSON before it becomes a service value.
@@ -25909,22 +27761,25 @@ func ValidateGetLiveTargetResultLivePromptTransport(value *GetLiveTargetResultLi
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
+	if value.SentAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at", "body"))
+	}
+	if value.Confirmed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("confirmed", "body"))
+	}
 	if value.PromptID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("prompt_id", "body"))
 	}
 	if value.Version == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
 	}
-	if value.AcceptedAt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
+	if value.SentAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.sent_at", *value.SentAt, goa.FormatDateTime))
 	}
 	if value.ServiceKey != nil {
 		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
 		}
-	}
-	if value.AcceptedAt != nil {
-		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
 	}
 	return err
 }
@@ -26030,6 +27885,49 @@ func ValidateGetLiveTargetResultLiveTargetNotConfirmedStoppedTransport(value *Ge
 	}
 	if value.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return err
+}
+
+// GetLiveTargetResultLiveTargetStartFailureTransport stores JSON fields until they have been validated.
+type GetLiveTargetResultLiveTargetStartFailureTransport struct {
+	// The commit that did not start.
+	CandidateCommit *string `json:"candidate_commit"`
+	// When the server observed the failure.
+	FailedAt *string `json:"failed_at"`
+	// Which step failed: prepare obtains the candidate, the accepted tests and
+	// their dependencies; build compiles them; start covers launching the program
+	// and waiting until it is ready.
+	FailedStep *string `json:"failed_step"`
+	// What failed and what to do next. After a failed prepare or build it names
+	// the builder's own tool, so a page words those two steps itself.
+	Message *string `json:"message"`
+}
+
+// ValidateGetLiveTargetResultLiveTargetStartFailureTransport checks decoded JSON before it becomes a service value.
+func ValidateGetLiveTargetResultLiveTargetStartFailureTransport(value *GetLiveTargetResultLiveTargetStartFailureTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.CandidateCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
+	}
+	if value.FailedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_at", "body"))
+	}
+	if value.FailedStep == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_step", "body"))
+	}
+	if value.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if value.FailedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.failed_at", *value.FailedAt, goa.FormatDateTime))
+	}
+	if value.FailedStep != nil {
+		if !(*value.FailedStep == "prepare" || *value.FailedStep == "build" || *value.FailedStep == "start") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failed_step", *value.FailedStep, []any{"prepare", "build", "start"}))
+		}
 	}
 	return err
 }
@@ -26176,8 +28074,8 @@ type GetLiveTargetResultRunningLiveTargetTransport struct {
 	URL *string `json:"url"`
 	// When it became ready.
 	StartedAt *string `json:"started_at"`
-	// One entry per prompt whose draft it accepted, sorted by service_key and
-	// prompt_id; empty when none.
+	// One entry per prompt with a draft, sorted by service_key and prompt_id;
+	// empty when none.
 	Prompts []*GetLiveTargetResultLivePromptTransport `json:"prompts"`
 	// Per-service loopback origins and discovered prompt registries for
 	// multi-service live targets.
@@ -26245,7 +28143,8 @@ type GetLiveTargetResultTransport struct {
 	// running with its commit, address, start time and the prompts whose drafts
 	// are in force; not_confirmed_stopped when its processes could not be
 	// confirmed stopped; ended when a ready target ended unexpectedly and cleanup
-	// is confirmed.
+	// is confirmed; start_failed when the last accepted start did not produce a
+	// running target and cleanup is confirmed.
 	LiveTarget *GetLiveTargetResultLiveTargetLifecycleTransport `json:"live_target"`
 }
 
@@ -26288,6 +28187,13 @@ func ValidateGetLiveTargetResultTransport(value *GetLiveTargetResultTransport) (
 				actual, _ := value.LiveTarget.AsEnded()
 				if actual != nil {
 					if err2 := ValidateGetLiveTargetResultLiveTargetEndedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "start_failed":
+				actual, _ := value.LiveTarget.AsStartFailed()
+				if actual != nil {
+					if err2 := ValidateGetLiveTargetResultLiveTargetStartFailureTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -29989,20 +31895,19 @@ func ValidateGetVerificationResultVerificationStartupFailureTransport(value *Get
 
 // InitProjectPayloadTransport stores JSON fields until they have been validated.
 type InitProjectPayloadTransport struct {
-	// Optional Go module path of the new service (for example example.com/shop).
-	// Omit unless the user gave one: Highbay derives example.com/<service> from
-	// the target folder name.
+	// Optional Go module path of the new project (for example example.com/shop).
+	// Omit unless the user gave one. Highbay derives the path from the target
+	// folder name.
 	ModulePath *string `json:"module_path,omitempty"`
 	// Use . to initialize the bound workspace itself while preserving allowed
 	// agent configuration, or pass a direct child name. When omitted or empty,
-	// defaults to . when module_path is omitted, or to the service name derived
-	// from module_path when module_path is given.
+	// defaults to . when module_path is omitted, or to the last element of
+	// module_path when given.
 	Dir *string `json:"dir,omitempty"`
-	// Omit it for the user's own product: Highbay creates a blank service with no
-	// methods, no Story flows and one test that the program starts, ready for the
-	// first change. Set true only when the user asks to see Highbay's worked
-	// example, a price-answering service with a helper agent, a model gateway and
-	// its own tests.
+	// Omit it to start the user's project with a system design, diagram, and empty
+	// Story. The first change adds services and tests. Set true only when the user
+	// asks for the worked example, a price-answering service with a helper agent,
+	// a model gateway and its own tests.
 	WorkedExample *bool `json:"worked_example,omitempty"`
 }
 
@@ -30026,11 +31931,10 @@ type InitProjectResultTransport struct {
 	Dir *string `json:"dir"`
 	// Initialized Go module path.
 	ModulePath *string `json:"module_path"`
-	// Derived service name.
-	ServiceName *string `json:"service_name"`
-	// Full commit ID of the initial starter commit created in the initialized
-	// repository (40 or 64 lowercase hex characters); start_live_target and
-	// verify_change take this commit ID.
+	// Service created when the user requested the runnable worked example.
+	ServiceName *string `json:"service_name,omitempty"`
+	// Full Git ID of the initial commit in the initialized repository (40 or 64
+	// lowercase hex characters).
 	Commit *string `json:"commit"`
 }
 
@@ -30044,9 +31948,6 @@ func ValidateInitProjectResultTransport(value *InitProjectResultTransport) (err 
 	}
 	if value.ModulePath == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
-	}
-	if value.ServiceName == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("service_name", "body"))
 	}
 	if value.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
@@ -30185,14 +32086,6 @@ type ListChangesResultChangeSummaryTransport struct {
 	Status *string `json:"status"`
 	// Current request_revision of the Change Card.
 	RequestRevision *string `json:"request_revision"`
-	// The Change Card's most recently accepted verification run; absent when none
-	// was started, and absent while verification_unreadable is true.
-	LatestVerification *ListChangesResultVerificationRunSummaryTransport `json:"latest_verification,omitempty"`
-	// True when Highbay cannot read this Change Card's latest verification or its
-	// verification history, so latest_verification is absent. Start verification
-	// again for this change to provide fresh evidence. False when the newest run
-	// reads normally or no run was started.
-	VerificationUnreadable *bool `json:"verification_unreadable"`
 	// The latest landing Highbay recorded for this change, if one exists. It may
 	// name an earlier request_revision. get_build reports the open build's own
 	// result.
@@ -30207,6 +32100,12 @@ type ListChangesResultChangeSummaryTransport struct {
 	DrawingRefresh *ListChangesResultPendingDrawingRefreshTransport `json:"drawing_refresh,omitempty"`
 	// When the Change Card was last saved. It is not part of request_revision.
 	SavedAt *string `json:"saved_at"`
+	// The latest run, absent if none was started or the latest run could not be
+	// read.
+	LatestVerification *ListChangesResultVerificationRunSummaryTransport `json:"latest_verification,omitempty"`
+	// True when Highbay cannot read the verification history or the build records
+	// needed to check the latest run's inputs. An older run cannot replace it.
+	VerificationUnreadable *bool `json:"verification_unreadable"`
 }
 
 // ValidateListChangesResultChangeSummaryTransport checks decoded JSON before it becomes a service value.
@@ -30226,20 +32125,15 @@ func ValidateListChangesResultChangeSummaryTransport(value *ListChangesResultCha
 	if value.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
-	if value.VerificationUnreadable == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("verification_unreadable", "body"))
-	}
 	if value.SavedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("saved_at", "body"))
+	}
+	if value.VerificationUnreadable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("verification_unreadable", "body"))
 	}
 	if value.Status != nil {
 		if !(*value.Status == "needs_confirmation" || *value.Status == "confirmed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"needs_confirmation", "confirmed"}))
-		}
-	}
-	if value.LatestVerification != nil {
-		if err2 := ValidateListChangesResultVerificationRunSummaryTransport(value.LatestVerification); err2 != nil {
-			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if value.LastMerge != nil {
@@ -30255,6 +32149,11 @@ func ValidateListChangesResultChangeSummaryTransport(value *ListChangesResultCha
 	if value.SavedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.saved_at", *value.SavedAt, goa.FormatDateTime))
 	}
+	if value.LatestVerification != nil {
+		if err2 := ValidateListChangesResultVerificationRunSummaryTransport(value.LatestVerification); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return err
 }
 
@@ -30266,8 +32165,8 @@ type ListChangesResultDesigningChangeTransport struct {
 	Summary *string `json:"summary"`
 	// When Highbay first committed the brief.
 	SubmittedAt *string `json:"submitted_at"`
-	// When the Architect first opened the brief at its current scope. Absent until
-	// that read succeeds.
+	// When the Architect first opened the request at its current scope with no
+	// step waiting on the person.
 	ArchitectReadAt *string `json:"architect_read_at,omitempty"`
 	// Notification state when design was requested after a repository baseline.
 	Delivery *ListChangesResultBriefDeliveryTransport `json:"delivery,omitempty"`
@@ -30322,6 +32221,23 @@ func ValidateListChangesResultExistingServiceTransport(value *ListChangesResultE
 		if utf8.RuneCountInString(*value.PackageDir) > 4096 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package_dir", *value.PackageDir, utf8.RuneCountInString(*value.PackageDir), 4096, false))
 		}
+	}
+	return err
+}
+
+// ListChangesResultGetVerificationPayloadTransport stores JSON fields until they have been validated.
+type ListChangesResultGetVerificationPayloadTransport struct {
+	// Verification run identifier returned by verify_change.
+	RunID *string `json:"run_id"`
+}
+
+// ValidateListChangesResultGetVerificationPayloadTransport checks decoded JSON before it becomes a service value.
+func ValidateListChangesResultGetVerificationPayloadTransport(value *ListChangesResultGetVerificationPayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
 	}
 	return err
 }
@@ -30668,6 +32584,9 @@ type ListChangesResultVerificationRunSummaryTransport struct {
 	InputsCurrent *bool `json:"inputs_current"`
 	// When the server accepted the verification run.
 	AcceptedAt *string `json:"accepted_at"`
+	// Arguments to call get_verification for this run. Present only if the run
+	// failed or did not finish and the agent can inspect it.
+	GetVerification *ListChangesResultGetVerificationPayloadTransport `json:"get_verification,omitempty"`
 	// The recorded stage of a running verification. The scenario total becomes
 	// known after the suite declares it. In a run summary or attempt, this field
 	// is present exactly when state is running.
@@ -30698,6 +32617,11 @@ func ValidateListChangesResultVerificationRunSummaryTransport(value *ListChanges
 	}
 	if value.AcceptedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
+	}
+	if value.GetVerification != nil {
+		if err2 := ValidateListChangesResultGetVerificationPayloadTransport(value.GetVerification); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	if value.Progress != nil {
 
@@ -32163,6 +34087,273 @@ func ValidateProposeChangeResultBuildTargetIDTransport(value ProposeChangeResult
 	return err
 }
 
+// ProposeChangeResultChangeCardTransport stores JSON fields until they have been validated.
+type ProposeChangeResultChangeCardTransport struct {
+	// Change identifier.
+	ChangeID *string `json:"change_id"`
+	// Checkpoint status (needs_confirmation or confirmed).
+	Status *string `json:"status"`
+	// The change's complete feature request as this revision states it.
+	Prompt *string `json:"prompt"`
+	// What this revision changes and why, as revise_change recorded it. Absent on
+	// the initial proposal. Confirming or adopting keeps it. It is saved with the
+	// revision but is not part of request_revision, which covers prompt and the
+	// rest of the card's content.
+	RevisionNote *string `json:"revision_note,omitempty"`
+	// Plain-English summary of the proposed change from propose_change or
+	// revise_change. confirm_intent does not rewrite this text; when status is
+	// confirmed, answers records the owner's resolutions for ambiguities.
+	Summary *string `json:"summary"`
+	// Domain questions surfaced at CP1, retained for audit after confirmation.
+	Ambiguities []*ProposeChangeResultAmbiguityQuestionTransport `json:"ambiguities,omitempty"`
+	// Earlier Change Card answers shown beside the Story options that carry them,
+	// in question order.
+	QuestionCarries []*ProposeChangeResultQuestionCarryTransport `json:"question_carries"`
+	// Earlier answers the unconfirmed revision changes or drops. A pending
+	// proposal reports its reviews inside proposed_revision.
+	EarlierAnswerReviews []*ProposeChangeResultEarlierAnswerReviewTransport `json:"earlier_answer_reviews"`
+	// Agreed acceptance examples the unconfirmed revision drops or edits. A
+	// pending proposal reports its reviews inside proposed_revision.
+	EarlierExampleReviews []*ProposeChangeResultEarlierExampleReviewTransport `json:"earlier_example_reviews"`
+	// Agreed preserved behaviors the unconfirmed revision no longer lists. A
+	// pending proposal reports its reviews inside proposed_revision.
+	EarlierPreservedReviews []*ProposeChangeResultEarlierPreservedReviewTransport `json:"earlier_preserved_reviews"`
+	// Owner-confirmed answers keyed by ambiguity question ID when status is
+	// confirmed and ambiguities is non-empty (empty when a confirmed card has no
+	// ambiguity questions). Each answer equals one of its question's declared
+	// options and takes precedence over open phrasing in summary.
+	Answers map[string]string `json:"answers,omitempty"`
+	// Concrete examples mapped to evaluator checks.
+	Examples []*ProposeChangeResultAcceptanceExampleTransport `json:"examples"`
+	// Existing contract invariants preserved by this change.
+	PreservedBehaviors []string `json:"preserved_behaviors"`
+	// Evaluated domain Stories adopted from refresh_story for this Change Card
+	// revision in declaration order; omitted when the card has no Stories.
+	// Included in request_revision.
+	Stories []*ProposeChangeResultStorySummaryTransport `json:"stories,omitempty"`
+	// Earlier design revisions in design order. A proposal names the revisions
+	// used to prepare it. An agreement names the exact earlier agreements it used
+	// and any drafts that were still waiting when it was saved. A waiting draft
+	// supplies no authorized choice. Empty for a standalone change. Highbay checks
+	// the earlier commitments before adding this agreement to a build.
+	BasedOn []*ProposeChangeResultChangeRevisionTransport `json:"based_on"`
+	// User who confirmed the Change Card.
+	ConfirmedBy *string `json:"confirmed_by,omitempty"`
+	// SHA-256 digest of the canonical versioned Change Card.
+	RequestRevision *string `json:"request_revision"`
+	// Skeptic review state for this revision: pending, running, reviewed,
+	// same_model_family, waived_while_running, or did_not_run.
+	SkepticStatus *string `json:"skeptic_status,omitempty"`
+	// Findings submitted by the Skeptic for this revision or carried forward by
+	// target key.
+	SkepticFindings []*ProposeChangeResultSkepticFindingTransport `json:"skeptic_findings,omitempty"`
+	// Checkpoint 5 approval of this revision, present while suite_commit is still
+	// the tests' commit chosen for this revision and (when a promotion target is
+	// configured) the promotion target's current binary digests still equal
+	// artifacts on this read. It is absent before approve_merge succeeds, whenever
+	// the chosen tests' commit or the staged binary digests have changed since,
+	// and whenever a configured promotion target's staged binaries cannot be
+	// verified (see unverified_approval). It is never hashed into request_revision.
+	Approval *ProposeChangeResultPromotionApprovalTransport `json:"approval,omitempty"`
+	// Saved Checkpoint 5 approval of this revision when suite_commit still matches
+	// the chosen tests' commit and promotion settings are configured, but the
+	// staged binaries could not be verified on this read. At most one of approval
+	// or unverified_approval is set. It is never saved to disk or hashed into
+	// request_revision.
+	UnverifiedApproval *ProposeChangeResultUnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
+	// The latest landing Highbay recorded for this change, returned by get_change
+	// when available. It may name an earlier request_revision. get_build reports
+	// the open build's own result.
+	LastMerge *ProposeChangeResultMergedChangeTransport `json:"last_merge,omitempty"`
+	// The owner's recorded approval of the exact target and run in last_merge,
+	// returned by get_change when the change has that approval saved. This
+	// describes a past decision and grants no authorization for a new candidate or
+	// promotion.
+	LandedApproval *ProposeChangeResultPromotionApprovalTransport `json:"landed_approval,omitempty"`
+	// Answers the user chose on this revision and has not confirmed, keyed by
+	// ambiguity question ID, that the revision already implements: each is one of
+	// its question's options, and is that question's draft_option when it names
+	// one, so confirm_intent accepts it as it stands. Reported on the change's
+	// latest revision: here while no proposal waits, otherwise on
+	// proposed_revision. send_team_message records them from a revise_answers
+	// context. A revision that keeps the question must still accept the answer,
+	// and carries it over unless it adds other options to the question, which the
+	// user then answers again; on an agreed revision an answer here can equal the
+	// confirmed one, when the user took back a change they had asked for. Never
+	// part of request_revision.
+	DraftAnswers map[string]string `json:"draft_answers,omitempty"`
+	// Answers the user asked the guide to implement on this revision, keyed by
+	// ambiguity question ID, that the revision does not implement yet: the user's
+	// own text, or an option other than the question's draft_option. Reported on
+	// the change's latest revision: here while no proposal waits, otherwise on
+	// proposed_revision. revise_change accepts a new revision only when it keeps
+	// each of these questions with the answer as its draft_option; they then
+	// appear in that revision's draft_answers. Never part of request_revision.
+	PendingAnswers map[string]string `json:"pending_answers,omitempty"`
+	// The revision the guide proposed beside this confirmed revision, while it
+	// waits for the user to adopt or decline it; absent otherwise. This card's own
+	// fields describe the revision in force.
+	ProposedRevision *ProposeChangeResultProposedRevisionTransport `json:"proposed_revision,omitempty"`
+	// The accepted proposal's waived review. When reported is false, the Skeptic
+	// reads and reports on proposal_revision even if another proposal is waiting.
+	EarlyAgreementReview *ProposeChangeResultEarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
+	// The change owner's current Design updates history, available when the user
+	// reads this change with get_change.
+	DesignUpdates *ProposeChangeResultDesignUpdatesTransport `json:"design_updates,omitempty"`
+}
+
+// ValidateProposeChangeResultChangeCardTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultChangeCardTransport(value *ProposeChangeResultChangeCardTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if value.Prompt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.QuestionCarries == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_carries", "body"))
+	}
+	if value.EarlierAnswerReviews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_answer_reviews", "body"))
+	}
+	if value.EarlierExampleReviews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_example_reviews", "body"))
+	}
+	if value.EarlierPreservedReviews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_preserved_reviews", "body"))
+	}
+	if value.Examples == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("examples", "body"))
+	}
+	if value.PreservedBehaviors == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
+	}
+	if value.BasedOn == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("based_on", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Status != nil {
+		if !(*value.Status == "needs_confirmation" || *value.Status == "confirmed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"needs_confirmation", "confirmed"}))
+		}
+	}
+	for _, e := range value.Ambiguities {
+		if e != nil {
+			if err2 := ValidateProposeChangeResultAmbiguityQuestionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.QuestionCarries {
+		if e != nil {
+			if err2 := ValidateProposeChangeResultQuestionCarryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.EarlierAnswerReviews {
+		if e != nil {
+			if err2 := ValidateProposeChangeResultEarlierAnswerReviewTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.EarlierExampleReviews {
+		if e != nil {
+			if err2 := ValidateProposeChangeResultEarlierExampleReviewTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.EarlierPreservedReviews {
+		if e != nil {
+			if err2 := ValidateProposeChangeResultEarlierPreservedReviewTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Examples {
+		if e != nil {
+			if err2 := ValidateProposeChangeResultAcceptanceExampleTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Stories {
+		if e != nil {
+			if err2 := ValidateProposeChangeResultStorySummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.BasedOn {
+		if e != nil {
+			if err2 := ValidateProposeChangeResultChangeRevisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.SkepticStatus != nil {
+		if !(*value.SkepticStatus == "pending" || *value.SkepticStatus == "running" || *value.SkepticStatus == "reviewed" || *value.SkepticStatus == "same_model_family" || *value.SkepticStatus == "waived_while_running" || *value.SkepticStatus == "did_not_run") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.skeptic_status", *value.SkepticStatus, []any{"pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run"}))
+		}
+	}
+	for _, e := range value.SkepticFindings {
+		if e != nil {
+			if err2 := ValidateProposeChangeResultSkepticFindingTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.Approval != nil {
+		if err2 := ValidateProposeChangeResultPromotionApprovalTransport(value.Approval); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.UnverifiedApproval != nil {
+		if err2 := ValidateProposeChangeResultUnverifiedApprovalTransport(value.UnverifiedApproval); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.LastMerge != nil {
+		if err2 := ValidateProposeChangeResultMergedChangeTransport(value.LastMerge); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.LandedApproval != nil {
+		if err2 := ValidateProposeChangeResultPromotionApprovalTransport(value.LandedApproval); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.ProposedRevision != nil {
+		if err2 := ValidateProposeChangeResultProposedRevisionTransport(value.ProposedRevision); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.EarlyAgreementReview != nil {
+		if err2 := ValidateProposeChangeResultEarlyAgreementReviewTransport(value.EarlyAgreementReview); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.DesignUpdates != nil {
+		if err2 := ValidateProposeChangeResultDesignUpdatesTransport(value.DesignUpdates); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
 // ProposeChangeResultChangeRevisionTransport stores JSON fields until they have been validated.
 type ProposeChangeResultChangeRevisionTransport struct {
 	// Identifier of the Change Card.
@@ -32392,6 +34583,102 @@ func ValidateProposeChangeResultDesignChangeTargetStepTransport(value *ProposeCh
 	return err
 }
 
+// ProposeChangeResultDesignEvidenceCountTransport stores JSON fields until they have been validated.
+type ProposeChangeResultDesignEvidenceCountTransport struct {
+	// Collection to open.
+	Kind *ProposeChangeResultDesignEvidenceKindTransport `json:"kind"`
+	// Number of items in this collection.
+	Count *int `json:"count"`
+}
+
+// ValidateProposeChangeResultDesignEvidenceCountTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultDesignEvidenceCountTransport(value *ProposeChangeResultDesignEvidenceCountTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Count == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("count", "body"))
+	}
+	if value.Kind != nil {
+		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "architecture_repair_gaps" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		}
+	}
+	if value.Count != nil {
+		if *value.Count < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.count", *value.Count, 0, true))
+		}
+	}
+	return err
+}
+
+// ProposeChangeResultDesignEvidenceKindTransport stores JSON fields until they have been validated.
+type ProposeChangeResultDesignEvidenceKindTransport string
+
+// ValidateProposeChangeResultDesignEvidenceKindTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultDesignEvidenceKindTransport(value ProposeChangeResultDesignEvidenceKindTransport) (err error) {
+	if !(string(value) == "agreement_blockers" || string(value) == "diagnostics" || string(value) == "flows" || string(value) == "changes" || string(value) == "decisions" || string(value) == "decision_removals" || string(value) == "decision_answers" || string(value) == "findings" || string(value) == "areas" || string(value) == "services" || string(value) == "operations" || string(value) == "types" || string(value) == "containers" || string(value) == "relationships" || string(value) == "agent_policies" || string(value) == "agent_tools" || string(value) == "service_policies" || string(value) == "service_tools" || string(value) == "streams" || string(value) == "pools" || string(value) == "documents" || string(value) == "dependency_floor" || string(value) == "verification_plan" || string(value) == "trace_ticks" || string(value) == "embedded_files" || string(value) == "model" || string(value) == "design_predecessors" || string(value) == "architecture_summary" || string(value) == "architecture_repair_gaps" || string(value) == "source_files" || string(value) == "agreed_predecessors" || string(value) == "clients" || string(value) == "published_events" || string(value) == "subscribed_events" || string(value) == "dispatched_jobs" || string(value) == "processed_jobs" || string(value) == "service_placements" || string(value) == "document_references") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+	}
+	return err
+}
+
+// ProposeChangeResultDesignEvidenceReferenceTransport stores JSON fields until they have been validated.
+type ProposeChangeResultDesignEvidenceReferenceTransport struct {
+	// Collection containing the item.
+	Kind *ProposeChangeResultDesignEvidenceKindTransport `json:"kind"`
+	// Owner-issued identity to pass unchanged when opening this item.
+	Reference *string `json:"reference"`
+	// Authored or server-assigned key, when it fits in the index page.
+	Key *string `json:"key,omitempty"`
+	// Enclosing Flow, service or container key, when applicable and it fits in the
+	// index page.
+	Scope *string `json:"scope,omitempty"`
+	// Short item label, when it fits in the index page.
+	Label *string `json:"label,omitempty"`
+	// Flow coverage in generated Story tests, when the item is a Flow.
+	Verification *string `json:"verification,omitempty"`
+	// Number of Examples declared on the Flow.
+	ExampleCount *int `json:"example_count,omitempty"`
+}
+
+// ValidateProposeChangeResultDesignEvidenceReferenceTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultDesignEvidenceReferenceTransport(value *ProposeChangeResultDesignEvidenceReferenceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Reference == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reference", "body"))
+	}
+	if value.Kind != nil {
+		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "architecture_repair_gaps" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		}
+	}
+	if value.Reference != nil {
+		if utf8.RuneCountInString(*value.Reference) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reference", *value.Reference, utf8.RuneCountInString(*value.Reference), 120, false))
+		}
+	}
+	if value.Verification != nil {
+		if !(*value.Verification == "included" || *value.Verification == "unfinished" || *value.Verification == "generation_blocked" || *value.Verification == "not_generated") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.verification", *value.Verification, []any{"included", "unfinished", "generation_blocked", "not_generated"}))
+		}
+	}
+	if value.ExampleCount != nil {
+		if *value.ExampleCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.example_count", *value.ExampleCount, 0, true))
+		}
+	}
+	return err
+}
+
 // ProposeChangeResultDesignOverlapFileTransport stores JSON fields until they have been validated.
 type ProposeChangeResultDesignOverlapFileTransport struct {
 	// Exact repository-relative path of the file.
@@ -32542,6 +34829,130 @@ func ValidateProposeChangeResultDesignOverlapUnavailableTransport(value *Propose
 	if value.Reason != nil {
 		if utf8.RuneCountInString(*value.Reason) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+	}
+	return err
+}
+
+// ProposeChangeResultDesignOverviewTransport stores JSON fields until they have been validated.
+type ProposeChangeResultDesignOverviewTransport struct {
+	// Change Card owning the selected revision, when reviewing a saved design.
+	ChangeID *string `json:"change_id,omitempty"`
+	// Exact saved revision to pass to read_design_detail.
+	RequestRevision *string `json:"request_revision,omitempty"`
+	// Assigned review selected by the Skeptic for these evidence reads.
+	ReviewID *ProposeChangeResultReviewIDTransport `json:"review_id,omitempty"`
+	// Exact repository HEAD to pass to read_design_detail when reviewing the
+	// current design.
+	HeadCommit *ProposeChangeResultRepositoryCommitTransport `json:"head_commit,omitempty"`
+	// Whether this is the repository design, a proposal, or an agreed design.
+	SubjectKind *string `json:"subject_kind"`
+	// Latest system design evaluation state. awaiting_start means Highbay has not
+	// run the repository's committed design because no request is started on this
+	// commit yet: before a project has its own Highbay design, Highbay runs design
+	// code only on a commit the person started a request or a migration on. The
+	// source files and documents are still returned.
+	RefreshState *string `json:"refresh_state"`
+	// Saved Skeptic review state for this revision. Running records that the
+	// Skeptic started for this review. Team availability can change before the
+	// report arrives.
+	SkepticStatus *string `json:"skeptic_status"`
+	// Agreement readiness for proposals that have a current readiness verdict.
+	AgreementState *string `json:"agreement_state,omitempty"`
+	// Comparison baseline used to compute changes: none when viewing
+	// repository_head or an initial greenfield Change Card with no prior baseline;
+	// base_commit when comparing against the Change Card's starting repository
+	// commit; confirmed_revision when comparing a waiting mid-build Proposed
+	// Revision against the agreed revision in force.
+	ComparedWith *string `json:"compared_with"`
+	// Baseline commit when compared_with is base_commit.
+	BaseCommit *ProposeChangeResultRepositoryCommitTransport `json:"base_commit,omitempty"`
+	// Whether the reviewed repository HEAD has a passing verification.
+	HeadVerified *bool `json:"head_verified"`
+	// True when a failed refresh left this previously evaluated design visible.
+	Stale *bool `json:"stale"`
+	// Total available entries in every evidence collection.
+	Sections []*ProposeChangeResultDesignEvidenceCountTransport `json:"sections"`
+	// First review entries, including Flow and Example coverage and affected
+	// design changes.
+	Evidence []*ProposeChangeResultDesignEvidenceReferenceTransport `json:"evidence"`
+}
+
+// ValidateProposeChangeResultDesignOverviewTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultDesignOverviewTransport(value *ProposeChangeResultDesignOverviewTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.SubjectKind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject_kind", "body"))
+	}
+	if value.RefreshState == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("refresh_state", "body"))
+	}
+	if value.SkepticStatus == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("skeptic_status", "body"))
+	}
+	if value.ComparedWith == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("compared_with", "body"))
+	}
+	if value.HeadVerified == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("head_verified", "body"))
+	}
+	if value.Stale == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stale", "body"))
+	}
+	if value.Sections == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sections", "body"))
+	}
+	if value.Evidence == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("evidence", "body"))
+	}
+	if value.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.review_id", string(*value.ReviewID), "^review_[a-z2-7]{26}$"))
+	}
+	if value.HeadCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.head_commit", string(*value.HeadCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.SubjectKind != nil {
+		if !(*value.SubjectKind == "repository_head" || *value.SubjectKind == "proposal" || *value.SubjectKind == "confirmed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.subject_kind", *value.SubjectKind, []any{"repository_head", "proposal", "confirmed"}))
+		}
+	}
+	if value.RefreshState != nil {
+		if !(*value.RefreshState == "none" || *value.RefreshState == "running" || *value.RefreshState == "succeeded" || *value.RefreshState == "succeeded_with_diagnostics" || *value.RefreshState == "failed" || *value.RefreshState == "awaiting_start") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.refresh_state", *value.RefreshState, []any{"none", "running", "succeeded", "succeeded_with_diagnostics", "failed", "awaiting_start"}))
+		}
+	}
+	if value.SkepticStatus != nil {
+		if !(*value.SkepticStatus == "pending" || *value.SkepticStatus == "running" || *value.SkepticStatus == "reviewed" || *value.SkepticStatus == "same_model_family" || *value.SkepticStatus == "waived_while_running" || *value.SkepticStatus == "did_not_run") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.skeptic_status", *value.SkepticStatus, []any{"pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run"}))
+		}
+	}
+	if value.AgreementState != nil {
+		if !(*value.AgreementState == "ready" || *value.AgreementState == "skeptic_running" || *value.AgreementState == "blocked") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.agreement_state", *value.AgreementState, []any{"ready", "skeptic_running", "blocked"}))
+		}
+	}
+	if value.ComparedWith != nil {
+		if !(*value.ComparedWith == "none" || *value.ComparedWith == "base_commit" || *value.ComparedWith == "confirmed_revision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.compared_with", *value.ComparedWith, []any{"none", "base_commit", "confirmed_revision"}))
+		}
+	}
+	if value.BaseCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.base_commit", string(*value.BaseCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range value.Sections {
+		if e != nil {
+			if err2 := ValidateProposeChangeResultDesignEvidenceCountTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Evidence {
+		if e != nil {
+			if err2 := ValidateProposeChangeResultDesignEvidenceReferenceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -33532,6 +35943,23 @@ func ValidateProposeChangeResultEarlyAgreementReviewTransport(value *ProposeChan
 	return err
 }
 
+// ProposeChangeResultGetChangePayloadTransport stores JSON fields until they have been validated.
+type ProposeChangeResultGetChangePayloadTransport struct {
+	// Change identifier.
+	ChangeID *string `json:"change_id"`
+}
+
+// ValidateProposeChangeResultGetChangePayloadTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultGetChangePayloadTransport(value *ProposeChangeResultGetChangePayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	return err
+}
+
 // ProposeChangeResultMergedChangeTransport stores JSON fields until they have been validated.
 type ProposeChangeResultMergedChangeTransport struct {
 	// Change Card identifier.
@@ -33593,6 +36021,38 @@ func ValidateProposeChangeResultMergedChangeTransport(value *ProposeChangeResult
 	}
 	if value.Landing != nil {
 		if err2 := ValidateProposeChangeResultBranchCommitTransport(value.Landing); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// ProposeChangeResultOpenedDesignTransport stores JSON fields until they have been validated.
+type ProposeChangeResultOpenedDesignTransport struct {
+	// The Change Card, including any waiting proposal.
+	Card *ProposeChangeResultChangeCardTransport `json:"card"`
+	// The saved proposal's overview as returned by get_studio_snapshot.
+	Overview *ProposeChangeResultDesignOverviewTransport `json:"overview"`
+}
+
+// ValidateProposeChangeResultOpenedDesignTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultOpenedDesignTransport(value *ProposeChangeResultOpenedDesignTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Card == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("card", "body"))
+	}
+	if value.Overview == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("overview", "body"))
+	}
+	if value.Card != nil {
+		if err2 := ValidateProposeChangeResultChangeCardTransport(value.Card); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Overview != nil {
+		if err2 := ValidateProposeChangeResultDesignOverviewTransport(value.Overview); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -34699,115 +37159,8 @@ func ValidateProposeChangeResultStudioChangeTransport(value *ProposeChangeResult
 
 // ProposeChangeResultTransport stores JSON fields until they have been validated.
 type ProposeChangeResultTransport struct {
-	// Change identifier.
-	ChangeID *string `json:"change_id"`
-	// Checkpoint status (needs_confirmation or confirmed).
-	Status *string `json:"status"`
-	// The change's complete feature request as this revision states it.
-	Prompt *string `json:"prompt"`
-	// What this revision changes and why, as revise_change recorded it. Absent on
-	// the initial proposal. Confirming or adopting keeps it. It is saved with the
-	// revision but is not part of request_revision, which covers prompt and the
-	// rest of the card's content.
-	RevisionNote *string `json:"revision_note,omitempty"`
-	// Plain-English summary of the proposed change from propose_change or
-	// revise_change. confirm_intent does not rewrite this text; when status is
-	// confirmed, answers records the owner's resolutions for ambiguities.
-	Summary *string `json:"summary"`
-	// Domain questions surfaced at CP1, retained for audit after confirmation.
-	Ambiguities []*ProposeChangeResultAmbiguityQuestionTransport `json:"ambiguities,omitempty"`
-	// Earlier Change Card answers shown beside the Story options that carry them,
-	// in question order.
-	QuestionCarries []*ProposeChangeResultQuestionCarryTransport `json:"question_carries"`
-	// Earlier answers the unconfirmed revision changes or drops. A pending
-	// proposal reports its reviews inside proposed_revision.
-	EarlierAnswerReviews []*ProposeChangeResultEarlierAnswerReviewTransport `json:"earlier_answer_reviews"`
-	// Agreed acceptance examples the unconfirmed revision drops or edits. A
-	// pending proposal reports its reviews inside proposed_revision.
-	EarlierExampleReviews []*ProposeChangeResultEarlierExampleReviewTransport `json:"earlier_example_reviews"`
-	// Agreed preserved behaviors the unconfirmed revision no longer lists. A
-	// pending proposal reports its reviews inside proposed_revision.
-	EarlierPreservedReviews []*ProposeChangeResultEarlierPreservedReviewTransport `json:"earlier_preserved_reviews"`
-	// Owner-confirmed answers keyed by ambiguity question ID when status is
-	// confirmed and ambiguities is non-empty (empty when a confirmed card has no
-	// ambiguity questions). Each answer equals one of its question's declared
-	// options and takes precedence over open phrasing in summary.
-	Answers map[string]string `json:"answers,omitempty"`
-	// Concrete examples mapped to evaluator checks.
-	Examples []*ProposeChangeResultAcceptanceExampleTransport `json:"examples"`
-	// Existing contract invariants preserved by this change.
-	PreservedBehaviors []string `json:"preserved_behaviors"`
-	// Evaluated domain Stories adopted from refresh_story for this Change Card
-	// revision in declaration order; omitted when the card has no Stories.
-	// Included in request_revision.
-	Stories []*ProposeChangeResultStorySummaryTransport `json:"stories,omitempty"`
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
-	BasedOn []*ProposeChangeResultChangeRevisionTransport `json:"based_on"`
-	// User who confirmed the Change Card.
-	ConfirmedBy *string `json:"confirmed_by,omitempty"`
-	// SHA-256 digest of the canonical versioned Change Card.
-	RequestRevision *string `json:"request_revision"`
-	// Skeptic review state for this revision: pending, running, reviewed,
-	// same_model_family, waived_while_running, or did_not_run.
-	SkepticStatus *string `json:"skeptic_status,omitempty"`
-	// Findings submitted by the Skeptic for this revision or carried forward by
-	// target key.
-	SkepticFindings []*ProposeChangeResultSkepticFindingTransport `json:"skeptic_findings,omitempty"`
-	// Checkpoint 5 approval of this revision, present while suite_commit is still
-	// the tests' commit chosen for this revision and (when a promotion target is
-	// configured) the promotion target's current binary digests still equal
-	// artifacts on this read. It is absent before approve_merge succeeds, whenever
-	// the chosen tests' commit or the staged binary digests have changed since,
-	// and whenever a configured promotion target's staged binaries cannot be
-	// verified (see unverified_approval). It is never hashed into request_revision.
-	Approval *ProposeChangeResultPromotionApprovalTransport `json:"approval,omitempty"`
-	// Saved Checkpoint 5 approval of this revision when suite_commit still matches
-	// the chosen tests' commit and promotion settings are configured, but the
-	// staged binaries could not be verified on this read. At most one of approval
-	// or unverified_approval is set. It is never saved to disk or hashed into
-	// request_revision.
-	UnverifiedApproval *ProposeChangeResultUnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
-	// The latest landing Highbay recorded for this change, returned by get_change
-	// when available. It may name an earlier request_revision. get_build reports
-	// the open build's own result.
-	LastMerge *ProposeChangeResultMergedChangeTransport `json:"last_merge,omitempty"`
-	// The owner's recorded approval of the exact target and run in last_merge,
-	// returned by get_change when the change has that approval saved. This
-	// describes a past decision and grants no authorization for a new candidate or
-	// promotion.
-	LandedApproval *ProposeChangeResultPromotionApprovalTransport `json:"landed_approval,omitempty"`
-	// Answers the user chose on this revision and has not confirmed, keyed by
-	// ambiguity question ID, that the revision already implements: each is one of
-	// its question's options, and is that question's draft_option when it names
-	// one, so confirm_intent accepts it as it stands. Reported on the change's
-	// latest revision: here while no proposal waits, otherwise on
-	// proposed_revision. send_team_message records them from a revise_answers
-	// context. A revision that keeps the question must still accept the answer,
-	// and carries it over unless it adds other options to the question, which the
-	// user then answers again; on an agreed revision an answer here can equal the
-	// confirmed one, when the user took back a change they had asked for. Never
-	// part of request_revision.
-	DraftAnswers map[string]string `json:"draft_answers,omitempty"`
-	// Answers the user asked the guide to implement on this revision, keyed by
-	// ambiguity question ID, that the revision does not implement yet: the user's
-	// own text, or an option other than the question's draft_option. Reported on
-	// the change's latest revision: here while no proposal waits, otherwise on
-	// proposed_revision. revise_change accepts a new revision only when it keeps
-	// each of these questions with the answer as its draft_option; they then
-	// appear in that revision's draft_answers. Never part of request_revision.
-	PendingAnswers map[string]string `json:"pending_answers,omitempty"`
-	// The revision the guide proposed beside this confirmed revision, while it
-	// waits for the user to adopt or decline it; absent otherwise. This card's own
-	// fields describe the revision in force.
-	ProposedRevision *ProposeChangeResultProposedRevisionTransport `json:"proposed_revision,omitempty"`
-	// The accepted proposal's waived review. When reported is false, the Skeptic
-	// reads and reports on proposal_revision even if another proposal is waiting.
-	EarlyAgreementReview *ProposeChangeResultEarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
-	// The change owner's current Design updates history, available when the user
-	// reads this change with get_change.
-	DesignUpdates *ProposeChangeResultDesignUpdatesTransport `json:"design_updates,omitempty"`
+	// What Highbay could open after saving the proposal.
+	Design *ProposeChangeResultDesignOpeningTransport `json:"design"`
 }
 
 // ValidateProposeChangeResultTransport checks decoded JSON before it becomes a service value.
@@ -34815,147 +37168,96 @@ func ValidateProposeChangeResultTransport(value *ProposeChangeResultTransport) (
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-	if value.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	if value.Design == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("design", "body"))
 	}
-	if value.Status == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	if value.Design != nil {
+
+		if err2 := value.Design.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Design.Kind()) {
+			case "opened":
+				actual, _ := value.Design.AsOpened()
+				if actual != nil {
+					if err2 := ValidateProposeChangeResultOpenedDesignTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "card_only":
+				actual, _ := value.Design.AsCardOnly()
+				if actual != nil {
+					if err2 := ValidateProposeChangeResultUnopenedDesignTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "saved_only":
+				actual, _ := value.Design.AsSavedOnly()
+				if actual != nil {
+					if err2 := ValidateProposeChangeResultUnopenedCardTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
-	if value.Prompt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
-	}
-	if value.Summary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
-	}
-	if value.QuestionCarries == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("question_carries", "body"))
-	}
-	if value.EarlierAnswerReviews == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_answer_reviews", "body"))
-	}
-	if value.EarlierExampleReviews == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_example_reviews", "body"))
-	}
-	if value.EarlierPreservedReviews == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_preserved_reviews", "body"))
-	}
-	if value.Examples == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("examples", "body"))
-	}
-	if value.PreservedBehaviors == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
-	}
-	if value.BasedOn == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("based_on", "body"))
+	return err
+}
+
+// ProposeChangeResultUnopenedCardTransport stores JSON fields until they have been validated.
+type ProposeChangeResultUnopenedCardTransport struct {
+	// The request_revision Highbay saved.
+	RequestRevision *string `json:"request_revision"`
+	// Arguments to call get_change without saving again.
+	GetChange *ProposeChangeResultGetChangePayloadTransport `json:"get_change"`
+}
+
+// ValidateProposeChangeResultUnopenedCardTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultUnopenedCardTransport(value *ProposeChangeResultUnopenedCardTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
 	}
 	if value.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
-	if value.Status != nil {
-		if !(*value.Status == "needs_confirmation" || *value.Status == "confirmed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"needs_confirmation", "confirmed"}))
-		}
+	if value.GetChange == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("get_change", "body"))
 	}
-	for _, e := range value.Ambiguities {
-		if e != nil {
-			if err2 := ValidateProposeChangeResultAmbiguityQuestionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range value.QuestionCarries {
-		if e != nil {
-			if err2 := ValidateProposeChangeResultQuestionCarryTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range value.EarlierAnswerReviews {
-		if e != nil {
-			if err2 := ValidateProposeChangeResultEarlierAnswerReviewTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range value.EarlierExampleReviews {
-		if e != nil {
-			if err2 := ValidateProposeChangeResultEarlierExampleReviewTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range value.EarlierPreservedReviews {
-		if e != nil {
-			if err2 := ValidateProposeChangeResultEarlierPreservedReviewTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range value.Examples {
-		if e != nil {
-			if err2 := ValidateProposeChangeResultAcceptanceExampleTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range value.Stories {
-		if e != nil {
-			if err2 := ValidateProposeChangeResultStorySummaryTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range value.BasedOn {
-		if e != nil {
-			if err2 := ValidateProposeChangeResultChangeRevisionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	if value.SkepticStatus != nil {
-		if !(*value.SkepticStatus == "pending" || *value.SkepticStatus == "running" || *value.SkepticStatus == "reviewed" || *value.SkepticStatus == "same_model_family" || *value.SkepticStatus == "waived_while_running" || *value.SkepticStatus == "did_not_run") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.skeptic_status", *value.SkepticStatus, []any{"pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run"}))
-		}
-	}
-	for _, e := range value.SkepticFindings {
-		if e != nil {
-			if err2 := ValidateProposeChangeResultSkepticFindingTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	if value.Approval != nil {
-		if err2 := ValidateProposeChangeResultPromotionApprovalTransport(value.Approval); err2 != nil {
+	if value.GetChange != nil {
+		if err2 := ValidateProposeChangeResultGetChangePayloadTransport(value.GetChange); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if value.UnverifiedApproval != nil {
-		if err2 := ValidateProposeChangeResultUnverifiedApprovalTransport(value.UnverifiedApproval); err2 != nil {
+	return err
+}
+
+// ProposeChangeResultUnopenedDesignTransport stores JSON fields until they have been validated.
+type ProposeChangeResultUnopenedDesignTransport struct {
+	// The Change Card, including any waiting proposal.
+	Card *ProposeChangeResultChangeCardTransport `json:"card"`
+	// Arguments to call get_studio_snapshot for the saved proposal's overview.
+	GetStudioSnapshot *ProposeChangeResultChangeRevisionTransport `json:"get_studio_snapshot"`
+}
+
+// ValidateProposeChangeResultUnopenedDesignTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultUnopenedDesignTransport(value *ProposeChangeResultUnopenedDesignTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Card == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("card", "body"))
+	}
+	if value.GetStudioSnapshot == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("get_studio_snapshot", "body"))
+	}
+	if value.Card != nil {
+		if err2 := ValidateProposeChangeResultChangeCardTransport(value.Card); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if value.LastMerge != nil {
-		if err2 := ValidateProposeChangeResultMergedChangeTransport(value.LastMerge); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if value.LandedApproval != nil {
-		if err2 := ValidateProposeChangeResultPromotionApprovalTransport(value.LandedApproval); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if value.ProposedRevision != nil {
-		if err2 := ValidateProposeChangeResultProposedRevisionTransport(value.ProposedRevision); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if value.EarlyAgreementReview != nil {
-		if err2 := ValidateProposeChangeResultEarlyAgreementReviewTransport(value.EarlyAgreementReview); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if value.DesignUpdates != nil {
-		if err2 := ValidateProposeChangeResultDesignUpdatesTransport(value.DesignUpdates); err2 != nil {
+	if value.GetStudioSnapshot != nil {
+		if err2 := ValidateProposeChangeResultChangeRevisionTransport(value.GetStudioSnapshot); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -44134,9 +46436,8 @@ func ValidateReviseChangePayloadQuestionEditReviseTransport(value *ReviseChangeP
 type ReviseChangePayloadTransport struct {
 	// Change identifier.
 	ChangeID *string `json:"change_id"`
-	// request_revision of the latest revision you read: the proposed revision's
-	// when the change shows one waiting (proposed_revision.request_revision),
-	// otherwise the change's own.
+	// Use card.proposed_revision.request_revision when get_change shows a waiting
+	// proposal, otherwise card.request_revision.
 	RequestRevision *string `json:"request_revision"`
 	// The change's complete feature request as it now stands, restated in full
 	// from what the user asked for and the answers they chose: every user-stated
@@ -44413,6 +46714,273 @@ func ValidateReviseChangeResultBuildTargetIDTransport(value ReviseChangeResultBu
 	return err
 }
 
+// ReviseChangeResultChangeCardTransport stores JSON fields until they have been validated.
+type ReviseChangeResultChangeCardTransport struct {
+	// Change identifier.
+	ChangeID *string `json:"change_id"`
+	// Checkpoint status (needs_confirmation or confirmed).
+	Status *string `json:"status"`
+	// The change's complete feature request as this revision states it.
+	Prompt *string `json:"prompt"`
+	// What this revision changes and why, as revise_change recorded it. Absent on
+	// the initial proposal. Confirming or adopting keeps it. It is saved with the
+	// revision but is not part of request_revision, which covers prompt and the
+	// rest of the card's content.
+	RevisionNote *string `json:"revision_note,omitempty"`
+	// Plain-English summary of the proposed change from propose_change or
+	// revise_change. confirm_intent does not rewrite this text; when status is
+	// confirmed, answers records the owner's resolutions for ambiguities.
+	Summary *string `json:"summary"`
+	// Domain questions surfaced at CP1, retained for audit after confirmation.
+	Ambiguities []*ReviseChangeResultAmbiguityQuestionTransport `json:"ambiguities,omitempty"`
+	// Earlier Change Card answers shown beside the Story options that carry them,
+	// in question order.
+	QuestionCarries []*ReviseChangeResultQuestionCarryTransport `json:"question_carries"`
+	// Earlier answers the unconfirmed revision changes or drops. A pending
+	// proposal reports its reviews inside proposed_revision.
+	EarlierAnswerReviews []*ReviseChangeResultEarlierAnswerReviewTransport `json:"earlier_answer_reviews"`
+	// Agreed acceptance examples the unconfirmed revision drops or edits. A
+	// pending proposal reports its reviews inside proposed_revision.
+	EarlierExampleReviews []*ReviseChangeResultEarlierExampleReviewTransport `json:"earlier_example_reviews"`
+	// Agreed preserved behaviors the unconfirmed revision no longer lists. A
+	// pending proposal reports its reviews inside proposed_revision.
+	EarlierPreservedReviews []*ReviseChangeResultEarlierPreservedReviewTransport `json:"earlier_preserved_reviews"`
+	// Owner-confirmed answers keyed by ambiguity question ID when status is
+	// confirmed and ambiguities is non-empty (empty when a confirmed card has no
+	// ambiguity questions). Each answer equals one of its question's declared
+	// options and takes precedence over open phrasing in summary.
+	Answers map[string]string `json:"answers,omitempty"`
+	// Concrete examples mapped to evaluator checks.
+	Examples []*ReviseChangeResultAcceptanceExampleTransport `json:"examples"`
+	// Existing contract invariants preserved by this change.
+	PreservedBehaviors []string `json:"preserved_behaviors"`
+	// Evaluated domain Stories adopted from refresh_story for this Change Card
+	// revision in declaration order; omitted when the card has no Stories.
+	// Included in request_revision.
+	Stories []*ReviseChangeResultStorySummaryTransport `json:"stories,omitempty"`
+	// Earlier design revisions in design order. A proposal names the revisions
+	// used to prepare it. An agreement names the exact earlier agreements it used
+	// and any drafts that were still waiting when it was saved. A waiting draft
+	// supplies no authorized choice. Empty for a standalone change. Highbay checks
+	// the earlier commitments before adding this agreement to a build.
+	BasedOn []*ReviseChangeResultChangeRevisionTransport `json:"based_on"`
+	// User who confirmed the Change Card.
+	ConfirmedBy *string `json:"confirmed_by,omitempty"`
+	// SHA-256 digest of the canonical versioned Change Card.
+	RequestRevision *string `json:"request_revision"`
+	// Skeptic review state for this revision: pending, running, reviewed,
+	// same_model_family, waived_while_running, or did_not_run.
+	SkepticStatus *string `json:"skeptic_status,omitempty"`
+	// Findings submitted by the Skeptic for this revision or carried forward by
+	// target key.
+	SkepticFindings []*ReviseChangeResultSkepticFindingTransport `json:"skeptic_findings,omitempty"`
+	// Checkpoint 5 approval of this revision, present while suite_commit is still
+	// the tests' commit chosen for this revision and (when a promotion target is
+	// configured) the promotion target's current binary digests still equal
+	// artifacts on this read. It is absent before approve_merge succeeds, whenever
+	// the chosen tests' commit or the staged binary digests have changed since,
+	// and whenever a configured promotion target's staged binaries cannot be
+	// verified (see unverified_approval). It is never hashed into request_revision.
+	Approval *ReviseChangeResultPromotionApprovalTransport `json:"approval,omitempty"`
+	// Saved Checkpoint 5 approval of this revision when suite_commit still matches
+	// the chosen tests' commit and promotion settings are configured, but the
+	// staged binaries could not be verified on this read. At most one of approval
+	// or unverified_approval is set. It is never saved to disk or hashed into
+	// request_revision.
+	UnverifiedApproval *ReviseChangeResultUnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
+	// The latest landing Highbay recorded for this change, returned by get_change
+	// when available. It may name an earlier request_revision. get_build reports
+	// the open build's own result.
+	LastMerge *ReviseChangeResultMergedChangeTransport `json:"last_merge,omitempty"`
+	// The owner's recorded approval of the exact target and run in last_merge,
+	// returned by get_change when the change has that approval saved. This
+	// describes a past decision and grants no authorization for a new candidate or
+	// promotion.
+	LandedApproval *ReviseChangeResultPromotionApprovalTransport `json:"landed_approval,omitempty"`
+	// Answers the user chose on this revision and has not confirmed, keyed by
+	// ambiguity question ID, that the revision already implements: each is one of
+	// its question's options, and is that question's draft_option when it names
+	// one, so confirm_intent accepts it as it stands. Reported on the change's
+	// latest revision: here while no proposal waits, otherwise on
+	// proposed_revision. send_team_message records them from a revise_answers
+	// context. A revision that keeps the question must still accept the answer,
+	// and carries it over unless it adds other options to the question, which the
+	// user then answers again; on an agreed revision an answer here can equal the
+	// confirmed one, when the user took back a change they had asked for. Never
+	// part of request_revision.
+	DraftAnswers map[string]string `json:"draft_answers,omitempty"`
+	// Answers the user asked the guide to implement on this revision, keyed by
+	// ambiguity question ID, that the revision does not implement yet: the user's
+	// own text, or an option other than the question's draft_option. Reported on
+	// the change's latest revision: here while no proposal waits, otherwise on
+	// proposed_revision. revise_change accepts a new revision only when it keeps
+	// each of these questions with the answer as its draft_option; they then
+	// appear in that revision's draft_answers. Never part of request_revision.
+	PendingAnswers map[string]string `json:"pending_answers,omitempty"`
+	// The revision the guide proposed beside this confirmed revision, while it
+	// waits for the user to adopt or decline it; absent otherwise. This card's own
+	// fields describe the revision in force.
+	ProposedRevision *ReviseChangeResultProposedRevisionTransport `json:"proposed_revision,omitempty"`
+	// The accepted proposal's waived review. When reported is false, the Skeptic
+	// reads and reports on proposal_revision even if another proposal is waiting.
+	EarlyAgreementReview *ReviseChangeResultEarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
+	// The change owner's current Design updates history, available when the user
+	// reads this change with get_change.
+	DesignUpdates *ReviseChangeResultDesignUpdatesTransport `json:"design_updates,omitempty"`
+}
+
+// ValidateReviseChangeResultChangeCardTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultChangeCardTransport(value *ReviseChangeResultChangeCardTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if value.Prompt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.QuestionCarries == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_carries", "body"))
+	}
+	if value.EarlierAnswerReviews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_answer_reviews", "body"))
+	}
+	if value.EarlierExampleReviews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_example_reviews", "body"))
+	}
+	if value.EarlierPreservedReviews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_preserved_reviews", "body"))
+	}
+	if value.Examples == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("examples", "body"))
+	}
+	if value.PreservedBehaviors == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
+	}
+	if value.BasedOn == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("based_on", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Status != nil {
+		if !(*value.Status == "needs_confirmation" || *value.Status == "confirmed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"needs_confirmation", "confirmed"}))
+		}
+	}
+	for _, e := range value.Ambiguities {
+		if e != nil {
+			if err2 := ValidateReviseChangeResultAmbiguityQuestionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.QuestionCarries {
+		if e != nil {
+			if err2 := ValidateReviseChangeResultQuestionCarryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.EarlierAnswerReviews {
+		if e != nil {
+			if err2 := ValidateReviseChangeResultEarlierAnswerReviewTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.EarlierExampleReviews {
+		if e != nil {
+			if err2 := ValidateReviseChangeResultEarlierExampleReviewTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.EarlierPreservedReviews {
+		if e != nil {
+			if err2 := ValidateReviseChangeResultEarlierPreservedReviewTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Examples {
+		if e != nil {
+			if err2 := ValidateReviseChangeResultAcceptanceExampleTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Stories {
+		if e != nil {
+			if err2 := ValidateReviseChangeResultStorySummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.BasedOn {
+		if e != nil {
+			if err2 := ValidateReviseChangeResultChangeRevisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.SkepticStatus != nil {
+		if !(*value.SkepticStatus == "pending" || *value.SkepticStatus == "running" || *value.SkepticStatus == "reviewed" || *value.SkepticStatus == "same_model_family" || *value.SkepticStatus == "waived_while_running" || *value.SkepticStatus == "did_not_run") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.skeptic_status", *value.SkepticStatus, []any{"pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run"}))
+		}
+	}
+	for _, e := range value.SkepticFindings {
+		if e != nil {
+			if err2 := ValidateReviseChangeResultSkepticFindingTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.Approval != nil {
+		if err2 := ValidateReviseChangeResultPromotionApprovalTransport(value.Approval); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.UnverifiedApproval != nil {
+		if err2 := ValidateReviseChangeResultUnverifiedApprovalTransport(value.UnverifiedApproval); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.LastMerge != nil {
+		if err2 := ValidateReviseChangeResultMergedChangeTransport(value.LastMerge); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.LandedApproval != nil {
+		if err2 := ValidateReviseChangeResultPromotionApprovalTransport(value.LandedApproval); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.ProposedRevision != nil {
+		if err2 := ValidateReviseChangeResultProposedRevisionTransport(value.ProposedRevision); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.EarlyAgreementReview != nil {
+		if err2 := ValidateReviseChangeResultEarlyAgreementReviewTransport(value.EarlyAgreementReview); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.DesignUpdates != nil {
+		if err2 := ValidateReviseChangeResultDesignUpdatesTransport(value.DesignUpdates); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
 // ReviseChangeResultChangeRevisionTransport stores JSON fields until they have been validated.
 type ReviseChangeResultChangeRevisionTransport struct {
 	// Identifier of the Change Card.
@@ -44642,6 +47210,102 @@ func ValidateReviseChangeResultDesignChangeTargetStepTransport(value *ReviseChan
 	return err
 }
 
+// ReviseChangeResultDesignEvidenceCountTransport stores JSON fields until they have been validated.
+type ReviseChangeResultDesignEvidenceCountTransport struct {
+	// Collection to open.
+	Kind *ReviseChangeResultDesignEvidenceKindTransport `json:"kind"`
+	// Number of items in this collection.
+	Count *int `json:"count"`
+}
+
+// ValidateReviseChangeResultDesignEvidenceCountTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultDesignEvidenceCountTransport(value *ReviseChangeResultDesignEvidenceCountTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Count == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("count", "body"))
+	}
+	if value.Kind != nil {
+		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "architecture_repair_gaps" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		}
+	}
+	if value.Count != nil {
+		if *value.Count < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.count", *value.Count, 0, true))
+		}
+	}
+	return err
+}
+
+// ReviseChangeResultDesignEvidenceKindTransport stores JSON fields until they have been validated.
+type ReviseChangeResultDesignEvidenceKindTransport string
+
+// ValidateReviseChangeResultDesignEvidenceKindTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultDesignEvidenceKindTransport(value ReviseChangeResultDesignEvidenceKindTransport) (err error) {
+	if !(string(value) == "agreement_blockers" || string(value) == "diagnostics" || string(value) == "flows" || string(value) == "changes" || string(value) == "decisions" || string(value) == "decision_removals" || string(value) == "decision_answers" || string(value) == "findings" || string(value) == "areas" || string(value) == "services" || string(value) == "operations" || string(value) == "types" || string(value) == "containers" || string(value) == "relationships" || string(value) == "agent_policies" || string(value) == "agent_tools" || string(value) == "service_policies" || string(value) == "service_tools" || string(value) == "streams" || string(value) == "pools" || string(value) == "documents" || string(value) == "dependency_floor" || string(value) == "verification_plan" || string(value) == "trace_ticks" || string(value) == "embedded_files" || string(value) == "model" || string(value) == "design_predecessors" || string(value) == "architecture_summary" || string(value) == "architecture_repair_gaps" || string(value) == "source_files" || string(value) == "agreed_predecessors" || string(value) == "clients" || string(value) == "published_events" || string(value) == "subscribed_events" || string(value) == "dispatched_jobs" || string(value) == "processed_jobs" || string(value) == "service_placements" || string(value) == "document_references") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+	}
+	return err
+}
+
+// ReviseChangeResultDesignEvidenceReferenceTransport stores JSON fields until they have been validated.
+type ReviseChangeResultDesignEvidenceReferenceTransport struct {
+	// Collection containing the item.
+	Kind *ReviseChangeResultDesignEvidenceKindTransport `json:"kind"`
+	// Owner-issued identity to pass unchanged when opening this item.
+	Reference *string `json:"reference"`
+	// Authored or server-assigned key, when it fits in the index page.
+	Key *string `json:"key,omitempty"`
+	// Enclosing Flow, service or container key, when applicable and it fits in the
+	// index page.
+	Scope *string `json:"scope,omitempty"`
+	// Short item label, when it fits in the index page.
+	Label *string `json:"label,omitempty"`
+	// Flow coverage in generated Story tests, when the item is a Flow.
+	Verification *string `json:"verification,omitempty"`
+	// Number of Examples declared on the Flow.
+	ExampleCount *int `json:"example_count,omitempty"`
+}
+
+// ValidateReviseChangeResultDesignEvidenceReferenceTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultDesignEvidenceReferenceTransport(value *ReviseChangeResultDesignEvidenceReferenceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Reference == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reference", "body"))
+	}
+	if value.Kind != nil {
+		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "architecture_repair_gaps" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		}
+	}
+	if value.Reference != nil {
+		if utf8.RuneCountInString(*value.Reference) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reference", *value.Reference, utf8.RuneCountInString(*value.Reference), 120, false))
+		}
+	}
+	if value.Verification != nil {
+		if !(*value.Verification == "included" || *value.Verification == "unfinished" || *value.Verification == "generation_blocked" || *value.Verification == "not_generated") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.verification", *value.Verification, []any{"included", "unfinished", "generation_blocked", "not_generated"}))
+		}
+	}
+	if value.ExampleCount != nil {
+		if *value.ExampleCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.example_count", *value.ExampleCount, 0, true))
+		}
+	}
+	return err
+}
+
 // ReviseChangeResultDesignOverlapFileTransport stores JSON fields until they have been validated.
 type ReviseChangeResultDesignOverlapFileTransport struct {
 	// Exact repository-relative path of the file.
@@ -44792,6 +47456,130 @@ func ValidateReviseChangeResultDesignOverlapUnavailableTransport(value *ReviseCh
 	if value.Reason != nil {
 		if utf8.RuneCountInString(*value.Reason) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+	}
+	return err
+}
+
+// ReviseChangeResultDesignOverviewTransport stores JSON fields until they have been validated.
+type ReviseChangeResultDesignOverviewTransport struct {
+	// Change Card owning the selected revision, when reviewing a saved design.
+	ChangeID *string `json:"change_id,omitempty"`
+	// Exact saved revision to pass to read_design_detail.
+	RequestRevision *string `json:"request_revision,omitempty"`
+	// Assigned review selected by the Skeptic for these evidence reads.
+	ReviewID *ReviseChangeResultReviewIDTransport `json:"review_id,omitempty"`
+	// Exact repository HEAD to pass to read_design_detail when reviewing the
+	// current design.
+	HeadCommit *ReviseChangeResultRepositoryCommitTransport `json:"head_commit,omitempty"`
+	// Whether this is the repository design, a proposal, or an agreed design.
+	SubjectKind *string `json:"subject_kind"`
+	// Latest system design evaluation state. awaiting_start means Highbay has not
+	// run the repository's committed design because no request is started on this
+	// commit yet: before a project has its own Highbay design, Highbay runs design
+	// code only on a commit the person started a request or a migration on. The
+	// source files and documents are still returned.
+	RefreshState *string `json:"refresh_state"`
+	// Saved Skeptic review state for this revision. Running records that the
+	// Skeptic started for this review. Team availability can change before the
+	// report arrives.
+	SkepticStatus *string `json:"skeptic_status"`
+	// Agreement readiness for proposals that have a current readiness verdict.
+	AgreementState *string `json:"agreement_state,omitempty"`
+	// Comparison baseline used to compute changes: none when viewing
+	// repository_head or an initial greenfield Change Card with no prior baseline;
+	// base_commit when comparing against the Change Card's starting repository
+	// commit; confirmed_revision when comparing a waiting mid-build Proposed
+	// Revision against the agreed revision in force.
+	ComparedWith *string `json:"compared_with"`
+	// Baseline commit when compared_with is base_commit.
+	BaseCommit *ReviseChangeResultRepositoryCommitTransport `json:"base_commit,omitempty"`
+	// Whether the reviewed repository HEAD has a passing verification.
+	HeadVerified *bool `json:"head_verified"`
+	// True when a failed refresh left this previously evaluated design visible.
+	Stale *bool `json:"stale"`
+	// Total available entries in every evidence collection.
+	Sections []*ReviseChangeResultDesignEvidenceCountTransport `json:"sections"`
+	// First review entries, including Flow and Example coverage and affected
+	// design changes.
+	Evidence []*ReviseChangeResultDesignEvidenceReferenceTransport `json:"evidence"`
+}
+
+// ValidateReviseChangeResultDesignOverviewTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultDesignOverviewTransport(value *ReviseChangeResultDesignOverviewTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.SubjectKind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject_kind", "body"))
+	}
+	if value.RefreshState == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("refresh_state", "body"))
+	}
+	if value.SkepticStatus == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("skeptic_status", "body"))
+	}
+	if value.ComparedWith == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("compared_with", "body"))
+	}
+	if value.HeadVerified == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("head_verified", "body"))
+	}
+	if value.Stale == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stale", "body"))
+	}
+	if value.Sections == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sections", "body"))
+	}
+	if value.Evidence == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("evidence", "body"))
+	}
+	if value.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.review_id", string(*value.ReviewID), "^review_[a-z2-7]{26}$"))
+	}
+	if value.HeadCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.head_commit", string(*value.HeadCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.SubjectKind != nil {
+		if !(*value.SubjectKind == "repository_head" || *value.SubjectKind == "proposal" || *value.SubjectKind == "confirmed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.subject_kind", *value.SubjectKind, []any{"repository_head", "proposal", "confirmed"}))
+		}
+	}
+	if value.RefreshState != nil {
+		if !(*value.RefreshState == "none" || *value.RefreshState == "running" || *value.RefreshState == "succeeded" || *value.RefreshState == "succeeded_with_diagnostics" || *value.RefreshState == "failed" || *value.RefreshState == "awaiting_start") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.refresh_state", *value.RefreshState, []any{"none", "running", "succeeded", "succeeded_with_diagnostics", "failed", "awaiting_start"}))
+		}
+	}
+	if value.SkepticStatus != nil {
+		if !(*value.SkepticStatus == "pending" || *value.SkepticStatus == "running" || *value.SkepticStatus == "reviewed" || *value.SkepticStatus == "same_model_family" || *value.SkepticStatus == "waived_while_running" || *value.SkepticStatus == "did_not_run") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.skeptic_status", *value.SkepticStatus, []any{"pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run"}))
+		}
+	}
+	if value.AgreementState != nil {
+		if !(*value.AgreementState == "ready" || *value.AgreementState == "skeptic_running" || *value.AgreementState == "blocked") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.agreement_state", *value.AgreementState, []any{"ready", "skeptic_running", "blocked"}))
+		}
+	}
+	if value.ComparedWith != nil {
+		if !(*value.ComparedWith == "none" || *value.ComparedWith == "base_commit" || *value.ComparedWith == "confirmed_revision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.compared_with", *value.ComparedWith, []any{"none", "base_commit", "confirmed_revision"}))
+		}
+	}
+	if value.BaseCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.base_commit", string(*value.BaseCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range value.Sections {
+		if e != nil {
+			if err2 := ValidateReviseChangeResultDesignEvidenceCountTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Evidence {
+		if e != nil {
+			if err2 := ValidateReviseChangeResultDesignEvidenceReferenceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -45782,6 +48570,23 @@ func ValidateReviseChangeResultEarlyAgreementReviewTransport(value *ReviseChange
 	return err
 }
 
+// ReviseChangeResultGetChangePayloadTransport stores JSON fields until they have been validated.
+type ReviseChangeResultGetChangePayloadTransport struct {
+	// Change identifier.
+	ChangeID *string `json:"change_id"`
+}
+
+// ValidateReviseChangeResultGetChangePayloadTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultGetChangePayloadTransport(value *ReviseChangeResultGetChangePayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	return err
+}
+
 // ReviseChangeResultMergedChangeTransport stores JSON fields until they have been validated.
 type ReviseChangeResultMergedChangeTransport struct {
 	// Change Card identifier.
@@ -45843,6 +48648,38 @@ func ValidateReviseChangeResultMergedChangeTransport(value *ReviseChangeResultMe
 	}
 	if value.Landing != nil {
 		if err2 := ValidateReviseChangeResultBranchCommitTransport(value.Landing); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// ReviseChangeResultOpenedDesignTransport stores JSON fields until they have been validated.
+type ReviseChangeResultOpenedDesignTransport struct {
+	// The Change Card, including any waiting proposal.
+	Card *ReviseChangeResultChangeCardTransport `json:"card"`
+	// The saved proposal's overview as returned by get_studio_snapshot.
+	Overview *ReviseChangeResultDesignOverviewTransport `json:"overview"`
+}
+
+// ValidateReviseChangeResultOpenedDesignTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultOpenedDesignTransport(value *ReviseChangeResultOpenedDesignTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Card == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("card", "body"))
+	}
+	if value.Overview == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("overview", "body"))
+	}
+	if value.Card != nil {
+		if err2 := ValidateReviseChangeResultChangeCardTransport(value.Card); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Overview != nil {
+		if err2 := ValidateReviseChangeResultDesignOverviewTransport(value.Overview); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -46949,115 +49786,8 @@ func ValidateReviseChangeResultStudioChangeTransport(value *ReviseChangeResultSt
 
 // ReviseChangeResultTransport stores JSON fields until they have been validated.
 type ReviseChangeResultTransport struct {
-	// Change identifier.
-	ChangeID *string `json:"change_id"`
-	// Checkpoint status (needs_confirmation or confirmed).
-	Status *string `json:"status"`
-	// The change's complete feature request as this revision states it.
-	Prompt *string `json:"prompt"`
-	// What this revision changes and why, as revise_change recorded it. Absent on
-	// the initial proposal. Confirming or adopting keeps it. It is saved with the
-	// revision but is not part of request_revision, which covers prompt and the
-	// rest of the card's content.
-	RevisionNote *string `json:"revision_note,omitempty"`
-	// Plain-English summary of the proposed change from propose_change or
-	// revise_change. confirm_intent does not rewrite this text; when status is
-	// confirmed, answers records the owner's resolutions for ambiguities.
-	Summary *string `json:"summary"`
-	// Domain questions surfaced at CP1, retained for audit after confirmation.
-	Ambiguities []*ReviseChangeResultAmbiguityQuestionTransport `json:"ambiguities,omitempty"`
-	// Earlier Change Card answers shown beside the Story options that carry them,
-	// in question order.
-	QuestionCarries []*ReviseChangeResultQuestionCarryTransport `json:"question_carries"`
-	// Earlier answers the unconfirmed revision changes or drops. A pending
-	// proposal reports its reviews inside proposed_revision.
-	EarlierAnswerReviews []*ReviseChangeResultEarlierAnswerReviewTransport `json:"earlier_answer_reviews"`
-	// Agreed acceptance examples the unconfirmed revision drops or edits. A
-	// pending proposal reports its reviews inside proposed_revision.
-	EarlierExampleReviews []*ReviseChangeResultEarlierExampleReviewTransport `json:"earlier_example_reviews"`
-	// Agreed preserved behaviors the unconfirmed revision no longer lists. A
-	// pending proposal reports its reviews inside proposed_revision.
-	EarlierPreservedReviews []*ReviseChangeResultEarlierPreservedReviewTransport `json:"earlier_preserved_reviews"`
-	// Owner-confirmed answers keyed by ambiguity question ID when status is
-	// confirmed and ambiguities is non-empty (empty when a confirmed card has no
-	// ambiguity questions). Each answer equals one of its question's declared
-	// options and takes precedence over open phrasing in summary.
-	Answers map[string]string `json:"answers,omitempty"`
-	// Concrete examples mapped to evaluator checks.
-	Examples []*ReviseChangeResultAcceptanceExampleTransport `json:"examples"`
-	// Existing contract invariants preserved by this change.
-	PreservedBehaviors []string `json:"preserved_behaviors"`
-	// Evaluated domain Stories adopted from refresh_story for this Change Card
-	// revision in declaration order; omitted when the card has no Stories.
-	// Included in request_revision.
-	Stories []*ReviseChangeResultStorySummaryTransport `json:"stories,omitempty"`
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
-	BasedOn []*ReviseChangeResultChangeRevisionTransport `json:"based_on"`
-	// User who confirmed the Change Card.
-	ConfirmedBy *string `json:"confirmed_by,omitempty"`
-	// SHA-256 digest of the canonical versioned Change Card.
-	RequestRevision *string `json:"request_revision"`
-	// Skeptic review state for this revision: pending, running, reviewed,
-	// same_model_family, waived_while_running, or did_not_run.
-	SkepticStatus *string `json:"skeptic_status,omitempty"`
-	// Findings submitted by the Skeptic for this revision or carried forward by
-	// target key.
-	SkepticFindings []*ReviseChangeResultSkepticFindingTransport `json:"skeptic_findings,omitempty"`
-	// Checkpoint 5 approval of this revision, present while suite_commit is still
-	// the tests' commit chosen for this revision and (when a promotion target is
-	// configured) the promotion target's current binary digests still equal
-	// artifacts on this read. It is absent before approve_merge succeeds, whenever
-	// the chosen tests' commit or the staged binary digests have changed since,
-	// and whenever a configured promotion target's staged binaries cannot be
-	// verified (see unverified_approval). It is never hashed into request_revision.
-	Approval *ReviseChangeResultPromotionApprovalTransport `json:"approval,omitempty"`
-	// Saved Checkpoint 5 approval of this revision when suite_commit still matches
-	// the chosen tests' commit and promotion settings are configured, but the
-	// staged binaries could not be verified on this read. At most one of approval
-	// or unverified_approval is set. It is never saved to disk or hashed into
-	// request_revision.
-	UnverifiedApproval *ReviseChangeResultUnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
-	// The latest landing Highbay recorded for this change, returned by get_change
-	// when available. It may name an earlier request_revision. get_build reports
-	// the open build's own result.
-	LastMerge *ReviseChangeResultMergedChangeTransport `json:"last_merge,omitempty"`
-	// The owner's recorded approval of the exact target and run in last_merge,
-	// returned by get_change when the change has that approval saved. This
-	// describes a past decision and grants no authorization for a new candidate or
-	// promotion.
-	LandedApproval *ReviseChangeResultPromotionApprovalTransport `json:"landed_approval,omitempty"`
-	// Answers the user chose on this revision and has not confirmed, keyed by
-	// ambiguity question ID, that the revision already implements: each is one of
-	// its question's options, and is that question's draft_option when it names
-	// one, so confirm_intent accepts it as it stands. Reported on the change's
-	// latest revision: here while no proposal waits, otherwise on
-	// proposed_revision. send_team_message records them from a revise_answers
-	// context. A revision that keeps the question must still accept the answer,
-	// and carries it over unless it adds other options to the question, which the
-	// user then answers again; on an agreed revision an answer here can equal the
-	// confirmed one, when the user took back a change they had asked for. Never
-	// part of request_revision.
-	DraftAnswers map[string]string `json:"draft_answers,omitempty"`
-	// Answers the user asked the guide to implement on this revision, keyed by
-	// ambiguity question ID, that the revision does not implement yet: the user's
-	// own text, or an option other than the question's draft_option. Reported on
-	// the change's latest revision: here while no proposal waits, otherwise on
-	// proposed_revision. revise_change accepts a new revision only when it keeps
-	// each of these questions with the answer as its draft_option; they then
-	// appear in that revision's draft_answers. Never part of request_revision.
-	PendingAnswers map[string]string `json:"pending_answers,omitempty"`
-	// The revision the guide proposed beside this confirmed revision, while it
-	// waits for the user to adopt or decline it; absent otherwise. This card's own
-	// fields describe the revision in force.
-	ProposedRevision *ReviseChangeResultProposedRevisionTransport `json:"proposed_revision,omitempty"`
-	// The accepted proposal's waived review. When reported is false, the Skeptic
-	// reads and reports on proposal_revision even if another proposal is waiting.
-	EarlyAgreementReview *ReviseChangeResultEarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
-	// The change owner's current Design updates history, available when the user
-	// reads this change with get_change.
-	DesignUpdates *ReviseChangeResultDesignUpdatesTransport `json:"design_updates,omitempty"`
+	// What Highbay could open after saving the proposal.
+	Design *ReviseChangeResultDesignOpeningTransport `json:"design"`
 }
 
 // ValidateReviseChangeResultTransport checks decoded JSON before it becomes a service value.
@@ -47065,147 +49795,96 @@ func ValidateReviseChangeResultTransport(value *ReviseChangeResultTransport) (er
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-	if value.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	if value.Design == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("design", "body"))
 	}
-	if value.Status == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	if value.Design != nil {
+
+		if err2 := value.Design.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Design.Kind()) {
+			case "opened":
+				actual, _ := value.Design.AsOpened()
+				if actual != nil {
+					if err2 := ValidateReviseChangeResultOpenedDesignTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "card_only":
+				actual, _ := value.Design.AsCardOnly()
+				if actual != nil {
+					if err2 := ValidateReviseChangeResultUnopenedDesignTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "saved_only":
+				actual, _ := value.Design.AsSavedOnly()
+				if actual != nil {
+					if err2 := ValidateReviseChangeResultUnopenedCardTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
-	if value.Prompt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
-	}
-	if value.Summary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
-	}
-	if value.QuestionCarries == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("question_carries", "body"))
-	}
-	if value.EarlierAnswerReviews == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_answer_reviews", "body"))
-	}
-	if value.EarlierExampleReviews == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_example_reviews", "body"))
-	}
-	if value.EarlierPreservedReviews == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_preserved_reviews", "body"))
-	}
-	if value.Examples == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("examples", "body"))
-	}
-	if value.PreservedBehaviors == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
-	}
-	if value.BasedOn == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("based_on", "body"))
+	return err
+}
+
+// ReviseChangeResultUnopenedCardTransport stores JSON fields until they have been validated.
+type ReviseChangeResultUnopenedCardTransport struct {
+	// The request_revision Highbay saved.
+	RequestRevision *string `json:"request_revision"`
+	// Arguments to call get_change without saving again.
+	GetChange *ReviseChangeResultGetChangePayloadTransport `json:"get_change"`
+}
+
+// ValidateReviseChangeResultUnopenedCardTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultUnopenedCardTransport(value *ReviseChangeResultUnopenedCardTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
 	}
 	if value.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
-	if value.Status != nil {
-		if !(*value.Status == "needs_confirmation" || *value.Status == "confirmed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"needs_confirmation", "confirmed"}))
-		}
+	if value.GetChange == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("get_change", "body"))
 	}
-	for _, e := range value.Ambiguities {
-		if e != nil {
-			if err2 := ValidateReviseChangeResultAmbiguityQuestionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range value.QuestionCarries {
-		if e != nil {
-			if err2 := ValidateReviseChangeResultQuestionCarryTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range value.EarlierAnswerReviews {
-		if e != nil {
-			if err2 := ValidateReviseChangeResultEarlierAnswerReviewTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range value.EarlierExampleReviews {
-		if e != nil {
-			if err2 := ValidateReviseChangeResultEarlierExampleReviewTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range value.EarlierPreservedReviews {
-		if e != nil {
-			if err2 := ValidateReviseChangeResultEarlierPreservedReviewTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range value.Examples {
-		if e != nil {
-			if err2 := ValidateReviseChangeResultAcceptanceExampleTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range value.Stories {
-		if e != nil {
-			if err2 := ValidateReviseChangeResultStorySummaryTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range value.BasedOn {
-		if e != nil {
-			if err2 := ValidateReviseChangeResultChangeRevisionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	if value.SkepticStatus != nil {
-		if !(*value.SkepticStatus == "pending" || *value.SkepticStatus == "running" || *value.SkepticStatus == "reviewed" || *value.SkepticStatus == "same_model_family" || *value.SkepticStatus == "waived_while_running" || *value.SkepticStatus == "did_not_run") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.skeptic_status", *value.SkepticStatus, []any{"pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run"}))
-		}
-	}
-	for _, e := range value.SkepticFindings {
-		if e != nil {
-			if err2 := ValidateReviseChangeResultSkepticFindingTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	if value.Approval != nil {
-		if err2 := ValidateReviseChangeResultPromotionApprovalTransport(value.Approval); err2 != nil {
+	if value.GetChange != nil {
+		if err2 := ValidateReviseChangeResultGetChangePayloadTransport(value.GetChange); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if value.UnverifiedApproval != nil {
-		if err2 := ValidateReviseChangeResultUnverifiedApprovalTransport(value.UnverifiedApproval); err2 != nil {
+	return err
+}
+
+// ReviseChangeResultUnopenedDesignTransport stores JSON fields until they have been validated.
+type ReviseChangeResultUnopenedDesignTransport struct {
+	// The Change Card, including any waiting proposal.
+	Card *ReviseChangeResultChangeCardTransport `json:"card"`
+	// Arguments to call get_studio_snapshot for the saved proposal's overview.
+	GetStudioSnapshot *ReviseChangeResultChangeRevisionTransport `json:"get_studio_snapshot"`
+}
+
+// ValidateReviseChangeResultUnopenedDesignTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultUnopenedDesignTransport(value *ReviseChangeResultUnopenedDesignTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Card == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("card", "body"))
+	}
+	if value.GetStudioSnapshot == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("get_studio_snapshot", "body"))
+	}
+	if value.Card != nil {
+		if err2 := ValidateReviseChangeResultChangeCardTransport(value.Card); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if value.LastMerge != nil {
-		if err2 := ValidateReviseChangeResultMergedChangeTransport(value.LastMerge); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if value.LandedApproval != nil {
-		if err2 := ValidateReviseChangeResultPromotionApprovalTransport(value.LandedApproval); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if value.ProposedRevision != nil {
-		if err2 := ValidateReviseChangeResultProposedRevisionTransport(value.ProposedRevision); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if value.EarlyAgreementReview != nil {
-		if err2 := ValidateReviseChangeResultEarlyAgreementReviewTransport(value.EarlyAgreementReview); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if value.DesignUpdates != nil {
-		if err2 := ValidateReviseChangeResultDesignUpdatesTransport(value.DesignUpdates); err2 != nil {
+	if value.GetStudioSnapshot != nil {
+		if err2 := ValidateReviseChangeResultChangeRevisionTransport(value.GetStudioSnapshot); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -51980,6 +54659,104 @@ func (u AskPersonResultQuestionSubjectTransport) MarshalJSON() ([]byte, error) {
 	}{Type: string(u.kind), Value: value})
 }
 
+// BeginChangeResultAdoptionServiceTransport stores exactly one selected Goa OneOf branch.
+type BeginChangeResultAdoptionServiceTransport struct {
+	kind       BeginChangeResultAdoptionServiceTransportKind
+	Existing   *BeginChangeResultExistingServiceTransport
+	NewService *BeginChangeResultNewServiceTransport
+}
+
+// BeginChangeResultAdoptionServiceTransportKind identifies the selected branch of BeginChangeResultAdoptionServiceTransport.
+type BeginChangeResultAdoptionServiceTransportKind string
+
+const (
+	BeginChangeResultAdoptionServiceTransportKindExisting   BeginChangeResultAdoptionServiceTransportKind = "existing"
+	BeginChangeResultAdoptionServiceTransportKindNewService BeginChangeResultAdoptionServiceTransportKind = "new_service"
+)
+
+// Kind returns the selected branch.
+func (u BeginChangeResultAdoptionServiceTransport) Kind() BeginChangeResultAdoptionServiceTransportKind {
+	return u.kind
+}
+
+// NewBeginChangeResultAdoptionServiceTransportExisting creates BeginChangeResultAdoptionServiceTransport with its existing branch selected.
+func NewBeginChangeResultAdoptionServiceTransportExisting(value *BeginChangeResultExistingServiceTransport) BeginChangeResultAdoptionServiceTransport {
+	return BeginChangeResultAdoptionServiceTransport{kind: BeginChangeResultAdoptionServiceTransportKindExisting, Existing: value}
+}
+
+// AsExisting returns the existing branch when it is selected.
+func (u BeginChangeResultAdoptionServiceTransport) AsExisting() (_ *BeginChangeResultExistingServiceTransport, ok bool) {
+	if u.kind != BeginChangeResultAdoptionServiceTransportKindExisting {
+		return
+	}
+	return u.Existing, true
+}
+
+// SetExisting selects the existing branch.
+func (u *BeginChangeResultAdoptionServiceTransport) SetExisting(value *BeginChangeResultExistingServiceTransport) {
+	u.kind = BeginChangeResultAdoptionServiceTransportKindExisting
+	u.Existing = value
+}
+
+// NewBeginChangeResultAdoptionServiceTransportNewService creates BeginChangeResultAdoptionServiceTransport with its new_service branch selected.
+func NewBeginChangeResultAdoptionServiceTransportNewService(value *BeginChangeResultNewServiceTransport) BeginChangeResultAdoptionServiceTransport {
+	return BeginChangeResultAdoptionServiceTransport{kind: BeginChangeResultAdoptionServiceTransportKindNewService, NewService: value}
+}
+
+// AsNewService returns the new_service branch when it is selected.
+func (u BeginChangeResultAdoptionServiceTransport) AsNewService() (_ *BeginChangeResultNewServiceTransport, ok bool) {
+	if u.kind != BeginChangeResultAdoptionServiceTransportKindNewService {
+		return
+	}
+	return u.NewService, true
+}
+
+// SetNewService selects the new_service branch.
+func (u *BeginChangeResultAdoptionServiceTransport) SetNewService(value *BeginChangeResultNewServiceTransport) {
+	u.kind = BeginChangeResultAdoptionServiceTransportKindNewService
+	u.NewService = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u BeginChangeResultAdoptionServiceTransport) Validate() error {
+	switch u.kind {
+	case BeginChangeResultAdoptionServiceTransportKindExisting:
+		if u.Existing == nil {
+			return goa.MissingFieldError("value", "BeginChangeResultAdoptionServiceTransport")
+		}
+		return nil
+	case BeginChangeResultAdoptionServiceTransportKindNewService:
+		if u.NewService == nil {
+			return goa.MissingFieldError("value", "BeginChangeResultAdoptionServiceTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "BeginChangeResultAdoptionServiceTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(BeginChangeResultAdoptionServiceTransportKindExisting), string(BeginChangeResultAdoptionServiceTransportKindNewService)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u BeginChangeResultAdoptionServiceTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case BeginChangeResultAdoptionServiceTransportKindExisting:
+		value = u.Existing
+	case BeginChangeResultAdoptionServiceTransportKindNewService:
+		value = u.NewService
+	default:
+		return nil, fmt.Errorf("unexpected BeginChangeResultAdoptionServiceTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
 // BeginChangeResultBoundaryMigrationTransport stores exactly one selected Goa OneOf branch.
 type BeginChangeResultBoundaryMigrationTransport struct {
 	kind         BeginChangeResultBoundaryMigrationTransportKind
@@ -53296,6 +56073,202 @@ func (u BeginChangeResultRepositoryFindingFilesTransport) MarshalJSON() ([]byte,
 	}{Type: string(u.kind), Value: value})
 }
 
+// BeginChangeResultRequestOpeningTransport stores exactly one selected Goa OneOf branch.
+type BeginChangeResultRequestOpeningTransport struct {
+	kind      BeginChangeResultRequestOpeningTransportKind
+	Opened    *BeginChangeResultArchitectBriefTransport
+	SavedOnly *BeginChangeResultUnopenedBriefTransport
+}
+
+// BeginChangeResultRequestOpeningTransportKind identifies the selected branch of BeginChangeResultRequestOpeningTransport.
+type BeginChangeResultRequestOpeningTransportKind string
+
+const (
+	BeginChangeResultRequestOpeningTransportKindOpened    BeginChangeResultRequestOpeningTransportKind = "opened"
+	BeginChangeResultRequestOpeningTransportKindSavedOnly BeginChangeResultRequestOpeningTransportKind = "saved_only"
+)
+
+// Kind returns the selected branch.
+func (u BeginChangeResultRequestOpeningTransport) Kind() BeginChangeResultRequestOpeningTransportKind {
+	return u.kind
+}
+
+// NewBeginChangeResultRequestOpeningTransportOpened creates BeginChangeResultRequestOpeningTransport with its opened branch selected.
+func NewBeginChangeResultRequestOpeningTransportOpened(value *BeginChangeResultArchitectBriefTransport) BeginChangeResultRequestOpeningTransport {
+	return BeginChangeResultRequestOpeningTransport{kind: BeginChangeResultRequestOpeningTransportKindOpened, Opened: value}
+}
+
+// AsOpened returns the opened branch when it is selected.
+func (u BeginChangeResultRequestOpeningTransport) AsOpened() (_ *BeginChangeResultArchitectBriefTransport, ok bool) {
+	if u.kind != BeginChangeResultRequestOpeningTransportKindOpened {
+		return
+	}
+	return u.Opened, true
+}
+
+// SetOpened selects the opened branch.
+func (u *BeginChangeResultRequestOpeningTransport) SetOpened(value *BeginChangeResultArchitectBriefTransport) {
+	u.kind = BeginChangeResultRequestOpeningTransportKindOpened
+	u.Opened = value
+}
+
+// NewBeginChangeResultRequestOpeningTransportSavedOnly creates BeginChangeResultRequestOpeningTransport with its saved_only branch selected.
+func NewBeginChangeResultRequestOpeningTransportSavedOnly(value *BeginChangeResultUnopenedBriefTransport) BeginChangeResultRequestOpeningTransport {
+	return BeginChangeResultRequestOpeningTransport{kind: BeginChangeResultRequestOpeningTransportKindSavedOnly, SavedOnly: value}
+}
+
+// AsSavedOnly returns the saved_only branch when it is selected.
+func (u BeginChangeResultRequestOpeningTransport) AsSavedOnly() (_ *BeginChangeResultUnopenedBriefTransport, ok bool) {
+	if u.kind != BeginChangeResultRequestOpeningTransportKindSavedOnly {
+		return
+	}
+	return u.SavedOnly, true
+}
+
+// SetSavedOnly selects the saved_only branch.
+func (u *BeginChangeResultRequestOpeningTransport) SetSavedOnly(value *BeginChangeResultUnopenedBriefTransport) {
+	u.kind = BeginChangeResultRequestOpeningTransportKindSavedOnly
+	u.SavedOnly = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u BeginChangeResultRequestOpeningTransport) Validate() error {
+	switch u.kind {
+	case BeginChangeResultRequestOpeningTransportKindOpened:
+		if u.Opened == nil {
+			return goa.MissingFieldError("value", "BeginChangeResultRequestOpeningTransport")
+		}
+		return nil
+	case BeginChangeResultRequestOpeningTransportKindSavedOnly:
+		if u.SavedOnly == nil {
+			return goa.MissingFieldError("value", "BeginChangeResultRequestOpeningTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "BeginChangeResultRequestOpeningTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(BeginChangeResultRequestOpeningTransportKindOpened), string(BeginChangeResultRequestOpeningTransportKindSavedOnly)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u BeginChangeResultRequestOpeningTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case BeginChangeResultRequestOpeningTransportKindOpened:
+		value = u.Opened
+	case BeginChangeResultRequestOpeningTransportKindSavedOnly:
+		value = u.SavedOnly
+	default:
+		return nil, fmt.Errorf("unexpected BeginChangeResultRequestOpeningTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// BeginMigrationChangeResultAdoptionServiceTransport stores exactly one selected Goa OneOf branch.
+type BeginMigrationChangeResultAdoptionServiceTransport struct {
+	kind       BeginMigrationChangeResultAdoptionServiceTransportKind
+	Existing   *BeginMigrationChangeResultExistingServiceTransport
+	NewService *BeginMigrationChangeResultNewServiceTransport
+}
+
+// BeginMigrationChangeResultAdoptionServiceTransportKind identifies the selected branch of BeginMigrationChangeResultAdoptionServiceTransport.
+type BeginMigrationChangeResultAdoptionServiceTransportKind string
+
+const (
+	BeginMigrationChangeResultAdoptionServiceTransportKindExisting   BeginMigrationChangeResultAdoptionServiceTransportKind = "existing"
+	BeginMigrationChangeResultAdoptionServiceTransportKindNewService BeginMigrationChangeResultAdoptionServiceTransportKind = "new_service"
+)
+
+// Kind returns the selected branch.
+func (u BeginMigrationChangeResultAdoptionServiceTransport) Kind() BeginMigrationChangeResultAdoptionServiceTransportKind {
+	return u.kind
+}
+
+// NewBeginMigrationChangeResultAdoptionServiceTransportExisting creates BeginMigrationChangeResultAdoptionServiceTransport with its existing branch selected.
+func NewBeginMigrationChangeResultAdoptionServiceTransportExisting(value *BeginMigrationChangeResultExistingServiceTransport) BeginMigrationChangeResultAdoptionServiceTransport {
+	return BeginMigrationChangeResultAdoptionServiceTransport{kind: BeginMigrationChangeResultAdoptionServiceTransportKindExisting, Existing: value}
+}
+
+// AsExisting returns the existing branch when it is selected.
+func (u BeginMigrationChangeResultAdoptionServiceTransport) AsExisting() (_ *BeginMigrationChangeResultExistingServiceTransport, ok bool) {
+	if u.kind != BeginMigrationChangeResultAdoptionServiceTransportKindExisting {
+		return
+	}
+	return u.Existing, true
+}
+
+// SetExisting selects the existing branch.
+func (u *BeginMigrationChangeResultAdoptionServiceTransport) SetExisting(value *BeginMigrationChangeResultExistingServiceTransport) {
+	u.kind = BeginMigrationChangeResultAdoptionServiceTransportKindExisting
+	u.Existing = value
+}
+
+// NewBeginMigrationChangeResultAdoptionServiceTransportNewService creates BeginMigrationChangeResultAdoptionServiceTransport with its new_service branch selected.
+func NewBeginMigrationChangeResultAdoptionServiceTransportNewService(value *BeginMigrationChangeResultNewServiceTransport) BeginMigrationChangeResultAdoptionServiceTransport {
+	return BeginMigrationChangeResultAdoptionServiceTransport{kind: BeginMigrationChangeResultAdoptionServiceTransportKindNewService, NewService: value}
+}
+
+// AsNewService returns the new_service branch when it is selected.
+func (u BeginMigrationChangeResultAdoptionServiceTransport) AsNewService() (_ *BeginMigrationChangeResultNewServiceTransport, ok bool) {
+	if u.kind != BeginMigrationChangeResultAdoptionServiceTransportKindNewService {
+		return
+	}
+	return u.NewService, true
+}
+
+// SetNewService selects the new_service branch.
+func (u *BeginMigrationChangeResultAdoptionServiceTransport) SetNewService(value *BeginMigrationChangeResultNewServiceTransport) {
+	u.kind = BeginMigrationChangeResultAdoptionServiceTransportKindNewService
+	u.NewService = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u BeginMigrationChangeResultAdoptionServiceTransport) Validate() error {
+	switch u.kind {
+	case BeginMigrationChangeResultAdoptionServiceTransportKindExisting:
+		if u.Existing == nil {
+			return goa.MissingFieldError("value", "BeginMigrationChangeResultAdoptionServiceTransport")
+		}
+		return nil
+	case BeginMigrationChangeResultAdoptionServiceTransportKindNewService:
+		if u.NewService == nil {
+			return goa.MissingFieldError("value", "BeginMigrationChangeResultAdoptionServiceTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "BeginMigrationChangeResultAdoptionServiceTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(BeginMigrationChangeResultAdoptionServiceTransportKindExisting), string(BeginMigrationChangeResultAdoptionServiceTransportKindNewService)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u BeginMigrationChangeResultAdoptionServiceTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case BeginMigrationChangeResultAdoptionServiceTransportKindExisting:
+		value = u.Existing
+	case BeginMigrationChangeResultAdoptionServiceTransportKindNewService:
+		value = u.NewService
+	default:
+		return nil, fmt.Errorf("unexpected BeginMigrationChangeResultAdoptionServiceTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
 // BeginMigrationChangeResultBoundaryMigrationTransport stores exactly one selected Goa OneOf branch.
 type BeginMigrationChangeResultBoundaryMigrationTransport struct {
 	kind         BeginMigrationChangeResultBoundaryMigrationTransportKind
@@ -54605,6 +57578,104 @@ func (u BeginMigrationChangeResultRepositoryFindingFilesTransport) MarshalJSON()
 		value = u.Listed
 	default:
 		return nil, fmt.Errorf("unexpected BeginMigrationChangeResultRepositoryFindingFilesTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// BeginMigrationChangeResultRequestOpeningTransport stores exactly one selected Goa OneOf branch.
+type BeginMigrationChangeResultRequestOpeningTransport struct {
+	kind      BeginMigrationChangeResultRequestOpeningTransportKind
+	Opened    *BeginMigrationChangeResultArchitectBriefTransport
+	SavedOnly *BeginMigrationChangeResultUnopenedBriefTransport
+}
+
+// BeginMigrationChangeResultRequestOpeningTransportKind identifies the selected branch of BeginMigrationChangeResultRequestOpeningTransport.
+type BeginMigrationChangeResultRequestOpeningTransportKind string
+
+const (
+	BeginMigrationChangeResultRequestOpeningTransportKindOpened    BeginMigrationChangeResultRequestOpeningTransportKind = "opened"
+	BeginMigrationChangeResultRequestOpeningTransportKindSavedOnly BeginMigrationChangeResultRequestOpeningTransportKind = "saved_only"
+)
+
+// Kind returns the selected branch.
+func (u BeginMigrationChangeResultRequestOpeningTransport) Kind() BeginMigrationChangeResultRequestOpeningTransportKind {
+	return u.kind
+}
+
+// NewBeginMigrationChangeResultRequestOpeningTransportOpened creates BeginMigrationChangeResultRequestOpeningTransport with its opened branch selected.
+func NewBeginMigrationChangeResultRequestOpeningTransportOpened(value *BeginMigrationChangeResultArchitectBriefTransport) BeginMigrationChangeResultRequestOpeningTransport {
+	return BeginMigrationChangeResultRequestOpeningTransport{kind: BeginMigrationChangeResultRequestOpeningTransportKindOpened, Opened: value}
+}
+
+// AsOpened returns the opened branch when it is selected.
+func (u BeginMigrationChangeResultRequestOpeningTransport) AsOpened() (_ *BeginMigrationChangeResultArchitectBriefTransport, ok bool) {
+	if u.kind != BeginMigrationChangeResultRequestOpeningTransportKindOpened {
+		return
+	}
+	return u.Opened, true
+}
+
+// SetOpened selects the opened branch.
+func (u *BeginMigrationChangeResultRequestOpeningTransport) SetOpened(value *BeginMigrationChangeResultArchitectBriefTransport) {
+	u.kind = BeginMigrationChangeResultRequestOpeningTransportKindOpened
+	u.Opened = value
+}
+
+// NewBeginMigrationChangeResultRequestOpeningTransportSavedOnly creates BeginMigrationChangeResultRequestOpeningTransport with its saved_only branch selected.
+func NewBeginMigrationChangeResultRequestOpeningTransportSavedOnly(value *BeginMigrationChangeResultUnopenedBriefTransport) BeginMigrationChangeResultRequestOpeningTransport {
+	return BeginMigrationChangeResultRequestOpeningTransport{kind: BeginMigrationChangeResultRequestOpeningTransportKindSavedOnly, SavedOnly: value}
+}
+
+// AsSavedOnly returns the saved_only branch when it is selected.
+func (u BeginMigrationChangeResultRequestOpeningTransport) AsSavedOnly() (_ *BeginMigrationChangeResultUnopenedBriefTransport, ok bool) {
+	if u.kind != BeginMigrationChangeResultRequestOpeningTransportKindSavedOnly {
+		return
+	}
+	return u.SavedOnly, true
+}
+
+// SetSavedOnly selects the saved_only branch.
+func (u *BeginMigrationChangeResultRequestOpeningTransport) SetSavedOnly(value *BeginMigrationChangeResultUnopenedBriefTransport) {
+	u.kind = BeginMigrationChangeResultRequestOpeningTransportKindSavedOnly
+	u.SavedOnly = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u BeginMigrationChangeResultRequestOpeningTransport) Validate() error {
+	switch u.kind {
+	case BeginMigrationChangeResultRequestOpeningTransportKindOpened:
+		if u.Opened == nil {
+			return goa.MissingFieldError("value", "BeginMigrationChangeResultRequestOpeningTransport")
+		}
+		return nil
+	case BeginMigrationChangeResultRequestOpeningTransportKindSavedOnly:
+		if u.SavedOnly == nil {
+			return goa.MissingFieldError("value", "BeginMigrationChangeResultRequestOpeningTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "BeginMigrationChangeResultRequestOpeningTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(BeginMigrationChangeResultRequestOpeningTransportKindOpened), string(BeginMigrationChangeResultRequestOpeningTransportKindSavedOnly)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u BeginMigrationChangeResultRequestOpeningTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case BeginMigrationChangeResultRequestOpeningTransportKindOpened:
+		value = u.Opened
+	case BeginMigrationChangeResultRequestOpeningTransportKindSavedOnly:
+		value = u.SavedOnly
+	default:
+		return nil, fmt.Errorf("unexpected BeginMigrationChangeResultRequestOpeningTransport branch %q", u.kind)
 	}
 	return json.Marshal(struct {
 		Type  string `json:"type"`
@@ -62826,6 +65897,104 @@ func (u GetChangeResultQuestionAnswerResponseTransport) MarshalJSON() ([]byte, e
 	return json.Marshal(fields)
 }
 
+// GetChangeResultVerificationProgressTransport stores exactly one selected Goa OneOf branch.
+type GetChangeResultVerificationProgressTransport struct {
+	kind             GetChangeResultVerificationProgressTransportKind
+	Preparing        *GetChangeResultVerificationPreparationTransport
+	RunningScenarios *GetChangeResultVerificationScenariosTransport
+}
+
+// GetChangeResultVerificationProgressTransportKind identifies the selected branch of GetChangeResultVerificationProgressTransport.
+type GetChangeResultVerificationProgressTransportKind string
+
+const (
+	GetChangeResultVerificationProgressTransportKindPreparing        GetChangeResultVerificationProgressTransportKind = "preparing"
+	GetChangeResultVerificationProgressTransportKindRunningScenarios GetChangeResultVerificationProgressTransportKind = "running_scenarios"
+)
+
+// Kind returns the selected branch.
+func (u GetChangeResultVerificationProgressTransport) Kind() GetChangeResultVerificationProgressTransportKind {
+	return u.kind
+}
+
+// NewGetChangeResultVerificationProgressTransportPreparing creates GetChangeResultVerificationProgressTransport with its preparing branch selected.
+func NewGetChangeResultVerificationProgressTransportPreparing(value *GetChangeResultVerificationPreparationTransport) GetChangeResultVerificationProgressTransport {
+	return GetChangeResultVerificationProgressTransport{kind: GetChangeResultVerificationProgressTransportKindPreparing, Preparing: value}
+}
+
+// AsPreparing returns the preparing branch when it is selected.
+func (u GetChangeResultVerificationProgressTransport) AsPreparing() (_ *GetChangeResultVerificationPreparationTransport, ok bool) {
+	if u.kind != GetChangeResultVerificationProgressTransportKindPreparing {
+		return
+	}
+	return u.Preparing, true
+}
+
+// SetPreparing selects the preparing branch.
+func (u *GetChangeResultVerificationProgressTransport) SetPreparing(value *GetChangeResultVerificationPreparationTransport) {
+	u.kind = GetChangeResultVerificationProgressTransportKindPreparing
+	u.Preparing = value
+}
+
+// NewGetChangeResultVerificationProgressTransportRunningScenarios creates GetChangeResultVerificationProgressTransport with its running_scenarios branch selected.
+func NewGetChangeResultVerificationProgressTransportRunningScenarios(value *GetChangeResultVerificationScenariosTransport) GetChangeResultVerificationProgressTransport {
+	return GetChangeResultVerificationProgressTransport{kind: GetChangeResultVerificationProgressTransportKindRunningScenarios, RunningScenarios: value}
+}
+
+// AsRunningScenarios returns the running_scenarios branch when it is selected.
+func (u GetChangeResultVerificationProgressTransport) AsRunningScenarios() (_ *GetChangeResultVerificationScenariosTransport, ok bool) {
+	if u.kind != GetChangeResultVerificationProgressTransportKindRunningScenarios {
+		return
+	}
+	return u.RunningScenarios, true
+}
+
+// SetRunningScenarios selects the running_scenarios branch.
+func (u *GetChangeResultVerificationProgressTransport) SetRunningScenarios(value *GetChangeResultVerificationScenariosTransport) {
+	u.kind = GetChangeResultVerificationProgressTransportKindRunningScenarios
+	u.RunningScenarios = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetChangeResultVerificationProgressTransport) Validate() error {
+	switch u.kind {
+	case GetChangeResultVerificationProgressTransportKindPreparing:
+		if u.Preparing == nil {
+			return goa.MissingFieldError("value", "GetChangeResultVerificationProgressTransport")
+		}
+		return nil
+	case GetChangeResultVerificationProgressTransportKindRunningScenarios:
+		if u.RunningScenarios == nil {
+			return goa.MissingFieldError("value", "GetChangeResultVerificationProgressTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "GetChangeResultVerificationProgressTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(GetChangeResultVerificationProgressTransportKindPreparing), string(GetChangeResultVerificationProgressTransportKindRunningScenarios)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetChangeResultVerificationProgressTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetChangeResultVerificationProgressTransportKindPreparing:
+		value = u.Preparing
+	case GetChangeResultVerificationProgressTransportKindRunningScenarios:
+		value = u.RunningScenarios
+	default:
+		return nil, fmt.Errorf("unexpected GetChangeResultVerificationProgressTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
 // GetChangeResultVerificationTestSourceTransport stores exactly one selected Goa OneOf branch.
 type GetChangeResultVerificationTestSourceTransport struct {
 	kind         GetChangeResultVerificationTestSourceTransportKind
@@ -62948,6 +66117,7 @@ type GetLiveTargetResultLiveTargetLifecycleTransport struct {
 	Running             *GetLiveTargetResultRunningLiveTargetTransport
 	NotConfirmedStopped *GetLiveTargetResultLiveTargetNotConfirmedStoppedTransport
 	Ended               *GetLiveTargetResultLiveTargetEndedTransport
+	StartFailed         *GetLiveTargetResultLiveTargetStartFailureTransport
 }
 
 // GetLiveTargetResultLiveTargetLifecycleTransportKind identifies the selected branch of GetLiveTargetResultLiveTargetLifecycleTransport.
@@ -62959,6 +66129,7 @@ const (
 	GetLiveTargetResultLiveTargetLifecycleTransportKindRunning             GetLiveTargetResultLiveTargetLifecycleTransportKind = "running"
 	GetLiveTargetResultLiveTargetLifecycleTransportKindNotConfirmedStopped GetLiveTargetResultLiveTargetLifecycleTransportKind = "not_confirmed_stopped"
 	GetLiveTargetResultLiveTargetLifecycleTransportKindEnded               GetLiveTargetResultLiveTargetLifecycleTransportKind = "ended"
+	GetLiveTargetResultLiveTargetLifecycleTransportKindStartFailed         GetLiveTargetResultLiveTargetLifecycleTransportKind = "start_failed"
 )
 
 // Kind returns the selected branch.
@@ -63061,6 +66232,25 @@ func (u *GetLiveTargetResultLiveTargetLifecycleTransport) SetEnded(value *GetLiv
 	u.Ended = value
 }
 
+// NewGetLiveTargetResultLiveTargetLifecycleTransportStartFailed creates GetLiveTargetResultLiveTargetLifecycleTransport with its start_failed branch selected.
+func NewGetLiveTargetResultLiveTargetLifecycleTransportStartFailed(value *GetLiveTargetResultLiveTargetStartFailureTransport) GetLiveTargetResultLiveTargetLifecycleTransport {
+	return GetLiveTargetResultLiveTargetLifecycleTransport{kind: GetLiveTargetResultLiveTargetLifecycleTransportKindStartFailed, StartFailed: value}
+}
+
+// AsStartFailed returns the start_failed branch when it is selected.
+func (u GetLiveTargetResultLiveTargetLifecycleTransport) AsStartFailed() (_ *GetLiveTargetResultLiveTargetStartFailureTransport, ok bool) {
+	if u.kind != GetLiveTargetResultLiveTargetLifecycleTransportKindStartFailed {
+		return
+	}
+	return u.StartFailed, true
+}
+
+// SetStartFailed selects the start_failed branch.
+func (u *GetLiveTargetResultLiveTargetLifecycleTransport) SetStartFailed(value *GetLiveTargetResultLiveTargetStartFailureTransport) {
+	u.kind = GetLiveTargetResultLiveTargetLifecycleTransportKindStartFailed
+	u.StartFailed = value
+}
+
 // Validate checks that one complete branch is selected.
 func (u GetLiveTargetResultLiveTargetLifecycleTransport) Validate() error {
 	switch u.kind {
@@ -63089,10 +66279,15 @@ func (u GetLiveTargetResultLiveTargetLifecycleTransport) Validate() error {
 			return goa.MissingFieldError("value", "GetLiveTargetResultLiveTargetLifecycleTransport")
 		}
 		return nil
+	case GetLiveTargetResultLiveTargetLifecycleTransportKindStartFailed:
+		if u.StartFailed == nil {
+			return goa.MissingFieldError("value", "GetLiveTargetResultLiveTargetLifecycleTransport")
+		}
+		return nil
 	case "":
 		return goa.MissingFieldError("state", "GetLiveTargetResultLiveTargetLifecycleTransport")
 	default:
-		return goa.InvalidEnumValueError("state", u.kind, []any{string(GetLiveTargetResultLiveTargetLifecycleTransportKindNone), string(GetLiveTargetResultLiveTargetLifecycleTransportKindStarting), string(GetLiveTargetResultLiveTargetLifecycleTransportKindRunning), string(GetLiveTargetResultLiveTargetLifecycleTransportKindNotConfirmedStopped), string(GetLiveTargetResultLiveTargetLifecycleTransportKindEnded)})
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(GetLiveTargetResultLiveTargetLifecycleTransportKindNone), string(GetLiveTargetResultLiveTargetLifecycleTransportKindStarting), string(GetLiveTargetResultLiveTargetLifecycleTransportKindRunning), string(GetLiveTargetResultLiveTargetLifecycleTransportKindNotConfirmedStopped), string(GetLiveTargetResultLiveTargetLifecycleTransportKindEnded), string(GetLiveTargetResultLiveTargetLifecycleTransportKindStartFailed)})
 	}
 }
 
@@ -63113,6 +66308,8 @@ func (u GetLiveTargetResultLiveTargetLifecycleTransport) MarshalJSON() ([]byte, 
 		value = u.NotConfirmedStopped
 	case GetLiveTargetResultLiveTargetLifecycleTransportKindEnded:
 		value = u.Ended
+	case GetLiveTargetResultLiveTargetLifecycleTransportKindStartFailed:
+		value = u.StartFailed
 	default:
 		return nil, fmt.Errorf("unexpected GetLiveTargetResultLiveTargetLifecycleTransport branch %q", u.kind)
 	}
@@ -65760,6 +68957,132 @@ func (u ProposeChangeResultDesignChangeTargetTransport) MarshalJSON() ([]byte, e
 	}
 	fields["kind"] = tag
 	return json.Marshal(fields)
+}
+
+// ProposeChangeResultDesignOpeningTransport stores exactly one selected Goa OneOf branch.
+type ProposeChangeResultDesignOpeningTransport struct {
+	kind      ProposeChangeResultDesignOpeningTransportKind
+	Opened    *ProposeChangeResultOpenedDesignTransport
+	CardOnly  *ProposeChangeResultUnopenedDesignTransport
+	SavedOnly *ProposeChangeResultUnopenedCardTransport
+}
+
+// ProposeChangeResultDesignOpeningTransportKind identifies the selected branch of ProposeChangeResultDesignOpeningTransport.
+type ProposeChangeResultDesignOpeningTransportKind string
+
+const (
+	ProposeChangeResultDesignOpeningTransportKindOpened    ProposeChangeResultDesignOpeningTransportKind = "opened"
+	ProposeChangeResultDesignOpeningTransportKindCardOnly  ProposeChangeResultDesignOpeningTransportKind = "card_only"
+	ProposeChangeResultDesignOpeningTransportKindSavedOnly ProposeChangeResultDesignOpeningTransportKind = "saved_only"
+)
+
+// Kind returns the selected branch.
+func (u ProposeChangeResultDesignOpeningTransport) Kind() ProposeChangeResultDesignOpeningTransportKind {
+	return u.kind
+}
+
+// NewProposeChangeResultDesignOpeningTransportOpened creates ProposeChangeResultDesignOpeningTransport with its opened branch selected.
+func NewProposeChangeResultDesignOpeningTransportOpened(value *ProposeChangeResultOpenedDesignTransport) ProposeChangeResultDesignOpeningTransport {
+	return ProposeChangeResultDesignOpeningTransport{kind: ProposeChangeResultDesignOpeningTransportKindOpened, Opened: value}
+}
+
+// AsOpened returns the opened branch when it is selected.
+func (u ProposeChangeResultDesignOpeningTransport) AsOpened() (_ *ProposeChangeResultOpenedDesignTransport, ok bool) {
+	if u.kind != ProposeChangeResultDesignOpeningTransportKindOpened {
+		return
+	}
+	return u.Opened, true
+}
+
+// SetOpened selects the opened branch.
+func (u *ProposeChangeResultDesignOpeningTransport) SetOpened(value *ProposeChangeResultOpenedDesignTransport) {
+	u.kind = ProposeChangeResultDesignOpeningTransportKindOpened
+	u.Opened = value
+}
+
+// NewProposeChangeResultDesignOpeningTransportCardOnly creates ProposeChangeResultDesignOpeningTransport with its card_only branch selected.
+func NewProposeChangeResultDesignOpeningTransportCardOnly(value *ProposeChangeResultUnopenedDesignTransport) ProposeChangeResultDesignOpeningTransport {
+	return ProposeChangeResultDesignOpeningTransport{kind: ProposeChangeResultDesignOpeningTransportKindCardOnly, CardOnly: value}
+}
+
+// AsCardOnly returns the card_only branch when it is selected.
+func (u ProposeChangeResultDesignOpeningTransport) AsCardOnly() (_ *ProposeChangeResultUnopenedDesignTransport, ok bool) {
+	if u.kind != ProposeChangeResultDesignOpeningTransportKindCardOnly {
+		return
+	}
+	return u.CardOnly, true
+}
+
+// SetCardOnly selects the card_only branch.
+func (u *ProposeChangeResultDesignOpeningTransport) SetCardOnly(value *ProposeChangeResultUnopenedDesignTransport) {
+	u.kind = ProposeChangeResultDesignOpeningTransportKindCardOnly
+	u.CardOnly = value
+}
+
+// NewProposeChangeResultDesignOpeningTransportSavedOnly creates ProposeChangeResultDesignOpeningTransport with its saved_only branch selected.
+func NewProposeChangeResultDesignOpeningTransportSavedOnly(value *ProposeChangeResultUnopenedCardTransport) ProposeChangeResultDesignOpeningTransport {
+	return ProposeChangeResultDesignOpeningTransport{kind: ProposeChangeResultDesignOpeningTransportKindSavedOnly, SavedOnly: value}
+}
+
+// AsSavedOnly returns the saved_only branch when it is selected.
+func (u ProposeChangeResultDesignOpeningTransport) AsSavedOnly() (_ *ProposeChangeResultUnopenedCardTransport, ok bool) {
+	if u.kind != ProposeChangeResultDesignOpeningTransportKindSavedOnly {
+		return
+	}
+	return u.SavedOnly, true
+}
+
+// SetSavedOnly selects the saved_only branch.
+func (u *ProposeChangeResultDesignOpeningTransport) SetSavedOnly(value *ProposeChangeResultUnopenedCardTransport) {
+	u.kind = ProposeChangeResultDesignOpeningTransportKindSavedOnly
+	u.SavedOnly = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ProposeChangeResultDesignOpeningTransport) Validate() error {
+	switch u.kind {
+	case ProposeChangeResultDesignOpeningTransportKindOpened:
+		if u.Opened == nil {
+			return goa.MissingFieldError("value", "ProposeChangeResultDesignOpeningTransport")
+		}
+		return nil
+	case ProposeChangeResultDesignOpeningTransportKindCardOnly:
+		if u.CardOnly == nil {
+			return goa.MissingFieldError("value", "ProposeChangeResultDesignOpeningTransport")
+		}
+		return nil
+	case ProposeChangeResultDesignOpeningTransportKindSavedOnly:
+		if u.SavedOnly == nil {
+			return goa.MissingFieldError("value", "ProposeChangeResultDesignOpeningTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "ProposeChangeResultDesignOpeningTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(ProposeChangeResultDesignOpeningTransportKindOpened), string(ProposeChangeResultDesignOpeningTransportKindCardOnly), string(ProposeChangeResultDesignOpeningTransportKindSavedOnly)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u ProposeChangeResultDesignOpeningTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case ProposeChangeResultDesignOpeningTransportKindOpened:
+		value = u.Opened
+	case ProposeChangeResultDesignOpeningTransportKindCardOnly:
+		value = u.CardOnly
+	case ProposeChangeResultDesignOpeningTransportKindSavedOnly:
+		value = u.SavedOnly
+	default:
+		return nil, fmt.Errorf("unexpected ProposeChangeResultDesignOpeningTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
 }
 
 // ProposeChangeResultDesignTextSourceTransport stores exactly one selected Goa OneOf branch.
@@ -71632,6 +74955,132 @@ func (u ReviseChangeResultDesignChangeTargetTransport) MarshalJSON() ([]byte, er
 	return json.Marshal(fields)
 }
 
+// ReviseChangeResultDesignOpeningTransport stores exactly one selected Goa OneOf branch.
+type ReviseChangeResultDesignOpeningTransport struct {
+	kind      ReviseChangeResultDesignOpeningTransportKind
+	Opened    *ReviseChangeResultOpenedDesignTransport
+	CardOnly  *ReviseChangeResultUnopenedDesignTransport
+	SavedOnly *ReviseChangeResultUnopenedCardTransport
+}
+
+// ReviseChangeResultDesignOpeningTransportKind identifies the selected branch of ReviseChangeResultDesignOpeningTransport.
+type ReviseChangeResultDesignOpeningTransportKind string
+
+const (
+	ReviseChangeResultDesignOpeningTransportKindOpened    ReviseChangeResultDesignOpeningTransportKind = "opened"
+	ReviseChangeResultDesignOpeningTransportKindCardOnly  ReviseChangeResultDesignOpeningTransportKind = "card_only"
+	ReviseChangeResultDesignOpeningTransportKindSavedOnly ReviseChangeResultDesignOpeningTransportKind = "saved_only"
+)
+
+// Kind returns the selected branch.
+func (u ReviseChangeResultDesignOpeningTransport) Kind() ReviseChangeResultDesignOpeningTransportKind {
+	return u.kind
+}
+
+// NewReviseChangeResultDesignOpeningTransportOpened creates ReviseChangeResultDesignOpeningTransport with its opened branch selected.
+func NewReviseChangeResultDesignOpeningTransportOpened(value *ReviseChangeResultOpenedDesignTransport) ReviseChangeResultDesignOpeningTransport {
+	return ReviseChangeResultDesignOpeningTransport{kind: ReviseChangeResultDesignOpeningTransportKindOpened, Opened: value}
+}
+
+// AsOpened returns the opened branch when it is selected.
+func (u ReviseChangeResultDesignOpeningTransport) AsOpened() (_ *ReviseChangeResultOpenedDesignTransport, ok bool) {
+	if u.kind != ReviseChangeResultDesignOpeningTransportKindOpened {
+		return
+	}
+	return u.Opened, true
+}
+
+// SetOpened selects the opened branch.
+func (u *ReviseChangeResultDesignOpeningTransport) SetOpened(value *ReviseChangeResultOpenedDesignTransport) {
+	u.kind = ReviseChangeResultDesignOpeningTransportKindOpened
+	u.Opened = value
+}
+
+// NewReviseChangeResultDesignOpeningTransportCardOnly creates ReviseChangeResultDesignOpeningTransport with its card_only branch selected.
+func NewReviseChangeResultDesignOpeningTransportCardOnly(value *ReviseChangeResultUnopenedDesignTransport) ReviseChangeResultDesignOpeningTransport {
+	return ReviseChangeResultDesignOpeningTransport{kind: ReviseChangeResultDesignOpeningTransportKindCardOnly, CardOnly: value}
+}
+
+// AsCardOnly returns the card_only branch when it is selected.
+func (u ReviseChangeResultDesignOpeningTransport) AsCardOnly() (_ *ReviseChangeResultUnopenedDesignTransport, ok bool) {
+	if u.kind != ReviseChangeResultDesignOpeningTransportKindCardOnly {
+		return
+	}
+	return u.CardOnly, true
+}
+
+// SetCardOnly selects the card_only branch.
+func (u *ReviseChangeResultDesignOpeningTransport) SetCardOnly(value *ReviseChangeResultUnopenedDesignTransport) {
+	u.kind = ReviseChangeResultDesignOpeningTransportKindCardOnly
+	u.CardOnly = value
+}
+
+// NewReviseChangeResultDesignOpeningTransportSavedOnly creates ReviseChangeResultDesignOpeningTransport with its saved_only branch selected.
+func NewReviseChangeResultDesignOpeningTransportSavedOnly(value *ReviseChangeResultUnopenedCardTransport) ReviseChangeResultDesignOpeningTransport {
+	return ReviseChangeResultDesignOpeningTransport{kind: ReviseChangeResultDesignOpeningTransportKindSavedOnly, SavedOnly: value}
+}
+
+// AsSavedOnly returns the saved_only branch when it is selected.
+func (u ReviseChangeResultDesignOpeningTransport) AsSavedOnly() (_ *ReviseChangeResultUnopenedCardTransport, ok bool) {
+	if u.kind != ReviseChangeResultDesignOpeningTransportKindSavedOnly {
+		return
+	}
+	return u.SavedOnly, true
+}
+
+// SetSavedOnly selects the saved_only branch.
+func (u *ReviseChangeResultDesignOpeningTransport) SetSavedOnly(value *ReviseChangeResultUnopenedCardTransport) {
+	u.kind = ReviseChangeResultDesignOpeningTransportKindSavedOnly
+	u.SavedOnly = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ReviseChangeResultDesignOpeningTransport) Validate() error {
+	switch u.kind {
+	case ReviseChangeResultDesignOpeningTransportKindOpened:
+		if u.Opened == nil {
+			return goa.MissingFieldError("value", "ReviseChangeResultDesignOpeningTransport")
+		}
+		return nil
+	case ReviseChangeResultDesignOpeningTransportKindCardOnly:
+		if u.CardOnly == nil {
+			return goa.MissingFieldError("value", "ReviseChangeResultDesignOpeningTransport")
+		}
+		return nil
+	case ReviseChangeResultDesignOpeningTransportKindSavedOnly:
+		if u.SavedOnly == nil {
+			return goa.MissingFieldError("value", "ReviseChangeResultDesignOpeningTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "ReviseChangeResultDesignOpeningTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(ReviseChangeResultDesignOpeningTransportKindOpened), string(ReviseChangeResultDesignOpeningTransportKindCardOnly), string(ReviseChangeResultDesignOpeningTransportKindSavedOnly)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u ReviseChangeResultDesignOpeningTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case ReviseChangeResultDesignOpeningTransportKindOpened:
+		value = u.Opened
+	case ReviseChangeResultDesignOpeningTransportKindCardOnly:
+		value = u.CardOnly
+	case ReviseChangeResultDesignOpeningTransportKindSavedOnly:
+		value = u.SavedOnly
+	default:
+		return nil, fmt.Errorf("unexpected ReviseChangeResultDesignOpeningTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
 // ReviseChangeResultDesignTextSourceTransport stores exactly one selected Goa OneOf branch.
 type ReviseChangeResultDesignTextSourceTransport struct {
 	kind     ReviseChangeResultDesignTextSourceTransportKind
@@ -74078,15 +77527,29 @@ func DecodeBeginChangePayload(data []byte) (out *highbay.BeginChangePayload, err
 func EncodeBeginChangeResult(in *highbay.BegunChange) ([]byte, error) {
 	var body *BeginChangeResultTransport
 	{
-		body = &BeginChangeResultTransport{
-			ChangeID: &in.ChangeID,
+		body = &BeginChangeResultTransport{}
+		var requestValue BeginChangeResultRequestOpeningTransport
+		switch string(in.Request.Kind()) {
+		case "opened":
+			actual, _ := in.Request.AsOpened()
+			var obj *BeginChangeResultArchitectBriefTransport
+			if actual != nil {
+				obj = encodeArchitectBriefToBeginChangeResultArchitectBriefTransport(actual)
+			}
+			u := requestValue
+			u.SetOpened((*BeginChangeResultArchitectBriefTransport)(obj))
+			requestValue = u
+		case "saved_only":
+			actual, _ := in.Request.AsSavedOnly()
+			var obj *BeginChangeResultUnopenedBriefTransport
+			if actual != nil {
+				obj = encodeUnopenedBriefToBeginChangeResultUnopenedBriefTransport(actual)
+			}
+			u := requestValue
+			u.SetSavedOnly((*BeginChangeResultUnopenedBriefTransport)(obj))
+			requestValue = u
 		}
-		if in.Adoption != nil {
-			body.Adoption = encodeWorkspaceAdoptionToBeginChangeResultWorkspaceAdoptionTransport(in.Adoption)
-		}
-		if in.NextAction != nil {
-			body.NextAction = encodeBriefNextActionOutcomeToBeginChangeResultBriefNextActionOutcomeTransport(in.NextAction)
-		}
+		body.Request = &requestValue
 	}
 	if err := ValidateBeginChangeResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate BeginChangeResult JSON: %w", err)
@@ -74129,15 +77592,29 @@ func DecodeBeginMigrationChangePayload(data []byte) (out *highbay.BeginMigration
 func EncodeBeginMigrationChangeResult(in *highbay.BegunChange) ([]byte, error) {
 	var body *BeginMigrationChangeResultTransport
 	{
-		body = &BeginMigrationChangeResultTransport{
-			ChangeID: &in.ChangeID,
+		body = &BeginMigrationChangeResultTransport{}
+		var requestValue BeginMigrationChangeResultRequestOpeningTransport
+		switch string(in.Request.Kind()) {
+		case "opened":
+			actual, _ := in.Request.AsOpened()
+			var obj *BeginMigrationChangeResultArchitectBriefTransport
+			if actual != nil {
+				obj = encodeArchitectBriefToBeginMigrationChangeResultArchitectBriefTransport(actual)
+			}
+			u := requestValue
+			u.SetOpened((*BeginMigrationChangeResultArchitectBriefTransport)(obj))
+			requestValue = u
+		case "saved_only":
+			actual, _ := in.Request.AsSavedOnly()
+			var obj *BeginMigrationChangeResultUnopenedBriefTransport
+			if actual != nil {
+				obj = encodeUnopenedBriefToBeginMigrationChangeResultUnopenedBriefTransport(actual)
+			}
+			u := requestValue
+			u.SetSavedOnly((*BeginMigrationChangeResultUnopenedBriefTransport)(obj))
+			requestValue = u
 		}
-		if in.Adoption != nil {
-			body.Adoption = encodeWorkspaceAdoptionToBeginMigrationChangeResultWorkspaceAdoptionTransport(in.Adoption)
-		}
-		if in.NextAction != nil {
-			body.NextAction = encodeBriefNextActionOutcomeToBeginMigrationChangeResultBriefNextActionOutcomeTransport(in.NextAction)
-		}
+		body.Request = &requestValue
 	}
 	if err := ValidateBeginMigrationChangeResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate BeginMigrationChangeResult JSON: %w", err)
@@ -74320,6 +77797,30 @@ func DecodeConfirmIntentPayload(data []byte) (out *highbay.ConfirmIntentPayload,
 		if body.WaiveReviewID != nil {
 			waiveReviewID := highbay.ReviewID(*body.WaiveReviewID)
 			out.WaiveReviewID = &waiveReviewID
+		}
+		out.ReviewedPredecessors = make([]*highbay.ChangeRevision, len(body.ReviewedPredecessors))
+		for i, val := range body.ReviewedPredecessors {
+			if val == nil {
+				out.ReviewedPredecessors[i] = nil
+				continue
+			}
+			out.ReviewedPredecessors[i] = decodeConfirmIntentPayloadChangeRevisionTransportToChangeRevision(val)
+		}
+		out.ReviewedChoices = make([]*highbay.AgreementChoice, len(body.ReviewedChoices))
+		for i, val := range body.ReviewedChoices {
+			if val == nil {
+				out.ReviewedChoices[i] = nil
+				continue
+			}
+			out.ReviewedChoices[i] = decodeConfirmIntentPayloadAgreementChoiceTransportToAgreementChoice(val)
+		}
+		out.ReviewedRemovals = make([]*highbay.DroppedChoice, len(body.ReviewedRemovals))
+		for i, val := range body.ReviewedRemovals {
+			if val == nil {
+				out.ReviewedRemovals[i] = nil
+				continue
+			}
+			out.ReviewedRemovals[i] = decodeConfirmIntentPayloadDroppedChoiceTransportToDroppedChoice(val)
 		}
 		out.Answers = make(map[string]string, len(body.Answers))
 		for key, val := range body.Answers {
@@ -75150,145 +78651,13 @@ func DecodeGetChangePayload(data []byte) (out *highbay.GetChangePayload, err err
 }
 
 // EncodeGetChangeResult turns a service value into JSON using the field names in the Goa design.
-func EncodeGetChangeResult(in *highbay.ChangeCard) ([]byte, error) {
+func EncodeGetChangeResult(in *highbay.ChangeDetail) ([]byte, error) {
 	var body *GetChangeResultTransport
 	{
-		body = &GetChangeResultTransport{
-			ChangeID:        &in.ChangeID,
-			Status:          &in.Status,
-			Prompt:          &in.Prompt,
-			RevisionNote:    in.RevisionNote,
-			Summary:         &in.Summary,
-			ConfirmedBy:     in.ConfirmedBy,
-			RequestRevision: &in.RequestRevision,
-			SkepticStatus:   in.SkepticStatus,
-		}
-		if in.Ambiguities != nil {
-			body.Ambiguities = make([]*GetChangeResultAmbiguityQuestionTransport, len(in.Ambiguities))
-			for i, val := range in.Ambiguities {
-				if val == nil {
-					body.Ambiguities[i] = nil
-					continue
-				}
-				body.Ambiguities[i] = encodeAmbiguityQuestionToGetChangeResultAmbiguityQuestionTransport(val)
-			}
-		}
-		body.QuestionCarries = make([]*GetChangeResultQuestionCarryTransport, len(in.QuestionCarries))
-		for i, val := range in.QuestionCarries {
-			if val == nil {
-				body.QuestionCarries[i] = nil
-				continue
-			}
-			body.QuestionCarries[i] = encodeQuestionCarryToGetChangeResultQuestionCarryTransport(val)
-		}
-		body.EarlierAnswerReviews = make([]*GetChangeResultEarlierAnswerReviewTransport, len(in.EarlierAnswerReviews))
-		for i, val := range in.EarlierAnswerReviews {
-			if val == nil {
-				body.EarlierAnswerReviews[i] = nil
-				continue
-			}
-			body.EarlierAnswerReviews[i] = encodeEarlierAnswerReviewToGetChangeResultEarlierAnswerReviewTransport(val)
-		}
-		body.EarlierExampleReviews = make([]*GetChangeResultEarlierExampleReviewTransport, len(in.EarlierExampleReviews))
-		for i, val := range in.EarlierExampleReviews {
-			if val == nil {
-				body.EarlierExampleReviews[i] = nil
-				continue
-			}
-			body.EarlierExampleReviews[i] = encodeEarlierExampleReviewToGetChangeResultEarlierExampleReviewTransport(val)
-		}
-		body.EarlierPreservedReviews = make([]*GetChangeResultEarlierPreservedReviewTransport, len(in.EarlierPreservedReviews))
-		for i, val := range in.EarlierPreservedReviews {
-			if val == nil {
-				body.EarlierPreservedReviews[i] = nil
-				continue
-			}
-			body.EarlierPreservedReviews[i] = encodeEarlierPreservedReviewToGetChangeResultEarlierPreservedReviewTransport(val)
-		}
-		if in.Answers != nil {
-			body.Answers = make(map[string]string, len(in.Answers))
-			for key, val := range in.Answers {
-				tk := key
-				tv := val
-				body.Answers[tk] = tv
-			}
-		}
-		body.Examples = make([]*GetChangeResultAcceptanceExampleTransport, len(in.Examples))
-		for i, val := range in.Examples {
-			if val == nil {
-				body.Examples[i] = nil
-				continue
-			}
-			body.Examples[i] = encodeAcceptanceExampleToGetChangeResultAcceptanceExampleTransport2(val)
-		}
-		body.PreservedBehaviors = make([]string, len(in.PreservedBehaviors))
-		for i, val := range in.PreservedBehaviors {
-			body.PreservedBehaviors[i] = val
-		}
-		if in.Stories != nil {
-			body.Stories = make([]*GetChangeResultStorySummaryTransport, len(in.Stories))
-			for i, val := range in.Stories {
-				if val == nil {
-					body.Stories[i] = nil
-					continue
-				}
-				body.Stories[i] = encodeStorySummaryToGetChangeResultStorySummaryTransport(val)
-			}
-		}
-		body.BasedOn = make([]*GetChangeResultChangeRevisionTransport, len(in.BasedOn))
-		for i, val := range in.BasedOn {
-			if val == nil {
-				body.BasedOn[i] = nil
-				continue
-			}
-			body.BasedOn[i] = encodeChangeRevisionToGetChangeResultChangeRevisionTransport5(val)
-		}
-		if in.SkepticFindings != nil {
-			body.SkepticFindings = make([]*GetChangeResultSkepticFindingTransport, len(in.SkepticFindings))
-			for i, val := range in.SkepticFindings {
-				if val == nil {
-					body.SkepticFindings[i] = nil
-					continue
-				}
-				body.SkepticFindings[i] = encodeSkepticFindingToGetChangeResultSkepticFindingTransport(val)
-			}
-		}
-		if in.Approval != nil {
-			body.Approval = encodePromotionApprovalToGetChangeResultPromotionApprovalTransport(in.Approval)
-		}
-		if in.UnverifiedApproval != nil {
-			body.UnverifiedApproval = encodeUnverifiedApprovalToGetChangeResultUnverifiedApprovalTransport(in.UnverifiedApproval)
-		}
-		if in.LastMerge != nil {
-			body.LastMerge = encodeMergedChangeToGetChangeResultMergedChangeTransport(in.LastMerge)
-		}
-		if in.LandedApproval != nil {
-			body.LandedApproval = encodePromotionApprovalToGetChangeResultPromotionApprovalTransport3(in.LandedApproval)
-		}
-		if in.DraftAnswers != nil {
-			body.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
-			for key, val := range in.DraftAnswers {
-				tk := key
-				tv := val
-				body.DraftAnswers[tk] = tv
-			}
-		}
-		if in.PendingAnswers != nil {
-			body.PendingAnswers = make(map[string]string, len(in.PendingAnswers))
-			for key, val := range in.PendingAnswers {
-				tk := key
-				tv := val
-				body.PendingAnswers[tk] = tv
-			}
-		}
-		if in.ProposedRevision != nil {
-			body.ProposedRevision = encodeProposedRevisionToGetChangeResultProposedRevisionTransport(in.ProposedRevision)
-		}
-		if in.EarlyAgreementReview != nil {
-			body.EarlyAgreementReview = encodeEarlyAgreementReviewToGetChangeResultEarlyAgreementReviewTransport(in.EarlyAgreementReview)
-		}
-		if in.DesignUpdates != nil {
-			body.DesignUpdates = encodeDesignUpdatesToGetChangeResultDesignUpdatesTransport(in.DesignUpdates)
+		body = &GetChangeResultTransport{}
+		body.Card = encodeChangeCardToGetChangeResultChangeCardTransport(in.Card)
+		if in.Verification != nil {
+			body.Verification = encodeChangeVerificationToGetChangeResultChangeVerificationTransport(in.Verification)
 		}
 	}
 	if err := ValidateGetChangeResultTransport(body); err != nil {
@@ -75464,6 +78833,15 @@ func EncodeGetLiveTargetResult(in *highbay.LiveTargetStatus) ([]byte, error) {
 			}
 			u := liveTargetValue
 			u.SetEnded((*GetLiveTargetResultLiveTargetEndedTransport)(obj))
+			liveTargetValue = u
+		case "start_failed":
+			actual, _ := in.LiveTarget.AsStartFailed()
+			var obj *GetLiveTargetResultLiveTargetStartFailureTransport
+			if actual != nil {
+				obj = encodeLiveTargetStartFailureToGetLiveTargetResultLiveTargetStartFailureTransport(actual)
+			}
+			u := liveTargetValue
+			u.SetStartFailed((*GetLiveTargetResultLiveTargetStartFailureTransport)(obj))
 			liveTargetValue = u
 		}
 		body.LiveTarget = &liveTargetValue
@@ -75931,7 +79309,7 @@ func EncodeInitProjectResult(in *highbay.InitProjectResult) ([]byte, error) {
 		body = &InitProjectResultTransport{
 			Dir:         &in.Dir,
 			ModulePath:  &in.ModulePath,
-			ServiceName: &in.ServiceName,
+			ServiceName: in.ServiceName,
 			Commit:      &in.Commit,
 		}
 	}
@@ -76167,146 +79545,41 @@ func DecodeProposeChangePayload(data []byte) (out *highbay.ProposeChangePayload,
 }
 
 // EncodeProposeChangeResult turns a service value into JSON using the field names in the Goa design.
-func EncodeProposeChangeResult(in *highbay.ChangeCard) ([]byte, error) {
+func EncodeProposeChangeResult(in *highbay.SavedDesign) ([]byte, error) {
 	var body *ProposeChangeResultTransport
 	{
-		body = &ProposeChangeResultTransport{
-			ChangeID:        &in.ChangeID,
-			Status:          &in.Status,
-			Prompt:          &in.Prompt,
-			RevisionNote:    in.RevisionNote,
-			Summary:         &in.Summary,
-			ConfirmedBy:     in.ConfirmedBy,
-			RequestRevision: &in.RequestRevision,
-			SkepticStatus:   in.SkepticStatus,
-		}
-		if in.Ambiguities != nil {
-			body.Ambiguities = make([]*ProposeChangeResultAmbiguityQuestionTransport, len(in.Ambiguities))
-			for i, val := range in.Ambiguities {
-				if val == nil {
-					body.Ambiguities[i] = nil
-					continue
-				}
-				body.Ambiguities[i] = encodeAmbiguityQuestionToProposeChangeResultAmbiguityQuestionTransport(val)
+		body = &ProposeChangeResultTransport{}
+		var designValue ProposeChangeResultDesignOpeningTransport
+		switch string(in.Design.Kind()) {
+		case "opened":
+			actual, _ := in.Design.AsOpened()
+			var obj *ProposeChangeResultOpenedDesignTransport
+			if actual != nil {
+				obj = encodeOpenedDesignToProposeChangeResultOpenedDesignTransport(actual)
 			}
-		}
-		body.QuestionCarries = make([]*ProposeChangeResultQuestionCarryTransport, len(in.QuestionCarries))
-		for i, val := range in.QuestionCarries {
-			if val == nil {
-				body.QuestionCarries[i] = nil
-				continue
+			u := designValue
+			u.SetOpened((*ProposeChangeResultOpenedDesignTransport)(obj))
+			designValue = u
+		case "card_only":
+			actual, _ := in.Design.AsCardOnly()
+			var obj *ProposeChangeResultUnopenedDesignTransport
+			if actual != nil {
+				obj = encodeUnopenedDesignToProposeChangeResultUnopenedDesignTransport(actual)
 			}
-			body.QuestionCarries[i] = encodeQuestionCarryToProposeChangeResultQuestionCarryTransport(val)
-		}
-		body.EarlierAnswerReviews = make([]*ProposeChangeResultEarlierAnswerReviewTransport, len(in.EarlierAnswerReviews))
-		for i, val := range in.EarlierAnswerReviews {
-			if val == nil {
-				body.EarlierAnswerReviews[i] = nil
-				continue
+			u := designValue
+			u.SetCardOnly((*ProposeChangeResultUnopenedDesignTransport)(obj))
+			designValue = u
+		case "saved_only":
+			actual, _ := in.Design.AsSavedOnly()
+			var obj *ProposeChangeResultUnopenedCardTransport
+			if actual != nil {
+				obj = encodeUnopenedCardToProposeChangeResultUnopenedCardTransport(actual)
 			}
-			body.EarlierAnswerReviews[i] = encodeEarlierAnswerReviewToProposeChangeResultEarlierAnswerReviewTransport(val)
+			u := designValue
+			u.SetSavedOnly((*ProposeChangeResultUnopenedCardTransport)(obj))
+			designValue = u
 		}
-		body.EarlierExampleReviews = make([]*ProposeChangeResultEarlierExampleReviewTransport, len(in.EarlierExampleReviews))
-		for i, val := range in.EarlierExampleReviews {
-			if val == nil {
-				body.EarlierExampleReviews[i] = nil
-				continue
-			}
-			body.EarlierExampleReviews[i] = encodeEarlierExampleReviewToProposeChangeResultEarlierExampleReviewTransport(val)
-		}
-		body.EarlierPreservedReviews = make([]*ProposeChangeResultEarlierPreservedReviewTransport, len(in.EarlierPreservedReviews))
-		for i, val := range in.EarlierPreservedReviews {
-			if val == nil {
-				body.EarlierPreservedReviews[i] = nil
-				continue
-			}
-			body.EarlierPreservedReviews[i] = encodeEarlierPreservedReviewToProposeChangeResultEarlierPreservedReviewTransport(val)
-		}
-		if in.Answers != nil {
-			body.Answers = make(map[string]string, len(in.Answers))
-			for key, val := range in.Answers {
-				tk := key
-				tv := val
-				body.Answers[tk] = tv
-			}
-		}
-		body.Examples = make([]*ProposeChangeResultAcceptanceExampleTransport, len(in.Examples))
-		for i, val := range in.Examples {
-			if val == nil {
-				body.Examples[i] = nil
-				continue
-			}
-			body.Examples[i] = encodeAcceptanceExampleToProposeChangeResultAcceptanceExampleTransport2(val)
-		}
-		body.PreservedBehaviors = make([]string, len(in.PreservedBehaviors))
-		for i, val := range in.PreservedBehaviors {
-			body.PreservedBehaviors[i] = val
-		}
-		if in.Stories != nil {
-			body.Stories = make([]*ProposeChangeResultStorySummaryTransport, len(in.Stories))
-			for i, val := range in.Stories {
-				if val == nil {
-					body.Stories[i] = nil
-					continue
-				}
-				body.Stories[i] = encodeStorySummaryToProposeChangeResultStorySummaryTransport(val)
-			}
-		}
-		body.BasedOn = make([]*ProposeChangeResultChangeRevisionTransport, len(in.BasedOn))
-		for i, val := range in.BasedOn {
-			if val == nil {
-				body.BasedOn[i] = nil
-				continue
-			}
-			body.BasedOn[i] = encodeChangeRevisionToProposeChangeResultChangeRevisionTransport5(val)
-		}
-		if in.SkepticFindings != nil {
-			body.SkepticFindings = make([]*ProposeChangeResultSkepticFindingTransport, len(in.SkepticFindings))
-			for i, val := range in.SkepticFindings {
-				if val == nil {
-					body.SkepticFindings[i] = nil
-					continue
-				}
-				body.SkepticFindings[i] = encodeSkepticFindingToProposeChangeResultSkepticFindingTransport(val)
-			}
-		}
-		if in.Approval != nil {
-			body.Approval = encodePromotionApprovalToProposeChangeResultPromotionApprovalTransport(in.Approval)
-		}
-		if in.UnverifiedApproval != nil {
-			body.UnverifiedApproval = encodeUnverifiedApprovalToProposeChangeResultUnverifiedApprovalTransport(in.UnverifiedApproval)
-		}
-		if in.LastMerge != nil {
-			body.LastMerge = encodeMergedChangeToProposeChangeResultMergedChangeTransport(in.LastMerge)
-		}
-		if in.LandedApproval != nil {
-			body.LandedApproval = encodePromotionApprovalToProposeChangeResultPromotionApprovalTransport3(in.LandedApproval)
-		}
-		if in.DraftAnswers != nil {
-			body.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
-			for key, val := range in.DraftAnswers {
-				tk := key
-				tv := val
-				body.DraftAnswers[tk] = tv
-			}
-		}
-		if in.PendingAnswers != nil {
-			body.PendingAnswers = make(map[string]string, len(in.PendingAnswers))
-			for key, val := range in.PendingAnswers {
-				tk := key
-				tv := val
-				body.PendingAnswers[tk] = tv
-			}
-		}
-		if in.ProposedRevision != nil {
-			body.ProposedRevision = encodeProposedRevisionToProposeChangeResultProposedRevisionTransport(in.ProposedRevision)
-		}
-		if in.EarlyAgreementReview != nil {
-			body.EarlyAgreementReview = encodeEarlyAgreementReviewToProposeChangeResultEarlyAgreementReviewTransport(in.EarlyAgreementReview)
-		}
-		if in.DesignUpdates != nil {
-			body.DesignUpdates = encodeDesignUpdatesToProposeChangeResultDesignUpdatesTransport(in.DesignUpdates)
-		}
+		body.Design = &designValue
 	}
 	if err := ValidateProposeChangeResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate ProposeChangeResult JSON: %w", err)
@@ -77424,146 +80697,41 @@ func DecodeReviseChangePayload(data []byte) (out *highbay.ReviseChangePayload, e
 }
 
 // EncodeReviseChangeResult turns a service value into JSON using the field names in the Goa design.
-func EncodeReviseChangeResult(in *highbay.ChangeCard) ([]byte, error) {
+func EncodeReviseChangeResult(in *highbay.SavedDesign) ([]byte, error) {
 	var body *ReviseChangeResultTransport
 	{
-		body = &ReviseChangeResultTransport{
-			ChangeID:        &in.ChangeID,
-			Status:          &in.Status,
-			Prompt:          &in.Prompt,
-			RevisionNote:    in.RevisionNote,
-			Summary:         &in.Summary,
-			ConfirmedBy:     in.ConfirmedBy,
-			RequestRevision: &in.RequestRevision,
-			SkepticStatus:   in.SkepticStatus,
-		}
-		if in.Ambiguities != nil {
-			body.Ambiguities = make([]*ReviseChangeResultAmbiguityQuestionTransport, len(in.Ambiguities))
-			for i, val := range in.Ambiguities {
-				if val == nil {
-					body.Ambiguities[i] = nil
-					continue
-				}
-				body.Ambiguities[i] = encodeAmbiguityQuestionToReviseChangeResultAmbiguityQuestionTransport(val)
+		body = &ReviseChangeResultTransport{}
+		var designValue ReviseChangeResultDesignOpeningTransport
+		switch string(in.Design.Kind()) {
+		case "opened":
+			actual, _ := in.Design.AsOpened()
+			var obj *ReviseChangeResultOpenedDesignTransport
+			if actual != nil {
+				obj = encodeOpenedDesignToReviseChangeResultOpenedDesignTransport(actual)
 			}
-		}
-		body.QuestionCarries = make([]*ReviseChangeResultQuestionCarryTransport, len(in.QuestionCarries))
-		for i, val := range in.QuestionCarries {
-			if val == nil {
-				body.QuestionCarries[i] = nil
-				continue
+			u := designValue
+			u.SetOpened((*ReviseChangeResultOpenedDesignTransport)(obj))
+			designValue = u
+		case "card_only":
+			actual, _ := in.Design.AsCardOnly()
+			var obj *ReviseChangeResultUnopenedDesignTransport
+			if actual != nil {
+				obj = encodeUnopenedDesignToReviseChangeResultUnopenedDesignTransport(actual)
 			}
-			body.QuestionCarries[i] = encodeQuestionCarryToReviseChangeResultQuestionCarryTransport(val)
-		}
-		body.EarlierAnswerReviews = make([]*ReviseChangeResultEarlierAnswerReviewTransport, len(in.EarlierAnswerReviews))
-		for i, val := range in.EarlierAnswerReviews {
-			if val == nil {
-				body.EarlierAnswerReviews[i] = nil
-				continue
+			u := designValue
+			u.SetCardOnly((*ReviseChangeResultUnopenedDesignTransport)(obj))
+			designValue = u
+		case "saved_only":
+			actual, _ := in.Design.AsSavedOnly()
+			var obj *ReviseChangeResultUnopenedCardTransport
+			if actual != nil {
+				obj = encodeUnopenedCardToReviseChangeResultUnopenedCardTransport(actual)
 			}
-			body.EarlierAnswerReviews[i] = encodeEarlierAnswerReviewToReviseChangeResultEarlierAnswerReviewTransport(val)
+			u := designValue
+			u.SetSavedOnly((*ReviseChangeResultUnopenedCardTransport)(obj))
+			designValue = u
 		}
-		body.EarlierExampleReviews = make([]*ReviseChangeResultEarlierExampleReviewTransport, len(in.EarlierExampleReviews))
-		for i, val := range in.EarlierExampleReviews {
-			if val == nil {
-				body.EarlierExampleReviews[i] = nil
-				continue
-			}
-			body.EarlierExampleReviews[i] = encodeEarlierExampleReviewToReviseChangeResultEarlierExampleReviewTransport(val)
-		}
-		body.EarlierPreservedReviews = make([]*ReviseChangeResultEarlierPreservedReviewTransport, len(in.EarlierPreservedReviews))
-		for i, val := range in.EarlierPreservedReviews {
-			if val == nil {
-				body.EarlierPreservedReviews[i] = nil
-				continue
-			}
-			body.EarlierPreservedReviews[i] = encodeEarlierPreservedReviewToReviseChangeResultEarlierPreservedReviewTransport(val)
-		}
-		if in.Answers != nil {
-			body.Answers = make(map[string]string, len(in.Answers))
-			for key, val := range in.Answers {
-				tk := key
-				tv := val
-				body.Answers[tk] = tv
-			}
-		}
-		body.Examples = make([]*ReviseChangeResultAcceptanceExampleTransport, len(in.Examples))
-		for i, val := range in.Examples {
-			if val == nil {
-				body.Examples[i] = nil
-				continue
-			}
-			body.Examples[i] = encodeAcceptanceExampleToReviseChangeResultAcceptanceExampleTransport2(val)
-		}
-		body.PreservedBehaviors = make([]string, len(in.PreservedBehaviors))
-		for i, val := range in.PreservedBehaviors {
-			body.PreservedBehaviors[i] = val
-		}
-		if in.Stories != nil {
-			body.Stories = make([]*ReviseChangeResultStorySummaryTransport, len(in.Stories))
-			for i, val := range in.Stories {
-				if val == nil {
-					body.Stories[i] = nil
-					continue
-				}
-				body.Stories[i] = encodeStorySummaryToReviseChangeResultStorySummaryTransport(val)
-			}
-		}
-		body.BasedOn = make([]*ReviseChangeResultChangeRevisionTransport, len(in.BasedOn))
-		for i, val := range in.BasedOn {
-			if val == nil {
-				body.BasedOn[i] = nil
-				continue
-			}
-			body.BasedOn[i] = encodeChangeRevisionToReviseChangeResultChangeRevisionTransport5(val)
-		}
-		if in.SkepticFindings != nil {
-			body.SkepticFindings = make([]*ReviseChangeResultSkepticFindingTransport, len(in.SkepticFindings))
-			for i, val := range in.SkepticFindings {
-				if val == nil {
-					body.SkepticFindings[i] = nil
-					continue
-				}
-				body.SkepticFindings[i] = encodeSkepticFindingToReviseChangeResultSkepticFindingTransport(val)
-			}
-		}
-		if in.Approval != nil {
-			body.Approval = encodePromotionApprovalToReviseChangeResultPromotionApprovalTransport(in.Approval)
-		}
-		if in.UnverifiedApproval != nil {
-			body.UnverifiedApproval = encodeUnverifiedApprovalToReviseChangeResultUnverifiedApprovalTransport(in.UnverifiedApproval)
-		}
-		if in.LastMerge != nil {
-			body.LastMerge = encodeMergedChangeToReviseChangeResultMergedChangeTransport(in.LastMerge)
-		}
-		if in.LandedApproval != nil {
-			body.LandedApproval = encodePromotionApprovalToReviseChangeResultPromotionApprovalTransport3(in.LandedApproval)
-		}
-		if in.DraftAnswers != nil {
-			body.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
-			for key, val := range in.DraftAnswers {
-				tk := key
-				tv := val
-				body.DraftAnswers[tk] = tv
-			}
-		}
-		if in.PendingAnswers != nil {
-			body.PendingAnswers = make(map[string]string, len(in.PendingAnswers))
-			for key, val := range in.PendingAnswers {
-				tk := key
-				tv := val
-				body.PendingAnswers[tk] = tv
-			}
-		}
-		if in.ProposedRevision != nil {
-			body.ProposedRevision = encodeProposedRevisionToReviseChangeResultProposedRevisionTransport(in.ProposedRevision)
-		}
-		if in.EarlyAgreementReview != nil {
-			body.EarlyAgreementReview = encodeEarlyAgreementReviewToReviseChangeResultEarlyAgreementReviewTransport(in.EarlyAgreementReview)
-		}
-		if in.DesignUpdates != nil {
-			body.DesignUpdates = encodeDesignUpdatesToReviseChangeResultDesignUpdatesTransport(in.DesignUpdates)
-		}
+		body.Design = &designValue
 	}
 	if err := ValidateReviseChangeResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate ReviseChangeResult JSON: %w", err)
@@ -78206,8 +81374,58 @@ func decodeConfirmIntentPayloadAcceptanceExampleTransportToAcceptanceExample(v *
 	return res
 }
 
+func decodeConfirmIntentPayloadAgreementChoiceTransportToAgreementChoice(v *ConfirmIntentPayloadAgreementChoiceTransport) *highbay.AgreementChoice {
+	res := &highbay.AgreementChoice{
+		DecisionKey: *v.DecisionKey,
+		Question:    *v.Question,
+		Answer:      *v.Answer,
+		Commitment:  v.Commitment,
+	}
+
+	return res
+}
+
+func decodeConfirmIntentPayloadChangeRevisionTransportToChangeRevision(v *ConfirmIntentPayloadChangeRevisionTransport) *highbay.ChangeRevision {
+	res := &highbay.ChangeRevision{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+	}
+
+	return res
+}
+
+func decodeConfirmIntentPayloadChangeRevisionTransportToChangeRevision2(v *ConfirmIntentPayloadChangeRevisionTransport) *highbay.ChangeRevision {
+	res := &highbay.ChangeRevision{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+	}
+
+	return res
+}
+
+func decodeConfirmIntentPayloadDroppedChoiceTransportToDroppedChoice(v *ConfirmIntentPayloadDroppedChoiceTransport) *highbay.DroppedChoice {
+	res := &highbay.DroppedChoice{
+		DecisionKey: *v.DecisionKey,
+		Question:    *v.Question,
+	}
+	res.Previous = decodeConfirmIntentPayloadRecordedCommitmentTransportToRecordedCommitment(v.Previous)
+
+	return res
+}
+
 func decodeConfirmIntentPayloadKeepProposalArchitectureTransportToKeepProposalArchitecture(v *ConfirmIntentPayloadKeepProposalArchitectureTransport) *highbay.KeepProposalArchitecture {
 	res := &highbay.KeepProposalArchitecture{}
+
+	return res
+}
+
+func decodeConfirmIntentPayloadRecordedCommitmentTransportToRecordedCommitment(v *ConfirmIntentPayloadRecordedCommitmentTransport) *highbay.RecordedCommitment {
+	res := &highbay.RecordedCommitment{
+		Option:     *v.Option,
+		Commitment: *v.Commitment,
+		Summary:    *v.Summary,
+	}
+	res.Source = decodeConfirmIntentPayloadChangeRevisionTransportToChangeRevision2(v.Source)
 
 	return res
 }
@@ -79058,7 +82276,19 @@ func encodeAcceptExampleChangeToProposeChangeResultAcceptExampleChangeTransport(
 	return res
 }
 
+func encodeAcceptExampleChangeToProposeChangeResultAcceptExampleChangeTransport2(v *highbay.AcceptExampleChange) *ProposeChangeResultAcceptExampleChangeTransport {
+	res := &ProposeChangeResultAcceptExampleChangeTransport{}
+
+	return res
+}
+
 func encodeAcceptExampleChangeToReviseChangeResultAcceptExampleChangeTransport(v *highbay.AcceptExampleChange) *ReviseChangeResultAcceptExampleChangeTransport {
+	res := &ReviseChangeResultAcceptExampleChangeTransport{}
+
+	return res
+}
+
+func encodeAcceptExampleChangeToReviseChangeResultAcceptExampleChangeTransport2(v *highbay.AcceptExampleChange) *ReviseChangeResultAcceptExampleChangeTransport {
 	res := &ReviseChangeResultAcceptExampleChangeTransport{}
 
 	return res
@@ -79094,7 +82324,19 @@ func encodeAcceptPreservedChangeToProposeChangeResultAcceptPreservedChangeTransp
 	return res
 }
 
+func encodeAcceptPreservedChangeToProposeChangeResultAcceptPreservedChangeTransport2(v *highbay.AcceptPreservedChange) *ProposeChangeResultAcceptPreservedChangeTransport {
+	res := &ProposeChangeResultAcceptPreservedChangeTransport{}
+
+	return res
+}
+
 func encodeAcceptPreservedChangeToReviseChangeResultAcceptPreservedChangeTransport(v *highbay.AcceptPreservedChange) *ReviseChangeResultAcceptPreservedChangeTransport {
+	res := &ReviseChangeResultAcceptPreservedChangeTransport{}
+
+	return res
+}
+
+func encodeAcceptPreservedChangeToReviseChangeResultAcceptPreservedChangeTransport2(v *highbay.AcceptPreservedChange) *ReviseChangeResultAcceptPreservedChangeTransport {
 	res := &ReviseChangeResultAcceptPreservedChangeTransport{}
 
 	return res
@@ -79412,6 +82654,18 @@ func encodeAcceptanceExampleToProposeChangeResultAcceptanceExampleTransport(v *h
 	return res
 }
 
+func encodeAcceptanceExampleToProposeChangeResultAcceptanceExampleTransport10(v *highbay.AcceptanceExample) *ProposeChangeResultAcceptanceExampleTransport {
+	res := &ProposeChangeResultAcceptanceExampleTransport{
+		ID:               &v.ID,
+		Scenario:         &v.Scenario,
+		InputSummary:     &v.InputSummary,
+		ExpectedOutcome:  &v.ExpectedOutcome,
+		VerificationKind: &v.VerificationKind,
+	}
+
+	return res
+}
+
 func encodeAcceptanceExampleToProposeChangeResultAcceptanceExampleTransport2(v *highbay.AcceptanceExample) *ProposeChangeResultAcceptanceExampleTransport {
 	res := &ProposeChangeResultAcceptanceExampleTransport{
 		ID:               &v.ID,
@@ -79449,6 +82703,54 @@ func encodeAcceptanceExampleToProposeChangeResultAcceptanceExampleTransport4(v *
 }
 
 func encodeAcceptanceExampleToProposeChangeResultAcceptanceExampleTransport5(v *highbay.AcceptanceExample) *ProposeChangeResultAcceptanceExampleTransport {
+	res := &ProposeChangeResultAcceptanceExampleTransport{
+		ID:               &v.ID,
+		Scenario:         &v.Scenario,
+		InputSummary:     &v.InputSummary,
+		ExpectedOutcome:  &v.ExpectedOutcome,
+		VerificationKind: &v.VerificationKind,
+	}
+
+	return res
+}
+
+func encodeAcceptanceExampleToProposeChangeResultAcceptanceExampleTransport6(v *highbay.AcceptanceExample) *ProposeChangeResultAcceptanceExampleTransport {
+	res := &ProposeChangeResultAcceptanceExampleTransport{
+		ID:               &v.ID,
+		Scenario:         &v.Scenario,
+		InputSummary:     &v.InputSummary,
+		ExpectedOutcome:  &v.ExpectedOutcome,
+		VerificationKind: &v.VerificationKind,
+	}
+
+	return res
+}
+
+func encodeAcceptanceExampleToProposeChangeResultAcceptanceExampleTransport7(v *highbay.AcceptanceExample) *ProposeChangeResultAcceptanceExampleTransport {
+	res := &ProposeChangeResultAcceptanceExampleTransport{
+		ID:               &v.ID,
+		Scenario:         &v.Scenario,
+		InputSummary:     &v.InputSummary,
+		ExpectedOutcome:  &v.ExpectedOutcome,
+		VerificationKind: &v.VerificationKind,
+	}
+
+	return res
+}
+
+func encodeAcceptanceExampleToProposeChangeResultAcceptanceExampleTransport8(v *highbay.AcceptanceExample) *ProposeChangeResultAcceptanceExampleTransport {
+	res := &ProposeChangeResultAcceptanceExampleTransport{
+		ID:               &v.ID,
+		Scenario:         &v.Scenario,
+		InputSummary:     &v.InputSummary,
+		ExpectedOutcome:  &v.ExpectedOutcome,
+		VerificationKind: &v.VerificationKind,
+	}
+
+	return res
+}
+
+func encodeAcceptanceExampleToProposeChangeResultAcceptanceExampleTransport9(v *highbay.AcceptanceExample) *ProposeChangeResultAcceptanceExampleTransport {
 	res := &ProposeChangeResultAcceptanceExampleTransport{
 		ID:               &v.ID,
 		Scenario:         &v.Scenario,
@@ -79508,6 +82810,18 @@ func encodeAcceptanceExampleToReviseChangeResultAcceptanceExampleTransport(v *hi
 	return res
 }
 
+func encodeAcceptanceExampleToReviseChangeResultAcceptanceExampleTransport10(v *highbay.AcceptanceExample) *ReviseChangeResultAcceptanceExampleTransport {
+	res := &ReviseChangeResultAcceptanceExampleTransport{
+		ID:               &v.ID,
+		Scenario:         &v.Scenario,
+		InputSummary:     &v.InputSummary,
+		ExpectedOutcome:  &v.ExpectedOutcome,
+		VerificationKind: &v.VerificationKind,
+	}
+
+	return res
+}
+
 func encodeAcceptanceExampleToReviseChangeResultAcceptanceExampleTransport2(v *highbay.AcceptanceExample) *ReviseChangeResultAcceptanceExampleTransport {
 	res := &ReviseChangeResultAcceptanceExampleTransport{
 		ID:               &v.ID,
@@ -79545,6 +82859,54 @@ func encodeAcceptanceExampleToReviseChangeResultAcceptanceExampleTransport4(v *h
 }
 
 func encodeAcceptanceExampleToReviseChangeResultAcceptanceExampleTransport5(v *highbay.AcceptanceExample) *ReviseChangeResultAcceptanceExampleTransport {
+	res := &ReviseChangeResultAcceptanceExampleTransport{
+		ID:               &v.ID,
+		Scenario:         &v.Scenario,
+		InputSummary:     &v.InputSummary,
+		ExpectedOutcome:  &v.ExpectedOutcome,
+		VerificationKind: &v.VerificationKind,
+	}
+
+	return res
+}
+
+func encodeAcceptanceExampleToReviseChangeResultAcceptanceExampleTransport6(v *highbay.AcceptanceExample) *ReviseChangeResultAcceptanceExampleTransport {
+	res := &ReviseChangeResultAcceptanceExampleTransport{
+		ID:               &v.ID,
+		Scenario:         &v.Scenario,
+		InputSummary:     &v.InputSummary,
+		ExpectedOutcome:  &v.ExpectedOutcome,
+		VerificationKind: &v.VerificationKind,
+	}
+
+	return res
+}
+
+func encodeAcceptanceExampleToReviseChangeResultAcceptanceExampleTransport7(v *highbay.AcceptanceExample) *ReviseChangeResultAcceptanceExampleTransport {
+	res := &ReviseChangeResultAcceptanceExampleTransport{
+		ID:               &v.ID,
+		Scenario:         &v.Scenario,
+		InputSummary:     &v.InputSummary,
+		ExpectedOutcome:  &v.ExpectedOutcome,
+		VerificationKind: &v.VerificationKind,
+	}
+
+	return res
+}
+
+func encodeAcceptanceExampleToReviseChangeResultAcceptanceExampleTransport8(v *highbay.AcceptanceExample) *ReviseChangeResultAcceptanceExampleTransport {
+	res := &ReviseChangeResultAcceptanceExampleTransport{
+		ID:               &v.ID,
+		Scenario:         &v.Scenario,
+		InputSummary:     &v.InputSummary,
+		ExpectedOutcome:  &v.ExpectedOutcome,
+		VerificationKind: &v.VerificationKind,
+	}
+
+	return res
+}
+
+func encodeAcceptanceExampleToReviseChangeResultAcceptanceExampleTransport9(v *highbay.AcceptanceExample) *ReviseChangeResultAcceptanceExampleTransport {
 	res := &ReviseChangeResultAcceptanceExampleTransport{
 		ID:               &v.ID,
 		Scenario:         &v.Scenario,
@@ -79709,6 +83071,33 @@ func encodeAgentWrittenTestsToProposeChangeResultAgentWrittenTestsTransport3(v *
 	return res
 }
 
+func encodeAgentWrittenTestsToProposeChangeResultAgentWrittenTestsTransport4(v *highbay.AgentWrittenTests) *ProposeChangeResultAgentWrittenTestsTransport {
+	res := &ProposeChangeResultAgentWrittenTestsTransport{
+		Commit: &v.Commit,
+		Notice: &v.Notice,
+	}
+
+	return res
+}
+
+func encodeAgentWrittenTestsToProposeChangeResultAgentWrittenTestsTransport5(v *highbay.AgentWrittenTests) *ProposeChangeResultAgentWrittenTestsTransport {
+	res := &ProposeChangeResultAgentWrittenTestsTransport{
+		Commit: &v.Commit,
+		Notice: &v.Notice,
+	}
+
+	return res
+}
+
+func encodeAgentWrittenTestsToProposeChangeResultAgentWrittenTestsTransport6(v *highbay.AgentWrittenTests) *ProposeChangeResultAgentWrittenTestsTransport {
+	res := &ProposeChangeResultAgentWrittenTestsTransport{
+		Commit: &v.Commit,
+		Notice: &v.Notice,
+	}
+
+	return res
+}
+
 func encodeAgentWrittenTestsToReviewVerificationResultAgentWrittenTestsTransport(v *highbay.AgentWrittenTests) *ReviewVerificationResultAgentWrittenTestsTransport {
 	res := &ReviewVerificationResultAgentWrittenTestsTransport{
 		Commit: &v.Commit,
@@ -79755,6 +83144,33 @@ func encodeAgentWrittenTestsToReviseChangeResultAgentWrittenTestsTransport2(v *h
 }
 
 func encodeAgentWrittenTestsToReviseChangeResultAgentWrittenTestsTransport3(v *highbay.AgentWrittenTests) *ReviseChangeResultAgentWrittenTestsTransport {
+	res := &ReviseChangeResultAgentWrittenTestsTransport{
+		Commit: &v.Commit,
+		Notice: &v.Notice,
+	}
+
+	return res
+}
+
+func encodeAgentWrittenTestsToReviseChangeResultAgentWrittenTestsTransport4(v *highbay.AgentWrittenTests) *ReviseChangeResultAgentWrittenTestsTransport {
+	res := &ReviseChangeResultAgentWrittenTestsTransport{
+		Commit: &v.Commit,
+		Notice: &v.Notice,
+	}
+
+	return res
+}
+
+func encodeAgentWrittenTestsToReviseChangeResultAgentWrittenTestsTransport5(v *highbay.AgentWrittenTests) *ReviseChangeResultAgentWrittenTestsTransport {
+	res := &ReviseChangeResultAgentWrittenTestsTransport{
+		Commit: &v.Commit,
+		Notice: &v.Notice,
+	}
+
+	return res
+}
+
+func encodeAgentWrittenTestsToReviseChangeResultAgentWrittenTestsTransport6(v *highbay.AgentWrittenTests) *ReviseChangeResultAgentWrittenTestsTransport {
 	res := &ReviseChangeResultAgentWrittenTestsTransport{
 		Commit: &v.Commit,
 		Notice: &v.Notice,
@@ -79942,6 +83358,36 @@ func encodeAgreedChangeSummaryToProposeChangeResultAgreedChangeSummaryTransport3
 	return res
 }
 
+func encodeAgreedChangeSummaryToProposeChangeResultAgreedChangeSummaryTransport4(v *highbay.AgreedChangeSummary) *ProposeChangeResultAgreedChangeSummaryTransport {
+	res := &ProposeChangeResultAgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeAgreedChangeSummaryToProposeChangeResultAgreedChangeSummaryTransport5(v *highbay.AgreedChangeSummary) *ProposeChangeResultAgreedChangeSummaryTransport {
+	res := &ProposeChangeResultAgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeAgreedChangeSummaryToProposeChangeResultAgreedChangeSummaryTransport6(v *highbay.AgreedChangeSummary) *ProposeChangeResultAgreedChangeSummaryTransport {
+	res := &ProposeChangeResultAgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
 func encodeAgreedChangeSummaryToReviewVerificationResultAgreedChangeSummaryTransport(v *highbay.AgreedChangeSummary) *ReviewVerificationResultAgreedChangeSummaryTransport {
 	res := &ReviewVerificationResultAgreedChangeSummaryTransport{
 		Summary:         &v.Summary,
@@ -80003,6 +83449,36 @@ func encodeAgreedChangeSummaryToReviseChangeResultAgreedChangeSummaryTransport2(
 }
 
 func encodeAgreedChangeSummaryToReviseChangeResultAgreedChangeSummaryTransport3(v *highbay.AgreedChangeSummary) *ReviseChangeResultAgreedChangeSummaryTransport {
+	res := &ReviseChangeResultAgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeAgreedChangeSummaryToReviseChangeResultAgreedChangeSummaryTransport4(v *highbay.AgreedChangeSummary) *ReviseChangeResultAgreedChangeSummaryTransport {
+	res := &ReviseChangeResultAgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeAgreedChangeSummaryToReviseChangeResultAgreedChangeSummaryTransport5(v *highbay.AgreedChangeSummary) *ReviseChangeResultAgreedChangeSummaryTransport {
+	res := &ReviseChangeResultAgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeAgreedChangeSummaryToReviseChangeResultAgreedChangeSummaryTransport6(v *highbay.AgreedChangeSummary) *ReviseChangeResultAgreedChangeSummaryTransport {
 	res := &ReviseChangeResultAgreedChangeSummaryTransport{
 		Summary:         &v.Summary,
 		ChangeID:        &v.ChangeID,
@@ -80190,6 +83666,36 @@ func encodeAmbiguityQuestionToProposeChangeResultAmbiguityQuestionTransport2(v *
 	return res
 }
 
+func encodeAmbiguityQuestionToProposeChangeResultAmbiguityQuestionTransport3(v *highbay.AmbiguityQuestion) *ProposeChangeResultAmbiguityQuestionTransport {
+	res := &ProposeChangeResultAmbiguityQuestionTransport{
+		ID:          &v.ID,
+		Question:    &v.Question,
+		DraftOption: v.DraftOption,
+		Explanation: v.Explanation,
+	}
+	res.Options = make([]string, len(v.Options))
+	for i, val := range v.Options {
+		res.Options[i] = val
+	}
+
+	return res
+}
+
+func encodeAmbiguityQuestionToProposeChangeResultAmbiguityQuestionTransport4(v *highbay.AmbiguityQuestion) *ProposeChangeResultAmbiguityQuestionTransport {
+	res := &ProposeChangeResultAmbiguityQuestionTransport{
+		ID:          &v.ID,
+		Question:    &v.Question,
+		DraftOption: v.DraftOption,
+		Explanation: v.Explanation,
+	}
+	res.Options = make([]string, len(v.Options))
+	for i, val := range v.Options {
+		res.Options[i] = val
+	}
+
+	return res
+}
+
 func encodeAmbiguityQuestionToReviseChangeResultAmbiguityQuestionTransport(v *highbay.AmbiguityQuestion) *ReviseChangeResultAmbiguityQuestionTransport {
 	res := &ReviseChangeResultAmbiguityQuestionTransport{
 		ID:          &v.ID,
@@ -80220,10 +83726,130 @@ func encodeAmbiguityQuestionToReviseChangeResultAmbiguityQuestionTransport2(v *h
 	return res
 }
 
+func encodeAmbiguityQuestionToReviseChangeResultAmbiguityQuestionTransport3(v *highbay.AmbiguityQuestion) *ReviseChangeResultAmbiguityQuestionTransport {
+	res := &ReviseChangeResultAmbiguityQuestionTransport{
+		ID:          &v.ID,
+		Question:    &v.Question,
+		DraftOption: v.DraftOption,
+		Explanation: v.Explanation,
+	}
+	res.Options = make([]string, len(v.Options))
+	for i, val := range v.Options {
+		res.Options[i] = val
+	}
+
+	return res
+}
+
+func encodeAmbiguityQuestionToReviseChangeResultAmbiguityQuestionTransport4(v *highbay.AmbiguityQuestion) *ReviseChangeResultAmbiguityQuestionTransport {
+	res := &ReviseChangeResultAmbiguityQuestionTransport{
+		ID:          &v.ID,
+		Question:    &v.Question,
+		DraftOption: v.DraftOption,
+		Explanation: v.Explanation,
+	}
+	res.Options = make([]string, len(v.Options))
+	for i, val := range v.Options {
+		res.Options[i] = val
+	}
+
+	return res
+}
+
+func encodeArchitectBriefFileToBeginChangeResultArchitectBriefFileTransport(v *highbay.ArchitectBriefFile) *BeginChangeResultArchitectBriefFileTransport {
+	res := &BeginChangeResultArchitectBriefFileTransport{
+		Name: &v.Name,
+		Path: &v.Path,
+	}
+
+	return res
+}
+
+func encodeArchitectBriefFileToBeginMigrationChangeResultArchitectBriefFileTransport(v *highbay.ArchitectBriefFile) *BeginMigrationChangeResultArchitectBriefFileTransport {
+	res := &BeginMigrationChangeResultArchitectBriefFileTransport{
+		Name: &v.Name,
+		Path: &v.Path,
+	}
+
+	return res
+}
+
 func encodeArchitectBriefFileToGetBriefResultArchitectBriefFileTransport(v *highbay.ArchitectBriefFile) *GetBriefResultArchitectBriefFileTransport {
 	res := &GetBriefResultArchitectBriefFileTransport{
 		Name: &v.Name,
 		Path: &v.Path,
+	}
+
+	return res
+}
+
+func encodeArchitectBriefToBeginChangeResultArchitectBriefTransport(v *highbay.ArchitectBrief) *BeginChangeResultArchitectBriefTransport {
+	res := &BeginChangeResultArchitectBriefTransport{
+		ChangeID: &v.ChangeID,
+		Brief:    &v.Brief,
+		Revision: &v.Revision,
+	}
+	res.Attachments = make([]*BeginChangeResultArchitectBriefFileTransport, len(v.Attachments))
+	for i, val := range v.Attachments {
+		if val == nil {
+			res.Attachments[i] = nil
+			continue
+		}
+		res.Attachments[i] = encodeArchitectBriefFileToBeginChangeResultArchitectBriefFileTransport(val)
+	}
+	if v.Adoption != nil {
+		res.Adoption = encodeWorkspaceAdoptionToBeginChangeResultWorkspaceAdoptionTransport(v.Adoption)
+	}
+	if v.NextAction != nil {
+		res.NextAction = encodeBriefNextActionOutcomeToBeginChangeResultBriefNextActionOutcomeTransport(v.NextAction)
+	}
+	if v.RepositoryScope != nil {
+		res.RepositoryScope = encodeRepositoryScopeToBeginChangeResultRepositoryScopeTransport(v.RepositoryScope)
+	}
+	if v.RepositoryDocuments != nil {
+		res.RepositoryDocuments = encodeRepositoryDocumentWindowToBeginChangeResultRepositoryDocumentWindowTransport(v.RepositoryDocuments)
+	}
+	if v.RepairDrawings != nil {
+		res.RepairDrawings = encodeRepairDrawingEvidenceToBeginChangeResultRepairDrawingEvidenceTransport(v.RepairDrawings)
+	}
+	if v.Outcomes != nil {
+		res.Outcomes = encodeBriefOutcomesToBeginChangeResultBriefOutcomesTransport(v.Outcomes)
+	}
+
+	return res
+}
+
+func encodeArchitectBriefToBeginMigrationChangeResultArchitectBriefTransport(v *highbay.ArchitectBrief) *BeginMigrationChangeResultArchitectBriefTransport {
+	res := &BeginMigrationChangeResultArchitectBriefTransport{
+		ChangeID: &v.ChangeID,
+		Brief:    &v.Brief,
+		Revision: &v.Revision,
+	}
+	res.Attachments = make([]*BeginMigrationChangeResultArchitectBriefFileTransport, len(v.Attachments))
+	for i, val := range v.Attachments {
+		if val == nil {
+			res.Attachments[i] = nil
+			continue
+		}
+		res.Attachments[i] = encodeArchitectBriefFileToBeginMigrationChangeResultArchitectBriefFileTransport(val)
+	}
+	if v.Adoption != nil {
+		res.Adoption = encodeWorkspaceAdoptionToBeginMigrationChangeResultWorkspaceAdoptionTransport(v.Adoption)
+	}
+	if v.NextAction != nil {
+		res.NextAction = encodeBriefNextActionOutcomeToBeginMigrationChangeResultBriefNextActionOutcomeTransport(v.NextAction)
+	}
+	if v.RepositoryScope != nil {
+		res.RepositoryScope = encodeRepositoryScopeToBeginMigrationChangeResultRepositoryScopeTransport(v.RepositoryScope)
+	}
+	if v.RepositoryDocuments != nil {
+		res.RepositoryDocuments = encodeRepositoryDocumentWindowToBeginMigrationChangeResultRepositoryDocumentWindowTransport(v.RepositoryDocuments)
+	}
+	if v.RepairDrawings != nil {
+		res.RepairDrawings = encodeRepairDrawingEvidenceToBeginMigrationChangeResultRepairDrawingEvidenceTransport(v.RepairDrawings)
+	}
+	if v.Outcomes != nil {
+		res.Outcomes = encodeBriefOutcomesToBeginMigrationChangeResultBriefOutcomesTransport(v.Outcomes)
 	}
 
 	return res
@@ -80548,7 +84174,25 @@ func encodeBranchCommitToProposeChangeResultBranchCommitTransport(v *highbay.Bra
 	return res
 }
 
+func encodeBranchCommitToProposeChangeResultBranchCommitTransport2(v *highbay.BranchCommit) *ProposeChangeResultBranchCommitTransport {
+	res := &ProposeChangeResultBranchCommitTransport{
+		Branch:     &v.Branch,
+		HeadCommit: &v.HeadCommit,
+	}
+
+	return res
+}
+
 func encodeBranchCommitToReviseChangeResultBranchCommitTransport(v *highbay.BranchCommit) *ReviseChangeResultBranchCommitTransport {
+	res := &ReviseChangeResultBranchCommitTransport{
+		Branch:     &v.Branch,
+		HeadCommit: &v.HeadCommit,
+	}
+
+	return res
+}
+
+func encodeBranchCommitToReviseChangeResultBranchCommitTransport2(v *highbay.BranchCommit) *ReviseChangeResultBranchCommitTransport {
 	res := &ReviseChangeResultBranchCommitTransport{
 		Branch:     &v.Branch,
 		HeadCommit: &v.HeadCommit,
@@ -82439,6 +86083,50 @@ func encodeBriefDesignDirectionToAddressBriefCorrectionResultBriefDesignDirectio
 	return res
 }
 
+func encodeBriefDesignDirectionToBeginChangeResultBriefDesignDirectionTransport(v *highbay.BriefDesignDirection) *BeginChangeResultBriefDesignDirectionTransport {
+	res := &BeginChangeResultBriefDesignDirectionTransport{
+		SystemScope: &v.SystemScope,
+	}
+	res.Outcomes = make([]string, len(v.Outcomes))
+	for i, val := range v.Outcomes {
+		res.Outcomes[i] = val
+	}
+	if v.SourceReads != nil {
+		res.SourceReads = make([]*BeginChangeResultBriefSourceReadTransport, len(v.SourceReads))
+		for i, val := range v.SourceReads {
+			if val == nil {
+				res.SourceReads[i] = nil
+				continue
+			}
+			res.SourceReads[i] = encodeBriefSourceReadToBeginChangeResultBriefSourceReadTransport(val)
+		}
+	}
+
+	return res
+}
+
+func encodeBriefDesignDirectionToBeginMigrationChangeResultBriefDesignDirectionTransport(v *highbay.BriefDesignDirection) *BeginMigrationChangeResultBriefDesignDirectionTransport {
+	res := &BeginMigrationChangeResultBriefDesignDirectionTransport{
+		SystemScope: &v.SystemScope,
+	}
+	res.Outcomes = make([]string, len(v.Outcomes))
+	for i, val := range v.Outcomes {
+		res.Outcomes[i] = val
+	}
+	if v.SourceReads != nil {
+		res.SourceReads = make([]*BeginMigrationChangeResultBriefSourceReadTransport, len(v.SourceReads))
+		for i, val := range v.SourceReads {
+			if val == nil {
+				res.SourceReads[i] = nil
+				continue
+			}
+			res.SourceReads[i] = encodeBriefSourceReadToBeginMigrationChangeResultBriefSourceReadTransport(val)
+		}
+	}
+
+	return res
+}
+
 func encodeBriefDesignDirectionToGetBriefResultBriefDesignDirectionTransport(v *highbay.BriefDesignDirection) *GetBriefResultBriefDesignDirectionTransport {
 	res := &GetBriefResultBriefDesignDirectionTransport{
 		SystemScope: &v.SystemScope,
@@ -83288,6 +86976,32 @@ func encodeBriefOutcomeNumberToRecordBriefOutcomesResultBriefOutcomeNumberTransp
 	return res
 }
 
+func encodeBriefOutcomesToBeginChangeResultBriefOutcomesTransport(v *highbay.BriefOutcomes) *BeginChangeResultBriefOutcomesTransport {
+	res := &BeginChangeResultBriefOutcomesTransport{
+		Revision: &v.Revision,
+	}
+	if v.PlannedCommit != nil {
+		plannedCommit := BeginChangeResultRepositoryCommitTransport(*v.PlannedCommit)
+		res.PlannedCommit = &plannedCommit
+	}
+	res.Direction = encodeBriefDesignDirectionToBeginChangeResultBriefDesignDirectionTransport(v.Direction)
+
+	return res
+}
+
+func encodeBriefOutcomesToBeginMigrationChangeResultBriefOutcomesTransport(v *highbay.BriefOutcomes) *BeginMigrationChangeResultBriefOutcomesTransport {
+	res := &BeginMigrationChangeResultBriefOutcomesTransport{
+		Revision: &v.Revision,
+	}
+	if v.PlannedCommit != nil {
+		plannedCommit := BeginMigrationChangeResultRepositoryCommitTransport(*v.PlannedCommit)
+		res.PlannedCommit = &plannedCommit
+	}
+	res.Direction = encodeBriefDesignDirectionToBeginMigrationChangeResultBriefDesignDirectionTransport(v.Direction)
+
+	return res
+}
+
 func encodeBriefOutcomesToGetBriefResultBriefOutcomesTransport(v *highbay.BriefOutcomes) *GetBriefResultBriefOutcomesTransport {
 	res := &GetBriefResultBriefOutcomesTransport{
 		Revision: &v.Revision,
@@ -83423,6 +87137,28 @@ func encodeBriefScopeToRecordBriefOutcomesResultBriefScopeTransport4(v *highbay.
 
 func encodeBriefSourceReadToAddressBriefCorrectionResultBriefSourceReadTransport(v *highbay.BriefSourceRead) *AddressBriefCorrectionResultBriefSourceReadTransport {
 	res := &AddressBriefCorrectionResultBriefSourceReadTransport{
+		Label:    &v.Label,
+		Locator:  &v.Locator,
+		ReadAt:   v.ReadAt,
+		Observed: &v.Observed,
+	}
+
+	return res
+}
+
+func encodeBriefSourceReadToBeginChangeResultBriefSourceReadTransport(v *highbay.BriefSourceRead) *BeginChangeResultBriefSourceReadTransport {
+	res := &BeginChangeResultBriefSourceReadTransport{
+		Label:    &v.Label,
+		Locator:  &v.Locator,
+		ReadAt:   v.ReadAt,
+		Observed: &v.Observed,
+	}
+
+	return res
+}
+
+func encodeBriefSourceReadToBeginMigrationChangeResultBriefSourceReadTransport(v *highbay.BriefSourceRead) *BeginMigrationChangeResultBriefSourceReadTransport {
+	res := &BeginMigrationChangeResultBriefSourceReadTransport{
 		Label:    &v.Label,
 		Locator:  &v.Locator,
 		ReadAt:   v.ReadAt,
@@ -84284,6 +88020,716 @@ func encodeBuilderWaitingToGetBuilderAssignmentResultBuilderWaitingTransport(v *
 	return res
 }
 
+func encodeChangeCardToGetChangeResultChangeCardTransport(v *highbay.ChangeCard) *GetChangeResultChangeCardTransport {
+	res := &GetChangeResultChangeCardTransport{
+		ChangeID:        &v.ChangeID,
+		Status:          &v.Status,
+		Prompt:          &v.Prompt,
+		RevisionNote:    v.RevisionNote,
+		Summary:         &v.Summary,
+		ConfirmedBy:     v.ConfirmedBy,
+		RequestRevision: &v.RequestRevision,
+		SkepticStatus:   v.SkepticStatus,
+	}
+	if v.Ambiguities != nil {
+		res.Ambiguities = make([]*GetChangeResultAmbiguityQuestionTransport, len(v.Ambiguities))
+		for i, val := range v.Ambiguities {
+			if val == nil {
+				res.Ambiguities[i] = nil
+				continue
+			}
+			res.Ambiguities[i] = encodeAmbiguityQuestionToGetChangeResultAmbiguityQuestionTransport(val)
+		}
+	}
+	res.QuestionCarries = make([]*GetChangeResultQuestionCarryTransport, len(v.QuestionCarries))
+	for i, val := range v.QuestionCarries {
+		if val == nil {
+			res.QuestionCarries[i] = nil
+			continue
+		}
+		res.QuestionCarries[i] = encodeQuestionCarryToGetChangeResultQuestionCarryTransport(val)
+	}
+	res.EarlierAnswerReviews = make([]*GetChangeResultEarlierAnswerReviewTransport, len(v.EarlierAnswerReviews))
+	for i, val := range v.EarlierAnswerReviews {
+		if val == nil {
+			res.EarlierAnswerReviews[i] = nil
+			continue
+		}
+		res.EarlierAnswerReviews[i] = encodeEarlierAnswerReviewToGetChangeResultEarlierAnswerReviewTransport(val)
+	}
+	res.EarlierExampleReviews = make([]*GetChangeResultEarlierExampleReviewTransport, len(v.EarlierExampleReviews))
+	for i, val := range v.EarlierExampleReviews {
+		if val == nil {
+			res.EarlierExampleReviews[i] = nil
+			continue
+		}
+		res.EarlierExampleReviews[i] = encodeEarlierExampleReviewToGetChangeResultEarlierExampleReviewTransport(val)
+	}
+	res.EarlierPreservedReviews = make([]*GetChangeResultEarlierPreservedReviewTransport, len(v.EarlierPreservedReviews))
+	for i, val := range v.EarlierPreservedReviews {
+		if val == nil {
+			res.EarlierPreservedReviews[i] = nil
+			continue
+		}
+		res.EarlierPreservedReviews[i] = encodeEarlierPreservedReviewToGetChangeResultEarlierPreservedReviewTransport(val)
+	}
+	if v.Answers != nil {
+		res.Answers = make(map[string]string, len(v.Answers))
+		for key, val := range v.Answers {
+			tk := key
+			tv := val
+			res.Answers[tk] = tv
+		}
+	}
+	res.Examples = make([]*GetChangeResultAcceptanceExampleTransport, len(v.Examples))
+	for i, val := range v.Examples {
+		if val == nil {
+			res.Examples[i] = nil
+			continue
+		}
+		res.Examples[i] = encodeAcceptanceExampleToGetChangeResultAcceptanceExampleTransport2(val)
+	}
+	res.PreservedBehaviors = make([]string, len(v.PreservedBehaviors))
+	for i, val := range v.PreservedBehaviors {
+		res.PreservedBehaviors[i] = val
+	}
+	if v.Stories != nil {
+		res.Stories = make([]*GetChangeResultStorySummaryTransport, len(v.Stories))
+		for i, val := range v.Stories {
+			if val == nil {
+				res.Stories[i] = nil
+				continue
+			}
+			res.Stories[i] = encodeStorySummaryToGetChangeResultStorySummaryTransport(val)
+		}
+	}
+	res.BasedOn = make([]*GetChangeResultChangeRevisionTransport, len(v.BasedOn))
+	for i, val := range v.BasedOn {
+		if val == nil {
+			res.BasedOn[i] = nil
+			continue
+		}
+		res.BasedOn[i] = encodeChangeRevisionToGetChangeResultChangeRevisionTransport5(val)
+	}
+	if v.SkepticFindings != nil {
+		res.SkepticFindings = make([]*GetChangeResultSkepticFindingTransport, len(v.SkepticFindings))
+		for i, val := range v.SkepticFindings {
+			if val == nil {
+				res.SkepticFindings[i] = nil
+				continue
+			}
+			res.SkepticFindings[i] = encodeSkepticFindingToGetChangeResultSkepticFindingTransport(val)
+		}
+	}
+	if v.Approval != nil {
+		res.Approval = encodePromotionApprovalToGetChangeResultPromotionApprovalTransport(v.Approval)
+	}
+	if v.UnverifiedApproval != nil {
+		res.UnverifiedApproval = encodeUnverifiedApprovalToGetChangeResultUnverifiedApprovalTransport(v.UnverifiedApproval)
+	}
+	if v.LastMerge != nil {
+		res.LastMerge = encodeMergedChangeToGetChangeResultMergedChangeTransport(v.LastMerge)
+	}
+	if v.LandedApproval != nil {
+		res.LandedApproval = encodePromotionApprovalToGetChangeResultPromotionApprovalTransport3(v.LandedApproval)
+	}
+	if v.DraftAnswers != nil {
+		res.DraftAnswers = make(map[string]string, len(v.DraftAnswers))
+		for key, val := range v.DraftAnswers {
+			tk := key
+			tv := val
+			res.DraftAnswers[tk] = tv
+		}
+	}
+	if v.PendingAnswers != nil {
+		res.PendingAnswers = make(map[string]string, len(v.PendingAnswers))
+		for key, val := range v.PendingAnswers {
+			tk := key
+			tv := val
+			res.PendingAnswers[tk] = tv
+		}
+	}
+	if v.ProposedRevision != nil {
+		res.ProposedRevision = encodeProposedRevisionToGetChangeResultProposedRevisionTransport(v.ProposedRevision)
+	}
+	if v.EarlyAgreementReview != nil {
+		res.EarlyAgreementReview = encodeEarlyAgreementReviewToGetChangeResultEarlyAgreementReviewTransport(v.EarlyAgreementReview)
+	}
+	if v.DesignUpdates != nil {
+		res.DesignUpdates = encodeDesignUpdatesToGetChangeResultDesignUpdatesTransport(v.DesignUpdates)
+	}
+
+	return res
+}
+
+func encodeChangeCardToProposeChangeResultChangeCardTransport(v *highbay.ChangeCard) *ProposeChangeResultChangeCardTransport {
+	res := &ProposeChangeResultChangeCardTransport{
+		ChangeID:        &v.ChangeID,
+		Status:          &v.Status,
+		Prompt:          &v.Prompt,
+		RevisionNote:    v.RevisionNote,
+		Summary:         &v.Summary,
+		ConfirmedBy:     v.ConfirmedBy,
+		RequestRevision: &v.RequestRevision,
+		SkepticStatus:   v.SkepticStatus,
+	}
+	if v.Ambiguities != nil {
+		res.Ambiguities = make([]*ProposeChangeResultAmbiguityQuestionTransport, len(v.Ambiguities))
+		for i, val := range v.Ambiguities {
+			if val == nil {
+				res.Ambiguities[i] = nil
+				continue
+			}
+			res.Ambiguities[i] = encodeAmbiguityQuestionToProposeChangeResultAmbiguityQuestionTransport(val)
+		}
+	}
+	res.QuestionCarries = make([]*ProposeChangeResultQuestionCarryTransport, len(v.QuestionCarries))
+	for i, val := range v.QuestionCarries {
+		if val == nil {
+			res.QuestionCarries[i] = nil
+			continue
+		}
+		res.QuestionCarries[i] = encodeQuestionCarryToProposeChangeResultQuestionCarryTransport(val)
+	}
+	res.EarlierAnswerReviews = make([]*ProposeChangeResultEarlierAnswerReviewTransport, len(v.EarlierAnswerReviews))
+	for i, val := range v.EarlierAnswerReviews {
+		if val == nil {
+			res.EarlierAnswerReviews[i] = nil
+			continue
+		}
+		res.EarlierAnswerReviews[i] = encodeEarlierAnswerReviewToProposeChangeResultEarlierAnswerReviewTransport(val)
+	}
+	res.EarlierExampleReviews = make([]*ProposeChangeResultEarlierExampleReviewTransport, len(v.EarlierExampleReviews))
+	for i, val := range v.EarlierExampleReviews {
+		if val == nil {
+			res.EarlierExampleReviews[i] = nil
+			continue
+		}
+		res.EarlierExampleReviews[i] = encodeEarlierExampleReviewToProposeChangeResultEarlierExampleReviewTransport(val)
+	}
+	res.EarlierPreservedReviews = make([]*ProposeChangeResultEarlierPreservedReviewTransport, len(v.EarlierPreservedReviews))
+	for i, val := range v.EarlierPreservedReviews {
+		if val == nil {
+			res.EarlierPreservedReviews[i] = nil
+			continue
+		}
+		res.EarlierPreservedReviews[i] = encodeEarlierPreservedReviewToProposeChangeResultEarlierPreservedReviewTransport(val)
+	}
+	if v.Answers != nil {
+		res.Answers = make(map[string]string, len(v.Answers))
+		for key, val := range v.Answers {
+			tk := key
+			tv := val
+			res.Answers[tk] = tv
+		}
+	}
+	res.Examples = make([]*ProposeChangeResultAcceptanceExampleTransport, len(v.Examples))
+	for i, val := range v.Examples {
+		if val == nil {
+			res.Examples[i] = nil
+			continue
+		}
+		res.Examples[i] = encodeAcceptanceExampleToProposeChangeResultAcceptanceExampleTransport2(val)
+	}
+	res.PreservedBehaviors = make([]string, len(v.PreservedBehaviors))
+	for i, val := range v.PreservedBehaviors {
+		res.PreservedBehaviors[i] = val
+	}
+	if v.Stories != nil {
+		res.Stories = make([]*ProposeChangeResultStorySummaryTransport, len(v.Stories))
+		for i, val := range v.Stories {
+			if val == nil {
+				res.Stories[i] = nil
+				continue
+			}
+			res.Stories[i] = encodeStorySummaryToProposeChangeResultStorySummaryTransport(val)
+		}
+	}
+	res.BasedOn = make([]*ProposeChangeResultChangeRevisionTransport, len(v.BasedOn))
+	for i, val := range v.BasedOn {
+		if val == nil {
+			res.BasedOn[i] = nil
+			continue
+		}
+		res.BasedOn[i] = encodeChangeRevisionToProposeChangeResultChangeRevisionTransport5(val)
+	}
+	if v.SkepticFindings != nil {
+		res.SkepticFindings = make([]*ProposeChangeResultSkepticFindingTransport, len(v.SkepticFindings))
+		for i, val := range v.SkepticFindings {
+			if val == nil {
+				res.SkepticFindings[i] = nil
+				continue
+			}
+			res.SkepticFindings[i] = encodeSkepticFindingToProposeChangeResultSkepticFindingTransport(val)
+		}
+	}
+	if v.Approval != nil {
+		res.Approval = encodePromotionApprovalToProposeChangeResultPromotionApprovalTransport(v.Approval)
+	}
+	if v.UnverifiedApproval != nil {
+		res.UnverifiedApproval = encodeUnverifiedApprovalToProposeChangeResultUnverifiedApprovalTransport(v.UnverifiedApproval)
+	}
+	if v.LastMerge != nil {
+		res.LastMerge = encodeMergedChangeToProposeChangeResultMergedChangeTransport(v.LastMerge)
+	}
+	if v.LandedApproval != nil {
+		res.LandedApproval = encodePromotionApprovalToProposeChangeResultPromotionApprovalTransport3(v.LandedApproval)
+	}
+	if v.DraftAnswers != nil {
+		res.DraftAnswers = make(map[string]string, len(v.DraftAnswers))
+		for key, val := range v.DraftAnswers {
+			tk := key
+			tv := val
+			res.DraftAnswers[tk] = tv
+		}
+	}
+	if v.PendingAnswers != nil {
+		res.PendingAnswers = make(map[string]string, len(v.PendingAnswers))
+		for key, val := range v.PendingAnswers {
+			tk := key
+			tv := val
+			res.PendingAnswers[tk] = tv
+		}
+	}
+	if v.ProposedRevision != nil {
+		res.ProposedRevision = encodeProposedRevisionToProposeChangeResultProposedRevisionTransport(v.ProposedRevision)
+	}
+	if v.EarlyAgreementReview != nil {
+		res.EarlyAgreementReview = encodeEarlyAgreementReviewToProposeChangeResultEarlyAgreementReviewTransport(v.EarlyAgreementReview)
+	}
+	if v.DesignUpdates != nil {
+		res.DesignUpdates = encodeDesignUpdatesToProposeChangeResultDesignUpdatesTransport(v.DesignUpdates)
+	}
+
+	return res
+}
+
+func encodeChangeCardToProposeChangeResultChangeCardTransport2(v *highbay.ChangeCard) *ProposeChangeResultChangeCardTransport {
+	res := &ProposeChangeResultChangeCardTransport{
+		ChangeID:        &v.ChangeID,
+		Status:          &v.Status,
+		Prompt:          &v.Prompt,
+		RevisionNote:    v.RevisionNote,
+		Summary:         &v.Summary,
+		ConfirmedBy:     v.ConfirmedBy,
+		RequestRevision: &v.RequestRevision,
+		SkepticStatus:   v.SkepticStatus,
+	}
+	if v.Ambiguities != nil {
+		res.Ambiguities = make([]*ProposeChangeResultAmbiguityQuestionTransport, len(v.Ambiguities))
+		for i, val := range v.Ambiguities {
+			if val == nil {
+				res.Ambiguities[i] = nil
+				continue
+			}
+			res.Ambiguities[i] = encodeAmbiguityQuestionToProposeChangeResultAmbiguityQuestionTransport3(val)
+		}
+	}
+	res.QuestionCarries = make([]*ProposeChangeResultQuestionCarryTransport, len(v.QuestionCarries))
+	for i, val := range v.QuestionCarries {
+		if val == nil {
+			res.QuestionCarries[i] = nil
+			continue
+		}
+		res.QuestionCarries[i] = encodeQuestionCarryToProposeChangeResultQuestionCarryTransport3(val)
+	}
+	res.EarlierAnswerReviews = make([]*ProposeChangeResultEarlierAnswerReviewTransport, len(v.EarlierAnswerReviews))
+	for i, val := range v.EarlierAnswerReviews {
+		if val == nil {
+			res.EarlierAnswerReviews[i] = nil
+			continue
+		}
+		res.EarlierAnswerReviews[i] = encodeEarlierAnswerReviewToProposeChangeResultEarlierAnswerReviewTransport3(val)
+	}
+	res.EarlierExampleReviews = make([]*ProposeChangeResultEarlierExampleReviewTransport, len(v.EarlierExampleReviews))
+	for i, val := range v.EarlierExampleReviews {
+		if val == nil {
+			res.EarlierExampleReviews[i] = nil
+			continue
+		}
+		res.EarlierExampleReviews[i] = encodeEarlierExampleReviewToProposeChangeResultEarlierExampleReviewTransport3(val)
+	}
+	res.EarlierPreservedReviews = make([]*ProposeChangeResultEarlierPreservedReviewTransport, len(v.EarlierPreservedReviews))
+	for i, val := range v.EarlierPreservedReviews {
+		if val == nil {
+			res.EarlierPreservedReviews[i] = nil
+			continue
+		}
+		res.EarlierPreservedReviews[i] = encodeEarlierPreservedReviewToProposeChangeResultEarlierPreservedReviewTransport3(val)
+	}
+	if v.Answers != nil {
+		res.Answers = make(map[string]string, len(v.Answers))
+		for key, val := range v.Answers {
+			tk := key
+			tv := val
+			res.Answers[tk] = tv
+		}
+	}
+	res.Examples = make([]*ProposeChangeResultAcceptanceExampleTransport, len(v.Examples))
+	for i, val := range v.Examples {
+		if val == nil {
+			res.Examples[i] = nil
+			continue
+		}
+		res.Examples[i] = encodeAcceptanceExampleToProposeChangeResultAcceptanceExampleTransport7(val)
+	}
+	res.PreservedBehaviors = make([]string, len(v.PreservedBehaviors))
+	for i, val := range v.PreservedBehaviors {
+		res.PreservedBehaviors[i] = val
+	}
+	if v.Stories != nil {
+		res.Stories = make([]*ProposeChangeResultStorySummaryTransport, len(v.Stories))
+		for i, val := range v.Stories {
+			if val == nil {
+				res.Stories[i] = nil
+				continue
+			}
+			res.Stories[i] = encodeStorySummaryToProposeChangeResultStorySummaryTransport3(val)
+		}
+	}
+	res.BasedOn = make([]*ProposeChangeResultChangeRevisionTransport, len(v.BasedOn))
+	for i, val := range v.BasedOn {
+		if val == nil {
+			res.BasedOn[i] = nil
+			continue
+		}
+		res.BasedOn[i] = encodeChangeRevisionToProposeChangeResultChangeRevisionTransport20(val)
+	}
+	if v.SkepticFindings != nil {
+		res.SkepticFindings = make([]*ProposeChangeResultSkepticFindingTransport, len(v.SkepticFindings))
+		for i, val := range v.SkepticFindings {
+			if val == nil {
+				res.SkepticFindings[i] = nil
+				continue
+			}
+			res.SkepticFindings[i] = encodeSkepticFindingToProposeChangeResultSkepticFindingTransport4(val)
+		}
+	}
+	if v.Approval != nil {
+		res.Approval = encodePromotionApprovalToProposeChangeResultPromotionApprovalTransport4(v.Approval)
+	}
+	if v.UnverifiedApproval != nil {
+		res.UnverifiedApproval = encodeUnverifiedApprovalToProposeChangeResultUnverifiedApprovalTransport2(v.UnverifiedApproval)
+	}
+	if v.LastMerge != nil {
+		res.LastMerge = encodeMergedChangeToProposeChangeResultMergedChangeTransport2(v.LastMerge)
+	}
+	if v.LandedApproval != nil {
+		res.LandedApproval = encodePromotionApprovalToProposeChangeResultPromotionApprovalTransport6(v.LandedApproval)
+	}
+	if v.DraftAnswers != nil {
+		res.DraftAnswers = make(map[string]string, len(v.DraftAnswers))
+		for key, val := range v.DraftAnswers {
+			tk := key
+			tv := val
+			res.DraftAnswers[tk] = tv
+		}
+	}
+	if v.PendingAnswers != nil {
+		res.PendingAnswers = make(map[string]string, len(v.PendingAnswers))
+		for key, val := range v.PendingAnswers {
+			tk := key
+			tv := val
+			res.PendingAnswers[tk] = tv
+		}
+	}
+	if v.ProposedRevision != nil {
+		res.ProposedRevision = encodeProposedRevisionToProposeChangeResultProposedRevisionTransport2(v.ProposedRevision)
+	}
+	if v.EarlyAgreementReview != nil {
+		res.EarlyAgreementReview = encodeEarlyAgreementReviewToProposeChangeResultEarlyAgreementReviewTransport2(v.EarlyAgreementReview)
+	}
+	if v.DesignUpdates != nil {
+		res.DesignUpdates = encodeDesignUpdatesToProposeChangeResultDesignUpdatesTransport2(v.DesignUpdates)
+	}
+
+	return res
+}
+
+func encodeChangeCardToReviseChangeResultChangeCardTransport(v *highbay.ChangeCard) *ReviseChangeResultChangeCardTransport {
+	res := &ReviseChangeResultChangeCardTransport{
+		ChangeID:        &v.ChangeID,
+		Status:          &v.Status,
+		Prompt:          &v.Prompt,
+		RevisionNote:    v.RevisionNote,
+		Summary:         &v.Summary,
+		ConfirmedBy:     v.ConfirmedBy,
+		RequestRevision: &v.RequestRevision,
+		SkepticStatus:   v.SkepticStatus,
+	}
+	if v.Ambiguities != nil {
+		res.Ambiguities = make([]*ReviseChangeResultAmbiguityQuestionTransport, len(v.Ambiguities))
+		for i, val := range v.Ambiguities {
+			if val == nil {
+				res.Ambiguities[i] = nil
+				continue
+			}
+			res.Ambiguities[i] = encodeAmbiguityQuestionToReviseChangeResultAmbiguityQuestionTransport(val)
+		}
+	}
+	res.QuestionCarries = make([]*ReviseChangeResultQuestionCarryTransport, len(v.QuestionCarries))
+	for i, val := range v.QuestionCarries {
+		if val == nil {
+			res.QuestionCarries[i] = nil
+			continue
+		}
+		res.QuestionCarries[i] = encodeQuestionCarryToReviseChangeResultQuestionCarryTransport(val)
+	}
+	res.EarlierAnswerReviews = make([]*ReviseChangeResultEarlierAnswerReviewTransport, len(v.EarlierAnswerReviews))
+	for i, val := range v.EarlierAnswerReviews {
+		if val == nil {
+			res.EarlierAnswerReviews[i] = nil
+			continue
+		}
+		res.EarlierAnswerReviews[i] = encodeEarlierAnswerReviewToReviseChangeResultEarlierAnswerReviewTransport(val)
+	}
+	res.EarlierExampleReviews = make([]*ReviseChangeResultEarlierExampleReviewTransport, len(v.EarlierExampleReviews))
+	for i, val := range v.EarlierExampleReviews {
+		if val == nil {
+			res.EarlierExampleReviews[i] = nil
+			continue
+		}
+		res.EarlierExampleReviews[i] = encodeEarlierExampleReviewToReviseChangeResultEarlierExampleReviewTransport(val)
+	}
+	res.EarlierPreservedReviews = make([]*ReviseChangeResultEarlierPreservedReviewTransport, len(v.EarlierPreservedReviews))
+	for i, val := range v.EarlierPreservedReviews {
+		if val == nil {
+			res.EarlierPreservedReviews[i] = nil
+			continue
+		}
+		res.EarlierPreservedReviews[i] = encodeEarlierPreservedReviewToReviseChangeResultEarlierPreservedReviewTransport(val)
+	}
+	if v.Answers != nil {
+		res.Answers = make(map[string]string, len(v.Answers))
+		for key, val := range v.Answers {
+			tk := key
+			tv := val
+			res.Answers[tk] = tv
+		}
+	}
+	res.Examples = make([]*ReviseChangeResultAcceptanceExampleTransport, len(v.Examples))
+	for i, val := range v.Examples {
+		if val == nil {
+			res.Examples[i] = nil
+			continue
+		}
+		res.Examples[i] = encodeAcceptanceExampleToReviseChangeResultAcceptanceExampleTransport2(val)
+	}
+	res.PreservedBehaviors = make([]string, len(v.PreservedBehaviors))
+	for i, val := range v.PreservedBehaviors {
+		res.PreservedBehaviors[i] = val
+	}
+	if v.Stories != nil {
+		res.Stories = make([]*ReviseChangeResultStorySummaryTransport, len(v.Stories))
+		for i, val := range v.Stories {
+			if val == nil {
+				res.Stories[i] = nil
+				continue
+			}
+			res.Stories[i] = encodeStorySummaryToReviseChangeResultStorySummaryTransport(val)
+		}
+	}
+	res.BasedOn = make([]*ReviseChangeResultChangeRevisionTransport, len(v.BasedOn))
+	for i, val := range v.BasedOn {
+		if val == nil {
+			res.BasedOn[i] = nil
+			continue
+		}
+		res.BasedOn[i] = encodeChangeRevisionToReviseChangeResultChangeRevisionTransport5(val)
+	}
+	if v.SkepticFindings != nil {
+		res.SkepticFindings = make([]*ReviseChangeResultSkepticFindingTransport, len(v.SkepticFindings))
+		for i, val := range v.SkepticFindings {
+			if val == nil {
+				res.SkepticFindings[i] = nil
+				continue
+			}
+			res.SkepticFindings[i] = encodeSkepticFindingToReviseChangeResultSkepticFindingTransport(val)
+		}
+	}
+	if v.Approval != nil {
+		res.Approval = encodePromotionApprovalToReviseChangeResultPromotionApprovalTransport(v.Approval)
+	}
+	if v.UnverifiedApproval != nil {
+		res.UnverifiedApproval = encodeUnverifiedApprovalToReviseChangeResultUnverifiedApprovalTransport(v.UnverifiedApproval)
+	}
+	if v.LastMerge != nil {
+		res.LastMerge = encodeMergedChangeToReviseChangeResultMergedChangeTransport(v.LastMerge)
+	}
+	if v.LandedApproval != nil {
+		res.LandedApproval = encodePromotionApprovalToReviseChangeResultPromotionApprovalTransport3(v.LandedApproval)
+	}
+	if v.DraftAnswers != nil {
+		res.DraftAnswers = make(map[string]string, len(v.DraftAnswers))
+		for key, val := range v.DraftAnswers {
+			tk := key
+			tv := val
+			res.DraftAnswers[tk] = tv
+		}
+	}
+	if v.PendingAnswers != nil {
+		res.PendingAnswers = make(map[string]string, len(v.PendingAnswers))
+		for key, val := range v.PendingAnswers {
+			tk := key
+			tv := val
+			res.PendingAnswers[tk] = tv
+		}
+	}
+	if v.ProposedRevision != nil {
+		res.ProposedRevision = encodeProposedRevisionToReviseChangeResultProposedRevisionTransport(v.ProposedRevision)
+	}
+	if v.EarlyAgreementReview != nil {
+		res.EarlyAgreementReview = encodeEarlyAgreementReviewToReviseChangeResultEarlyAgreementReviewTransport(v.EarlyAgreementReview)
+	}
+	if v.DesignUpdates != nil {
+		res.DesignUpdates = encodeDesignUpdatesToReviseChangeResultDesignUpdatesTransport(v.DesignUpdates)
+	}
+
+	return res
+}
+
+func encodeChangeCardToReviseChangeResultChangeCardTransport2(v *highbay.ChangeCard) *ReviseChangeResultChangeCardTransport {
+	res := &ReviseChangeResultChangeCardTransport{
+		ChangeID:        &v.ChangeID,
+		Status:          &v.Status,
+		Prompt:          &v.Prompt,
+		RevisionNote:    v.RevisionNote,
+		Summary:         &v.Summary,
+		ConfirmedBy:     v.ConfirmedBy,
+		RequestRevision: &v.RequestRevision,
+		SkepticStatus:   v.SkepticStatus,
+	}
+	if v.Ambiguities != nil {
+		res.Ambiguities = make([]*ReviseChangeResultAmbiguityQuestionTransport, len(v.Ambiguities))
+		for i, val := range v.Ambiguities {
+			if val == nil {
+				res.Ambiguities[i] = nil
+				continue
+			}
+			res.Ambiguities[i] = encodeAmbiguityQuestionToReviseChangeResultAmbiguityQuestionTransport3(val)
+		}
+	}
+	res.QuestionCarries = make([]*ReviseChangeResultQuestionCarryTransport, len(v.QuestionCarries))
+	for i, val := range v.QuestionCarries {
+		if val == nil {
+			res.QuestionCarries[i] = nil
+			continue
+		}
+		res.QuestionCarries[i] = encodeQuestionCarryToReviseChangeResultQuestionCarryTransport3(val)
+	}
+	res.EarlierAnswerReviews = make([]*ReviseChangeResultEarlierAnswerReviewTransport, len(v.EarlierAnswerReviews))
+	for i, val := range v.EarlierAnswerReviews {
+		if val == nil {
+			res.EarlierAnswerReviews[i] = nil
+			continue
+		}
+		res.EarlierAnswerReviews[i] = encodeEarlierAnswerReviewToReviseChangeResultEarlierAnswerReviewTransport3(val)
+	}
+	res.EarlierExampleReviews = make([]*ReviseChangeResultEarlierExampleReviewTransport, len(v.EarlierExampleReviews))
+	for i, val := range v.EarlierExampleReviews {
+		if val == nil {
+			res.EarlierExampleReviews[i] = nil
+			continue
+		}
+		res.EarlierExampleReviews[i] = encodeEarlierExampleReviewToReviseChangeResultEarlierExampleReviewTransport3(val)
+	}
+	res.EarlierPreservedReviews = make([]*ReviseChangeResultEarlierPreservedReviewTransport, len(v.EarlierPreservedReviews))
+	for i, val := range v.EarlierPreservedReviews {
+		if val == nil {
+			res.EarlierPreservedReviews[i] = nil
+			continue
+		}
+		res.EarlierPreservedReviews[i] = encodeEarlierPreservedReviewToReviseChangeResultEarlierPreservedReviewTransport3(val)
+	}
+	if v.Answers != nil {
+		res.Answers = make(map[string]string, len(v.Answers))
+		for key, val := range v.Answers {
+			tk := key
+			tv := val
+			res.Answers[tk] = tv
+		}
+	}
+	res.Examples = make([]*ReviseChangeResultAcceptanceExampleTransport, len(v.Examples))
+	for i, val := range v.Examples {
+		if val == nil {
+			res.Examples[i] = nil
+			continue
+		}
+		res.Examples[i] = encodeAcceptanceExampleToReviseChangeResultAcceptanceExampleTransport7(val)
+	}
+	res.PreservedBehaviors = make([]string, len(v.PreservedBehaviors))
+	for i, val := range v.PreservedBehaviors {
+		res.PreservedBehaviors[i] = val
+	}
+	if v.Stories != nil {
+		res.Stories = make([]*ReviseChangeResultStorySummaryTransport, len(v.Stories))
+		for i, val := range v.Stories {
+			if val == nil {
+				res.Stories[i] = nil
+				continue
+			}
+			res.Stories[i] = encodeStorySummaryToReviseChangeResultStorySummaryTransport3(val)
+		}
+	}
+	res.BasedOn = make([]*ReviseChangeResultChangeRevisionTransport, len(v.BasedOn))
+	for i, val := range v.BasedOn {
+		if val == nil {
+			res.BasedOn[i] = nil
+			continue
+		}
+		res.BasedOn[i] = encodeChangeRevisionToReviseChangeResultChangeRevisionTransport20(val)
+	}
+	if v.SkepticFindings != nil {
+		res.SkepticFindings = make([]*ReviseChangeResultSkepticFindingTransport, len(v.SkepticFindings))
+		for i, val := range v.SkepticFindings {
+			if val == nil {
+				res.SkepticFindings[i] = nil
+				continue
+			}
+			res.SkepticFindings[i] = encodeSkepticFindingToReviseChangeResultSkepticFindingTransport4(val)
+		}
+	}
+	if v.Approval != nil {
+		res.Approval = encodePromotionApprovalToReviseChangeResultPromotionApprovalTransport4(v.Approval)
+	}
+	if v.UnverifiedApproval != nil {
+		res.UnverifiedApproval = encodeUnverifiedApprovalToReviseChangeResultUnverifiedApprovalTransport2(v.UnverifiedApproval)
+	}
+	if v.LastMerge != nil {
+		res.LastMerge = encodeMergedChangeToReviseChangeResultMergedChangeTransport2(v.LastMerge)
+	}
+	if v.LandedApproval != nil {
+		res.LandedApproval = encodePromotionApprovalToReviseChangeResultPromotionApprovalTransport6(v.LandedApproval)
+	}
+	if v.DraftAnswers != nil {
+		res.DraftAnswers = make(map[string]string, len(v.DraftAnswers))
+		for key, val := range v.DraftAnswers {
+			tk := key
+			tv := val
+			res.DraftAnswers[tk] = tv
+		}
+	}
+	if v.PendingAnswers != nil {
+		res.PendingAnswers = make(map[string]string, len(v.PendingAnswers))
+		for key, val := range v.PendingAnswers {
+			tk := key
+			tv := val
+			res.PendingAnswers[tk] = tv
+		}
+	}
+	if v.ProposedRevision != nil {
+		res.ProposedRevision = encodeProposedRevisionToReviseChangeResultProposedRevisionTransport2(v.ProposedRevision)
+	}
+	if v.EarlyAgreementReview != nil {
+		res.EarlyAgreementReview = encodeEarlyAgreementReviewToReviseChangeResultEarlyAgreementReviewTransport2(v.EarlyAgreementReview)
+	}
+	if v.DesignUpdates != nil {
+		res.DesignUpdates = encodeDesignUpdatesToReviseChangeResultDesignUpdatesTransport2(v.DesignUpdates)
+	}
+
+	return res
+}
+
 func encodeChangeRevisionToApproveMergeResultChangeRevisionTransport(v *highbay.ChangeRevision) *ApproveMergeResultChangeRevisionTransport {
 	res := &ApproveMergeResultChangeRevisionTransport{
 		ChangeID:        &v.ChangeID,
@@ -84968,6 +89414,42 @@ func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport15(v *highb
 	return res
 }
 
+func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport16(v *highbay.ChangeRevision) *ProposeChangeResultChangeRevisionTransport {
+	res := &ProposeChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport17(v *highbay.ChangeRevision) *ProposeChangeResultChangeRevisionTransport {
+	res := &ProposeChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport18(v *highbay.ChangeRevision) *ProposeChangeResultChangeRevisionTransport {
+	res := &ProposeChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport19(v *highbay.ChangeRevision) *ProposeChangeResultChangeRevisionTransport {
+	res := &ProposeChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
 func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport2(v *highbay.ChangeRevision) *ProposeChangeResultChangeRevisionTransport {
 	res := &ProposeChangeResultChangeRevisionTransport{
 		ChangeID:        &v.ChangeID,
@@ -84977,7 +89459,115 @@ func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport2(v *highba
 	return res
 }
 
+func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport20(v *highbay.ChangeRevision) *ProposeChangeResultChangeRevisionTransport {
+	res := &ProposeChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport21(v *highbay.ChangeRevision) *ProposeChangeResultChangeRevisionTransport {
+	res := &ProposeChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport22(v *highbay.ChangeRevision) *ProposeChangeResultChangeRevisionTransport {
+	res := &ProposeChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport23(v *highbay.ChangeRevision) *ProposeChangeResultChangeRevisionTransport {
+	res := &ProposeChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport24(v *highbay.ChangeRevision) *ProposeChangeResultChangeRevisionTransport {
+	res := &ProposeChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport25(v *highbay.ChangeRevision) *ProposeChangeResultChangeRevisionTransport {
+	res := &ProposeChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport26(v *highbay.ChangeRevision) *ProposeChangeResultChangeRevisionTransport {
+	res := &ProposeChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport27(v *highbay.ChangeRevision) *ProposeChangeResultChangeRevisionTransport {
+	res := &ProposeChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport28(v *highbay.ChangeRevision) *ProposeChangeResultChangeRevisionTransport {
+	res := &ProposeChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport29(v *highbay.ChangeRevision) *ProposeChangeResultChangeRevisionTransport {
+	res := &ProposeChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
 func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport3(v *highbay.ChangeRevision) *ProposeChangeResultChangeRevisionTransport {
+	res := &ProposeChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport30(v *highbay.ChangeRevision) *ProposeChangeResultChangeRevisionTransport {
+	res := &ProposeChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport31(v *highbay.ChangeRevision) *ProposeChangeResultChangeRevisionTransport {
 	res := &ProposeChangeResultChangeRevisionTransport{
 		ChangeID:        &v.ChangeID,
 		RequestRevision: &v.RequestRevision,
@@ -85346,6 +89936,42 @@ func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport15(v *highba
 	return res
 }
 
+func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport16(v *highbay.ChangeRevision) *ReviseChangeResultChangeRevisionTransport {
+	res := &ReviseChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport17(v *highbay.ChangeRevision) *ReviseChangeResultChangeRevisionTransport {
+	res := &ReviseChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport18(v *highbay.ChangeRevision) *ReviseChangeResultChangeRevisionTransport {
+	res := &ReviseChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport19(v *highbay.ChangeRevision) *ReviseChangeResultChangeRevisionTransport {
+	res := &ReviseChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
 func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport2(v *highbay.ChangeRevision) *ReviseChangeResultChangeRevisionTransport {
 	res := &ReviseChangeResultChangeRevisionTransport{
 		ChangeID:        &v.ChangeID,
@@ -85355,7 +89981,115 @@ func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport2(v *highbay
 	return res
 }
 
+func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport20(v *highbay.ChangeRevision) *ReviseChangeResultChangeRevisionTransport {
+	res := &ReviseChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport21(v *highbay.ChangeRevision) *ReviseChangeResultChangeRevisionTransport {
+	res := &ReviseChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport22(v *highbay.ChangeRevision) *ReviseChangeResultChangeRevisionTransport {
+	res := &ReviseChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport23(v *highbay.ChangeRevision) *ReviseChangeResultChangeRevisionTransport {
+	res := &ReviseChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport24(v *highbay.ChangeRevision) *ReviseChangeResultChangeRevisionTransport {
+	res := &ReviseChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport25(v *highbay.ChangeRevision) *ReviseChangeResultChangeRevisionTransport {
+	res := &ReviseChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport26(v *highbay.ChangeRevision) *ReviseChangeResultChangeRevisionTransport {
+	res := &ReviseChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport27(v *highbay.ChangeRevision) *ReviseChangeResultChangeRevisionTransport {
+	res := &ReviseChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport28(v *highbay.ChangeRevision) *ReviseChangeResultChangeRevisionTransport {
+	res := &ReviseChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport29(v *highbay.ChangeRevision) *ReviseChangeResultChangeRevisionTransport {
+	res := &ReviseChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
 func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport3(v *highbay.ChangeRevision) *ReviseChangeResultChangeRevisionTransport {
+	res := &ReviseChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport30(v *highbay.ChangeRevision) *ReviseChangeResultChangeRevisionTransport {
+	res := &ReviseChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport31(v *highbay.ChangeRevision) *ReviseChangeResultChangeRevisionTransport {
 	res := &ReviseChangeResultChangeRevisionTransport{
 		ChangeID:        &v.ChangeID,
 		RequestRevision: &v.RequestRevision,
@@ -85424,18 +90158,29 @@ func encodeChangeSummaryToListChangesResultChangeSummaryTransport(v *highbay.Cha
 		Summary:                &v.Summary,
 		Status:                 &v.Status,
 		RequestRevision:        &v.RequestRevision,
-		VerificationUnreadable: &v.VerificationUnreadable,
 		ProposedRevision:       v.ProposedRevision,
 		SavedAt:                &v.SavedAt,
-	}
-	if v.LatestVerification != nil {
-		res.LatestVerification = encodeVerificationRunSummaryToListChangesResultVerificationRunSummaryTransport(v.LatestVerification)
+		VerificationUnreadable: &v.VerificationUnreadable,
 	}
 	if v.LastMerge != nil {
 		res.LastMerge = encodeMergedChangeToListChangesResultMergedChangeTransport(v.LastMerge)
 	}
 	if v.DrawingRefresh != nil {
 		res.DrawingRefresh = encodePendingDrawingRefreshToListChangesResultPendingDrawingRefreshTransport(v.DrawingRefresh)
+	}
+	if v.LatestVerification != nil {
+		res.LatestVerification = encodeVerificationRunSummaryToListChangesResultVerificationRunSummaryTransport(v.LatestVerification)
+	}
+
+	return res
+}
+
+func encodeChangeVerificationToGetChangeResultChangeVerificationTransport(v *highbay.ChangeVerification) *GetChangeResultChangeVerificationTransport {
+	res := &GetChangeResultChangeVerificationTransport{
+		VerificationUnreadable: &v.VerificationUnreadable,
+	}
+	if v.LatestVerification != nil {
+		res.LatestVerification = encodeVerificationRunSummaryToGetChangeResultVerificationRunSummaryTransport(v.LatestVerification)
 	}
 
 	return res
@@ -86660,6 +91405,28 @@ func encodeDesignAnswerToProposeChangeResultDesignAnswerTransport2(v *highbay.De
 	return res
 }
 
+func encodeDesignAnswerToProposeChangeResultDesignAnswerTransport3(v *highbay.DesignAnswer) *ProposeChangeResultDesignAnswerTransport {
+	res := &ProposeChangeResultDesignAnswerTransport{
+		DecisionKey:  &v.DecisionKey,
+		Answer:       &v.Answer,
+		Selection:    &v.Selection,
+		SeenRevision: &v.SeenRevision,
+	}
+
+	return res
+}
+
+func encodeDesignAnswerToProposeChangeResultDesignAnswerTransport4(v *highbay.DesignAnswer) *ProposeChangeResultDesignAnswerTransport {
+	res := &ProposeChangeResultDesignAnswerTransport{
+		DecisionKey:  &v.DecisionKey,
+		Answer:       &v.Answer,
+		Selection:    &v.Selection,
+		SeenRevision: &v.SeenRevision,
+	}
+
+	return res
+}
+
 func encodeDesignAnswerToReviseChangeResultDesignAnswerTransport(v *highbay.DesignAnswer) *ReviseChangeResultDesignAnswerTransport {
 	res := &ReviseChangeResultDesignAnswerTransport{
 		DecisionKey:  &v.DecisionKey,
@@ -86672,6 +91439,28 @@ func encodeDesignAnswerToReviseChangeResultDesignAnswerTransport(v *highbay.Desi
 }
 
 func encodeDesignAnswerToReviseChangeResultDesignAnswerTransport2(v *highbay.DesignAnswer) *ReviseChangeResultDesignAnswerTransport {
+	res := &ReviseChangeResultDesignAnswerTransport{
+		DecisionKey:  &v.DecisionKey,
+		Answer:       &v.Answer,
+		Selection:    &v.Selection,
+		SeenRevision: &v.SeenRevision,
+	}
+
+	return res
+}
+
+func encodeDesignAnswerToReviseChangeResultDesignAnswerTransport3(v *highbay.DesignAnswer) *ReviseChangeResultDesignAnswerTransport {
+	res := &ReviseChangeResultDesignAnswerTransport{
+		DecisionKey:  &v.DecisionKey,
+		Answer:       &v.Answer,
+		Selection:    &v.Selection,
+		SeenRevision: &v.SeenRevision,
+	}
+
+	return res
+}
+
+func encodeDesignAnswerToReviseChangeResultDesignAnswerTransport4(v *highbay.DesignAnswer) *ReviseChangeResultDesignAnswerTransport {
 	res := &ReviseChangeResultDesignAnswerTransport{
 		DecisionKey:  &v.DecisionKey,
 		Answer:       &v.Answer,
@@ -86712,7 +91501,19 @@ func encodeDesignChangeScopeToProposeChangeResultDesignChangeScopeTransport(v *h
 	return res
 }
 
+func encodeDesignChangeScopeToProposeChangeResultDesignChangeScopeTransport2(v *highbay.DesignChangeScope) *ProposeChangeResultDesignChangeScopeTransport {
+	res := &ProposeChangeResultDesignChangeScopeTransport{}
+
+	return res
+}
+
 func encodeDesignChangeScopeToReviseChangeResultDesignChangeScopeTransport(v *highbay.DesignChangeScope) *ReviseChangeResultDesignChangeScopeTransport {
+	res := &ReviseChangeResultDesignChangeScopeTransport{}
+
+	return res
+}
+
+func encodeDesignChangeScopeToReviseChangeResultDesignChangeScopeTransport2(v *highbay.DesignChangeScope) *ReviseChangeResultDesignChangeScopeTransport {
 	res := &ReviseChangeResultDesignChangeScopeTransport{}
 
 	return res
@@ -86948,6 +91749,52 @@ func encodeDesignChangeSubjectToProposeChangeResultDesignChangeSubjectTransport(
 	return res
 }
 
+func encodeDesignChangeSubjectToProposeChangeResultDesignChangeSubjectTransport2(v *highbay.DesignChangeSubject) *ProposeChangeResultDesignChangeSubjectTransport {
+	res := &ProposeChangeResultDesignChangeSubjectTransport{}
+	var targetValue ProposeChangeResultDesignChangeTargetTransport
+	switch string(v.Target.Kind()) {
+	case "scope":
+		actual, _ := v.Target.AsScope()
+		var obj *ProposeChangeResultDesignChangeScopeTransport
+		if actual != nil {
+			obj = encodeDesignChangeScopeToProposeChangeResultDesignChangeScopeTransport2(actual)
+		}
+		u := targetValue
+		u.SetScope((*ProposeChangeResultDesignChangeScopeTransport)(obj))
+		targetValue = u
+	case "flow":
+		actual, _ := v.Target.AsFlow()
+		var obj *ProposeChangeResultDesignChangeTargetFlowTransport
+		if actual != nil {
+			obj = encodeDesignChangeTargetFlowToProposeChangeResultDesignChangeTargetFlowTransport2(actual)
+		}
+		u := targetValue
+		u.SetFlow((*ProposeChangeResultDesignChangeTargetFlowTransport)(obj))
+		targetValue = u
+	case "step":
+		actual, _ := v.Target.AsStep()
+		var obj *ProposeChangeResultDesignChangeTargetStepTransport
+		if actual != nil {
+			obj = encodeDesignChangeTargetStepToProposeChangeResultDesignChangeTargetStepTransport2(actual)
+		}
+		u := targetValue
+		u.SetStep((*ProposeChangeResultDesignChangeTargetStepTransport)(obj))
+		targetValue = u
+	case "example":
+		actual, _ := v.Target.AsExample()
+		var obj *ProposeChangeResultDesignChangeTargetExampleTransport
+		if actual != nil {
+			obj = encodeDesignChangeTargetExampleToProposeChangeResultDesignChangeTargetExampleTransport2(actual)
+		}
+		u := targetValue
+		u.SetExample((*ProposeChangeResultDesignChangeTargetExampleTransport)(obj))
+		targetValue = u
+	}
+	res.Target = &targetValue
+
+	return res
+}
+
 func encodeDesignChangeSubjectToReviseChangeResultDesignChangeSubjectTransport(v *highbay.DesignChangeSubject) *ReviseChangeResultDesignChangeSubjectTransport {
 	res := &ReviseChangeResultDesignChangeSubjectTransport{}
 	var targetValue ReviseChangeResultDesignChangeTargetTransport
@@ -86984,6 +91831,52 @@ func encodeDesignChangeSubjectToReviseChangeResultDesignChangeSubjectTransport(v
 		var obj *ReviseChangeResultDesignChangeTargetExampleTransport
 		if actual != nil {
 			obj = encodeDesignChangeTargetExampleToReviseChangeResultDesignChangeTargetExampleTransport(actual)
+		}
+		u := targetValue
+		u.SetExample((*ReviseChangeResultDesignChangeTargetExampleTransport)(obj))
+		targetValue = u
+	}
+	res.Target = &targetValue
+
+	return res
+}
+
+func encodeDesignChangeSubjectToReviseChangeResultDesignChangeSubjectTransport2(v *highbay.DesignChangeSubject) *ReviseChangeResultDesignChangeSubjectTransport {
+	res := &ReviseChangeResultDesignChangeSubjectTransport{}
+	var targetValue ReviseChangeResultDesignChangeTargetTransport
+	switch string(v.Target.Kind()) {
+	case "scope":
+		actual, _ := v.Target.AsScope()
+		var obj *ReviseChangeResultDesignChangeScopeTransport
+		if actual != nil {
+			obj = encodeDesignChangeScopeToReviseChangeResultDesignChangeScopeTransport2(actual)
+		}
+		u := targetValue
+		u.SetScope((*ReviseChangeResultDesignChangeScopeTransport)(obj))
+		targetValue = u
+	case "flow":
+		actual, _ := v.Target.AsFlow()
+		var obj *ReviseChangeResultDesignChangeTargetFlowTransport
+		if actual != nil {
+			obj = encodeDesignChangeTargetFlowToReviseChangeResultDesignChangeTargetFlowTransport2(actual)
+		}
+		u := targetValue
+		u.SetFlow((*ReviseChangeResultDesignChangeTargetFlowTransport)(obj))
+		targetValue = u
+	case "step":
+		actual, _ := v.Target.AsStep()
+		var obj *ReviseChangeResultDesignChangeTargetStepTransport
+		if actual != nil {
+			obj = encodeDesignChangeTargetStepToReviseChangeResultDesignChangeTargetStepTransport2(actual)
+		}
+		u := targetValue
+		u.SetStep((*ReviseChangeResultDesignChangeTargetStepTransport)(obj))
+		targetValue = u
+	case "example":
+		actual, _ := v.Target.AsExample()
+		var obj *ReviseChangeResultDesignChangeTargetExampleTransport
+		if actual != nil {
+			obj = encodeDesignChangeTargetExampleToReviseChangeResultDesignChangeTargetExampleTransport2(actual)
 		}
 		u := targetValue
 		u.SetExample((*ReviseChangeResultDesignChangeTargetExampleTransport)(obj))
@@ -87039,7 +91932,25 @@ func encodeDesignChangeTargetExampleToProposeChangeResultDesignChangeTargetExamp
 	return res
 }
 
+func encodeDesignChangeTargetExampleToProposeChangeResultDesignChangeTargetExampleTransport2(v *highbay.DesignChangeTargetBranchExample) *ProposeChangeResultDesignChangeTargetExampleTransport {
+	res := &ProposeChangeResultDesignChangeTargetExampleTransport{
+		FlowKey:    &v.FlowKey,
+		ExampleKey: &v.ExampleKey,
+	}
+
+	return res
+}
+
 func encodeDesignChangeTargetExampleToReviseChangeResultDesignChangeTargetExampleTransport(v *highbay.DesignChangeTargetBranchExample) *ReviseChangeResultDesignChangeTargetExampleTransport {
+	res := &ReviseChangeResultDesignChangeTargetExampleTransport{
+		FlowKey:    &v.FlowKey,
+		ExampleKey: &v.ExampleKey,
+	}
+
+	return res
+}
+
+func encodeDesignChangeTargetExampleToReviseChangeResultDesignChangeTargetExampleTransport2(v *highbay.DesignChangeTargetBranchExample) *ReviseChangeResultDesignChangeTargetExampleTransport {
 	res := &ReviseChangeResultDesignChangeTargetExampleTransport{
 		FlowKey:    &v.FlowKey,
 		ExampleKey: &v.ExampleKey,
@@ -87088,7 +91999,23 @@ func encodeDesignChangeTargetFlowToProposeChangeResultDesignChangeTargetFlowTran
 	return res
 }
 
+func encodeDesignChangeTargetFlowToProposeChangeResultDesignChangeTargetFlowTransport2(v *highbay.DesignChangeTargetBranchFlow) *ProposeChangeResultDesignChangeTargetFlowTransport {
+	res := &ProposeChangeResultDesignChangeTargetFlowTransport{
+		FlowKey: &v.FlowKey,
+	}
+
+	return res
+}
+
 func encodeDesignChangeTargetFlowToReviseChangeResultDesignChangeTargetFlowTransport(v *highbay.DesignChangeTargetBranchFlow) *ReviseChangeResultDesignChangeTargetFlowTransport {
+	res := &ReviseChangeResultDesignChangeTargetFlowTransport{
+		FlowKey: &v.FlowKey,
+	}
+
+	return res
+}
+
+func encodeDesignChangeTargetFlowToReviseChangeResultDesignChangeTargetFlowTransport2(v *highbay.DesignChangeTargetBranchFlow) *ReviseChangeResultDesignChangeTargetFlowTransport {
 	res := &ReviseChangeResultDesignChangeTargetFlowTransport{
 		FlowKey: &v.FlowKey,
 	}
@@ -87141,7 +92068,25 @@ func encodeDesignChangeTargetStepToProposeChangeResultDesignChangeTargetStepTran
 	return res
 }
 
+func encodeDesignChangeTargetStepToProposeChangeResultDesignChangeTargetStepTransport2(v *highbay.DesignChangeTargetBranchStep) *ProposeChangeResultDesignChangeTargetStepTransport {
+	res := &ProposeChangeResultDesignChangeTargetStepTransport{
+		FlowKey: &v.FlowKey,
+		StepKey: &v.StepKey,
+	}
+
+	return res
+}
+
 func encodeDesignChangeTargetStepToReviseChangeResultDesignChangeTargetStepTransport(v *highbay.DesignChangeTargetBranchStep) *ReviseChangeResultDesignChangeTargetStepTransport {
+	res := &ReviseChangeResultDesignChangeTargetStepTransport{
+		FlowKey: &v.FlowKey,
+		StepKey: &v.StepKey,
+	}
+
+	return res
+}
+
+func encodeDesignChangeTargetStepToReviseChangeResultDesignChangeTargetStepTransport2(v *highbay.DesignChangeTargetBranchStep) *ReviseChangeResultDesignChangeTargetStepTransport {
 	res := &ReviseChangeResultDesignChangeTargetStepTransport{
 		FlowKey: &v.FlowKey,
 		StepKey: &v.StepKey,
@@ -87181,6 +92126,58 @@ func encodeDesignEvidenceCountToGetDesignOverviewResultDesignEvidenceCountTransp
 	return res
 }
 
+func encodeDesignEvidenceCountToProposeChangeResultDesignEvidenceCountTransport(v *highbay.DesignEvidenceCount) *ProposeChangeResultDesignEvidenceCountTransport {
+	res := &ProposeChangeResultDesignEvidenceCountTransport{
+		Count: &v.Count,
+	}
+	kind := ProposeChangeResultDesignEvidenceKindTransport(v.Kind)
+	res.Kind = &kind
+
+	return res
+}
+
+func encodeDesignEvidenceCountToReviseChangeResultDesignEvidenceCountTransport(v *highbay.DesignEvidenceCount) *ReviseChangeResultDesignEvidenceCountTransport {
+	res := &ReviseChangeResultDesignEvidenceCountTransport{
+		Count: &v.Count,
+	}
+	kind := ReviseChangeResultDesignEvidenceKindTransport(v.Kind)
+	res.Kind = &kind
+
+	return res
+}
+
+func encodeDesignEvidencePageToBeginChangeResultDesignEvidencePageTransport(v *highbay.DesignEvidencePage) *BeginChangeResultDesignEvidencePageTransport {
+	res := &BeginChangeResultDesignEvidencePageTransport{
+		NextCursor: v.NextCursor,
+	}
+	res.Items = make([]*BeginChangeResultDesignEvidenceReferenceTransport, len(v.Items))
+	for i, val := range v.Items {
+		if val == nil {
+			res.Items[i] = nil
+			continue
+		}
+		res.Items[i] = encodeDesignEvidenceReferenceToBeginChangeResultDesignEvidenceReferenceTransport(val)
+	}
+
+	return res
+}
+
+func encodeDesignEvidencePageToBeginMigrationChangeResultDesignEvidencePageTransport(v *highbay.DesignEvidencePage) *BeginMigrationChangeResultDesignEvidencePageTransport {
+	res := &BeginMigrationChangeResultDesignEvidencePageTransport{
+		NextCursor: v.NextCursor,
+	}
+	res.Items = make([]*BeginMigrationChangeResultDesignEvidenceReferenceTransport, len(v.Items))
+	for i, val := range v.Items {
+		if val == nil {
+			res.Items[i] = nil
+			continue
+		}
+		res.Items[i] = encodeDesignEvidenceReferenceToBeginMigrationChangeResultDesignEvidenceReferenceTransport(val)
+	}
+
+	return res
+}
+
 func encodeDesignEvidencePageToGetBriefResultDesignEvidencePageTransport(v *highbay.DesignEvidencePage) *GetBriefResultDesignEvidencePageTransport {
 	res := &GetBriefResultDesignEvidencePageTransport{
 		NextCursor: v.NextCursor,
@@ -87209,6 +92206,36 @@ func encodeDesignEvidencePageToReadDesignDetailResultDesignEvidencePageTransport
 		}
 		res.Items[i] = encodeDesignEvidenceReferenceToReadDesignDetailResultDesignEvidenceReferenceTransport(val)
 	}
+
+	return res
+}
+
+func encodeDesignEvidenceReferenceToBeginChangeResultDesignEvidenceReferenceTransport(v *highbay.DesignEvidenceReference) *BeginChangeResultDesignEvidenceReferenceTransport {
+	res := &BeginChangeResultDesignEvidenceReferenceTransport{
+		Reference:    &v.Reference,
+		Key:          v.Key,
+		Scope:        v.Scope,
+		Label:        v.Label,
+		Verification: v.Verification,
+		ExampleCount: v.ExampleCount,
+	}
+	kind := BeginChangeResultDesignEvidenceKindTransport(v.Kind)
+	res.Kind = &kind
+
+	return res
+}
+
+func encodeDesignEvidenceReferenceToBeginMigrationChangeResultDesignEvidenceReferenceTransport(v *highbay.DesignEvidenceReference) *BeginMigrationChangeResultDesignEvidenceReferenceTransport {
+	res := &BeginMigrationChangeResultDesignEvidenceReferenceTransport{
+		Reference:    &v.Reference,
+		Key:          v.Key,
+		Scope:        v.Scope,
+		Label:        v.Label,
+		Verification: v.Verification,
+		ExampleCount: v.ExampleCount,
+	}
+	kind := BeginMigrationChangeResultDesignEvidenceKindTransport(v.Kind)
+	res.Kind = &kind
 
 	return res
 }
@@ -87258,6 +92285,21 @@ func encodeDesignEvidenceReferenceToGetDesignOverviewResultDesignEvidenceReferen
 	return res
 }
 
+func encodeDesignEvidenceReferenceToProposeChangeResultDesignEvidenceReferenceTransport(v *highbay.DesignEvidenceReference) *ProposeChangeResultDesignEvidenceReferenceTransport {
+	res := &ProposeChangeResultDesignEvidenceReferenceTransport{
+		Reference:    &v.Reference,
+		Key:          v.Key,
+		Scope:        v.Scope,
+		Label:        v.Label,
+		Verification: v.Verification,
+		ExampleCount: v.ExampleCount,
+	}
+	kind := ProposeChangeResultDesignEvidenceKindTransport(v.Kind)
+	res.Kind = &kind
+
+	return res
+}
+
 func encodeDesignEvidenceReferenceToReadDesignDetailResultDesignEvidenceReferenceTransport(v *highbay.DesignEvidenceReference) *ReadDesignDetailResultDesignEvidenceReferenceTransport {
 	res := &ReadDesignDetailResultDesignEvidenceReferenceTransport{
 		Reference:    &v.Reference,
@@ -87268,6 +92310,21 @@ func encodeDesignEvidenceReferenceToReadDesignDetailResultDesignEvidenceReferenc
 		ExampleCount: v.ExampleCount,
 	}
 	kind := ReadDesignDetailResultDesignEvidenceKindTransport(v.Kind)
+	res.Kind = &kind
+
+	return res
+}
+
+func encodeDesignEvidenceReferenceToReviseChangeResultDesignEvidenceReferenceTransport(v *highbay.DesignEvidenceReference) *ReviseChangeResultDesignEvidenceReferenceTransport {
+	res := &ReviseChangeResultDesignEvidenceReferenceTransport{
+		Reference:    &v.Reference,
+		Key:          v.Key,
+		Scope:        v.Scope,
+		Label:        v.Label,
+		Verification: v.Verification,
+		ExampleCount: v.ExampleCount,
+	}
+	kind := ReviseChangeResultDesignEvidenceKindTransport(v.Kind)
 	res.Kind = &kind
 
 	return res
@@ -87358,6 +92415,23 @@ func encodeDesignOverlapFileToProposeChangeResultDesignOverlapFileTransport(v *h
 	return res
 }
 
+func encodeDesignOverlapFileToProposeChangeResultDesignOverlapFileTransport2(v *highbay.DesignOverlapFile) *ProposeChangeResultDesignOverlapFileTransport {
+	res := &ProposeChangeResultDesignOverlapFileTransport{
+		Path:           &v.Path,
+		StartingResult: &v.StartingResult,
+	}
+	res.Sources = make([]*ProposeChangeResultDesignOverlapSourceTransport, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = encodeDesignOverlapSourceToProposeChangeResultDesignOverlapSourceTransport2(val)
+	}
+
+	return res
+}
+
 func encodeDesignOverlapFileToReviseChangeResultDesignOverlapFileTransport(v *highbay.DesignOverlapFile) *ReviseChangeResultDesignOverlapFileTransport {
 	res := &ReviseChangeResultDesignOverlapFileTransport{
 		Path:           &v.Path,
@@ -87370,6 +92444,23 @@ func encodeDesignOverlapFileToReviseChangeResultDesignOverlapFileTransport(v *hi
 			continue
 		}
 		res.Sources[i] = encodeDesignOverlapSourceToReviseChangeResultDesignOverlapSourceTransport(val)
+	}
+
+	return res
+}
+
+func encodeDesignOverlapFileToReviseChangeResultDesignOverlapFileTransport2(v *highbay.DesignOverlapFile) *ReviseChangeResultDesignOverlapFileTransport {
+	res := &ReviseChangeResultDesignOverlapFileTransport{
+		Path:           &v.Path,
+		StartingResult: &v.StartingResult,
+	}
+	res.Sources = make([]*ReviseChangeResultDesignOverlapSourceTransport, len(v.Sources))
+	for i, val := range v.Sources {
+		if val == nil {
+			res.Sources[i] = nil
+			continue
+		}
+		res.Sources[i] = encodeDesignOverlapSourceToReviseChangeResultDesignOverlapSourceTransport2(val)
 	}
 
 	return res
@@ -87455,6 +92546,22 @@ func encodeDesignOverlapReviewToProposeChangeResultDesignOverlapReviewTransport(
 	return res
 }
 
+func encodeDesignOverlapReviewToProposeChangeResultDesignOverlapReviewTransport2(v *highbay.DesignOverlapReview) *ProposeChangeResultDesignOverlapReviewTransport {
+	res := &ProposeChangeResultDesignOverlapReviewTransport{
+		RequestRevision: &v.RequestRevision,
+	}
+	res.Files = make([]*ProposeChangeResultDesignOverlapFileTransport, len(v.Files))
+	for i, val := range v.Files {
+		if val == nil {
+			res.Files[i] = nil
+			continue
+		}
+		res.Files[i] = encodeDesignOverlapFileToProposeChangeResultDesignOverlapFileTransport2(val)
+	}
+
+	return res
+}
+
 func encodeDesignOverlapReviewToReviseChangeResultDesignOverlapReviewTransport(v *highbay.DesignOverlapReview) *ReviseChangeResultDesignOverlapReviewTransport {
 	res := &ReviseChangeResultDesignOverlapReviewTransport{
 		RequestRevision: &v.RequestRevision,
@@ -87466,6 +92573,22 @@ func encodeDesignOverlapReviewToReviseChangeResultDesignOverlapReviewTransport(v
 			continue
 		}
 		res.Files[i] = encodeDesignOverlapFileToReviseChangeResultDesignOverlapFileTransport(val)
+	}
+
+	return res
+}
+
+func encodeDesignOverlapReviewToReviseChangeResultDesignOverlapReviewTransport2(v *highbay.DesignOverlapReview) *ReviseChangeResultDesignOverlapReviewTransport {
+	res := &ReviseChangeResultDesignOverlapReviewTransport{
+		RequestRevision: &v.RequestRevision,
+	}
+	res.Files = make([]*ReviseChangeResultDesignOverlapFileTransport, len(v.Files))
+	for i, val := range v.Files {
+		if val == nil {
+			res.Files[i] = nil
+			continue
+		}
+		res.Files[i] = encodeDesignOverlapFileToReviseChangeResultDesignOverlapFileTransport2(val)
 	}
 
 	return res
@@ -87521,7 +92644,27 @@ func encodeDesignOverlapSourceToProposeChangeResultDesignOverlapSourceTransport(
 	return res
 }
 
+func encodeDesignOverlapSourceToProposeChangeResultDesignOverlapSourceTransport2(v *highbay.DesignOverlapSource) *ProposeChangeResultDesignOverlapSourceTransport {
+	res := &ProposeChangeResultDesignOverlapSourceTransport{
+		Name:   &v.Name,
+		Before: &v.Before,
+		After:  &v.After,
+	}
+
+	return res
+}
+
 func encodeDesignOverlapSourceToReviseChangeResultDesignOverlapSourceTransport(v *highbay.DesignOverlapSource) *ReviseChangeResultDesignOverlapSourceTransport {
+	res := &ReviseChangeResultDesignOverlapSourceTransport{
+		Name:   &v.Name,
+		Before: &v.Before,
+		After:  &v.After,
+	}
+
+	return res
+}
+
+func encodeDesignOverlapSourceToReviseChangeResultDesignOverlapSourceTransport2(v *highbay.DesignOverlapSource) *ReviseChangeResultDesignOverlapSourceTransport {
 	res := &ReviseChangeResultDesignOverlapSourceTransport{
 		Name:   &v.Name,
 		Before: &v.Before,
@@ -87581,11 +92724,119 @@ func encodeDesignOverlapUnavailableToProposeChangeResultDesignOverlapUnavailable
 	return res
 }
 
+func encodeDesignOverlapUnavailableToProposeChangeResultDesignOverlapUnavailableTransport2(v *highbay.DesignOverlapUnavailable) *ProposeChangeResultDesignOverlapUnavailableTransport {
+	res := &ProposeChangeResultDesignOverlapUnavailableTransport{
+		RequestRevision: &v.RequestRevision,
+		Path:            v.Path,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
 func encodeDesignOverlapUnavailableToReviseChangeResultDesignOverlapUnavailableTransport(v *highbay.DesignOverlapUnavailable) *ReviseChangeResultDesignOverlapUnavailableTransport {
 	res := &ReviseChangeResultDesignOverlapUnavailableTransport{
 		RequestRevision: &v.RequestRevision,
 		Path:            v.Path,
 		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
+func encodeDesignOverlapUnavailableToReviseChangeResultDesignOverlapUnavailableTransport2(v *highbay.DesignOverlapUnavailable) *ReviseChangeResultDesignOverlapUnavailableTransport {
+	res := &ReviseChangeResultDesignOverlapUnavailableTransport{
+		RequestRevision: &v.RequestRevision,
+		Path:            v.Path,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
+func encodeDesignOverviewToProposeChangeResultDesignOverviewTransport(v *highbay.DesignOverview) *ProposeChangeResultDesignOverviewTransport {
+	res := &ProposeChangeResultDesignOverviewTransport{
+		ChangeID:        v.ChangeID,
+		RequestRevision: v.RequestRevision,
+		SubjectKind:     &v.SubjectKind,
+		RefreshState:    &v.RefreshState,
+		SkepticStatus:   &v.SkepticStatus,
+		AgreementState:  v.AgreementState,
+		ComparedWith:    &v.ComparedWith,
+		HeadVerified:    &v.HeadVerified,
+		Stale:           &v.Stale,
+	}
+	if v.ReviewID != nil {
+		reviewID := ProposeChangeResultReviewIDTransport(*v.ReviewID)
+		res.ReviewID = &reviewID
+	}
+	if v.HeadCommit != nil {
+		headCommit := ProposeChangeResultRepositoryCommitTransport(*v.HeadCommit)
+		res.HeadCommit = &headCommit
+	}
+	if v.BaseCommit != nil {
+		baseCommit := ProposeChangeResultRepositoryCommitTransport(*v.BaseCommit)
+		res.BaseCommit = &baseCommit
+	}
+	res.Sections = make([]*ProposeChangeResultDesignEvidenceCountTransport, len(v.Sections))
+	for i, val := range v.Sections {
+		if val == nil {
+			res.Sections[i] = nil
+			continue
+		}
+		res.Sections[i] = encodeDesignEvidenceCountToProposeChangeResultDesignEvidenceCountTransport(val)
+	}
+	res.Evidence = make([]*ProposeChangeResultDesignEvidenceReferenceTransport, len(v.Evidence))
+	for i, val := range v.Evidence {
+		if val == nil {
+			res.Evidence[i] = nil
+			continue
+		}
+		res.Evidence[i] = encodeDesignEvidenceReferenceToProposeChangeResultDesignEvidenceReferenceTransport(val)
+	}
+
+	return res
+}
+
+func encodeDesignOverviewToReviseChangeResultDesignOverviewTransport(v *highbay.DesignOverview) *ReviseChangeResultDesignOverviewTransport {
+	res := &ReviseChangeResultDesignOverviewTransport{
+		ChangeID:        v.ChangeID,
+		RequestRevision: v.RequestRevision,
+		SubjectKind:     &v.SubjectKind,
+		RefreshState:    &v.RefreshState,
+		SkepticStatus:   &v.SkepticStatus,
+		AgreementState:  v.AgreementState,
+		ComparedWith:    &v.ComparedWith,
+		HeadVerified:    &v.HeadVerified,
+		Stale:           &v.Stale,
+	}
+	if v.ReviewID != nil {
+		reviewID := ReviseChangeResultReviewIDTransport(*v.ReviewID)
+		res.ReviewID = &reviewID
+	}
+	if v.HeadCommit != nil {
+		headCommit := ReviseChangeResultRepositoryCommitTransport(*v.HeadCommit)
+		res.HeadCommit = &headCommit
+	}
+	if v.BaseCommit != nil {
+		baseCommit := ReviseChangeResultRepositoryCommitTransport(*v.BaseCommit)
+		res.BaseCommit = &baseCommit
+	}
+	res.Sections = make([]*ReviseChangeResultDesignEvidenceCountTransport, len(v.Sections))
+	for i, val := range v.Sections {
+		if val == nil {
+			res.Sections[i] = nil
+			continue
+		}
+		res.Sections[i] = encodeDesignEvidenceCountToReviseChangeResultDesignEvidenceCountTransport(val)
+	}
+	res.Evidence = make([]*ReviseChangeResultDesignEvidenceReferenceTransport, len(v.Evidence))
+	for i, val := range v.Evidence {
+		if val == nil {
+			res.Evidence[i] = nil
+			continue
+		}
+		res.Evidence[i] = encodeDesignEvidenceReferenceToReviseChangeResultDesignEvidenceReferenceTransport(val)
 	}
 
 	return res
@@ -87731,6 +92982,34 @@ func encodeDesignTextOriginToProposeChangeResultDesignTextOriginTransport(v *hig
 	return res
 }
 
+func encodeDesignTextOriginToProposeChangeResultDesignTextOriginTransport2(v *highbay.DesignTextOrigin) *ProposeChangeResultDesignTextOriginTransport {
+	res := &ProposeChangeResultDesignTextOriginTransport{}
+	var fromValue ProposeChangeResultDesignTextSourceTransport
+	switch string(v.From.Kind()) {
+	case "revision":
+		actual, _ := v.From.AsRevision()
+		var obj *ProposeChangeResultDesignTextSourceRevisionTransport
+		if actual != nil {
+			obj = encodeDesignTextSourceRevisionToProposeChangeResultDesignTextSourceRevisionTransport2(actual)
+		}
+		u := fromValue
+		u.SetRevision((*ProposeChangeResultDesignTextSourceRevisionTransport)(obj))
+		fromValue = u
+	case "update":
+		actual, _ := v.From.AsUpdate()
+		var obj *ProposeChangeResultDesignTextSourceUpdateTransport
+		if actual != nil {
+			obj = encodeDesignTextSourceUpdateToProposeChangeResultDesignTextSourceUpdateTransport2(actual)
+		}
+		u := fromValue
+		u.SetUpdate((*ProposeChangeResultDesignTextSourceUpdateTransport)(obj))
+		fromValue = u
+	}
+	res.From = &fromValue
+
+	return res
+}
+
 func encodeDesignTextOriginToReviseChangeResultDesignTextOriginTransport(v *highbay.DesignTextOrigin) *ReviseChangeResultDesignTextOriginTransport {
 	res := &ReviseChangeResultDesignTextOriginTransport{}
 	var fromValue ReviseChangeResultDesignTextSourceTransport
@@ -87749,6 +93028,34 @@ func encodeDesignTextOriginToReviseChangeResultDesignTextOriginTransport(v *high
 		var obj *ReviseChangeResultDesignTextSourceUpdateTransport
 		if actual != nil {
 			obj = encodeDesignTextSourceUpdateToReviseChangeResultDesignTextSourceUpdateTransport(actual)
+		}
+		u := fromValue
+		u.SetUpdate((*ReviseChangeResultDesignTextSourceUpdateTransport)(obj))
+		fromValue = u
+	}
+	res.From = &fromValue
+
+	return res
+}
+
+func encodeDesignTextOriginToReviseChangeResultDesignTextOriginTransport2(v *highbay.DesignTextOrigin) *ReviseChangeResultDesignTextOriginTransport {
+	res := &ReviseChangeResultDesignTextOriginTransport{}
+	var fromValue ReviseChangeResultDesignTextSourceTransport
+	switch string(v.From.Kind()) {
+	case "revision":
+		actual, _ := v.From.AsRevision()
+		var obj *ReviseChangeResultDesignTextSourceRevisionTransport
+		if actual != nil {
+			obj = encodeDesignTextSourceRevisionToReviseChangeResultDesignTextSourceRevisionTransport2(actual)
+		}
+		u := fromValue
+		u.SetRevision((*ReviseChangeResultDesignTextSourceRevisionTransport)(obj))
+		fromValue = u
+	case "update":
+		actual, _ := v.From.AsUpdate()
+		var obj *ReviseChangeResultDesignTextSourceUpdateTransport
+		if actual != nil {
+			obj = encodeDesignTextSourceUpdateToReviseChangeResultDesignTextSourceUpdateTransport2(actual)
 		}
 		u := fromValue
 		u.SetUpdate((*ReviseChangeResultDesignTextSourceUpdateTransport)(obj))
@@ -87799,7 +93106,23 @@ func encodeDesignTextSourceRevisionToProposeChangeResultDesignTextSourceRevision
 	return res
 }
 
+func encodeDesignTextSourceRevisionToProposeChangeResultDesignTextSourceRevisionTransport2(v *highbay.DesignTextSourceBranchRevision) *ProposeChangeResultDesignTextSourceRevisionTransport {
+	res := &ProposeChangeResultDesignTextSourceRevisionTransport{
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
 func encodeDesignTextSourceRevisionToReviseChangeResultDesignTextSourceRevisionTransport(v *highbay.DesignTextSourceBranchRevision) *ReviseChangeResultDesignTextSourceRevisionTransport {
+	res := &ReviseChangeResultDesignTextSourceRevisionTransport{
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeDesignTextSourceRevisionToReviseChangeResultDesignTextSourceRevisionTransport2(v *highbay.DesignTextSourceBranchRevision) *ReviseChangeResultDesignTextSourceRevisionTransport {
 	res := &ReviseChangeResultDesignTextSourceRevisionTransport{
 		RequestRevision: &v.RequestRevision,
 	}
@@ -87847,7 +93170,23 @@ func encodeDesignTextSourceUpdateToProposeChangeResultDesignTextSourceUpdateTran
 	return res
 }
 
+func encodeDesignTextSourceUpdateToProposeChangeResultDesignTextSourceUpdateTransport2(v *highbay.DesignTextSourceBranchUpdate) *ProposeChangeResultDesignTextSourceUpdateTransport {
+	res := &ProposeChangeResultDesignTextSourceUpdateTransport{
+		UpdateID: &v.UpdateID,
+	}
+
+	return res
+}
+
 func encodeDesignTextSourceUpdateToReviseChangeResultDesignTextSourceUpdateTransport(v *highbay.DesignTextSourceBranchUpdate) *ReviseChangeResultDesignTextSourceUpdateTransport {
+	res := &ReviseChangeResultDesignTextSourceUpdateTransport{
+		UpdateID: &v.UpdateID,
+	}
+
+	return res
+}
+
+func encodeDesignTextSourceUpdateToReviseChangeResultDesignTextSourceUpdateTransport2(v *highbay.DesignTextSourceBranchUpdate) *ReviseChangeResultDesignTextSourceUpdateTransport {
 	res := &ReviseChangeResultDesignTextSourceUpdateTransport{
 		UpdateID: &v.UpdateID,
 	}
@@ -87893,7 +93232,19 @@ func encodeDesignUpdateApplyingToProposeChangeResultDesignUpdateApplyingTranspor
 	return res
 }
 
+func encodeDesignUpdateApplyingToProposeChangeResultDesignUpdateApplyingTransport2(v *highbay.DesignUpdateApplying) *ProposeChangeResultDesignUpdateApplyingTransport {
+	res := &ProposeChangeResultDesignUpdateApplyingTransport{}
+
+	return res
+}
+
 func encodeDesignUpdateApplyingToReviseChangeResultDesignUpdateApplyingTransport(v *highbay.DesignUpdateApplying) *ReviseChangeResultDesignUpdateApplyingTransport {
+	res := &ReviseChangeResultDesignUpdateApplyingTransport{}
+
+	return res
+}
+
+func encodeDesignUpdateApplyingToReviseChangeResultDesignUpdateApplyingTransport2(v *highbay.DesignUpdateApplying) *ReviseChangeResultDesignUpdateApplyingTransport {
 	res := &ReviseChangeResultDesignUpdateApplyingTransport{}
 
 	return res
@@ -88135,6 +93486,52 @@ func encodeDesignUpdateAttentionToProposeChangeResultDesignUpdateAttentionTransp
 	return res
 }
 
+func encodeDesignUpdateAttentionToProposeChangeResultDesignUpdateAttentionTransport2(v *highbay.DesignUpdateAttention) *ProposeChangeResultDesignUpdateAttentionTransport {
+	res := &ProposeChangeResultDesignUpdateAttentionTransport{}
+	var attentionValue ProposeChangeResultDesignUpdateObstacleTransport
+	switch string(v.Attention.Kind()) {
+	case "conflict":
+		actual, _ := v.Attention.AsConflict()
+		var obj *ProposeChangeResultDesignOverlapReviewTransport
+		if actual != nil {
+			obj = encodeDesignOverlapReviewToProposeChangeResultDesignOverlapReviewTransport2(actual)
+		}
+		u := attentionValue
+		u.SetConflict((*ProposeChangeResultDesignOverlapReviewTransport)(obj))
+		attentionValue = u
+	case "conflict_unavailable":
+		actual, _ := v.Attention.AsConflictUnavailable()
+		var obj *ProposeChangeResultDesignOverlapUnavailableTransport
+		if actual != nil {
+			obj = encodeDesignOverlapUnavailableToProposeChangeResultDesignOverlapUnavailableTransport2(actual)
+		}
+		u := attentionValue
+		u.SetConflictUnavailable((*ProposeChangeResultDesignOverlapUnavailableTransport)(obj))
+		attentionValue = u
+	case "opened_question":
+		actual, _ := v.Attention.AsOpenedQuestion()
+		var obj *ProposeChangeResultDesignUpdateObstacleOpenedQuestionTransport
+		if actual != nil {
+			obj = encodeDesignUpdateObstacleOpenedQuestionToProposeChangeResultDesignUpdateObstacleOpenedQuestionTransport2(actual)
+		}
+		u := attentionValue
+		u.SetOpenedQuestion((*ProposeChangeResultDesignUpdateObstacleOpenedQuestionTransport)(obj))
+		attentionValue = u
+	case "cannot_apply":
+		actual, _ := v.Attention.AsCannotApply()
+		var obj *ProposeChangeResultDesignUpdateObstacleCannotApplyTransport
+		if actual != nil {
+			obj = encodeDesignUpdateObstacleCannotApplyToProposeChangeResultDesignUpdateObstacleCannotApplyTransport2(actual)
+		}
+		u := attentionValue
+		u.SetCannotApply((*ProposeChangeResultDesignUpdateObstacleCannotApplyTransport)(obj))
+		attentionValue = u
+	}
+	res.Attention = &attentionValue
+
+	return res
+}
+
 func encodeDesignUpdateAttentionToReviseChangeResultDesignUpdateAttentionTransport(v *highbay.DesignUpdateAttention) *ReviseChangeResultDesignUpdateAttentionTransport {
 	res := &ReviseChangeResultDesignUpdateAttentionTransport{}
 	var attentionValue ReviseChangeResultDesignUpdateObstacleTransport
@@ -88181,6 +93578,52 @@ func encodeDesignUpdateAttentionToReviseChangeResultDesignUpdateAttentionTranspo
 	return res
 }
 
+func encodeDesignUpdateAttentionToReviseChangeResultDesignUpdateAttentionTransport2(v *highbay.DesignUpdateAttention) *ReviseChangeResultDesignUpdateAttentionTransport {
+	res := &ReviseChangeResultDesignUpdateAttentionTransport{}
+	var attentionValue ReviseChangeResultDesignUpdateObstacleTransport
+	switch string(v.Attention.Kind()) {
+	case "conflict":
+		actual, _ := v.Attention.AsConflict()
+		var obj *ReviseChangeResultDesignOverlapReviewTransport
+		if actual != nil {
+			obj = encodeDesignOverlapReviewToReviseChangeResultDesignOverlapReviewTransport2(actual)
+		}
+		u := attentionValue
+		u.SetConflict((*ReviseChangeResultDesignOverlapReviewTransport)(obj))
+		attentionValue = u
+	case "conflict_unavailable":
+		actual, _ := v.Attention.AsConflictUnavailable()
+		var obj *ReviseChangeResultDesignOverlapUnavailableTransport
+		if actual != nil {
+			obj = encodeDesignOverlapUnavailableToReviseChangeResultDesignOverlapUnavailableTransport2(actual)
+		}
+		u := attentionValue
+		u.SetConflictUnavailable((*ReviseChangeResultDesignOverlapUnavailableTransport)(obj))
+		attentionValue = u
+	case "opened_question":
+		actual, _ := v.Attention.AsOpenedQuestion()
+		var obj *ReviseChangeResultDesignUpdateObstacleOpenedQuestionTransport
+		if actual != nil {
+			obj = encodeDesignUpdateObstacleOpenedQuestionToReviseChangeResultDesignUpdateObstacleOpenedQuestionTransport2(actual)
+		}
+		u := attentionValue
+		u.SetOpenedQuestion((*ReviseChangeResultDesignUpdateObstacleOpenedQuestionTransport)(obj))
+		attentionValue = u
+	case "cannot_apply":
+		actual, _ := v.Attention.AsCannotApply()
+		var obj *ReviseChangeResultDesignUpdateObstacleCannotApplyTransport
+		if actual != nil {
+			obj = encodeDesignUpdateObstacleCannotApplyToReviseChangeResultDesignUpdateObstacleCannotApplyTransport2(actual)
+		}
+		u := attentionValue
+		u.SetCannotApply((*ReviseChangeResultDesignUpdateObstacleCannotApplyTransport)(obj))
+		attentionValue = u
+	}
+	res.Attention = &attentionValue
+
+	return res
+}
+
 func encodeDesignUpdateCancelledToApproveMergeResultDesignUpdateCancelledTransport(v *highbay.DesignUpdateCancelled) *ApproveMergeResultDesignUpdateCancelledTransport {
 	res := &ApproveMergeResultDesignUpdateCancelledTransport{}
 
@@ -88211,7 +93654,19 @@ func encodeDesignUpdateCancelledToProposeChangeResultDesignUpdateCancelledTransp
 	return res
 }
 
+func encodeDesignUpdateCancelledToProposeChangeResultDesignUpdateCancelledTransport2(v *highbay.DesignUpdateCancelled) *ProposeChangeResultDesignUpdateCancelledTransport {
+	res := &ProposeChangeResultDesignUpdateCancelledTransport{}
+
+	return res
+}
+
 func encodeDesignUpdateCancelledToReviseChangeResultDesignUpdateCancelledTransport(v *highbay.DesignUpdateCancelled) *ReviseChangeResultDesignUpdateCancelledTransport {
+	res := &ReviseChangeResultDesignUpdateCancelledTransport{}
+
+	return res
+}
+
+func encodeDesignUpdateCancelledToReviseChangeResultDesignUpdateCancelledTransport2(v *highbay.DesignUpdateCancelled) *ReviseChangeResultDesignUpdateCancelledTransport {
 	res := &ReviseChangeResultDesignUpdateCancelledTransport{}
 
 	return res
@@ -88287,6 +93742,20 @@ func encodeDesignUpdateEditAnswerToProposeChangeResultDesignUpdateEditAnswerTran
 	return res
 }
 
+func encodeDesignUpdateEditAnswerToProposeChangeResultDesignUpdateEditAnswerTransport2(v *highbay.DesignUpdateEditBranchAnswer) *ProposeChangeResultDesignUpdateEditAnswerTransport {
+	res := &ProposeChangeResultDesignUpdateEditAnswerTransport{}
+	res.Choices = make([]*ProposeChangeResultDesignAnswerTransport, len(v.Choices))
+	for i, val := range v.Choices {
+		if val == nil {
+			res.Choices[i] = nil
+			continue
+		}
+		res.Choices[i] = encodeDesignAnswerToProposeChangeResultDesignAnswerTransport4(val)
+	}
+
+	return res
+}
+
 func encodeDesignUpdateEditAnswerToReviseChangeResultDesignUpdateEditAnswerTransport(v *highbay.DesignUpdateEditBranchAnswer) *ReviseChangeResultDesignUpdateEditAnswerTransport {
 	res := &ReviseChangeResultDesignUpdateEditAnswerTransport{}
 	res.Choices = make([]*ReviseChangeResultDesignAnswerTransport, len(v.Choices))
@@ -88296,6 +93765,20 @@ func encodeDesignUpdateEditAnswerToReviseChangeResultDesignUpdateEditAnswerTrans
 			continue
 		}
 		res.Choices[i] = encodeDesignAnswerToReviseChangeResultDesignAnswerTransport2(val)
+	}
+
+	return res
+}
+
+func encodeDesignUpdateEditAnswerToReviseChangeResultDesignUpdateEditAnswerTransport2(v *highbay.DesignUpdateEditBranchAnswer) *ReviseChangeResultDesignUpdateEditAnswerTransport {
+	res := &ReviseChangeResultDesignUpdateEditAnswerTransport{}
+	res.Choices = make([]*ReviseChangeResultDesignAnswerTransport, len(v.Choices))
+	for i, val := range v.Choices {
+		if val == nil {
+			res.Choices[i] = nil
+			continue
+		}
+		res.Choices[i] = encodeDesignAnswerToReviseChangeResultDesignAnswerTransport4(val)
 	}
 
 	return res
@@ -88356,6 +93839,17 @@ func encodeDesignUpdateEditChangeRequestToProposeChangeResultDesignUpdateEditCha
 	return res
 }
 
+func encodeDesignUpdateEditChangeRequestToProposeChangeResultDesignUpdateEditChangeRequestTransport2(v *highbay.DesignUpdateEditBranchChangeRequest) *ProposeChangeResultDesignUpdateEditChangeRequestTransport {
+	res := &ProposeChangeResultDesignUpdateEditChangeRequestTransport{
+		SubjectTitle: &v.SubjectTitle,
+		FlowTitle:    v.FlowTitle,
+		Text:         &v.Text,
+	}
+	res.Subject = encodeDesignChangeSubjectToProposeChangeResultDesignChangeSubjectTransport2(v.Subject)
+
+	return res
+}
+
 func encodeDesignUpdateEditChangeRequestToReviseChangeResultDesignUpdateEditChangeRequestTransport(v *highbay.DesignUpdateEditBranchChangeRequest) *ReviseChangeResultDesignUpdateEditChangeRequestTransport {
 	res := &ReviseChangeResultDesignUpdateEditChangeRequestTransport{
 		SubjectTitle: &v.SubjectTitle,
@@ -88363,6 +93857,17 @@ func encodeDesignUpdateEditChangeRequestToReviseChangeResultDesignUpdateEditChan
 		Text:         &v.Text,
 	}
 	res.Subject = encodeDesignChangeSubjectToReviseChangeResultDesignChangeSubjectTransport(v.Subject)
+
+	return res
+}
+
+func encodeDesignUpdateEditChangeRequestToReviseChangeResultDesignUpdateEditChangeRequestTransport2(v *highbay.DesignUpdateEditBranchChangeRequest) *ReviseChangeResultDesignUpdateEditChangeRequestTransport {
+	res := &ReviseChangeResultDesignUpdateEditChangeRequestTransport{
+		SubjectTitle: &v.SubjectTitle,
+		FlowTitle:    v.FlowTitle,
+		Text:         &v.Text,
+	}
+	res.Subject = encodeDesignChangeSubjectToReviseChangeResultDesignChangeSubjectTransport2(v.Subject)
 
 	return res
 }
@@ -88412,7 +93917,25 @@ func encodeDesignUpdateEditDocumentEditToProposeChangeResultDesignUpdateEditDocu
 	return res
 }
 
+func encodeDesignUpdateEditDocumentEditToProposeChangeResultDesignUpdateEditDocumentEditTransport2(v *highbay.DesignUpdateEditBranchDocumentEdit) *ProposeChangeResultDesignUpdateEditDocumentEditTransport {
+	res := &ProposeChangeResultDesignUpdateEditDocumentEditTransport{
+		Path:     &v.Path,
+		Markdown: &v.Markdown,
+	}
+
+	return res
+}
+
 func encodeDesignUpdateEditDocumentEditToReviseChangeResultDesignUpdateEditDocumentEditTransport(v *highbay.DesignUpdateEditBranchDocumentEdit) *ReviseChangeResultDesignUpdateEditDocumentEditTransport {
+	res := &ReviseChangeResultDesignUpdateEditDocumentEditTransport{
+		Path:     &v.Path,
+		Markdown: &v.Markdown,
+	}
+
+	return res
+}
+
+func encodeDesignUpdateEditDocumentEditToReviseChangeResultDesignUpdateEditDocumentEditTransport2(v *highbay.DesignUpdateEditBranchDocumentEdit) *ReviseChangeResultDesignUpdateEditDocumentEditTransport {
 	res := &ReviseChangeResultDesignUpdateEditDocumentEditTransport{
 		Path:     &v.Path,
 		Markdown: &v.Markdown,
@@ -88466,11 +93989,29 @@ func encodeDesignUpdateEditProjectRefreshToProposeChangeResultDesignUpdateEditPr
 	return res
 }
 
+func encodeDesignUpdateEditProjectRefreshToProposeChangeResultDesignUpdateEditProjectRefreshTransport2(v *highbay.DesignUpdateEditBranchProjectRefresh) *ProposeChangeResultDesignUpdateEditProjectRefreshTransport {
+	res := &ProposeChangeResultDesignUpdateEditProjectRefreshTransport{
+		Instructions: &v.Instructions,
+	}
+	res.Source = encodeProposalSourceToProposeChangeResultProposalSourceTransport2(v.Source)
+
+	return res
+}
+
 func encodeDesignUpdateEditProjectRefreshToReviseChangeResultDesignUpdateEditProjectRefreshTransport(v *highbay.DesignUpdateEditBranchProjectRefresh) *ReviseChangeResultDesignUpdateEditProjectRefreshTransport {
 	res := &ReviseChangeResultDesignUpdateEditProjectRefreshTransport{
 		Instructions: &v.Instructions,
 	}
 	res.Source = encodeProposalSourceToReviseChangeResultProposalSourceTransport(v.Source)
+
+	return res
+}
+
+func encodeDesignUpdateEditProjectRefreshToReviseChangeResultDesignUpdateEditProjectRefreshTransport2(v *highbay.DesignUpdateEditBranchProjectRefresh) *ReviseChangeResultDesignUpdateEditProjectRefreshTransport {
+	res := &ReviseChangeResultDesignUpdateEditProjectRefreshTransport{
+		Instructions: &v.Instructions,
+	}
+	res.Source = encodeProposalSourceToReviseChangeResultProposalSourceTransport2(v.Source)
 
 	return res
 }
@@ -88635,6 +94176,38 @@ func encodeDesignUpdateEditResolveExampleReviewToProposeChangeResultDesignUpdate
 	return res
 }
 
+func encodeDesignUpdateEditResolveExampleReviewToProposeChangeResultDesignUpdateEditResolveExampleReviewTransport2(v *highbay.DesignUpdateEditBranchResolveExampleReview) *ProposeChangeResultDesignUpdateEditResolveExampleReviewTransport {
+	res := &ProposeChangeResultDesignUpdateEditResolveExampleReviewTransport{}
+	res.Previous = encodeRecordedExampleToProposeChangeResultRecordedExampleTransport6(v.Previous)
+	if v.Current != nil {
+		res.Current = encodeAcceptanceExampleToProposeChangeResultAcceptanceExampleTransport10(v.Current)
+	}
+	var responseValue ProposeChangeResultExampleReviewResponseTransport
+	switch string(v.Response.Kind()) {
+	case "keep":
+		actual, _ := v.Response.AsKeep()
+		var obj *ProposeChangeResultRetainExampleTransport
+		if actual != nil {
+			obj = encodeRetainExampleToProposeChangeResultRetainExampleTransport2(actual)
+		}
+		u := responseValue
+		u.SetKeep((*ProposeChangeResultRetainExampleTransport)(obj))
+		responseValue = u
+	case "accept":
+		actual, _ := v.Response.AsAccept()
+		var obj *ProposeChangeResultAcceptExampleChangeTransport
+		if actual != nil {
+			obj = encodeAcceptExampleChangeToProposeChangeResultAcceptExampleChangeTransport2(actual)
+		}
+		u := responseValue
+		u.SetAccept((*ProposeChangeResultAcceptExampleChangeTransport)(obj))
+		responseValue = u
+	}
+	res.Response = &responseValue
+
+	return res
+}
+
 func encodeDesignUpdateEditResolveExampleReviewToReviseChangeResultDesignUpdateEditResolveExampleReviewTransport(v *highbay.DesignUpdateEditBranchResolveExampleReview) *ReviseChangeResultDesignUpdateEditResolveExampleReviewTransport {
 	res := &ReviseChangeResultDesignUpdateEditResolveExampleReviewTransport{}
 	res.Previous = encodeRecordedExampleToReviseChangeResultRecordedExampleTransport3(v.Previous)
@@ -88657,6 +94230,38 @@ func encodeDesignUpdateEditResolveExampleReviewToReviseChangeResultDesignUpdateE
 		var obj *ReviseChangeResultAcceptExampleChangeTransport
 		if actual != nil {
 			obj = encodeAcceptExampleChangeToReviseChangeResultAcceptExampleChangeTransport(actual)
+		}
+		u := responseValue
+		u.SetAccept((*ReviseChangeResultAcceptExampleChangeTransport)(obj))
+		responseValue = u
+	}
+	res.Response = &responseValue
+
+	return res
+}
+
+func encodeDesignUpdateEditResolveExampleReviewToReviseChangeResultDesignUpdateEditResolveExampleReviewTransport2(v *highbay.DesignUpdateEditBranchResolveExampleReview) *ReviseChangeResultDesignUpdateEditResolveExampleReviewTransport {
+	res := &ReviseChangeResultDesignUpdateEditResolveExampleReviewTransport{}
+	res.Previous = encodeRecordedExampleToReviseChangeResultRecordedExampleTransport6(v.Previous)
+	if v.Current != nil {
+		res.Current = encodeAcceptanceExampleToReviseChangeResultAcceptanceExampleTransport10(v.Current)
+	}
+	var responseValue ReviseChangeResultExampleReviewResponseTransport
+	switch string(v.Response.Kind()) {
+	case "keep":
+		actual, _ := v.Response.AsKeep()
+		var obj *ReviseChangeResultRetainExampleTransport
+		if actual != nil {
+			obj = encodeRetainExampleToReviseChangeResultRetainExampleTransport2(actual)
+		}
+		u := responseValue
+		u.SetKeep((*ReviseChangeResultRetainExampleTransport)(obj))
+		responseValue = u
+	case "accept":
+		actual, _ := v.Response.AsAccept()
+		var obj *ReviseChangeResultAcceptExampleChangeTransport
+		if actual != nil {
+			obj = encodeAcceptExampleChangeToReviseChangeResultAcceptExampleChangeTransport2(actual)
 		}
 		u := responseValue
 		u.SetAccept((*ReviseChangeResultAcceptExampleChangeTransport)(obj))
@@ -88812,6 +94417,35 @@ func encodeDesignUpdateEditResolvePreservedReviewToProposeChangeResultDesignUpda
 	return res
 }
 
+func encodeDesignUpdateEditResolvePreservedReviewToProposeChangeResultDesignUpdateEditResolvePreservedReviewTransport2(v *highbay.DesignUpdateEditBranchResolvePreservedReview) *ProposeChangeResultDesignUpdateEditResolvePreservedReviewTransport {
+	res := &ProposeChangeResultDesignUpdateEditResolvePreservedReviewTransport{}
+	res.Previous = encodeRecordedPreservedBehaviorToProposeChangeResultRecordedPreservedBehaviorTransport6(v.Previous)
+	var responseValue ProposeChangeResultPreservedReviewResponseTransport
+	switch string(v.Response.Kind()) {
+	case "keep":
+		actual, _ := v.Response.AsKeep()
+		var obj *ProposeChangeResultRetainPreservedBehaviorTransport
+		if actual != nil {
+			obj = encodeRetainPreservedBehaviorToProposeChangeResultRetainPreservedBehaviorTransport2(actual)
+		}
+		u := responseValue
+		u.SetKeep((*ProposeChangeResultRetainPreservedBehaviorTransport)(obj))
+		responseValue = u
+	case "accept":
+		actual, _ := v.Response.AsAccept()
+		var obj *ProposeChangeResultAcceptPreservedChangeTransport
+		if actual != nil {
+			obj = encodeAcceptPreservedChangeToProposeChangeResultAcceptPreservedChangeTransport2(actual)
+		}
+		u := responseValue
+		u.SetAccept((*ProposeChangeResultAcceptPreservedChangeTransport)(obj))
+		responseValue = u
+	}
+	res.Response = &responseValue
+
+	return res
+}
+
 func encodeDesignUpdateEditResolvePreservedReviewToReviseChangeResultDesignUpdateEditResolvePreservedReviewTransport(v *highbay.DesignUpdateEditBranchResolvePreservedReview) *ReviseChangeResultDesignUpdateEditResolvePreservedReviewTransport {
 	res := &ReviseChangeResultDesignUpdateEditResolvePreservedReviewTransport{}
 	res.Previous = encodeRecordedPreservedBehaviorToReviseChangeResultRecordedPreservedBehaviorTransport3(v.Previous)
@@ -88831,6 +94465,35 @@ func encodeDesignUpdateEditResolvePreservedReviewToReviseChangeResultDesignUpdat
 		var obj *ReviseChangeResultAcceptPreservedChangeTransport
 		if actual != nil {
 			obj = encodeAcceptPreservedChangeToReviseChangeResultAcceptPreservedChangeTransport(actual)
+		}
+		u := responseValue
+		u.SetAccept((*ReviseChangeResultAcceptPreservedChangeTransport)(obj))
+		responseValue = u
+	}
+	res.Response = &responseValue
+
+	return res
+}
+
+func encodeDesignUpdateEditResolvePreservedReviewToReviseChangeResultDesignUpdateEditResolvePreservedReviewTransport2(v *highbay.DesignUpdateEditBranchResolvePreservedReview) *ReviseChangeResultDesignUpdateEditResolvePreservedReviewTransport {
+	res := &ReviseChangeResultDesignUpdateEditResolvePreservedReviewTransport{}
+	res.Previous = encodeRecordedPreservedBehaviorToReviseChangeResultRecordedPreservedBehaviorTransport6(v.Previous)
+	var responseValue ReviseChangeResultPreservedReviewResponseTransport
+	switch string(v.Response.Kind()) {
+	case "keep":
+		actual, _ := v.Response.AsKeep()
+		var obj *ReviseChangeResultRetainPreservedBehaviorTransport
+		if actual != nil {
+			obj = encodeRetainPreservedBehaviorToReviseChangeResultRetainPreservedBehaviorTransport2(actual)
+		}
+		u := responseValue
+		u.SetKeep((*ReviseChangeResultRetainPreservedBehaviorTransport)(obj))
+		responseValue = u
+	case "accept":
+		actual, _ := v.Response.AsAccept()
+		var obj *ReviseChangeResultAcceptPreservedChangeTransport
+		if actual != nil {
+			obj = encodeAcceptPreservedChangeToReviseChangeResultAcceptPreservedChangeTransport2(actual)
 		}
 		u := responseValue
 		u.SetAccept((*ReviseChangeResultAcceptPreservedChangeTransport)(obj))
@@ -89031,6 +94694,44 @@ func encodeDesignUpdateEditResolveQuestionAnswerToProposeChangeResultDesignUpdat
 	return res
 }
 
+func encodeDesignUpdateEditResolveQuestionAnswerToProposeChangeResultDesignUpdateEditResolveQuestionAnswerTransport2(v *highbay.DesignUpdateEditBranchResolveQuestionAnswer) *ProposeChangeResultDesignUpdateEditResolveQuestionAnswerTransport {
+	res := &ProposeChangeResultDesignUpdateEditResolveQuestionAnswerTransport{}
+	res.Previous = encodeRecordedQuestionAnswerToProposeChangeResultRecordedQuestionAnswerTransport10(v.Previous)
+	var responseValue ProposeChangeResultQuestionAnswerResponseTransport
+	switch string(v.Response.Kind()) {
+	case "keep":
+		actual, _ := v.Response.AsKeep()
+		var obj *ProposeChangeResultRetainQuestionAnswerTransport
+		if actual != nil {
+			obj = encodeRetainQuestionAnswerToProposeChangeResultRetainQuestionAnswerTransport2(actual)
+		}
+		u := responseValue
+		u.SetKeep((*ProposeChangeResultRetainQuestionAnswerTransport)(obj))
+		responseValue = u
+	case "remove":
+		actual, _ := v.Response.AsRemove()
+		var obj *ProposeChangeResultDropAnsweredQuestionTransport
+		if actual != nil {
+			obj = encodeDropAnsweredQuestionToProposeChangeResultDropAnsweredQuestionTransport2(actual)
+		}
+		u := responseValue
+		u.SetRemove((*ProposeChangeResultDropAnsweredQuestionTransport)(obj))
+		responseValue = u
+	case "choose":
+		actual, _ := v.Response.AsChoose()
+		var obj *ProposeChangeResultQuestionAnswerResponseChooseTransport
+		if actual != nil {
+			obj = encodeQuestionAnswerResponseChooseToProposeChangeResultQuestionAnswerResponseChooseTransport2(actual)
+		}
+		u := responseValue
+		u.SetChoose((*ProposeChangeResultQuestionAnswerResponseChooseTransport)(obj))
+		responseValue = u
+	}
+	res.Response = &responseValue
+
+	return res
+}
+
 func encodeDesignUpdateEditResolveQuestionAnswerToReviseChangeResultDesignUpdateEditResolveQuestionAnswerTransport(v *highbay.DesignUpdateEditBranchResolveQuestionAnswer) *ReviseChangeResultDesignUpdateEditResolveQuestionAnswerTransport {
 	res := &ReviseChangeResultDesignUpdateEditResolveQuestionAnswerTransport{}
 	res.Previous = encodeRecordedQuestionAnswerToReviseChangeResultRecordedQuestionAnswerTransport5(v.Previous)
@@ -89059,6 +94760,44 @@ func encodeDesignUpdateEditResolveQuestionAnswerToReviseChangeResultDesignUpdate
 		var obj *ReviseChangeResultQuestionAnswerResponseChooseTransport
 		if actual != nil {
 			obj = encodeQuestionAnswerResponseChooseToReviseChangeResultQuestionAnswerResponseChooseTransport(actual)
+		}
+		u := responseValue
+		u.SetChoose((*ReviseChangeResultQuestionAnswerResponseChooseTransport)(obj))
+		responseValue = u
+	}
+	res.Response = &responseValue
+
+	return res
+}
+
+func encodeDesignUpdateEditResolveQuestionAnswerToReviseChangeResultDesignUpdateEditResolveQuestionAnswerTransport2(v *highbay.DesignUpdateEditBranchResolveQuestionAnswer) *ReviseChangeResultDesignUpdateEditResolveQuestionAnswerTransport {
+	res := &ReviseChangeResultDesignUpdateEditResolveQuestionAnswerTransport{}
+	res.Previous = encodeRecordedQuestionAnswerToReviseChangeResultRecordedQuestionAnswerTransport10(v.Previous)
+	var responseValue ReviseChangeResultQuestionAnswerResponseTransport
+	switch string(v.Response.Kind()) {
+	case "keep":
+		actual, _ := v.Response.AsKeep()
+		var obj *ReviseChangeResultRetainQuestionAnswerTransport
+		if actual != nil {
+			obj = encodeRetainQuestionAnswerToReviseChangeResultRetainQuestionAnswerTransport2(actual)
+		}
+		u := responseValue
+		u.SetKeep((*ReviseChangeResultRetainQuestionAnswerTransport)(obj))
+		responseValue = u
+	case "remove":
+		actual, _ := v.Response.AsRemove()
+		var obj *ReviseChangeResultDropAnsweredQuestionTransport
+		if actual != nil {
+			obj = encodeDropAnsweredQuestionToReviseChangeResultDropAnsweredQuestionTransport2(actual)
+		}
+		u := responseValue
+		u.SetRemove((*ReviseChangeResultDropAnsweredQuestionTransport)(obj))
+		responseValue = u
+	case "choose":
+		actual, _ := v.Response.AsChoose()
+		var obj *ReviseChangeResultQuestionAnswerResponseChooseTransport
+		if actual != nil {
+			obj = encodeQuestionAnswerResponseChooseToReviseChangeResultQuestionAnswerResponseChooseTransport2(actual)
 		}
 		u := responseValue
 		u.SetChoose((*ReviseChangeResultQuestionAnswerResponseChooseTransport)(obj))
@@ -89119,12 +94858,32 @@ func encodeDesignUpdateEditResolveRemovalToProposeChangeResultDesignUpdateEditRe
 	return res
 }
 
+func encodeDesignUpdateEditResolveRemovalToProposeChangeResultDesignUpdateEditResolveRemovalTransport2(v *highbay.DesignUpdateEditBranchResolveRemoval) *ProposeChangeResultDesignUpdateEditResolveRemovalTransport {
+	res := &ProposeChangeResultDesignUpdateEditResolveRemovalTransport{
+		DecisionKey: &v.DecisionKey,
+		Action:      &v.Action,
+	}
+	res.Previous = encodeRecordedCommitmentToProposeChangeResultRecordedCommitmentTransport2(v.Previous)
+
+	return res
+}
+
 func encodeDesignUpdateEditResolveRemovalToReviseChangeResultDesignUpdateEditResolveRemovalTransport(v *highbay.DesignUpdateEditBranchResolveRemoval) *ReviseChangeResultDesignUpdateEditResolveRemovalTransport {
 	res := &ReviseChangeResultDesignUpdateEditResolveRemovalTransport{
 		DecisionKey: &v.DecisionKey,
 		Action:      &v.Action,
 	}
 	res.Previous = encodeRecordedCommitmentToReviseChangeResultRecordedCommitmentTransport(v.Previous)
+
+	return res
+}
+
+func encodeDesignUpdateEditResolveRemovalToReviseChangeResultDesignUpdateEditResolveRemovalTransport2(v *highbay.DesignUpdateEditBranchResolveRemoval) *ReviseChangeResultDesignUpdateEditResolveRemovalTransport {
+	res := &ReviseChangeResultDesignUpdateEditResolveRemovalTransport{
+		DecisionKey: &v.DecisionKey,
+		Action:      &v.Action,
+	}
+	res.Previous = encodeRecordedCommitmentToReviseChangeResultRecordedCommitmentTransport2(v.Previous)
 
 	return res
 }
@@ -89169,7 +94928,23 @@ func encodeDesignUpdateEditRestoreToProposeChangeResultDesignUpdateEditRestoreTr
 	return res
 }
 
+func encodeDesignUpdateEditRestoreToProposeChangeResultDesignUpdateEditRestoreTransport2(v *highbay.DesignUpdateEditBranchRestore) *ProposeChangeResultDesignUpdateEditRestoreTransport {
+	res := &ProposeChangeResultDesignUpdateEditRestoreTransport{
+		TargetRevision: &v.TargetRevision,
+	}
+
+	return res
+}
+
 func encodeDesignUpdateEditRestoreToReviseChangeResultDesignUpdateEditRestoreTransport(v *highbay.DesignUpdateEditBranchRestore) *ReviseChangeResultDesignUpdateEditRestoreTransport {
+	res := &ReviseChangeResultDesignUpdateEditRestoreTransport{
+		TargetRevision: &v.TargetRevision,
+	}
+
+	return res
+}
+
+func encodeDesignUpdateEditRestoreToReviseChangeResultDesignUpdateEditRestoreTransport2(v *highbay.DesignUpdateEditBranchRestore) *ReviseChangeResultDesignUpdateEditRestoreTransport {
 	res := &ReviseChangeResultDesignUpdateEditRestoreTransport{
 		TargetRevision: &v.TargetRevision,
 	}
@@ -89217,7 +94992,23 @@ func encodeDesignUpdateEditUndoToProposeChangeResultDesignUpdateEditUndoTranspor
 	return res
 }
 
+func encodeDesignUpdateEditUndoToProposeChangeResultDesignUpdateEditUndoTransport2(v *highbay.DesignUpdateEditBranchUndo) *ProposeChangeResultDesignUpdateEditUndoTransport {
+	res := &ProposeChangeResultDesignUpdateEditUndoTransport{
+		TargetUpdateID: &v.TargetUpdateID,
+	}
+
+	return res
+}
+
 func encodeDesignUpdateEditUndoToReviseChangeResultDesignUpdateEditUndoTransport(v *highbay.DesignUpdateEditBranchUndo) *ReviseChangeResultDesignUpdateEditUndoTransport {
+	res := &ReviseChangeResultDesignUpdateEditUndoTransport{
+		TargetUpdateID: &v.TargetUpdateID,
+	}
+
+	return res
+}
+
+func encodeDesignUpdateEditUndoToReviseChangeResultDesignUpdateEditUndoTransport2(v *highbay.DesignUpdateEditBranchUndo) *ReviseChangeResultDesignUpdateEditUndoTransport {
 	res := &ReviseChangeResultDesignUpdateEditUndoTransport{
 		TargetUpdateID: &v.TargetUpdateID,
 	}
@@ -89255,7 +95046,19 @@ func encodeDesignUpdateNotAppliedToProposeChangeResultDesignUpdateNotAppliedTran
 	return res
 }
 
+func encodeDesignUpdateNotAppliedToProposeChangeResultDesignUpdateNotAppliedTransport2(v *highbay.DesignUpdateNotApplied) *ProposeChangeResultDesignUpdateNotAppliedTransport {
+	res := &ProposeChangeResultDesignUpdateNotAppliedTransport{}
+
+	return res
+}
+
 func encodeDesignUpdateNotAppliedToReviseChangeResultDesignUpdateNotAppliedTransport(v *highbay.DesignUpdateNotApplied) *ReviseChangeResultDesignUpdateNotAppliedTransport {
+	res := &ReviseChangeResultDesignUpdateNotAppliedTransport{}
+
+	return res
+}
+
+func encodeDesignUpdateNotAppliedToReviseChangeResultDesignUpdateNotAppliedTransport2(v *highbay.DesignUpdateNotApplied) *ReviseChangeResultDesignUpdateNotAppliedTransport {
 	res := &ReviseChangeResultDesignUpdateNotAppliedTransport{}
 
 	return res
@@ -89301,7 +95104,23 @@ func encodeDesignUpdateObstacleCannotApplyToProposeChangeResultDesignUpdateObsta
 	return res
 }
 
+func encodeDesignUpdateObstacleCannotApplyToProposeChangeResultDesignUpdateObstacleCannotApplyTransport2(v *highbay.DesignUpdateObstacleBranchCannotApply) *ProposeChangeResultDesignUpdateObstacleCannotApplyTransport {
+	res := &ProposeChangeResultDesignUpdateObstacleCannotApplyTransport{
+		Reason: &v.Reason,
+	}
+
+	return res
+}
+
 func encodeDesignUpdateObstacleCannotApplyToReviseChangeResultDesignUpdateObstacleCannotApplyTransport(v *highbay.DesignUpdateObstacleBranchCannotApply) *ReviseChangeResultDesignUpdateObstacleCannotApplyTransport {
+	res := &ReviseChangeResultDesignUpdateObstacleCannotApplyTransport{
+		Reason: &v.Reason,
+	}
+
+	return res
+}
+
+func encodeDesignUpdateObstacleCannotApplyToReviseChangeResultDesignUpdateObstacleCannotApplyTransport2(v *highbay.DesignUpdateObstacleBranchCannotApply) *ReviseChangeResultDesignUpdateObstacleCannotApplyTransport {
 	res := &ReviseChangeResultDesignUpdateObstacleCannotApplyTransport{
 		Reason: &v.Reason,
 	}
@@ -89354,7 +95173,25 @@ func encodeDesignUpdateObstacleOpenedQuestionToProposeChangeResultDesignUpdateOb
 	return res
 }
 
+func encodeDesignUpdateObstacleOpenedQuestionToProposeChangeResultDesignUpdateObstacleOpenedQuestionTransport2(v *highbay.DesignUpdateObstacleBranchOpenedQuestion) *ProposeChangeResultDesignUpdateObstacleOpenedQuestionTransport {
+	res := &ProposeChangeResultDesignUpdateObstacleOpenedQuestionTransport{
+		QuestionID: &v.QuestionID,
+		Prompt:     &v.Prompt,
+	}
+
+	return res
+}
+
 func encodeDesignUpdateObstacleOpenedQuestionToReviseChangeResultDesignUpdateObstacleOpenedQuestionTransport(v *highbay.DesignUpdateObstacleBranchOpenedQuestion) *ReviseChangeResultDesignUpdateObstacleOpenedQuestionTransport {
+	res := &ReviseChangeResultDesignUpdateObstacleOpenedQuestionTransport{
+		QuestionID: &v.QuestionID,
+		Prompt:     &v.Prompt,
+	}
+
+	return res
+}
+
+func encodeDesignUpdateObstacleOpenedQuestionToReviseChangeResultDesignUpdateObstacleOpenedQuestionTransport2(v *highbay.DesignUpdateObstacleBranchOpenedQuestion) *ReviseChangeResultDesignUpdateObstacleOpenedQuestionTransport {
 	res := &ReviseChangeResultDesignUpdateObstacleOpenedQuestionTransport{
 		QuestionID: &v.QuestionID,
 		Prompt:     &v.Prompt,
@@ -89393,7 +95230,19 @@ func encodeDesignUpdatePendingToProposeChangeResultDesignUpdatePendingTransport(
 	return res
 }
 
+func encodeDesignUpdatePendingToProposeChangeResultDesignUpdatePendingTransport2(v *highbay.DesignUpdatePending) *ProposeChangeResultDesignUpdatePendingTransport {
+	res := &ProposeChangeResultDesignUpdatePendingTransport{}
+
+	return res
+}
+
 func encodeDesignUpdatePendingToReviseChangeResultDesignUpdatePendingTransport(v *highbay.DesignUpdatePending) *ReviseChangeResultDesignUpdatePendingTransport {
+	res := &ReviseChangeResultDesignUpdatePendingTransport{}
+
+	return res
+}
+
+func encodeDesignUpdatePendingToReviseChangeResultDesignUpdatePendingTransport2(v *highbay.DesignUpdatePending) *ReviseChangeResultDesignUpdatePendingTransport {
 	res := &ReviseChangeResultDesignUpdatePendingTransport{}
 
 	return res
@@ -89489,6 +95338,24 @@ func encodeDesignUpdateStateAppliedToProposeChangeResultDesignUpdateStateApplied
 	return res
 }
 
+func encodeDesignUpdateStateAppliedToProposeChangeResultDesignUpdateStateAppliedTransport2(v *highbay.DesignUpdateStateBranchApplied) *ProposeChangeResultDesignUpdateStateAppliedTransport {
+	res := &ProposeChangeResultDesignUpdateStateAppliedTransport{
+		RequestRevision: &v.RequestRevision,
+		Reworded:        &v.Reworded,
+		ProposalOutcome: &v.ProposalOutcome,
+	}
+	res.Changes = make([]*ProposeChangeResultStudioChangeTransport, len(v.Changes))
+	for i, val := range v.Changes {
+		if val == nil {
+			res.Changes[i] = nil
+			continue
+		}
+		res.Changes[i] = encodeStudioChangeToProposeChangeResultStudioChangeTransport2(val)
+	}
+
+	return res
+}
+
 func encodeDesignUpdateStateAppliedToReviseChangeResultDesignUpdateStateAppliedTransport(v *highbay.DesignUpdateStateBranchApplied) *ReviseChangeResultDesignUpdateStateAppliedTransport {
 	res := &ReviseChangeResultDesignUpdateStateAppliedTransport{
 		RequestRevision: &v.RequestRevision,
@@ -89502,6 +95369,24 @@ func encodeDesignUpdateStateAppliedToReviseChangeResultDesignUpdateStateAppliedT
 			continue
 		}
 		res.Changes[i] = encodeStudioChangeToReviseChangeResultStudioChangeTransport(val)
+	}
+
+	return res
+}
+
+func encodeDesignUpdateStateAppliedToReviseChangeResultDesignUpdateStateAppliedTransport2(v *highbay.DesignUpdateStateBranchApplied) *ReviseChangeResultDesignUpdateStateAppliedTransport {
+	res := &ReviseChangeResultDesignUpdateStateAppliedTransport{
+		RequestRevision: &v.RequestRevision,
+		Reworded:        &v.Reworded,
+		ProposalOutcome: &v.ProposalOutcome,
+	}
+	res.Changes = make([]*ReviseChangeResultStudioChangeTransport, len(v.Changes))
+	for i, val := range v.Changes {
+		if val == nil {
+			res.Changes[i] = nil
+			continue
+		}
+		res.Changes[i] = encodeStudioChangeToReviseChangeResultStudioChangeTransport2(val)
 	}
 
 	return res
@@ -90337,6 +96222,172 @@ func encodeDesignUpdateToProposeChangeResultDesignUpdateTransport(v *highbay.Des
 	return res
 }
 
+func encodeDesignUpdateToProposeChangeResultDesignUpdateTransport2(v *highbay.DesignUpdate) *ProposeChangeResultDesignUpdateTransport {
+	res := &ProposeChangeResultDesignUpdateTransport{
+		UpdateID:   &v.UpdateID,
+		AcceptedAt: &v.AcceptedAt,
+		Source:     &v.Source,
+	}
+	res.Base = encodeDesignTextOriginToProposeChangeResultDesignTextOriginTransport2(v.Base)
+	if v.Reply != nil {
+		res.Reply = encodeDesignAnswerToProposeChangeResultDesignAnswerTransport3(v.Reply)
+	}
+	var inputValue ProposeChangeResultDesignUpdateEditTransport
+	switch string(v.Input.Kind()) {
+	case "change_request":
+		actual, _ := v.Input.AsChangeRequest()
+		var obj *ProposeChangeResultDesignUpdateEditChangeRequestTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditChangeRequestToProposeChangeResultDesignUpdateEditChangeRequestTransport2(actual)
+		}
+		u := inputValue
+		u.SetChangeRequest((*ProposeChangeResultDesignUpdateEditChangeRequestTransport)(obj))
+		inputValue = u
+	case "document_edit":
+		actual, _ := v.Input.AsDocumentEdit()
+		var obj *ProposeChangeResultDesignUpdateEditDocumentEditTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditDocumentEditToProposeChangeResultDesignUpdateEditDocumentEditTransport2(actual)
+		}
+		u := inputValue
+		u.SetDocumentEdit((*ProposeChangeResultDesignUpdateEditDocumentEditTransport)(obj))
+		inputValue = u
+	case "answer":
+		actual, _ := v.Input.AsAnswer()
+		var obj *ProposeChangeResultDesignUpdateEditAnswerTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditAnswerToProposeChangeResultDesignUpdateEditAnswerTransport2(actual)
+		}
+		u := inputValue
+		u.SetAnswer((*ProposeChangeResultDesignUpdateEditAnswerTransport)(obj))
+		inputValue = u
+	case "resolve_removal":
+		actual, _ := v.Input.AsResolveRemoval()
+		var obj *ProposeChangeResultDesignUpdateEditResolveRemovalTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditResolveRemovalToProposeChangeResultDesignUpdateEditResolveRemovalTransport2(actual)
+		}
+		u := inputValue
+		u.SetResolveRemoval((*ProposeChangeResultDesignUpdateEditResolveRemovalTransport)(obj))
+		inputValue = u
+	case "resolve_question_answer":
+		actual, _ := v.Input.AsResolveQuestionAnswer()
+		var obj *ProposeChangeResultDesignUpdateEditResolveQuestionAnswerTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditResolveQuestionAnswerToProposeChangeResultDesignUpdateEditResolveQuestionAnswerTransport2(actual)
+		}
+		u := inputValue
+		u.SetResolveQuestionAnswer((*ProposeChangeResultDesignUpdateEditResolveQuestionAnswerTransport)(obj))
+		inputValue = u
+	case "resolve_example_review":
+		actual, _ := v.Input.AsResolveExampleReview()
+		var obj *ProposeChangeResultDesignUpdateEditResolveExampleReviewTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditResolveExampleReviewToProposeChangeResultDesignUpdateEditResolveExampleReviewTransport2(actual)
+		}
+		u := inputValue
+		u.SetResolveExampleReview((*ProposeChangeResultDesignUpdateEditResolveExampleReviewTransport)(obj))
+		inputValue = u
+	case "resolve_preserved_review":
+		actual, _ := v.Input.AsResolvePreservedReview()
+		var obj *ProposeChangeResultDesignUpdateEditResolvePreservedReviewTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditResolvePreservedReviewToProposeChangeResultDesignUpdateEditResolvePreservedReviewTransport2(actual)
+		}
+		u := inputValue
+		u.SetResolvePreservedReview((*ProposeChangeResultDesignUpdateEditResolvePreservedReviewTransport)(obj))
+		inputValue = u
+	case "restore":
+		actual, _ := v.Input.AsRestore()
+		var obj *ProposeChangeResultDesignUpdateEditRestoreTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditRestoreToProposeChangeResultDesignUpdateEditRestoreTransport2(actual)
+		}
+		u := inputValue
+		u.SetRestore((*ProposeChangeResultDesignUpdateEditRestoreTransport)(obj))
+		inputValue = u
+	case "project_refresh":
+		actual, _ := v.Input.AsProjectRefresh()
+		var obj *ProposeChangeResultDesignUpdateEditProjectRefreshTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditProjectRefreshToProposeChangeResultDesignUpdateEditProjectRefreshTransport2(actual)
+		}
+		u := inputValue
+		u.SetProjectRefresh((*ProposeChangeResultDesignUpdateEditProjectRefreshTransport)(obj))
+		inputValue = u
+	case "undo":
+		actual, _ := v.Input.AsUndo()
+		var obj *ProposeChangeResultDesignUpdateEditUndoTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditUndoToProposeChangeResultDesignUpdateEditUndoTransport2(actual)
+		}
+		u := inputValue
+		u.SetUndo((*ProposeChangeResultDesignUpdateEditUndoTransport)(obj))
+		inputValue = u
+	}
+	res.Input = &inputValue
+	var statusValue ProposeChangeResultDesignUpdateStateTransport
+	switch string(v.Status.Kind()) {
+	case "pending":
+		actual, _ := v.Status.AsPending()
+		var obj *ProposeChangeResultDesignUpdatePendingTransport
+		if actual != nil {
+			obj = encodeDesignUpdatePendingToProposeChangeResultDesignUpdatePendingTransport2(actual)
+		}
+		u := statusValue
+		u.SetPending((*ProposeChangeResultDesignUpdatePendingTransport)(obj))
+		statusValue = u
+	case "applying":
+		actual, _ := v.Status.AsApplying()
+		var obj *ProposeChangeResultDesignUpdateApplyingTransport
+		if actual != nil {
+			obj = encodeDesignUpdateApplyingToProposeChangeResultDesignUpdateApplyingTransport2(actual)
+		}
+		u := statusValue
+		u.SetApplying((*ProposeChangeResultDesignUpdateApplyingTransport)(obj))
+		statusValue = u
+	case "needs_attention":
+		actual, _ := v.Status.AsNeedsAttention()
+		var obj *ProposeChangeResultDesignUpdateAttentionTransport
+		if actual != nil {
+			obj = encodeDesignUpdateAttentionToProposeChangeResultDesignUpdateAttentionTransport2(actual)
+		}
+		u := statusValue
+		u.SetNeedsAttention((*ProposeChangeResultDesignUpdateAttentionTransport)(obj))
+		statusValue = u
+	case "applied":
+		actual, _ := v.Status.AsApplied()
+		var obj *ProposeChangeResultDesignUpdateStateAppliedTransport
+		if actual != nil {
+			obj = encodeDesignUpdateStateAppliedToProposeChangeResultDesignUpdateStateAppliedTransport2(actual)
+		}
+		u := statusValue
+		u.SetApplied((*ProposeChangeResultDesignUpdateStateAppliedTransport)(obj))
+		statusValue = u
+	case "not_applied":
+		actual, _ := v.Status.AsNotApplied()
+		var obj *ProposeChangeResultDesignUpdateNotAppliedTransport
+		if actual != nil {
+			obj = encodeDesignUpdateNotAppliedToProposeChangeResultDesignUpdateNotAppliedTransport2(actual)
+		}
+		u := statusValue
+		u.SetNotApplied((*ProposeChangeResultDesignUpdateNotAppliedTransport)(obj))
+		statusValue = u
+	case "cancelled":
+		actual, _ := v.Status.AsCancelled()
+		var obj *ProposeChangeResultDesignUpdateCancelledTransport
+		if actual != nil {
+			obj = encodeDesignUpdateCancelledToProposeChangeResultDesignUpdateCancelledTransport2(actual)
+		}
+		u := statusValue
+		u.SetCancelled((*ProposeChangeResultDesignUpdateCancelledTransport)(obj))
+		statusValue = u
+	}
+	res.Status = &statusValue
+
+	return res
+}
+
 func encodeDesignUpdateToReviseChangeResultDesignUpdateTransport(v *highbay.DesignUpdate) *ReviseChangeResultDesignUpdateTransport {
 	res := &ReviseChangeResultDesignUpdateTransport{
 		UpdateID:   &v.UpdateID,
@@ -90503,6 +96554,172 @@ func encodeDesignUpdateToReviseChangeResultDesignUpdateTransport(v *highbay.Desi
 	return res
 }
 
+func encodeDesignUpdateToReviseChangeResultDesignUpdateTransport2(v *highbay.DesignUpdate) *ReviseChangeResultDesignUpdateTransport {
+	res := &ReviseChangeResultDesignUpdateTransport{
+		UpdateID:   &v.UpdateID,
+		AcceptedAt: &v.AcceptedAt,
+		Source:     &v.Source,
+	}
+	res.Base = encodeDesignTextOriginToReviseChangeResultDesignTextOriginTransport2(v.Base)
+	if v.Reply != nil {
+		res.Reply = encodeDesignAnswerToReviseChangeResultDesignAnswerTransport3(v.Reply)
+	}
+	var inputValue ReviseChangeResultDesignUpdateEditTransport
+	switch string(v.Input.Kind()) {
+	case "change_request":
+		actual, _ := v.Input.AsChangeRequest()
+		var obj *ReviseChangeResultDesignUpdateEditChangeRequestTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditChangeRequestToReviseChangeResultDesignUpdateEditChangeRequestTransport2(actual)
+		}
+		u := inputValue
+		u.SetChangeRequest((*ReviseChangeResultDesignUpdateEditChangeRequestTransport)(obj))
+		inputValue = u
+	case "document_edit":
+		actual, _ := v.Input.AsDocumentEdit()
+		var obj *ReviseChangeResultDesignUpdateEditDocumentEditTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditDocumentEditToReviseChangeResultDesignUpdateEditDocumentEditTransport2(actual)
+		}
+		u := inputValue
+		u.SetDocumentEdit((*ReviseChangeResultDesignUpdateEditDocumentEditTransport)(obj))
+		inputValue = u
+	case "answer":
+		actual, _ := v.Input.AsAnswer()
+		var obj *ReviseChangeResultDesignUpdateEditAnswerTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditAnswerToReviseChangeResultDesignUpdateEditAnswerTransport2(actual)
+		}
+		u := inputValue
+		u.SetAnswer((*ReviseChangeResultDesignUpdateEditAnswerTransport)(obj))
+		inputValue = u
+	case "resolve_removal":
+		actual, _ := v.Input.AsResolveRemoval()
+		var obj *ReviseChangeResultDesignUpdateEditResolveRemovalTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditResolveRemovalToReviseChangeResultDesignUpdateEditResolveRemovalTransport2(actual)
+		}
+		u := inputValue
+		u.SetResolveRemoval((*ReviseChangeResultDesignUpdateEditResolveRemovalTransport)(obj))
+		inputValue = u
+	case "resolve_question_answer":
+		actual, _ := v.Input.AsResolveQuestionAnswer()
+		var obj *ReviseChangeResultDesignUpdateEditResolveQuestionAnswerTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditResolveQuestionAnswerToReviseChangeResultDesignUpdateEditResolveQuestionAnswerTransport2(actual)
+		}
+		u := inputValue
+		u.SetResolveQuestionAnswer((*ReviseChangeResultDesignUpdateEditResolveQuestionAnswerTransport)(obj))
+		inputValue = u
+	case "resolve_example_review":
+		actual, _ := v.Input.AsResolveExampleReview()
+		var obj *ReviseChangeResultDesignUpdateEditResolveExampleReviewTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditResolveExampleReviewToReviseChangeResultDesignUpdateEditResolveExampleReviewTransport2(actual)
+		}
+		u := inputValue
+		u.SetResolveExampleReview((*ReviseChangeResultDesignUpdateEditResolveExampleReviewTransport)(obj))
+		inputValue = u
+	case "resolve_preserved_review":
+		actual, _ := v.Input.AsResolvePreservedReview()
+		var obj *ReviseChangeResultDesignUpdateEditResolvePreservedReviewTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditResolvePreservedReviewToReviseChangeResultDesignUpdateEditResolvePreservedReviewTransport2(actual)
+		}
+		u := inputValue
+		u.SetResolvePreservedReview((*ReviseChangeResultDesignUpdateEditResolvePreservedReviewTransport)(obj))
+		inputValue = u
+	case "restore":
+		actual, _ := v.Input.AsRestore()
+		var obj *ReviseChangeResultDesignUpdateEditRestoreTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditRestoreToReviseChangeResultDesignUpdateEditRestoreTransport2(actual)
+		}
+		u := inputValue
+		u.SetRestore((*ReviseChangeResultDesignUpdateEditRestoreTransport)(obj))
+		inputValue = u
+	case "project_refresh":
+		actual, _ := v.Input.AsProjectRefresh()
+		var obj *ReviseChangeResultDesignUpdateEditProjectRefreshTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditProjectRefreshToReviseChangeResultDesignUpdateEditProjectRefreshTransport2(actual)
+		}
+		u := inputValue
+		u.SetProjectRefresh((*ReviseChangeResultDesignUpdateEditProjectRefreshTransport)(obj))
+		inputValue = u
+	case "undo":
+		actual, _ := v.Input.AsUndo()
+		var obj *ReviseChangeResultDesignUpdateEditUndoTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditUndoToReviseChangeResultDesignUpdateEditUndoTransport2(actual)
+		}
+		u := inputValue
+		u.SetUndo((*ReviseChangeResultDesignUpdateEditUndoTransport)(obj))
+		inputValue = u
+	}
+	res.Input = &inputValue
+	var statusValue ReviseChangeResultDesignUpdateStateTransport
+	switch string(v.Status.Kind()) {
+	case "pending":
+		actual, _ := v.Status.AsPending()
+		var obj *ReviseChangeResultDesignUpdatePendingTransport
+		if actual != nil {
+			obj = encodeDesignUpdatePendingToReviseChangeResultDesignUpdatePendingTransport2(actual)
+		}
+		u := statusValue
+		u.SetPending((*ReviseChangeResultDesignUpdatePendingTransport)(obj))
+		statusValue = u
+	case "applying":
+		actual, _ := v.Status.AsApplying()
+		var obj *ReviseChangeResultDesignUpdateApplyingTransport
+		if actual != nil {
+			obj = encodeDesignUpdateApplyingToReviseChangeResultDesignUpdateApplyingTransport2(actual)
+		}
+		u := statusValue
+		u.SetApplying((*ReviseChangeResultDesignUpdateApplyingTransport)(obj))
+		statusValue = u
+	case "needs_attention":
+		actual, _ := v.Status.AsNeedsAttention()
+		var obj *ReviseChangeResultDesignUpdateAttentionTransport
+		if actual != nil {
+			obj = encodeDesignUpdateAttentionToReviseChangeResultDesignUpdateAttentionTransport2(actual)
+		}
+		u := statusValue
+		u.SetNeedsAttention((*ReviseChangeResultDesignUpdateAttentionTransport)(obj))
+		statusValue = u
+	case "applied":
+		actual, _ := v.Status.AsApplied()
+		var obj *ReviseChangeResultDesignUpdateStateAppliedTransport
+		if actual != nil {
+			obj = encodeDesignUpdateStateAppliedToReviseChangeResultDesignUpdateStateAppliedTransport2(actual)
+		}
+		u := statusValue
+		u.SetApplied((*ReviseChangeResultDesignUpdateStateAppliedTransport)(obj))
+		statusValue = u
+	case "not_applied":
+		actual, _ := v.Status.AsNotApplied()
+		var obj *ReviseChangeResultDesignUpdateNotAppliedTransport
+		if actual != nil {
+			obj = encodeDesignUpdateNotAppliedToReviseChangeResultDesignUpdateNotAppliedTransport2(actual)
+		}
+		u := statusValue
+		u.SetNotApplied((*ReviseChangeResultDesignUpdateNotAppliedTransport)(obj))
+		statusValue = u
+	case "cancelled":
+		actual, _ := v.Status.AsCancelled()
+		var obj *ReviseChangeResultDesignUpdateCancelledTransport
+		if actual != nil {
+			obj = encodeDesignUpdateCancelledToReviseChangeResultDesignUpdateCancelledTransport2(actual)
+		}
+		u := statusValue
+		u.SetCancelled((*ReviseChangeResultDesignUpdateCancelledTransport)(obj))
+		statusValue = u
+	}
+	res.Status = &statusValue
+
+	return res
+}
+
 func encodeDesignUpdateWorkApplyingToTakeDesignUpdateResultDesignUpdateWorkApplyingTransport(v *highbay.DesignUpdateWorkBranchApplying) *TakeDesignUpdateResultDesignUpdateWorkApplyingTransport {
 	res := &TakeDesignUpdateResultDesignUpdateWorkApplyingTransport{
 		UpdateID:          &v.UpdateID,
@@ -90604,6 +96821,23 @@ func encodeDesignUpdatesToProposeChangeResultDesignUpdatesTransport(v *highbay.D
 	return res
 }
 
+func encodeDesignUpdatesToProposeChangeResultDesignUpdatesTransport2(v *highbay.DesignUpdates) *ProposeChangeResultDesignUpdatesTransport {
+	res := &ProposeChangeResultDesignUpdatesTransport{
+		PendingCount:   &v.PendingCount,
+		AttentionCount: &v.AttentionCount,
+	}
+	res.Items = make([]*ProposeChangeResultDesignUpdateTransport, len(v.Items))
+	for i, val := range v.Items {
+		if val == nil {
+			res.Items[i] = nil
+			continue
+		}
+		res.Items[i] = encodeDesignUpdateToProposeChangeResultDesignUpdateTransport2(val)
+	}
+
+	return res
+}
+
 func encodeDesignUpdatesToReviseChangeResultDesignUpdatesTransport(v *highbay.DesignUpdates) *ReviseChangeResultDesignUpdatesTransport {
 	res := &ReviseChangeResultDesignUpdatesTransport{
 		PendingCount:   &v.PendingCount,
@@ -90616,6 +96850,23 @@ func encodeDesignUpdatesToReviseChangeResultDesignUpdatesTransport(v *highbay.De
 			continue
 		}
 		res.Items[i] = encodeDesignUpdateToReviseChangeResultDesignUpdateTransport(val)
+	}
+
+	return res
+}
+
+func encodeDesignUpdatesToReviseChangeResultDesignUpdatesTransport2(v *highbay.DesignUpdates) *ReviseChangeResultDesignUpdatesTransport {
+	res := &ReviseChangeResultDesignUpdatesTransport{
+		PendingCount:   &v.PendingCount,
+		AttentionCount: &v.AttentionCount,
+	}
+	res.Items = make([]*ReviseChangeResultDesignUpdateTransport, len(v.Items))
+	for i, val := range v.Items {
+		if val == nil {
+			res.Items[i] = nil
+			continue
+		}
+		res.Items[i] = encodeDesignUpdateToReviseChangeResultDesignUpdateTransport2(val)
 	}
 
 	return res
@@ -90717,7 +96968,19 @@ func encodeDropAnsweredQuestionToProposeChangeResultDropAnsweredQuestionTranspor
 	return res
 }
 
+func encodeDropAnsweredQuestionToProposeChangeResultDropAnsweredQuestionTransport2(v *highbay.DropAnsweredQuestion) *ProposeChangeResultDropAnsweredQuestionTransport {
+	res := &ProposeChangeResultDropAnsweredQuestionTransport{}
+
+	return res
+}
+
 func encodeDropAnsweredQuestionToReviseChangeResultDropAnsweredQuestionTransport(v *highbay.DropAnsweredQuestion) *ReviseChangeResultDropAnsweredQuestionTransport {
+	res := &ReviseChangeResultDropAnsweredQuestionTransport{}
+
+	return res
+}
+
+func encodeDropAnsweredQuestionToReviseChangeResultDropAnsweredQuestionTransport2(v *highbay.DropAnsweredQuestion) *ReviseChangeResultDropAnsweredQuestionTransport {
 	res := &ReviseChangeResultDropAnsweredQuestionTransport{}
 
 	return res
@@ -90813,6 +97076,24 @@ func encodeEarlierAnswerReviewToProposeChangeResultEarlierAnswerReviewTransport2
 	return res
 }
 
+func encodeEarlierAnswerReviewToProposeChangeResultEarlierAnswerReviewTransport3(v *highbay.EarlierAnswerReview) *ProposeChangeResultEarlierAnswerReviewTransport {
+	res := &ProposeChangeResultEarlierAnswerReviewTransport{
+		Change: &v.Change,
+	}
+	res.Previous = encodeRecordedQuestionAnswerToProposeChangeResultRecordedQuestionAnswerTransport7(v.Previous)
+
+	return res
+}
+
+func encodeEarlierAnswerReviewToProposeChangeResultEarlierAnswerReviewTransport4(v *highbay.EarlierAnswerReview) *ProposeChangeResultEarlierAnswerReviewTransport {
+	res := &ProposeChangeResultEarlierAnswerReviewTransport{
+		Change: &v.Change,
+	}
+	res.Previous = encodeRecordedQuestionAnswerToProposeChangeResultRecordedQuestionAnswerTransport9(v.Previous)
+
+	return res
+}
+
 func encodeEarlierAnswerReviewToReviseChangeResultEarlierAnswerReviewTransport(v *highbay.EarlierAnswerReview) *ReviseChangeResultEarlierAnswerReviewTransport {
 	res := &ReviseChangeResultEarlierAnswerReviewTransport{
 		Change: &v.Change,
@@ -90827,6 +97108,24 @@ func encodeEarlierAnswerReviewToReviseChangeResultEarlierAnswerReviewTransport2(
 		Change: &v.Change,
 	}
 	res.Previous = encodeRecordedQuestionAnswerToReviseChangeResultRecordedQuestionAnswerTransport4(v.Previous)
+
+	return res
+}
+
+func encodeEarlierAnswerReviewToReviseChangeResultEarlierAnswerReviewTransport3(v *highbay.EarlierAnswerReview) *ReviseChangeResultEarlierAnswerReviewTransport {
+	res := &ReviseChangeResultEarlierAnswerReviewTransport{
+		Change: &v.Change,
+	}
+	res.Previous = encodeRecordedQuestionAnswerToReviseChangeResultRecordedQuestionAnswerTransport7(v.Previous)
+
+	return res
+}
+
+func encodeEarlierAnswerReviewToReviseChangeResultEarlierAnswerReviewTransport4(v *highbay.EarlierAnswerReview) *ReviseChangeResultEarlierAnswerReviewTransport {
+	res := &ReviseChangeResultEarlierAnswerReviewTransport{
+		Change: &v.Change,
+	}
+	res.Previous = encodeRecordedQuestionAnswerToReviseChangeResultRecordedQuestionAnswerTransport9(v.Previous)
 
 	return res
 }
@@ -90951,6 +97250,30 @@ func encodeEarlierExampleReviewToProposeChangeResultEarlierExampleReviewTranspor
 	return res
 }
 
+func encodeEarlierExampleReviewToProposeChangeResultEarlierExampleReviewTransport3(v *highbay.EarlierExampleReview) *ProposeChangeResultEarlierExampleReviewTransport {
+	res := &ProposeChangeResultEarlierExampleReviewTransport{
+		Change: &v.Change,
+	}
+	res.Previous = encodeRecordedExampleToProposeChangeResultRecordedExampleTransport4(v.Previous)
+	if v.Current != nil {
+		res.Current = encodeAcceptanceExampleToProposeChangeResultAcceptanceExampleTransport6(v.Current)
+	}
+
+	return res
+}
+
+func encodeEarlierExampleReviewToProposeChangeResultEarlierExampleReviewTransport4(v *highbay.EarlierExampleReview) *ProposeChangeResultEarlierExampleReviewTransport {
+	res := &ProposeChangeResultEarlierExampleReviewTransport{
+		Change: &v.Change,
+	}
+	res.Previous = encodeRecordedExampleToProposeChangeResultRecordedExampleTransport5(v.Previous)
+	if v.Current != nil {
+		res.Current = encodeAcceptanceExampleToProposeChangeResultAcceptanceExampleTransport8(v.Current)
+	}
+
+	return res
+}
+
 func encodeEarlierExampleReviewToReviseChangeResultEarlierExampleReviewTransport(v *highbay.EarlierExampleReview) *ReviseChangeResultEarlierExampleReviewTransport {
 	res := &ReviseChangeResultEarlierExampleReviewTransport{
 		Change: &v.Change,
@@ -90970,6 +97293,30 @@ func encodeEarlierExampleReviewToReviseChangeResultEarlierExampleReviewTransport
 	res.Previous = encodeRecordedExampleToReviseChangeResultRecordedExampleTransport2(v.Previous)
 	if v.Current != nil {
 		res.Current = encodeAcceptanceExampleToReviseChangeResultAcceptanceExampleTransport3(v.Current)
+	}
+
+	return res
+}
+
+func encodeEarlierExampleReviewToReviseChangeResultEarlierExampleReviewTransport3(v *highbay.EarlierExampleReview) *ReviseChangeResultEarlierExampleReviewTransport {
+	res := &ReviseChangeResultEarlierExampleReviewTransport{
+		Change: &v.Change,
+	}
+	res.Previous = encodeRecordedExampleToReviseChangeResultRecordedExampleTransport4(v.Previous)
+	if v.Current != nil {
+		res.Current = encodeAcceptanceExampleToReviseChangeResultAcceptanceExampleTransport6(v.Current)
+	}
+
+	return res
+}
+
+func encodeEarlierExampleReviewToReviseChangeResultEarlierExampleReviewTransport4(v *highbay.EarlierExampleReview) *ReviseChangeResultEarlierExampleReviewTransport {
+	res := &ReviseChangeResultEarlierExampleReviewTransport{
+		Change: &v.Change,
+	}
+	res.Previous = encodeRecordedExampleToReviseChangeResultRecordedExampleTransport5(v.Previous)
+	if v.Current != nil {
+		res.Current = encodeAcceptanceExampleToReviseChangeResultAcceptanceExampleTransport8(v.Current)
 	}
 
 	return res
@@ -91085,6 +97432,28 @@ func encodeEarlierPreservedReviewToProposeChangeResultEarlierPreservedReviewTran
 	return res
 }
 
+func encodeEarlierPreservedReviewToProposeChangeResultEarlierPreservedReviewTransport3(v *highbay.EarlierPreservedReview) *ProposeChangeResultEarlierPreservedReviewTransport {
+	res := &ProposeChangeResultEarlierPreservedReviewTransport{}
+	res.Previous = encodeRecordedPreservedBehaviorToProposeChangeResultRecordedPreservedBehaviorTransport4(v.Previous)
+	res.Current = make([]string, len(v.Current))
+	for i, val := range v.Current {
+		res.Current[i] = val
+	}
+
+	return res
+}
+
+func encodeEarlierPreservedReviewToProposeChangeResultEarlierPreservedReviewTransport4(v *highbay.EarlierPreservedReview) *ProposeChangeResultEarlierPreservedReviewTransport {
+	res := &ProposeChangeResultEarlierPreservedReviewTransport{}
+	res.Previous = encodeRecordedPreservedBehaviorToProposeChangeResultRecordedPreservedBehaviorTransport5(v.Previous)
+	res.Current = make([]string, len(v.Current))
+	for i, val := range v.Current {
+		res.Current[i] = val
+	}
+
+	return res
+}
+
 func encodeEarlierPreservedReviewToReviseChangeResultEarlierPreservedReviewTransport(v *highbay.EarlierPreservedReview) *ReviseChangeResultEarlierPreservedReviewTransport {
 	res := &ReviseChangeResultEarlierPreservedReviewTransport{}
 	res.Previous = encodeRecordedPreservedBehaviorToReviseChangeResultRecordedPreservedBehaviorTransport(v.Previous)
@@ -91099,6 +97468,28 @@ func encodeEarlierPreservedReviewToReviseChangeResultEarlierPreservedReviewTrans
 func encodeEarlierPreservedReviewToReviseChangeResultEarlierPreservedReviewTransport2(v *highbay.EarlierPreservedReview) *ReviseChangeResultEarlierPreservedReviewTransport {
 	res := &ReviseChangeResultEarlierPreservedReviewTransport{}
 	res.Previous = encodeRecordedPreservedBehaviorToReviseChangeResultRecordedPreservedBehaviorTransport2(v.Previous)
+	res.Current = make([]string, len(v.Current))
+	for i, val := range v.Current {
+		res.Current[i] = val
+	}
+
+	return res
+}
+
+func encodeEarlierPreservedReviewToReviseChangeResultEarlierPreservedReviewTransport3(v *highbay.EarlierPreservedReview) *ReviseChangeResultEarlierPreservedReviewTransport {
+	res := &ReviseChangeResultEarlierPreservedReviewTransport{}
+	res.Previous = encodeRecordedPreservedBehaviorToReviseChangeResultRecordedPreservedBehaviorTransport4(v.Previous)
+	res.Current = make([]string, len(v.Current))
+	for i, val := range v.Current {
+		res.Current[i] = val
+	}
+
+	return res
+}
+
+func encodeEarlierPreservedReviewToReviseChangeResultEarlierPreservedReviewTransport4(v *highbay.EarlierPreservedReview) *ReviseChangeResultEarlierPreservedReviewTransport {
+	res := &ReviseChangeResultEarlierPreservedReviewTransport{}
+	res.Previous = encodeRecordedPreservedBehaviorToReviseChangeResultRecordedPreservedBehaviorTransport5(v.Previous)
 	res.Current = make([]string, len(v.Current))
 	for i, val := range v.Current {
 		res.Current[i] = val
@@ -91242,6 +97633,23 @@ func encodeEarlyAgreementReviewToProposeChangeResultEarlyAgreementReviewTranspor
 	return res
 }
 
+func encodeEarlyAgreementReviewToProposeChangeResultEarlyAgreementReviewTransport2(v *highbay.EarlyAgreementReview) *ProposeChangeResultEarlyAgreementReviewTransport {
+	res := &ProposeChangeResultEarlyAgreementReviewTransport{
+		ProposalRevision: &v.ProposalRevision,
+		Reported:         &v.Reported,
+	}
+	res.LateFindings = make([]*ProposeChangeResultSkepticFindingTransport, len(v.LateFindings))
+	for i, val := range v.LateFindings {
+		if val == nil {
+			res.LateFindings[i] = nil
+			continue
+		}
+		res.LateFindings[i] = encodeSkepticFindingToProposeChangeResultSkepticFindingTransport6(val)
+	}
+
+	return res
+}
+
 func encodeEarlyAgreementReviewToReviewVerificationResultEarlyAgreementReviewTransport(v *highbay.EarlyAgreementReview) *ReviewVerificationResultEarlyAgreementReviewTransport {
 	res := &ReviewVerificationResultEarlyAgreementReviewTransport{
 		ProposalRevision: &v.ProposalRevision,
@@ -91276,8 +97684,41 @@ func encodeEarlyAgreementReviewToReviseChangeResultEarlyAgreementReviewTransport
 	return res
 }
 
+func encodeEarlyAgreementReviewToReviseChangeResultEarlyAgreementReviewTransport2(v *highbay.EarlyAgreementReview) *ReviseChangeResultEarlyAgreementReviewTransport {
+	res := &ReviseChangeResultEarlyAgreementReviewTransport{
+		ProposalRevision: &v.ProposalRevision,
+		Reported:         &v.Reported,
+	}
+	res.LateFindings = make([]*ReviseChangeResultSkepticFindingTransport, len(v.LateFindings))
+	for i, val := range v.LateFindings {
+		if val == nil {
+			res.LateFindings[i] = nil
+			continue
+		}
+		res.LateFindings[i] = encodeSkepticFindingToReviseChangeResultSkepticFindingTransport6(val)
+	}
+
+	return res
+}
+
 func encodeEndedManagedWorkerToGetBuildResultEndedManagedWorkerTransport(v *highbay.EndedManagedWorker) *GetBuildResultEndedManagedWorkerTransport {
 	res := &GetBuildResultEndedManagedWorkerTransport{}
+
+	return res
+}
+
+func encodeExistingServiceToBeginChangeResultExistingServiceTransport(v *highbay.ExistingService) *BeginChangeResultExistingServiceTransport {
+	res := &BeginChangeResultExistingServiceTransport{
+		PackageDir: &v.PackageDir,
+	}
+
+	return res
+}
+
+func encodeExistingServiceToBeginMigrationChangeResultExistingServiceTransport(v *highbay.ExistingService) *BeginMigrationChangeResultExistingServiceTransport {
+	res := &BeginMigrationChangeResultExistingServiceTransport{
+		PackageDir: &v.PackageDir,
+	}
 
 	return res
 }
@@ -91511,6 +97952,70 @@ func encodeFileTextToReadAssignedOverlapInputResultFileTextTransport(v *highbay.
 	return res
 }
 
+func encodeGetBriefPayloadToBeginChangeResultGetBriefPayloadTransport(v *highbay.GetBriefPayload) *BeginChangeResultGetBriefPayloadTransport {
+	res := &BeginChangeResultGetBriefPayloadTransport{
+		ChangeID: &v.ChangeID,
+	}
+
+	return res
+}
+
+func encodeGetBriefPayloadToBeginMigrationChangeResultGetBriefPayloadTransport(v *highbay.GetBriefPayload) *BeginMigrationChangeResultGetBriefPayloadTransport {
+	res := &BeginMigrationChangeResultGetBriefPayloadTransport{
+		ChangeID: &v.ChangeID,
+	}
+
+	return res
+}
+
+func encodeGetChangePayloadToProposeChangeResultGetChangePayloadTransport(v *highbay.GetChangePayload) *ProposeChangeResultGetChangePayloadTransport {
+	res := &ProposeChangeResultGetChangePayloadTransport{
+		ChangeID: &v.ChangeID,
+	}
+
+	return res
+}
+
+func encodeGetChangePayloadToReviseChangeResultGetChangePayloadTransport(v *highbay.GetChangePayload) *ReviseChangeResultGetChangePayloadTransport {
+	res := &ReviseChangeResultGetChangePayloadTransport{
+		ChangeID: &v.ChangeID,
+	}
+
+	return res
+}
+
+func encodeGetVerificationPayloadToGetBuildResultGetVerificationPayloadTransport(v *highbay.GetVerificationPayload) *GetBuildResultGetVerificationPayloadTransport {
+	res := &GetBuildResultGetVerificationPayloadTransport{
+		RunID: &v.RunID,
+	}
+
+	return res
+}
+
+func encodeGetVerificationPayloadToGetBuildResultGetVerificationPayloadTransport2(v *highbay.GetVerificationPayload) *GetBuildResultGetVerificationPayloadTransport {
+	res := &GetBuildResultGetVerificationPayloadTransport{
+		RunID: &v.RunID,
+	}
+
+	return res
+}
+
+func encodeGetVerificationPayloadToGetChangeResultGetVerificationPayloadTransport(v *highbay.GetVerificationPayload) *GetChangeResultGetVerificationPayloadTransport {
+	res := &GetChangeResultGetVerificationPayloadTransport{
+		RunID: &v.RunID,
+	}
+
+	return res
+}
+
+func encodeGetVerificationPayloadToListChangesResultGetVerificationPayloadTransport(v *highbay.GetVerificationPayload) *ListChangesResultGetVerificationPayloadTransport {
+	res := &ListChangesResultGetVerificationPayloadTransport{
+		RunID: &v.RunID,
+	}
+
+	return res
+}
+
 func encodeGoTestPackagesToBeginChangeResultGoTestPackagesTransport(v *highbay.GoTestPackages) *BeginChangeResultGoTestPackagesTransport {
 	res := &BeginChangeResultGoTestPackagesTransport{
 		Finished: &v.Finished,
@@ -91602,10 +98107,11 @@ func encodeLegacyCleanupCandidateToGetLegacyCleanupAssignmentResultLegacyCleanup
 
 func encodeLivePromptToGetLiveTargetResultLivePromptTransport(v *highbay.LivePrompt) *GetLiveTargetResultLivePromptTransport {
 	res := &GetLiveTargetResultLivePromptTransport{
+		SentAt:     &v.SentAt,
+		Confirmed:  &v.Confirmed,
 		ServiceKey: v.ServiceKey,
 		PromptID:   &v.PromptID,
 		Version:    &v.Version,
-		AcceptedAt: &v.AcceptedAt,
 	}
 
 	return res
@@ -91644,6 +98150,17 @@ func encodeLiveTargetNoneToGetLiveTargetResultLiveTargetNoneTransport(v *highbay
 func encodeLiveTargetNotConfirmedStoppedToGetLiveTargetResultLiveTargetNotConfirmedStoppedTransport(v *highbay.LiveTargetNotConfirmedStopped) *GetLiveTargetResultLiveTargetNotConfirmedStoppedTransport {
 	res := &GetLiveTargetResultLiveTargetNotConfirmedStoppedTransport{
 		CandidateCommit: &v.CandidateCommit,
+		Message:         &v.Message,
+	}
+
+	return res
+}
+
+func encodeLiveTargetStartFailureToGetLiveTargetResultLiveTargetStartFailureTransport(v *highbay.LiveTargetStartFailure) *GetLiveTargetResultLiveTargetStartFailureTransport {
+	res := &GetLiveTargetResultLiveTargetStartFailureTransport{
+		CandidateCommit: &v.CandidateCommit,
+		FailedAt:        &v.FailedAt,
+		FailedStep:      &v.FailedStep,
 		Message:         &v.Message,
 	}
 
@@ -91911,6 +98428,22 @@ func encodeMergedChangeToProposeChangeResultMergedChangeTransport(v *highbay.Mer
 	return res
 }
 
+func encodeMergedChangeToProposeChangeResultMergedChangeTransport2(v *highbay.MergedChange) *ProposeChangeResultMergedChangeTransport {
+	res := &ProposeChangeResultMergedChangeTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+		Summary:         &v.Summary,
+		RunID:           &v.RunID,
+	}
+	targetID := ProposeChangeResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	if v.Landing != nil {
+		res.Landing = encodeBranchCommitToProposeChangeResultBranchCommitTransport2(v.Landing)
+	}
+
+	return res
+}
+
 func encodeMergedChangeToReviseChangeResultMergedChangeTransport(v *highbay.MergedChange) *ReviseChangeResultMergedChangeTransport {
 	res := &ReviseChangeResultMergedChangeTransport{
 		ChangeID:        &v.ChangeID,
@@ -91922,6 +98455,22 @@ func encodeMergedChangeToReviseChangeResultMergedChangeTransport(v *highbay.Merg
 	res.TargetID = &targetID
 	if v.Landing != nil {
 		res.Landing = encodeBranchCommitToReviseChangeResultBranchCommitTransport(v.Landing)
+	}
+
+	return res
+}
+
+func encodeMergedChangeToReviseChangeResultMergedChangeTransport2(v *highbay.MergedChange) *ReviseChangeResultMergedChangeTransport {
+	res := &ReviseChangeResultMergedChangeTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+		Summary:         &v.Summary,
+		RunID:           &v.RunID,
+	}
+	targetID := ReviseChangeResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	if v.Landing != nil {
+		res.Landing = encodeBranchCommitToReviseChangeResultBranchCommitTransport2(v.Landing)
 	}
 
 	return res
@@ -92087,6 +98636,18 @@ func encodeModuleFloorBlockToGetTestRepairAssignmentResultModuleFloorBlockTransp
 		ResolvedVersion: &v.ResolvedVersion,
 		Floor:           &v.Floor,
 	}
+
+	return res
+}
+
+func encodeNewServiceToBeginChangeResultNewServiceTransport(v *highbay.NewService) *BeginChangeResultNewServiceTransport {
+	res := &BeginChangeResultNewServiceTransport{}
+
+	return res
+}
+
+func encodeNewServiceToBeginMigrationChangeResultNewServiceTransport(v *highbay.NewService) *BeginMigrationChangeResultNewServiceTransport {
+	res := &BeginMigrationChangeResultNewServiceTransport{}
 
 	return res
 }
@@ -92257,6 +98818,22 @@ func encodeOpenDecisionToRefreshStoryResultOpenDecisionTransport2(v *highbay.Ope
 	return res
 }
 
+func encodeOpenedDesignToProposeChangeResultOpenedDesignTransport(v *highbay.OpenedDesign) *ProposeChangeResultOpenedDesignTransport {
+	res := &ProposeChangeResultOpenedDesignTransport{}
+	res.Card = encodeChangeCardToProposeChangeResultChangeCardTransport(v.Card)
+	res.Overview = encodeDesignOverviewToProposeChangeResultDesignOverviewTransport(v.Overview)
+
+	return res
+}
+
+func encodeOpenedDesignToReviseChangeResultOpenedDesignTransport(v *highbay.OpenedDesign) *ReviseChangeResultOpenedDesignTransport {
+	res := &ReviseChangeResultOpenedDesignTransport{}
+	res.Card = encodeChangeCardToReviseChangeResultChangeCardTransport(v.Card)
+	res.Overview = encodeDesignOverviewToReviseChangeResultDesignOverviewTransport(v.Overview)
+
+	return res
+}
+
 func encodeOperatorEvaluatorTestsToApproveMergeResultOperatorEvaluatorTestsTransport(v *highbay.OperatorEvaluatorTests) *ApproveMergeResultOperatorEvaluatorTestsTransport {
 	res := &ApproveMergeResultOperatorEvaluatorTestsTransport{}
 
@@ -92365,6 +98942,24 @@ func encodeOperatorEvaluatorTestsToProposeChangeResultOperatorEvaluatorTestsTran
 	return res
 }
 
+func encodeOperatorEvaluatorTestsToProposeChangeResultOperatorEvaluatorTestsTransport4(v *highbay.OperatorEvaluatorTests) *ProposeChangeResultOperatorEvaluatorTestsTransport {
+	res := &ProposeChangeResultOperatorEvaluatorTestsTransport{}
+
+	return res
+}
+
+func encodeOperatorEvaluatorTestsToProposeChangeResultOperatorEvaluatorTestsTransport5(v *highbay.OperatorEvaluatorTests) *ProposeChangeResultOperatorEvaluatorTestsTransport {
+	res := &ProposeChangeResultOperatorEvaluatorTestsTransport{}
+
+	return res
+}
+
+func encodeOperatorEvaluatorTestsToProposeChangeResultOperatorEvaluatorTestsTransport6(v *highbay.OperatorEvaluatorTests) *ProposeChangeResultOperatorEvaluatorTestsTransport {
+	res := &ProposeChangeResultOperatorEvaluatorTestsTransport{}
+
+	return res
+}
+
 func encodeOperatorEvaluatorTestsToReviewVerificationResultOperatorEvaluatorTestsTransport(v *highbay.OperatorEvaluatorTests) *ReviewVerificationResultOperatorEvaluatorTestsTransport {
 	res := &ReviewVerificationResultOperatorEvaluatorTestsTransport{}
 
@@ -92396,6 +98991,24 @@ func encodeOperatorEvaluatorTestsToReviseChangeResultOperatorEvaluatorTestsTrans
 }
 
 func encodeOperatorEvaluatorTestsToReviseChangeResultOperatorEvaluatorTestsTransport3(v *highbay.OperatorEvaluatorTests) *ReviseChangeResultOperatorEvaluatorTestsTransport {
+	res := &ReviseChangeResultOperatorEvaluatorTestsTransport{}
+
+	return res
+}
+
+func encodeOperatorEvaluatorTestsToReviseChangeResultOperatorEvaluatorTestsTransport4(v *highbay.OperatorEvaluatorTests) *ReviseChangeResultOperatorEvaluatorTestsTransport {
+	res := &ReviseChangeResultOperatorEvaluatorTestsTransport{}
+
+	return res
+}
+
+func encodeOperatorEvaluatorTestsToReviseChangeResultOperatorEvaluatorTestsTransport5(v *highbay.OperatorEvaluatorTests) *ReviseChangeResultOperatorEvaluatorTestsTransport {
+	res := &ReviseChangeResultOperatorEvaluatorTestsTransport{}
+
+	return res
+}
+
+func encodeOperatorEvaluatorTestsToReviseChangeResultOperatorEvaluatorTestsTransport6(v *highbay.OperatorEvaluatorTests) *ReviseChangeResultOperatorEvaluatorTestsTransport {
 	res := &ReviseChangeResultOperatorEvaluatorTestsTransport{}
 
 	return res
@@ -93727,6 +100340,165 @@ func encodePromotionApprovalToProposeChangeResultPromotionApprovalTransport3(v *
 	return res
 }
 
+func encodePromotionApprovalToProposeChangeResultPromotionApprovalTransport4(v *highbay.PromotionApproval) *ProposeChangeResultPromotionApprovalTransport {
+	res := &ProposeChangeResultPromotionApprovalTransport{
+		ApprovedBy:      &v.ApprovedBy,
+		RunID:           &v.RunID,
+		ReportDigest:    &v.ReportDigest,
+		CandidateCommit: &v.CandidateCommit,
+		SuiteID:         &v.SuiteID,
+		SuiteCommit:     &v.SuiteCommit,
+		Environment:     &v.Environment,
+		ScenarioCount:   &v.ScenarioCount,
+	}
+	targetID := ProposeChangeResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Agreements = make([]*ProposeChangeResultAgreedChangeSummaryTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeAgreedChangeSummaryToProposeChangeResultAgreedChangeSummaryTransport4(val)
+	}
+	res.Artifacts = make(map[string]string, len(v.Artifacts))
+	for key, val := range v.Artifacts {
+		tk := key
+		tv := val
+		res.Artifacts[tk] = tv
+	}
+	var testSourceValue ProposeChangeResultVerificationTestSourceTransport
+	switch string(v.TestSource.Kind()) {
+	case "evaluator":
+		actual, _ := v.TestSource.AsEvaluator()
+		var obj *ProposeChangeResultOperatorEvaluatorTestsTransport
+		if actual != nil {
+			obj = encodeOperatorEvaluatorTestsToProposeChangeResultOperatorEvaluatorTestsTransport4(actual)
+		}
+		u := testSourceValue
+		u.SetEvaluator((*ProposeChangeResultOperatorEvaluatorTestsTransport)(obj))
+		testSourceValue = u
+	case "written_tests":
+		actual, _ := v.TestSource.AsWrittenTests()
+		var obj *ProposeChangeResultAgentWrittenTestsTransport
+		if actual != nil {
+			obj = encodeAgentWrittenTestsToProposeChangeResultAgentWrittenTestsTransport4(actual)
+		}
+		u := testSourceValue
+		u.SetWrittenTests((*ProposeChangeResultAgentWrittenTestsTransport)(obj))
+		testSourceValue = u
+	}
+	res.TestSource = &testSourceValue
+
+	return res
+}
+
+func encodePromotionApprovalToProposeChangeResultPromotionApprovalTransport5(v *highbay.PromotionApproval) *ProposeChangeResultPromotionApprovalTransport {
+	res := &ProposeChangeResultPromotionApprovalTransport{
+		ApprovedBy:      &v.ApprovedBy,
+		RunID:           &v.RunID,
+		ReportDigest:    &v.ReportDigest,
+		CandidateCommit: &v.CandidateCommit,
+		SuiteID:         &v.SuiteID,
+		SuiteCommit:     &v.SuiteCommit,
+		Environment:     &v.Environment,
+		ScenarioCount:   &v.ScenarioCount,
+	}
+	targetID := ProposeChangeResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Agreements = make([]*ProposeChangeResultAgreedChangeSummaryTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeAgreedChangeSummaryToProposeChangeResultAgreedChangeSummaryTransport5(val)
+	}
+	res.Artifacts = make(map[string]string, len(v.Artifacts))
+	for key, val := range v.Artifacts {
+		tk := key
+		tv := val
+		res.Artifacts[tk] = tv
+	}
+	var testSourceValue ProposeChangeResultVerificationTestSourceTransport
+	switch string(v.TestSource.Kind()) {
+	case "evaluator":
+		actual, _ := v.TestSource.AsEvaluator()
+		var obj *ProposeChangeResultOperatorEvaluatorTestsTransport
+		if actual != nil {
+			obj = encodeOperatorEvaluatorTestsToProposeChangeResultOperatorEvaluatorTestsTransport5(actual)
+		}
+		u := testSourceValue
+		u.SetEvaluator((*ProposeChangeResultOperatorEvaluatorTestsTransport)(obj))
+		testSourceValue = u
+	case "written_tests":
+		actual, _ := v.TestSource.AsWrittenTests()
+		var obj *ProposeChangeResultAgentWrittenTestsTransport
+		if actual != nil {
+			obj = encodeAgentWrittenTestsToProposeChangeResultAgentWrittenTestsTransport5(actual)
+		}
+		u := testSourceValue
+		u.SetWrittenTests((*ProposeChangeResultAgentWrittenTestsTransport)(obj))
+		testSourceValue = u
+	}
+	res.TestSource = &testSourceValue
+
+	return res
+}
+
+func encodePromotionApprovalToProposeChangeResultPromotionApprovalTransport6(v *highbay.PromotionApproval) *ProposeChangeResultPromotionApprovalTransport {
+	res := &ProposeChangeResultPromotionApprovalTransport{
+		ApprovedBy:      &v.ApprovedBy,
+		RunID:           &v.RunID,
+		ReportDigest:    &v.ReportDigest,
+		CandidateCommit: &v.CandidateCommit,
+		SuiteID:         &v.SuiteID,
+		SuiteCommit:     &v.SuiteCommit,
+		Environment:     &v.Environment,
+		ScenarioCount:   &v.ScenarioCount,
+	}
+	targetID := ProposeChangeResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Agreements = make([]*ProposeChangeResultAgreedChangeSummaryTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeAgreedChangeSummaryToProposeChangeResultAgreedChangeSummaryTransport6(val)
+	}
+	res.Artifacts = make(map[string]string, len(v.Artifacts))
+	for key, val := range v.Artifacts {
+		tk := key
+		tv := val
+		res.Artifacts[tk] = tv
+	}
+	var testSourceValue ProposeChangeResultVerificationTestSourceTransport
+	switch string(v.TestSource.Kind()) {
+	case "evaluator":
+		actual, _ := v.TestSource.AsEvaluator()
+		var obj *ProposeChangeResultOperatorEvaluatorTestsTransport
+		if actual != nil {
+			obj = encodeOperatorEvaluatorTestsToProposeChangeResultOperatorEvaluatorTestsTransport6(actual)
+		}
+		u := testSourceValue
+		u.SetEvaluator((*ProposeChangeResultOperatorEvaluatorTestsTransport)(obj))
+		testSourceValue = u
+	case "written_tests":
+		actual, _ := v.TestSource.AsWrittenTests()
+		var obj *ProposeChangeResultAgentWrittenTestsTransport
+		if actual != nil {
+			obj = encodeAgentWrittenTestsToProposeChangeResultAgentWrittenTestsTransport6(actual)
+		}
+		u := testSourceValue
+		u.SetWrittenTests((*ProposeChangeResultAgentWrittenTestsTransport)(obj))
+		testSourceValue = u
+	}
+	res.TestSource = &testSourceValue
+
+	return res
+}
+
 func encodePromotionApprovalToReviewVerificationResultPromotionApprovalTransport(v *highbay.PromotionApproval) *ReviewVerificationResultPromotionApprovalTransport {
 	res := &ReviewVerificationResultPromotionApprovalTransport{
 		ApprovedBy:      &v.ApprovedBy,
@@ -93992,6 +100764,165 @@ func encodePromotionApprovalToReviseChangeResultPromotionApprovalTransport3(v *h
 	return res
 }
 
+func encodePromotionApprovalToReviseChangeResultPromotionApprovalTransport4(v *highbay.PromotionApproval) *ReviseChangeResultPromotionApprovalTransport {
+	res := &ReviseChangeResultPromotionApprovalTransport{
+		ApprovedBy:      &v.ApprovedBy,
+		RunID:           &v.RunID,
+		ReportDigest:    &v.ReportDigest,
+		CandidateCommit: &v.CandidateCommit,
+		SuiteID:         &v.SuiteID,
+		SuiteCommit:     &v.SuiteCommit,
+		Environment:     &v.Environment,
+		ScenarioCount:   &v.ScenarioCount,
+	}
+	targetID := ReviseChangeResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Agreements = make([]*ReviseChangeResultAgreedChangeSummaryTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeAgreedChangeSummaryToReviseChangeResultAgreedChangeSummaryTransport4(val)
+	}
+	res.Artifacts = make(map[string]string, len(v.Artifacts))
+	for key, val := range v.Artifacts {
+		tk := key
+		tv := val
+		res.Artifacts[tk] = tv
+	}
+	var testSourceValue ReviseChangeResultVerificationTestSourceTransport
+	switch string(v.TestSource.Kind()) {
+	case "evaluator":
+		actual, _ := v.TestSource.AsEvaluator()
+		var obj *ReviseChangeResultOperatorEvaluatorTestsTransport
+		if actual != nil {
+			obj = encodeOperatorEvaluatorTestsToReviseChangeResultOperatorEvaluatorTestsTransport4(actual)
+		}
+		u := testSourceValue
+		u.SetEvaluator((*ReviseChangeResultOperatorEvaluatorTestsTransport)(obj))
+		testSourceValue = u
+	case "written_tests":
+		actual, _ := v.TestSource.AsWrittenTests()
+		var obj *ReviseChangeResultAgentWrittenTestsTransport
+		if actual != nil {
+			obj = encodeAgentWrittenTestsToReviseChangeResultAgentWrittenTestsTransport4(actual)
+		}
+		u := testSourceValue
+		u.SetWrittenTests((*ReviseChangeResultAgentWrittenTestsTransport)(obj))
+		testSourceValue = u
+	}
+	res.TestSource = &testSourceValue
+
+	return res
+}
+
+func encodePromotionApprovalToReviseChangeResultPromotionApprovalTransport5(v *highbay.PromotionApproval) *ReviseChangeResultPromotionApprovalTransport {
+	res := &ReviseChangeResultPromotionApprovalTransport{
+		ApprovedBy:      &v.ApprovedBy,
+		RunID:           &v.RunID,
+		ReportDigest:    &v.ReportDigest,
+		CandidateCommit: &v.CandidateCommit,
+		SuiteID:         &v.SuiteID,
+		SuiteCommit:     &v.SuiteCommit,
+		Environment:     &v.Environment,
+		ScenarioCount:   &v.ScenarioCount,
+	}
+	targetID := ReviseChangeResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Agreements = make([]*ReviseChangeResultAgreedChangeSummaryTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeAgreedChangeSummaryToReviseChangeResultAgreedChangeSummaryTransport5(val)
+	}
+	res.Artifacts = make(map[string]string, len(v.Artifacts))
+	for key, val := range v.Artifacts {
+		tk := key
+		tv := val
+		res.Artifacts[tk] = tv
+	}
+	var testSourceValue ReviseChangeResultVerificationTestSourceTransport
+	switch string(v.TestSource.Kind()) {
+	case "evaluator":
+		actual, _ := v.TestSource.AsEvaluator()
+		var obj *ReviseChangeResultOperatorEvaluatorTestsTransport
+		if actual != nil {
+			obj = encodeOperatorEvaluatorTestsToReviseChangeResultOperatorEvaluatorTestsTransport5(actual)
+		}
+		u := testSourceValue
+		u.SetEvaluator((*ReviseChangeResultOperatorEvaluatorTestsTransport)(obj))
+		testSourceValue = u
+	case "written_tests":
+		actual, _ := v.TestSource.AsWrittenTests()
+		var obj *ReviseChangeResultAgentWrittenTestsTransport
+		if actual != nil {
+			obj = encodeAgentWrittenTestsToReviseChangeResultAgentWrittenTestsTransport5(actual)
+		}
+		u := testSourceValue
+		u.SetWrittenTests((*ReviseChangeResultAgentWrittenTestsTransport)(obj))
+		testSourceValue = u
+	}
+	res.TestSource = &testSourceValue
+
+	return res
+}
+
+func encodePromotionApprovalToReviseChangeResultPromotionApprovalTransport6(v *highbay.PromotionApproval) *ReviseChangeResultPromotionApprovalTransport {
+	res := &ReviseChangeResultPromotionApprovalTransport{
+		ApprovedBy:      &v.ApprovedBy,
+		RunID:           &v.RunID,
+		ReportDigest:    &v.ReportDigest,
+		CandidateCommit: &v.CandidateCommit,
+		SuiteID:         &v.SuiteID,
+		SuiteCommit:     &v.SuiteCommit,
+		Environment:     &v.Environment,
+		ScenarioCount:   &v.ScenarioCount,
+	}
+	targetID := ReviseChangeResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Agreements = make([]*ReviseChangeResultAgreedChangeSummaryTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeAgreedChangeSummaryToReviseChangeResultAgreedChangeSummaryTransport6(val)
+	}
+	res.Artifacts = make(map[string]string, len(v.Artifacts))
+	for key, val := range v.Artifacts {
+		tk := key
+		tv := val
+		res.Artifacts[tk] = tv
+	}
+	var testSourceValue ReviseChangeResultVerificationTestSourceTransport
+	switch string(v.TestSource.Kind()) {
+	case "evaluator":
+		actual, _ := v.TestSource.AsEvaluator()
+		var obj *ReviseChangeResultOperatorEvaluatorTestsTransport
+		if actual != nil {
+			obj = encodeOperatorEvaluatorTestsToReviseChangeResultOperatorEvaluatorTestsTransport6(actual)
+		}
+		u := testSourceValue
+		u.SetEvaluator((*ReviseChangeResultOperatorEvaluatorTestsTransport)(obj))
+		testSourceValue = u
+	case "written_tests":
+		actual, _ := v.TestSource.AsWrittenTests()
+		var obj *ReviseChangeResultAgentWrittenTestsTransport
+		if actual != nil {
+			obj = encodeAgentWrittenTestsToReviseChangeResultAgentWrittenTestsTransport6(actual)
+		}
+		u := testSourceValue
+		u.SetWrittenTests((*ReviseChangeResultAgentWrittenTestsTransport)(obj))
+		testSourceValue = u
+	}
+	res.TestSource = &testSourceValue
+
+	return res
+}
+
 func encodeProposalSourceToApproveMergeResultProposalSourceTransport(v *highbay.ProposalSource) *ApproveMergeResultProposalSourceTransport {
 	res := &ApproveMergeResultProposalSourceTransport{}
 	projectCommit := ApproveMergeResultRepositoryCommitTransport(v.ProjectCommit)
@@ -94072,6 +101003,22 @@ func encodeProposalSourceToProposeChangeResultProposalSourceTransport(v *highbay
 	return res
 }
 
+func encodeProposalSourceToProposeChangeResultProposalSourceTransport2(v *highbay.ProposalSource) *ProposeChangeResultProposalSourceTransport {
+	res := &ProposeChangeResultProposalSourceTransport{}
+	projectCommit := ProposeChangeResultRepositoryCommitTransport(v.ProjectCommit)
+	res.ProjectCommit = &projectCommit
+	res.EarlierRevisions = make([]*ProposeChangeResultChangeRevisionTransport, len(v.EarlierRevisions))
+	for i, val := range v.EarlierRevisions {
+		if val == nil {
+			res.EarlierRevisions[i] = nil
+			continue
+		}
+		res.EarlierRevisions[i] = encodeChangeRevisionToProposeChangeResultChangeRevisionTransport30(val)
+	}
+
+	return res
+}
+
 func encodeProposalSourceToReviseChangeResultProposalSourceTransport(v *highbay.ProposalSource) *ReviseChangeResultProposalSourceTransport {
 	res := &ReviseChangeResultProposalSourceTransport{}
 	projectCommit := ReviseChangeResultRepositoryCommitTransport(v.ProjectCommit)
@@ -94083,6 +101030,22 @@ func encodeProposalSourceToReviseChangeResultProposalSourceTransport(v *highbay.
 			continue
 		}
 		res.EarlierRevisions[i] = encodeChangeRevisionToReviseChangeResultChangeRevisionTransport15(val)
+	}
+
+	return res
+}
+
+func encodeProposalSourceToReviseChangeResultProposalSourceTransport2(v *highbay.ProposalSource) *ReviseChangeResultProposalSourceTransport {
+	res := &ReviseChangeResultProposalSourceTransport{}
+	projectCommit := ReviseChangeResultRepositoryCommitTransport(v.ProjectCommit)
+	res.ProjectCommit = &projectCommit
+	res.EarlierRevisions = make([]*ReviseChangeResultChangeRevisionTransport, len(v.EarlierRevisions))
+	for i, val := range v.EarlierRevisions {
+		if val == nil {
+			res.EarlierRevisions[i] = nil
+			continue
+		}
+		res.EarlierRevisions[i] = encodeChangeRevisionToReviseChangeResultChangeRevisionTransport30(val)
 	}
 
 	return res
@@ -94658,6 +101621,120 @@ func encodeProposedRevisionToProposeChangeResultProposedRevisionTransport(v *hig
 	return res
 }
 
+func encodeProposedRevisionToProposeChangeResultProposedRevisionTransport2(v *highbay.ProposedRevision) *ProposeChangeResultProposedRevisionTransport {
+	res := &ProposeChangeResultProposedRevisionTransport{
+		Prompt:          &v.Prompt,
+		RevisionNote:    v.RevisionNote,
+		Summary:         &v.Summary,
+		RequestRevision: &v.RequestRevision,
+		SkepticStatus:   v.SkepticStatus,
+	}
+	if v.Ambiguities != nil {
+		res.Ambiguities = make([]*ProposeChangeResultAmbiguityQuestionTransport, len(v.Ambiguities))
+		for i, val := range v.Ambiguities {
+			if val == nil {
+				res.Ambiguities[i] = nil
+				continue
+			}
+			res.Ambiguities[i] = encodeAmbiguityQuestionToProposeChangeResultAmbiguityQuestionTransport4(val)
+		}
+	}
+	res.QuestionCarries = make([]*ProposeChangeResultQuestionCarryTransport, len(v.QuestionCarries))
+	for i, val := range v.QuestionCarries {
+		if val == nil {
+			res.QuestionCarries[i] = nil
+			continue
+		}
+		res.QuestionCarries[i] = encodeQuestionCarryToProposeChangeResultQuestionCarryTransport4(val)
+	}
+	res.EarlierAnswerReviews = make([]*ProposeChangeResultEarlierAnswerReviewTransport, len(v.EarlierAnswerReviews))
+	for i, val := range v.EarlierAnswerReviews {
+		if val == nil {
+			res.EarlierAnswerReviews[i] = nil
+			continue
+		}
+		res.EarlierAnswerReviews[i] = encodeEarlierAnswerReviewToProposeChangeResultEarlierAnswerReviewTransport4(val)
+	}
+	res.EarlierExampleReviews = make([]*ProposeChangeResultEarlierExampleReviewTransport, len(v.EarlierExampleReviews))
+	for i, val := range v.EarlierExampleReviews {
+		if val == nil {
+			res.EarlierExampleReviews[i] = nil
+			continue
+		}
+		res.EarlierExampleReviews[i] = encodeEarlierExampleReviewToProposeChangeResultEarlierExampleReviewTransport4(val)
+	}
+	res.EarlierPreservedReviews = make([]*ProposeChangeResultEarlierPreservedReviewTransport, len(v.EarlierPreservedReviews))
+	for i, val := range v.EarlierPreservedReviews {
+		if val == nil {
+			res.EarlierPreservedReviews[i] = nil
+			continue
+		}
+		res.EarlierPreservedReviews[i] = encodeEarlierPreservedReviewToProposeChangeResultEarlierPreservedReviewTransport4(val)
+	}
+	res.Examples = make([]*ProposeChangeResultAcceptanceExampleTransport, len(v.Examples))
+	for i, val := range v.Examples {
+		if val == nil {
+			res.Examples[i] = nil
+			continue
+		}
+		res.Examples[i] = encodeAcceptanceExampleToProposeChangeResultAcceptanceExampleTransport9(val)
+	}
+	res.PreservedBehaviors = make([]string, len(v.PreservedBehaviors))
+	for i, val := range v.PreservedBehaviors {
+		res.PreservedBehaviors[i] = val
+	}
+	if v.Stories != nil {
+		res.Stories = make([]*ProposeChangeResultStorySummaryTransport, len(v.Stories))
+		for i, val := range v.Stories {
+			if val == nil {
+				res.Stories[i] = nil
+				continue
+			}
+			res.Stories[i] = encodeStorySummaryToProposeChangeResultStorySummaryTransport4(val)
+		}
+	}
+	res.BasedOn = make([]*ProposeChangeResultChangeRevisionTransport, len(v.BasedOn))
+	for i, val := range v.BasedOn {
+		if val == nil {
+			res.BasedOn[i] = nil
+			continue
+		}
+		res.BasedOn[i] = encodeChangeRevisionToProposeChangeResultChangeRevisionTransport25(val)
+	}
+	if v.SkepticFindings != nil {
+		res.SkepticFindings = make([]*ProposeChangeResultSkepticFindingTransport, len(v.SkepticFindings))
+		for i, val := range v.SkepticFindings {
+			if val == nil {
+				res.SkepticFindings[i] = nil
+				continue
+			}
+			res.SkepticFindings[i] = encodeSkepticFindingToProposeChangeResultSkepticFindingTransport5(val)
+		}
+	}
+	if v.DraftAnswers != nil {
+		res.DraftAnswers = make(map[string]string, len(v.DraftAnswers))
+		for key, val := range v.DraftAnswers {
+			tk := key
+			tv := val
+			res.DraftAnswers[tk] = tv
+		}
+	}
+	if v.PendingAnswers != nil {
+		res.PendingAnswers = make(map[string]string, len(v.PendingAnswers))
+		for key, val := range v.PendingAnswers {
+			tk := key
+			tv := val
+			res.PendingAnswers[tk] = tv
+		}
+	}
+	res.ChangedDesignFiles = make([]string, len(v.ChangedDesignFiles))
+	for i, val := range v.ChangedDesignFiles {
+		res.ChangedDesignFiles[i] = val
+	}
+
+	return res
+}
+
 func encodeProposedRevisionToReviseChangeResultProposedRevisionTransport(v *highbay.ProposedRevision) *ReviseChangeResultProposedRevisionTransport {
 	res := &ReviseChangeResultProposedRevisionTransport{
 		Prompt:          &v.Prompt,
@@ -94772,6 +101849,120 @@ func encodeProposedRevisionToReviseChangeResultProposedRevisionTransport(v *high
 	return res
 }
 
+func encodeProposedRevisionToReviseChangeResultProposedRevisionTransport2(v *highbay.ProposedRevision) *ReviseChangeResultProposedRevisionTransport {
+	res := &ReviseChangeResultProposedRevisionTransport{
+		Prompt:          &v.Prompt,
+		RevisionNote:    v.RevisionNote,
+		Summary:         &v.Summary,
+		RequestRevision: &v.RequestRevision,
+		SkepticStatus:   v.SkepticStatus,
+	}
+	if v.Ambiguities != nil {
+		res.Ambiguities = make([]*ReviseChangeResultAmbiguityQuestionTransport, len(v.Ambiguities))
+		for i, val := range v.Ambiguities {
+			if val == nil {
+				res.Ambiguities[i] = nil
+				continue
+			}
+			res.Ambiguities[i] = encodeAmbiguityQuestionToReviseChangeResultAmbiguityQuestionTransport4(val)
+		}
+	}
+	res.QuestionCarries = make([]*ReviseChangeResultQuestionCarryTransport, len(v.QuestionCarries))
+	for i, val := range v.QuestionCarries {
+		if val == nil {
+			res.QuestionCarries[i] = nil
+			continue
+		}
+		res.QuestionCarries[i] = encodeQuestionCarryToReviseChangeResultQuestionCarryTransport4(val)
+	}
+	res.EarlierAnswerReviews = make([]*ReviseChangeResultEarlierAnswerReviewTransport, len(v.EarlierAnswerReviews))
+	for i, val := range v.EarlierAnswerReviews {
+		if val == nil {
+			res.EarlierAnswerReviews[i] = nil
+			continue
+		}
+		res.EarlierAnswerReviews[i] = encodeEarlierAnswerReviewToReviseChangeResultEarlierAnswerReviewTransport4(val)
+	}
+	res.EarlierExampleReviews = make([]*ReviseChangeResultEarlierExampleReviewTransport, len(v.EarlierExampleReviews))
+	for i, val := range v.EarlierExampleReviews {
+		if val == nil {
+			res.EarlierExampleReviews[i] = nil
+			continue
+		}
+		res.EarlierExampleReviews[i] = encodeEarlierExampleReviewToReviseChangeResultEarlierExampleReviewTransport4(val)
+	}
+	res.EarlierPreservedReviews = make([]*ReviseChangeResultEarlierPreservedReviewTransport, len(v.EarlierPreservedReviews))
+	for i, val := range v.EarlierPreservedReviews {
+		if val == nil {
+			res.EarlierPreservedReviews[i] = nil
+			continue
+		}
+		res.EarlierPreservedReviews[i] = encodeEarlierPreservedReviewToReviseChangeResultEarlierPreservedReviewTransport4(val)
+	}
+	res.Examples = make([]*ReviseChangeResultAcceptanceExampleTransport, len(v.Examples))
+	for i, val := range v.Examples {
+		if val == nil {
+			res.Examples[i] = nil
+			continue
+		}
+		res.Examples[i] = encodeAcceptanceExampleToReviseChangeResultAcceptanceExampleTransport9(val)
+	}
+	res.PreservedBehaviors = make([]string, len(v.PreservedBehaviors))
+	for i, val := range v.PreservedBehaviors {
+		res.PreservedBehaviors[i] = val
+	}
+	if v.Stories != nil {
+		res.Stories = make([]*ReviseChangeResultStorySummaryTransport, len(v.Stories))
+		for i, val := range v.Stories {
+			if val == nil {
+				res.Stories[i] = nil
+				continue
+			}
+			res.Stories[i] = encodeStorySummaryToReviseChangeResultStorySummaryTransport4(val)
+		}
+	}
+	res.BasedOn = make([]*ReviseChangeResultChangeRevisionTransport, len(v.BasedOn))
+	for i, val := range v.BasedOn {
+		if val == nil {
+			res.BasedOn[i] = nil
+			continue
+		}
+		res.BasedOn[i] = encodeChangeRevisionToReviseChangeResultChangeRevisionTransport25(val)
+	}
+	if v.SkepticFindings != nil {
+		res.SkepticFindings = make([]*ReviseChangeResultSkepticFindingTransport, len(v.SkepticFindings))
+		for i, val := range v.SkepticFindings {
+			if val == nil {
+				res.SkepticFindings[i] = nil
+				continue
+			}
+			res.SkepticFindings[i] = encodeSkepticFindingToReviseChangeResultSkepticFindingTransport5(val)
+		}
+	}
+	if v.DraftAnswers != nil {
+		res.DraftAnswers = make(map[string]string, len(v.DraftAnswers))
+		for key, val := range v.DraftAnswers {
+			tk := key
+			tv := val
+			res.DraftAnswers[tk] = tv
+		}
+	}
+	if v.PendingAnswers != nil {
+		res.PendingAnswers = make(map[string]string, len(v.PendingAnswers))
+		for key, val := range v.PendingAnswers {
+			tk := key
+			tv := val
+			res.PendingAnswers[tk] = tv
+		}
+	}
+	res.ChangedDesignFiles = make([]string, len(v.ChangedDesignFiles))
+	for i, val := range v.ChangedDesignFiles {
+		res.ChangedDesignFiles[i] = val
+	}
+
+	return res
+}
+
 func encodeQuestionAnswerResponseChooseToApproveMergeResultQuestionAnswerResponseChooseTransport(v *highbay.QuestionAnswerResponseBranchChoose) *ApproveMergeResultQuestionAnswerResponseChooseTransport {
 	res := &ApproveMergeResultQuestionAnswerResponseChooseTransport{
 		Answer: &v.Answer,
@@ -94812,7 +102003,23 @@ func encodeQuestionAnswerResponseChooseToProposeChangeResultQuestionAnswerRespon
 	return res
 }
 
+func encodeQuestionAnswerResponseChooseToProposeChangeResultQuestionAnswerResponseChooseTransport2(v *highbay.QuestionAnswerResponseBranchChoose) *ProposeChangeResultQuestionAnswerResponseChooseTransport {
+	res := &ProposeChangeResultQuestionAnswerResponseChooseTransport{
+		Answer: &v.Answer,
+	}
+
+	return res
+}
+
 func encodeQuestionAnswerResponseChooseToReviseChangeResultQuestionAnswerResponseChooseTransport(v *highbay.QuestionAnswerResponseBranchChoose) *ReviseChangeResultQuestionAnswerResponseChooseTransport {
+	res := &ReviseChangeResultQuestionAnswerResponseChooseTransport{
+		Answer: &v.Answer,
+	}
+
+	return res
+}
+
+func encodeQuestionAnswerResponseChooseToReviseChangeResultQuestionAnswerResponseChooseTransport2(v *highbay.QuestionAnswerResponseBranchChoose) *ReviseChangeResultQuestionAnswerResponseChooseTransport {
 	res := &ReviseChangeResultQuestionAnswerResponseChooseTransport{
 		Answer: &v.Answer,
 	}
@@ -94920,6 +102127,26 @@ func encodeQuestionCarryToProposeChangeResultQuestionCarryTransport2(v *highbay.
 	return res
 }
 
+func encodeQuestionCarryToProposeChangeResultQuestionCarryTransport3(v *highbay.QuestionCarry) *ProposeChangeResultQuestionCarryTransport {
+	res := &ProposeChangeResultQuestionCarryTransport{
+		DecisionKey: &v.DecisionKey,
+		Option:      &v.Option,
+	}
+	res.Previous = encodeRecordedQuestionAnswerToProposeChangeResultRecordedQuestionAnswerTransport6(v.Previous)
+
+	return res
+}
+
+func encodeQuestionCarryToProposeChangeResultQuestionCarryTransport4(v *highbay.QuestionCarry) *ProposeChangeResultQuestionCarryTransport {
+	res := &ProposeChangeResultQuestionCarryTransport{
+		DecisionKey: &v.DecisionKey,
+		Option:      &v.Option,
+	}
+	res.Previous = encodeRecordedQuestionAnswerToProposeChangeResultRecordedQuestionAnswerTransport8(v.Previous)
+
+	return res
+}
+
 func encodeQuestionCarryToReviseChangeResultQuestionCarryTransport(v *highbay.QuestionCarry) *ReviseChangeResultQuestionCarryTransport {
 	res := &ReviseChangeResultQuestionCarryTransport{
 		DecisionKey: &v.DecisionKey,
@@ -94936,6 +102163,26 @@ func encodeQuestionCarryToReviseChangeResultQuestionCarryTransport2(v *highbay.Q
 		Option:      &v.Option,
 	}
 	res.Previous = encodeRecordedQuestionAnswerToReviseChangeResultRecordedQuestionAnswerTransport3(v.Previous)
+
+	return res
+}
+
+func encodeQuestionCarryToReviseChangeResultQuestionCarryTransport3(v *highbay.QuestionCarry) *ReviseChangeResultQuestionCarryTransport {
+	res := &ReviseChangeResultQuestionCarryTransport{
+		DecisionKey: &v.DecisionKey,
+		Option:      &v.Option,
+	}
+	res.Previous = encodeRecordedQuestionAnswerToReviseChangeResultRecordedQuestionAnswerTransport6(v.Previous)
+
+	return res
+}
+
+func encodeQuestionCarryToReviseChangeResultQuestionCarryTransport4(v *highbay.QuestionCarry) *ReviseChangeResultQuestionCarryTransport {
+	res := &ReviseChangeResultQuestionCarryTransport{
+		DecisionKey: &v.DecisionKey,
+		Option:      &v.Option,
+	}
+	res.Previous = encodeRecordedQuestionAnswerToReviseChangeResultRecordedQuestionAnswerTransport8(v.Previous)
 
 	return res
 }
@@ -95116,6 +102363,17 @@ func encodeRecordedCommitmentToProposeChangeResultRecordedCommitmentTransport(v 
 		Summary:    &v.Summary,
 	}
 	res.Source = encodeChangeRevisionToProposeChangeResultChangeRevisionTransport11(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToProposeChangeResultRecordedCommitmentTransport2(v *highbay.RecordedCommitment) *ProposeChangeResultRecordedCommitmentTransport {
+	res := &ProposeChangeResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToProposeChangeResultChangeRevisionTransport26(v.Source)
 
 	return res
 }
@@ -95358,6 +102616,17 @@ func encodeRecordedCommitmentToReviseChangeResultRecordedCommitmentTransport(v *
 		Summary:    &v.Summary,
 	}
 	res.Source = encodeChangeRevisionToReviseChangeResultChangeRevisionTransport11(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToReviseChangeResultRecordedCommitmentTransport2(v *highbay.RecordedCommitment) *ReviseChangeResultRecordedCommitmentTransport {
+	res := &ReviseChangeResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToReviseChangeResultChangeRevisionTransport26(v.Source)
 
 	return res
 }
@@ -95620,6 +102889,48 @@ func encodeRecordedExampleToProposeChangeResultRecordedExampleTransport3(v *high
 	return res
 }
 
+func encodeRecordedExampleToProposeChangeResultRecordedExampleTransport4(v *highbay.RecordedExample) *ProposeChangeResultRecordedExampleTransport {
+	res := &ProposeChangeResultRecordedExampleTransport{
+		ExampleID:        &v.ExampleID,
+		Scenario:         &v.Scenario,
+		InputSummary:     &v.InputSummary,
+		ExpectedOutcome:  &v.ExpectedOutcome,
+		VerificationKind: &v.VerificationKind,
+		Summary:          &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToProposeChangeResultChangeRevisionTransport18(v.Source)
+
+	return res
+}
+
+func encodeRecordedExampleToProposeChangeResultRecordedExampleTransport5(v *highbay.RecordedExample) *ProposeChangeResultRecordedExampleTransport {
+	res := &ProposeChangeResultRecordedExampleTransport{
+		ExampleID:        &v.ExampleID,
+		Scenario:         &v.Scenario,
+		InputSummary:     &v.InputSummary,
+		ExpectedOutcome:  &v.ExpectedOutcome,
+		VerificationKind: &v.VerificationKind,
+		Summary:          &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToProposeChangeResultChangeRevisionTransport23(v.Source)
+
+	return res
+}
+
+func encodeRecordedExampleToProposeChangeResultRecordedExampleTransport6(v *highbay.RecordedExample) *ProposeChangeResultRecordedExampleTransport {
+	res := &ProposeChangeResultRecordedExampleTransport{
+		ExampleID:        &v.ExampleID,
+		Scenario:         &v.Scenario,
+		InputSummary:     &v.InputSummary,
+		ExpectedOutcome:  &v.ExpectedOutcome,
+		VerificationKind: &v.VerificationKind,
+		Summary:          &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToProposeChangeResultChangeRevisionTransport28(v.Source)
+
+	return res
+}
+
 func encodeRecordedExampleToReviseChangeResultRecordedExampleTransport(v *highbay.RecordedExample) *ReviseChangeResultRecordedExampleTransport {
 	res := &ReviseChangeResultRecordedExampleTransport{
 		ExampleID:        &v.ExampleID,
@@ -95658,6 +102969,48 @@ func encodeRecordedExampleToReviseChangeResultRecordedExampleTransport3(v *highb
 		Summary:          &v.Summary,
 	}
 	res.Source = encodeChangeRevisionToReviseChangeResultChangeRevisionTransport13(v.Source)
+
+	return res
+}
+
+func encodeRecordedExampleToReviseChangeResultRecordedExampleTransport4(v *highbay.RecordedExample) *ReviseChangeResultRecordedExampleTransport {
+	res := &ReviseChangeResultRecordedExampleTransport{
+		ExampleID:        &v.ExampleID,
+		Scenario:         &v.Scenario,
+		InputSummary:     &v.InputSummary,
+		ExpectedOutcome:  &v.ExpectedOutcome,
+		VerificationKind: &v.VerificationKind,
+		Summary:          &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToReviseChangeResultChangeRevisionTransport18(v.Source)
+
+	return res
+}
+
+func encodeRecordedExampleToReviseChangeResultRecordedExampleTransport5(v *highbay.RecordedExample) *ReviseChangeResultRecordedExampleTransport {
+	res := &ReviseChangeResultRecordedExampleTransport{
+		ExampleID:        &v.ExampleID,
+		Scenario:         &v.Scenario,
+		InputSummary:     &v.InputSummary,
+		ExpectedOutcome:  &v.ExpectedOutcome,
+		VerificationKind: &v.VerificationKind,
+		Summary:          &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToReviseChangeResultChangeRevisionTransport23(v.Source)
+
+	return res
+}
+
+func encodeRecordedExampleToReviseChangeResultRecordedExampleTransport6(v *highbay.RecordedExample) *ReviseChangeResultRecordedExampleTransport {
+	res := &ReviseChangeResultRecordedExampleTransport{
+		ExampleID:        &v.ExampleID,
+		Scenario:         &v.Scenario,
+		InputSummary:     &v.InputSummary,
+		ExpectedOutcome:  &v.ExpectedOutcome,
+		VerificationKind: &v.VerificationKind,
+		Summary:          &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToReviseChangeResultChangeRevisionTransport28(v.Source)
 
 	return res
 }
@@ -95812,6 +103165,36 @@ func encodeRecordedPreservedBehaviorToProposeChangeResultRecordedPreservedBehavi
 	return res
 }
 
+func encodeRecordedPreservedBehaviorToProposeChangeResultRecordedPreservedBehaviorTransport4(v *highbay.RecordedPreservedBehavior) *ProposeChangeResultRecordedPreservedBehaviorTransport {
+	res := &ProposeChangeResultRecordedPreservedBehaviorTransport{
+		Text:    &v.Text,
+		Summary: &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToProposeChangeResultChangeRevisionTransport19(v.Source)
+
+	return res
+}
+
+func encodeRecordedPreservedBehaviorToProposeChangeResultRecordedPreservedBehaviorTransport5(v *highbay.RecordedPreservedBehavior) *ProposeChangeResultRecordedPreservedBehaviorTransport {
+	res := &ProposeChangeResultRecordedPreservedBehaviorTransport{
+		Text:    &v.Text,
+		Summary: &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToProposeChangeResultChangeRevisionTransport24(v.Source)
+
+	return res
+}
+
+func encodeRecordedPreservedBehaviorToProposeChangeResultRecordedPreservedBehaviorTransport6(v *highbay.RecordedPreservedBehavior) *ProposeChangeResultRecordedPreservedBehaviorTransport {
+	res := &ProposeChangeResultRecordedPreservedBehaviorTransport{
+		Text:    &v.Text,
+		Summary: &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToProposeChangeResultChangeRevisionTransport29(v.Source)
+
+	return res
+}
+
 func encodeRecordedPreservedBehaviorToReviseChangeResultRecordedPreservedBehaviorTransport(v *highbay.RecordedPreservedBehavior) *ReviseChangeResultRecordedPreservedBehaviorTransport {
 	res := &ReviseChangeResultRecordedPreservedBehaviorTransport{
 		Text:    &v.Text,
@@ -95838,6 +103221,36 @@ func encodeRecordedPreservedBehaviorToReviseChangeResultRecordedPreservedBehavio
 		Summary: &v.Summary,
 	}
 	res.Source = encodeChangeRevisionToReviseChangeResultChangeRevisionTransport14(v.Source)
+
+	return res
+}
+
+func encodeRecordedPreservedBehaviorToReviseChangeResultRecordedPreservedBehaviorTransport4(v *highbay.RecordedPreservedBehavior) *ReviseChangeResultRecordedPreservedBehaviorTransport {
+	res := &ReviseChangeResultRecordedPreservedBehaviorTransport{
+		Text:    &v.Text,
+		Summary: &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToReviseChangeResultChangeRevisionTransport19(v.Source)
+
+	return res
+}
+
+func encodeRecordedPreservedBehaviorToReviseChangeResultRecordedPreservedBehaviorTransport5(v *highbay.RecordedPreservedBehavior) *ReviseChangeResultRecordedPreservedBehaviorTransport {
+	res := &ReviseChangeResultRecordedPreservedBehaviorTransport{
+		Text:    &v.Text,
+		Summary: &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToReviseChangeResultChangeRevisionTransport24(v.Source)
+
+	return res
+}
+
+func encodeRecordedPreservedBehaviorToReviseChangeResultRecordedPreservedBehaviorTransport6(v *highbay.RecordedPreservedBehavior) *ReviseChangeResultRecordedPreservedBehaviorTransport {
+	res := &ReviseChangeResultRecordedPreservedBehaviorTransport{
+		Text:    &v.Text,
+		Summary: &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToReviseChangeResultChangeRevisionTransport29(v.Source)
 
 	return res
 }
@@ -96094,6 +103507,18 @@ func encodeRecordedQuestionAnswerToProposeChangeResultRecordedQuestionAnswerTran
 	return res
 }
 
+func encodeRecordedQuestionAnswerToProposeChangeResultRecordedQuestionAnswerTransport10(v *highbay.RecordedQuestionAnswer) *ProposeChangeResultRecordedQuestionAnswerTransport {
+	res := &ProposeChangeResultRecordedQuestionAnswerTransport{
+		QuestionID: &v.QuestionID,
+		Question:   &v.Question,
+		Answer:     &v.Answer,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToProposeChangeResultChangeRevisionTransport27(v.Source)
+
+	return res
+}
+
 func encodeRecordedQuestionAnswerToProposeChangeResultRecordedQuestionAnswerTransport2(v *highbay.RecordedQuestionAnswer) *ProposeChangeResultRecordedQuestionAnswerTransport {
 	res := &ProposeChangeResultRecordedQuestionAnswerTransport{
 		QuestionID: &v.QuestionID,
@@ -96142,6 +103567,54 @@ func encodeRecordedQuestionAnswerToProposeChangeResultRecordedQuestionAnswerTran
 	return res
 }
 
+func encodeRecordedQuestionAnswerToProposeChangeResultRecordedQuestionAnswerTransport6(v *highbay.RecordedQuestionAnswer) *ProposeChangeResultRecordedQuestionAnswerTransport {
+	res := &ProposeChangeResultRecordedQuestionAnswerTransport{
+		QuestionID: &v.QuestionID,
+		Question:   &v.Question,
+		Answer:     &v.Answer,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToProposeChangeResultChangeRevisionTransport16(v.Source)
+
+	return res
+}
+
+func encodeRecordedQuestionAnswerToProposeChangeResultRecordedQuestionAnswerTransport7(v *highbay.RecordedQuestionAnswer) *ProposeChangeResultRecordedQuestionAnswerTransport {
+	res := &ProposeChangeResultRecordedQuestionAnswerTransport{
+		QuestionID: &v.QuestionID,
+		Question:   &v.Question,
+		Answer:     &v.Answer,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToProposeChangeResultChangeRevisionTransport17(v.Source)
+
+	return res
+}
+
+func encodeRecordedQuestionAnswerToProposeChangeResultRecordedQuestionAnswerTransport8(v *highbay.RecordedQuestionAnswer) *ProposeChangeResultRecordedQuestionAnswerTransport {
+	res := &ProposeChangeResultRecordedQuestionAnswerTransport{
+		QuestionID: &v.QuestionID,
+		Question:   &v.Question,
+		Answer:     &v.Answer,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToProposeChangeResultChangeRevisionTransport21(v.Source)
+
+	return res
+}
+
+func encodeRecordedQuestionAnswerToProposeChangeResultRecordedQuestionAnswerTransport9(v *highbay.RecordedQuestionAnswer) *ProposeChangeResultRecordedQuestionAnswerTransport {
+	res := &ProposeChangeResultRecordedQuestionAnswerTransport{
+		QuestionID: &v.QuestionID,
+		Question:   &v.Question,
+		Answer:     &v.Answer,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToProposeChangeResultChangeRevisionTransport22(v.Source)
+
+	return res
+}
+
 func encodeRecordedQuestionAnswerToReviseChangeResultRecordedQuestionAnswerTransport(v *highbay.RecordedQuestionAnswer) *ReviseChangeResultRecordedQuestionAnswerTransport {
 	res := &ReviseChangeResultRecordedQuestionAnswerTransport{
 		QuestionID: &v.QuestionID,
@@ -96150,6 +103623,18 @@ func encodeRecordedQuestionAnswerToReviseChangeResultRecordedQuestionAnswerTrans
 		Summary:    &v.Summary,
 	}
 	res.Source = encodeChangeRevisionToReviseChangeResultChangeRevisionTransport(v.Source)
+
+	return res
+}
+
+func encodeRecordedQuestionAnswerToReviseChangeResultRecordedQuestionAnswerTransport10(v *highbay.RecordedQuestionAnswer) *ReviseChangeResultRecordedQuestionAnswerTransport {
+	res := &ReviseChangeResultRecordedQuestionAnswerTransport{
+		QuestionID: &v.QuestionID,
+		Question:   &v.Question,
+		Answer:     &v.Answer,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToReviseChangeResultChangeRevisionTransport27(v.Source)
 
 	return res
 }
@@ -96198,6 +103683,54 @@ func encodeRecordedQuestionAnswerToReviseChangeResultRecordedQuestionAnswerTrans
 		Summary:    &v.Summary,
 	}
 	res.Source = encodeChangeRevisionToReviseChangeResultChangeRevisionTransport12(v.Source)
+
+	return res
+}
+
+func encodeRecordedQuestionAnswerToReviseChangeResultRecordedQuestionAnswerTransport6(v *highbay.RecordedQuestionAnswer) *ReviseChangeResultRecordedQuestionAnswerTransport {
+	res := &ReviseChangeResultRecordedQuestionAnswerTransport{
+		QuestionID: &v.QuestionID,
+		Question:   &v.Question,
+		Answer:     &v.Answer,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToReviseChangeResultChangeRevisionTransport16(v.Source)
+
+	return res
+}
+
+func encodeRecordedQuestionAnswerToReviseChangeResultRecordedQuestionAnswerTransport7(v *highbay.RecordedQuestionAnswer) *ReviseChangeResultRecordedQuestionAnswerTransport {
+	res := &ReviseChangeResultRecordedQuestionAnswerTransport{
+		QuestionID: &v.QuestionID,
+		Question:   &v.Question,
+		Answer:     &v.Answer,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToReviseChangeResultChangeRevisionTransport17(v.Source)
+
+	return res
+}
+
+func encodeRecordedQuestionAnswerToReviseChangeResultRecordedQuestionAnswerTransport8(v *highbay.RecordedQuestionAnswer) *ReviseChangeResultRecordedQuestionAnswerTransport {
+	res := &ReviseChangeResultRecordedQuestionAnswerTransport{
+		QuestionID: &v.QuestionID,
+		Question:   &v.Question,
+		Answer:     &v.Answer,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToReviseChangeResultChangeRevisionTransport21(v.Source)
+
+	return res
+}
+
+func encodeRecordedQuestionAnswerToReviseChangeResultRecordedQuestionAnswerTransport9(v *highbay.RecordedQuestionAnswer) *ReviseChangeResultRecordedQuestionAnswerTransport {
+	res := &ReviseChangeResultRecordedQuestionAnswerTransport{
+		QuestionID: &v.QuestionID,
+		Question:   &v.Question,
+		Answer:     &v.Answer,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToReviseChangeResultChangeRevisionTransport22(v.Source)
 
 	return res
 }
@@ -96447,6 +103980,26 @@ func encodeRepairCheckToGetLegacyCleanupAssignmentResultRepairCheckTransport(v *
 	return res
 }
 
+func encodeRepairDrawingEvidenceToBeginChangeResultRepairDrawingEvidenceTransport(v *highbay.RepairDrawingEvidence) *BeginChangeResultRepairDrawingEvidenceTransport {
+	res := &BeginChangeResultRepairDrawingEvidenceTransport{
+		DraftFolder: v.DraftFolder,
+	}
+	res.Proposal = encodeStudioSourceRevisionToBeginChangeResultStudioSourceRevisionTransport(v.Proposal)
+	res.Gaps = encodeDesignEvidencePageToBeginChangeResultDesignEvidencePageTransport(v.Gaps)
+
+	return res
+}
+
+func encodeRepairDrawingEvidenceToBeginMigrationChangeResultRepairDrawingEvidenceTransport(v *highbay.RepairDrawingEvidence) *BeginMigrationChangeResultRepairDrawingEvidenceTransport {
+	res := &BeginMigrationChangeResultRepairDrawingEvidenceTransport{
+		DraftFolder: v.DraftFolder,
+	}
+	res.Proposal = encodeStudioSourceRevisionToBeginMigrationChangeResultStudioSourceRevisionTransport(v.Proposal)
+	res.Gaps = encodeDesignEvidencePageToBeginMigrationChangeResultDesignEvidencePageTransport(v.Gaps)
+
+	return res
+}
+
 func encodeRepairDrawingEvidenceToGetBriefResultRepairDrawingEvidenceTransport(v *highbay.RepairDrawingEvidence) *GetBriefResultRepairDrawingEvidenceTransport {
 	res := &GetBriefResultRepairDrawingEvidenceTransport{
 		DraftFolder: v.DraftFolder,
@@ -96601,6 +104154,38 @@ func encodeRepositoryCheckWaitToGetBriefResultRepositoryCheckWaitTransport(v *hi
 	return res
 }
 
+func encodeRepositoryDocumentCatalogToBeginChangeResultRepositoryDocumentCatalogTransport(v *highbay.RepositoryDocumentCatalog) *BeginChangeResultRepositoryDocumentCatalogTransport {
+	res := &BeginChangeResultRepositoryDocumentCatalogTransport{
+		State: &v.State,
+	}
+	if v.Commit != nil {
+		commit := BeginChangeResultRepositoryCommitTransport(*v.Commit)
+		res.Commit = &commit
+	}
+	res.Paths = make([]string, len(v.Paths))
+	for i, val := range v.Paths {
+		res.Paths[i] = val
+	}
+
+	return res
+}
+
+func encodeRepositoryDocumentCatalogToBeginMigrationChangeResultRepositoryDocumentCatalogTransport(v *highbay.RepositoryDocumentCatalog) *BeginMigrationChangeResultRepositoryDocumentCatalogTransport {
+	res := &BeginMigrationChangeResultRepositoryDocumentCatalogTransport{
+		State: &v.State,
+	}
+	if v.Commit != nil {
+		commit := BeginMigrationChangeResultRepositoryCommitTransport(*v.Commit)
+		res.Commit = &commit
+	}
+	res.Paths = make([]string, len(v.Paths))
+	for i, val := range v.Paths {
+		res.Paths[i] = val
+	}
+
+	return res
+}
+
 func encodeRepositoryDocumentCatalogToGetBriefResultRepositoryDocumentCatalogTransport(v *highbay.RepositoryDocumentCatalog) *GetBriefResultRepositoryDocumentCatalogTransport {
 	res := &GetBriefResultRepositoryDocumentCatalogTransport{
 		State: &v.State,
@@ -96617,10 +104202,64 @@ func encodeRepositoryDocumentCatalogToGetBriefResultRepositoryDocumentCatalogTra
 	return res
 }
 
+func encodeRepositoryDocumentFolderToBeginChangeResultRepositoryDocumentFolderTransport(v *highbay.RepositoryDocumentFolder) *BeginChangeResultRepositoryDocumentFolderTransport {
+	res := &BeginChangeResultRepositoryDocumentFolderTransport{
+		Folder: &v.Folder,
+		Count:  &v.Count,
+	}
+
+	return res
+}
+
+func encodeRepositoryDocumentFolderToBeginMigrationChangeResultRepositoryDocumentFolderTransport(v *highbay.RepositoryDocumentFolder) *BeginMigrationChangeResultRepositoryDocumentFolderTransport {
+	res := &BeginMigrationChangeResultRepositoryDocumentFolderTransport{
+		Folder: &v.Folder,
+		Count:  &v.Count,
+	}
+
+	return res
+}
+
 func encodeRepositoryDocumentFolderToGetBriefResultRepositoryDocumentFolderTransport(v *highbay.RepositoryDocumentFolder) *GetBriefResultRepositoryDocumentFolderTransport {
 	res := &GetBriefResultRepositoryDocumentFolderTransport{
 		Folder: &v.Folder,
 		Count:  &v.Count,
+	}
+
+	return res
+}
+
+func encodeRepositoryDocumentWindowToBeginChangeResultRepositoryDocumentWindowTransport(v *highbay.RepositoryDocumentWindow) *BeginChangeResultRepositoryDocumentWindowTransport {
+	res := &BeginChangeResultRepositoryDocumentWindowTransport{
+		Remaining:        &v.Remaining,
+		RemainingFolders: &v.RemainingFolders,
+	}
+	res.Catalog = encodeRepositoryDocumentCatalogToBeginChangeResultRepositoryDocumentCatalogTransport(v.Catalog)
+	res.Folders = make([]*BeginChangeResultRepositoryDocumentFolderTransport, len(v.Folders))
+	for i, val := range v.Folders {
+		if val == nil {
+			res.Folders[i] = nil
+			continue
+		}
+		res.Folders[i] = encodeRepositoryDocumentFolderToBeginChangeResultRepositoryDocumentFolderTransport(val)
+	}
+
+	return res
+}
+
+func encodeRepositoryDocumentWindowToBeginMigrationChangeResultRepositoryDocumentWindowTransport(v *highbay.RepositoryDocumentWindow) *BeginMigrationChangeResultRepositoryDocumentWindowTransport {
+	res := &BeginMigrationChangeResultRepositoryDocumentWindowTransport{
+		Remaining:        &v.Remaining,
+		RemainingFolders: &v.RemainingFolders,
+	}
+	res.Catalog = encodeRepositoryDocumentCatalogToBeginMigrationChangeResultRepositoryDocumentCatalogTransport(v.Catalog)
+	res.Folders = make([]*BeginMigrationChangeResultRepositoryDocumentFolderTransport, len(v.Folders))
+	for i, val := range v.Folders {
+		if val == nil {
+			res.Folders[i] = nil
+			continue
+		}
+		res.Folders[i] = encodeRepositoryDocumentFolderToBeginMigrationChangeResultRepositoryDocumentFolderTransport(val)
 	}
 
 	return res
@@ -96924,6 +104563,78 @@ func encodeRepositoryInspectionToGetBriefResultRepositoryInspectionTransport(v *
 	}
 	if v.DependencyFloorBlock != nil {
 		res.DependencyFloorBlock = encodeDependencyFloorBlockToGetBriefResultDependencyFloorBlockTransport(v.DependencyFloorBlock)
+	}
+
+	return res
+}
+
+func encodeRepositoryScopeToBeginChangeResultRepositoryScopeTransport(v *highbay.RepositoryScope) *BeginChangeResultRepositoryScopeTransport {
+	res := &BeginChangeResultRepositoryScopeTransport{}
+	if v.Strategy != nil {
+		strategy := BeginChangeResultRepositoryStrategyTransport(*v.Strategy)
+		res.Strategy = &strategy
+	}
+	commit := BeginChangeResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+	if v.Service.Kind() != "" {
+		var serviceValue BeginChangeResultAdoptionServiceTransport
+		switch string(v.Service.Kind()) {
+		case "existing":
+			actual, _ := v.Service.AsExisting()
+			var obj *BeginChangeResultExistingServiceTransport
+			if actual != nil {
+				obj = encodeExistingServiceToBeginChangeResultExistingServiceTransport(actual)
+			}
+			u := serviceValue
+			u.SetExisting((*BeginChangeResultExistingServiceTransport)(obj))
+			serviceValue = u
+		case "new_service":
+			actual, _ := v.Service.AsNewService()
+			var obj *BeginChangeResultNewServiceTransport
+			if actual != nil {
+				obj = encodeNewServiceToBeginChangeResultNewServiceTransport(actual)
+			}
+			u := serviceValue
+			u.SetNewService((*BeginChangeResultNewServiceTransport)(obj))
+			serviceValue = u
+		}
+		res.Service = &serviceValue
+	}
+
+	return res
+}
+
+func encodeRepositoryScopeToBeginMigrationChangeResultRepositoryScopeTransport(v *highbay.RepositoryScope) *BeginMigrationChangeResultRepositoryScopeTransport {
+	res := &BeginMigrationChangeResultRepositoryScopeTransport{}
+	if v.Strategy != nil {
+		strategy := BeginMigrationChangeResultRepositoryStrategyTransport(*v.Strategy)
+		res.Strategy = &strategy
+	}
+	commit := BeginMigrationChangeResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+	if v.Service.Kind() != "" {
+		var serviceValue BeginMigrationChangeResultAdoptionServiceTransport
+		switch string(v.Service.Kind()) {
+		case "existing":
+			actual, _ := v.Service.AsExisting()
+			var obj *BeginMigrationChangeResultExistingServiceTransport
+			if actual != nil {
+				obj = encodeExistingServiceToBeginMigrationChangeResultExistingServiceTransport(actual)
+			}
+			u := serviceValue
+			u.SetExisting((*BeginMigrationChangeResultExistingServiceTransport)(obj))
+			serviceValue = u
+		case "new_service":
+			actual, _ := v.Service.AsNewService()
+			var obj *BeginMigrationChangeResultNewServiceTransport
+			if actual != nil {
+				obj = encodeNewServiceToBeginMigrationChangeResultNewServiceTransport(actual)
+			}
+			u := serviceValue
+			u.SetNewService((*BeginMigrationChangeResultNewServiceTransport)(obj))
+			serviceValue = u
+		}
+		res.Service = &serviceValue
 	}
 
 	return res
@@ -97295,7 +105006,19 @@ func encodeRetainExampleToProposeChangeResultRetainExampleTransport(v *highbay.R
 	return res
 }
 
+func encodeRetainExampleToProposeChangeResultRetainExampleTransport2(v *highbay.RetainExample) *ProposeChangeResultRetainExampleTransport {
+	res := &ProposeChangeResultRetainExampleTransport{}
+
+	return res
+}
+
 func encodeRetainExampleToReviseChangeResultRetainExampleTransport(v *highbay.RetainExample) *ReviseChangeResultRetainExampleTransport {
+	res := &ReviseChangeResultRetainExampleTransport{}
+
+	return res
+}
+
+func encodeRetainExampleToReviseChangeResultRetainExampleTransport2(v *highbay.RetainExample) *ReviseChangeResultRetainExampleTransport {
 	res := &ReviseChangeResultRetainExampleTransport{}
 
 	return res
@@ -97331,7 +105054,19 @@ func encodeRetainPreservedBehaviorToProposeChangeResultRetainPreservedBehaviorTr
 	return res
 }
 
+func encodeRetainPreservedBehaviorToProposeChangeResultRetainPreservedBehaviorTransport2(v *highbay.RetainPreservedBehavior) *ProposeChangeResultRetainPreservedBehaviorTransport {
+	res := &ProposeChangeResultRetainPreservedBehaviorTransport{}
+
+	return res
+}
+
 func encodeRetainPreservedBehaviorToReviseChangeResultRetainPreservedBehaviorTransport(v *highbay.RetainPreservedBehavior) *ReviseChangeResultRetainPreservedBehaviorTransport {
+	res := &ReviseChangeResultRetainPreservedBehaviorTransport{}
+
+	return res
+}
+
+func encodeRetainPreservedBehaviorToReviseChangeResultRetainPreservedBehaviorTransport2(v *highbay.RetainPreservedBehavior) *ReviseChangeResultRetainPreservedBehaviorTransport {
 	res := &ReviseChangeResultRetainPreservedBehaviorTransport{}
 
 	return res
@@ -97367,7 +105102,19 @@ func encodeRetainQuestionAnswerToProposeChangeResultRetainQuestionAnswerTranspor
 	return res
 }
 
+func encodeRetainQuestionAnswerToProposeChangeResultRetainQuestionAnswerTransport2(v *highbay.RetainQuestionAnswer) *ProposeChangeResultRetainQuestionAnswerTransport {
+	res := &ProposeChangeResultRetainQuestionAnswerTransport{}
+
+	return res
+}
+
 func encodeRetainQuestionAnswerToReviseChangeResultRetainQuestionAnswerTransport(v *highbay.RetainQuestionAnswer) *ReviseChangeResultRetainQuestionAnswerTransport {
+	res := &ReviseChangeResultRetainQuestionAnswerTransport{}
+
+	return res
+}
+
+func encodeRetainQuestionAnswerToReviseChangeResultRetainQuestionAnswerTransport2(v *highbay.RetainQuestionAnswer) *ReviseChangeResultRetainQuestionAnswerTransport {
 	res := &ReviseChangeResultRetainQuestionAnswerTransport{}
 
 	return res
@@ -98691,6 +106438,33 @@ func encodeSkepticDissentResponseToProposeChangeResultSkepticDissentResponseTran
 	return res
 }
 
+func encodeSkepticDissentResponseToProposeChangeResultSkepticDissentResponseTransport4(v *highbay.SkepticDissentResponse) *ProposeChangeResultSkepticDissentResponseTransport {
+	res := &ProposeChangeResultSkepticDissentResponseTransport{
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
+func encodeSkepticDissentResponseToProposeChangeResultSkepticDissentResponseTransport5(v *highbay.SkepticDissentResponse) *ProposeChangeResultSkepticDissentResponseTransport {
+	res := &ProposeChangeResultSkepticDissentResponseTransport{
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
+func encodeSkepticDissentResponseToProposeChangeResultSkepticDissentResponseTransport6(v *highbay.SkepticDissentResponse) *ProposeChangeResultSkepticDissentResponseTransport {
+	res := &ProposeChangeResultSkepticDissentResponseTransport{
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
 func encodeSkepticDissentResponseToRecordDissentResponseResultSkepticDissentResponseTransport(v *highbay.SkepticDissentResponse) *RecordDissentResponseResultSkepticDissentResponseTransport {
 	res := &RecordDissentResponseResultSkepticDissentResponseTransport{
 		RequestRevision: &v.RequestRevision,
@@ -98737,6 +106511,33 @@ func encodeSkepticDissentResponseToReviseChangeResultSkepticDissentResponseTrans
 }
 
 func encodeSkepticDissentResponseToReviseChangeResultSkepticDissentResponseTransport3(v *highbay.SkepticDissentResponse) *ReviseChangeResultSkepticDissentResponseTransport {
+	res := &ReviseChangeResultSkepticDissentResponseTransport{
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
+func encodeSkepticDissentResponseToReviseChangeResultSkepticDissentResponseTransport4(v *highbay.SkepticDissentResponse) *ReviseChangeResultSkepticDissentResponseTransport {
+	res := &ReviseChangeResultSkepticDissentResponseTransport{
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
+func encodeSkepticDissentResponseToReviseChangeResultSkepticDissentResponseTransport5(v *highbay.SkepticDissentResponse) *ReviseChangeResultSkepticDissentResponseTransport {
+	res := &ReviseChangeResultSkepticDissentResponseTransport{
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+
+func encodeSkepticDissentResponseToReviseChangeResultSkepticDissentResponseTransport6(v *highbay.SkepticDissentResponse) *ReviseChangeResultSkepticDissentResponseTransport {
 	res := &ReviseChangeResultSkepticDissentResponseTransport{
 		RequestRevision: &v.RequestRevision,
 		Reason:          &v.Reason,
@@ -99203,6 +107004,87 @@ func encodeSkepticFindingToProposeChangeResultSkepticFindingTransport3(v *highba
 	return res
 }
 
+func encodeSkepticFindingToProposeChangeResultSkepticFindingTransport4(v *highbay.SkepticFinding) *ProposeChangeResultSkepticFindingTransport {
+	res := &ProposeChangeResultSkepticFindingTransport{
+		ID:                     &v.ID,
+		TargetKey:              &v.TargetKey,
+		Title:                  &v.Title,
+		SkepticView:            &v.SkepticView,
+		ReviewedRevision:       &v.ReviewedRevision,
+		AddressedByDecisionKey: v.AddressedByDecisionKey,
+		StaleTarget:            &v.StaleTarget,
+	}
+	kind := ProposeChangeResultSkepticFindingKindTransport(v.Kind)
+	res.Kind = &kind
+	res.Rechecks = make([]*ProposeChangeResultSkepticRecheckTransport, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = encodeSkepticRecheckToProposeChangeResultSkepticRecheckTransport4(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = encodeSkepticDissentResponseToProposeChangeResultSkepticDissentResponseTransport4(v.KeptAsDesigned)
+	}
+
+	return res
+}
+
+func encodeSkepticFindingToProposeChangeResultSkepticFindingTransport5(v *highbay.SkepticFinding) *ProposeChangeResultSkepticFindingTransport {
+	res := &ProposeChangeResultSkepticFindingTransport{
+		ID:                     &v.ID,
+		TargetKey:              &v.TargetKey,
+		Title:                  &v.Title,
+		SkepticView:            &v.SkepticView,
+		ReviewedRevision:       &v.ReviewedRevision,
+		AddressedByDecisionKey: v.AddressedByDecisionKey,
+		StaleTarget:            &v.StaleTarget,
+	}
+	kind := ProposeChangeResultSkepticFindingKindTransport(v.Kind)
+	res.Kind = &kind
+	res.Rechecks = make([]*ProposeChangeResultSkepticRecheckTransport, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = encodeSkepticRecheckToProposeChangeResultSkepticRecheckTransport5(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = encodeSkepticDissentResponseToProposeChangeResultSkepticDissentResponseTransport5(v.KeptAsDesigned)
+	}
+
+	return res
+}
+
+func encodeSkepticFindingToProposeChangeResultSkepticFindingTransport6(v *highbay.SkepticFinding) *ProposeChangeResultSkepticFindingTransport {
+	res := &ProposeChangeResultSkepticFindingTransport{
+		ID:                     &v.ID,
+		TargetKey:              &v.TargetKey,
+		Title:                  &v.Title,
+		SkepticView:            &v.SkepticView,
+		ReviewedRevision:       &v.ReviewedRevision,
+		AddressedByDecisionKey: v.AddressedByDecisionKey,
+		StaleTarget:            &v.StaleTarget,
+	}
+	kind := ProposeChangeResultSkepticFindingKindTransport(v.Kind)
+	res.Kind = &kind
+	res.Rechecks = make([]*ProposeChangeResultSkepticRecheckTransport, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = encodeSkepticRecheckToProposeChangeResultSkepticRecheckTransport6(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = encodeSkepticDissentResponseToProposeChangeResultSkepticDissentResponseTransport6(v.KeptAsDesigned)
+	}
+
+	return res
+}
+
 func encodeSkepticFindingToReviewVerificationResultSkepticFindingTransport(v *highbay.SkepticFinding) *ReviewVerificationResultSkepticFindingTransport {
 	res := &ReviewVerificationResultSkepticFindingTransport{
 		ID:                     &v.ID,
@@ -99333,6 +107215,87 @@ func encodeSkepticFindingToReviseChangeResultSkepticFindingTransport3(v *highbay
 	}
 	if v.KeptAsDesigned != nil {
 		res.KeptAsDesigned = encodeSkepticDissentResponseToReviseChangeResultSkepticDissentResponseTransport3(v.KeptAsDesigned)
+	}
+
+	return res
+}
+
+func encodeSkepticFindingToReviseChangeResultSkepticFindingTransport4(v *highbay.SkepticFinding) *ReviseChangeResultSkepticFindingTransport {
+	res := &ReviseChangeResultSkepticFindingTransport{
+		ID:                     &v.ID,
+		TargetKey:              &v.TargetKey,
+		Title:                  &v.Title,
+		SkepticView:            &v.SkepticView,
+		ReviewedRevision:       &v.ReviewedRevision,
+		AddressedByDecisionKey: v.AddressedByDecisionKey,
+		StaleTarget:            &v.StaleTarget,
+	}
+	kind := ReviseChangeResultSkepticFindingKindTransport(v.Kind)
+	res.Kind = &kind
+	res.Rechecks = make([]*ReviseChangeResultSkepticRecheckTransport, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = encodeSkepticRecheckToReviseChangeResultSkepticRecheckTransport4(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = encodeSkepticDissentResponseToReviseChangeResultSkepticDissentResponseTransport4(v.KeptAsDesigned)
+	}
+
+	return res
+}
+
+func encodeSkepticFindingToReviseChangeResultSkepticFindingTransport5(v *highbay.SkepticFinding) *ReviseChangeResultSkepticFindingTransport {
+	res := &ReviseChangeResultSkepticFindingTransport{
+		ID:                     &v.ID,
+		TargetKey:              &v.TargetKey,
+		Title:                  &v.Title,
+		SkepticView:            &v.SkepticView,
+		ReviewedRevision:       &v.ReviewedRevision,
+		AddressedByDecisionKey: v.AddressedByDecisionKey,
+		StaleTarget:            &v.StaleTarget,
+	}
+	kind := ReviseChangeResultSkepticFindingKindTransport(v.Kind)
+	res.Kind = &kind
+	res.Rechecks = make([]*ReviseChangeResultSkepticRecheckTransport, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = encodeSkepticRecheckToReviseChangeResultSkepticRecheckTransport5(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = encodeSkepticDissentResponseToReviseChangeResultSkepticDissentResponseTransport5(v.KeptAsDesigned)
+	}
+
+	return res
+}
+
+func encodeSkepticFindingToReviseChangeResultSkepticFindingTransport6(v *highbay.SkepticFinding) *ReviseChangeResultSkepticFindingTransport {
+	res := &ReviseChangeResultSkepticFindingTransport{
+		ID:                     &v.ID,
+		TargetKey:              &v.TargetKey,
+		Title:                  &v.Title,
+		SkepticView:            &v.SkepticView,
+		ReviewedRevision:       &v.ReviewedRevision,
+		AddressedByDecisionKey: v.AddressedByDecisionKey,
+		StaleTarget:            &v.StaleTarget,
+	}
+	kind := ReviseChangeResultSkepticFindingKindTransport(v.Kind)
+	res.Kind = &kind
+	res.Rechecks = make([]*ReviseChangeResultSkepticRecheckTransport, len(v.Rechecks))
+	for i, val := range v.Rechecks {
+		if val == nil {
+			res.Rechecks[i] = nil
+			continue
+		}
+		res.Rechecks[i] = encodeSkepticRecheckToReviseChangeResultSkepticRecheckTransport6(val)
+	}
+	if v.KeptAsDesigned != nil {
+		res.KeptAsDesigned = encodeSkepticDissentResponseToReviseChangeResultSkepticDissentResponseTransport6(v.KeptAsDesigned)
 	}
 
 	return res
@@ -99630,6 +107593,51 @@ func encodeSkepticRecheckToProposeChangeResultSkepticRecheckTransport3(v *highba
 	return res
 }
 
+func encodeSkepticRecheckToProposeChangeResultSkepticRecheckTransport4(v *highbay.SkepticRecheck) *ProposeChangeResultSkepticRecheckTransport {
+	res := &ProposeChangeResultSkepticRecheckTransport{
+		ReviewedRevision: &v.ReviewedRevision,
+		Observation:      &v.Observation,
+	}
+	if v.ReviewID != nil {
+		reviewID := ProposeChangeResultReviewIDTransport(*v.ReviewID)
+		res.ReviewID = &reviewID
+	}
+	outcome := ProposeChangeResultSkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
+
+	return res
+}
+
+func encodeSkepticRecheckToProposeChangeResultSkepticRecheckTransport5(v *highbay.SkepticRecheck) *ProposeChangeResultSkepticRecheckTransport {
+	res := &ProposeChangeResultSkepticRecheckTransport{
+		ReviewedRevision: &v.ReviewedRevision,
+		Observation:      &v.Observation,
+	}
+	if v.ReviewID != nil {
+		reviewID := ProposeChangeResultReviewIDTransport(*v.ReviewID)
+		res.ReviewID = &reviewID
+	}
+	outcome := ProposeChangeResultSkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
+
+	return res
+}
+
+func encodeSkepticRecheckToProposeChangeResultSkepticRecheckTransport6(v *highbay.SkepticRecheck) *ProposeChangeResultSkepticRecheckTransport {
+	res := &ProposeChangeResultSkepticRecheckTransport{
+		ReviewedRevision: &v.ReviewedRevision,
+		Observation:      &v.Observation,
+	}
+	if v.ReviewID != nil {
+		reviewID := ProposeChangeResultReviewIDTransport(*v.ReviewID)
+		res.ReviewID = &reviewID
+	}
+	outcome := ProposeChangeResultSkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
+
+	return res
+}
+
 func encodeSkepticRecheckToRecordDissentResponseResultSkepticRecheckTransport(v *highbay.SkepticRecheck) *RecordDissentResponseResultSkepticRecheckTransport {
 	res := &RecordDissentResponseResultSkepticRecheckTransport{
 		ReviewedRevision: &v.ReviewedRevision,
@@ -99706,6 +107714,51 @@ func encodeSkepticRecheckToReviseChangeResultSkepticRecheckTransport2(v *highbay
 }
 
 func encodeSkepticRecheckToReviseChangeResultSkepticRecheckTransport3(v *highbay.SkepticRecheck) *ReviseChangeResultSkepticRecheckTransport {
+	res := &ReviseChangeResultSkepticRecheckTransport{
+		ReviewedRevision: &v.ReviewedRevision,
+		Observation:      &v.Observation,
+	}
+	if v.ReviewID != nil {
+		reviewID := ReviseChangeResultReviewIDTransport(*v.ReviewID)
+		res.ReviewID = &reviewID
+	}
+	outcome := ReviseChangeResultSkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
+
+	return res
+}
+
+func encodeSkepticRecheckToReviseChangeResultSkepticRecheckTransport4(v *highbay.SkepticRecheck) *ReviseChangeResultSkepticRecheckTransport {
+	res := &ReviseChangeResultSkepticRecheckTransport{
+		ReviewedRevision: &v.ReviewedRevision,
+		Observation:      &v.Observation,
+	}
+	if v.ReviewID != nil {
+		reviewID := ReviseChangeResultReviewIDTransport(*v.ReviewID)
+		res.ReviewID = &reviewID
+	}
+	outcome := ReviseChangeResultSkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
+
+	return res
+}
+
+func encodeSkepticRecheckToReviseChangeResultSkepticRecheckTransport5(v *highbay.SkepticRecheck) *ReviseChangeResultSkepticRecheckTransport {
+	res := &ReviseChangeResultSkepticRecheckTransport{
+		ReviewedRevision: &v.ReviewedRevision,
+		Observation:      &v.Observation,
+	}
+	if v.ReviewID != nil {
+		reviewID := ReviseChangeResultReviewIDTransport(*v.ReviewID)
+		res.ReviewID = &reviewID
+	}
+	outcome := ReviseChangeResultSkepticRecheckOutcomeTransport(v.Outcome)
+	res.Outcome = &outcome
+
+	return res
+}
+
+func encodeSkepticRecheckToReviseChangeResultSkepticRecheckTransport6(v *highbay.SkepticRecheck) *ReviseChangeResultSkepticRecheckTransport {
 	res := &ReviseChangeResultSkepticRecheckTransport{
 		ReviewedRevision: &v.ReviewedRevision,
 		Observation:      &v.Observation,
@@ -101610,6 +109663,26 @@ func encodeStoryActorToProposeChangeResultStoryActorTransport2(v *highbay.StoryA
 	return res
 }
 
+func encodeStoryActorToProposeChangeResultStoryActorTransport3(v *highbay.StoryActor) *ProposeChangeResultStoryActorTransport {
+	res := &ProposeChangeResultStoryActorTransport{
+		Key:         &v.Key,
+		Title:       &v.Title,
+		Description: v.Description,
+	}
+
+	return res
+}
+
+func encodeStoryActorToProposeChangeResultStoryActorTransport4(v *highbay.StoryActor) *ProposeChangeResultStoryActorTransport {
+	res := &ProposeChangeResultStoryActorTransport{
+		Key:         &v.Key,
+		Title:       &v.Title,
+		Description: v.Description,
+	}
+
+	return res
+}
+
 func encodeStoryActorToRefreshDesignUpdateResultStoryActorTransport(v *highbay.StoryActor) *RefreshDesignUpdateResultStoryActorTransport {
 	res := &RefreshDesignUpdateResultStoryActorTransport{
 		Key:         &v.Key,
@@ -101681,6 +109754,26 @@ func encodeStoryActorToReviseChangeResultStoryActorTransport(v *highbay.StoryAct
 }
 
 func encodeStoryActorToReviseChangeResultStoryActorTransport2(v *highbay.StoryActor) *ReviseChangeResultStoryActorTransport {
+	res := &ReviseChangeResultStoryActorTransport{
+		Key:         &v.Key,
+		Title:       &v.Title,
+		Description: v.Description,
+	}
+
+	return res
+}
+
+func encodeStoryActorToReviseChangeResultStoryActorTransport3(v *highbay.StoryActor) *ReviseChangeResultStoryActorTransport {
+	res := &ReviseChangeResultStoryActorTransport{
+		Key:         &v.Key,
+		Title:       &v.Title,
+		Description: v.Description,
+	}
+
+	return res
+}
+
+func encodeStoryActorToReviseChangeResultStoryActorTransport4(v *highbay.StoryActor) *ReviseChangeResultStoryActorTransport {
 	res := &ReviseChangeResultStoryActorTransport{
 		Key:         &v.Key,
 		Title:       &v.Title,
@@ -101937,6 +110030,44 @@ func encodeStoryFlowToProposeChangeResultStoryFlowTransport2(v *highbay.StoryFlo
 	return res
 }
 
+func encodeStoryFlowToProposeChangeResultStoryFlowTransport3(v *highbay.StoryFlow) *ProposeChangeResultStoryFlowTransport {
+	res := &ProposeChangeResultStoryFlowTransport{
+		Key:         &v.Key,
+		Title:       &v.Title,
+		Description: v.Description,
+		Complete:    &v.Complete,
+	}
+	res.Steps = make([]*ProposeChangeResultStoryStepTransport, len(v.Steps))
+	for i, val := range v.Steps {
+		if val == nil {
+			res.Steps[i] = nil
+			continue
+		}
+		res.Steps[i] = encodeStoryStepToProposeChangeResultStoryStepTransport3(val)
+	}
+
+	return res
+}
+
+func encodeStoryFlowToProposeChangeResultStoryFlowTransport4(v *highbay.StoryFlow) *ProposeChangeResultStoryFlowTransport {
+	res := &ProposeChangeResultStoryFlowTransport{
+		Key:         &v.Key,
+		Title:       &v.Title,
+		Description: v.Description,
+		Complete:    &v.Complete,
+	}
+	res.Steps = make([]*ProposeChangeResultStoryStepTransport, len(v.Steps))
+	for i, val := range v.Steps {
+		if val == nil {
+			res.Steps[i] = nil
+			continue
+		}
+		res.Steps[i] = encodeStoryStepToProposeChangeResultStoryStepTransport4(val)
+	}
+
+	return res
+}
+
 func encodeStoryFlowToRefreshDesignUpdateResultStoryFlowTransport(v *highbay.StoryFlow) *RefreshDesignUpdateResultStoryFlowTransport {
 	res := &RefreshDesignUpdateResultStoryFlowTransport{
 		Key:         &v.Key,
@@ -102084,6 +110215,44 @@ func encodeStoryFlowToReviseChangeResultStoryFlowTransport2(v *highbay.StoryFlow
 			continue
 		}
 		res.Steps[i] = encodeStoryStepToReviseChangeResultStoryStepTransport2(val)
+	}
+
+	return res
+}
+
+func encodeStoryFlowToReviseChangeResultStoryFlowTransport3(v *highbay.StoryFlow) *ReviseChangeResultStoryFlowTransport {
+	res := &ReviseChangeResultStoryFlowTransport{
+		Key:         &v.Key,
+		Title:       &v.Title,
+		Description: v.Description,
+		Complete:    &v.Complete,
+	}
+	res.Steps = make([]*ReviseChangeResultStoryStepTransport, len(v.Steps))
+	for i, val := range v.Steps {
+		if val == nil {
+			res.Steps[i] = nil
+			continue
+		}
+		res.Steps[i] = encodeStoryStepToReviseChangeResultStoryStepTransport3(val)
+	}
+
+	return res
+}
+
+func encodeStoryFlowToReviseChangeResultStoryFlowTransport4(v *highbay.StoryFlow) *ReviseChangeResultStoryFlowTransport {
+	res := &ReviseChangeResultStoryFlowTransport{
+		Key:         &v.Key,
+		Title:       &v.Title,
+		Description: v.Description,
+		Complete:    &v.Complete,
+	}
+	res.Steps = make([]*ReviseChangeResultStoryStepTransport, len(v.Steps))
+	for i, val := range v.Steps {
+		if val == nil {
+			res.Steps[i] = nil
+			continue
+		}
+		res.Steps[i] = encodeStoryStepToReviseChangeResultStoryStepTransport4(val)
 	}
 
 	return res
@@ -102245,6 +110414,30 @@ func encodeStoryStepToProposeChangeResultStoryStepTransport2(v *highbay.StorySte
 	return res
 }
 
+func encodeStoryStepToProposeChangeResultStoryStepTransport3(v *highbay.StoryStep) *ProposeChangeResultStoryStepTransport {
+	res := &ProposeChangeResultStoryStepTransport{
+		Key:         &v.Key,
+		ActorKey:    &v.ActorKey,
+		Summary:     &v.Summary,
+		Description: v.Description,
+		Kind:        &v.Kind,
+	}
+
+	return res
+}
+
+func encodeStoryStepToProposeChangeResultStoryStepTransport4(v *highbay.StoryStep) *ProposeChangeResultStoryStepTransport {
+	res := &ProposeChangeResultStoryStepTransport{
+		Key:         &v.Key,
+		ActorKey:    &v.ActorKey,
+		Summary:     &v.Summary,
+		Description: v.Description,
+		Kind:        &v.Kind,
+	}
+
+	return res
+}
+
 func encodeStoryStepToRefreshDesignUpdateResultStoryStepTransport(v *highbay.StoryStep) *RefreshDesignUpdateResultStoryStepTransport {
 	res := &RefreshDesignUpdateResultStoryStepTransport{
 		Key:         &v.Key,
@@ -102330,6 +110523,30 @@ func encodeStoryStepToReviseChangeResultStoryStepTransport(v *highbay.StoryStep)
 }
 
 func encodeStoryStepToReviseChangeResultStoryStepTransport2(v *highbay.StoryStep) *ReviseChangeResultStoryStepTransport {
+	res := &ReviseChangeResultStoryStepTransport{
+		Key:         &v.Key,
+		ActorKey:    &v.ActorKey,
+		Summary:     &v.Summary,
+		Description: v.Description,
+		Kind:        &v.Kind,
+	}
+
+	return res
+}
+
+func encodeStoryStepToReviseChangeResultStoryStepTransport3(v *highbay.StoryStep) *ReviseChangeResultStoryStepTransport {
+	res := &ReviseChangeResultStoryStepTransport{
+		Key:         &v.Key,
+		ActorKey:    &v.ActorKey,
+		Summary:     &v.Summary,
+		Description: v.Description,
+		Kind:        &v.Kind,
+	}
+
+	return res
+}
+
+func encodeStoryStepToReviseChangeResultStoryStepTransport4(v *highbay.StoryStep) *ReviseChangeResultStoryStepTransport {
 	res := &ReviseChangeResultStoryStepTransport{
 		Key:         &v.Key,
 		ActorKey:    &v.ActorKey,
@@ -102666,6 +110883,56 @@ func encodeStorySummaryToProposeChangeResultStorySummaryTransport2(v *highbay.St
 	return res
 }
 
+func encodeStorySummaryToProposeChangeResultStorySummaryTransport3(v *highbay.StorySummary) *ProposeChangeResultStorySummaryTransport {
+	res := &ProposeChangeResultStorySummaryTransport{
+		Name:        &v.Name,
+		Description: v.Description,
+	}
+	res.Actors = make([]*ProposeChangeResultStoryActorTransport, len(v.Actors))
+	for i, val := range v.Actors {
+		if val == nil {
+			res.Actors[i] = nil
+			continue
+		}
+		res.Actors[i] = encodeStoryActorToProposeChangeResultStoryActorTransport3(val)
+	}
+	res.Flows = make([]*ProposeChangeResultStoryFlowTransport, len(v.Flows))
+	for i, val := range v.Flows {
+		if val == nil {
+			res.Flows[i] = nil
+			continue
+		}
+		res.Flows[i] = encodeStoryFlowToProposeChangeResultStoryFlowTransport3(val)
+	}
+
+	return res
+}
+
+func encodeStorySummaryToProposeChangeResultStorySummaryTransport4(v *highbay.StorySummary) *ProposeChangeResultStorySummaryTransport {
+	res := &ProposeChangeResultStorySummaryTransport{
+		Name:        &v.Name,
+		Description: v.Description,
+	}
+	res.Actors = make([]*ProposeChangeResultStoryActorTransport, len(v.Actors))
+	for i, val := range v.Actors {
+		if val == nil {
+			res.Actors[i] = nil
+			continue
+		}
+		res.Actors[i] = encodeStoryActorToProposeChangeResultStoryActorTransport4(val)
+	}
+	res.Flows = make([]*ProposeChangeResultStoryFlowTransport, len(v.Flows))
+	for i, val := range v.Flows {
+		if val == nil {
+			res.Flows[i] = nil
+			continue
+		}
+		res.Flows[i] = encodeStoryFlowToProposeChangeResultStoryFlowTransport4(val)
+	}
+
+	return res
+}
+
 func encodeStorySummaryToRefreshDesignUpdateResultStorySummaryTransport(v *highbay.StorySummary) *RefreshDesignUpdateResultStorySummaryTransport {
 	res := &RefreshDesignUpdateResultStorySummaryTransport{
 		Name:        &v.Name,
@@ -102866,6 +111133,56 @@ func encodeStorySummaryToReviseChangeResultStorySummaryTransport2(v *highbay.Sto
 	return res
 }
 
+func encodeStorySummaryToReviseChangeResultStorySummaryTransport3(v *highbay.StorySummary) *ReviseChangeResultStorySummaryTransport {
+	res := &ReviseChangeResultStorySummaryTransport{
+		Name:        &v.Name,
+		Description: v.Description,
+	}
+	res.Actors = make([]*ReviseChangeResultStoryActorTransport, len(v.Actors))
+	for i, val := range v.Actors {
+		if val == nil {
+			res.Actors[i] = nil
+			continue
+		}
+		res.Actors[i] = encodeStoryActorToReviseChangeResultStoryActorTransport3(val)
+	}
+	res.Flows = make([]*ReviseChangeResultStoryFlowTransport, len(v.Flows))
+	for i, val := range v.Flows {
+		if val == nil {
+			res.Flows[i] = nil
+			continue
+		}
+		res.Flows[i] = encodeStoryFlowToReviseChangeResultStoryFlowTransport3(val)
+	}
+
+	return res
+}
+
+func encodeStorySummaryToReviseChangeResultStorySummaryTransport4(v *highbay.StorySummary) *ReviseChangeResultStorySummaryTransport {
+	res := &ReviseChangeResultStorySummaryTransport{
+		Name:        &v.Name,
+		Description: v.Description,
+	}
+	res.Actors = make([]*ReviseChangeResultStoryActorTransport, len(v.Actors))
+	for i, val := range v.Actors {
+		if val == nil {
+			res.Actors[i] = nil
+			continue
+		}
+		res.Actors[i] = encodeStoryActorToReviseChangeResultStoryActorTransport4(val)
+	}
+	res.Flows = make([]*ReviseChangeResultStoryFlowTransport, len(v.Flows))
+	for i, val := range v.Flows {
+		if val == nil {
+			res.Flows[i] = nil
+			continue
+		}
+		res.Flows[i] = encodeStoryFlowToReviseChangeResultStoryFlowTransport4(val)
+	}
+
+	return res
+}
+
 func encodeStudioChangeToApproveMergeResultStudioChangeTransport(v *highbay.StudioChange) *ApproveMergeResultStudioChangeTransport {
 	res := &ApproveMergeResultStudioChangeTransport{
 		Kind:      &v.Kind,
@@ -102936,7 +111253,35 @@ func encodeStudioChangeToProposeChangeResultStudioChangeTransport(v *highbay.Stu
 	return res
 }
 
+func encodeStudioChangeToProposeChangeResultStudioChangeTransport2(v *highbay.StudioChange) *ProposeChangeResultStudioChangeTransport {
+	res := &ProposeChangeResultStudioChangeTransport{
+		Kind:      &v.Kind,
+		Key:       &v.Key,
+		ParentKey: v.ParentKey,
+		Change:    &v.Change,
+		Title:     &v.Title,
+		Before:    v.Before,
+		After:     v.After,
+	}
+
+	return res
+}
+
 func encodeStudioChangeToReviseChangeResultStudioChangeTransport(v *highbay.StudioChange) *ReviseChangeResultStudioChangeTransport {
+	res := &ReviseChangeResultStudioChangeTransport{
+		Kind:      &v.Kind,
+		Key:       &v.Key,
+		ParentKey: v.ParentKey,
+		Change:    &v.Change,
+		Title:     &v.Title,
+		Before:    v.Before,
+		After:     v.After,
+	}
+
+	return res
+}
+
+func encodeStudioChangeToReviseChangeResultStudioChangeTransport2(v *highbay.StudioChange) *ReviseChangeResultStudioChangeTransport {
 	res := &ReviseChangeResultStudioChangeTransport{
 		Kind:      &v.Kind,
 		Key:       &v.Key,
@@ -103017,6 +111362,24 @@ func encodeStudioDesignDiagnosticToRefreshStoryResultStudioDesignDiagnosticTrans
 	}
 	if v.ClientPackage != nil {
 		res.ClientPackage = encodeClientPackageNamingToRefreshStoryResultClientPackageNamingTransport(v.ClientPackage)
+	}
+
+	return res
+}
+
+func encodeStudioSourceRevisionToBeginChangeResultStudioSourceRevisionTransport(v *highbay.StudioSourceRevision) *BeginChangeResultStudioSourceRevisionTransport {
+	res := &BeginChangeResultStudioSourceRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeStudioSourceRevisionToBeginMigrationChangeResultStudioSourceRevisionTransport(v *highbay.StudioSourceRevision) *BeginMigrationChangeResultStudioSourceRevisionTransport {
+	res := &BeginMigrationChangeResultStudioSourceRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
 	}
 
 	return res
@@ -104752,6 +113115,58 @@ func encodeUnobservedRepositoryCheckToGetBriefResultUnobservedRepositoryCheckTra
 	return res
 }
 
+func encodeUnopenedBriefToBeginChangeResultUnopenedBriefTransport(v *highbay.UnopenedBrief) *BeginChangeResultUnopenedBriefTransport {
+	res := &BeginChangeResultUnopenedBriefTransport{
+		Revision: &v.Revision,
+	}
+	res.GetBrief = encodeGetBriefPayloadToBeginChangeResultGetBriefPayloadTransport(v.GetBrief)
+
+	return res
+}
+
+func encodeUnopenedBriefToBeginMigrationChangeResultUnopenedBriefTransport(v *highbay.UnopenedBrief) *BeginMigrationChangeResultUnopenedBriefTransport {
+	res := &BeginMigrationChangeResultUnopenedBriefTransport{
+		Revision: &v.Revision,
+	}
+	res.GetBrief = encodeGetBriefPayloadToBeginMigrationChangeResultGetBriefPayloadTransport(v.GetBrief)
+
+	return res
+}
+
+func encodeUnopenedCardToProposeChangeResultUnopenedCardTransport(v *highbay.UnopenedCard) *ProposeChangeResultUnopenedCardTransport {
+	res := &ProposeChangeResultUnopenedCardTransport{
+		RequestRevision: &v.RequestRevision,
+	}
+	res.GetChange = encodeGetChangePayloadToProposeChangeResultGetChangePayloadTransport(v.GetChange)
+
+	return res
+}
+
+func encodeUnopenedCardToReviseChangeResultUnopenedCardTransport(v *highbay.UnopenedCard) *ReviseChangeResultUnopenedCardTransport {
+	res := &ReviseChangeResultUnopenedCardTransport{
+		RequestRevision: &v.RequestRevision,
+	}
+	res.GetChange = encodeGetChangePayloadToReviseChangeResultGetChangePayloadTransport(v.GetChange)
+
+	return res
+}
+
+func encodeUnopenedDesignToProposeChangeResultUnopenedDesignTransport(v *highbay.UnopenedDesign) *ProposeChangeResultUnopenedDesignTransport {
+	res := &ProposeChangeResultUnopenedDesignTransport{}
+	res.Card = encodeChangeCardToProposeChangeResultChangeCardTransport2(v.Card)
+	res.GetStudioSnapshot = encodeChangeRevisionToProposeChangeResultChangeRevisionTransport31(v.GetStudioSnapshot)
+
+	return res
+}
+
+func encodeUnopenedDesignToReviseChangeResultUnopenedDesignTransport(v *highbay.UnopenedDesign) *ReviseChangeResultUnopenedDesignTransport {
+	res := &ReviseChangeResultUnopenedDesignTransport{}
+	res.Card = encodeChangeCardToReviseChangeResultChangeCardTransport2(v.Card)
+	res.GetStudioSnapshot = encodeChangeRevisionToReviseChangeResultChangeRevisionTransport31(v.GetStudioSnapshot)
+
+	return res
+}
+
 func encodeUnreadableWorkspaceChangeToListChangesResultUnreadableWorkspaceChangeTransport(v *highbay.UnreadableWorkspaceChange) *ListChangesResultUnreadableWorkspaceChangeTransport {
 	res := &ListChangesResultUnreadableWorkspaceChangeTransport{
 		ChangeID: v.ChangeID,
@@ -104869,6 +113284,15 @@ func encodeUnverifiedApprovalToProposeChangeResultUnverifiedApprovalTransport(v 
 	return res
 }
 
+func encodeUnverifiedApprovalToProposeChangeResultUnverifiedApprovalTransport2(v *highbay.UnverifiedApproval) *ProposeChangeResultUnverifiedApprovalTransport {
+	res := &ProposeChangeResultUnverifiedApprovalTransport{
+		Reason: &v.Reason,
+	}
+	res.Approval = encodePromotionApprovalToProposeChangeResultPromotionApprovalTransport5(v.Approval)
+
+	return res
+}
+
 func encodeUnverifiedApprovalToReviewVerificationResultUnverifiedApprovalTransport(v *highbay.UnverifiedApproval) *ReviewVerificationResultUnverifiedApprovalTransport {
 	res := &ReviewVerificationResultUnverifiedApprovalTransport{
 		Reason: &v.Reason,
@@ -104883,6 +113307,15 @@ func encodeUnverifiedApprovalToReviseChangeResultUnverifiedApprovalTransport(v *
 		Reason: &v.Reason,
 	}
 	res.Approval = encodePromotionApprovalToReviseChangeResultPromotionApprovalTransport2(v.Approval)
+
+	return res
+}
+
+func encodeUnverifiedApprovalToReviseChangeResultUnverifiedApprovalTransport2(v *highbay.UnverifiedApproval) *ReviseChangeResultUnverifiedApprovalTransport {
+	res := &ReviseChangeResultUnverifiedApprovalTransport{
+		Reason: &v.Reason,
+	}
+	res.Approval = encodePromotionApprovalToReviseChangeResultPromotionApprovalTransport5(v.Approval)
 
 	return res
 }
@@ -104908,6 +113341,9 @@ func encodeVerificationAttemptToGetBuildResultVerificationAttemptTransport(v *hi
 	}
 	if v.StartupFailure != nil {
 		res.StartupFailure = encodeVerificationStartupFailureToGetBuildResultVerificationStartupFailureTransport(v.StartupFailure)
+	}
+	if v.GetVerification != nil {
+		res.GetVerification = encodeGetVerificationPayloadToGetBuildResultGetVerificationPayloadTransport(v.GetVerification)
 	}
 	if v.Progress.Kind() != "" {
 		var progressValue GetBuildResultVerificationProgressTransport
@@ -104958,6 +113394,9 @@ func encodeVerificationAttemptToGetBuildResultVerificationAttemptTransport2(v *h
 	}
 	if v.StartupFailure != nil {
 		res.StartupFailure = encodeVerificationStartupFailureToGetBuildResultVerificationStartupFailureTransport2(v.StartupFailure)
+	}
+	if v.GetVerification != nil {
+		res.GetVerification = encodeGetVerificationPayloadToGetBuildResultGetVerificationPayloadTransport2(v.GetVerification)
 	}
 	if v.Progress.Kind() != "" {
 		var progressValue GetBuildResultVerificationProgressTransport
@@ -105269,6 +113708,14 @@ func encodeVerificationPreparationToGetBuildResultVerificationPreparationTranspo
 	return res
 }
 
+func encodeVerificationPreparationToGetChangeResultVerificationPreparationTransport(v *highbay.VerificationPreparation) *GetChangeResultVerificationPreparationTransport {
+	res := &GetChangeResultVerificationPreparationTransport{}
+	stage := GetChangeResultVerificationStageTransport(v.Stage)
+	res.Stage = &stage
+
+	return res
+}
+
 func encodeVerificationPreparationToGetVerificationResultVerificationPreparationTransport(v *highbay.VerificationPreparation) *GetVerificationResultVerificationPreparationTransport {
 	res := &GetVerificationResultVerificationPreparationTransport{}
 	stage := GetVerificationResultVerificationStageTransport(v.Stage)
@@ -105411,12 +113858,53 @@ func encodeVerificationReviewToReviewVerificationResultVerificationReviewTranspo
 	return res
 }
 
+func encodeVerificationRunSummaryToGetChangeResultVerificationRunSummaryTransport(v *highbay.VerificationRunSummary) *GetChangeResultVerificationRunSummaryTransport {
+	res := &GetChangeResultVerificationRunSummaryTransport{
+		RunID:         &v.RunID,
+		State:         &v.State,
+		InputsCurrent: &v.InputsCurrent,
+		AcceptedAt:    &v.AcceptedAt,
+	}
+	if v.GetVerification != nil {
+		res.GetVerification = encodeGetVerificationPayloadToGetChangeResultGetVerificationPayloadTransport(v.GetVerification)
+	}
+	if v.Progress.Kind() != "" {
+		var progressValue GetChangeResultVerificationProgressTransport
+		switch string(v.Progress.Kind()) {
+		case "preparing":
+			actual, _ := v.Progress.AsPreparing()
+			var obj *GetChangeResultVerificationPreparationTransport
+			if actual != nil {
+				obj = encodeVerificationPreparationToGetChangeResultVerificationPreparationTransport(actual)
+			}
+			u := progressValue
+			u.SetPreparing((*GetChangeResultVerificationPreparationTransport)(obj))
+			progressValue = u
+		case "running_scenarios":
+			actual, _ := v.Progress.AsRunningScenarios()
+			var obj *GetChangeResultVerificationScenariosTransport
+			if actual != nil {
+				obj = encodeVerificationScenariosToGetChangeResultVerificationScenariosTransport(actual)
+			}
+			u := progressValue
+			u.SetRunningScenarios((*GetChangeResultVerificationScenariosTransport)(obj))
+			progressValue = u
+		}
+		res.Progress = &progressValue
+	}
+
+	return res
+}
+
 func encodeVerificationRunSummaryToListChangesResultVerificationRunSummaryTransport(v *highbay.VerificationRunSummary) *ListChangesResultVerificationRunSummaryTransport {
 	res := &ListChangesResultVerificationRunSummaryTransport{
 		RunID:         &v.RunID,
 		State:         &v.State,
 		InputsCurrent: &v.InputsCurrent,
 		AcceptedAt:    &v.AcceptedAt,
+	}
+	if v.GetVerification != nil {
+		res.GetVerification = encodeGetVerificationPayloadToListChangesResultGetVerificationPayloadTransport(v.GetVerification)
 	}
 	if v.Progress.Kind() != "" {
 		var progressValue ListChangesResultVerificationProgressTransport
@@ -105739,6 +114227,16 @@ func encodeVerificationScenariosToGetBuildResultVerificationScenariosTransport2(
 		ScenarioTotal: &v.ScenarioTotal,
 	}
 	stage := GetBuildResultVerificationStageTransport(v.Stage)
+	res.Stage = &stage
+
+	return res
+}
+
+func encodeVerificationScenariosToGetChangeResultVerificationScenariosTransport(v *highbay.VerificationScenarios) *GetChangeResultVerificationScenariosTransport {
+	res := &GetChangeResultVerificationScenariosTransport{
+		ScenarioTotal: &v.ScenarioTotal,
+	}
+	stage := GetChangeResultVerificationStageTransport(v.Stage)
 	res.Stage = &stage
 
 	return res

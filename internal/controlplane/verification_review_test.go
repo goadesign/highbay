@@ -306,8 +306,7 @@ func TestReviewVerificationUsesCurrentApprovalReportStore(t *testing.T) {
 	_, err = cp.ApproveMerge(user, reviewApprovalPayload(f))
 	assert.ErrorIs(t, err, fs.ErrNotExist)
 	assert.ErrorContains(t, err, "load verification report "+f.report.Digest)
-	card, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: f.card.ChangeID})
-	require.NoError(t, err)
+	card := mustGetChange(t, cp, user, f.card.ChangeID)
 	assert.Nil(t, card.Approval)
 
 	// Making that exact report available to the configured owner restores both
@@ -447,8 +446,7 @@ func TestApproveMergeRefusesWhenNewerRunIsDamaged(t *testing.T) {
 	require.Error(t, err, "a damaged newer run must refuse approval, not fall back to the older passed run")
 	assert.Contains(t, err.Error(), f.card.ChangeID, "the refusal names the change")
 	assert.Contains(t, err.Error(), unreadableVerificationRecovery, "the refusal names the recovery")
-	card, err := f.cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: f.card.ChangeID})
-	require.NoError(t, err)
+	card := mustGetChange(t, f.cp, user, f.card.ChangeID)
 	assert.Nil(t, card.Approval, "the refused approval persists nothing")
 
 	// Replace the held damage with a torn record: it names no target, so

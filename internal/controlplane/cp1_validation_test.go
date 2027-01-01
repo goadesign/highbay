@@ -15,6 +15,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhighbayhttp "github.com/goadesign/highbay/gen/http/highbay/client"
 	genmcpadapter "github.com/goadesign/highbay/gen/mcp_highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 	goahttp "goa.design/goa/v3/http"
 )
 
@@ -73,7 +74,7 @@ func TestFirstProposalRequiresAnOutcomesRevision(t *testing.T) {
 		transport := genhighbayhttp.NewClient("http", strings.TrimPrefix(srv.URL, "http://"),
 			srv.Client(), goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
 		client := &genhighbay.Client{ProposeChangeEndpoint: transport.ProposeChange()}
-		result, err := client.ProposeChange(guide, payload(id))
+		result, err := testchange.OpenedDesignCard(client.ProposeChange(guide, payload(id)))
 		require.NoError(t, err, "the generated HTTP client must send zero")
 		assert.Equal(t, id, result.ChangeID)
 
@@ -295,8 +296,7 @@ func TestConfirmIntentRefusesAnAnswerTheDraftDoesNotImplement(t *testing.T) {
 		"Refunds up to $50 are instant.",
 		&genhighbay.CP1AnalysisAmbiguity{Question: "Where does an instant refund go?", Options: []string{"original_payment", "store_credit"}, DraftOption: &drafted},
 	))
-	read, err := cp.GetChange(agreedUser, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
+	read := mustGetChange(t, cp, agreedUser, "chg")
 	require.Len(t, read.Ambiguities, 1)
 	require.NotNil(t, read.Ambiguities[0].DraftOption)
 	assert.Equal(t, drafted, *read.Ambiguities[0].DraftOption)
@@ -307,12 +307,11 @@ func TestConfirmIntentRefusesAnAnswerTheDraftDoesNotImplement(t *testing.T) {
 			Answers: map[string]string{read.Ambiguities[0].ID: answer}, Examples: proposed.Examples,
 		})
 	}
-	_, err = confirm("store_credit")
+	_, err := confirm("store_credit")
 	assertServiceError(t, err, "unprocessable")
 	assert.ErrorContains(t, err, `answer "store_credit" for ambiguity "chg-ambiguity-01" is not what the draft implements ("original_payment")`)
 	assert.ErrorContains(t, err, "ask your coding agent to revise the change")
-	unchanged, err := cp.GetChange(agreedUser, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
+	unchanged := mustGetChange(t, cp, agreedUser, "chg")
 	assert.Equal(t, StatusNeedsConfirmation, unchanged.Status)
 	assert.Equal(t, proposed.RequestRevision, unchanged.RequestRevision)
 
@@ -408,9 +407,10 @@ func TestChangeCardHTTPErrorsAndMCPToolPreservation(t *testing.T) {
 		{"get_change wrong owner", handler, http.MethodGet, "/changes/chg", "bob-token", nil, http.StatusForbidden, false, `principal "bob@example.com" is not the owner of change_id "chg"`},
 		{"revise stale revision", handler, http.MethodPost, "/changes/revise", "alice-token", map[string]any{"change_id": "chg", "request_revision": strings.Repeat("0", 64), "prompt": "p", "revision_note": "n", "analysis": revisionAnalysis("check_01")}, http.StatusConflict, false, "request_revision mismatch"},
 		{"confirm invalid answer", handler, http.MethodPost, "/changes/confirm", "alice-token", map[string]any{
-			"change_id":        "chg",
-			"request_revision": pending.RequestRevision,
-			"answers":          map[string]string{"chg-ambiguity-01": "wrong"},
+			"change_id":             "chg",
+			"request_revision":      pending.RequestRevision,
+			"reviewed_predecessors": []any{}, "reviewed_choices": []any{}, "reviewed_removals": []any{},
+			"answers": map[string]string{"chg-ambiguity-01": "wrong"},
 			"examples": []map[string]any{{
 				"id":                pending.Examples[0].ID,
 				"scenario":          pending.Examples[0].Scenario,
@@ -677,8 +677,7 @@ func TestAnalysisTextsMustHoldMoreThanWhitespace(t *testing.T) {
 	_, saved, err := cp.cards.load("chg-blank")
 	require.NoError(t, err)
 	assert.False(t, saved, "no refused proposal saves a card")
-	unchanged, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg-revise"})
-	require.NoError(t, err)
+	unchanged := mustGetChange(t, cp, alice, "chg-revise")
 	assert.Equal(t, current.RequestRevision, unchanged.RequestRevision, "no refused revision changes the card")
 
 	// U+200B and U+FEFF are not whitespace (unicode.IsSpace reports false), so
@@ -708,8 +707,7 @@ func TestAnalysisTextsMustHoldMoreThanWhitespace(t *testing.T) {
 				saveBriefFixture(t, cp, "alice@example.com", changeID, "Refunds up to $50 are instant.")
 				ok, msg := send(t, entry, propose, proposeArgs(t, propose))
 				require.True(t, ok, msg)
-				proposed, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: changeID})
-				require.NoError(t, err)
+				proposed := mustGetChange(t, cp, alice, changeID)
 				assertCardTexts(t, proposed, tc.text)
 
 				revise := &genhighbay.ReviseChangePayload{
@@ -718,8 +716,7 @@ func TestAnalysisTextsMustHoldMoreThanWhitespace(t *testing.T) {
 				}
 				ok, msg = send(t, entry, revise, reviseArgs(t, revise))
 				require.True(t, ok, msg)
-				revised, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: changeID})
-				require.NoError(t, err)
+				revised := mustGetChange(t, cp, alice, changeID)
 				assert.Equal(t, "Refunds up to $50 are instant, tax included.", revised.Prompt, "the revision was saved")
 				assertCardTexts(t, revised, tc.text)
 			})

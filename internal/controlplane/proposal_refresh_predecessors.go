@@ -62,7 +62,7 @@ func (c *ControlPlane) selectProposalRefreshPredecessors(
 		if !found || earlier.owner != record.owner {
 			return proposalPredecessors{blocked: "Highbay can’t read an earlier request this proposal used."}, nil
 		}
-		state, err := earlier.earlierRequestState(ref)
+		state, err := earlier.earlierRequestState(ref, record.latest().card.Status)
 		if err != nil {
 			return proposalPredecessors{}, err
 		}
@@ -78,7 +78,7 @@ func (c *ControlPlane) selectProposalRefreshPredecessors(
 		}
 		current := earlier.latest()
 		replacement := changeRevision{ChangeID: ref.ChangeID, RequestRevision: current.card.RequestRevision}
-		currentState, err := earlier.earlierRequestState(replacement)
+		currentState, err := earlier.earlierRequestState(replacement, StatusNeedsConfirmation)
 		if err != nil {
 			return proposalPredecessors{}, err
 		}
@@ -237,7 +237,7 @@ func (c *ControlPlane) includeProposalPrerequisites(
 			result.blocked = fmt.Sprintf("“%s” now uses an earlier design Highbay can’t read.", replacement.card.Summary)
 			return nil
 		}
-		state, err := prerequisite.earlierRequestState(dependency)
+		state, err := prerequisite.earlierRequestState(dependency, replacement.card.Status)
 		if err != nil {
 			return err
 		}

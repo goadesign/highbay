@@ -11,6 +11,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace"
@@ -323,7 +324,7 @@ func TestReviseWithoutRefreshKeepsTheCompleteSavedSnapshot(t *testing.T) {
 					require.NoError(t, os.WriteFile(filepath.Join(workspace, "go.mod"),
 						[]byte("module example.com/changed\n\ngo 1.27.3\n"), 0o600))
 					prior := original.card.Examples[0]
-					revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+					revised, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 						ChangeID: "chg", RequestRevision: original.card.RequestRevision,
 						Prompt:       "Keep refunds bounded and preserve the agreed snapshot",
 						RevisionNote: "Revise the change.",
@@ -336,7 +337,7 @@ func TestReviseWithoutRefreshKeepsTheCompleteSavedSnapshot(t *testing.T) {
 							QuestionEdits: []*genhighbay.AmbiguityEdit{}, RemovedExampleIds: []string{},
 							PreservedBehaviors: original.card.PreservedBehaviors,
 						},
-					})
+					}))
 					require.NoError(t, err, "a revision without a refresh must not read the changed workspace")
 					loaded := loadMetadataRecord(t, cp, "chg")
 					assert.Equal(t, original.designCommit, loaded.designCommit)

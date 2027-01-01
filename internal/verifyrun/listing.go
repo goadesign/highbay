@@ -190,10 +190,39 @@ func LatestByChange(root, owner string) (map[string]Run, []DamagedRun, error) {
 func LatestByChangeWithRequests(
 	root, owner string, runIDs map[string]struct{},
 ) (map[string]Run, map[string]Request, []DamagedRun, error) {
+	return latestByChange(root, owner, runIDs, func(string) bool { return true })
+}
+
+// LatestForChange applies the list's ordering and unreadable-run rule to one
+// change without opening any other change's state, lock, or report.
+func LatestForChange(root, owner, changeID string) (Run, bool, error) {
+	if strings.TrimSpace(changeID) == "" {
+		return Run{}, false, errors.New("change_id is required")
+	}
+	latest, _, damaged, err := latestByChange(root, owner, nil, func(id string) bool {
+		return id == changeID
+	})
+	if err != nil {
+		return Run{}, false, err
+	}
+	if len(damaged) != 0 {
+		return Run{}, false, damaged[0].Err
+	}
+	run, found := latest[changeID]
+	return run, found, nil
+}
+
+// latestByChange selects the newest trustworthy request for each included
+// change before reading any result. Damage outside the selection stays local.
+func latestByChange(
+	root, owner string, runIDs map[string]struct{}, include func(string) bool,
+) (map[string]Run, map[string]Request, []DamagedRun, error) {
 	if strings.TrimSpace(owner) == "" {
 		return nil, nil, nil, errors.New("run owner is required")
 	}
-	reqs, damaged, err := publishedRequests(root, func(req Request) bool { return req.Owner == owner })
+	reqs, damaged, err := publishedRequests(root, func(req Request) bool {
+		return req.Owner == owner && include(req.ChangeID)
+	})
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -210,7 +239,7 @@ func LatestByChangeWithRequests(
 	held := make(map[string]bool)
 	holding := make([]DamagedRun, 0, len(damaged))
 	for _, d := range damaged {
-		if d.Owner != owner || d.ChangeID == "" {
+		if d.Owner != owner || d.ChangeID == "" || !include(d.ChangeID) {
 			continue
 		}
 		current, ok := newest[d.ChangeID]

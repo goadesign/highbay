@@ -240,7 +240,7 @@ func TestLiveDetailIsBoundedAfterRedaction(t *testing.T) {
 	dir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "executor.log"), []byte(strings.Repeat("x界", maxLiveDetail)), 0o600))
 	process := &LiveProcess{dir: dir, settings: []modelsettings.Settings{held}}
-	failure := process.startError("failed", nil)
+	failure := process.startError(LiveStepStart, "failed", nil)
 	assert.LessOrEqual(t, len(failure.Detail), maxLiveDetail)
 	assert.True(t, utf8.ValidString(failure.Detail))
 	assert.NotContains(t, failure.Detail, "x")
@@ -249,10 +249,13 @@ func TestLiveDetailIsBoundedAfterRedaction(t *testing.T) {
 // TestWrittenLivePreparationMessagesUseStructuredStages keeps operator settings
 // and generated suite internals out of accepted-tests repair instructions.
 func TestWrittenLivePreparationMessagesUseStructuredStages(t *testing.T) {
-	for _, stage := range []verify.Stage{verify.StageCheckout, verify.StageBuild} {
-		message := writtenLivePreparationSummary(&verify.StageError{Stage: stage})
+	for stage, step := range map[verify.Stage]LiveStartStep{
+		verify.StageCheckout: LiveStepPrepare, verify.StageBuild: LiveStepBuild, verify.StageCompile: LiveStepBuild,
+	} {
+		assert.Equal(t, step, livePreparationStep(&verify.StageError{Stage: stage}), stage)
+		message := writtenLivePreparationSummary(step)
 		assert.Contains(t, message, "check_project")
-		assert.Contains(t, message, "test writer")
+		assert.Contains(t, message, "the Tester")
 		assert.NotContains(t, message, "suite.Command")
 		assert.NotContains(t, message, "verification configuration")
 	}
