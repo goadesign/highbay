@@ -451,13 +451,12 @@ func BuildStopResultPayload(highbayStopResultBody *string) (*highbay.StopResultP
 		}
 		err = json.Unmarshal([]byte(*highbayStopResultBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"candidate_commit\": \"435796f2b253b3fa96e6e7cbb1c1cd11fe3f09c8\",\n      \"discard_prompts\": [\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         },\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         },\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         },\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         }\n      ],\n      \"target_id\": \"592dfbd056af2253afdd30b581624d0a\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"app_id\": \"57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4\",\n      \"discard_prompts\": [\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         },\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         },\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         },\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         }\n      ]\n   }'")
 		}
 		if body.DiscardPrompts == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("discard_prompts", "body"))
 		}
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", body.TargetID, "^[0-9a-f]{32}$"))
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.app_id", body.AppID, "^[0-9a-f]{64}$"))
 		for _, e := range body.DiscardPrompts {
 			if e != nil {
 				if err2 := validatePromptVersionRequestBody(e, "body.discard_prompts[*]"); err2 != nil {
@@ -470,8 +469,7 @@ func BuildStopResultPayload(highbayStopResultBody *string) (*highbay.StopResultP
 		}
 	}
 	v := &highbay.StopResultPayload{
-		CandidateCommit: body.CandidateCommit,
-		TargetID:        highbay.BuildTargetID(body.TargetID),
+		AppID: highbay.LiveAppID(body.AppID),
 	}
 	if body.DiscardPrompts != nil {
 		v.DiscardPrompts = make([]*highbay.PromptVersion, len(body.DiscardPrompts))

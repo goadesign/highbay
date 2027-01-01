@@ -28344,11 +28344,8 @@ func unmarshalLiveTargetNoneResponseBodyToHighbayLiveTargetNone(v *LiveTargetNon
 func unmarshalLiveTargetStartingResponseBodyToHighbayLiveTargetStarting(v *LiveTargetStartingResponseBody) *highbay.LiveTargetStarting {
 	res := &highbay.LiveTargetStarting{
 		CandidateCommit: *v.CandidateCommit,
+		AppID:           highbay.LiveAppID(*v.AppID),
 		Since:           *v.Since,
-	}
-	if v.TargetID != nil {
-		targetID := highbay.BuildTargetID(*v.TargetID)
-		res.TargetID = &targetID
 	}
 
 	return res
@@ -28362,11 +28359,8 @@ func unmarshalRunningLiveTargetResponseBodyToHighbayRunningLiveTarget(v *Running
 		CandidateCommit: *v.CandidateCommit,
 		URL:             *v.URL,
 		StartedAt:       *v.StartedAt,
+		AppID:           highbay.LiveAppID(*v.AppID),
 		Environment:     v.Environment,
-	}
-	if v.TargetID != nil {
-		targetID := highbay.BuildTargetID(*v.TargetID)
-		res.TargetID = &targetID
 	}
 	res.Prompts = make([]*highbay.LivePrompt, len(v.Prompts))
 	for i, val := range v.Prompts {
@@ -28506,13 +28500,10 @@ func unmarshalLiveTargetNotConfirmedStoppedResponseBodyToHighbayLiveTargetNotCon
 func unmarshalLiveTargetEndedResponseBodyToHighbayLiveTargetEnded(v *LiveTargetEndedResponseBody) *highbay.LiveTargetEnded {
 	res := &highbay.LiveTargetEnded{
 		CandidateCommit: *v.CandidateCommit,
+		AppID:           highbay.LiveAppID(*v.AppID),
 		StartedAt:       *v.StartedAt,
 		EndedAt:         *v.EndedAt,
 		Message:         *v.Message,
-	}
-	if v.TargetID != nil {
-		targetID := highbay.BuildTargetID(*v.TargetID)
-		res.TargetID = &targetID
 	}
 
 	return res
@@ -28524,13 +28515,10 @@ func unmarshalLiveTargetEndedResponseBodyToHighbayLiveTargetEnded(v *LiveTargetE
 func unmarshalLiveTargetStartFailureResponseBodyToHighbayLiveTargetStartFailure(v *LiveTargetStartFailureResponseBody) *highbay.LiveTargetStartFailure {
 	res := &highbay.LiveTargetStartFailure{
 		CandidateCommit: *v.CandidateCommit,
+		AppID:           highbay.LiveAppID(*v.AppID),
 		FailedAt:        *v.FailedAt,
 		FailedStep:      *v.FailedStep,
 		Message:         *v.Message,
-	}
-	if v.TargetID != nil {
-		targetID := highbay.BuildTargetID(*v.TargetID)
-		res.TargetID = &targetID
 	}
 
 	return res

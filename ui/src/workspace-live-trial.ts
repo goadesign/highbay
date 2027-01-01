@@ -7,16 +7,16 @@ import type {
   LiveTrialDraft, LiveTrialOperation, LiveTrialStart, RunningApp, TrialModelDraft,
 } from "./features/verdict/live-trial-panel";
 import type { VerdictLiveTrial } from "./features/verdict/verdict-view";
-import { resultKey } from "./domain/verification";
 import { replyUnconfirmed, type Outcome } from "./transport";
 import type { LiveTargetStatus, LiveTargetTrialRef, ModelConnection, Operations, VerificationReviewResult } from "./types";
 import type { WorkspaceRequest } from "./workspace-route";
 
-// TrialResult is the passed result whose tab acts: the run that checked it,
-// and the commit and build target that a running app is recognized by.
-export type TrialResult = Pick<VerificationReviewResult, "run_id" | "candidate_commit" | "target_id">;
+// TrialResult is the passed result whose tab acts: the run that a start names,
+// and the app_id that a starting, running or failed app is recognized by. Two
+// results can share a commit and build target and still run different apps.
+export type TrialResult = Pick<VerificationReviewResult, "run_id" | "app_id">;
 
-// TrialStartPress is one press of Start locally for result, a resultKey.
+// TrialStartPress is one press of Start locally for result, an app_id.
 // observed is the live target when the press settled: once a later read
 // differs, the live target says what is happening and the refusal or lost
 // reply is over.
@@ -56,7 +56,7 @@ function liveTargetFacts(live: LiveTargetStatus | undefined): string {
 
 // LiveTrialState holds the Try it live fields on companion.state.
 export interface LiveTrialState {
-  // trialResult is the resultKey of the tab that was read last.
+  // trialResult is the app_id of the tab that was read last.
   trialResult: string | undefined;
   trialLive: LiveTargetStatus | undefined;
   trialModel: ModelConnection | undefined;
@@ -71,7 +71,7 @@ export interface LiveTrialState {
   trialStart: TrialStartPress | undefined;
   // trialQuestion waits for the person before an action discards wording.
   trialQuestion: TrialQuestion | undefined;
-  // trialWordingUnread is the resultKey whose start or stop was refused because
+  // trialWordingUnread is the app_id whose start or stop was refused because
   // wording changed, while the current list could not be read.
   trialWordingUnread: string | undefined;
   trialDraftResult: string | undefined;
@@ -88,16 +88,19 @@ interface LiveTrialHost {
 
 // trialVersion says which version of the build run is, when it isn't the one
 // the open build assembled last. newest is that one, or undefined when no build
-// is open. An earlier version links the build's current result, or the build
-// until there is one newer than run.
+// is open. A newer result of the same commit replaces run once run's tests or
+// service startup are no longer the build's. An earlier version links the
+// build's current result, or the build until there is one newer than run.
 export function trialVersion(
-  run: TrialResult, newest: { target?: string; commit?: string } | undefined, current: VerdictAddress | undefined,
+  run: Pick<VerificationReviewResult, "run_id" | "candidate_commit" | "target_id" | "inputs_current">,
+  newest: { target?: string; commit?: string } | undefined, current: VerdictAddress | undefined,
 ): Pick<VerdictLiveTrial, "version" | "newest"> {
   if (newest === undefined) return { version: "ended" };
-  if (run.target_id === newest.target && run.candidate_commit === newest.commit) return {};
+  const replaced = current !== undefined && current.runID !== run.run_id;
+  if (run.target_id === newest.target && run.candidate_commit === newest.commit && (!replaced || run.inputs_current)) return {};
   return {
     version: "earlier",
-    newest: current === undefined || current.runID === run.run_id ? { label: "Open build", address: { kind: "build" } }
+    newest: !replaced ? { label: "Open build", address: { kind: "build" } }
       : { label: "Open current result", address: { ...current, tab: "try" } },
   };
 }
@@ -147,7 +150,7 @@ export function createLiveTrialActions(state: LiveTrialState, host: LiveTrialHos
   }
 
   function trialDraftFor(result: TrialResult): LiveTrialDraft {
-    if (state.trialDraftResult !== resultKey(result)) {
+    if (state.trialDraftResult !== result.app_id) {
       return { serviceKey: "", words: "", modelDraft: null };
     }
     return state.trialDraft;
@@ -155,7 +158,7 @@ export function createLiveTrialActions(state: LiveTrialState, host: LiveTrialHos
 
   function setTrialDraft(result: TrialResult, patch: Partial<LiveTrialDraft>) {
     const base = trialDraftFor(result);
-    state.trialDraftResult = resultKey(result);
+    state.trialDraftResult = result.app_id;
     state.trialDraft = { ...base, ...patch };
     host.render();
   }
@@ -167,7 +170,7 @@ export function createLiveTrialActions(state: LiveTrialState, host: LiveTrialHos
     if (result === undefined) {
       return true;
     }
-    const key = resultKey(result);
+    const key = result.app_id;
     if (state.trialResult !== key) {
       state.trialResult = key;
       state.trialLive = undefined;
@@ -208,7 +211,7 @@ export function createLiveTrialActions(state: LiveTrialState, host: LiveTrialHos
   function askFirst(intent: TrialIntent, before?: RunningApp): boolean {
     const app = runningApp(state.trialLive);
     if (app === undefined || app.prompts.length === 0 ||
-      (intent.action === "stop") !== (resultKey(app) === resultKey(intent.result))) return false;
+      (intent.action === "stop") !== (app.app_id === intent.result.app_id)) return false;
     state.trialQuestion = { ...intent, app: app.started_at, prompts: app.prompts, changed: app.started_at === before?.started_at };
     return true;
   }
@@ -221,13 +224,13 @@ export function createLiveTrialActions(state: LiveTrialState, host: LiveTrialHos
   async function askAgain(intent: TrialIntent, before: RunningApp | undefined): Promise<boolean> {
     const live = await host.request("get_live_target", {});
     if (!live.ok) {
-      if (live.kind !== "session") state.trialWordingUnread = resultKey(intent.result);
+      if (live.kind !== "session") state.trialWordingUnread = intent.result.app_id;
       return true;
     }
     state.trialLive = live.result;
     observeLiveTarget(live.result);
-    const open = state.trialQuestion === undefined ? undefined : resultKey(state.trialQuestion.result);
-    if (open !== undefined && open !== resultKey(intent.result) && open === state.trialResult) return false;
+    const open = state.trialQuestion?.result.app_id;
+    if (open !== undefined && open !== intent.result.app_id && open === state.trialResult) return false;
     return askFirst(intent, before);
   }
 
@@ -255,7 +258,7 @@ export function createLiveTrialActions(state: LiveTrialState, host: LiveTrialHos
     notice?: string,
   ): Promise<boolean> {
     if (state.trialPending !== undefined || !host.canAct()) return false;
-    const key = resultKey(result);
+    const key = result.app_id;
     state.trialResult = key;
     state.trialPending = operation;
     state.trialActionError = undefined;
@@ -308,7 +311,7 @@ export function createLiveTrialActions(state: LiveTrialState, host: LiveTrialHos
 
   async function sendStop(result: TrialResult, reviewed: RunningApp["prompts"]): Promise<void> {
     await updateLiveTrial(result, "stop_result", {
-      candidate_commit: result.candidate_commit, target_id: result.target_id, discard_prompts: promptVersions(reviewed),
+      app_id: result.app_id, discard_prompts: promptVersions(reviewed),
     });
   }
 
@@ -318,7 +321,7 @@ export function createLiveTrialActions(state: LiveTrialState, host: LiveTrialHos
   // that read cannot: why the server refused, or that the reply was lost.
   async function sendStart(result: TrialResult, reviewed: RunningApp["prompts"]): Promise<void> {
     if (state.trialStart?.state === "sending" || state.trialPending !== undefined) return;
-    const key = resultKey(result);
+    const key = result.app_id;
     const before = state.trialLive;
     state.trialStart = { result: key, observed: liveTargetFacts(before), state: "sending" };
     state.trialActionError = undefined;

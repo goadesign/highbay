@@ -16255,9 +16255,9 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
 
   // B2 regression: inline Validate Try it live sends service_key ONLY inside live_target context.
   const stageMod = bundleModule("src/workspace-stage-body.tsx");
-  const { resultKey } = bundleModule("src/domain/verification.ts");
   const sentTrialCalls = [];
   const trialCommit = "a".repeat(40);
+  const trialApp = "1".repeat(64);
   const stageProps = {
     projectName: "Demo",
     address: { kind: "verdict", id: "chg-1", runID: "run-1", tab: "try" },
@@ -16310,6 +16310,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
         accepted_at: "2026-12-09T19:00:00Z",
         candidate_commit: trialCommit,
         suite_commit: "b".repeat(40),
+        app_id: trialApp,
         inputs_current: true,
         test_source: { source: "evaluator" },
         state: {
@@ -16365,8 +16366,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     agents: { state: { open: false, tab: "channel" }, openChannel: () => {} },
     companion: {
       state: {
-        trialResult: resultKey({ target_id: "tgt-1", candidate_commit: trialCommit }),
-        trialLive: { live_target: { state: "running", candidate_commit: trialCommit, target_id: "tgt-1", url: "http://127.0.0.1:8101", started_at: "2026-12-09T19:00:00Z", prompts: [], services: [] } },
+        trialResult: trialApp,
+        trialLive: { live_target: { state: "running", candidate_commit: trialCommit, app_id: trialApp, url: "http://127.0.0.1:8101", started_at: "2026-12-09T19:00:00Z", prompts: [], services: [] } },
         trialModel: undefined,
         trialReadError: undefined,
         trialActionError: undefined,
@@ -16404,7 +16405,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
 
   // The tab answers and closes the question its dialog shows, even after a newer
   // one opened. It starts its own result, and says when that isn't the newest.
-  const trialTab = (trialState, build) => {
+  const trialTab = (trialState, build, inputsCurrent = true) => {
     const calls = [];
     const call = (name) => (...args) => void calls.push([name, ...args]);
     const companion = {
@@ -16419,12 +16420,13 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       },
     } };
     const history = { ...stageProps.verdict.history, current_target_id: build?.another ? undefined : build?.target };
+    const result = { ...stageProps.verdict.result, inputs_current: inputsCurrent };
     const { liveTrial } = stageMod.WorkspaceStageBody({
-      ...stageProps, companion, workspace, verdict: { ...stageProps.verdict, history }, buildVerdict: build?.result,
+      ...stageProps, companion, workspace, verdict: { ...stageProps.verdict, result, history }, buildVerdict: build?.result,
     }).props;
     return { calls, companion, liveTrial };
   };
-  const shownQuestion = { action: "stop", result: { run_id: "run-1", target_id: "tgt-1", candidate_commit: trialCommit }, changed: false, prompts: [] };
+  const shownQuestion = { action: "stop", result: { run_id: "run-1", app_id: trialApp }, changed: false, prompts: [] };
   const newest = trialTab({ trialQuestion: shownQuestion }, { target: "tgt-1", assembled: trialCommit });
   newest.companion.state.trialQuestion = { ...shownQuestion, changed: true };
   newest.liveTrial.onAnswer();
@@ -16433,34 +16435,35 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.ok(newest.calls[0][1] === shownQuestion && newest.calls[1][1] === shownQuestion,
     "a button of the dialog on screen acts on the question that replaced it");
   const newerCode = "d".repeat(40);
-  for (const [name, build, version, label] of [
+  const nextResult = { kind: "verdict", id: "chg-1", runID: "run-2" };
+  for (const [name, build, version, label, inputsCurrent] of [
     ["the newest version", { target: "tgt-1", assembled: trialCommit }, undefined, undefined],
     ["newer code", { target: "tgt-1", assembled: newerCode }, "earlier", "Open build"],
-    ["newer code with its own result", { target: "tgt-1", assembled: newerCode, result: { kind: "verdict", id: "chg-1", runID: "run-2" } },
+    ["newer code with its own result", { target: "tgt-1", assembled: newerCode, result: nextResult },
       "earlier", "Open current result"],
+    ["the same code checked again", { target: "tgt-1", assembled: trialCommit, result: nextResult }, undefined, undefined],
+    ["the same code checked with a new startup", { target: "tgt-1", assembled: trialCommit, result: nextResult },
+      "earlier", "Open current result", false],
     ["code not assembled yet", { target: "tgt-1" }, "earlier", "Open build"],
     ["newer tests on the same code", { target: "tgt-2", assembled: trialCommit }, "earlier", "Open build"],
     ["a build that ended", undefined, "ended", undefined],
     ["a build that ended before another one opened", { target: "tgt-9", assembled: newerCode, another: true }, "ended", undefined],
   ]) {
-    const { calls, liveTrial } = trialTab({}, build);
+    const { calls, liveTrial } = trialTab({}, build, inputsCurrent);
     assert.deepEqual([name, liveTrial.version, liveTrial.newest?.label], [name, version, label]);
     liveTrial.onStart();
     liveTrial.onStop();
-    assert.deepEqual([name, calls.map(([press, result]) => [press, result.run_id, result.target_id, result.candidate_commit])],
-      [name, [["start", "run-1", "tgt-1", trialCommit], ["stop", "run-1", "tgt-1", trialCommit]]]);
+    assert.deepEqual([name, calls.map(([press, result]) => [press, result.run_id, result.app_id])],
+      [name, [["start", "run-1", trialApp], ["stop", "run-1", trialApp]]]);
   }
-  // What belongs to other tests of the same code never shows in this tab.
-  const otherTests = { ...shownQuestion.result, target_id: "tgt-2" };
-  for (const [name, held, trialState] of [
-    ["live", otherTests, { trialResult: resultKey(otherTests) }],
-    ["question", otherTests, { trialQuestion: { ...shownQuestion, result: otherTests } }],
-    ["start", otherTests, { trialStart: { result: resultKey(otherTests), observed: "", state: "sending" } }],
-    ["live", shownQuestion.result, { trialResult: resultKey(shownQuestion.result) }],
-    ["question", shownQuestion.result, { trialQuestion: shownQuestion }],
-    ["start", shownQuestion.result, { trialStart: { result: resultKey(shownQuestion.result), observed: "", state: "sending" } }],
+  // What belongs to another app of the same code never shows in this tab.
+  const other = { run_id: "run-2", app_id: "2".repeat(64) };
+  for (const held of [other, shownQuestion.result]) for (const [name, trialState] of [
+    ["live", { trialResult: held.app_id }],
+    ["question", { trialQuestion: { ...shownQuestion, result: held } }],
+    ["start", { trialStart: { result: held.app_id, observed: "", state: "sending" } }],
   ]) {
-    assert.deepEqual([name, held.target_id, trialTab(trialState, undefined).liveTrial[name] !== undefined], [name, held.target_id, held !== otherTests]);
+    assert.deepEqual([name, held.run_id, trialTab(trialState, undefined).liveTrial[name] !== undefined], [name, held.run_id, held !== other]);
   }
 
   await t.test("Activity reads the channel transcript and keeps the exact parent and words of an unsent reply", async () => {
@@ -25872,7 +25875,7 @@ test("saving the model a start waits for continues at the app's button", () => {
   try {
     const { LiveTrialPanel } = bundleChannelModule("src/features/verdict/live-trial-panel.tsx", new Map(), runtime);
     const show = (start) => React.act(() => root.render(React.createElement(LiveTrialPanel, {
-      selection: { target_id: "tgt-1", candidate_commit: "abc1234" },
+      appID: "app-1",
       live: { live_target: { state: "none" } }, nextModel: { connection: { kind: "none" } }, start,
       checking: false, verified: true, pending: false, draft: { serviceKey: "", words: "", modelDraft: null },
       onChangeDraft: () => {}, onAsk: async () => true, onStart: () => {}, onCheckAgain: () => {},
@@ -25923,7 +25926,7 @@ test("LiveTrialPanel stays truthful about verification state and formats environ
   const baseLive = {
     live_target: {
       state: "running",
-      target_id: "tgt-1",
+      app_id: "app-1",
       candidate_commit: "abc1234",
       environment: "sim",
       url: "http://127.0.0.1:8088",
@@ -25933,7 +25936,7 @@ test("LiveTrialPanel stays truthful about verification state and formats environ
     },
   };
   const commonProps = {
-    selection: { target_id: "tgt-1", candidate_commit: "abc1234" },
+    appID: "app-1",
     live: baseLive,
     nextModel: { connection: { kind: "direct", provider: "openai", model_name: "gpt-5" } },
     checking: false,
@@ -25980,21 +25983,19 @@ test("LiveTrialPanel stays truthful about verification state and formats environ
   const at = (live_target, props = {}) => shown({ live: { live_target }, nextModel: none, ...props });
   const actions = ({ buttons }) => buttons.filter((label) =>
     ["Start locally", "Starting…", "Check again", "Stop", "Try again", "Use this model and start"].includes(label));
-  const other = { ...baseLive.live_target, candidate_commit: "fff9999" };
-  const mine = { target_id: "tgt-1", candidate_commit: "abc1234" };
+  const mine = { app_id: "app-1", candidate_commit: "abc1234" };
+  // The same code, checked with other tests or another service startup.
+  const otherApp = { ...mine, app_id: "app-2" };
+  const other = { ...baseLive.live_target, ...otherApp };
   const failed = {
     state: "start_failed", ...mine, failed_at: "2026-12-09T19:00:00Z", failed_step: "start",
     message: "The service stopped. Use check_project.",
   };
   for (const [name, view, text, action] of [
     ["not running", at({ state: "none" }), "This result isn’t running.", ["Start locally"]],
-    ["another result runs", at(other), "Another result is running locally. Starting this one stops it.", ["Start locally"]],
-    ["the same code runs with other tests", at({ ...baseLive.live_target, target_id: "tgt-2" }),
+    ["another app of the same code runs", at(other),
       "Another result is running locally. Starting this one stops it.", ["Start locally"]],
-    ["the same code runs with unnamed tests", at({ ...baseLive.live_target, target_id: undefined }),
-      "Another result is running locally. Starting this one stops it.", ["Start locally"]],
-    ["another result starts", at({ state: "starting", candidate_commit: "fff9999", since: "" }), "Another result is starting.", []],
-    ["the same code starts with other tests", at({ state: "starting", ...mine, target_id: "tgt-2", since: "" }), "Another result is starting.", []],
+    ["another app of the same code starts", at({ state: "starting", ...otherApp, since: "" }), "Another result is starting.", []],
     ["pressed", at({ state: "none" }, { start: { state: "sending" } }), "Starting locally…", ["Starting…"]],
     ["starting", at({ state: "starting", ...mine, since: "" }), "You can leave this tab and come back.", ["Starting…"]],
     ["running", at({ ...baseLive.live_target, active_model: none }), "is running locally", ["Stop"]],
@@ -26003,8 +26004,7 @@ test("LiveTrialPanel stays truthful about verification state and formats environ
       "Couldn’t start locally The services or acceptance tests didn’t build. Ask the Builder to fix the services", ["Try again"]],
     ["files not prepared", at({ ...failed, failed_step: "prepare" }),
       "Couldn’t start locally Highbay couldn’t prepare this result’s files. Try again.", ["Try again"]],
-    ["another result failed to start", at({ ...failed, candidate_commit: "fff9999" }), "This result isn’t running.", ["Start locally"]],
-    ["the same code failed to start with other tests", at({ ...failed, target_id: "tgt-2" }), "This result isn’t running.", ["Start locally"]],
+    ["another app of the same code failed to start", at({ ...failed, ...otherApp }), "This result isn’t running.", ["Start locally"]],
     ["ended", at({ state: "ended", ...mine, started_at: "", ended_at: "", message: "" }),
       "The running app stopped on its own.", ["Start locally"]],
     ["refused", at({ state: "none" }, { start: { state: "refused", message: "The change is not confirmed.", modelRequired: false } }),
@@ -26037,7 +26037,7 @@ test("LiveTrialPanel stays truthful about verification state and formats environ
     ["another result runs", other, {},
       "This is an earlier version of the build. Another result is running locally. Starting this one stops it. Open current result",
       "This build has ended. Another result is running locally. Starting this one stops it.", ["Start locally"]],
-    ["another result starts", { state: "starting", candidate_commit: "fff9999", since: "" }, {},
+    ["another result starts", { state: "starting", ...otherApp, since: "" }, {},
       "This is an earlier version of the build. Another result is starting. You can start this one when it finishes. Open current result",
       "This build has ended. Another result is starting. You can start this one when it finishes.", []],
     ["starting", { state: "none" }, { start: { state: "sending" } },
@@ -34246,7 +34246,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   assert.match(tryTabHtml, /<h3 class="trial-model-heading">Model for agents in your app<\/h3>/);
   assert.doesNotMatch(tryTabHtml, /<details/);
   const { trialVersion } = bundleModule("src/workspace-live-trial.ts");
-  const readResult = { run_id: "run-1", target_id: "tgt-1", candidate_commit: "c".repeat(40) };
+  const readResult = { run_id: "run-1", target_id: "tgt-1", candidate_commit: "c".repeat(40), inputs_current: false };
   const currentResult = { kind: "verdict", id: "chg-1", runID: "run-3" };
   const newerCode = { target: "tgt-1", commit: "d".repeat(40) };
   for (const [name, runID, newest, current, want] of [
@@ -34261,12 +34261,9 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     assert.deepEqual([name, JSON.parse(JSON.stringify(trialVersion({ ...readResult, run_id: runID }, newest, current)))], [name, want]);
   }
   const { createCompanionController } = bundleModule("src/workspace-companion-controller.ts");
-  const { resultKey } = bundleModule("src/domain/verification.ts");
-  const result = { run_id: "run-1", target_id: "tgt-1", candidate_commit: "c".repeat(40) };
-  // The same code checked with other tests, and other code.
-  const otherTests = { ...result, run_id: "run-2", target_id: "tgt-2" };
-  const otherCode = { ...result, run_id: "run-3", candidate_commit: "d".repeat(40) };
-  const appOf = ({ target_id, candidate_commit }) => ({ target_id, candidate_commit });
+  const result = { run_id: "run-1", app_id: "1".repeat(64) };
+  const otherResult = { run_id: "run-2", app_id: "2".repeat(64) };
+  const appOf = ({ app_id }) => ({ app_id });
   let configureCalls = 0;
   const companion = createCompanionController({
     request: async (op) => {
@@ -34302,8 +34299,8 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     "leaving and returning to Try it live preserves Ask a Builder draft");
   assert.deepEqual(companion.trialDraftFor(result).modelDraft, { kind: "direct", provider: "anthropic", model: "claude-sonnet-4-5" },
     "leaving and returning to Try it live preserves model draft");
-  assert.deepEqual({ ...companion.trialDraftFor({ ...result, run_id: "run-other", target_id: "tgt-other" }) }, { serviceKey: "", words: "", modelDraft: null },
-    "words about one result never show in another's tab, also when both checked the same commit");
+  assert.deepEqual({ ...companion.trialDraftFor(otherResult) }, { serviceKey: "", words: "", modelDraft: null },
+    "words about one result never show in another's tab");
 
   // 3f. Typing newer words or editing the model while a send/configure is in flight must not be erased on success.
   let resolveSend;
@@ -34383,7 +34380,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     body: { name, id: "1", message: name, temporary: false, timeout: false, fault: false } });
   const lostReply = { ok: false, kind: "network", message: "" };
   const runs = { state: "running", ...appOf(result), url: "", started_at: "1", prompts: [], active_model: { connection: { kind: "none" } } };
-  const drafted = { ...runs, ...appOf(otherCode) };
+  const drafted = { ...runs, ...appOf(otherResult) };
   for (const [name, expected, ...run] of [
     ["started", [undefined, undefined, undefined], { ok: true, result: {} }, runs],
     ["a failed start is read from the server", [undefined, undefined, undefined], declared("live_target_failed", 422),
@@ -34403,7 +34400,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
 
   // 3h. Start and Stop never discard wording the person did not agree to lose.
   // The stub compares a request's list with the app's wording as the server does.
-  for (const [action, running] of [["start", otherCode], ["start", otherTests], ["stop", result]]) {
+  for (const [action, running] of [["start", otherResult], ["stop", result]]) {
     const draftOf = (version, prompt_id = "chat") => ({ prompt_id, version, sent_at: "1", confirmed: true });
     const listed = (prompts) => prompts.map(({ prompt_id, version }) => ({ prompt_id, version }));
     const app = { ...runs, ...appOf(running) };
@@ -34473,7 +34470,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     unread.server.live = { ...app, prompts: [first] };
     unread.server.readable = false;
     await unread.press();
-    equal([asks(unread.trial), unread.trial.state.trialWordingUnread], [undefined, resultKey(result)], "a failed read asked from an outdated list");
+    equal([asks(unread.trial), unread.trial.state.trialWordingUnread], [undefined, result.app_id], "a failed read asked from an outdated list");
     unread.server.readable = true;
     await unread.trial.checkLiveTrial();
     equal([asks(unread.trial), unread.trial.state.trialWordingUnread], [undefined, undefined], "Check again did not clear the failed read");
@@ -34493,7 +34490,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   // tab says that nothing started.
   {
     let refuse;
-    const live = { ...runs, ...appOf(otherTests), prompts: [{ prompt_id: "chat", version: "1", sent_at: "1", confirmed: true }] };
+    const live = { ...runs, ...appOf(otherResult), prompts: [{ prompt_id: "chat", version: "1", sent_at: "1", confirmed: true }] };
     let observed = { ...live, prompts: [] };
     const trial = createCompanionController({
       request: async (op) => {
@@ -34507,14 +34504,14 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     await trial.refreshLiveTrial(result, ac.signal);
     const start = trial.startLiveTrial(result);
     observed = live;
-    await trial.refreshLiveTrial(otherTests, ac.signal);
-    await trial.stopLiveTrial(otherTests);
+    await trial.refreshLiveTrial(otherResult, ac.signal);
+    await trial.stopLiveTrial(otherResult);
     const open = trial.state.trialQuestion;
     refuse();
     await start;
     assert.equal(open?.action, "stop");
     assert.equal(trial.state.trialQuestion, open, "a refused start replaced the question the person had open");
-    assert.deepEqual([trial.state.trialStart?.result, trial.state.trialStart?.state], [resultKey(result), "refused"]);
+    assert.deepEqual([trial.state.trialStart?.result, trial.state.trialStart?.state], [result.app_id, "refused"]);
   }
 
   // 4. ProjectChannel renders a person question's service post in place, with
@@ -37466,7 +37463,7 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
     assert.equal(renderCount, rendersBefore + 1);
 
     // Reconnect clears in-flight layout session state without wiping trialDraft or localStorage drafts.
-    controller.setTrialDraft({ run_id: "run-1", target_id: "tgt-1", candidate_commit: commitA }, { words: "Keep my live trial input" });
+    controller.setTrialDraft({ run_id: "run-1", app_id: "1".repeat(64) }, { words: "Keep my live trial input" });
     arrange(commitA, viewD2, "services", tabMove);
     const refusal = { diagram: { commit: commitA, viewKey: "services" }, message: "transient", attempt: 2, earlier: false, conflict: false };
     controller.state.layoutRefusals = [refusal, { ...refusal, message: "conflict", attempt: 1, earlier: true, conflict: true }];

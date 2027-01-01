@@ -12,7 +12,7 @@ import {
   WorkspaceLink, WorkspaceReloadContext, WorkspaceStage, WorkspaceWriteButton, renderMessageMarkdown,
 } from "../../ui";
 import type { WorkspaceActionAvailability, WorkspaceRequest } from "../../workspace-route";
-import { missingTestsNoun, resultKey, verificationPassed } from "../../domain/verification";
+import { missingTestsNoun, verificationPassed } from "../../domain/verification";
 import { MergeReviewPane, useMergeReview } from "./merge-review";
 import {
   LiveTrialPanel, type LiveTrialDraft, type LiveTrialOperation, type LiveTrialQuestion, type LiveTrialStart,
@@ -361,8 +361,8 @@ export function VerdictView({
           </section>
         ) : (
           <LiveTrialPanel
-            key={resultKey(result)}
-            selection={{ candidate_commit: result.candidate_commit, target_id: result.target_id }}
+            key={result.app_id}
+            appID={result.app_id}
             live={liveTrial.live}
             nextModel={liveTrial.nextModel}
             start={liveTrial.start}

@@ -2,8 +2,7 @@
 // stops exactly the result being read, also when its build has moved on or ended, and the
 // tab shows what the server observes about it: opening the tab starts nothing.
 import React from "react";
-import { resultKey } from "../../domain/verification";
-import type { LiveTargetStatus, LiveTargetTrialRef, ModelConnection, Operations } from "../../types";
+import type { LiveTargetStatus, ModelConnection, Operations } from "../../types";
 import {
   Alert, Button, LinkButton, ModalDialog, PillSwitch, ProjectChannelAudience, Select, Textarea, TextInput,
   WorkspaceReloadContext, WorkspaceWriteButton,
@@ -59,7 +58,8 @@ export interface LiveTrialQuestion {
 }
 
 export interface LiveTrialPanelProps {
-  selection: LiveTargetTrialRef;
+  // appID is what this result runs, as get_live_target names it.
+  appID: string;
   live?: LiveTargetStatus;
   nextModel?: ModelConnection;
   // start is this result's latest press of Start locally, until the live
@@ -146,20 +146,19 @@ const QUESTION = {
 // What is happening and its one action keep the same place in every state, so the
 // button the person pressed stays put, with its focus, while the app starts and runs.
 export function LiveTrialPanel({
-  selection, live, nextModel, start, question, wordingUnread = false, version, newest, operatorTests = false,
+  appID, live, nextModel, start, question, wordingUnread = false, version, newest, operatorTests = false,
   builderServices = [], checking, verified, pending, operation, error, notice, draft, onChangeDraft, onOpenChannel,
   onAsk, onStart, onCheckAgain, onStop, onAnswer, onCloseQuestion, onConfigure,
 }: LiveTrialPanelProps) {
   const askAudienceID = React.useId();
-  const serviceKey = draft.serviceKey || selection.service_key || "";
+  const serviceKey = draft.serviceKey;
   const words = draft.words;
   const modelDraft = draft.modelDraft;
   const setServiceKey = (next: string) => onChangeDraft({ serviceKey: next });
   const setWords = (next: string) => onChangeDraft({ words: next });
   const setModelDraft = (next: TrialModelDraft | null) => onChangeDraft({ modelDraft: next });
   const observed = live?.live_target;
-  const result = resultKey(selection);
-  const running = observed?.state === "running" && resultKey(observed) === result ? observed : undefined;
+  const running = observed?.state === "running" && observed.app_id === appID ? observed : undefined;
   const services = running?.services ?? [];
   const availableServiceKeys = services.length > 0
     ? services.map((item) => item.service_key)
@@ -182,13 +181,13 @@ export function LiveTrialPanel({
   const requiresReload = React.useContext(WorkspaceReloadContext) !== undefined;
   const canAsk = !pending && canAskBuilder && !requiresReload && words.trim() !== "";
   const starting = running === undefined && (start?.state === "sending" ||
-    (observed?.state === "starting" && resultKey(observed) === result));
+    (observed?.state === "starting" && observed.app_id === appID));
   // other is another result's app, which a start of this one stops.
   const other = observed?.state === "running" && running === undefined ? observed : undefined;
   const otherStarting = observed?.state === "starting" && !starting;
   // settled is how this result's app last ended, when it is this result's.
   const settled = (observed?.state === "ended" || observed?.state === "start_failed") &&
-    resultKey(observed) === result ? observed : undefined;
+    observed.app_id === appID ? observed : undefined;
   const refused = !starting && running === undefined && start?.state === "refused" ? start : undefined;
   const unconfirmed = !starting && running === undefined && start?.state === "unconfirmed";
   const modelRequired = refused?.modelRequired === true;

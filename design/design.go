@@ -821,7 +821,7 @@ var _ = Service("highbay", func() {
 		Payload(StartResultPayload)
 		Result(LiveTargetRecord)
 		Error("not_found", ErrorResult, "No verification run exists with this run_id.")
-		Error("conflict", ErrorResult, "The run did not pass, or a commit it used is no longer in the repository.")
+		Error("conflict", ErrorResult, "The run did not pass, its saved record does not show what passed, or a commit it used is no longer in the repository.")
 		liveStartErrors()
 		Error("prompt_wording_changed", ErrorResult, "The running app has changed prompt wording that discard_prompts does not list. Nothing was stopped. Show the user the current list from get_live_target and ask again.")
 		HTTP(func() {
@@ -859,7 +859,7 @@ var _ = Service("highbay", func() {
 		Description("Stop the running result from Try it live on the views page and discard its changed prompt wording. When the app has wording that discard_prompts does not list at its newest version, the stop is refused, and the app and all its wording stay. If nothing runs, report that and clear an ended notice for this result.")
 		Payload(StopResultPayload)
 		Result(StopLiveTargetResult)
-		Error("conflict", ErrorResult, "A different candidate is running. Read the live target before stopping it.")
+		Error("conflict", ErrorResult, "Another app is running. Read the live target before stopping it.")
 		Error("prompt_wording_changed", ErrorResult, "The running app has changed prompt wording that discard_prompts does not list. Nothing was stopped. Show the user the current list from get_live_target and ask again.")
 		Error("live_target_stop_failed", ErrorResult, "The live target's processes could not be confirmed stopped. Restarting Highbay clears it; another stop reports the same.")
 		HTTP(func() {

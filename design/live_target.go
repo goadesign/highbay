@@ -30,6 +30,13 @@ var PromptVersion = Type("PromptVersion", func() {
 	Required("prompt_id", "version")
 })
 
+// LiveAppID identifies what a live target runs. Two checks of one commit can use
+// different tests or another approved service startup, so the commit does not.
+var LiveAppID = Type("LiveAppID", String, func() {
+	Description("Identity of an app by what it runs: the commits, the programs, the tests and the approved service startup. Checks and live targets with the same ones share it.")
+	Pattern("^[0-9a-f]{64}$")
+})
+
 // StartResultPayload names the result the user starts and the prompt wording
 // the user agreed to lose.
 var StartResultPayload = Type("StartResultPayload", func() {
@@ -43,12 +50,9 @@ var StartResultPayload = Type("StartResultPayload", func() {
 // wording the user agreed to lose.
 var StopResultPayload = Type("StopResultPayload", func() {
 	Description("The running result to stop, and its changed prompt wording that the user saw and agreed to lose.")
-	Attribute("candidate_commit", String, "Full candidate commit of the running result, from get_live_target.", func() {
-		Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$")
-	})
-	Attribute("target_id", BuildTargetID, "Build target of the running result, from get_live_target. Two targets can hold the same commit with different tests.")
+	Attribute("app_id", LiveAppID, "The app to stop, from get_live_target.")
 	discardPrompts()
-	Required("candidate_commit", "target_id", "discard_prompts")
+	Required("app_id", "discard_prompts")
 })
 
 // LiveTargetRecord describes the live CP3 target a server now runs.
@@ -77,7 +81,7 @@ var LiveTargetNone = Type("LiveTargetNone", func() {
 var LiveTargetStarting = Type("LiveTargetStarting", func() {
 	Description("A live target is being built from a commit and started. It cannot be stopped until the start finishes.")
 	Attribute("candidate_commit", String, "The commit being built.")
-	liveTargetID()
+	liveAppID()
 	Attribute("since", String, "When the start began.", func() { Format(FormatDateTime) })
 	Required("candidate_commit", "since")
 })
@@ -109,7 +113,7 @@ var RunningLiveTarget = Type("RunningLiveTarget", func() {
 	Attribute("started_at", String, "When it became ready.", func() { Format(FormatDateTime) })
 	Attribute("prompts", ArrayOf(LivePrompt), "One entry per prompt with a draft, sorted by service_key and prompt_id; empty when none.")
 	Attribute("services", ArrayOf(LiveServiceTarget), "Per-service loopback origins and discovered prompt registries for multi-service live targets.")
-	liveTargetID()
+	liveAppID()
 	Attribute("environment", String, "Dependency profile used for this start, when one was recorded.")
 	Attribute("active_model", ModelConnection, "Model connection supplied when this result started.")
 	Required("candidate_commit", "url", "started_at", "prompts", "active_model")
@@ -129,7 +133,7 @@ var LiveTargetNotConfirmedStopped = Type("LiveTargetNotConfirmedStopped", func()
 var LiveTargetEnded = Type("LiveTargetEnded", func() {
 	Description("The last ready target ended unexpectedly and its processes are confirmed stopped. This in-memory observation lasts until an explicit stop, an accepted replacement, or a server restart. It contains no address, prompt, credential or provider detail.")
 	Attribute("candidate_commit", String, "The commit the ended target ran.")
-	liveTargetID()
+	liveAppID()
 	Attribute("started_at", String, "When that target became ready.", func() { Format(FormatDateTime) })
 	Attribute("ended_at", String, "When the server observed that target ending.", func() { Format(FormatDateTime) })
 	Attribute("message", String, "Fixed explanation of what is known and the builder's next step.")
@@ -141,7 +145,7 @@ var LiveTargetEnded = Type("LiveTargetEnded", func() {
 var LiveTargetStartFailure = Type("LiveTargetStartFailure", func() {
 	Description("The last accepted start failed and its processes are confirmed stopped. This in-memory observation lasts until the next accepted start or a server restart. A start refused before it was accepted is never recorded here. It contains no address, credential, provider detail or program output.")
 	Attribute("candidate_commit", String, "The commit that did not start.")
-	liveTargetID()
+	liveAppID()
 	Attribute("failed_at", String, "When the server observed the failure.", func() { Format(FormatDateTime) })
 	Attribute("failed_step", String, "Which step failed: prepare obtains the candidate, the accepted tests and their dependencies; build compiles them; start covers launching the program and waiting until it is ready.", func() {
 		Enum("prepare", "build", "start")
@@ -195,10 +199,11 @@ func discardPrompts() {
 	Attribute("discard_prompts", ArrayOf(PromptVersion), "Every changed prompt the user saw in the running app and agreed to lose, at the version shown; empty when none was shown.")
 }
 
-// liveTargetID tells which build target's candidate a live target runs, so two
-// results at one commit are never taken for each other.
-func liveTargetID() {
-	Attribute("target_id", BuildTargetID, "Build target whose candidate it runs, with that target's tests. Absent when a Builder started a commit that its build has not assembled, or that has no open build.")
+// liveAppID tells what a live target runs, so two results at one commit are
+// never taken for each other.
+func liveAppID() {
+	Attribute("app_id", LiveAppID, "What it runs. A result whose review_verification returns the same value was checked with the same commits, tests and service startup.")
+	Required("app_id")
 }
 
 // liveStartErrors declares why an accepted request to start a live target is

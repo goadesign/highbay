@@ -10,6 +10,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
 
@@ -34,6 +35,9 @@ const (
 	// msgResultNotPassed refuses a run that has nothing to try: it still runs,
 	// failed, or ended without a report.
 	msgResultNotPassed = "Only a result that passed can be started."
+	// msgResultUnproved refuses a saved check that is incomplete or whose
+	// report describes other code.
+	msgResultUnproved = "This result’s saved check doesn’t show that this code passed, so Highbay can’t start it."
 	// msgResultCommitMissing and msgResultUnread tell the user why Highbay
 	// can't run what the result's check ran.
 	msgResultCommitMissing = "This result’s commit is no longer in your repository, so Highbay can’t start it."
@@ -51,7 +55,7 @@ func (c *ControlPlane) StartResult(
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
 	}
-	prepare := func(ctx context.Context) (liveStart, error) { return c.checkedResult(ctx, principal, p.RunID) }
+	prepare := func(ctx context.Context) (verify.Plan, error) { return c.checkedResult(ctx, principal, p.RunID) }
 	return c.startLive(ctx, attribute.String("highbay.run_id", p.RunID), prepare, discardReviewed(p.DiscardPrompts))
 }
 
@@ -60,53 +64,55 @@ func (c *ControlPlane) StartResult(
 func (c *ControlPlane) StopResult(
 	ctx context.Context, p *genhighbay.StopResultPayload,
 ) (*genhighbay.StopLiveTargetResult, error) {
-	named := func(running *genhighbay.BuildTargetID) bool { return running != nil && *running == p.TargetID }
-	return c.stopLive(ctx, p.CandidateCommit, named, discardReviewed(p.DiscardPrompts))
+	named := func(_ string, appID genhighbay.LiveAppID) bool { return appID == p.AppID }
+	return c.stopLive(ctx, named, discardReviewed(p.DiscardPrompts))
 }
 
-// checkedResult returns the start of the result that runID's check passed. It
-// is the plan saved when Highbay accepted that check, so the app runs with the
-// same commit, tests and base design. That plan also holds the service startup
-// the user had approved by then, which names the reviewed files by content: a
-// startup approved later belongs to other code. It refuses when the repository
-// no longer holds one of the plan's commits.
-func (c *ControlPlane) checkedResult(ctx context.Context, principal Principal, runID string) (liveStart, error) {
+// checkedResult returns the plan that runID's check passed, saved when Highbay
+// accepted that check, so the app runs with the same commit, tests and base
+// design. That plan also holds the service startup the user had approved by
+// then, which names the reviewed files by content: a startup approved later
+// belongs to other code. It refuses when the saved check doesn't prove that
+// this plan passed, or when the repository no longer holds one of its commits.
+func (c *ControlPlane) checkedResult(ctx context.Context, principal Principal, runID string) (verify.Plan, error) {
 	span := trace.SpanFromContext(ctx)
 	req, state, err := c.readOwnedVerificationRun(principal, runID, span)
 	if err != nil {
-		return liveStart{}, err
+		return verify.Plan{}, err
 	}
 	// Tests that the suite still lacks don't keep the user from trying what the
 	// suite checked, so this reads the report and not Run.Passed.
 	if state.Kind != verifyrun.StateCompleted || !state.Report.Passed {
-		return liveStart{}, genhighbay.MakeConflict(errors.New(msgResultNotPassed))
+		return verify.Plan{}, genhighbay.MakeConflict(errors.New(msgResultNotPassed))
+	}
+	plan := req.Plan
+	type savedCommit struct{ repo, id string }
+	commits := []savedCommit{{plan.CandidateRepo, plan.CandidateCommit}, {plan.SuiteRepo, plan.SuiteCommit}}
+	// Only an operator's evaluator checks a commit without a base design.
+	if plan.BaseCommit != "" || plan.Tests != verify.TestsEvaluator {
+		commits = append(commits, savedCommit{plan.CandidateRepo, plan.BaseCommit})
+	}
+	unnamed := slices.ContainsFunc(commits, func(commit savedCommit) bool { return !verify.IsCommitID(commit.id) })
+	if unnamed || plan.Tests.Check() != nil || !passedAsAccepted(req, state) {
+		err := genhighbay.MakeConflict(errors.New(msgResultUnproved))
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "match saved check")
+		return verify.Plan{}, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
-	plan := req.Plan
-	for _, used := range []struct{ repo, commit string }{
-		{plan.CandidateRepo, plan.CandidateCommit}, {plan.CandidateRepo, plan.BaseCommit}, {plan.SuiteRepo, plan.SuiteCommit},
-	} {
-		// An operator's evaluator checks a commit without a base design.
-		if used.commit == "" {
-			continue
-		}
-		exists, err := commitExists(ctx, used.repo, used.commit)
+	for _, commit := range commits {
+		exists, err := commitExists(ctx, commit.repo, commit.id)
 		if err != nil {
 			span.RecordError(err)
 			span.SetStatus(codes.Error, "read result commit")
-			return liveStart{}, genhighbay.MakeLiveTargetUnavailable(errors.New(msgResultUnread))
+			return verify.Plan{}, genhighbay.MakeLiveTargetUnavailable(errors.New(msgResultUnread))
 		}
 		if !exists {
-			return liveStart{}, genhighbay.MakeConflict(errors.New(msgResultCommitMissing))
+			return verify.Plan{}, genhighbay.MakeConflict(errors.New(msgResultCommitMissing))
 		}
 	}
-	return liveStart{plan: plan, targetID: req.StoryContext.TargetID}, nil
-}
-
-// ofAnyTarget lets the Builder name the running app by its commit alone.
-func ofAnyTarget(*genhighbay.BuildTargetID) bool {
-	return true
+	return plan, nil
 }
 
 // discardAnyDraft lets the Builder's start and stop discard every draft.

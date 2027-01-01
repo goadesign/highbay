@@ -38601,9 +38601,9 @@ var getLiveTargetResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("target_id")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("app_id")},
 		JSONType:    "string",
-		Description: "Build target whose candidate it runs, with that target's tests. Absent when a Builder started a commit that its build has not assembled, or that has no open build.",
+		Description: "What it runs. A result whose review_verification returns the same value was checked with the same commits, tests and service startup.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
@@ -38810,9 +38810,9 @@ var getLiveTargetResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("target_id")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("app_id")},
 		JSONType:    "string",
-		Description: "Build target whose candidate it runs, with that target's tests. Absent when a Builder started a commit that its build has not assembled, or that has no open build.",
+		Description: "What it runs. A result whose review_verification returns the same value was checked with the same commits, tests and service startup.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
@@ -39014,9 +39014,9 @@ var getLiveTargetResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("target_id")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("app_id")},
 		JSONType:    "string",
-		Description: "Build target whose candidate it runs, with that target's tests. Absent when a Builder started a commit that its build has not assembled, or that has no open build.",
+		Description: "What it runs. A result whose review_verification returns the same value was checked with the same commits, tests and service startup.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
@@ -39080,9 +39080,9 @@ var getLiveTargetResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("target_id")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("app_id")},
 		JSONType:    "string",
-		Description: "Build target whose candidate it runs, with that target's tests. Absent when a Builder started a commit that its build has not assembled, or that has no open build.",
+		Description: "What it runs. A result whose review_verification returns the same value was checked with the same commits, tests and service startup.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("live_target"), tools.FixedField("state")},
@@ -59556,6 +59556,11 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
 		Description: "A selected verification run and its required user review. get_verification and list_verifications retain their existing report contracts.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("app_id")},
+		JSONType:    "string",
+		Description: "What start_result runs for this run. get_live_target returns the same value for that app.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("review")},
@@ -80369,6 +80374,8 @@ func MarshalReviewVerificationResult(v *ReviewVerificationResult) ([]byte, error
 		InputsCurrent:        &in.InputsCurrent,
 		CandidateBinariesDir: in.CandidateBinariesDir,
 	}
+	appID := toolhttp.LiveAppIDTransport(in.AppID)
+	out.AppID = &appID
 	targetID := toolhttp.BuildTargetIDTransport(in.TargetID)
 	out.TargetID = &targetID
 	out.Review = encodeVerificationReviewToVerificationReviewTransport(in.Review)
@@ -80457,6 +80464,7 @@ func UnmarshalReviewVerificationResult(data []byte) (*ReviewVerificationResult, 
 	_ = in
 	var out *ReviewVerificationResult
 	out = &ReviewVerificationResult{
+		AppID:                LiveAppID(*in.AppID),
 		RunID:                *in.RunID,
 		ChangeID:             *in.ChangeID,
 		TargetID:             BuildTargetID(*in.TargetID),
@@ -88684,6 +88692,13 @@ func validateGetLiveTargetResultLiveTargetStartingTransportJSONValue(path string
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "app_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What it runs. A result whose review_verification returns the same value was checked with the same commits, tests and service startup.",
+			); err != nil {
+				return err
+			}
 		case "candidate_commit":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -88698,18 +88713,11 @@ func validateGetLiveTargetResultLiveTargetStartingTransportJSONValue(path string
 			); err != nil {
 				return err
 			}
-		case "target_id":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Build target whose candidate it runs, with that target's tests. Absent when a Builder started a commit that its build has not assembled, or that has no open build.",
-			); err != nil {
-				return err
-			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"app_id",
 				"candidate_commit",
 				"since",
-				"target_id",
 			})
 		}
 	}
@@ -88740,6 +88748,13 @@ func validateGetLiveTargetResultRunningLiveTargetTransportJSONValue(path string,
 			if err := validateGetLiveTargetResultModelConnectionTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Model connection supplied when this result started.",
+			); err != nil {
+				return err
+			}
+		case "app_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What it runs. A result whose review_verification returns the same value was checked with the same commits, tests and service startup.",
 			); err != nil {
 				return err
 			}
@@ -88778,13 +88793,6 @@ func validateGetLiveTargetResultRunningLiveTargetTransportJSONValue(path string,
 			); err != nil {
 				return err
 			}
-		case "target_id":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Build target whose candidate it runs, with that target's tests. Absent when a Builder started a commit that its build has not assembled, or that has no open build.",
-			); err != nil {
-				return err
-			}
 		case "url":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -88795,12 +88803,12 @@ func validateGetLiveTargetResultRunningLiveTargetTransportJSONValue(path string,
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"active_model",
+				"app_id",
 				"candidate_commit",
 				"environment",
 				"prompts",
 				"services",
 				"started_at",
-				"target_id",
 				"url",
 			})
 		}
@@ -89192,6 +89200,13 @@ func validateGetLiveTargetResultLiveTargetEndedTransportJSONValue(path string, v
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "app_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What it runs. A result whose review_verification returns the same value was checked with the same commits, tests and service startup.",
+			); err != nil {
+				return err
+			}
 		case "candidate_commit":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -89220,20 +89235,13 @@ func validateGetLiveTargetResultLiveTargetEndedTransportJSONValue(path string, v
 			); err != nil {
 				return err
 			}
-		case "target_id":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Build target whose candidate it runs, with that target's tests. Absent when a Builder started a commit that its build has not assembled, or that has no open build.",
-			); err != nil {
-				return err
-			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"app_id",
 				"candidate_commit",
 				"ended_at",
 				"message",
 				"started_at",
-				"target_id",
 			})
 		}
 	}
@@ -89260,6 +89268,13 @@ func validateGetLiveTargetResultLiveTargetStartFailureTransportJSONValue(path st
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "app_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What it runs. A result whose review_verification returns the same value was checked with the same commits, tests and service startup.",
+			); err != nil {
+				return err
+			}
 		case "candidate_commit":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -89288,20 +89303,13 @@ func validateGetLiveTargetResultLiveTargetStartFailureTransportJSONValue(path st
 			); err != nil {
 				return err
 			}
-		case "target_id":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Build target whose candidate it runs, with that target's tests. Absent when a Builder started a commit that its build has not assembled, or that has no open build.",
-			); err != nil {
-				return err
-			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"app_id",
 				"candidate_commit",
 				"failed_at",
 				"failed_step",
 				"message",
-				"target_id",
 			})
 		}
 	}
@@ -103430,6 +103438,13 @@ func validateReviewVerificationResultJSONValue(path string, value any, descripti
 			); err != nil {
 				return err
 			}
+		case "app_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What start_result runs for this run. get_live_target returns the same value for that app.",
+			); err != nil {
+				return err
+			}
 		case "candidate_binaries_dir":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -103511,6 +103526,7 @@ func validateReviewVerificationResultJSONValue(path string, value any, descripti
 			return unknownJSONFieldError(path, key, []string{
 				"accepted_at",
 				"agreements",
+				"app_id",
 				"candidate_binaries_dir",
 				"candidate_commit",
 				"change_id",
@@ -113501,11 +113517,8 @@ func decodeLiveTargetNoneTransportToLiveTargetNone(v *toolhttp.LiveTargetNoneTra
 func decodeLiveTargetStartingTransportToLiveTargetStarting(v *toolhttp.LiveTargetStartingTransport) *LiveTargetStarting {
 	res := &LiveTargetStarting{
 		CandidateCommit: *v.CandidateCommit,
+		AppID:           LiveAppID(*v.AppID),
 		Since:           *v.Since,
-	}
-	if v.TargetID != nil {
-		targetID := BuildTargetID(*v.TargetID)
-		res.TargetID = &targetID
 	}
 
 	return res
@@ -113515,11 +113528,8 @@ func decodeRunningLiveTargetTransportToRunningLiveTarget(v *toolhttp.RunningLive
 		CandidateCommit: *v.CandidateCommit,
 		URL:             *v.URL,
 		StartedAt:       *v.StartedAt,
+		AppID:           LiveAppID(*v.AppID),
 		Environment:     v.Environment,
-	}
-	if v.TargetID != nil {
-		targetID := BuildTargetID(*v.TargetID)
-		res.TargetID = &targetID
 	}
 	res.Prompts = make([]*LivePrompt, len(v.Prompts))
 	for i, val := range v.Prompts {
@@ -113631,13 +113641,10 @@ func decodeLiveTargetNotConfirmedStoppedTransportToLiveTargetNotConfirmedStopped
 func decodeLiveTargetEndedTransportToLiveTargetEnded(v *toolhttp.LiveTargetEndedTransport) *LiveTargetEnded {
 	res := &LiveTargetEnded{
 		CandidateCommit: *v.CandidateCommit,
+		AppID:           LiveAppID(*v.AppID),
 		StartedAt:       *v.StartedAt,
 		EndedAt:         *v.EndedAt,
 		Message:         *v.Message,
-	}
-	if v.TargetID != nil {
-		targetID := BuildTargetID(*v.TargetID)
-		res.TargetID = &targetID
 	}
 
 	return res
@@ -113645,13 +113652,10 @@ func decodeLiveTargetEndedTransportToLiveTargetEnded(v *toolhttp.LiveTargetEnded
 func decodeLiveTargetStartFailureTransportToLiveTargetStartFailure(v *toolhttp.LiveTargetStartFailureTransport) *LiveTargetStartFailure {
 	res := &LiveTargetStartFailure{
 		CandidateCommit: *v.CandidateCommit,
+		AppID:           LiveAppID(*v.AppID),
 		FailedAt:        *v.FailedAt,
 		FailedStep:      *v.FailedStep,
 		Message:         *v.Message,
-	}
-	if v.TargetID != nil {
-		targetID := BuildTargetID(*v.TargetID)
-		res.TargetID = &targetID
 	}
 
 	return res
@@ -113666,10 +113670,8 @@ func encodeLiveTargetStartingToLiveTargetStartingTransport(v *LiveTargetStarting
 		CandidateCommit: &v.CandidateCommit,
 		Since:           &v.Since,
 	}
-	if v.TargetID != nil {
-		targetID := toolhttp.BuildTargetIDTransport(*v.TargetID)
-		res.TargetID = &targetID
-	}
+	appID := toolhttp.LiveAppIDTransport(v.AppID)
+	res.AppID = &appID
 
 	return res
 }
@@ -113680,10 +113682,8 @@ func encodeRunningLiveTargetToRunningLiveTargetTransport(v *RunningLiveTarget) *
 		StartedAt:       &v.StartedAt,
 		Environment:     v.Environment,
 	}
-	if v.TargetID != nil {
-		targetID := toolhttp.BuildTargetIDTransport(*v.TargetID)
-		res.TargetID = &targetID
-	}
+	appID := toolhttp.LiveAppIDTransport(v.AppID)
+	res.AppID = &appID
 	res.Prompts = make([]*toolhttp.LivePromptTransport, len(v.Prompts))
 	for i, val := range v.Prompts {
 		if val == nil {
@@ -113800,10 +113800,8 @@ func encodeLiveTargetEndedToLiveTargetEndedTransport(v *LiveTargetEnded) *toolht
 		EndedAt:         &v.EndedAt,
 		Message:         &v.Message,
 	}
-	if v.TargetID != nil {
-		targetID := toolhttp.BuildTargetIDTransport(*v.TargetID)
-		res.TargetID = &targetID
-	}
+	appID := toolhttp.LiveAppIDTransport(v.AppID)
+	res.AppID = &appID
 
 	return res
 }
@@ -113814,10 +113812,8 @@ func encodeLiveTargetStartFailureToLiveTargetStartFailureTransport(v *LiveTarget
 		FailedStep:      &v.FailedStep,
 		Message:         &v.Message,
 	}
-	if v.TargetID != nil {
-		targetID := toolhttp.BuildTargetIDTransport(*v.TargetID)
-		res.TargetID = &targetID
-	}
+	appID := toolhttp.LiveAppIDTransport(v.AppID)
+	res.AppID = &appID
 
 	return res
 }

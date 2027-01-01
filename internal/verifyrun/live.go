@@ -4,6 +4,8 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -225,6 +227,19 @@ func LeftoverLiveDirs(root string) ([]string, error) {
 	return matches, nil
 }
 
+// AppID identifies the app that LaunchLive starts from plan: everything that
+// decides what runs, and nothing that belongs to one check. So a live target
+// has the identity of each check that ran the same commits, programs, tests
+// and service startup, whoever started it.
+func AppID(plan verify.Plan) (string, error) {
+	encoded, err := json.Marshal(livePlan(plan))
+	if err != nil {
+		return "", fmt.Errorf("encode live target plan: %w", err)
+	}
+	sum := sha256.Sum256(encoded)
+	return hex.EncodeToString(sum[:]), nil
+}
+
 // LaunchLive starts a live target for plan under root and returns as soon as
 // its executor runs; AwaitReady then waits until the suite reports the target
 // listening. From the moment LaunchLive returns a process, the caller owns it
@@ -275,8 +290,8 @@ func LaunchLive(
 	if err != nil {
 		return nil, fmt.Errorf("create live directory: %w", err)
 	}
+	plan = livePlan(plan)
 	plan.WorkDir = filepath.Join(dir, liveWorkDir)
-	plan.ReportDir, plan.RequestRevision = "", ""
 	tmp := filepath.Join(dir, liveTmpDir)
 	if err := os.Mkdir(tmp, 0o700); err != nil {
 		return nil, errors.Join(fmt.Errorf("create live temporary directory: %w", err), os.RemoveAll(dir))
@@ -581,6 +596,14 @@ func (p *LiveProcess) stopPreparing() {
 	case <-p.exited:
 	case <-deadline.C:
 	}
+}
+
+// livePlan returns what a live target uses of plan. It works in its own folder
+// and writes no report, so it has no use for the folders of a check or for the
+// request revision that the report names.
+func livePlan(plan verify.Plan) verify.Plan {
+	plan.WorkDir, plan.ReportDir, plan.RequestRevision = "", "", ""
+	return plan
 }
 
 // reportLive prints the failed step and its summary as the executor's one line,

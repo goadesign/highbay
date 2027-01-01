@@ -487,7 +487,8 @@ func TestViewsPageOnlyTriesTheObservedCandidate(t *testing.T) {
 		Commit: fixture.current.SuiteCommit, Notice: writtenTestsNotice,
 	})
 	fixture.live = genhighbay.NewLiveTargetLifecycleRunning(&genhighbay.RunningLiveTarget{
-		CandidateCommit: strings.Repeat("f", 40), URL: "http://127.0.0.1:8100", StartedAt: fixture.current.AcceptedAt,
+		CandidateCommit: strings.Repeat("f", 40), AppID: genhighbay.LiveAppID(strings.Repeat("f", 64)),
+		URL: "http://127.0.0.1:8100", StartedAt: fixture.current.AcceptedAt,
 		ActiveModel: fixture.model,
 		Prompts:     []*genhighbay.LivePrompt{{PromptID: "chat-assist", Version: "rev-one", SentAt: fixture.current.AcceptedAt, Confirmed: true}},
 	})
@@ -496,7 +497,7 @@ func TestViewsPageOnlyTriesTheObservedCandidate(t *testing.T) {
 	ps := startPageServer(t, fixture)
 	runPageScript(t, ps, map[string]any{
 		"change": fixture.current.ChangeID, "run": fixture.current.RunID, "failure": fixture.startFailure,
-		"target": fixture.current.TargetID, "candidate": fixture.current.CandidateCommit,
+		"target": fixture.current.TargetID, "candidate": fixture.current.CandidateCommit, "app": fixture.current.AppID,
 	}, `
 const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&verdict=" + input.run});
 const button = (text, root = "") => page.$$(root + " button").find(item => item.textContent.trim() === text && !item.disabled);
@@ -594,7 +595,7 @@ const stops = () => page.sent("POST", "/live-target/result/stop");
 expect(stops().length === 0, "opening the question stopped the app");
 button("Stop", question).click();
 const requestStop = await until(() => stops()[0], "the browser did not send Stop");
-expect(requestStop.body.candidate_commit === input.candidate && requestStop.body.target_id === input.target &&
+expect(requestStop.body.app_id === input.app &&
   JSON.stringify(requestStop.body.discard_prompts) ===
   JSON.stringify([{service_key: "refunds", prompt_id: "chat-assist", version: "rev-two"}]),
   "Stop did not name the observed result and the wording the question showed");
@@ -618,7 +619,7 @@ func TestViewsPageLiveTrialRefusesUnassignedBuilderService(t *testing.T) {
 	}
 	fixture.live = genhighbay.NewLiveTargetLifecycleRunning(&genhighbay.RunningLiveTarget{
 		CandidateCommit: fixture.current.CandidateCommit,
-		TargetID:        &fixture.current.TargetID,
+		AppID:           fixture.current.AppID,
 		URL:             "http://127.0.0.1:8101",
 		StartedAt:       fixture.current.AcceptedAt,
 		Prompts:         []*genhighbay.LivePrompt{},
@@ -673,37 +674,37 @@ page.close();
 }
 
 // TestViewsPageTriesAnEarlierResult stops and starts the app of an earlier
-// result, then opens the current one. The tab says throughout that this is an
-// earlier version, with the current result one press away, and its requests
-// name the earlier result.
+// result, then opens the current one. Both results checked the same commit, the
+// later one with a service startup the user approved in between. The page is
+// open at Try it live, as it is for a user who was there when the later check
+// passed: the overview would show the current result. The tab says throughout
+// that this is an earlier version, with the current result one press away, and
+// its requests name the earlier result.
 func TestViewsPageTriesAnEarlierResult(t *testing.T) {
 	t.Parallel()
 	fixture := newVerificationPageFixture(t)
-	target := genhighbay.BuildTargetID(strings.Repeat("b", 32))
-	fixture.earlier = pageVerification("earlier-pass", target, fixture.current.Agreements, true)
-	fixture.earlier.CandidateCommit = strings.Repeat("e", 40)
+	fixture.earlier = pageVerification("earlier-pass", fixture.current.TargetID, fixture.current.Agreements, true)
+	fixture.earlier.AppID = genhighbay.LiveAppID(strings.Repeat("e", 64))
+	fixture.earlier.InputsCurrent = false
 	fixture.earlier.Review.Approval = genhighbay.NewRunApprovalObservationBlocked(&genhighbay.RunApprovalBlocked{
 		Reason: "Review the current result for approval.",
 	})
 	fixture.live = genhighbay.NewLiveTargetLifecycleRunning(&genhighbay.RunningLiveTarget{
-		CandidateCommit: fixture.earlier.CandidateCommit, TargetID: &fixture.earlier.TargetID, URL: "http://127.0.0.1:8103",
+		CandidateCommit: fixture.earlier.CandidateCommit, AppID: fixture.earlier.AppID, URL: "http://127.0.0.1:8103",
 		StartedAt: fixture.earlier.AcceptedAt, Prompts: []*genhighbay.LivePrompt{}, ActiveModel: fixture.model,
 		Services: []*genhighbay.LiveServiceTarget{{ServiceKey: "refunds", URL: "http://127.0.0.1:8103", AvailablePrompts: []string{}}},
 	})
 	ps := startPageServer(t, fixture)
 	runPageScript(t, ps, map[string]any{
 		"change": fixture.earlier.ChangeID, "run": fixture.earlier.RunID, "current": fixture.current.RunID,
-		"target": fixture.earlier.TargetID, "candidate": fixture.earlier.CandidateCommit,
+		"app": fixture.earlier.AppID,
 	}, `
-const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&verdict=" + input.run});
+const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&verdict=" + input.run + "&tab=try"});
 const button = (text, root = "") => page.$$(root + " button").find(item => item.textContent.trim() === text && !item.disabled);
 const panel = '#live-trial-panel';
 const current = () => page.$$(panel + " a").find(link => link.textContent.trim() === "Open current result");
 // A browser focuses the button a person presses; this document does not.
 const press = (control) => { control.focus(); control.click(); };
-const open = await until(() => page.$$(".verdict-tabs a").find(link => link.textContent.trim() === "Try it live"),
-  "the earlier passed verdict did not offer a trial");
-open.click();
 await until(() => page.$(panel) && (page.text(panel).includes("http://127.0.0.1:8103") ||
   page.text(panel).includes("Another result is running locally.")), "the browser never observed the running app");
 expect(page.text(panel).includes("http://127.0.0.1:8103") && button("Stop", panel),
@@ -714,7 +715,7 @@ expect(page.text(panel).includes("An earlier version of this build is running lo
 press(button("Stop", panel));
 const start = await until(() => button("Start locally", panel), "the stopped earlier result could not be started again");
 const stopped = page.sent("POST", "/live-target/result/stop");
-expect(stopped.length === 1 && stopped[0].body.target_id === input.target && stopped[0].body.candidate_commit === input.candidate,
+expect(stopped.length === 1 && stopped[0].body.app_id === input.app,
   "Stop did not name the earlier result");
 expect(page.text(panel).includes("This is an earlier version of the build. It isn’t running.") && current(),
   "the stopped earlier result did not say what it is, or link the current one");
@@ -839,7 +840,8 @@ func newVerificationPageFixture(t *testing.T) *verificationPageFixture {
 	return &verificationPageFixture{
 		ControlPlane: cp, target: target, current: current, earlier: earlier, tip: strings.Repeat("b", 40), model: model,
 		live: genhighbay.NewLiveTargetLifecycleRunning(&genhighbay.RunningLiveTarget{
-			CandidateCommit: strings.Repeat("f", 40), URL: "http://127.0.0.1:8100", StartedAt: current.AcceptedAt,
+			CandidateCommit: strings.Repeat("f", 40), AppID: genhighbay.LiveAppID(strings.Repeat("f", 64)),
+			URL: "http://127.0.0.1:8100", StartedAt: current.AcceptedAt,
 			Prompts: []*genhighbay.LivePrompt{}, ActiveModel: model,
 		}),
 	}
@@ -863,6 +865,7 @@ func pageVerification(
 		RunID: runID, ChangeID: latest.ChangeID, RequestRevision: latest.RequestRevision, TargetID: targetID,
 		Agreements: agreements, AcceptedAt: time.Unix(2, 0).UTC().Format(time.RFC3339),
 		CandidateCommit: strings.Repeat("c", 40), SuiteCommit: strings.Repeat("d", 40), InputsCurrent: passed,
+		AppID:      genhighbay.LiveAppID(strings.Repeat("c", 64)),
 		TestSource: genhighbay.NewVerificationTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{}),
 		State: genhighbay.NewVerificationRunStateCompleted(&genhighbay.VerificationCompleted{
 			SuiteID: "refund-tests", Environment: "simulated devices", MissingRequiredTests: []*genhighbay.MissingStoryTest{},
@@ -1136,14 +1139,14 @@ func (fixture *verificationPageFixture) StartResult(
 	if message := fixture.startFailure; message != "" {
 		fixture.startFailure = ""
 		fixture.live = genhighbay.NewLiveTargetLifecycleStartFailed(&genhighbay.LiveTargetStartFailure{
-			CandidateCommit: run.CandidateCommit, TargetID: &run.TargetID,
+			CandidateCommit: run.CandidateCommit, AppID: run.AppID,
 			FailedAt: run.AcceptedAt, FailedStep: "start", Message: message,
 		})
 		return nil, genhighbay.MakeLiveTargetFailed(errors.New(message))
 	}
 	const service = "refunds"
 	fixture.live = genhighbay.NewLiveTargetLifecycleRunning(&genhighbay.RunningLiveTarget{
-		CandidateCommit: run.CandidateCommit, TargetID: &run.TargetID, URL: "http://127.0.0.1:8101",
+		CandidateCommit: run.CandidateCommit, AppID: run.AppID, URL: "http://127.0.0.1:8101",
 		StartedAt: run.AcceptedAt, ActiveModel: fixture.model, Environment: new("simulation"),
 		Services: []*genhighbay.LiveServiceTarget{
 			{ServiceKey: service, URL: "http://127.0.0.1:8101", AvailablePrompts: []string{"chat-assist"}},
@@ -1164,8 +1167,7 @@ func (fixture *verificationPageFixture) StopResult(
 	fixture.mu.Lock()
 	defer fixture.mu.Unlock()
 	running, ok := fixture.live.AsRunning()
-	if !ok || running.TargetID == nil || *running.TargetID != payload.TargetID ||
-		running.CandidateCommit != payload.CandidateCommit {
+	if !ok || running.AppID != payload.AppID {
 		return nil, genhighbay.MakeConflict(errors.New("That result isn't running."))
 	}
 	fixture.live = genhighbay.NewLiveTargetLifecycleNone(&genhighbay.LiveTargetNone{})

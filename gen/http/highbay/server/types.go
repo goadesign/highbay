@@ -177,11 +177,8 @@ type StartResultRequestBody struct {
 // StopResultRequestBody is the type of the "highbay" service "stop_result"
 // endpoint HTTP request body.
 type StopResultRequestBody struct {
-	// Full candidate commit of the running result, from get_live_target.
-	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
-	// Build target of the running result, from get_live_target. Two targets can
-	// hold the same commit with different tests.
-	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// The app to stop, from get_live_target.
+	AppID *string `form:"app_id,omitempty" json:"app_id,omitempty" xml:"app_id,omitempty"`
 	// Every changed prompt the user saw in the running app and agreed to lose, at
 	// the version shown; empty when none was shown.
 	DiscardPrompts []*PromptVersionRequestBody `form:"discard_prompts,omitempty" json:"discard_prompts,omitempty" xml:"discard_prompts,omitempty"`
@@ -4170,6 +4167,9 @@ type ApproveServiceStartupResponseBody struct {
 // ReviewVerificationResponseBody is the type of the "highbay" service
 // "review_verification" endpoint HTTP response body.
 type ReviewVerificationResponseBody struct {
+	// What start_result runs for this run. get_live_target returns the same value
+	// for that app.
+	AppID string `form:"app_id" json:"app_id" xml:"app_id"`
 	// Immutable Story evidence, independent review evidence and the owner's
 	// current approval observation.
 	Review *VerificationReviewResponseBody `form:"review" json:"review" xml:"review"`
@@ -19254,10 +19254,9 @@ type LiveTargetNoneResponseBody struct {
 type LiveTargetStartingResponseBody struct {
 	// The commit being built.
 	CandidateCommit string `form:"candidate_commit" json:"candidate_commit" xml:"candidate_commit"`
-	// Build target whose candidate it runs, with that target's tests. Absent when
-	// a Builder started a commit that its build has not assembled, or that has no
-	// open build.
-	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// What it runs. A result whose review_verification returns the same value was
+	// checked with the same commits, tests and service startup.
+	AppID string `form:"app_id" json:"app_id" xml:"app_id"`
 	// When the start began.
 	Since string `form:"since" json:"since" xml:"since"`
 }
@@ -19277,10 +19276,9 @@ type RunningLiveTargetResponseBody struct {
 	// Per-service loopback origins and discovered prompt registries for
 	// multi-service live targets.
 	Services []*LiveServiceTargetResponseBody `form:"services,omitempty" json:"services,omitempty" xml:"services,omitempty"`
-	// Build target whose candidate it runs, with that target's tests. Absent when
-	// a Builder started a commit that its build has not assembled, or that has no
-	// open build.
-	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// What it runs. A result whose review_verification returns the same value was
+	// checked with the same commits, tests and service startup.
+	AppID string `form:"app_id" json:"app_id" xml:"app_id"`
 	// Dependency profile used for this start, when one was recorded.
 	Environment *string `form:"environment,omitempty" json:"environment,omitempty" xml:"environment,omitempty"`
 	// Model connection supplied when this result started.
@@ -19352,10 +19350,9 @@ type LiveTargetNotConfirmedStoppedResponseBody struct {
 type LiveTargetEndedResponseBody struct {
 	// The commit the ended target ran.
 	CandidateCommit string `form:"candidate_commit" json:"candidate_commit" xml:"candidate_commit"`
-	// Build target whose candidate it runs, with that target's tests. Absent when
-	// a Builder started a commit that its build has not assembled, or that has no
-	// open build.
-	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// What it runs. A result whose review_verification returns the same value was
+	// checked with the same commits, tests and service startup.
+	AppID string `form:"app_id" json:"app_id" xml:"app_id"`
 	// When that target became ready.
 	StartedAt string `form:"started_at" json:"started_at" xml:"started_at"`
 	// When the server observed that target ending.
@@ -19369,10 +19366,9 @@ type LiveTargetEndedResponseBody struct {
 type LiveTargetStartFailureResponseBody struct {
 	// The commit that did not start.
 	CandidateCommit string `form:"candidate_commit" json:"candidate_commit" xml:"candidate_commit"`
-	// Build target whose candidate it runs, with that target's tests. Absent when
-	// a Builder started a commit that its build has not assembled, or that has no
-	// open build.
-	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// What it runs. A result whose review_verification returns the same value was
+	// checked with the same commits, tests and service startup.
+	AppID string `form:"app_id" json:"app_id" xml:"app_id"`
 	// When the server observed the failure.
 	FailedAt string `form:"failed_at" json:"failed_at" xml:"failed_at"`
 	// Which step failed: prepare obtains the candidate, the accepted tests and
@@ -53929,6 +53925,7 @@ func NewApproveServiceStartupResponseBody(res *highbay.ServiceStartupReview) *Ap
 // result of the "review_verification" endpoint of the "highbay" service.
 func NewReviewVerificationResponseBody(res *highbay.VerificationReviewResult) *ReviewVerificationResponseBody {
 	body := &ReviewVerificationResponseBody{
+		AppID:                string(res.AppID),
 		RunID:                res.RunID,
 		ChangeID:             res.ChangeID,
 		TargetID:             string(res.TargetID),
@@ -67154,8 +67151,7 @@ func NewStopLiveTargetPayload(candidateCommit string) *highbay.StopLiveTargetPay
 // NewStopResultPayload builds a highbay service stop_result endpoint payload.
 func NewStopResultPayload(body *StopResultRequestBody) *highbay.StopResultPayload {
 	v := &highbay.StopResultPayload{
-		CandidateCommit: *body.CandidateCommit,
-		TargetID:        highbay.BuildTargetID(*body.TargetID),
+		AppID: highbay.LiveAppID(*body.AppID),
 	}
 	v.DiscardPrompts = make([]*highbay.PromptVersion, len(body.DiscardPrompts))
 	for i, val := range body.DiscardPrompts {
@@ -69331,20 +69327,14 @@ func ValidateStartResultRequestBody(body *StartResultRequestBody) (err error) {
 // ValidateStopResultRequestBody runs the validations defined on
 // StopResultRequestBody
 func ValidateStopResultRequestBody(body *StopResultRequestBody) (err error) {
-	if body.CandidateCommit == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
-	}
-	if body.TargetID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	if body.AppID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("app_id", "body"))
 	}
 	if body.DiscardPrompts == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("discard_prompts", "body"))
 	}
-	if body.CandidateCommit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", *body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
-	if body.TargetID != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	if body.AppID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.app_id", *body.AppID, "^[0-9a-f]{64}$"))
 	}
 	for _, e := range body.DiscardPrompts {
 		if e != nil {

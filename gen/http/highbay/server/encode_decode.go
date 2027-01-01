@@ -21361,11 +21361,8 @@ func marshalHighbayLiveTargetNoneToLiveTargetNoneResponseBody(v *highbay.LiveTar
 func marshalHighbayLiveTargetStartingToLiveTargetStartingResponseBody(v *highbay.LiveTargetStarting) *LiveTargetStartingResponseBody {
 	res := &LiveTargetStartingResponseBody{
 		CandidateCommit: v.CandidateCommit,
+		AppID:           string(v.AppID),
 		Since:           v.Since,
-	}
-	if v.TargetID != nil {
-		targetID := string(*v.TargetID)
-		res.TargetID = &targetID
 	}
 
 	return res
@@ -21379,11 +21376,8 @@ func marshalHighbayRunningLiveTargetToRunningLiveTargetResponseBody(v *highbay.R
 		CandidateCommit: v.CandidateCommit,
 		URL:             v.URL,
 		StartedAt:       v.StartedAt,
+		AppID:           string(v.AppID),
 		Environment:     v.Environment,
-	}
-	if v.TargetID != nil {
-		targetID := string(*v.TargetID)
-		res.TargetID = &targetID
 	}
 	if v.Prompts != nil {
 		res.Prompts = make([]*LivePromptResponseBody, len(v.Prompts))
@@ -21535,13 +21529,10 @@ func marshalHighbayLiveTargetNotConfirmedStoppedToLiveTargetNotConfirmedStoppedR
 func marshalHighbayLiveTargetEndedToLiveTargetEndedResponseBody(v *highbay.LiveTargetEnded) *LiveTargetEndedResponseBody {
 	res := &LiveTargetEndedResponseBody{
 		CandidateCommit: v.CandidateCommit,
+		AppID:           string(v.AppID),
 		StartedAt:       v.StartedAt,
 		EndedAt:         v.EndedAt,
 		Message:         v.Message,
-	}
-	if v.TargetID != nil {
-		targetID := string(*v.TargetID)
-		res.TargetID = &targetID
 	}
 
 	return res
@@ -21553,13 +21544,10 @@ func marshalHighbayLiveTargetEndedToLiveTargetEndedResponseBody(v *highbay.LiveT
 func marshalHighbayLiveTargetStartFailureToLiveTargetStartFailureResponseBody(v *highbay.LiveTargetStartFailure) *LiveTargetStartFailureResponseBody {
 	res := &LiveTargetStartFailureResponseBody{
 		CandidateCommit: v.CandidateCommit,
+		AppID:           string(v.AppID),
 		FailedAt:        v.FailedAt,
 		FailedStep:      v.FailedStep,
 		Message:         v.Message,
-	}
-	if v.TargetID != nil {
-		targetID := string(*v.TargetID)
-		res.TargetID = &targetID
 	}
 
 	return res

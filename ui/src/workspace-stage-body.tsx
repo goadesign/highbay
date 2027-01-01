@@ -20,7 +20,7 @@ import { ProjectHome, type ProjectMergeNotice } from "./features/project/project
 import { DependencyUpdate } from "./features/project/adoption-panel";
 import type { RequestSendStatus } from "./features/project/discover-opening";
 import { VerdictView, type VerdictLiveTrial } from "./features/verdict/verdict-view";
-import { attemptMissingTestsOnly, resultKey, verificationCanMerge, verificationPassed } from "./domain/verification";
+import { attemptMissingTestsOnly, verificationCanMerge, verificationPassed } from "./domain/verification";
 import { unsentAnswerMessage, type ReadInlineAnswerDrafts, type UnsentProposalAnswer } from "./features/proposal/proposal-answer-drafts";
 import { answerPostsToChannel } from "./features/proposal/decision-stepper";
 import { ProposalReadFallback, ProposalVersionNotice } from "./features/proposal/proposal-read-fallback";
@@ -419,20 +419,19 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       openBuild !== undefined && target?.id === run.target_id && latestRun?.run_id === run.run_id && building;
     const builderServices = team.roles.flatMap((item) =>
       item.role === "builder" && item.service_key !== undefined && item.service_key !== "" ? [item.service_key] : []);
-    const trialKey = resultKey(run);
-    const trialMatchesRun = companionState.trialResult === trialKey;
+    const trialMatchesRun = companionState.trialResult === run.app_id;
     const trialChecking = target?.id === run.target_id &&
       assembledCommit === run.candidate_commit &&
       latestRun?.state === "running";
     const askedTrial = companionState.trialQuestion;
-    const trialQuestion = askedTrial !== undefined && resultKey(askedTrial.result) === trialKey ? askedTrial : undefined;
+    const trialQuestion = askedTrial?.result.app_id === run.app_id ? askedTrial : undefined;
     const buildOpen = openBuild !== undefined && history.current_target_id !== undefined;
     const liveTrial: VerdictLiveTrial | undefined = !completed?.report.passed || markedMerged !== undefined ? undefined : {
       live: trialMatchesRun ? companionState.trialLive : undefined,
       nextModel: trialMatchesRun ? companionState.trialModel : undefined,
-      start: companionState.trialStart?.result === trialKey ? companionState.trialStart : undefined,
+      start: companionState.trialStart?.result === run.app_id ? companionState.trialStart : undefined,
       question: trialQuestion,
-      wordingUnread: companionState.trialWordingUnread === trialKey,
+      wordingUnread: companionState.trialWordingUnread === run.app_id,
       ...trialVersion(run, buildOpen ? { target: target?.id, commit: assembledCommit } : undefined, currentResult),
       builderServices,
       checking: trialChecking,
