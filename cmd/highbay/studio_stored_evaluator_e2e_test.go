@@ -116,13 +116,13 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 	args, err = genhighbay.EncodeConfirmIntentPayload(&genhighbay.ConfirmIntentPayload{
 		ChangeID:             changeID,
 		RequestRevision:      proposed.RequestRevision,
-		ReviewedPredecessors: proposed.BasedOn,
+		ReviewedPredecessors: agreement.Review.Predecessors,
 		Answers:              map[string]string{},
 		Examples:             proposed.Examples,
 		WaiveSkeptic:         true,
 		WaiveReviewID:        agreement.ReviewID,
-		ReviewedChoices:      agreement.Choices,
-		ReviewedRemovals:     agreement.Removals,
+		ReviewedChoices:      agreement.Review.Choices,
+		ReviewedRemovals:     agreement.Review.Removals,
 	})
 	require.NoError(t, err)
 	card, err := genhighbay.DecodeChangeCard(trustedSuiteCall(t, setupCtx, client, "confirm_intent", args))

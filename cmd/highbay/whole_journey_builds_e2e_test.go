@@ -511,13 +511,13 @@ func (j *wholeJourney) agreeChange(t *testing.T, changeID string, p journeyPropo
 	confirmed, err := j.user.ConfirmIntent(ctx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:             changeID,
 		RequestRevision:      proposed.RequestRevision,
-		ReviewedPredecessors: proposed.BasedOn,
+		ReviewedPredecessors: agreement.Review.Predecessors,
 		Answers:              map[string]string{},
 		Examples:             proposed.Examples,
 		WaiveSkeptic:         true,
 		WaiveReviewID:        agreement.ReviewID,
-		ReviewedChoices:      agreement.Choices,
-		ReviewedRemovals:     agreement.Removals,
+		ReviewedChoices:      agreement.Review.Choices,
+		ReviewedRemovals:     agreement.Review.Removals,
 	})
 	require.NoError(t, err)
 	assert.Equal(t, controlplane.StatusConfirmed, confirmed.Status)

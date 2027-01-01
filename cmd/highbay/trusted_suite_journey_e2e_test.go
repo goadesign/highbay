@@ -85,6 +85,7 @@ func studioWaiverAgreement(
 	})
 	require.NoError(t, err)
 	require.NotNil(t, snapshot.Agreement)
+	require.NotNil(t, snapshot.Agreement.Review)
 	require.Equal(t, "skeptic_running", snapshot.Agreement.State)
 	require.NotNil(t, snapshot.Agreement.ReviewID)
 	require.NotEmpty(t, *snapshot.Agreement.ReviewID)
@@ -213,13 +214,13 @@ func assertVerifyRefusedWithoutBuild(
 	args, err = genhighbay.EncodeConfirmIntentPayload(&genhighbay.ConfirmIntentPayload{
 		ChangeID:             changeID,
 		RequestRevision:      proposed.RequestRevision,
-		ReviewedPredecessors: proposed.BasedOn,
+		ReviewedPredecessors: agreement.Review.Predecessors,
 		Answers:              map[string]string{},
 		Examples:             proposed.Examples,
 		WaiveSkeptic:         true,
 		WaiveReviewID:        agreement.ReviewID,
-		ReviewedChoices:      agreement.Choices,
-		ReviewedRemovals:     agreement.Removals,
+		ReviewedChoices:      agreement.Review.Choices,
+		ReviewedRemovals:     agreement.Review.Removals,
 	})
 	require.NoError(t, err)
 	card, err := genhighbay.DecodeChangeCard(trustedSuiteCall(t, stepContext(t, journeyQuickWait), client, "confirm_intent", args))

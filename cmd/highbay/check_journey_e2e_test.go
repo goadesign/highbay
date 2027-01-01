@@ -218,13 +218,13 @@ func journeyBuild(
 	confirmed, err := user.ConfirmIntent(confirmCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:             proposed.ChangeID,
 		RequestRevision:      proposed.RequestRevision,
-		ReviewedPredecessors: proposed.BasedOn,
+		ReviewedPredecessors: agreement.Review.Predecessors,
 		Answers:              map[string]string{},
 		Examples:             proposed.Examples,
 		WaiveSkeptic:         true,
 		WaiveReviewID:        agreement.ReviewID,
-		ReviewedChoices:      agreement.Choices,
-		ReviewedRemovals:     agreement.Removals,
+		ReviewedChoices:      agreement.Review.Choices,
+		ReviewedRemovals:     agreement.Review.Removals,
 	})
 	require.NoError(t, err)
 	buildCtx, cancelBuild := context.WithTimeout(t.Context(), journeyCallTimeout)
