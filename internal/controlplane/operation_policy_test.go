@@ -162,6 +162,8 @@ func TestArchitectStepEndsWithItsResult(t *testing.T) {
 	ready := next("architect", genhighbay.NewBriefNextActionReadyToDraft(&genhighbay.ReadyToDraft{}))
 	continueDesign := next("architect", genhighbay.NewBriefNextActionContinueDesign(&genhighbay.ContinueDesign{Commit: current}))
 	payloads := map[string]any{
+		"begin_change":             &genhighbay.BeginChangePayload{Brief: "Track refund requests."},
+		"begin_migration_change":   &genhighbay.BeginMigrationChangePayload{ChangeID: id},
 		"get_brief":                &genhighbay.GetBriefPayload{ChangeID: id},
 		"record_brief_outcomes":    &genhighbay.RecordBriefOutcomesPayload{ChangeID: id},
 		"address_brief_correction": &genhighbay.AddressBriefCorrectionPayload{ChangeID: id},
@@ -171,9 +173,11 @@ func TestArchitectStepEndsWithItsResult(t *testing.T) {
 		next                     *genhighbay.BriefNextActionOutcome // nil refuses the operation
 		want                     string                             // the step afterwards, "" for none
 	}{
+		{"new request waiting on Start", "begin_change", "Reading the brief", startRequest, ""},
+		{"migration ready for outcomes", "begin_migration_change", "Reading the brief", record, "Reading the brief"},
 		{"read told to restart at the current commit", "get_brief", "Reading the brief", restart, ""},
 		{"read with outcomes to record", "get_brief", "Reading the brief", record, "Reading the brief"},
-		{"refused read", "get_brief", "Reading the brief", nil, "Updating the design draft"},
+		{"refused read", "get_brief", "Reading the brief", nil, "Preparing the proposal"},
 		{"outcomes recorded while the checks run", "record_brief_outcomes", "Defining outcomes", checks, ""},
 		{"outcomes recorded before the person's Start", "record_brief_outcomes", "Defining outcomes", startRequest, ""},
 		{"outcomes recorded, ready to draft", "record_brief_outcomes", "Defining outcomes", ready, "Drafting the proposal"},
@@ -201,12 +205,12 @@ func TestArchitectStepEndsWithItsResult(t *testing.T) {
 				require.NoError(t, err)
 				return *snapshot.Roles[0]
 			}
-			// An earlier accepted step, which a refusal restores and a wait does not.
-			draft := authorizeOperation("update_draft", func(context.Context, any) (any, error) {
-				return nil, nil
-			}, recorder, cp.beginOperationActivity, ignoreOperation)
-			_, err := draft(guide, nil)
-			require.NoError(t, err)
+			// Only a refusal restores the earlier request's accepted step.
+			previous := cp.beginOperationActivity(guide, Principal{ID: owner, Kind: CallerGuide},
+				"propose_change", &genhighbay.ProposeChangePayload{ChangeID: "earlier"})
+			require.NotNil(t, previous)
+			previous(nil, true)
+			require.Equal(t, new("earlier"), architect().ActiveChangeID)
 
 			var running genhighbay.TeamRoleState
 			operation := authorizeOperation(tt.operation, func(context.Context, any) (any, error) {
@@ -214,18 +218,25 @@ func TestArchitectStepEndsWithItsResult(t *testing.T) {
 				switch {
 				case tt.next == nil:
 					return nil, genhighbay.MakeNotFound(errors.New("no such request"))
+				case tt.operation == "begin_change" || tt.operation == "begin_migration_change":
+					return &genhighbay.BegunChange{Request: genhighbay.NewRequestOpeningOpened(
+						&genhighbay.ArchitectBrief{ChangeID: id, NextAction: tt.next},
+					)}, nil
 				case tt.operation == "get_brief":
 					return &genhighbay.ArchitectBrief{ChangeID: id, NextAction: tt.next}, nil
 				default:
 					return &genhighbay.BriefDirectionStatus{NextAction: tt.next}, nil
 				}
 			}, recorder, cp.beginOperationActivity, ignoreOperation)
-			_, err = operation(guide, payloads[tt.operation])
+			_, err := operation(guide, payloads[tt.operation])
 			assert.Equal(t, tt.next == nil, err != nil)
 			assert.Equal(t, new(tt.running), running.Activity, "the operation's step while it runs")
 			after := architect()
 			if tt.want != "" {
 				assert.Equal(t, new(tt.want), after.Activity)
+				if tt.operation == "begin_migration_change" {
+					assert.Equal(t, new(id), after.ActiveChangeID)
+				}
 				return
 			}
 			assert.Nil(t, after.Activity)

@@ -171,6 +171,20 @@ func TestListChangesKeepsEarlierRevisionRuns(t *testing.T) {
 	assert.Equal(t, runID, history.Runs[1].RunID)
 	assert.Equal(t, first.RequestRevision, history.Runs[1].RequestRevision)
 	assert.False(t, history.Runs[1].InputsCurrent)
+
+	// Damage to the open build's history must not hide either the verified
+	// request or an unrelated proposal that the Architect needs to reopen.
+	other := saveProposedCardFixture(t, cp, "alice@example.com", "chg-other",
+		"Show pending refunds.", refundAnalysis("Show pending refunds."))
+	require.NoError(t, os.WriteFile(filepath.Join(cp.cards.dir, madeFromFileName), []byte("{"), 0o600))
+	for _, card := range []*genhighbay.ChangeCard{second, other} {
+		detail, err := cp.GetChange(agreedGuide, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
+		require.NoError(t, err)
+		assert.Equal(t, card.RequestRevision, detail.Card.RequestRevision)
+		require.NotNil(t, detail.Verification)
+		assert.True(t, detail.Verification.VerificationUnreadable)
+		assert.Nil(t, detail.Verification.LatestVerification)
+	}
 }
 
 // TestListChangesCurrentInputsFollowStoredSuite reopens the same records under
