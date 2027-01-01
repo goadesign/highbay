@@ -11860,6 +11860,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     display: grid;
     gap: var(--s2);
   }
+  .verdict-merge-destination {
+    font-size: 13.5px;
+    line-height: 1.45;
+    color: var(--muted);
+  }
   .verdict-decide-actions > .ui-button {
     inline-size: 100%;
     justify-content: center;
@@ -13617,6 +13622,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     flex-wrap: wrap;
     align-items: center;
     gap: var(--s2);
+  }
+  .repair-merge-destination {
+    font-size: 13.5px;
+    line-height: 1.45;
+    color: var(--muted);
   }
   .adoption-actions > .ui-button[data-primary-action=true][aria-disabled=true]:not(:disabled, [aria-busy=true]) {
     background-color: var(--surface-2);
@@ -141004,6 +141014,15 @@ onClick: () => onApprove(repair.repair_id, candidate.commit, candidate.candidate
 children: pending === "approve" ? "Merging ".concat(mergeName, "\u2026") : "Approve and merge ".concat(mergeName)
 }
 ),
+/* @__PURE__ */ (0, import_jsx_runtime90.jsxs)("span", { className: "repair-merge-destination", children: [
+"into ",
+/* @__PURE__ */ (0, import_jsx_runtime90.jsx)("code", { children: repair.target_branch }),
+" \xB7 ",
+candidate.changed_files.length,
+" changed",
+" ",
+candidate.changed_files.length === 1 ? "file" : "files"
+] }),
 showDiscard ? /* @__PURE__ */ (0, import_jsx_runtime90.jsx)(
 WorkspaceWriteButton,
 {
@@ -153037,10 +153056,10 @@ var import_react105 = __toESM(require_react(), 1);
 var import_react101 = __toESM(require_react(), 1);
 var import_jsx_runtime134 = __toESM(require_jsx_runtime(), 1);
 function useMergeReview(request, offer, offline) {
-let runID = offer?.runID, key = JSON.stringify([runID, offer?.branch, offer?.head]), [attempt, setAttempt] = (0, import_react101.useState)(0), [preparation, setPreparation] = (0, import_react101.useState)(), current = preparation?.key === key ? preparation : void 0, requiresReload = (0, import_react101.useContext)(WorkspaceReloadContext) !== void 0, requiresReloadRef = (0, import_react101.useRef)(requiresReload);
+let runID = offer?.runID, key = JSON.stringify([runID, offer?.branch, offer?.head]), [attempt, setAttempt] = (0, import_react101.useState)(0), [preparation, setPreparation] = (0, import_react101.useState)(), [fileCount, setFileCount] = (0, import_react101.useState)(), current = preparation?.key === key ? preparation : void 0, requiresReload = (0, import_react101.useContext)(WorkspaceReloadContext) !== void 0, requiresReloadRef = (0, import_react101.useRef)(requiresReload);
 requiresReloadRef.current = requiresReload;
 let reloadMessage = "Reload this page to prepare the merge comparison.", needsReload = requiresReload && current?.state === "blocked";
-return (0, import_react101.useEffect)(() => {
+(0, import_react101.useEffect)(() => {
 if (runID === void 0 || offline) return;
 if (requiresReloadRef.current) {
 setPreparation((previous) => previous?.key === key && previous.state === "ready" ? previous : { key, state: "blocked", message: reloadMessage });
@@ -153050,10 +153069,19 @@ let controller = new AbortController();
 return setPreparation({ key, state: "loading" }), request("prepare_merge_review", { run_id: runID }, controller.signal).then((response) => {
 controller.signal.aborted || setPreparation(response.ok ? { key, state: "ready", review: response.result } : response.body?.name === "merge_already_recorded" ? { key, state: "recorded", message: response.message } : { key, state: "blocked", message: response.message, conflict: response.body?.name === "merge_conflict" });
 }), () => controller.abort();
-}, [attempt, key, offline, request, runID]), {
+}, [attempt, key, offline, request, runID]);
+let readyKey = current?.state === "ready" ? current.key : void 0, readyReviewID = current?.state === "ready" ? current.review.id : void 0;
+return (0, import_react101.useEffect)(() => {
+if (readyKey === void 0 || readyReviewID === void 0 || runID === void 0 || offline) return;
+let controller = new AbortController();
+return request("list_merge_review_files", { run_id: runID, review_id: readyReviewID, offset: 0 }, controller.signal).then((response) => {
+controller.signal.aborted || (response.ok && response.result.total_count !== void 0 ? setFileCount({ key: readyKey, count: response.result.total_count }) : !response.ok && response.body?.name === "stale_merge_review" && setPreparation((previous) => previous?.key === readyKey ? { key: readyKey, state: "blocked", message: "The merge comparison changed. Reopen Review changes." } : previous));
+}), () => controller.abort();
+}, [offline, readyKey, readyReviewID, request, runID]), {
 review: runID === void 0 || offline || current?.state !== "ready" ? void 0 : current.review,
 loading: runID !== void 0 && !offline && (current === void 0 || current.state === "loading"),
 recorded: current?.state === "recorded",
+fileCount: readyKey !== void 0 && fileCount?.key === readyKey ? fileCount.count : void 0,
 needsReload,
 conflict: !offline && !needsReload && current?.state === "blocked" && current.conflict === !0,
 message: needsReload ? reloadMessage : current?.state === "blocked" || current?.state === "recorded" ? current.message : void 0,
@@ -154454,6 +154482,11 @@ review === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime138.jsx)("small
 reviewOpener === void 0 ? conflictEvidence : null,
 preparation.recorded ? null : /* @__PURE__ */ (0, import_jsx_runtime138.jsxs)("div", { className: "verdict-decide-actions", children: [
 onMerge === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime138.jsx)(WorkspaceWriteButton, { variant: "primary", ...mergeControl, onClick: () => void applyReview(onMerge), children: pending ? "Merging\u2026" : approvalSaved ? "Merge" : "Approve and merge" }),
+onMerge === void 0 || review === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime138.jsxs)("span", { className: "verdict-merge-destination", children: [
+"into ",
+/* @__PURE__ */ (0, import_jsx_runtime138.jsx)("code", { children: review.destination.branch }),
+preparation.fileCount === void 0 ? null : " \xB7 ".concat(preparation.fileCount, " changed ").concat(preparation.fileCount === 1 ? "file" : "files")
+] }),
 previous === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime138.jsx)(WorkspaceWriteButton, { variant: "secondary", ...mergeControl, onClick: () => setConfirmPrevious(previous), children: "Merge last verified result" })
 ] })
 ]

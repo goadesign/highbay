@@ -176,6 +176,12 @@
   gap: var(--s2);
 }
 
+.repair-merge-destination {
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
 .adoption-actions > .ui-button[data-primary-action="true"][aria-disabled="true"]:not(:disabled, [aria-busy="true"]) {
   background-color: var(--surface-2);
   border-color: var(--border-strong);

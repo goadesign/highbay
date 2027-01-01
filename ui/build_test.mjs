@@ -4295,6 +4295,8 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   );
   assert.match(unconfirmedHtml, /<button[^>]*disabled=""[^>]*>Approve and merge fix<\/button>/,
     "Approve must stay disabled until the owner checks deliberate confirmation");
+  assert.match(unconfirmedHtml, /into <code>main<\/code> · \d+ changed files?/,
+    "the destination branch and changed-file count sit beside Approve and merge fix");
 
   const manyChangedTests = Array.from({ length: 2_000 }, (_, index) => ({
     path: `internal/example${index}/status_test.go`, change: "modified", category: "test",
@@ -11310,6 +11312,7 @@ test("a verdict's merge decisions, Check again and Set aside keep focus through 
     const render = (availability, decisions) => React.act(async () => root.render(React.createElement(VerdictView, {
       address: { kind: "verdict", id: "chg-1", runID: "run-2" }, result: run,
       request: async (operation) => {
+        if (operation === "list_merge_review_files") return { ok: true, result: { files: [], total_count: 2 } };
         if (operation !== "prepare_merge_review") throw new Error(`unexpected request ${operation}`);
         await held;
         if (refusal !== undefined) return { ok: false, message: refusal.message, body: refusal };
@@ -11332,6 +11335,9 @@ test("a verdict's merge decisions, Check again and Set aside keep focus through 
     const setAside = window.document.querySelector('[aria-label="Set aside Add refund limit"]');
     assert.deepEqual([merge.disabled, merge.getAttribute("aria-disabled")], [false, null],
       "Approve and merge is ready once the merge comparison is read");
+    await React.act(async () => {});
+    assert.ok(window.document.querySelector(".verdict-merge-destination")?.textContent.includes("into main · 2 changed files"),
+      "the destination branch and changed-file count sit beside Approve and merge");
     await render("reconnecting", current);
     for (const control of [merge, checkAgain, setAside]) {
       control.focus();
