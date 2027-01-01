@@ -40,9 +40,8 @@ type ProposeChangeRequestBody struct {
 type ReviseChangeRequestBody struct {
 	// Change identifier.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
-	// request_revision of the latest revision you read: the proposed revision's
-	// when the change shows one waiting (proposed_revision.request_revision),
-	// otherwise the change's own.
+	// Use card.proposed_revision.request_revision when get_change shows a waiting
+	// proposal, otherwise card.request_revision.
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
 	// The change's complete feature request as it now stands, restated in full
 	// from what the user asked for and the answers they chose: every user-stated
@@ -446,6 +445,13 @@ type RerunBaselineCheckRequestBody struct {
 	// Operation ID of the current failed, cleanup_pending or cleanup_unverified
 	// baseline displayed in Discover.
 	OpID string `form:"op_id" json:"op_id" xml:"op_id"`
+}
+
+// ReopenDiscardedRepairRequestBody is the type of the "highbay" service
+// "reopen_discarded_repair" endpoint HTTP request body.
+type ReopenDiscardedRepairRequestBody struct {
+	// The exact discard shown when the owner opened the retained attempt.
+	RetentionID string `form:"retention_id" json:"retention_id" xml:"retention_id"`
 }
 
 // RestoreMissingWorkingCopyRequestBody is the type of the "highbay" service
@@ -954,233 +960,15 @@ type ReportDesignUpdateAttentionRequestBody struct {
 // ProposeChangeResponseBody is the type of the "highbay" service
 // "propose_change" endpoint HTTP response body.
 type ProposeChangeResponseBody struct {
-	// Change identifier.
-	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
-	// Checkpoint status (needs_confirmation or confirmed).
-	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
-	// The change's complete feature request as this revision states it.
-	Prompt *string `form:"prompt,omitempty" json:"prompt,omitempty" xml:"prompt,omitempty"`
-	// What this revision changes and why, as revise_change recorded it. Absent on
-	// the initial proposal. Confirming or adopting keeps it. It is saved with the
-	// revision but is not part of request_revision, which covers prompt and the
-	// rest of the card's content.
-	RevisionNote *string `form:"revision_note,omitempty" json:"revision_note,omitempty" xml:"revision_note,omitempty"`
-	// Plain-English summary of the proposed change from propose_change or
-	// revise_change. confirm_intent does not rewrite this text; when status is
-	// confirmed, answers records the owner's resolutions for ambiguities.
-	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
-	// Domain questions surfaced at CP1, retained for audit after confirmation.
-	Ambiguities []*AmbiguityQuestionResponseBody `form:"ambiguities,omitempty" json:"ambiguities,omitempty" xml:"ambiguities,omitempty"`
-	// Earlier Change Card answers shown beside the Story options that carry them,
-	// in question order.
-	QuestionCarries []*QuestionCarryResponseBody `form:"question_carries,omitempty" json:"question_carries,omitempty" xml:"question_carries,omitempty"`
-	// Earlier answers the unconfirmed revision changes or drops. A pending
-	// proposal reports its reviews inside proposed_revision.
-	EarlierAnswerReviews []*EarlierAnswerReviewResponseBody `form:"earlier_answer_reviews,omitempty" json:"earlier_answer_reviews,omitempty" xml:"earlier_answer_reviews,omitempty"`
-	// Agreed acceptance examples the unconfirmed revision drops or edits. A
-	// pending proposal reports its reviews inside proposed_revision.
-	EarlierExampleReviews []*EarlierExampleReviewResponseBody `form:"earlier_example_reviews,omitempty" json:"earlier_example_reviews,omitempty" xml:"earlier_example_reviews,omitempty"`
-	// Agreed preserved behaviors the unconfirmed revision no longer lists. A
-	// pending proposal reports its reviews inside proposed_revision.
-	EarlierPreservedReviews []*EarlierPreservedReviewResponseBody `form:"earlier_preserved_reviews,omitempty" json:"earlier_preserved_reviews,omitempty" xml:"earlier_preserved_reviews,omitempty"`
-	// Owner-confirmed answers keyed by ambiguity question ID when status is
-	// confirmed and ambiguities is non-empty (empty when a confirmed card has no
-	// ambiguity questions). Each answer equals one of its question's declared
-	// options and takes precedence over open phrasing in summary.
-	Answers map[string]string `form:"answers,omitempty" json:"answers,omitempty" xml:"answers,omitempty"`
-	// Concrete examples mapped to evaluator checks.
-	Examples []*AcceptanceExampleResponseBody `form:"examples,omitempty" json:"examples,omitempty" xml:"examples,omitempty"`
-	// Existing contract invariants preserved by this change.
-	PreservedBehaviors []string `form:"preserved_behaviors,omitempty" json:"preserved_behaviors,omitempty" xml:"preserved_behaviors,omitempty"`
-	// Evaluated domain Stories adopted from refresh_story for this Change Card
-	// revision in declaration order; omitted when the card has no Stories.
-	// Included in request_revision.
-	Stories []*StorySummaryResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
-	// Earlier design revisions in design order. A proposal names the revisions
-	// used to prepare it. An agreement names the exact earlier agreements it used
-	// and any drafts that were still waiting when it was saved. A waiting draft
-	// supplies no authorized choice. Empty for a standalone change. Highbay checks
-	// the earlier commitments before adding this agreement to a build.
-	BasedOn []*ChangeRevisionResponseBody `form:"based_on,omitempty" json:"based_on,omitempty" xml:"based_on,omitempty"`
-	// User who confirmed the Change Card.
-	ConfirmedBy *string `form:"confirmed_by,omitempty" json:"confirmed_by,omitempty" xml:"confirmed_by,omitempty"`
-	// SHA-256 digest of the canonical versioned Change Card.
-	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
-	// Skeptic review state for this revision: pending, running, reviewed,
-	// same_model_family, waived_while_running, or did_not_run.
-	SkepticStatus *string `form:"skeptic_status,omitempty" json:"skeptic_status,omitempty" xml:"skeptic_status,omitempty"`
-	// Findings submitted by the Skeptic for this revision or carried forward by
-	// target key.
-	SkepticFindings []*SkepticFindingResponseBody `form:"skeptic_findings,omitempty" json:"skeptic_findings,omitempty" xml:"skeptic_findings,omitempty"`
-	// Checkpoint 5 approval of this revision, present while suite_commit is still
-	// the tests' commit chosen for this revision and (when a promotion target is
-	// configured) the promotion target's current binary digests still equal
-	// artifacts on this read. It is absent before approve_merge succeeds, whenever
-	// the chosen tests' commit or the staged binary digests have changed since,
-	// and whenever a configured promotion target's staged binaries cannot be
-	// verified (see unverified_approval). It is never hashed into request_revision.
-	Approval *PromotionApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
-	// Saved Checkpoint 5 approval of this revision when suite_commit still matches
-	// the chosen tests' commit and promotion settings are configured, but the
-	// staged binaries could not be verified on this read. At most one of approval
-	// or unverified_approval is set. It is never saved to disk or hashed into
-	// request_revision.
-	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
-	// The latest landing Highbay recorded for this change, returned by get_change
-	// when available. It may name an earlier request_revision. get_build reports
-	// the open build's own result.
-	LastMerge *MergedChangeResponseBody `form:"last_merge,omitempty" json:"last_merge,omitempty" xml:"last_merge,omitempty"`
-	// The owner's recorded approval of the exact target and run in last_merge,
-	// returned by get_change when the change has that approval saved. This
-	// describes a past decision and grants no authorization for a new candidate or
-	// promotion.
-	LandedApproval *PromotionApprovalResponseBody `form:"landed_approval,omitempty" json:"landed_approval,omitempty" xml:"landed_approval,omitempty"`
-	// Answers the user chose on this revision and has not confirmed, keyed by
-	// ambiguity question ID, that the revision already implements: each is one of
-	// its question's options, and is that question's draft_option when it names
-	// one, so confirm_intent accepts it as it stands. Reported on the change's
-	// latest revision: here while no proposal waits, otherwise on
-	// proposed_revision. send_team_message records them from a revise_answers
-	// context. A revision that keeps the question must still accept the answer,
-	// and carries it over unless it adds other options to the question, which the
-	// user then answers again; on an agreed revision an answer here can equal the
-	// confirmed one, when the user took back a change they had asked for. Never
-	// part of request_revision.
-	DraftAnswers map[string]string `form:"draft_answers,omitempty" json:"draft_answers,omitempty" xml:"draft_answers,omitempty"`
-	// Answers the user asked the guide to implement on this revision, keyed by
-	// ambiguity question ID, that the revision does not implement yet: the user's
-	// own text, or an option other than the question's draft_option. Reported on
-	// the change's latest revision: here while no proposal waits, otherwise on
-	// proposed_revision. revise_change accepts a new revision only when it keeps
-	// each of these questions with the answer as its draft_option; they then
-	// appear in that revision's draft_answers. Never part of request_revision.
-	PendingAnswers map[string]string `form:"pending_answers,omitempty" json:"pending_answers,omitempty" xml:"pending_answers,omitempty"`
-	// The revision the guide proposed beside this confirmed revision, while it
-	// waits for the user to adopt or decline it; absent otherwise. This card's own
-	// fields describe the revision in force.
-	ProposedRevision *ProposedRevisionResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
-	// The accepted proposal's waived review. When reported is false, the Skeptic
-	// reads and reports on proposal_revision even if another proposal is waiting.
-	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
-	// The change owner's current Design updates history, available when the user
-	// reads this change with get_change.
-	DesignUpdates *DesignUpdatesResponseBody `form:"design_updates,omitempty" json:"design_updates,omitempty" xml:"design_updates,omitempty"`
+	// What Highbay could open after saving the proposal.
+	Design *DesignOpeningResponseBody `form:"design,omitempty" json:"design,omitempty" xml:"design,omitempty"`
 }
 
 // ReviseChangeResponseBody is the type of the "highbay" service
 // "revise_change" endpoint HTTP response body.
 type ReviseChangeResponseBody struct {
-	// Change identifier.
-	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
-	// Checkpoint status (needs_confirmation or confirmed).
-	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
-	// The change's complete feature request as this revision states it.
-	Prompt *string `form:"prompt,omitempty" json:"prompt,omitempty" xml:"prompt,omitempty"`
-	// What this revision changes and why, as revise_change recorded it. Absent on
-	// the initial proposal. Confirming or adopting keeps it. It is saved with the
-	// revision but is not part of request_revision, which covers prompt and the
-	// rest of the card's content.
-	RevisionNote *string `form:"revision_note,omitempty" json:"revision_note,omitempty" xml:"revision_note,omitempty"`
-	// Plain-English summary of the proposed change from propose_change or
-	// revise_change. confirm_intent does not rewrite this text; when status is
-	// confirmed, answers records the owner's resolutions for ambiguities.
-	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
-	// Domain questions surfaced at CP1, retained for audit after confirmation.
-	Ambiguities []*AmbiguityQuestionResponseBody `form:"ambiguities,omitempty" json:"ambiguities,omitempty" xml:"ambiguities,omitempty"`
-	// Earlier Change Card answers shown beside the Story options that carry them,
-	// in question order.
-	QuestionCarries []*QuestionCarryResponseBody `form:"question_carries,omitempty" json:"question_carries,omitempty" xml:"question_carries,omitempty"`
-	// Earlier answers the unconfirmed revision changes or drops. A pending
-	// proposal reports its reviews inside proposed_revision.
-	EarlierAnswerReviews []*EarlierAnswerReviewResponseBody `form:"earlier_answer_reviews,omitempty" json:"earlier_answer_reviews,omitempty" xml:"earlier_answer_reviews,omitempty"`
-	// Agreed acceptance examples the unconfirmed revision drops or edits. A
-	// pending proposal reports its reviews inside proposed_revision.
-	EarlierExampleReviews []*EarlierExampleReviewResponseBody `form:"earlier_example_reviews,omitempty" json:"earlier_example_reviews,omitempty" xml:"earlier_example_reviews,omitempty"`
-	// Agreed preserved behaviors the unconfirmed revision no longer lists. A
-	// pending proposal reports its reviews inside proposed_revision.
-	EarlierPreservedReviews []*EarlierPreservedReviewResponseBody `form:"earlier_preserved_reviews,omitempty" json:"earlier_preserved_reviews,omitempty" xml:"earlier_preserved_reviews,omitempty"`
-	// Owner-confirmed answers keyed by ambiguity question ID when status is
-	// confirmed and ambiguities is non-empty (empty when a confirmed card has no
-	// ambiguity questions). Each answer equals one of its question's declared
-	// options and takes precedence over open phrasing in summary.
-	Answers map[string]string `form:"answers,omitempty" json:"answers,omitempty" xml:"answers,omitempty"`
-	// Concrete examples mapped to evaluator checks.
-	Examples []*AcceptanceExampleResponseBody `form:"examples,omitempty" json:"examples,omitempty" xml:"examples,omitempty"`
-	// Existing contract invariants preserved by this change.
-	PreservedBehaviors []string `form:"preserved_behaviors,omitempty" json:"preserved_behaviors,omitempty" xml:"preserved_behaviors,omitempty"`
-	// Evaluated domain Stories adopted from refresh_story for this Change Card
-	// revision in declaration order; omitted when the card has no Stories.
-	// Included in request_revision.
-	Stories []*StorySummaryResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
-	// Earlier design revisions in design order. A proposal names the revisions
-	// used to prepare it. An agreement names the exact earlier agreements it used
-	// and any drafts that were still waiting when it was saved. A waiting draft
-	// supplies no authorized choice. Empty for a standalone change. Highbay checks
-	// the earlier commitments before adding this agreement to a build.
-	BasedOn []*ChangeRevisionResponseBody `form:"based_on,omitempty" json:"based_on,omitempty" xml:"based_on,omitempty"`
-	// User who confirmed the Change Card.
-	ConfirmedBy *string `form:"confirmed_by,omitempty" json:"confirmed_by,omitempty" xml:"confirmed_by,omitempty"`
-	// SHA-256 digest of the canonical versioned Change Card.
-	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
-	// Skeptic review state for this revision: pending, running, reviewed,
-	// same_model_family, waived_while_running, or did_not_run.
-	SkepticStatus *string `form:"skeptic_status,omitempty" json:"skeptic_status,omitempty" xml:"skeptic_status,omitempty"`
-	// Findings submitted by the Skeptic for this revision or carried forward by
-	// target key.
-	SkepticFindings []*SkepticFindingResponseBody `form:"skeptic_findings,omitempty" json:"skeptic_findings,omitempty" xml:"skeptic_findings,omitempty"`
-	// Checkpoint 5 approval of this revision, present while suite_commit is still
-	// the tests' commit chosen for this revision and (when a promotion target is
-	// configured) the promotion target's current binary digests still equal
-	// artifacts on this read. It is absent before approve_merge succeeds, whenever
-	// the chosen tests' commit or the staged binary digests have changed since,
-	// and whenever a configured promotion target's staged binaries cannot be
-	// verified (see unverified_approval). It is never hashed into request_revision.
-	Approval *PromotionApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
-	// Saved Checkpoint 5 approval of this revision when suite_commit still matches
-	// the chosen tests' commit and promotion settings are configured, but the
-	// staged binaries could not be verified on this read. At most one of approval
-	// or unverified_approval is set. It is never saved to disk or hashed into
-	// request_revision.
-	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
-	// The latest landing Highbay recorded for this change, returned by get_change
-	// when available. It may name an earlier request_revision. get_build reports
-	// the open build's own result.
-	LastMerge *MergedChangeResponseBody `form:"last_merge,omitempty" json:"last_merge,omitempty" xml:"last_merge,omitempty"`
-	// The owner's recorded approval of the exact target and run in last_merge,
-	// returned by get_change when the change has that approval saved. This
-	// describes a past decision and grants no authorization for a new candidate or
-	// promotion.
-	LandedApproval *PromotionApprovalResponseBody `form:"landed_approval,omitempty" json:"landed_approval,omitempty" xml:"landed_approval,omitempty"`
-	// Answers the user chose on this revision and has not confirmed, keyed by
-	// ambiguity question ID, that the revision already implements: each is one of
-	// its question's options, and is that question's draft_option when it names
-	// one, so confirm_intent accepts it as it stands. Reported on the change's
-	// latest revision: here while no proposal waits, otherwise on
-	// proposed_revision. send_team_message records them from a revise_answers
-	// context. A revision that keeps the question must still accept the answer,
-	// and carries it over unless it adds other options to the question, which the
-	// user then answers again; on an agreed revision an answer here can equal the
-	// confirmed one, when the user took back a change they had asked for. Never
-	// part of request_revision.
-	DraftAnswers map[string]string `form:"draft_answers,omitempty" json:"draft_answers,omitempty" xml:"draft_answers,omitempty"`
-	// Answers the user asked the guide to implement on this revision, keyed by
-	// ambiguity question ID, that the revision does not implement yet: the user's
-	// own text, or an option other than the question's draft_option. Reported on
-	// the change's latest revision: here while no proposal waits, otherwise on
-	// proposed_revision. revise_change accepts a new revision only when it keeps
-	// each of these questions with the answer as its draft_option; they then
-	// appear in that revision's draft_answers. Never part of request_revision.
-	PendingAnswers map[string]string `form:"pending_answers,omitempty" json:"pending_answers,omitempty" xml:"pending_answers,omitempty"`
-	// The revision the guide proposed beside this confirmed revision, while it
-	// waits for the user to adopt or decline it; absent otherwise. This card's own
-	// fields describe the revision in force.
-	ProposedRevision *ProposedRevisionResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
-	// The accepted proposal's waived review. When reported is false, the Skeptic
-	// reads and reports on proposal_revision even if another proposal is waiting.
-	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
-	// The change owner's current Design updates history, available when the user
-	// reads this change with get_change.
-	DesignUpdates *DesignUpdatesResponseBody `form:"design_updates,omitempty" json:"design_updates,omitempty" xml:"design_updates,omitempty"`
+	// What Highbay could open after saving the proposal.
+	Design *DesignOpeningResponseBody `form:"design,omitempty" json:"design,omitempty" xml:"design,omitempty"`
 }
 
 // ConfirmIntentResponseBody is the type of the "highbay" service
@@ -1302,117 +1090,11 @@ type ConfirmIntentResponseBody struct {
 // GetChangeResponseBody is the type of the "highbay" service "get_change"
 // endpoint HTTP response body.
 type GetChangeResponseBody struct {
-	// Change identifier.
-	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
-	// Checkpoint status (needs_confirmation or confirmed).
-	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
-	// The change's complete feature request as this revision states it.
-	Prompt *string `form:"prompt,omitempty" json:"prompt,omitempty" xml:"prompt,omitempty"`
-	// What this revision changes and why, as revise_change recorded it. Absent on
-	// the initial proposal. Confirming or adopting keeps it. It is saved with the
-	// revision but is not part of request_revision, which covers prompt and the
-	// rest of the card's content.
-	RevisionNote *string `form:"revision_note,omitempty" json:"revision_note,omitempty" xml:"revision_note,omitempty"`
-	// Plain-English summary of the proposed change from propose_change or
-	// revise_change. confirm_intent does not rewrite this text; when status is
-	// confirmed, answers records the owner's resolutions for ambiguities.
-	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
-	// Domain questions surfaced at CP1, retained for audit after confirmation.
-	Ambiguities []*AmbiguityQuestionResponseBody `form:"ambiguities,omitempty" json:"ambiguities,omitempty" xml:"ambiguities,omitempty"`
-	// Earlier Change Card answers shown beside the Story options that carry them,
-	// in question order.
-	QuestionCarries []*QuestionCarryResponseBody `form:"question_carries,omitempty" json:"question_carries,omitempty" xml:"question_carries,omitempty"`
-	// Earlier answers the unconfirmed revision changes or drops. A pending
-	// proposal reports its reviews inside proposed_revision.
-	EarlierAnswerReviews []*EarlierAnswerReviewResponseBody `form:"earlier_answer_reviews,omitempty" json:"earlier_answer_reviews,omitempty" xml:"earlier_answer_reviews,omitempty"`
-	// Agreed acceptance examples the unconfirmed revision drops or edits. A
-	// pending proposal reports its reviews inside proposed_revision.
-	EarlierExampleReviews []*EarlierExampleReviewResponseBody `form:"earlier_example_reviews,omitempty" json:"earlier_example_reviews,omitempty" xml:"earlier_example_reviews,omitempty"`
-	// Agreed preserved behaviors the unconfirmed revision no longer lists. A
-	// pending proposal reports its reviews inside proposed_revision.
-	EarlierPreservedReviews []*EarlierPreservedReviewResponseBody `form:"earlier_preserved_reviews,omitempty" json:"earlier_preserved_reviews,omitempty" xml:"earlier_preserved_reviews,omitempty"`
-	// Owner-confirmed answers keyed by ambiguity question ID when status is
-	// confirmed and ambiguities is non-empty (empty when a confirmed card has no
-	// ambiguity questions). Each answer equals one of its question's declared
-	// options and takes precedence over open phrasing in summary.
-	Answers map[string]string `form:"answers,omitempty" json:"answers,omitempty" xml:"answers,omitempty"`
-	// Concrete examples mapped to evaluator checks.
-	Examples []*AcceptanceExampleResponseBody `form:"examples,omitempty" json:"examples,omitempty" xml:"examples,omitempty"`
-	// Existing contract invariants preserved by this change.
-	PreservedBehaviors []string `form:"preserved_behaviors,omitempty" json:"preserved_behaviors,omitempty" xml:"preserved_behaviors,omitempty"`
-	// Evaluated domain Stories adopted from refresh_story for this Change Card
-	// revision in declaration order; omitted when the card has no Stories.
-	// Included in request_revision.
-	Stories []*StorySummaryResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
-	// Earlier design revisions in design order. A proposal names the revisions
-	// used to prepare it. An agreement names the exact earlier agreements it used
-	// and any drafts that were still waiting when it was saved. A waiting draft
-	// supplies no authorized choice. Empty for a standalone change. Highbay checks
-	// the earlier commitments before adding this agreement to a build.
-	BasedOn []*ChangeRevisionResponseBody `form:"based_on,omitempty" json:"based_on,omitempty" xml:"based_on,omitempty"`
-	// User who confirmed the Change Card.
-	ConfirmedBy *string `form:"confirmed_by,omitempty" json:"confirmed_by,omitempty" xml:"confirmed_by,omitempty"`
-	// SHA-256 digest of the canonical versioned Change Card.
-	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
-	// Skeptic review state for this revision: pending, running, reviewed,
-	// same_model_family, waived_while_running, or did_not_run.
-	SkepticStatus *string `form:"skeptic_status,omitempty" json:"skeptic_status,omitempty" xml:"skeptic_status,omitempty"`
-	// Findings submitted by the Skeptic for this revision or carried forward by
-	// target key.
-	SkepticFindings []*SkepticFindingResponseBody `form:"skeptic_findings,omitempty" json:"skeptic_findings,omitempty" xml:"skeptic_findings,omitempty"`
-	// Checkpoint 5 approval of this revision, present while suite_commit is still
-	// the tests' commit chosen for this revision and (when a promotion target is
-	// configured) the promotion target's current binary digests still equal
-	// artifacts on this read. It is absent before approve_merge succeeds, whenever
-	// the chosen tests' commit or the staged binary digests have changed since,
-	// and whenever a configured promotion target's staged binaries cannot be
-	// verified (see unverified_approval). It is never hashed into request_revision.
-	Approval *PromotionApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
-	// Saved Checkpoint 5 approval of this revision when suite_commit still matches
-	// the chosen tests' commit and promotion settings are configured, but the
-	// staged binaries could not be verified on this read. At most one of approval
-	// or unverified_approval is set. It is never saved to disk or hashed into
-	// request_revision.
-	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
-	// The latest landing Highbay recorded for this change, returned by get_change
-	// when available. It may name an earlier request_revision. get_build reports
-	// the open build's own result.
-	LastMerge *MergedChangeResponseBody `form:"last_merge,omitempty" json:"last_merge,omitempty" xml:"last_merge,omitempty"`
-	// The owner's recorded approval of the exact target and run in last_merge,
-	// returned by get_change when the change has that approval saved. This
-	// describes a past decision and grants no authorization for a new candidate or
-	// promotion.
-	LandedApproval *PromotionApprovalResponseBody `form:"landed_approval,omitempty" json:"landed_approval,omitempty" xml:"landed_approval,omitempty"`
-	// Answers the user chose on this revision and has not confirmed, keyed by
-	// ambiguity question ID, that the revision already implements: each is one of
-	// its question's options, and is that question's draft_option when it names
-	// one, so confirm_intent accepts it as it stands. Reported on the change's
-	// latest revision: here while no proposal waits, otherwise on
-	// proposed_revision. send_team_message records them from a revise_answers
-	// context. A revision that keeps the question must still accept the answer,
-	// and carries it over unless it adds other options to the question, which the
-	// user then answers again; on an agreed revision an answer here can equal the
-	// confirmed one, when the user took back a change they had asked for. Never
-	// part of request_revision.
-	DraftAnswers map[string]string `form:"draft_answers,omitempty" json:"draft_answers,omitempty" xml:"draft_answers,omitempty"`
-	// Answers the user asked the guide to implement on this revision, keyed by
-	// ambiguity question ID, that the revision does not implement yet: the user's
-	// own text, or an option other than the question's draft_option. Reported on
-	// the change's latest revision: here while no proposal waits, otherwise on
-	// proposed_revision. revise_change accepts a new revision only when it keeps
-	// each of these questions with the answer as its draft_option; they then
-	// appear in that revision's draft_answers. Never part of request_revision.
-	PendingAnswers map[string]string `form:"pending_answers,omitempty" json:"pending_answers,omitempty" xml:"pending_answers,omitempty"`
-	// The revision the guide proposed beside this confirmed revision, while it
-	// waits for the user to adopt or decline it; absent otherwise. This card's own
-	// fields describe the revision in force.
-	ProposedRevision *ProposedRevisionResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
-	// The accepted proposal's waived review. When reported is false, the Skeptic
-	// reads and reports on proposal_revision even if another proposal is waiting.
-	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
-	// The change owner's current Design updates history, available when the user
-	// reads this change with get_change.
-	DesignUpdates *DesignUpdatesResponseBody `form:"design_updates,omitempty" json:"design_updates,omitempty" xml:"design_updates,omitempty"`
+	// The Change Card, including any waiting proposal.
+	Card *ChangeCardResponseBody `form:"card,omitempty" json:"card,omitempty" xml:"card,omitempty"`
+	// For coding agents, the most recently accepted run and whether its inputs are
+	// still current.
+	Verification *ChangeVerificationResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
 }
 
 // DeclineRevisionResponseBody is the type of the "highbay" service
@@ -2689,6 +2371,9 @@ type GetWorkspaceResponseBody struct {
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
 	// Saved baseline test repair when the owner has started one.
 	TestRepair *TestRepairResponseBody `form:"test_repair,omitempty" json:"test_repair,omitempty" xml:"test_repair,omitempty"`
+	// Discarded repairs and legacy cleanups retained for this owner. Empty when
+	// there are no retained attempts.
+	DiscardedRepairs []*DiscardedRepairResponseBody `form:"discarded_repairs,omitempty" json:"discarded_repairs,omitempty" xml:"discarded_repairs,omitempty"`
 	// The acceptance-test check awaiting the owner's confirmation. It can outlive
 	// the Build that started it.
 	TesterCheckRecovery *TesterCheckRecoveryResponseBody `form:"tester_check_recovery,omitempty" json:"tester_check_recovery,omitempty" xml:"tester_check_recovery,omitempty"`
@@ -2833,8 +2518,8 @@ type SubmitBriefResponseBody struct {
 	Attachments []*BriefAttachmentInfoResponseBody `form:"attachments,omitempty" json:"attachments,omitempty" xml:"attachments,omitempty"`
 	// When Highbay first committed the brief.
 	SubmittedAt *string `form:"submitted_at,omitempty" json:"submitted_at,omitempty" xml:"submitted_at,omitempty"`
-	// When the Architect first opened the brief at its current scope. Absent until
-	// that read succeeds.
+	// When the Architect first opened the request at its current scope with no
+	// step waiting on the person.
 	ArchitectReadAt *string `form:"architect_read_at,omitempty" json:"architect_read_at,omitempty" xml:"architect_read_at,omitempty"`
 	// Where the change stands, the same value its Work row shows.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
@@ -2866,8 +2551,8 @@ type StartRepositoryBriefResponseBody struct {
 	Attachments []*BriefAttachmentInfoResponseBody `form:"attachments,omitempty" json:"attachments,omitempty" xml:"attachments,omitempty"`
 	// When Highbay first committed the brief.
 	SubmittedAt *string `form:"submitted_at,omitempty" json:"submitted_at,omitempty" xml:"submitted_at,omitempty"`
-	// When the Architect first opened the brief at its current scope. Absent until
-	// that read succeeds.
+	// When the Architect first opened the request at its current scope with no
+	// step waiting on the person.
 	ArchitectReadAt *string `form:"architect_read_at,omitempty" json:"architect_read_at,omitempty" xml:"architect_read_at,omitempty"`
 	// Where the change stands, the same value its Work row shows.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
@@ -2899,8 +2584,8 @@ type StartSavedRepositoryBriefResponseBody struct {
 	Attachments []*BriefAttachmentInfoResponseBody `form:"attachments,omitempty" json:"attachments,omitempty" xml:"attachments,omitempty"`
 	// When Highbay first committed the brief.
 	SubmittedAt *string `form:"submitted_at,omitempty" json:"submitted_at,omitempty" xml:"submitted_at,omitempty"`
-	// When the Architect first opened the brief at its current scope. Absent until
-	// that read succeeds.
+	// When the Architect first opened the request at its current scope with no
+	// step waiting on the person.
 	ArchitectReadAt *string `form:"architect_read_at,omitempty" json:"architect_read_at,omitempty" xml:"architect_read_at,omitempty"`
 	// Where the change stands, the same value its Work row shows.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
@@ -2939,8 +2624,8 @@ type ReadSubmittedBriefResponseBody struct {
 	Attachments []*BriefAttachmentInfoResponseBody `form:"attachments,omitempty" json:"attachments,omitempty" xml:"attachments,omitempty"`
 	// When Highbay first committed the brief.
 	SubmittedAt *string `form:"submitted_at,omitempty" json:"submitted_at,omitempty" xml:"submitted_at,omitempty"`
-	// When the Architect first opened the brief at its current scope. Absent until
-	// that read succeeds.
+	// When the Architect first opened the request at its current scope with no
+	// step waiting on the person.
 	ArchitectReadAt *string `form:"architect_read_at,omitempty" json:"architect_read_at,omitempty" xml:"architect_read_at,omitempty"`
 	// Where the change stands, the same value its Work row shows.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
@@ -2964,14 +2649,8 @@ type ReadSubmittedBriefResponseBody struct {
 // BeginChangeResponseBody is the type of the "highbay" service "begin_change"
 // endpoint HTTP response body.
 type BeginChangeResponseBody struct {
-	// Server-issued identity to name in propose_change.
-	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
-	// Current setup and next action for a first-use repository.
-	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
-	// Who acts next on this change and the exact step, derived like get_brief's: a
-	// repository setup step, the person's start of this same saved request, or the
-	// Architect's own step.
-	NextAction *BriefNextActionOutcomeResponseBody `form:"next_action,omitempty" json:"next_action,omitempty" xml:"next_action,omitempty"`
+	// The saved request or the call to open it if the read failed.
+	Request *RequestOpeningResponseBody `form:"request,omitempty" json:"request,omitempty" xml:"request,omitempty"`
 }
 
 // GetBriefResponseBody is the type of the "highbay" service "get_brief"
@@ -3220,14 +2899,8 @@ type StopRepositoryMigrationResponseBody struct {
 // BeginMigrationChangeResponseBody is the type of the "highbay" service
 // "begin_migration_change" endpoint HTTP response body.
 type BeginMigrationChangeResponseBody struct {
-	// Server-issued identity to name in propose_change.
-	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
-	// Current setup and next action for a first-use repository.
-	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
-	// Who acts next on this change and the exact step, derived like get_brief's: a
-	// repository setup step, the person's start of this same saved request, or the
-	// Architect's own step.
-	NextAction *BriefNextActionOutcomeResponseBody `form:"next_action,omitempty" json:"next_action,omitempty" xml:"next_action,omitempty"`
+	// The saved request or the call to open it if the read failed.
+	Request *RequestOpeningResponseBody `form:"request,omitempty" json:"request,omitempty" xml:"request,omitempty"`
 }
 
 // SkipLegacyCleanupResponseBody is the type of the "highbay" service
@@ -3302,6 +2975,9 @@ type SkipLegacyCleanupResponseBody struct {
 type StartLegacyCleanupResponseBody struct {
 	// The attempt the owner inspects, applies, or discards.
 	CleanupID *string `form:"cleanup_id,omitempty" json:"cleanup_id,omitempty" xml:"cleanup_id,omitempty"`
+	// The discard this active cleanup was reopened from, present only for a
+	// reopened cleanup.
+	ReopenedFrom *string `form:"reopened_from,omitempty" json:"reopened_from,omitempty" xml:"reopened_from,omitempty"`
 	// Current progress of the isolated cleanup.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 	// Verified migration commit from which this cleanup started.
@@ -3326,6 +3002,9 @@ type StartLegacyCleanupResponseBody struct {
 type ApproveLegacyCleanupResponseBody struct {
 	// The attempt the owner inspects, applies, or discards.
 	CleanupID *string `form:"cleanup_id,omitempty" json:"cleanup_id,omitempty" xml:"cleanup_id,omitempty"`
+	// The discard this active cleanup was reopened from, present only for a
+	// reopened cleanup.
+	ReopenedFrom *string `form:"reopened_from,omitempty" json:"reopened_from,omitempty" xml:"reopened_from,omitempty"`
 	// Current progress of the isolated cleanup.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 	// Verified migration commit from which this cleanup started.
@@ -3350,6 +3029,9 @@ type ApproveLegacyCleanupResponseBody struct {
 type DiscardLegacyCleanupResponseBody struct {
 	// The attempt the owner inspects, applies, or discards.
 	CleanupID *string `form:"cleanup_id,omitempty" json:"cleanup_id,omitempty" xml:"cleanup_id,omitempty"`
+	// The discard this active cleanup was reopened from, present only for a
+	// reopened cleanup.
+	ReopenedFrom *string `form:"reopened_from,omitempty" json:"reopened_from,omitempty" xml:"reopened_from,omitempty"`
 	// Current progress of the isolated cleanup.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 	// Verified migration commit from which this cleanup started.
@@ -3442,6 +3124,9 @@ type CheckLegacyCleanupResponseBody struct {
 type StartTestRepairResponseBody struct {
 	// Identifier for reading the diff, approving, or discarding this repair.
 	RepairID *string `form:"repair_id,omitempty" json:"repair_id,omitempty" xml:"repair_id,omitempty"`
+	// The discard this active repair was reopened from, present only for a
+	// reopened repair.
+	ReopenedFrom *string `form:"reopened_from,omitempty" json:"reopened_from,omitempty" xml:"reopened_from,omitempty"`
 	// Starting commit on which Highbay observed the repair reason.
 	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
 	// Local branch checked out when the owner started the repair.
@@ -3473,6 +3158,9 @@ type StartTestRepairResponseBody struct {
 type ApproveTestRepairResponseBody struct {
 	// Identifier for reading the diff, approving, or discarding this repair.
 	RepairID *string `form:"repair_id,omitempty" json:"repair_id,omitempty" xml:"repair_id,omitempty"`
+	// The discard this active repair was reopened from, present only for a
+	// reopened repair.
+	ReopenedFrom *string `form:"reopened_from,omitempty" json:"reopened_from,omitempty" xml:"reopened_from,omitempty"`
 	// Starting commit on which Highbay observed the repair reason.
 	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
 	// Local branch checked out when the owner started the repair.
@@ -3504,6 +3192,9 @@ type ApproveTestRepairResponseBody struct {
 type DiscardTestRepairResponseBody struct {
 	// Identifier for reading the diff, approving, or discarding this repair.
 	RepairID *string `form:"repair_id,omitempty" json:"repair_id,omitempty" xml:"repair_id,omitempty"`
+	// The discard this active repair was reopened from, present only for a
+	// reopened repair.
+	ReopenedFrom *string `form:"reopened_from,omitempty" json:"reopened_from,omitempty" xml:"reopened_from,omitempty"`
 	// Starting commit on which Highbay observed the repair reason.
 	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
 	// Local branch checked out when the owner started the repair.
@@ -10289,6 +9980,63 @@ type GetServiceImportFileUnavailableResponseBody struct {
 // service "get_service_import_file" endpoint HTTP response body for the
 // "forbidden" error.
 type GetServiceImportFileForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ReopenDiscardedRepairForbiddenResponseBody is the type of the "highbay"
+// service "reopen_discarded_repair" endpoint HTTP response body for the
+// "forbidden" error.
+type ReopenDiscardedRepairForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ReopenDiscardedRepairNotFoundResponseBody is the type of the "highbay"
+// service "reopen_discarded_repair" endpoint HTTP response body for the
+// "not_found" error.
+type ReopenDiscardedRepairNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ReopenDiscardedRepairConflictResponseBody is the type of the "highbay"
+// service "reopen_discarded_repair" endpoint HTTP response body for the
+// "conflict" error.
+type ReopenDiscardedRepairConflictResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -18357,6 +18105,129 @@ type ReportDesignUpdateAttentionForbiddenResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// OpenedDesignResponseBody is used to define fields on response body types.
+type OpenedDesignResponseBody struct {
+	// The Change Card, including any waiting proposal.
+	Card *ChangeCardResponseBody `form:"card,omitempty" json:"card,omitempty" xml:"card,omitempty"`
+	// The saved proposal's overview as returned by get_studio_snapshot.
+	Overview *DesignOverviewResponseBody `form:"overview,omitempty" json:"overview,omitempty" xml:"overview,omitempty"`
+}
+
+// ChangeCardResponseBody is used to define fields on response body types.
+type ChangeCardResponseBody struct {
+	// Change identifier.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Checkpoint status (needs_confirmation or confirmed).
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	// The change's complete feature request as this revision states it.
+	Prompt *string `form:"prompt,omitempty" json:"prompt,omitempty" xml:"prompt,omitempty"`
+	// What this revision changes and why, as revise_change recorded it. Absent on
+	// the initial proposal. Confirming or adopting keeps it. It is saved with the
+	// revision but is not part of request_revision, which covers prompt and the
+	// rest of the card's content.
+	RevisionNote *string `form:"revision_note,omitempty" json:"revision_note,omitempty" xml:"revision_note,omitempty"`
+	// Plain-English summary of the proposed change from propose_change or
+	// revise_change. confirm_intent does not rewrite this text; when status is
+	// confirmed, answers records the owner's resolutions for ambiguities.
+	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
+	// Domain questions surfaced at CP1, retained for audit after confirmation.
+	Ambiguities []*AmbiguityQuestionResponseBody `form:"ambiguities,omitempty" json:"ambiguities,omitempty" xml:"ambiguities,omitempty"`
+	// Earlier Change Card answers shown beside the Story options that carry them,
+	// in question order.
+	QuestionCarries []*QuestionCarryResponseBody `form:"question_carries,omitempty" json:"question_carries,omitempty" xml:"question_carries,omitempty"`
+	// Earlier answers the unconfirmed revision changes or drops. A pending
+	// proposal reports its reviews inside proposed_revision.
+	EarlierAnswerReviews []*EarlierAnswerReviewResponseBody `form:"earlier_answer_reviews,omitempty" json:"earlier_answer_reviews,omitempty" xml:"earlier_answer_reviews,omitempty"`
+	// Agreed acceptance examples the unconfirmed revision drops or edits. A
+	// pending proposal reports its reviews inside proposed_revision.
+	EarlierExampleReviews []*EarlierExampleReviewResponseBody `form:"earlier_example_reviews,omitempty" json:"earlier_example_reviews,omitempty" xml:"earlier_example_reviews,omitempty"`
+	// Agreed preserved behaviors the unconfirmed revision no longer lists. A
+	// pending proposal reports its reviews inside proposed_revision.
+	EarlierPreservedReviews []*EarlierPreservedReviewResponseBody `form:"earlier_preserved_reviews,omitempty" json:"earlier_preserved_reviews,omitempty" xml:"earlier_preserved_reviews,omitempty"`
+	// Owner-confirmed answers keyed by ambiguity question ID when status is
+	// confirmed and ambiguities is non-empty (empty when a confirmed card has no
+	// ambiguity questions). Each answer equals one of its question's declared
+	// options and takes precedence over open phrasing in summary.
+	Answers map[string]string `form:"answers,omitempty" json:"answers,omitempty" xml:"answers,omitempty"`
+	// Concrete examples mapped to evaluator checks.
+	Examples []*AcceptanceExampleResponseBody `form:"examples,omitempty" json:"examples,omitempty" xml:"examples,omitempty"`
+	// Existing contract invariants preserved by this change.
+	PreservedBehaviors []string `form:"preserved_behaviors,omitempty" json:"preserved_behaviors,omitempty" xml:"preserved_behaviors,omitempty"`
+	// Evaluated domain Stories adopted from refresh_story for this Change Card
+	// revision in declaration order; omitted when the card has no Stories.
+	// Included in request_revision.
+	Stories []*StorySummaryResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
+	// Earlier design revisions in design order. A proposal names the revisions
+	// used to prepare it. An agreement names the exact earlier agreements it used
+	// and any drafts that were still waiting when it was saved. A waiting draft
+	// supplies no authorized choice. Empty for a standalone change. Highbay checks
+	// the earlier commitments before adding this agreement to a build.
+	BasedOn []*ChangeRevisionResponseBody `form:"based_on,omitempty" json:"based_on,omitempty" xml:"based_on,omitempty"`
+	// User who confirmed the Change Card.
+	ConfirmedBy *string `form:"confirmed_by,omitempty" json:"confirmed_by,omitempty" xml:"confirmed_by,omitempty"`
+	// SHA-256 digest of the canonical versioned Change Card.
+	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+	// Skeptic review state for this revision: pending, running, reviewed,
+	// same_model_family, waived_while_running, or did_not_run.
+	SkepticStatus *string `form:"skeptic_status,omitempty" json:"skeptic_status,omitempty" xml:"skeptic_status,omitempty"`
+	// Findings submitted by the Skeptic for this revision or carried forward by
+	// target key.
+	SkepticFindings []*SkepticFindingResponseBody `form:"skeptic_findings,omitempty" json:"skeptic_findings,omitempty" xml:"skeptic_findings,omitempty"`
+	// Checkpoint 5 approval of this revision, present while suite_commit is still
+	// the tests' commit chosen for this revision and (when a promotion target is
+	// configured) the promotion target's current binary digests still equal
+	// artifacts on this read. It is absent before approve_merge succeeds, whenever
+	// the chosen tests' commit or the staged binary digests have changed since,
+	// and whenever a configured promotion target's staged binaries cannot be
+	// verified (see unverified_approval). It is never hashed into request_revision.
+	Approval *PromotionApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
+	// Saved Checkpoint 5 approval of this revision when suite_commit still matches
+	// the chosen tests' commit and promotion settings are configured, but the
+	// staged binaries could not be verified on this read. At most one of approval
+	// or unverified_approval is set. It is never saved to disk or hashed into
+	// request_revision.
+	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
+	// The latest landing Highbay recorded for this change, returned by get_change
+	// when available. It may name an earlier request_revision. get_build reports
+	// the open build's own result.
+	LastMerge *MergedChangeResponseBody `form:"last_merge,omitempty" json:"last_merge,omitempty" xml:"last_merge,omitempty"`
+	// The owner's recorded approval of the exact target and run in last_merge,
+	// returned by get_change when the change has that approval saved. This
+	// describes a past decision and grants no authorization for a new candidate or
+	// promotion.
+	LandedApproval *PromotionApprovalResponseBody `form:"landed_approval,omitempty" json:"landed_approval,omitempty" xml:"landed_approval,omitempty"`
+	// Answers the user chose on this revision and has not confirmed, keyed by
+	// ambiguity question ID, that the revision already implements: each is one of
+	// its question's options, and is that question's draft_option when it names
+	// one, so confirm_intent accepts it as it stands. Reported on the change's
+	// latest revision: here while no proposal waits, otherwise on
+	// proposed_revision. send_team_message records them from a revise_answers
+	// context. A revision that keeps the question must still accept the answer,
+	// and carries it over unless it adds other options to the question, which the
+	// user then answers again; on an agreed revision an answer here can equal the
+	// confirmed one, when the user took back a change they had asked for. Never
+	// part of request_revision.
+	DraftAnswers map[string]string `form:"draft_answers,omitempty" json:"draft_answers,omitempty" xml:"draft_answers,omitempty"`
+	// Answers the user asked the guide to implement on this revision, keyed by
+	// ambiguity question ID, that the revision does not implement yet: the user's
+	// own text, or an option other than the question's draft_option. Reported on
+	// the change's latest revision: here while no proposal waits, otherwise on
+	// proposed_revision. revise_change accepts a new revision only when it keeps
+	// each of these questions with the answer as its draft_option; they then
+	// appear in that revision's draft_answers. Never part of request_revision.
+	PendingAnswers map[string]string `form:"pending_answers,omitempty" json:"pending_answers,omitempty" xml:"pending_answers,omitempty"`
+	// The revision the guide proposed beside this confirmed revision, while it
+	// waits for the user to adopt or decline it; absent otherwise. This card's own
+	// fields describe the revision in force.
+	ProposedRevision *ProposedRevisionResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
+	// The accepted proposal's waived review. When reported is false, the Skeptic
+	// reads and reports on proposal_revision even if another proposal is waiting.
+	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
+	// The change owner's current Design updates history, available when the user
+	// reads this change with get_change.
+	DesignUpdates *DesignUpdatesResponseBody `form:"design_updates,omitempty" json:"design_updates,omitempty" xml:"design_updates,omitempty"`
+}
+
 // AmbiguityQuestionResponseBody is used to define fields on response body
 // types.
 type AmbiguityQuestionResponseBody struct {
@@ -19156,6 +19027,162 @@ type DesignUpdateNotAppliedResponseBody struct {
 type DesignUpdateCancelledResponseBody struct {
 }
 
+// DesignOverviewResponseBody is used to define fields on response body types.
+type DesignOverviewResponseBody struct {
+	// Change Card owning the selected revision, when reviewing a saved design.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Exact saved revision to pass to read_design_detail.
+	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+	// Assigned review selected by the Skeptic for these evidence reads.
+	ReviewID *string `form:"review_id,omitempty" json:"review_id,omitempty" xml:"review_id,omitempty"`
+	// Exact repository HEAD to pass to read_design_detail when reviewing the
+	// current design.
+	HeadCommit *string `form:"head_commit,omitempty" json:"head_commit,omitempty" xml:"head_commit,omitempty"`
+	// Whether this is the repository design, a proposal, or an agreed design.
+	SubjectKind *string `form:"subject_kind,omitempty" json:"subject_kind,omitempty" xml:"subject_kind,omitempty"`
+	// Latest system design evaluation state. awaiting_start means Highbay has not
+	// run the repository's committed design because no request is started on this
+	// commit yet: before a project has its own Highbay design, Highbay runs design
+	// code only on a commit the person started a request or a migration on. The
+	// source files and documents are still returned.
+	RefreshState *string `form:"refresh_state,omitempty" json:"refresh_state,omitempty" xml:"refresh_state,omitempty"`
+	// Saved Skeptic review state for this revision. Running records that the
+	// Skeptic started for this review. Team availability can change before the
+	// report arrives.
+	SkepticStatus *string `form:"skeptic_status,omitempty" json:"skeptic_status,omitempty" xml:"skeptic_status,omitempty"`
+	// Agreement readiness for proposals that have a current readiness verdict.
+	AgreementState *string `form:"agreement_state,omitempty" json:"agreement_state,omitempty" xml:"agreement_state,omitempty"`
+	// Comparison baseline used to compute changes: none when viewing
+	// repository_head or an initial greenfield Change Card with no prior baseline;
+	// base_commit when comparing against the Change Card's starting repository
+	// commit; confirmed_revision when comparing a waiting mid-build Proposed
+	// Revision against the agreed revision in force.
+	ComparedWith *string `form:"compared_with,omitempty" json:"compared_with,omitempty" xml:"compared_with,omitempty"`
+	// Baseline commit when compared_with is base_commit.
+	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
+	// Whether the reviewed repository HEAD has a passing verification.
+	HeadVerified *bool `form:"head_verified,omitempty" json:"head_verified,omitempty" xml:"head_verified,omitempty"`
+	// True when a failed refresh left this previously evaluated design visible.
+	Stale *bool `form:"stale,omitempty" json:"stale,omitempty" xml:"stale,omitempty"`
+	// Total available entries in every evidence collection.
+	Sections []*DesignEvidenceCountResponseBody `form:"sections,omitempty" json:"sections,omitempty" xml:"sections,omitempty"`
+	// First review entries, including Flow and Example coverage and affected
+	// design changes.
+	Evidence []*DesignEvidenceReferenceResponseBody `form:"evidence,omitempty" json:"evidence,omitempty" xml:"evidence,omitempty"`
+}
+
+// DesignEvidenceCountResponseBody is used to define fields on response body
+// types.
+type DesignEvidenceCountResponseBody struct {
+	// Collection to open.
+	Kind *string `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
+	// Number of items in this collection.
+	Count *int `form:"count,omitempty" json:"count,omitempty" xml:"count,omitempty"`
+}
+
+// DesignEvidenceReferenceResponseBody is used to define fields on response
+// body types.
+type DesignEvidenceReferenceResponseBody struct {
+	// Collection containing the item.
+	Kind *string `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
+	// Owner-issued identity to pass unchanged when opening this item.
+	Reference *string `form:"reference,omitempty" json:"reference,omitempty" xml:"reference,omitempty"`
+	// Authored or server-assigned key, when it fits in the index page.
+	Key *string `form:"key,omitempty" json:"key,omitempty" xml:"key,omitempty"`
+	// Enclosing Flow, service or container key, when applicable and it fits in the
+	// index page.
+	Scope *string `form:"scope,omitempty" json:"scope,omitempty" xml:"scope,omitempty"`
+	// Short item label, when it fits in the index page.
+	Label *string `form:"label,omitempty" json:"label,omitempty" xml:"label,omitempty"`
+	// Flow coverage in generated Story tests, when the item is a Flow.
+	Verification *string `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
+	// Number of Examples declared on the Flow.
+	ExampleCount *int `form:"example_count,omitempty" json:"example_count,omitempty" xml:"example_count,omitempty"`
+}
+
+// UnopenedDesignResponseBody is used to define fields on response body types.
+type UnopenedDesignResponseBody struct {
+	// The Change Card, including any waiting proposal.
+	Card *ChangeCardResponseBody `form:"card,omitempty" json:"card,omitempty" xml:"card,omitempty"`
+	// Arguments to call get_studio_snapshot for the saved proposal's overview.
+	GetStudioSnapshot *ChangeRevisionResponseBody `form:"get_studio_snapshot,omitempty" json:"get_studio_snapshot,omitempty" xml:"get_studio_snapshot,omitempty"`
+}
+
+// UnopenedCardResponseBody is used to define fields on response body types.
+type UnopenedCardResponseBody struct {
+	// The request_revision Highbay saved.
+	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+	// Arguments to call get_change without saving again.
+	GetChange *GetChangePayloadResponseBody `form:"get_change,omitempty" json:"get_change,omitempty" xml:"get_change,omitempty"`
+}
+
+// GetChangePayloadResponseBody is used to define fields on response body types.
+type GetChangePayloadResponseBody struct {
+	// Change identifier.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+}
+
+// ChangeVerificationResponseBody is used to define fields on response body
+// types.
+type ChangeVerificationResponseBody struct {
+	// The latest run, absent if none was started or the latest run could not be
+	// read.
+	LatestVerification *VerificationRunSummaryResponseBody `form:"latest_verification,omitempty" json:"latest_verification,omitempty" xml:"latest_verification,omitempty"`
+	// True when Highbay cannot read the verification history or the build records
+	// needed to check the latest run's inputs. An older run cannot replace it.
+	VerificationUnreadable *bool `form:"verification_unreadable,omitempty" json:"verification_unreadable,omitempty" xml:"verification_unreadable,omitempty"`
+}
+
+// VerificationRunSummaryResponseBody is used to define fields on response body
+// types.
+type VerificationRunSummaryResponseBody struct {
+	// Verification run identifier; get_verification takes it.
+	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
+	// running while the run builds or evaluates the candidate; passed or failed
+	// when its report's verdict is known; not_completed when it stopped without a
+	// report.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Whether this run names the agreed request_revision and the tests selected
+	// now: the accepted test commit of the usable build in force, or the evaluator
+	// suite in the stored verification settings. For a Studio build, the run must
+	// also name the saved assembled commit and accepted target. It does not say
+	// whether the candidate working tree, deployment or approval is current.
+	InputsCurrent *bool `form:"inputs_current,omitempty" json:"inputs_current,omitempty" xml:"inputs_current,omitempty"`
+	// When the server accepted the verification run.
+	AcceptedAt *string `form:"accepted_at,omitempty" json:"accepted_at,omitempty" xml:"accepted_at,omitempty"`
+	// Arguments to call get_verification for this run. Present only if the run
+	// failed or did not finish and the agent can inspect it.
+	GetVerification *GetVerificationPayloadResponseBody `form:"get_verification,omitempty" json:"get_verification,omitempty" xml:"get_verification,omitempty"`
+	// The recorded stage of a running verification. The scenario total becomes
+	// known after the suite declares it. In a run summary or attempt, this field
+	// is present exactly when state is running.
+	Progress *VerificationProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
+}
+
+// GetVerificationPayloadResponseBody is used to define fields on response body
+// types.
+type GetVerificationPayloadResponseBody struct {
+	// Verification run identifier returned by verify_change.
+	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
+}
+
+// VerificationPreparationResponseBody is used to define fields on response
+// body types.
+type VerificationPreparationResponseBody struct {
+	// Current work before the scenario total is known.
+	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
+}
+
+// VerificationScenariosResponseBody is used to define fields on response body
+// types.
+type VerificationScenariosResponseBody struct {
+	// Current work after reading the scenario declaration.
+	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
+	// Number of declared scenarios, including hidden scenarios. This count does
+	// not identify any scenario.
+	ScenarioTotal *int `form:"scenario_total,omitempty" json:"scenario_total,omitempty" xml:"scenario_total,omitempty"`
+}
+
 // C4ContainerResponseBody is used to define fields on response body types.
 type C4ContainerResponseBody struct {
 	// Stable container identifier.
@@ -19389,23 +19416,6 @@ type VerificationRunningResponseBody struct {
 	// known after the suite declares it. In a run summary or attempt, this field
 	// is present exactly when state is running.
 	Progress *VerificationProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
-}
-
-// VerificationPreparationResponseBody is used to define fields on response
-// body types.
-type VerificationPreparationResponseBody struct {
-	// Current work before the scenario total is known.
-	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
-}
-
-// VerificationScenariosResponseBody is used to define fields on response body
-// types.
-type VerificationScenariosResponseBody struct {
-	// Current work after reading the scenario declaration.
-	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
-	// Number of declared scenarios, including hidden scenarios. This count does
-	// not identify any scenario.
-	ScenarioTotal *int `form:"scenario_total,omitempty" json:"scenario_total,omitempty" xml:"scenario_total,omitempty"`
 }
 
 // VerificationCompletedResponseBody is used to define fields on response body
@@ -21112,6 +21122,9 @@ type VerificationAttemptResponseBody struct {
 	InputsCurrent *bool `form:"inputs_current,omitempty" json:"inputs_current,omitempty" xml:"inputs_current,omitempty"`
 	// When the server accepted the verification run.
 	AcceptedAt *string `form:"accepted_at,omitempty" json:"accepted_at,omitempty" xml:"accepted_at,omitempty"`
+	// Arguments to call get_verification for this run. Present only if the run
+	// failed or did not finish and the agent can inspect it.
+	GetVerification *GetVerificationPayloadResponseBody `form:"get_verification,omitempty" json:"get_verification,omitempty" xml:"get_verification,omitempty"`
 	// The recorded stage of a running verification. The scenario total becomes
 	// known after the suite declares it. In a run summary or attempt, this field
 	// is present exactly when state is running.
@@ -21633,6 +21646,9 @@ type ReadingSavedRepositoryCheckResponseBody struct {
 type TestRepairResponseBody struct {
 	// Identifier for reading the diff, approving, or discarding this repair.
 	RepairID *string `form:"repair_id,omitempty" json:"repair_id,omitempty" xml:"repair_id,omitempty"`
+	// The discard this active repair was reopened from, present only for a
+	// reopened repair.
+	ReopenedFrom *string `form:"reopened_from,omitempty" json:"reopened_from,omitempty" xml:"reopened_from,omitempty"`
 	// Starting commit on which Highbay observed the repair reason.
 	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
 	// Local branch checked out when the owner started the repair.
@@ -21743,6 +21759,26 @@ type RepairApprovalAvailableResponseBody struct {
 type RepairApprovalUnavailableResponseBody struct {
 	// What the owner can do before approving or starting a different repair.
 	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// DiscardedRepairResponseBody is used to define fields on response body types.
+type DiscardedRepairResponseBody struct {
+	// The original repair or cleanup attempt ID.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// The discard the owner is reviewing. A new discard of a reopened repair has a
+	// different ID.
+	RetentionID *string `form:"retention_id,omitempty" json:"retention_id,omitempty" xml:"retention_id,omitempty"`
+	// The kind of work the attempt performed.
+	Kind *string `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
+	// The recorded path of the working copy.
+	Folder *string `form:"folder,omitempty" json:"folder,omitempty" xml:"folder,omitempty"`
+	// The original private Git branch name.
+	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
+	// Whether the saved folder and its original Git registration are still
+	// verifiable.
+	CopyAvailable *bool `form:"copy_available,omitempty" json:"copy_available,omitempty" xml:"copy_available,omitempty"`
+	// Why the copy cannot be reopened. Omitted when the owner can reopen it.
+	ReopenBlocker *string `form:"reopen_blocker,omitempty" json:"reopen_blocker,omitempty" xml:"reopen_blocker,omitempty"`
 }
 
 // TesterCheckRecoveryResponseBody is used to define fields on response body
@@ -21884,6 +21920,9 @@ type RepositoryMigrationResponseBody struct {
 type LegacyCleanupResponseBody struct {
 	// The attempt the owner inspects, applies, or discards.
 	CleanupID *string `form:"cleanup_id,omitempty" json:"cleanup_id,omitempty" xml:"cleanup_id,omitempty"`
+	// The discard this active cleanup was reopened from, present only for a
+	// reopened cleanup.
+	ReopenedFrom *string `form:"reopened_from,omitempty" json:"reopened_from,omitempty" xml:"reopened_from,omitempty"`
 	// Current progress of the isolated cleanup.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 	// Verified migration commit from which this cleanup started.
@@ -21985,14 +22024,6 @@ type ChangeSummaryResponseBody struct {
 	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
 	// Current request_revision of the Change Card.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
-	// The Change Card's most recently accepted verification run; absent when none
-	// was started, and absent while verification_unreadable is true.
-	LatestVerification *VerificationRunSummaryResponseBody `form:"latest_verification,omitempty" json:"latest_verification,omitempty" xml:"latest_verification,omitempty"`
-	// True when Highbay cannot read this Change Card's latest verification or its
-	// verification history, so latest_verification is absent. Start verification
-	// again for this change to provide fresh evidence. False when the newest run
-	// reads normally or no run was started.
-	VerificationUnreadable *bool `form:"verification_unreadable,omitempty" json:"verification_unreadable,omitempty" xml:"verification_unreadable,omitempty"`
 	// The latest landing Highbay recorded for this change, if one exists. It may
 	// name an earlier request_revision. get_build reports the open build's own
 	// result.
@@ -22007,29 +22038,12 @@ type ChangeSummaryResponseBody struct {
 	DrawingRefresh *PendingDrawingRefreshResponseBody `form:"drawing_refresh,omitempty" json:"drawing_refresh,omitempty" xml:"drawing_refresh,omitempty"`
 	// When the Change Card was last saved. It is not part of request_revision.
 	SavedAt *string `form:"saved_at,omitempty" json:"saved_at,omitempty" xml:"saved_at,omitempty"`
-}
-
-// VerificationRunSummaryResponseBody is used to define fields on response body
-// types.
-type VerificationRunSummaryResponseBody struct {
-	// Verification run identifier; get_verification takes it.
-	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
-	// running while the run builds or evaluates the candidate; passed or failed
-	// when its report's verdict is known; not_completed when it stopped without a
-	// report.
-	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
-	// Whether this run names the agreed request_revision and the tests selected
-	// now: the accepted test commit of the usable build in force, or the evaluator
-	// suite in the stored verification settings. For a Studio build, the run must
-	// also name the saved assembled commit and accepted target. It does not say
-	// whether the candidate working tree, deployment or approval is current.
-	InputsCurrent *bool `form:"inputs_current,omitempty" json:"inputs_current,omitempty" xml:"inputs_current,omitempty"`
-	// When the server accepted the verification run.
-	AcceptedAt *string `form:"accepted_at,omitempty" json:"accepted_at,omitempty" xml:"accepted_at,omitempty"`
-	// The recorded stage of a running verification. The scenario total becomes
-	// known after the suite declares it. In a run summary or attempt, this field
-	// is present exactly when state is running.
-	Progress *VerificationProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
+	// The latest run, absent if none was started or the latest run could not be
+	// read.
+	LatestVerification *VerificationRunSummaryResponseBody `form:"latest_verification,omitempty" json:"latest_verification,omitempty" xml:"latest_verification,omitempty"`
+	// True when Highbay cannot read the verification history or the build records
+	// needed to check the latest run's inputs. An older run cannot replace it.
+	VerificationUnreadable *bool `form:"verification_unreadable,omitempty" json:"verification_unreadable,omitempty" xml:"verification_unreadable,omitempty"`
 }
 
 // PendingDrawingRefreshResponseBody is used to define fields on response body
@@ -22047,8 +22061,8 @@ type DesigningChangeResponseBody struct {
 	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
 	// When Highbay first committed the brief.
 	SubmittedAt *string `form:"submitted_at,omitempty" json:"submitted_at,omitempty" xml:"submitted_at,omitempty"`
-	// When the Architect first opened the brief at its current scope. Absent until
-	// that read succeeds.
+	// When the Architect first opened the request at its current scope with no
+	// step waiting on the person.
 	ArchitectReadAt *string `form:"architect_read_at,omitempty" json:"architect_read_at,omitempty" xml:"architect_read_at,omitempty"`
 	// Notification state when design was requested after a repository baseline.
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
@@ -22238,8 +22252,8 @@ type SubmittedBriefResponseBody struct {
 	Attachments []*BriefAttachmentInfoResponseBody `form:"attachments,omitempty" json:"attachments,omitempty" xml:"attachments,omitempty"`
 	// When Highbay first committed the brief.
 	SubmittedAt *string `form:"submitted_at,omitempty" json:"submitted_at,omitempty" xml:"submitted_at,omitempty"`
-	// When the Architect first opened the brief at its current scope. Absent until
-	// that read succeeds.
+	// When the Architect first opened the request at its current scope with no
+	// step waiting on the person.
 	ArchitectReadAt *string `form:"architect_read_at,omitempty" json:"architect_read_at,omitempty" xml:"architect_read_at,omitempty"`
 	// Where the change stands, the same value its Work row shows.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
@@ -22262,6 +22276,51 @@ type SubmittedBriefResponseBody struct {
 
 // UnsubmittedBriefResponseBody is used to define fields on response body types.
 type UnsubmittedBriefResponseBody struct {
+}
+
+// ArchitectBriefResponseBody is used to define fields on response body types.
+type ArchitectBriefResponseBody struct {
+	// Server-issued identity of the change the person described.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// The person's submitted words.
+	Brief *string `form:"brief,omitempty" json:"brief,omitempty" xml:"brief,omitempty"`
+	// The local files submitted with the brief, in attachment order.
+	Attachments []*ArchitectBriefFileResponseBody `form:"attachments,omitempty" json:"attachments,omitempty" xml:"attachments,omitempty"`
+	// Current repository facts and the permitted next step during first-use
+	// repository setup.
+	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
+	// Who acts next on this brief and the exact step, derived from its pending
+	// corrections and repository setup. Available to the Architect when the brief
+	// has a next step. The Skeptic's read does not return it.
+	NextAction *BriefNextActionOutcomeResponseBody `form:"next_action,omitempty" json:"next_action,omitempty" xml:"next_action,omitempty"`
+	// The repository commit and any service the owner selected for this request.
+	// For a selected plain Go program, name its package_dir as commandPackage in
+	// the service's Model container and name a free implementationPackage for the
+	// new service.
+	RepositoryScope *RepositoryScopeResponseBody `form:"repository_scope,omitempty" json:"repository_scope,omitempty" xml:"repository_scope,omitempty"`
+	// Committed Markdown references for the Architect, using the authorized
+	// repository scope when present.
+	RepositoryDocuments *RepositoryDocumentWindowResponseBody `form:"repository_documents,omitempty" json:"repository_documents,omitempty" xml:"repository_documents,omitempty"`
+	// For an active separate drawing review, the exact starting gaps, the proposal
+	// to use when continuing the catalog, and the private draft folder for the
+	// Architect.
+	RepairDrawings *RepairDrawingEvidenceResponseBody `form:"repair_drawings,omitempty" json:"repair_drawings,omitempty" xml:"repair_drawings,omitempty"`
+	// The saved design direction, returned to the Architect after they report it.
+	Outcomes *BriefOutcomesResponseBody `form:"outcomes,omitempty" json:"outcomes,omitempty" xml:"outcomes,omitempty"`
+	// Pass as previous_revision to record_brief_outcomes and as outcomes_revision
+	// to propose_change. It changes whenever the direction or its corrections
+	// change, and whenever the request's repository scope changes, such as a start
+	// on another commit.
+	Revision *int64 `form:"revision,omitempty" json:"revision,omitempty" xml:"revision,omitempty"`
+}
+
+// ArchitectBriefFileResponseBody is used to define fields on response body
+// types.
+type ArchitectBriefFileResponseBody struct {
+	// Original file name supplied by the person.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// Absolute path to the saved file.
+	Path *string `form:"path,omitempty" json:"path,omitempty" xml:"path,omitempty"`
 }
 
 // BriefNextActionOutcomeResponseBody is used to define fields on response body
@@ -22358,15 +22417,6 @@ type OutcomesRecheckResponseBody struct {
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
 }
 
-// ArchitectBriefFileResponseBody is used to define fields on response body
-// types.
-type ArchitectBriefFileResponseBody struct {
-	// Original file name supplied by the person.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// Absolute path to the saved file.
-	Path *string `form:"path,omitempty" json:"path,omitempty" xml:"path,omitempty"`
-}
-
 // RepositoryScopeResponseBody is used to define fields on response body types.
 type RepositoryScopeResponseBody struct {
 	// For review_service_imports choose leave_as_is, or migrate_first when
@@ -22447,24 +22497,19 @@ type DesignEvidencePageResponseBody struct {
 	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
 }
 
-// DesignEvidenceReferenceResponseBody is used to define fields on response
-// body types.
-type DesignEvidenceReferenceResponseBody struct {
-	// Collection containing the item.
-	Kind *string `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
-	// Owner-issued identity to pass unchanged when opening this item.
-	Reference *string `form:"reference,omitempty" json:"reference,omitempty" xml:"reference,omitempty"`
-	// Authored or server-assigned key, when it fits in the index page.
-	Key *string `form:"key,omitempty" json:"key,omitempty" xml:"key,omitempty"`
-	// Enclosing Flow, service or container key, when applicable and it fits in the
-	// index page.
-	Scope *string `form:"scope,omitempty" json:"scope,omitempty" xml:"scope,omitempty"`
-	// Short item label, when it fits in the index page.
-	Label *string `form:"label,omitempty" json:"label,omitempty" xml:"label,omitempty"`
-	// Flow coverage in generated Story tests, when the item is a Flow.
-	Verification *string `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
-	// Number of Examples declared on the Flow.
-	ExampleCount *int `form:"example_count,omitempty" json:"example_count,omitempty" xml:"example_count,omitempty"`
+// UnopenedBriefResponseBody is used to define fields on response body types.
+type UnopenedBriefResponseBody struct {
+	// Revision of the saved request.
+	Revision *int64 `form:"revision,omitempty" json:"revision,omitempty" xml:"revision,omitempty"`
+	// Arguments to call get_brief with the saved change_id.
+	GetBrief *GetBriefPayloadResponseBody `form:"get_brief,omitempty" json:"get_brief,omitempty" xml:"get_brief,omitempty"`
+}
+
+// GetBriefPayloadResponseBody is used to define fields on response body types.
+type GetBriefPayloadResponseBody struct {
+	// Server-issued change identifier from begin_change, list_changes, or a notice
+	// in the project channel.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
 }
 
 // TestRepairProgressResponseBody is used to define fields on response body
@@ -32824,6 +32869,205 @@ func (u *DesignChangeTargetResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// DesignOpeningResponseBody holds exactly one of its branch values.
+type DesignOpeningResponseBody struct {
+	kind      DesignOpeningResponseBodyKind
+	opened    *OpenedDesignResponseBody
+	cardOnly  *UnopenedDesignResponseBody
+	savedOnly *UnopenedCardResponseBody
+}
+
+// DesignOpeningResponseBodyKind records which DesignOpeningResponseBody branch is selected.
+type DesignOpeningResponseBodyKind string
+
+const (
+	// DesignOpeningResponseBodyKindOpened identifies the opened branch.
+	DesignOpeningResponseBodyKindOpened DesignOpeningResponseBodyKind = "opened"
+	// DesignOpeningResponseBodyKindCardOnly identifies the card_only branch.
+	DesignOpeningResponseBodyKindCardOnly DesignOpeningResponseBodyKind = "card_only"
+	// DesignOpeningResponseBodyKindSavedOnly identifies the saved_only branch.
+	DesignOpeningResponseBodyKindSavedOnly DesignOpeningResponseBodyKind = "saved_only"
+)
+
+// Kind returns the selected branch.
+func (u DesignOpeningResponseBody) Kind() DesignOpeningResponseBodyKind {
+	return u.kind
+}
+
+// NewDesignOpeningResponseBodyOpened constructs DesignOpeningResponseBody with the opened branch set.
+func NewDesignOpeningResponseBodyOpened(v *OpenedDesignResponseBody) DesignOpeningResponseBody {
+	return DesignOpeningResponseBody{
+		kind:   DesignOpeningResponseBodyKindOpened,
+		opened: v,
+	}
+}
+
+// AsOpened returns the value when the opened branch is selected.
+func (u DesignOpeningResponseBody) AsOpened() (_ *OpenedDesignResponseBody, ok bool) {
+	if u.kind != DesignOpeningResponseBodyKindOpened {
+		return
+	}
+	return u.opened, true
+}
+
+// SetOpened selects the opened branch and stores v.
+func (u *DesignOpeningResponseBody) SetOpened(v *OpenedDesignResponseBody) {
+	*u = DesignOpeningResponseBody{
+		kind:   DesignOpeningResponseBodyKindOpened,
+		opened: v,
+	}
+}
+
+// NewDesignOpeningResponseBodyCardOnly constructs DesignOpeningResponseBody with the card_only branch set.
+func NewDesignOpeningResponseBodyCardOnly(v *UnopenedDesignResponseBody) DesignOpeningResponseBody {
+	return DesignOpeningResponseBody{
+		kind:     DesignOpeningResponseBodyKindCardOnly,
+		cardOnly: v,
+	}
+}
+
+// AsCardOnly returns the value when the card_only branch is selected.
+func (u DesignOpeningResponseBody) AsCardOnly() (_ *UnopenedDesignResponseBody, ok bool) {
+	if u.kind != DesignOpeningResponseBodyKindCardOnly {
+		return
+	}
+	return u.cardOnly, true
+}
+
+// SetCardOnly selects the card_only branch and stores v.
+func (u *DesignOpeningResponseBody) SetCardOnly(v *UnopenedDesignResponseBody) {
+	*u = DesignOpeningResponseBody{
+		kind:     DesignOpeningResponseBodyKindCardOnly,
+		cardOnly: v,
+	}
+}
+
+// NewDesignOpeningResponseBodySavedOnly constructs DesignOpeningResponseBody with the saved_only branch set.
+func NewDesignOpeningResponseBodySavedOnly(v *UnopenedCardResponseBody) DesignOpeningResponseBody {
+	return DesignOpeningResponseBody{
+		kind:      DesignOpeningResponseBodyKindSavedOnly,
+		savedOnly: v,
+	}
+}
+
+// AsSavedOnly returns the value when the saved_only branch is selected.
+func (u DesignOpeningResponseBody) AsSavedOnly() (_ *UnopenedCardResponseBody, ok bool) {
+	if u.kind != DesignOpeningResponseBodyKindSavedOnly {
+		return
+	}
+	return u.savedOnly, true
+}
+
+// SetSavedOnly selects the saved_only branch and stores v.
+func (u *DesignOpeningResponseBody) SetSavedOnly(v *UnopenedCardResponseBody) {
+	*u = DesignOpeningResponseBody{
+		kind:      DesignOpeningResponseBodyKindSavedOnly,
+		savedOnly: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u DesignOpeningResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u DesignOpeningResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(DesignOpeningResponseBodyKindOpened),
+			string(DesignOpeningResponseBodyKindCardOnly),
+			string(DesignOpeningResponseBodyKindSavedOnly),
+		})
+	case DesignOpeningResponseBodyKindOpened:
+		if u.opened == nil {
+			return nil, goa.MissingFieldError("value", "DesignOpeningResponseBody")
+		}
+		return u.opened, nil
+	case DesignOpeningResponseBodyKindCardOnly:
+		if u.cardOnly == nil {
+			return nil, goa.MissingFieldError("value", "DesignOpeningResponseBody")
+		}
+		return u.cardOnly, nil
+	case DesignOpeningResponseBodyKindSavedOnly:
+		if u.savedOnly == nil {
+			return nil, goa.MissingFieldError("value", "DesignOpeningResponseBody")
+		}
+		return u.savedOnly, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(DesignOpeningResponseBodyKindOpened),
+			string(DesignOpeningResponseBodyKindCardOnly),
+			string(DesignOpeningResponseBodyKindSavedOnly),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u DesignOpeningResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *DesignOpeningResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "DesignOpeningResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(DesignOpeningResponseBodyKindOpened):
+		var v *OpenedDesignResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOpened(v)
+	case string(DesignOpeningResponseBodyKindCardOnly):
+		var v *UnopenedDesignResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCardOnly(v)
+	case string(DesignOpeningResponseBodyKindSavedOnly):
+		var v *UnopenedCardResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetSavedOnly(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "DesignOpeningResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(DesignOpeningResponseBodyKindOpened),
+			string(DesignOpeningResponseBodyKindCardOnly),
+			string(DesignOpeningResponseBodyKindSavedOnly),
+		})
+	}
+	return nil
+}
+
 // DesignTextSourceRequestBody holds exactly one of its branch values.
 type DesignTextSourceRequestBody struct {
 	kind     DesignTextSourceRequestBodyKind
@@ -40422,6 +40666,164 @@ func (u *RepositoryReviewRequestBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(RepositoryReviewRequestBodyKindRepair),
 			string(RepositoryReviewRequestBodyKindCleanup),
+		})
+	}
+	return nil
+}
+
+// RequestOpeningResponseBody holds exactly one of its branch values.
+type RequestOpeningResponseBody struct {
+	kind      RequestOpeningResponseBodyKind
+	opened    *ArchitectBriefResponseBody
+	savedOnly *UnopenedBriefResponseBody
+}
+
+// RequestOpeningResponseBodyKind records which RequestOpeningResponseBody branch is selected.
+type RequestOpeningResponseBodyKind string
+
+const (
+	// RequestOpeningResponseBodyKindOpened identifies the opened branch.
+	RequestOpeningResponseBodyKindOpened RequestOpeningResponseBodyKind = "opened"
+	// RequestOpeningResponseBodyKindSavedOnly identifies the saved_only branch.
+	RequestOpeningResponseBodyKindSavedOnly RequestOpeningResponseBodyKind = "saved_only"
+)
+
+// Kind returns the selected branch.
+func (u RequestOpeningResponseBody) Kind() RequestOpeningResponseBodyKind {
+	return u.kind
+}
+
+// NewRequestOpeningResponseBodyOpened constructs RequestOpeningResponseBody with the opened branch set.
+func NewRequestOpeningResponseBodyOpened(v *ArchitectBriefResponseBody) RequestOpeningResponseBody {
+	return RequestOpeningResponseBody{
+		kind:   RequestOpeningResponseBodyKindOpened,
+		opened: v,
+	}
+}
+
+// AsOpened returns the value when the opened branch is selected.
+func (u RequestOpeningResponseBody) AsOpened() (_ *ArchitectBriefResponseBody, ok bool) {
+	if u.kind != RequestOpeningResponseBodyKindOpened {
+		return
+	}
+	return u.opened, true
+}
+
+// SetOpened selects the opened branch and stores v.
+func (u *RequestOpeningResponseBody) SetOpened(v *ArchitectBriefResponseBody) {
+	*u = RequestOpeningResponseBody{
+		kind:   RequestOpeningResponseBodyKindOpened,
+		opened: v,
+	}
+}
+
+// NewRequestOpeningResponseBodySavedOnly constructs RequestOpeningResponseBody with the saved_only branch set.
+func NewRequestOpeningResponseBodySavedOnly(v *UnopenedBriefResponseBody) RequestOpeningResponseBody {
+	return RequestOpeningResponseBody{
+		kind:      RequestOpeningResponseBodyKindSavedOnly,
+		savedOnly: v,
+	}
+}
+
+// AsSavedOnly returns the value when the saved_only branch is selected.
+func (u RequestOpeningResponseBody) AsSavedOnly() (_ *UnopenedBriefResponseBody, ok bool) {
+	if u.kind != RequestOpeningResponseBodyKindSavedOnly {
+		return
+	}
+	return u.savedOnly, true
+}
+
+// SetSavedOnly selects the saved_only branch and stores v.
+func (u *RequestOpeningResponseBody) SetSavedOnly(v *UnopenedBriefResponseBody) {
+	*u = RequestOpeningResponseBody{
+		kind:      RequestOpeningResponseBodyKindSavedOnly,
+		savedOnly: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RequestOpeningResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RequestOpeningResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(RequestOpeningResponseBodyKindOpened),
+			string(RequestOpeningResponseBodyKindSavedOnly),
+		})
+	case RequestOpeningResponseBodyKindOpened:
+		if u.opened == nil {
+			return nil, goa.MissingFieldError("value", "RequestOpeningResponseBody")
+		}
+		return u.opened, nil
+	case RequestOpeningResponseBodyKindSavedOnly:
+		if u.savedOnly == nil {
+			return nil, goa.MissingFieldError("value", "RequestOpeningResponseBody")
+		}
+		return u.savedOnly, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(RequestOpeningResponseBodyKindOpened),
+			string(RequestOpeningResponseBodyKindSavedOnly),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u RequestOpeningResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *RequestOpeningResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "RequestOpeningResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(RequestOpeningResponseBodyKindOpened):
+		var v *ArchitectBriefResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOpened(v)
+	case string(RequestOpeningResponseBodyKindSavedOnly):
+		var v *UnopenedBriefResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetSavedOnly(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "RequestOpeningResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(RequestOpeningResponseBodyKindOpened),
+			string(RequestOpeningResponseBodyKindSavedOnly),
 		})
 	}
 	return nil
@@ -49228,6 +49630,15 @@ func NewRerunBaselineCheckRequestBody(p *highbay.RerunBaselineCheckPayload) *Rer
 	return body
 }
 
+// NewReopenDiscardedRepairRequestBody builds the HTTP request body from the
+// payload of the "reopen_discarded_repair" endpoint of the "highbay" service.
+func NewReopenDiscardedRepairRequestBody(p *highbay.ReopenDiscardedRepairPayload) *ReopenDiscardedRepairRequestBody {
+	body := &ReopenDiscardedRepairRequestBody{
+		RetentionID: p.RetentionID,
+	}
+	return body
+}
+
 // NewRestoreMissingWorkingCopyRequestBody builds the HTTP request body from
 // the payload of the "restore_missing_working_copy" endpoint of the "highbay"
 // service.
@@ -50088,145 +50499,38 @@ func NewModelDiagramWritingForbidden(body *ModelDiagramWritingForbiddenResponseB
 	return v
 }
 
-// NewProposeChangeChangeCardOK builds a "highbay" service "propose_change"
+// NewProposeChangeSavedDesignOK builds a "highbay" service "propose_change"
 // endpoint result from a HTTP "OK" response.
-func NewProposeChangeChangeCardOK(body *ProposeChangeResponseBody) *highbay.ChangeCard {
-	v := &highbay.ChangeCard{
-		ChangeID:        *body.ChangeID,
-		Status:          *body.Status,
-		Prompt:          *body.Prompt,
-		RevisionNote:    body.RevisionNote,
-		Summary:         *body.Summary,
-		ConfirmedBy:     body.ConfirmedBy,
-		RequestRevision: *body.RequestRevision,
-		SkepticStatus:   body.SkepticStatus,
-	}
-	if body.Ambiguities != nil {
-		v.Ambiguities = make([]*highbay.AmbiguityQuestion, len(body.Ambiguities))
-		for i, val := range body.Ambiguities {
-			if val == nil {
-				v.Ambiguities[i] = nil
-				continue
-			}
-			v.Ambiguities[i] = unmarshalAmbiguityQuestionResponseBodyToHighbayAmbiguityQuestion(val)
+func NewProposeChangeSavedDesignOK(body *ProposeChangeResponseBody) *highbay.SavedDesign {
+	v := &highbay.SavedDesign{}
+	switch string(body.Design.Kind()) {
+	case "opened":
+		actual, _ := body.Design.AsOpened()
+		var obj *highbay.OpenedDesign
+		if actual != nil {
+			obj = unmarshalOpenedDesignResponseBodyToHighbayOpenedDesign(actual)
 		}
-	}
-	v.QuestionCarries = make([]*highbay.QuestionCarry, len(body.QuestionCarries))
-	for i, val := range body.QuestionCarries {
-		if val == nil {
-			v.QuestionCarries[i] = nil
-			continue
+		u := v.Design
+		u.SetOpened((*highbay.OpenedDesign)(obj))
+		v.Design = u
+	case "card_only":
+		actual, _ := body.Design.AsCardOnly()
+		var obj *highbay.UnopenedDesign
+		if actual != nil {
+			obj = unmarshalUnopenedDesignResponseBodyToHighbayUnopenedDesign(actual)
 		}
-		v.QuestionCarries[i] = unmarshalQuestionCarryResponseBodyToHighbayQuestionCarry(val)
-	}
-	v.EarlierAnswerReviews = make([]*highbay.EarlierAnswerReview, len(body.EarlierAnswerReviews))
-	for i, val := range body.EarlierAnswerReviews {
-		if val == nil {
-			v.EarlierAnswerReviews[i] = nil
-			continue
+		u := v.Design
+		u.SetCardOnly((*highbay.UnopenedDesign)(obj))
+		v.Design = u
+	case "saved_only":
+		actual, _ := body.Design.AsSavedOnly()
+		var obj *highbay.UnopenedCard
+		if actual != nil {
+			obj = unmarshalUnopenedCardResponseBodyToHighbayUnopenedCard(actual)
 		}
-		v.EarlierAnswerReviews[i] = unmarshalEarlierAnswerReviewResponseBodyToHighbayEarlierAnswerReview(val)
-	}
-	v.EarlierExampleReviews = make([]*highbay.EarlierExampleReview, len(body.EarlierExampleReviews))
-	for i, val := range body.EarlierExampleReviews {
-		if val == nil {
-			v.EarlierExampleReviews[i] = nil
-			continue
-		}
-		v.EarlierExampleReviews[i] = unmarshalEarlierExampleReviewResponseBodyToHighbayEarlierExampleReview(val)
-	}
-	v.EarlierPreservedReviews = make([]*highbay.EarlierPreservedReview, len(body.EarlierPreservedReviews))
-	for i, val := range body.EarlierPreservedReviews {
-		if val == nil {
-			v.EarlierPreservedReviews[i] = nil
-			continue
-		}
-		v.EarlierPreservedReviews[i] = unmarshalEarlierPreservedReviewResponseBodyToHighbayEarlierPreservedReview(val)
-	}
-	if body.Answers != nil {
-		v.Answers = make(map[string]string, len(body.Answers))
-		for key, val := range body.Answers {
-			tk := key
-			tv := val
-			v.Answers[tk] = tv
-		}
-	}
-	v.Examples = make([]*highbay.AcceptanceExample, len(body.Examples))
-	for i, val := range body.Examples {
-		if val == nil {
-			v.Examples[i] = nil
-			continue
-		}
-		v.Examples[i] = unmarshalAcceptanceExampleResponseBodyToHighbayAcceptanceExample(val)
-	}
-	v.PreservedBehaviors = make([]string, len(body.PreservedBehaviors))
-	for i, val := range body.PreservedBehaviors {
-		v.PreservedBehaviors[i] = val
-	}
-	if body.Stories != nil {
-		v.Stories = make([]*highbay.StorySummary, len(body.Stories))
-		for i, val := range body.Stories {
-			if val == nil {
-				v.Stories[i] = nil
-				continue
-			}
-			v.Stories[i] = unmarshalStorySummaryResponseBodyToHighbayStorySummary(val)
-		}
-	}
-	v.BasedOn = make([]*highbay.ChangeRevision, len(body.BasedOn))
-	for i, val := range body.BasedOn {
-		if val == nil {
-			v.BasedOn[i] = nil
-			continue
-		}
-		v.BasedOn[i] = unmarshalChangeRevisionResponseBodyToHighbayChangeRevision(val)
-	}
-	if body.SkepticFindings != nil {
-		v.SkepticFindings = make([]*highbay.SkepticFinding, len(body.SkepticFindings))
-		for i, val := range body.SkepticFindings {
-			if val == nil {
-				v.SkepticFindings[i] = nil
-				continue
-			}
-			v.SkepticFindings[i] = unmarshalSkepticFindingResponseBodyToHighbaySkepticFinding(val)
-		}
-	}
-	if body.Approval != nil {
-		v.Approval = unmarshalPromotionApprovalResponseBodyToHighbayPromotionApproval(body.Approval)
-	}
-	if body.UnverifiedApproval != nil {
-		v.UnverifiedApproval = unmarshalUnverifiedApprovalResponseBodyToHighbayUnverifiedApproval(body.UnverifiedApproval)
-	}
-	if body.LastMerge != nil {
-		v.LastMerge = unmarshalMergedChangeResponseBodyToHighbayMergedChange(body.LastMerge)
-	}
-	if body.LandedApproval != nil {
-		v.LandedApproval = unmarshalPromotionApprovalResponseBodyToHighbayPromotionApproval(body.LandedApproval)
-	}
-	if body.DraftAnswers != nil {
-		v.DraftAnswers = make(map[string]string, len(body.DraftAnswers))
-		for key, val := range body.DraftAnswers {
-			tk := key
-			tv := val
-			v.DraftAnswers[tk] = tv
-		}
-	}
-	if body.PendingAnswers != nil {
-		v.PendingAnswers = make(map[string]string, len(body.PendingAnswers))
-		for key, val := range body.PendingAnswers {
-			tk := key
-			tv := val
-			v.PendingAnswers[tk] = tv
-		}
-	}
-	if body.ProposedRevision != nil {
-		v.ProposedRevision = unmarshalProposedRevisionResponseBodyToHighbayProposedRevision(body.ProposedRevision)
-	}
-	if body.EarlyAgreementReview != nil {
-		v.EarlyAgreementReview = unmarshalEarlyAgreementReviewResponseBodyToHighbayEarlyAgreementReview(body.EarlyAgreementReview)
-	}
-	if body.DesignUpdates != nil {
-		v.DesignUpdates = unmarshalDesignUpdatesResponseBodyToHighbayDesignUpdates(body.DesignUpdates)
+		u := v.Design
+		u.SetSavedOnly((*highbay.UnopenedCard)(obj))
+		v.Design = u
 	}
 
 	return v
@@ -50307,145 +50611,38 @@ func NewProposeChangeForbidden(body *ProposeChangeForbiddenResponseBody) *goa.Se
 	return v
 }
 
-// NewReviseChangeChangeCardOK builds a "highbay" service "revise_change"
+// NewReviseChangeSavedDesignOK builds a "highbay" service "revise_change"
 // endpoint result from a HTTP "OK" response.
-func NewReviseChangeChangeCardOK(body *ReviseChangeResponseBody) *highbay.ChangeCard {
-	v := &highbay.ChangeCard{
-		ChangeID:        *body.ChangeID,
-		Status:          *body.Status,
-		Prompt:          *body.Prompt,
-		RevisionNote:    body.RevisionNote,
-		Summary:         *body.Summary,
-		ConfirmedBy:     body.ConfirmedBy,
-		RequestRevision: *body.RequestRevision,
-		SkepticStatus:   body.SkepticStatus,
-	}
-	if body.Ambiguities != nil {
-		v.Ambiguities = make([]*highbay.AmbiguityQuestion, len(body.Ambiguities))
-		for i, val := range body.Ambiguities {
-			if val == nil {
-				v.Ambiguities[i] = nil
-				continue
-			}
-			v.Ambiguities[i] = unmarshalAmbiguityQuestionResponseBodyToHighbayAmbiguityQuestion(val)
+func NewReviseChangeSavedDesignOK(body *ReviseChangeResponseBody) *highbay.SavedDesign {
+	v := &highbay.SavedDesign{}
+	switch string(body.Design.Kind()) {
+	case "opened":
+		actual, _ := body.Design.AsOpened()
+		var obj *highbay.OpenedDesign
+		if actual != nil {
+			obj = unmarshalOpenedDesignResponseBodyToHighbayOpenedDesign(actual)
 		}
-	}
-	v.QuestionCarries = make([]*highbay.QuestionCarry, len(body.QuestionCarries))
-	for i, val := range body.QuestionCarries {
-		if val == nil {
-			v.QuestionCarries[i] = nil
-			continue
+		u := v.Design
+		u.SetOpened((*highbay.OpenedDesign)(obj))
+		v.Design = u
+	case "card_only":
+		actual, _ := body.Design.AsCardOnly()
+		var obj *highbay.UnopenedDesign
+		if actual != nil {
+			obj = unmarshalUnopenedDesignResponseBodyToHighbayUnopenedDesign(actual)
 		}
-		v.QuestionCarries[i] = unmarshalQuestionCarryResponseBodyToHighbayQuestionCarry(val)
-	}
-	v.EarlierAnswerReviews = make([]*highbay.EarlierAnswerReview, len(body.EarlierAnswerReviews))
-	for i, val := range body.EarlierAnswerReviews {
-		if val == nil {
-			v.EarlierAnswerReviews[i] = nil
-			continue
+		u := v.Design
+		u.SetCardOnly((*highbay.UnopenedDesign)(obj))
+		v.Design = u
+	case "saved_only":
+		actual, _ := body.Design.AsSavedOnly()
+		var obj *highbay.UnopenedCard
+		if actual != nil {
+			obj = unmarshalUnopenedCardResponseBodyToHighbayUnopenedCard(actual)
 		}
-		v.EarlierAnswerReviews[i] = unmarshalEarlierAnswerReviewResponseBodyToHighbayEarlierAnswerReview(val)
-	}
-	v.EarlierExampleReviews = make([]*highbay.EarlierExampleReview, len(body.EarlierExampleReviews))
-	for i, val := range body.EarlierExampleReviews {
-		if val == nil {
-			v.EarlierExampleReviews[i] = nil
-			continue
-		}
-		v.EarlierExampleReviews[i] = unmarshalEarlierExampleReviewResponseBodyToHighbayEarlierExampleReview(val)
-	}
-	v.EarlierPreservedReviews = make([]*highbay.EarlierPreservedReview, len(body.EarlierPreservedReviews))
-	for i, val := range body.EarlierPreservedReviews {
-		if val == nil {
-			v.EarlierPreservedReviews[i] = nil
-			continue
-		}
-		v.EarlierPreservedReviews[i] = unmarshalEarlierPreservedReviewResponseBodyToHighbayEarlierPreservedReview(val)
-	}
-	if body.Answers != nil {
-		v.Answers = make(map[string]string, len(body.Answers))
-		for key, val := range body.Answers {
-			tk := key
-			tv := val
-			v.Answers[tk] = tv
-		}
-	}
-	v.Examples = make([]*highbay.AcceptanceExample, len(body.Examples))
-	for i, val := range body.Examples {
-		if val == nil {
-			v.Examples[i] = nil
-			continue
-		}
-		v.Examples[i] = unmarshalAcceptanceExampleResponseBodyToHighbayAcceptanceExample(val)
-	}
-	v.PreservedBehaviors = make([]string, len(body.PreservedBehaviors))
-	for i, val := range body.PreservedBehaviors {
-		v.PreservedBehaviors[i] = val
-	}
-	if body.Stories != nil {
-		v.Stories = make([]*highbay.StorySummary, len(body.Stories))
-		for i, val := range body.Stories {
-			if val == nil {
-				v.Stories[i] = nil
-				continue
-			}
-			v.Stories[i] = unmarshalStorySummaryResponseBodyToHighbayStorySummary(val)
-		}
-	}
-	v.BasedOn = make([]*highbay.ChangeRevision, len(body.BasedOn))
-	for i, val := range body.BasedOn {
-		if val == nil {
-			v.BasedOn[i] = nil
-			continue
-		}
-		v.BasedOn[i] = unmarshalChangeRevisionResponseBodyToHighbayChangeRevision(val)
-	}
-	if body.SkepticFindings != nil {
-		v.SkepticFindings = make([]*highbay.SkepticFinding, len(body.SkepticFindings))
-		for i, val := range body.SkepticFindings {
-			if val == nil {
-				v.SkepticFindings[i] = nil
-				continue
-			}
-			v.SkepticFindings[i] = unmarshalSkepticFindingResponseBodyToHighbaySkepticFinding(val)
-		}
-	}
-	if body.Approval != nil {
-		v.Approval = unmarshalPromotionApprovalResponseBodyToHighbayPromotionApproval(body.Approval)
-	}
-	if body.UnverifiedApproval != nil {
-		v.UnverifiedApproval = unmarshalUnverifiedApprovalResponseBodyToHighbayUnverifiedApproval(body.UnverifiedApproval)
-	}
-	if body.LastMerge != nil {
-		v.LastMerge = unmarshalMergedChangeResponseBodyToHighbayMergedChange(body.LastMerge)
-	}
-	if body.LandedApproval != nil {
-		v.LandedApproval = unmarshalPromotionApprovalResponseBodyToHighbayPromotionApproval(body.LandedApproval)
-	}
-	if body.DraftAnswers != nil {
-		v.DraftAnswers = make(map[string]string, len(body.DraftAnswers))
-		for key, val := range body.DraftAnswers {
-			tk := key
-			tv := val
-			v.DraftAnswers[tk] = tv
-		}
-	}
-	if body.PendingAnswers != nil {
-		v.PendingAnswers = make(map[string]string, len(body.PendingAnswers))
-		for key, val := range body.PendingAnswers {
-			tk := key
-			tv := val
-			v.PendingAnswers[tk] = tv
-		}
-	}
-	if body.ProposedRevision != nil {
-		v.ProposedRevision = unmarshalProposedRevisionResponseBodyToHighbayProposedRevision(body.ProposedRevision)
-	}
-	if body.EarlyAgreementReview != nil {
-		v.EarlyAgreementReview = unmarshalEarlyAgreementReviewResponseBodyToHighbayEarlyAgreementReview(body.EarlyAgreementReview)
-	}
-	if body.DesignUpdates != nil {
-		v.DesignUpdates = unmarshalDesignUpdatesResponseBodyToHighbayDesignUpdates(body.DesignUpdates)
+		u := v.Design
+		u.SetSavedOnly((*highbay.UnopenedCard)(obj))
+		v.Design = u
 	}
 
 	return v
@@ -50745,145 +50942,13 @@ func NewConfirmIntentForbidden(body *ConfirmIntentForbiddenResponseBody) *goa.Se
 	return v
 }
 
-// NewGetChangeChangeCardOK builds a "highbay" service "get_change" endpoint
+// NewGetChangeChangeDetailOK builds a "highbay" service "get_change" endpoint
 // result from a HTTP "OK" response.
-func NewGetChangeChangeCardOK(body *GetChangeResponseBody) *highbay.ChangeCard {
-	v := &highbay.ChangeCard{
-		ChangeID:        *body.ChangeID,
-		Status:          *body.Status,
-		Prompt:          *body.Prompt,
-		RevisionNote:    body.RevisionNote,
-		Summary:         *body.Summary,
-		ConfirmedBy:     body.ConfirmedBy,
-		RequestRevision: *body.RequestRevision,
-		SkepticStatus:   body.SkepticStatus,
-	}
-	if body.Ambiguities != nil {
-		v.Ambiguities = make([]*highbay.AmbiguityQuestion, len(body.Ambiguities))
-		for i, val := range body.Ambiguities {
-			if val == nil {
-				v.Ambiguities[i] = nil
-				continue
-			}
-			v.Ambiguities[i] = unmarshalAmbiguityQuestionResponseBodyToHighbayAmbiguityQuestion(val)
-		}
-	}
-	v.QuestionCarries = make([]*highbay.QuestionCarry, len(body.QuestionCarries))
-	for i, val := range body.QuestionCarries {
-		if val == nil {
-			v.QuestionCarries[i] = nil
-			continue
-		}
-		v.QuestionCarries[i] = unmarshalQuestionCarryResponseBodyToHighbayQuestionCarry(val)
-	}
-	v.EarlierAnswerReviews = make([]*highbay.EarlierAnswerReview, len(body.EarlierAnswerReviews))
-	for i, val := range body.EarlierAnswerReviews {
-		if val == nil {
-			v.EarlierAnswerReviews[i] = nil
-			continue
-		}
-		v.EarlierAnswerReviews[i] = unmarshalEarlierAnswerReviewResponseBodyToHighbayEarlierAnswerReview(val)
-	}
-	v.EarlierExampleReviews = make([]*highbay.EarlierExampleReview, len(body.EarlierExampleReviews))
-	for i, val := range body.EarlierExampleReviews {
-		if val == nil {
-			v.EarlierExampleReviews[i] = nil
-			continue
-		}
-		v.EarlierExampleReviews[i] = unmarshalEarlierExampleReviewResponseBodyToHighbayEarlierExampleReview(val)
-	}
-	v.EarlierPreservedReviews = make([]*highbay.EarlierPreservedReview, len(body.EarlierPreservedReviews))
-	for i, val := range body.EarlierPreservedReviews {
-		if val == nil {
-			v.EarlierPreservedReviews[i] = nil
-			continue
-		}
-		v.EarlierPreservedReviews[i] = unmarshalEarlierPreservedReviewResponseBodyToHighbayEarlierPreservedReview(val)
-	}
-	if body.Answers != nil {
-		v.Answers = make(map[string]string, len(body.Answers))
-		for key, val := range body.Answers {
-			tk := key
-			tv := val
-			v.Answers[tk] = tv
-		}
-	}
-	v.Examples = make([]*highbay.AcceptanceExample, len(body.Examples))
-	for i, val := range body.Examples {
-		if val == nil {
-			v.Examples[i] = nil
-			continue
-		}
-		v.Examples[i] = unmarshalAcceptanceExampleResponseBodyToHighbayAcceptanceExample(val)
-	}
-	v.PreservedBehaviors = make([]string, len(body.PreservedBehaviors))
-	for i, val := range body.PreservedBehaviors {
-		v.PreservedBehaviors[i] = val
-	}
-	if body.Stories != nil {
-		v.Stories = make([]*highbay.StorySummary, len(body.Stories))
-		for i, val := range body.Stories {
-			if val == nil {
-				v.Stories[i] = nil
-				continue
-			}
-			v.Stories[i] = unmarshalStorySummaryResponseBodyToHighbayStorySummary(val)
-		}
-	}
-	v.BasedOn = make([]*highbay.ChangeRevision, len(body.BasedOn))
-	for i, val := range body.BasedOn {
-		if val == nil {
-			v.BasedOn[i] = nil
-			continue
-		}
-		v.BasedOn[i] = unmarshalChangeRevisionResponseBodyToHighbayChangeRevision(val)
-	}
-	if body.SkepticFindings != nil {
-		v.SkepticFindings = make([]*highbay.SkepticFinding, len(body.SkepticFindings))
-		for i, val := range body.SkepticFindings {
-			if val == nil {
-				v.SkepticFindings[i] = nil
-				continue
-			}
-			v.SkepticFindings[i] = unmarshalSkepticFindingResponseBodyToHighbaySkepticFinding(val)
-		}
-	}
-	if body.Approval != nil {
-		v.Approval = unmarshalPromotionApprovalResponseBodyToHighbayPromotionApproval(body.Approval)
-	}
-	if body.UnverifiedApproval != nil {
-		v.UnverifiedApproval = unmarshalUnverifiedApprovalResponseBodyToHighbayUnverifiedApproval(body.UnverifiedApproval)
-	}
-	if body.LastMerge != nil {
-		v.LastMerge = unmarshalMergedChangeResponseBodyToHighbayMergedChange(body.LastMerge)
-	}
-	if body.LandedApproval != nil {
-		v.LandedApproval = unmarshalPromotionApprovalResponseBodyToHighbayPromotionApproval(body.LandedApproval)
-	}
-	if body.DraftAnswers != nil {
-		v.DraftAnswers = make(map[string]string, len(body.DraftAnswers))
-		for key, val := range body.DraftAnswers {
-			tk := key
-			tv := val
-			v.DraftAnswers[tk] = tv
-		}
-	}
-	if body.PendingAnswers != nil {
-		v.PendingAnswers = make(map[string]string, len(body.PendingAnswers))
-		for key, val := range body.PendingAnswers {
-			tk := key
-			tv := val
-			v.PendingAnswers[tk] = tv
-		}
-	}
-	if body.ProposedRevision != nil {
-		v.ProposedRevision = unmarshalProposedRevisionResponseBodyToHighbayProposedRevision(body.ProposedRevision)
-	}
-	if body.EarlyAgreementReview != nil {
-		v.EarlyAgreementReview = unmarshalEarlyAgreementReviewResponseBodyToHighbayEarlyAgreementReview(body.EarlyAgreementReview)
-	}
-	if body.DesignUpdates != nil {
-		v.DesignUpdates = unmarshalDesignUpdatesResponseBodyToHighbayDesignUpdates(body.DesignUpdates)
+func NewGetChangeChangeDetailOK(body *GetChangeResponseBody) *highbay.ChangeDetail {
+	v := &highbay.ChangeDetail{}
+	v.Card = unmarshalChangeCardResponseBodyToHighbayChangeCard(body.Card)
+	if body.Verification != nil {
+		v.Verification = unmarshalChangeVerificationResponseBodyToHighbayChangeVerification(body.Verification)
 	}
 
 	return v
@@ -56900,6 +56965,51 @@ func NewGetServiceImportFileForbidden(body *GetServiceImportFileForbiddenRespons
 	return v
 }
 
+// NewReopenDiscardedRepairForbidden builds a highbay service
+// reopen_discarded_repair endpoint forbidden error.
+func NewReopenDiscardedRepairForbidden(body *ReopenDiscardedRepairForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewReopenDiscardedRepairNotFound builds a highbay service
+// reopen_discarded_repair endpoint not_found error.
+func NewReopenDiscardedRepairNotFound(body *ReopenDiscardedRepairNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewReopenDiscardedRepairConflict builds a highbay service
+// reopen_discarded_repair endpoint conflict error.
+func NewReopenDiscardedRepairConflict(body *ReopenDiscardedRepairConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewGetWorkspaceWorkspaceOverviewOK builds a "highbay" service
 // "get_workspace" endpoint result from a HTTP "OK" response.
 func NewGetWorkspaceWorkspaceOverviewOK(body *GetWorkspaceResponseBody) *highbay.WorkspaceOverview {
@@ -57022,6 +57132,14 @@ func NewGetWorkspaceWorkspaceOverviewOK(body *GetWorkspaceResponseBody) *highbay
 	}
 	if body.TestRepair != nil {
 		v.TestRepair = unmarshalTestRepairResponseBodyToHighbayTestRepair(body.TestRepair)
+	}
+	v.DiscardedRepairs = make([]*highbay.DiscardedRepair, len(body.DiscardedRepairs))
+	for i, val := range body.DiscardedRepairs {
+		if val == nil {
+			v.DiscardedRepairs[i] = nil
+			continue
+		}
+		v.DiscardedRepairs[i] = unmarshalDiscardedRepairResponseBodyToHighbayDiscardedRepair(val)
 	}
 	if body.TesterCheckRecovery != nil {
 		v.TesterCheckRecovery = unmarshalTesterCheckRecoveryResponseBodyToHighbayTesterCheckRecovery(body.TesterCheckRecovery)
@@ -58018,14 +58136,26 @@ func NewSendBriefToArchitectForbidden(body *SendBriefToArchitectForbiddenRespons
 // NewBeginChangeBegunChangeCreated builds a "highbay" service "begin_change"
 // endpoint result from a HTTP "Created" response.
 func NewBeginChangeBegunChangeCreated(body *BeginChangeResponseBody) *highbay.BegunChange {
-	v := &highbay.BegunChange{
-		ChangeID: *body.ChangeID,
-	}
-	if body.Adoption != nil {
-		v.Adoption = unmarshalWorkspaceAdoptionResponseBodyToHighbayWorkspaceAdoption(body.Adoption)
-	}
-	if body.NextAction != nil {
-		v.NextAction = unmarshalBriefNextActionOutcomeResponseBodyToHighbayBriefNextActionOutcome(body.NextAction)
+	v := &highbay.BegunChange{}
+	switch string(body.Request.Kind()) {
+	case "opened":
+		actual, _ := body.Request.AsOpened()
+		var obj *highbay.ArchitectBrief
+		if actual != nil {
+			obj = unmarshalArchitectBriefResponseBodyToHighbayArchitectBrief(actual)
+		}
+		u := v.Request
+		u.SetOpened((*highbay.ArchitectBrief)(obj))
+		v.Request = u
+	case "saved_only":
+		actual, _ := body.Request.AsSavedOnly()
+		var obj *highbay.UnopenedBrief
+		if actual != nil {
+			obj = unmarshalUnopenedBriefResponseBodyToHighbayUnopenedBrief(actual)
+		}
+		u := v.Request
+		u.SetSavedOnly((*highbay.UnopenedBrief)(obj))
+		v.Request = u
 	}
 
 	return v
@@ -58875,14 +59005,26 @@ func NewResumeRepositoryMigrationForbidden(body *ResumeRepositoryMigrationForbid
 // NewBeginMigrationChangeBegunChangeCreated builds a "highbay" service
 // "begin_migration_change" endpoint result from a HTTP "Created" response.
 func NewBeginMigrationChangeBegunChangeCreated(body *BeginMigrationChangeResponseBody) *highbay.BegunChange {
-	v := &highbay.BegunChange{
-		ChangeID: *body.ChangeID,
-	}
-	if body.Adoption != nil {
-		v.Adoption = unmarshalWorkspaceAdoptionResponseBodyToHighbayWorkspaceAdoption(body.Adoption)
-	}
-	if body.NextAction != nil {
-		v.NextAction = unmarshalBriefNextActionOutcomeResponseBodyToHighbayBriefNextActionOutcome(body.NextAction)
+	v := &highbay.BegunChange{}
+	switch string(body.Request.Kind()) {
+	case "opened":
+		actual, _ := body.Request.AsOpened()
+		var obj *highbay.ArchitectBrief
+		if actual != nil {
+			obj = unmarshalArchitectBriefResponseBodyToHighbayArchitectBrief(actual)
+		}
+		u := v.Request
+		u.SetOpened((*highbay.ArchitectBrief)(obj))
+		v.Request = u
+	case "saved_only":
+		actual, _ := body.Request.AsSavedOnly()
+		var obj *highbay.UnopenedBrief
+		if actual != nil {
+			obj = unmarshalUnopenedBriefResponseBodyToHighbayUnopenedBrief(actual)
+		}
+		u := v.Request
+		u.SetSavedOnly((*highbay.UnopenedBrief)(obj))
+		v.Request = u
 	}
 
 	return v
@@ -59029,6 +59171,7 @@ func NewSkipLegacyCleanupForbidden(body *SkipLegacyCleanupForbiddenResponseBody)
 func NewStartLegacyCleanupLegacyCleanupAccepted(body *StartLegacyCleanupResponseBody) *highbay.LegacyCleanup {
 	v := &highbay.LegacyCleanup{
 		CleanupID:     highbay.LegacyCleanupID(*body.CleanupID),
+		ReopenedFrom:  body.ReopenedFrom,
 		State:         highbay.LegacyCleanupState(*body.State),
 		BaseCommit:    highbay.RepositoryCommit(*body.BaseCommit),
 		WorkerAction:  highbay.RepairWorkerAction(*body.WorkerAction),
@@ -59127,6 +59270,7 @@ func NewStartLegacyCleanupForbidden(body *StartLegacyCleanupForbiddenResponseBod
 func NewApproveLegacyCleanupLegacyCleanupOK(body *ApproveLegacyCleanupResponseBody) *highbay.LegacyCleanup {
 	v := &highbay.LegacyCleanup{
 		CleanupID:     highbay.LegacyCleanupID(*body.CleanupID),
+		ReopenedFrom:  body.ReopenedFrom,
 		State:         highbay.LegacyCleanupState(*body.State),
 		BaseCommit:    highbay.RepositoryCommit(*body.BaseCommit),
 		WorkerAction:  highbay.RepairWorkerAction(*body.WorkerAction),
@@ -59240,6 +59384,7 @@ func NewApproveLegacyCleanupForbidden(body *ApproveLegacyCleanupForbiddenRespons
 func NewDiscardLegacyCleanupLegacyCleanupOK(body *DiscardLegacyCleanupResponseBody) *highbay.LegacyCleanup {
 	v := &highbay.LegacyCleanup{
 		CleanupID:     highbay.LegacyCleanupID(*body.CleanupID),
+		ReopenedFrom:  body.ReopenedFrom,
 		State:         highbay.LegacyCleanupState(*body.State),
 		BaseCommit:    highbay.RepositoryCommit(*body.BaseCommit),
 		WorkerAction:  highbay.RepairWorkerAction(*body.WorkerAction),
@@ -59625,6 +59770,7 @@ func NewCheckLegacyCleanupForbidden(body *CheckLegacyCleanupForbiddenResponseBod
 func NewStartTestRepairTestRepairAccepted(body *StartTestRepairResponseBody) *highbay.TestRepair {
 	v := &highbay.TestRepair{
 		RepairID:      highbay.TestRepairID(*body.RepairID),
+		ReopenedFrom:  body.ReopenedFrom,
 		BaseCommit:    highbay.RepositoryCommit(*body.BaseCommit),
 		TargetBranch:  *body.TargetBranch,
 		State:         highbay.TestRepairState(*body.State),
@@ -59762,6 +59908,7 @@ func NewStartTestRepairForbidden(body *StartTestRepairForbiddenResponseBody) *go
 func NewApproveTestRepairTestRepairOK(body *ApproveTestRepairResponseBody) *highbay.TestRepair {
 	v := &highbay.TestRepair{
 		RepairID:      highbay.TestRepairID(*body.RepairID),
+		ReopenedFrom:  body.ReopenedFrom,
 		BaseCommit:    highbay.RepositoryCommit(*body.BaseCommit),
 		TargetBranch:  *body.TargetBranch,
 		State:         highbay.TestRepairState(*body.State),
@@ -59974,6 +60121,7 @@ func NewRecoverRepositoryDiffForbidden(body *RecoverRepositoryDiffForbiddenRespo
 func NewDiscardTestRepairTestRepairOK(body *DiscardTestRepairResponseBody) *highbay.TestRepair {
 	v := &highbay.TestRepair{
 		RepairID:      highbay.TestRepairID(*body.RepairID),
+		ReopenedFrom:  body.ReopenedFrom,
 		BaseCommit:    highbay.RepositoryCommit(*body.BaseCommit),
 		TargetBranch:  *body.TargetBranch,
 		State:         highbay.TestRepairState(*body.State),
@@ -67800,149 +67948,39 @@ func NewReportDesignUpdateAttentionForbidden(body *ReportDesignUpdateAttentionFo
 // ValidateProposeChangeResponseBody runs the validations defined on
 // ProposeChangeResponseBody
 func ValidateProposeChangeResponseBody(body *ProposeChangeResponseBody) (err error) {
-	if body.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	if body.Design == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("design", "body"))
 	}
-	if body.Status == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
-	}
-	if body.Prompt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
-	}
-	if body.Summary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
-	}
-	if body.QuestionCarries == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("question_carries", "body"))
-	}
-	if body.EarlierAnswerReviews == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_answer_reviews", "body"))
-	}
-	if body.EarlierExampleReviews == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_example_reviews", "body"))
-	}
-	if body.EarlierPreservedReviews == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_preserved_reviews", "body"))
-	}
-	if body.Examples == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("examples", "body"))
-	}
-	if body.PreservedBehaviors == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
-	}
-	if body.BasedOn == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("based_on", "body"))
-	}
-	if body.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
-	}
-	if body.Status != nil {
-		if !(*body.Status == "needs_confirmation" || *body.Status == "confirmed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"needs_confirmation", "confirmed"}))
-		}
-	}
-	for _, e := range body.Ambiguities {
-		if e != nil {
-			if err2 := validateAmbiguityQuestionResponseBody(e, "body.ambiguities[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range body.QuestionCarries {
-		if e != nil {
-			if err2 := validateQuestionCarryResponseBody(e, "body.question_carries[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range body.EarlierAnswerReviews {
-		if e != nil {
-			if err2 := validateEarlierAnswerReviewResponseBody(e, "body.earlier_answer_reviews[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range body.EarlierExampleReviews {
-		if e != nil {
-			if err2 := validateEarlierExampleReviewResponseBody(e, "body.earlier_example_reviews[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range body.EarlierPreservedReviews {
-		if e != nil {
-			if err2 := validateEarlierPreservedReviewResponseBody(e, "body.earlier_preserved_reviews[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range body.Examples {
-		if e != nil {
-			if err2 := validateAcceptanceExampleResponseBody(e, "body.examples[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range body.Stories {
-		if e != nil {
-			if err2 := validateStorySummaryResponseBody(e, "body.stories[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range body.BasedOn {
-		if e != nil {
-			if err2 := validateChangeRevisionResponseBody(e, "body.based_on[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	if body.SkepticStatus != nil {
-		if !(*body.SkepticStatus == "pending" || *body.SkepticStatus == "running" || *body.SkepticStatus == "reviewed" || *body.SkepticStatus == "same_model_family" || *body.SkepticStatus == "waived_while_running" || *body.SkepticStatus == "did_not_run") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.skeptic_status", *body.SkepticStatus, []any{"pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run"}))
-		}
-	}
-	for _, e := range body.SkepticFindings {
-		if e != nil {
-			if err2 := validateSkepticFindingResponseBody(e, "body.skeptic_findings[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	if body.Approval != nil {
-		if err2 := validatePromotionApprovalResponseBody(body.Approval, "body.approval"); err2 != nil {
+	if body.Design != nil {
+
+		if err2 := body.Design.Validate(); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Design.Kind()) {
+			case "opened":
+				actual, _ := body.Design.AsOpened()
+				if actual != nil {
+					if err2 := validateOpenedDesignResponseBody(actual, "body.design.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "card_only":
+				actual, _ := body.Design.AsCardOnly()
+				if actual != nil {
+					if err2 := validateUnopenedDesignResponseBody(actual, "body.design.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "saved_only":
+				actual, _ := body.Design.AsSavedOnly()
+				if actual != nil {
+					if err2 := validateUnopenedCardResponseBody(actual, "body.design.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
 		}
-	}
-	if body.UnverifiedApproval != nil {
-		if err2 := validateUnverifiedApprovalResponseBody(body.UnverifiedApproval, "body.unverified_approval"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.LastMerge != nil {
-		if err2 := validateMergedChangeResponseBody(body.LastMerge, "body.last_merge"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.LandedApproval != nil {
-		if err2 := validatePromotionApprovalResponseBody(body.LandedApproval, "body.landed_approval"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.ProposedRevision != nil {
-		if err2 := validateProposedRevisionResponseBody(body.ProposedRevision, "body.proposed_revision"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.EarlyAgreementReview != nil {
-		if err2 := validateEarlyAgreementReviewResponseBody(body.EarlyAgreementReview, "body.early_agreement_review"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.DesignUpdates != nil {
-		if err2 := validateDesignUpdatesResponseBody(body.DesignUpdates, "body.design_updates"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
+
 	}
 	return
 }
@@ -67950,149 +67988,39 @@ func ValidateProposeChangeResponseBody(body *ProposeChangeResponseBody) (err err
 // ValidateReviseChangeResponseBody runs the validations defined on
 // ReviseChangeResponseBody
 func ValidateReviseChangeResponseBody(body *ReviseChangeResponseBody) (err error) {
-	if body.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	if body.Design == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("design", "body"))
 	}
-	if body.Status == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
-	}
-	if body.Prompt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
-	}
-	if body.Summary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
-	}
-	if body.QuestionCarries == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("question_carries", "body"))
-	}
-	if body.EarlierAnswerReviews == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_answer_reviews", "body"))
-	}
-	if body.EarlierExampleReviews == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_example_reviews", "body"))
-	}
-	if body.EarlierPreservedReviews == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_preserved_reviews", "body"))
-	}
-	if body.Examples == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("examples", "body"))
-	}
-	if body.PreservedBehaviors == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
-	}
-	if body.BasedOn == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("based_on", "body"))
-	}
-	if body.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
-	}
-	if body.Status != nil {
-		if !(*body.Status == "needs_confirmation" || *body.Status == "confirmed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"needs_confirmation", "confirmed"}))
-		}
-	}
-	for _, e := range body.Ambiguities {
-		if e != nil {
-			if err2 := validateAmbiguityQuestionResponseBody(e, "body.ambiguities[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range body.QuestionCarries {
-		if e != nil {
-			if err2 := validateQuestionCarryResponseBody(e, "body.question_carries[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range body.EarlierAnswerReviews {
-		if e != nil {
-			if err2 := validateEarlierAnswerReviewResponseBody(e, "body.earlier_answer_reviews[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range body.EarlierExampleReviews {
-		if e != nil {
-			if err2 := validateEarlierExampleReviewResponseBody(e, "body.earlier_example_reviews[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range body.EarlierPreservedReviews {
-		if e != nil {
-			if err2 := validateEarlierPreservedReviewResponseBody(e, "body.earlier_preserved_reviews[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range body.Examples {
-		if e != nil {
-			if err2 := validateAcceptanceExampleResponseBody(e, "body.examples[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range body.Stories {
-		if e != nil {
-			if err2 := validateStorySummaryResponseBody(e, "body.stories[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range body.BasedOn {
-		if e != nil {
-			if err2 := validateChangeRevisionResponseBody(e, "body.based_on[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	if body.SkepticStatus != nil {
-		if !(*body.SkepticStatus == "pending" || *body.SkepticStatus == "running" || *body.SkepticStatus == "reviewed" || *body.SkepticStatus == "same_model_family" || *body.SkepticStatus == "waived_while_running" || *body.SkepticStatus == "did_not_run") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.skeptic_status", *body.SkepticStatus, []any{"pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run"}))
-		}
-	}
-	for _, e := range body.SkepticFindings {
-		if e != nil {
-			if err2 := validateSkepticFindingResponseBody(e, "body.skeptic_findings[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	if body.Approval != nil {
-		if err2 := validatePromotionApprovalResponseBody(body.Approval, "body.approval"); err2 != nil {
+	if body.Design != nil {
+
+		if err2 := body.Design.Validate(); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Design.Kind()) {
+			case "opened":
+				actual, _ := body.Design.AsOpened()
+				if actual != nil {
+					if err2 := validateOpenedDesignResponseBody(actual, "body.design.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "card_only":
+				actual, _ := body.Design.AsCardOnly()
+				if actual != nil {
+					if err2 := validateUnopenedDesignResponseBody(actual, "body.design.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "saved_only":
+				actual, _ := body.Design.AsSavedOnly()
+				if actual != nil {
+					if err2 := validateUnopenedCardResponseBody(actual, "body.design.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
 		}
-	}
-	if body.UnverifiedApproval != nil {
-		if err2 := validateUnverifiedApprovalResponseBody(body.UnverifiedApproval, "body.unverified_approval"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.LastMerge != nil {
-		if err2 := validateMergedChangeResponseBody(body.LastMerge, "body.last_merge"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.LandedApproval != nil {
-		if err2 := validatePromotionApprovalResponseBody(body.LandedApproval, "body.landed_approval"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.ProposedRevision != nil {
-		if err2 := validateProposedRevisionResponseBody(body.ProposedRevision, "body.proposed_revision"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.EarlyAgreementReview != nil {
-		if err2 := validateEarlyAgreementReviewResponseBody(body.EarlyAgreementReview, "body.early_agreement_review"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.DesignUpdates != nil {
-		if err2 := validateDesignUpdatesResponseBody(body.DesignUpdates, "body.design_updates"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
+
 	}
 	return
 }
@@ -68250,147 +68178,16 @@ func ValidateConfirmIntentResponseBody(body *ConfirmIntentResponseBody) (err err
 // ValidateGetChangeResponseBody runs the validations defined on
 // GetChangeResponseBody
 func ValidateGetChangeResponseBody(body *GetChangeResponseBody) (err error) {
-	if body.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	if body.Card == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("card", "body"))
 	}
-	if body.Status == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
-	}
-	if body.Prompt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
-	}
-	if body.Summary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
-	}
-	if body.QuestionCarries == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("question_carries", "body"))
-	}
-	if body.EarlierAnswerReviews == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_answer_reviews", "body"))
-	}
-	if body.EarlierExampleReviews == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_example_reviews", "body"))
-	}
-	if body.EarlierPreservedReviews == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_preserved_reviews", "body"))
-	}
-	if body.Examples == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("examples", "body"))
-	}
-	if body.PreservedBehaviors == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
-	}
-	if body.BasedOn == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("based_on", "body"))
-	}
-	if body.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
-	}
-	if body.Status != nil {
-		if !(*body.Status == "needs_confirmation" || *body.Status == "confirmed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"needs_confirmation", "confirmed"}))
-		}
-	}
-	for _, e := range body.Ambiguities {
-		if e != nil {
-			if err2 := validateAmbiguityQuestionResponseBody(e, "body.ambiguities[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range body.QuestionCarries {
-		if e != nil {
-			if err2 := validateQuestionCarryResponseBody(e, "body.question_carries[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range body.EarlierAnswerReviews {
-		if e != nil {
-			if err2 := validateEarlierAnswerReviewResponseBody(e, "body.earlier_answer_reviews[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range body.EarlierExampleReviews {
-		if e != nil {
-			if err2 := validateEarlierExampleReviewResponseBody(e, "body.earlier_example_reviews[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range body.EarlierPreservedReviews {
-		if e != nil {
-			if err2 := validateEarlierPreservedReviewResponseBody(e, "body.earlier_preserved_reviews[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range body.Examples {
-		if e != nil {
-			if err2 := validateAcceptanceExampleResponseBody(e, "body.examples[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range body.Stories {
-		if e != nil {
-			if err2 := validateStorySummaryResponseBody(e, "body.stories[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range body.BasedOn {
-		if e != nil {
-			if err2 := validateChangeRevisionResponseBody(e, "body.based_on[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	if body.SkepticStatus != nil {
-		if !(*body.SkepticStatus == "pending" || *body.SkepticStatus == "running" || *body.SkepticStatus == "reviewed" || *body.SkepticStatus == "same_model_family" || *body.SkepticStatus == "waived_while_running" || *body.SkepticStatus == "did_not_run") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.skeptic_status", *body.SkepticStatus, []any{"pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run"}))
-		}
-	}
-	for _, e := range body.SkepticFindings {
-		if e != nil {
-			if err2 := validateSkepticFindingResponseBody(e, "body.skeptic_findings[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	if body.Approval != nil {
-		if err2 := validatePromotionApprovalResponseBody(body.Approval, "body.approval"); err2 != nil {
+	if body.Card != nil {
+		if err2 := validateChangeCardResponseBody(body.Card, "body.card"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.UnverifiedApproval != nil {
-		if err2 := validateUnverifiedApprovalResponseBody(body.UnverifiedApproval, "body.unverified_approval"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.LastMerge != nil {
-		if err2 := validateMergedChangeResponseBody(body.LastMerge, "body.last_merge"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.LandedApproval != nil {
-		if err2 := validatePromotionApprovalResponseBody(body.LandedApproval, "body.landed_approval"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.ProposedRevision != nil {
-		if err2 := validateProposedRevisionResponseBody(body.ProposedRevision, "body.proposed_revision"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.EarlyAgreementReview != nil {
-		if err2 := validateEarlyAgreementReviewResponseBody(body.EarlyAgreementReview, "body.early_agreement_review"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.DesignUpdates != nil {
-		if err2 := validateDesignUpdatesResponseBody(body.DesignUpdates, "body.design_updates"); err2 != nil {
+	if body.Verification != nil {
+		if err2 := validateChangeVerificationResponseBody(body.Verification, "body.verification"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -70793,6 +70590,9 @@ func ValidateGetWorkspaceResponseBody(body *GetWorkspaceResponseBody) (err error
 	if body.WorkingCopyUpdates == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("working_copy_updates", "body"))
 	}
+	if body.DiscardedRepairs == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("discarded_repairs", "body"))
+	}
 	if body.Team != nil {
 		if err2 := validateTeamSnapshotResponseBody(body.Team, "body.team"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -70906,6 +70706,13 @@ func ValidateGetWorkspaceResponseBody(body *GetWorkspaceResponseBody) (err error
 	if body.TestRepair != nil {
 		if err2 := validateTestRepairResponseBody(body.TestRepair, "body.test_repair"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.DiscardedRepairs {
+		if e != nil {
+			if err2 := validateDiscardedRepairResponseBody(e, "body.discarded_repairs[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	if body.TesterCheckRecovery != nil {
@@ -71409,18 +71216,32 @@ func ValidateReadSubmittedBriefResponseBody(body *ReadSubmittedBriefResponseBody
 // ValidateBeginChangeResponseBody runs the validations defined on
 // BeginChangeResponseBody
 func ValidateBeginChangeResponseBody(body *BeginChangeResponseBody) (err error) {
-	if body.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	if body.Request == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request", "body"))
 	}
-	if body.Adoption != nil {
-		if err2 := validateWorkspaceAdoptionResponseBody(body.Adoption, "body.adoption"); err2 != nil {
+	if body.Request != nil {
+
+		if err2 := body.Request.Validate(); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Request.Kind()) {
+			case "opened":
+				actual, _ := body.Request.AsOpened()
+				if actual != nil {
+					if err2 := validateArchitectBriefResponseBody(actual, "body.request.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "saved_only":
+				actual, _ := body.Request.AsSavedOnly()
+				if actual != nil {
+					if err2 := validateUnopenedBriefResponseBody(actual, "body.request.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
 		}
-	}
-	if body.NextAction != nil {
-		if err2 := validateBriefNextActionOutcomeResponseBody(body.NextAction, "body.next_action"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
+
 	}
 	return
 }
@@ -71830,18 +71651,32 @@ func ValidateStopRepositoryMigrationResponseBody(body *StopRepositoryMigrationRe
 // ValidateBeginMigrationChangeResponseBody runs the validations defined on
 // BeginMigrationChangeResponseBody
 func ValidateBeginMigrationChangeResponseBody(body *BeginMigrationChangeResponseBody) (err error) {
-	if body.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	if body.Request == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request", "body"))
 	}
-	if body.Adoption != nil {
-		if err2 := validateWorkspaceAdoptionResponseBody(body.Adoption, "body.adoption"); err2 != nil {
+	if body.Request != nil {
+
+		if err2 := body.Request.Validate(); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Request.Kind()) {
+			case "opened":
+				actual, _ := body.Request.AsOpened()
+				if actual != nil {
+					if err2 := validateArchitectBriefResponseBody(actual, "body.request.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "saved_only":
+				actual, _ := body.Request.AsSavedOnly()
+				if actual != nil {
+					if err2 := validateUnopenedBriefResponseBody(actual, "body.request.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
 		}
-	}
-	if body.NextAction != nil {
-		if err2 := validateBriefNextActionOutcomeResponseBody(body.NextAction, "body.next_action"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
+
 	}
 	return
 }
@@ -71924,6 +71759,9 @@ func ValidateStartLegacyCleanupResponseBody(body *StartLegacyCleanupResponseBody
 	if body.CleanupID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.cleanup_id", *body.CleanupID, "^[0-9a-f]{32}$"))
 	}
+	if body.ReopenedFrom != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reopened_from", *body.ReopenedFrom, "^[0-9a-f]{32}$"))
+	}
 	if body.State != nil {
 		if !(*body.State == "preparing" || *body.State == "working" || *body.State == "checking" || *body.State == "verifying_story" || *body.State == "ready_for_approval" || *body.State == "setup_failed" || *body.State == "interrupted" || *body.State == "merging" || *body.State == "merged" || *body.State == "discarding" || *body.State == "discarded") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"preparing", "working", "checking", "verifying_story", "ready_for_approval", "setup_failed", "interrupted", "merging", "merged", "discarding", "discarded"}))
@@ -71986,6 +71824,9 @@ func ValidateApproveLegacyCleanupResponseBody(body *ApproveLegacyCleanupResponse
 	if body.CleanupID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.cleanup_id", *body.CleanupID, "^[0-9a-f]{32}$"))
 	}
+	if body.ReopenedFrom != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reopened_from", *body.ReopenedFrom, "^[0-9a-f]{32}$"))
+	}
 	if body.State != nil {
 		if !(*body.State == "preparing" || *body.State == "working" || *body.State == "checking" || *body.State == "verifying_story" || *body.State == "ready_for_approval" || *body.State == "setup_failed" || *body.State == "interrupted" || *body.State == "merging" || *body.State == "merged" || *body.State == "discarding" || *body.State == "discarded") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"preparing", "working", "checking", "verifying_story", "ready_for_approval", "setup_failed", "interrupted", "merging", "merged", "discarding", "discarded"}))
@@ -72047,6 +71888,9 @@ func ValidateDiscardLegacyCleanupResponseBody(body *DiscardLegacyCleanupResponse
 	}
 	if body.CleanupID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.cleanup_id", *body.CleanupID, "^[0-9a-f]{32}$"))
+	}
+	if body.ReopenedFrom != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reopened_from", *body.ReopenedFrom, "^[0-9a-f]{32}$"))
 	}
 	if body.State != nil {
 		if !(*body.State == "preparing" || *body.State == "working" || *body.State == "checking" || *body.State == "verifying_story" || *body.State == "ready_for_approval" || *body.State == "setup_failed" || *body.State == "interrupted" || *body.State == "merging" || *body.State == "merged" || *body.State == "discarding" || *body.State == "discarded") {
@@ -72260,6 +72104,9 @@ func ValidateStartTestRepairResponseBody(body *StartTestRepairResponseBody) (err
 	if body.RepairID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.repair_id", *body.RepairID, "^[0-9a-f]{32}$"))
 	}
+	if body.ReopenedFrom != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reopened_from", *body.ReopenedFrom, "^[0-9a-f]{32}$"))
+	}
 	if body.BaseCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.base_commit", *body.BaseCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
@@ -72357,6 +72204,9 @@ func ValidateApproveTestRepairResponseBody(body *ApproveTestRepairResponseBody) 
 	if body.RepairID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.repair_id", *body.RepairID, "^[0-9a-f]{32}$"))
 	}
+	if body.ReopenedFrom != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reopened_from", *body.ReopenedFrom, "^[0-9a-f]{32}$"))
+	}
 	if body.BaseCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.base_commit", *body.BaseCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
@@ -72453,6 +72303,9 @@ func ValidateDiscardTestRepairResponseBody(body *DiscardTestRepairResponseBody) 
 	}
 	if body.RepairID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.repair_id", *body.RepairID, "^[0-9a-f]{32}$"))
+	}
+	if body.ReopenedFrom != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reopened_from", *body.ReopenedFrom, "^[0-9a-f]{32}$"))
 	}
 	if body.BaseCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.base_commit", *body.BaseCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
@@ -83669,6 +83522,78 @@ func ValidateGetServiceImportFileForbiddenResponseBody(body *GetServiceImportFil
 	return
 }
 
+// ValidateReopenDiscardedRepairForbiddenResponseBody runs the validations
+// defined on ReopenDiscardedRepairForbiddenResponseBody
+func ValidateReopenDiscardedRepairForbiddenResponseBody(body *ReopenDiscardedRepairForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateReopenDiscardedRepairNotFoundResponseBody runs the validations
+// defined on ReopenDiscardedRepairNotFoundResponseBody
+func ValidateReopenDiscardedRepairNotFoundResponseBody(body *ReopenDiscardedRepairNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateReopenDiscardedRepairConflictResponseBody runs the validations
+// defined on ReopenDiscardedRepairConflictResponseBody
+func ValidateReopenDiscardedRepairConflictResponseBody(body *ReopenDiscardedRepairConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateGetWorkspaceForbiddenResponseBody runs the validations defined on
 // GetWorkspaceForbiddenResponseBody
 func ValidateGetWorkspaceForbiddenResponseBody(body *GetWorkspaceForbiddenResponseBody) (err error) {
@@ -94055,6 +93980,348 @@ func ValidateReportDesignUpdateAttentionForbiddenResponseBody(body *ReportDesign
 	return
 }
 
+// ValidateOpenedDesignResponseBody runs the validations defined on OpenedDesign
+func ValidateOpenedDesignResponseBody(body *OpenedDesignResponseBody) (err error) {
+	if body.Card == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("card", "body"))
+	}
+	if body.Overview == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("overview", "body"))
+	}
+	if body.Card != nil {
+		if err2 := validateChangeCardResponseBody(body.Card, "body.card"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Overview != nil {
+		if err2 := validateDesignOverviewResponseBody(body.Overview, "body.overview"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateOpenedDesignResponseBody checks OpenedDesign and reports errors
+// using the path supplied by its caller
+func validateOpenedDesignResponseBody(body *OpenedDesignResponseBody, path string) (err error) {
+	if body.Card == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("card", path))
+	}
+	if body.Overview == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("overview", path))
+	}
+	if body.Card != nil {
+		if err2 := validateChangeCardResponseBody(body.Card, path+".card"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Overview != nil {
+		if err2 := validateDesignOverviewResponseBody(body.Overview, path+".overview"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateChangeCardResponseBody runs the validations defined on ChangeCard
+func ValidateChangeCardResponseBody(body *ChangeCardResponseBody) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.Prompt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
+	}
+	if body.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if body.QuestionCarries == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_carries", "body"))
+	}
+	if body.EarlierAnswerReviews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_answer_reviews", "body"))
+	}
+	if body.EarlierExampleReviews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_example_reviews", "body"))
+	}
+	if body.EarlierPreservedReviews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_preserved_reviews", "body"))
+	}
+	if body.Examples == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("examples", "body"))
+	}
+	if body.PreservedBehaviors == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
+	}
+	if body.BasedOn == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("based_on", "body"))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.Status != nil {
+		if !(*body.Status == "needs_confirmation" || *body.Status == "confirmed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"needs_confirmation", "confirmed"}))
+		}
+	}
+	for _, e := range body.Ambiguities {
+		if e != nil {
+			if err2 := validateAmbiguityQuestionResponseBody(e, "body.ambiguities[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.QuestionCarries {
+		if e != nil {
+			if err2 := validateQuestionCarryResponseBody(e, "body.question_carries[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.EarlierAnswerReviews {
+		if e != nil {
+			if err2 := validateEarlierAnswerReviewResponseBody(e, "body.earlier_answer_reviews[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.EarlierExampleReviews {
+		if e != nil {
+			if err2 := validateEarlierExampleReviewResponseBody(e, "body.earlier_example_reviews[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.EarlierPreservedReviews {
+		if e != nil {
+			if err2 := validateEarlierPreservedReviewResponseBody(e, "body.earlier_preserved_reviews[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Examples {
+		if e != nil {
+			if err2 := validateAcceptanceExampleResponseBody(e, "body.examples[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Stories {
+		if e != nil {
+			if err2 := validateStorySummaryResponseBody(e, "body.stories[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.BasedOn {
+		if e != nil {
+			if err2 := validateChangeRevisionResponseBody(e, "body.based_on[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.SkepticStatus != nil {
+		if !(*body.SkepticStatus == "pending" || *body.SkepticStatus == "running" || *body.SkepticStatus == "reviewed" || *body.SkepticStatus == "same_model_family" || *body.SkepticStatus == "waived_while_running" || *body.SkepticStatus == "did_not_run") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.skeptic_status", *body.SkepticStatus, []any{"pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run"}))
+		}
+	}
+	for _, e := range body.SkepticFindings {
+		if e != nil {
+			if err2 := validateSkepticFindingResponseBody(e, "body.skeptic_findings[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.Approval != nil {
+		if err2 := validatePromotionApprovalResponseBody(body.Approval, "body.approval"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.UnverifiedApproval != nil {
+		if err2 := validateUnverifiedApprovalResponseBody(body.UnverifiedApproval, "body.unverified_approval"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.LastMerge != nil {
+		if err2 := validateMergedChangeResponseBody(body.LastMerge, "body.last_merge"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.LandedApproval != nil {
+		if err2 := validatePromotionApprovalResponseBody(body.LandedApproval, "body.landed_approval"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.ProposedRevision != nil {
+		if err2 := validateProposedRevisionResponseBody(body.ProposedRevision, "body.proposed_revision"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.EarlyAgreementReview != nil {
+		if err2 := validateEarlyAgreementReviewResponseBody(body.EarlyAgreementReview, "body.early_agreement_review"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.DesignUpdates != nil {
+		if err2 := validateDesignUpdatesResponseBody(body.DesignUpdates, "body.design_updates"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateChangeCardResponseBody checks ChangeCard and reports errors using
+// the path supplied by its caller
+func validateChangeCardResponseBody(body *ChangeCardResponseBody, path string) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", path))
+	}
+	if body.Prompt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", path))
+	}
+	if body.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", path))
+	}
+	if body.QuestionCarries == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_carries", path))
+	}
+	if body.EarlierAnswerReviews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_answer_reviews", path))
+	}
+	if body.EarlierExampleReviews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_example_reviews", path))
+	}
+	if body.EarlierPreservedReviews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_preserved_reviews", path))
+	}
+	if body.Examples == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("examples", path))
+	}
+	if body.PreservedBehaviors == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", path))
+	}
+	if body.BasedOn == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("based_on", path))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", path))
+	}
+	if body.Status != nil {
+		if !(*body.Status == "needs_confirmation" || *body.Status == "confirmed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".status", *body.Status, []any{"needs_confirmation", "confirmed"}))
+		}
+	}
+	for _, e := range body.Ambiguities {
+		if e != nil {
+			if err2 := validateAmbiguityQuestionResponseBody(e, path+".ambiguities[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.QuestionCarries {
+		if e != nil {
+			if err2 := validateQuestionCarryResponseBody(e, path+".question_carries[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.EarlierAnswerReviews {
+		if e != nil {
+			if err2 := validateEarlierAnswerReviewResponseBody(e, path+".earlier_answer_reviews[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.EarlierExampleReviews {
+		if e != nil {
+			if err2 := validateEarlierExampleReviewResponseBody(e, path+".earlier_example_reviews[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.EarlierPreservedReviews {
+		if e != nil {
+			if err2 := validateEarlierPreservedReviewResponseBody(e, path+".earlier_preserved_reviews[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Examples {
+		if e != nil {
+			if err2 := validateAcceptanceExampleResponseBody(e, path+".examples[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Stories {
+		if e != nil {
+			if err2 := validateStorySummaryResponseBody(e, path+".stories[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.BasedOn {
+		if e != nil {
+			if err2 := validateChangeRevisionResponseBody(e, path+".based_on[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.SkepticStatus != nil {
+		if !(*body.SkepticStatus == "pending" || *body.SkepticStatus == "running" || *body.SkepticStatus == "reviewed" || *body.SkepticStatus == "same_model_family" || *body.SkepticStatus == "waived_while_running" || *body.SkepticStatus == "did_not_run") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".skeptic_status", *body.SkepticStatus, []any{"pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run"}))
+		}
+	}
+	for _, e := range body.SkepticFindings {
+		if e != nil {
+			if err2 := validateSkepticFindingResponseBody(e, path+".skeptic_findings[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.Approval != nil {
+		if err2 := validatePromotionApprovalResponseBody(body.Approval, path+".approval"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.UnverifiedApproval != nil {
+		if err2 := validateUnverifiedApprovalResponseBody(body.UnverifiedApproval, path+".unverified_approval"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.LastMerge != nil {
+		if err2 := validateMergedChangeResponseBody(body.LastMerge, path+".last_merge"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.LandedApproval != nil {
+		if err2 := validatePromotionApprovalResponseBody(body.LandedApproval, path+".landed_approval"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.ProposedRevision != nil {
+		if err2 := validateProposedRevisionResponseBody(body.ProposedRevision, path+".proposed_revision"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.EarlyAgreementReview != nil {
+		if err2 := validateEarlyAgreementReviewResponseBody(body.EarlyAgreementReview, path+".early_agreement_review"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.DesignUpdates != nil {
+		if err2 := validateDesignUpdatesResponseBody(body.DesignUpdates, path+".design_updates"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
 // ValidateAmbiguityQuestionResponseBody runs the validations defined on
 // AmbiguityQuestion
 func ValidateAmbiguityQuestionResponseBody(body *AmbiguityQuestionResponseBody) (err error) {
@@ -97566,6 +97833,593 @@ func validateStudioChangeResponseBody(body *StudioChangeResponseBody, path strin
 	return
 }
 
+// ValidateDesignOverviewResponseBody runs the validations defined on
+// DesignOverview
+func ValidateDesignOverviewResponseBody(body *DesignOverviewResponseBody) (err error) {
+	if body.SubjectKind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject_kind", "body"))
+	}
+	if body.RefreshState == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("refresh_state", "body"))
+	}
+	if body.SkepticStatus == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("skeptic_status", "body"))
+	}
+	if body.ComparedWith == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("compared_with", "body"))
+	}
+	if body.HeadVerified == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("head_verified", "body"))
+	}
+	if body.Stale == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stale", "body"))
+	}
+	if body.Sections == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sections", "body"))
+	}
+	if body.Evidence == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("evidence", "body"))
+	}
+	if body.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.review_id", *body.ReviewID, "^review_[a-z2-7]{26}$"))
+	}
+	if body.HeadCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.head_commit", *body.HeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.SubjectKind != nil {
+		if !(*body.SubjectKind == "repository_head" || *body.SubjectKind == "proposal" || *body.SubjectKind == "confirmed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.subject_kind", *body.SubjectKind, []any{"repository_head", "proposal", "confirmed"}))
+		}
+	}
+	if body.RefreshState != nil {
+		if !(*body.RefreshState == "none" || *body.RefreshState == "running" || *body.RefreshState == "succeeded" || *body.RefreshState == "succeeded_with_diagnostics" || *body.RefreshState == "failed" || *body.RefreshState == "awaiting_start") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.refresh_state", *body.RefreshState, []any{"none", "running", "succeeded", "succeeded_with_diagnostics", "failed", "awaiting_start"}))
+		}
+	}
+	if body.SkepticStatus != nil {
+		if !(*body.SkepticStatus == "pending" || *body.SkepticStatus == "running" || *body.SkepticStatus == "reviewed" || *body.SkepticStatus == "same_model_family" || *body.SkepticStatus == "waived_while_running" || *body.SkepticStatus == "did_not_run") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.skeptic_status", *body.SkepticStatus, []any{"pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run"}))
+		}
+	}
+	if body.AgreementState != nil {
+		if !(*body.AgreementState == "ready" || *body.AgreementState == "skeptic_running" || *body.AgreementState == "blocked") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.agreement_state", *body.AgreementState, []any{"ready", "skeptic_running", "blocked"}))
+		}
+	}
+	if body.ComparedWith != nil {
+		if !(*body.ComparedWith == "none" || *body.ComparedWith == "base_commit" || *body.ComparedWith == "confirmed_revision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.compared_with", *body.ComparedWith, []any{"none", "base_commit", "confirmed_revision"}))
+		}
+	}
+	if body.BaseCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.base_commit", *body.BaseCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range body.Sections {
+		if e != nil {
+			if err2 := validateDesignEvidenceCountResponseBody(e, "body.sections[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Evidence {
+		if e != nil {
+			if err2 := validateDesignEvidenceReferenceResponseBody(e, "body.evidence[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateDesignOverviewResponseBody checks DesignOverview and reports errors
+// using the path supplied by its caller
+func validateDesignOverviewResponseBody(body *DesignOverviewResponseBody, path string) (err error) {
+	if body.SubjectKind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject_kind", path))
+	}
+	if body.RefreshState == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("refresh_state", path))
+	}
+	if body.SkepticStatus == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("skeptic_status", path))
+	}
+	if body.ComparedWith == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("compared_with", path))
+	}
+	if body.HeadVerified == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("head_verified", path))
+	}
+	if body.Stale == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stale", path))
+	}
+	if body.Sections == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sections", path))
+	}
+	if body.Evidence == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("evidence", path))
+	}
+	if body.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".review_id", *body.ReviewID, "^review_[a-z2-7]{26}$"))
+	}
+	if body.HeadCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".head_commit", *body.HeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.SubjectKind != nil {
+		if !(*body.SubjectKind == "repository_head" || *body.SubjectKind == "proposal" || *body.SubjectKind == "confirmed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".subject_kind", *body.SubjectKind, []any{"repository_head", "proposal", "confirmed"}))
+		}
+	}
+	if body.RefreshState != nil {
+		if !(*body.RefreshState == "none" || *body.RefreshState == "running" || *body.RefreshState == "succeeded" || *body.RefreshState == "succeeded_with_diagnostics" || *body.RefreshState == "failed" || *body.RefreshState == "awaiting_start") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".refresh_state", *body.RefreshState, []any{"none", "running", "succeeded", "succeeded_with_diagnostics", "failed", "awaiting_start"}))
+		}
+	}
+	if body.SkepticStatus != nil {
+		if !(*body.SkepticStatus == "pending" || *body.SkepticStatus == "running" || *body.SkepticStatus == "reviewed" || *body.SkepticStatus == "same_model_family" || *body.SkepticStatus == "waived_while_running" || *body.SkepticStatus == "did_not_run") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".skeptic_status", *body.SkepticStatus, []any{"pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run"}))
+		}
+	}
+	if body.AgreementState != nil {
+		if !(*body.AgreementState == "ready" || *body.AgreementState == "skeptic_running" || *body.AgreementState == "blocked") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".agreement_state", *body.AgreementState, []any{"ready", "skeptic_running", "blocked"}))
+		}
+	}
+	if body.ComparedWith != nil {
+		if !(*body.ComparedWith == "none" || *body.ComparedWith == "base_commit" || *body.ComparedWith == "confirmed_revision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".compared_with", *body.ComparedWith, []any{"none", "base_commit", "confirmed_revision"}))
+		}
+	}
+	if body.BaseCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".base_commit", *body.BaseCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range body.Sections {
+		if e != nil {
+			if err2 := validateDesignEvidenceCountResponseBody(e, path+".sections[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Evidence {
+		if e != nil {
+			if err2 := validateDesignEvidenceReferenceResponseBody(e, path+".evidence[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateDesignEvidenceCountResponseBody runs the validations defined on
+// DesignEvidenceCount
+func ValidateDesignEvidenceCountResponseBody(body *DesignEvidenceCountResponseBody) (err error) {
+	if body.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if body.Count == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("count", "body"))
+	}
+	if body.Kind != nil {
+		if !(*body.Kind == "agreement_blockers" || *body.Kind == "diagnostics" || *body.Kind == "flows" || *body.Kind == "changes" || *body.Kind == "decisions" || *body.Kind == "decision_removals" || *body.Kind == "decision_answers" || *body.Kind == "findings" || *body.Kind == "areas" || *body.Kind == "services" || *body.Kind == "operations" || *body.Kind == "types" || *body.Kind == "containers" || *body.Kind == "relationships" || *body.Kind == "agent_policies" || *body.Kind == "agent_tools" || *body.Kind == "service_policies" || *body.Kind == "service_tools" || *body.Kind == "streams" || *body.Kind == "pools" || *body.Kind == "documents" || *body.Kind == "dependency_floor" || *body.Kind == "verification_plan" || *body.Kind == "trace_ticks" || *body.Kind == "embedded_files" || *body.Kind == "model" || *body.Kind == "design_predecessors" || *body.Kind == "architecture_summary" || *body.Kind == "architecture_repair_gaps" || *body.Kind == "source_files" || *body.Kind == "agreed_predecessors" || *body.Kind == "clients" || *body.Kind == "published_events" || *body.Kind == "subscribed_events" || *body.Kind == "dispatched_jobs" || *body.Kind == "processed_jobs" || *body.Kind == "service_placements" || *body.Kind == "document_references") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		}
+	}
+	if body.Count != nil {
+		if *body.Count < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.count", *body.Count, 0, true))
+		}
+	}
+	return
+}
+
+// validateDesignEvidenceCountResponseBody checks DesignEvidenceCount and
+// reports errors using the path supplied by its caller
+func validateDesignEvidenceCountResponseBody(body *DesignEvidenceCountResponseBody, path string) (err error) {
+	if body.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", path))
+	}
+	if body.Count == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("count", path))
+	}
+	if body.Kind != nil {
+		if !(*body.Kind == "agreement_blockers" || *body.Kind == "diagnostics" || *body.Kind == "flows" || *body.Kind == "changes" || *body.Kind == "decisions" || *body.Kind == "decision_removals" || *body.Kind == "decision_answers" || *body.Kind == "findings" || *body.Kind == "areas" || *body.Kind == "services" || *body.Kind == "operations" || *body.Kind == "types" || *body.Kind == "containers" || *body.Kind == "relationships" || *body.Kind == "agent_policies" || *body.Kind == "agent_tools" || *body.Kind == "service_policies" || *body.Kind == "service_tools" || *body.Kind == "streams" || *body.Kind == "pools" || *body.Kind == "documents" || *body.Kind == "dependency_floor" || *body.Kind == "verification_plan" || *body.Kind == "trace_ticks" || *body.Kind == "embedded_files" || *body.Kind == "model" || *body.Kind == "design_predecessors" || *body.Kind == "architecture_summary" || *body.Kind == "architecture_repair_gaps" || *body.Kind == "source_files" || *body.Kind == "agreed_predecessors" || *body.Kind == "clients" || *body.Kind == "published_events" || *body.Kind == "subscribed_events" || *body.Kind == "dispatched_jobs" || *body.Kind == "processed_jobs" || *body.Kind == "service_placements" || *body.Kind == "document_references") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		}
+	}
+	if body.Count != nil {
+		if *body.Count < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".count", *body.Count, 0, true))
+		}
+	}
+	return
+}
+
+// ValidateDesignEvidenceReferenceResponseBody runs the validations defined on
+// DesignEvidenceReference
+func ValidateDesignEvidenceReferenceResponseBody(body *DesignEvidenceReferenceResponseBody) (err error) {
+	if body.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if body.Reference == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reference", "body"))
+	}
+	if body.Kind != nil {
+		if !(*body.Kind == "agreement_blockers" || *body.Kind == "diagnostics" || *body.Kind == "flows" || *body.Kind == "changes" || *body.Kind == "decisions" || *body.Kind == "decision_removals" || *body.Kind == "decision_answers" || *body.Kind == "findings" || *body.Kind == "areas" || *body.Kind == "services" || *body.Kind == "operations" || *body.Kind == "types" || *body.Kind == "containers" || *body.Kind == "relationships" || *body.Kind == "agent_policies" || *body.Kind == "agent_tools" || *body.Kind == "service_policies" || *body.Kind == "service_tools" || *body.Kind == "streams" || *body.Kind == "pools" || *body.Kind == "documents" || *body.Kind == "dependency_floor" || *body.Kind == "verification_plan" || *body.Kind == "trace_ticks" || *body.Kind == "embedded_files" || *body.Kind == "model" || *body.Kind == "design_predecessors" || *body.Kind == "architecture_summary" || *body.Kind == "architecture_repair_gaps" || *body.Kind == "source_files" || *body.Kind == "agreed_predecessors" || *body.Kind == "clients" || *body.Kind == "published_events" || *body.Kind == "subscribed_events" || *body.Kind == "dispatched_jobs" || *body.Kind == "processed_jobs" || *body.Kind == "service_placements" || *body.Kind == "document_references") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		}
+	}
+	if body.Reference != nil {
+		if utf8.RuneCountInString(*body.Reference) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reference", *body.Reference, utf8.RuneCountInString(*body.Reference), 120, false))
+		}
+	}
+	if body.Verification != nil {
+		if !(*body.Verification == "included" || *body.Verification == "unfinished" || *body.Verification == "generation_blocked" || *body.Verification == "not_generated") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.verification", *body.Verification, []any{"included", "unfinished", "generation_blocked", "not_generated"}))
+		}
+	}
+	if body.ExampleCount != nil {
+		if *body.ExampleCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.example_count", *body.ExampleCount, 0, true))
+		}
+	}
+	return
+}
+
+// validateDesignEvidenceReferenceResponseBody checks DesignEvidenceReference
+// and reports errors using the path supplied by its caller
+func validateDesignEvidenceReferenceResponseBody(body *DesignEvidenceReferenceResponseBody, path string) (err error) {
+	if body.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", path))
+	}
+	if body.Reference == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reference", path))
+	}
+	if body.Kind != nil {
+		if !(*body.Kind == "agreement_blockers" || *body.Kind == "diagnostics" || *body.Kind == "flows" || *body.Kind == "changes" || *body.Kind == "decisions" || *body.Kind == "decision_removals" || *body.Kind == "decision_answers" || *body.Kind == "findings" || *body.Kind == "areas" || *body.Kind == "services" || *body.Kind == "operations" || *body.Kind == "types" || *body.Kind == "containers" || *body.Kind == "relationships" || *body.Kind == "agent_policies" || *body.Kind == "agent_tools" || *body.Kind == "service_policies" || *body.Kind == "service_tools" || *body.Kind == "streams" || *body.Kind == "pools" || *body.Kind == "documents" || *body.Kind == "dependency_floor" || *body.Kind == "verification_plan" || *body.Kind == "trace_ticks" || *body.Kind == "embedded_files" || *body.Kind == "model" || *body.Kind == "design_predecessors" || *body.Kind == "architecture_summary" || *body.Kind == "architecture_repair_gaps" || *body.Kind == "source_files" || *body.Kind == "agreed_predecessors" || *body.Kind == "clients" || *body.Kind == "published_events" || *body.Kind == "subscribed_events" || *body.Kind == "dispatched_jobs" || *body.Kind == "processed_jobs" || *body.Kind == "service_placements" || *body.Kind == "document_references") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		}
+	}
+	if body.Reference != nil {
+		if utf8.RuneCountInString(*body.Reference) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".reference", *body.Reference, utf8.RuneCountInString(*body.Reference), 120, false))
+		}
+	}
+	if body.Verification != nil {
+		if !(*body.Verification == "included" || *body.Verification == "unfinished" || *body.Verification == "generation_blocked" || *body.Verification == "not_generated") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".verification", *body.Verification, []any{"included", "unfinished", "generation_blocked", "not_generated"}))
+		}
+	}
+	if body.ExampleCount != nil {
+		if *body.ExampleCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".example_count", *body.ExampleCount, 0, true))
+		}
+	}
+	return
+}
+
+// ValidateUnopenedDesignResponseBody runs the validations defined on
+// UnopenedDesign
+func ValidateUnopenedDesignResponseBody(body *UnopenedDesignResponseBody) (err error) {
+	if body.Card == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("card", "body"))
+	}
+	if body.GetStudioSnapshot == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("get_studio_snapshot", "body"))
+	}
+	if body.Card != nil {
+		if err2 := validateChangeCardResponseBody(body.Card, "body.card"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.GetStudioSnapshot != nil {
+		if err2 := validateChangeRevisionResponseBody(body.GetStudioSnapshot, "body.get_studio_snapshot"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateUnopenedDesignResponseBody checks UnopenedDesign and reports errors
+// using the path supplied by its caller
+func validateUnopenedDesignResponseBody(body *UnopenedDesignResponseBody, path string) (err error) {
+	if body.Card == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("card", path))
+	}
+	if body.GetStudioSnapshot == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("get_studio_snapshot", path))
+	}
+	if body.Card != nil {
+		if err2 := validateChangeCardResponseBody(body.Card, path+".card"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.GetStudioSnapshot != nil {
+		if err2 := validateChangeRevisionResponseBody(body.GetStudioSnapshot, path+".get_studio_snapshot"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateUnopenedCardResponseBody runs the validations defined on UnopenedCard
+func ValidateUnopenedCardResponseBody(body *UnopenedCardResponseBody) (err error) {
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.GetChange == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("get_change", "body"))
+	}
+	if body.GetChange != nil {
+		if err2 := validateGetChangePayloadResponseBody(body.GetChange, "body.get_change"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateUnopenedCardResponseBody checks UnopenedCard and reports errors
+// using the path supplied by its caller
+func validateUnopenedCardResponseBody(body *UnopenedCardResponseBody, path string) (err error) {
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", path))
+	}
+	if body.GetChange == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("get_change", path))
+	}
+	if body.GetChange != nil {
+		if err2 := validateGetChangePayloadResponseBody(body.GetChange, path+".get_change"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateGetChangePayloadResponseBody runs the validations defined on
+// GetChangePayload
+func ValidateGetChangePayloadResponseBody(body *GetChangePayloadResponseBody) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	return
+}
+
+// validateGetChangePayloadResponseBody checks GetChangePayload and reports
+// errors using the path supplied by its caller
+func validateGetChangePayloadResponseBody(body *GetChangePayloadResponseBody, path string) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
+	}
+	return
+}
+
+// ValidateChangeVerificationResponseBody runs the validations defined on
+// ChangeVerification
+func ValidateChangeVerificationResponseBody(body *ChangeVerificationResponseBody) (err error) {
+	if body.VerificationUnreadable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("verification_unreadable", "body"))
+	}
+	if body.LatestVerification != nil {
+		if err2 := validateVerificationRunSummaryResponseBody(body.LatestVerification, "body.latest_verification"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateChangeVerificationResponseBody checks ChangeVerification and reports
+// errors using the path supplied by its caller
+func validateChangeVerificationResponseBody(body *ChangeVerificationResponseBody, path string) (err error) {
+	if body.VerificationUnreadable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("verification_unreadable", path))
+	}
+	if body.LatestVerification != nil {
+		if err2 := validateVerificationRunSummaryResponseBody(body.LatestVerification, path+".latest_verification"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateVerificationRunSummaryResponseBody runs the validations defined on
+// VerificationRunSummary
+func ValidateVerificationRunSummaryResponseBody(body *VerificationRunSummaryResponseBody) (err error) {
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.InputsCurrent == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("inputs_current", "body"))
+	}
+	if body.AcceptedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
+	}
+	if body.State != nil {
+		if !(*body.State == "running" || *body.State == "passed" || *body.State == "failed" || *body.State == "not_completed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "passed", "failed", "not_completed"}))
+		}
+	}
+	if body.AcceptedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *body.AcceptedAt, goa.FormatDateTime))
+	}
+	if body.GetVerification != nil {
+		if err2 := validateGetVerificationPayloadResponseBody(body.GetVerification, "body.get_verification"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Progress != nil {
+
+		if err2 := body.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Progress.Kind()) {
+			case "preparing":
+				actual, _ := body.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := validateVerificationPreparationResponseBody(actual, "body.progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "running_scenarios":
+				actual, _ := body.Progress.AsRunningScenarios()
+				if actual != nil {
+					if err2 := validateVerificationScenariosResponseBody(actual, "body.progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validateVerificationRunSummaryResponseBody checks VerificationRunSummary and
+// reports errors using the path supplied by its caller
+func validateVerificationRunSummaryResponseBody(body *VerificationRunSummaryResponseBody, path string) (err error) {
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", path))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
+	}
+	if body.InputsCurrent == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("inputs_current", path))
+	}
+	if body.AcceptedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", path))
+	}
+	if body.State != nil {
+		if !(*body.State == "running" || *body.State == "passed" || *body.State == "failed" || *body.State == "not_completed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"running", "passed", "failed", "not_completed"}))
+		}
+	}
+	if body.AcceptedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".accepted_at", *body.AcceptedAt, goa.FormatDateTime))
+	}
+	if body.GetVerification != nil {
+		if err2 := validateGetVerificationPayloadResponseBody(body.GetVerification, path+".get_verification"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Progress != nil {
+
+		if err2 := body.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Progress.Kind()) {
+			case "preparing":
+				actual, _ := body.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := validateVerificationPreparationResponseBody(actual, path+".progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "running_scenarios":
+				actual, _ := body.Progress.AsRunningScenarios()
+				if actual != nil {
+					if err2 := validateVerificationScenariosResponseBody(actual, path+".progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateGetVerificationPayloadResponseBody runs the validations defined on
+// GetVerificationPayload
+func ValidateGetVerificationPayloadResponseBody(body *GetVerificationPayloadResponseBody) (err error) {
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	return
+}
+
+// validateGetVerificationPayloadResponseBody checks GetVerificationPayload and
+// reports errors using the path supplied by its caller
+func validateGetVerificationPayloadResponseBody(body *GetVerificationPayloadResponseBody, path string) (err error) {
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", path))
+	}
+	return
+}
+
+// ValidateVerificationPreparationResponseBody runs the validations defined on
+// VerificationPreparation
+func ValidateVerificationPreparationResponseBody(body *VerificationPreparationResponseBody) (err error) {
+	if body.Stage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stage", "body"))
+	}
+	if body.Stage != nil {
+		if !(*body.Stage == "checkout" || *body.Stage == "build" || *body.Stage == "compile" || *body.Stage == "describe") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *body.Stage, []any{"checkout", "build", "compile", "describe"}))
+		}
+	}
+	return
+}
+
+// validateVerificationPreparationResponseBody checks VerificationPreparation
+// and reports errors using the path supplied by its caller
+func validateVerificationPreparationResponseBody(body *VerificationPreparationResponseBody, path string) (err error) {
+	if body.Stage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stage", path))
+	}
+	if body.Stage != nil {
+		if !(*body.Stage == "checkout" || *body.Stage == "build" || *body.Stage == "compile" || *body.Stage == "describe") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".stage", *body.Stage, []any{"checkout", "build", "compile", "describe"}))
+		}
+	}
+	return
+}
+
+// ValidateVerificationScenariosResponseBody runs the validations defined on
+// VerificationScenarios
+func ValidateVerificationScenariosResponseBody(body *VerificationScenariosResponseBody) (err error) {
+	if body.Stage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stage", "body"))
+	}
+	if body.ScenarioTotal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
+	}
+	if body.Stage != nil {
+		if !(*body.Stage == "startup" || *body.Stage == "suite" || *body.Stage == "report") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *body.Stage, []any{"startup", "suite", "report"}))
+		}
+	}
+	if body.ScenarioTotal != nil {
+		if *body.ScenarioTotal < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.scenario_total", *body.ScenarioTotal, 0, true))
+		}
+	}
+	return
+}
+
+// validateVerificationScenariosResponseBody checks VerificationScenarios and
+// reports errors using the path supplied by its caller
+func validateVerificationScenariosResponseBody(body *VerificationScenariosResponseBody, path string) (err error) {
+	if body.Stage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stage", path))
+	}
+	if body.ScenarioTotal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", path))
+	}
+	if body.Stage != nil {
+		if !(*body.Stage == "startup" || *body.Stage == "suite" || *body.Stage == "report") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".stage", *body.Stage, []any{"startup", "suite", "report"}))
+		}
+	}
+	if body.ScenarioTotal != nil {
+		if *body.ScenarioTotal < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".scenario_total", *body.ScenarioTotal, 0, true))
+		}
+	}
+	return
+}
+
 // ValidateC4ContainerResponseBody runs the validations defined on C4Container
 func ValidateC4ContainerResponseBody(body *C4ContainerResponseBody) (err error) {
 	if body.ID == nil {
@@ -98394,78 +99248,6 @@ func validateVerificationRunningResponseBody(body *VerificationRunningResponseBo
 			}
 		}
 
-	}
-	return
-}
-
-// ValidateVerificationPreparationResponseBody runs the validations defined on
-// VerificationPreparation
-func ValidateVerificationPreparationResponseBody(body *VerificationPreparationResponseBody) (err error) {
-	if body.Stage == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("stage", "body"))
-	}
-	if body.Stage != nil {
-		if !(*body.Stage == "checkout" || *body.Stage == "build" || *body.Stage == "compile" || *body.Stage == "describe") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *body.Stage, []any{"checkout", "build", "compile", "describe"}))
-		}
-	}
-	return
-}
-
-// validateVerificationPreparationResponseBody checks VerificationPreparation
-// and reports errors using the path supplied by its caller
-func validateVerificationPreparationResponseBody(body *VerificationPreparationResponseBody, path string) (err error) {
-	if body.Stage == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("stage", path))
-	}
-	if body.Stage != nil {
-		if !(*body.Stage == "checkout" || *body.Stage == "build" || *body.Stage == "compile" || *body.Stage == "describe") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".stage", *body.Stage, []any{"checkout", "build", "compile", "describe"}))
-		}
-	}
-	return
-}
-
-// ValidateVerificationScenariosResponseBody runs the validations defined on
-// VerificationScenarios
-func ValidateVerificationScenariosResponseBody(body *VerificationScenariosResponseBody) (err error) {
-	if body.Stage == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("stage", "body"))
-	}
-	if body.ScenarioTotal == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
-	}
-	if body.Stage != nil {
-		if !(*body.Stage == "startup" || *body.Stage == "suite" || *body.Stage == "report") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *body.Stage, []any{"startup", "suite", "report"}))
-		}
-	}
-	if body.ScenarioTotal != nil {
-		if *body.ScenarioTotal < 0 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.scenario_total", *body.ScenarioTotal, 0, true))
-		}
-	}
-	return
-}
-
-// validateVerificationScenariosResponseBody checks VerificationScenarios and
-// reports errors using the path supplied by its caller
-func validateVerificationScenariosResponseBody(body *VerificationScenariosResponseBody, path string) (err error) {
-	if body.Stage == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("stage", path))
-	}
-	if body.ScenarioTotal == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", path))
-	}
-	if body.Stage != nil {
-		if !(*body.Stage == "startup" || *body.Stage == "suite" || *body.Stage == "report") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".stage", *body.Stage, []any{"startup", "suite", "report"}))
-		}
-	}
-	if body.ScenarioTotal != nil {
-		if *body.ScenarioTotal < 0 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".scenario_total", *body.ScenarioTotal, 0, true))
-		}
 	}
 	return
 }
@@ -105862,6 +106644,11 @@ func ValidateVerificationAttemptResponseBody(body *VerificationAttemptResponseBo
 	if body.AcceptedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *body.AcceptedAt, goa.FormatDateTime))
 	}
+	if body.GetVerification != nil {
+		if err2 := validateGetVerificationPayloadResponseBody(body.GetVerification, "body.get_verification"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.Progress != nil {
 
 		if err2 := body.Progress.Validate(); err2 != nil {
@@ -105948,6 +106735,11 @@ func validateVerificationAttemptResponseBody(body *VerificationAttemptResponseBo
 	}
 	if body.AcceptedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".accepted_at", *body.AcceptedAt, goa.FormatDateTime))
+	}
+	if body.GetVerification != nil {
+		if err2 := validateGetVerificationPayloadResponseBody(body.GetVerification, path+".get_verification"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	if body.Progress != nil {
 
@@ -108325,6 +109117,9 @@ func ValidateTestRepairResponseBody(body *TestRepairResponseBody) (err error) {
 	if body.RepairID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.repair_id", *body.RepairID, "^[0-9a-f]{32}$"))
 	}
+	if body.ReopenedFrom != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reopened_from", *body.ReopenedFrom, "^[0-9a-f]{32}$"))
+	}
 	if body.BaseCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.base_commit", *body.BaseCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
@@ -108421,6 +109216,9 @@ func validateTestRepairResponseBody(body *TestRepairResponseBody, path string) (
 	}
 	if body.RepairID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".repair_id", *body.RepairID, "^[0-9a-f]{32}$"))
+	}
+	if body.ReopenedFrom != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".reopened_from", *body.ReopenedFrom, "^[0-9a-f]{32}$"))
 	}
 	if body.BaseCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".base_commit", *body.BaseCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
@@ -108887,6 +109685,76 @@ func validateRepairApprovalUnavailableResponseBody(body *RepairApprovalUnavailab
 	return
 }
 
+// ValidateDiscardedRepairResponseBody runs the validations defined on
+// DiscardedRepair
+func ValidateDiscardedRepairResponseBody(body *DiscardedRepairResponseBody) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.RetentionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("retention_id", "body"))
+	}
+	if body.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if body.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if body.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if body.CopyAvailable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("copy_available", "body"))
+	}
+	if body.ID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.id", *body.ID, "^[0-9a-f]{32}$"))
+	}
+	if body.RetentionID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.retention_id", *body.RetentionID, "^[0-9a-f]{32}$"))
+	}
+	if body.Kind != nil {
+		if !(*body.Kind == "test_repair" || *body.Kind == "legacy_cleanup") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"test_repair", "legacy_cleanup"}))
+		}
+	}
+	return
+}
+
+// validateDiscardedRepairResponseBody checks DiscardedRepair and reports
+// errors using the path supplied by its caller
+func validateDiscardedRepairResponseBody(body *DiscardedRepairResponseBody, path string) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", path))
+	}
+	if body.RetentionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("retention_id", path))
+	}
+	if body.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", path))
+	}
+	if body.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", path))
+	}
+	if body.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", path))
+	}
+	if body.CopyAvailable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("copy_available", path))
+	}
+	if body.ID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".id", *body.ID, "^[0-9a-f]{32}$"))
+	}
+	if body.RetentionID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".retention_id", *body.RetentionID, "^[0-9a-f]{32}$"))
+	}
+	if body.Kind != nil {
+		if !(*body.Kind == "test_repair" || *body.Kind == "legacy_cleanup") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"test_repair", "legacy_cleanup"}))
+		}
+	}
+	return
+}
+
 // ValidateTesterCheckRecoveryResponseBody runs the validations defined on
 // TesterCheckRecovery
 func ValidateTesterCheckRecoveryResponseBody(body *TesterCheckRecoveryResponseBody) (err error) {
@@ -109329,6 +110197,9 @@ func ValidateLegacyCleanupResponseBody(body *LegacyCleanupResponseBody) (err err
 	if body.CleanupID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.cleanup_id", *body.CleanupID, "^[0-9a-f]{32}$"))
 	}
+	if body.ReopenedFrom != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reopened_from", *body.ReopenedFrom, "^[0-9a-f]{32}$"))
+	}
 	if body.State != nil {
 		if !(*body.State == "preparing" || *body.State == "working" || *body.State == "checking" || *body.State == "verifying_story" || *body.State == "ready_for_approval" || *body.State == "setup_failed" || *body.State == "interrupted" || *body.State == "merging" || *body.State == "merged" || *body.State == "discarding" || *body.State == "discarded") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"preparing", "working", "checking", "verifying_story", "ready_for_approval", "setup_failed", "interrupted", "merging", "merged", "discarding", "discarded"}))
@@ -109390,6 +110261,9 @@ func validateLegacyCleanupResponseBody(body *LegacyCleanupResponseBody, path str
 	}
 	if body.CleanupID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".cleanup_id", *body.CleanupID, "^[0-9a-f]{32}$"))
+	}
+	if body.ReopenedFrom != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".reopened_from", *body.ReopenedFrom, "^[0-9a-f]{32}$"))
 	}
 	if body.State != nil {
 		if !(*body.State == "preparing" || *body.State == "working" || *body.State == "checking" || *body.State == "verifying_story" || *body.State == "ready_for_approval" || *body.State == "setup_failed" || *body.State == "interrupted" || *body.State == "merging" || *body.State == "merged" || *body.State == "discarding" || *body.State == "discarded") {
@@ -109743,20 +110617,15 @@ func ValidateChangeSummaryResponseBody(body *ChangeSummaryResponseBody) (err err
 	if body.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
-	if body.VerificationUnreadable == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("verification_unreadable", "body"))
-	}
 	if body.SavedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("saved_at", "body"))
+	}
+	if body.VerificationUnreadable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("verification_unreadable", "body"))
 	}
 	if body.Status != nil {
 		if !(*body.Status == "needs_confirmation" || *body.Status == "confirmed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"needs_confirmation", "confirmed"}))
-		}
-	}
-	if body.LatestVerification != nil {
-		if err2 := validateVerificationRunSummaryResponseBody(body.LatestVerification, "body.latest_verification"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if body.LastMerge != nil {
@@ -109771,6 +110640,11 @@ func ValidateChangeSummaryResponseBody(body *ChangeSummaryResponseBody) (err err
 	}
 	if body.SavedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.saved_at", *body.SavedAt, goa.FormatDateTime))
+	}
+	if body.LatestVerification != nil {
+		if err2 := validateVerificationRunSummaryResponseBody(body.LatestVerification, "body.latest_verification"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -109790,20 +110664,15 @@ func validateChangeSummaryResponseBody(body *ChangeSummaryResponseBody, path str
 	if body.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", path))
 	}
-	if body.VerificationUnreadable == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("verification_unreadable", path))
-	}
 	if body.SavedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("saved_at", path))
+	}
+	if body.VerificationUnreadable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("verification_unreadable", path))
 	}
 	if body.Status != nil {
 		if !(*body.Status == "needs_confirmation" || *body.Status == "confirmed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".status", *body.Status, []any{"needs_confirmation", "confirmed"}))
-		}
-	}
-	if body.LatestVerification != nil {
-		if err2 := validateVerificationRunSummaryResponseBody(body.LatestVerification, path+".latest_verification"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if body.LastMerge != nil {
@@ -109819,105 +110688,10 @@ func validateChangeSummaryResponseBody(body *ChangeSummaryResponseBody, path str
 	if body.SavedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".saved_at", *body.SavedAt, goa.FormatDateTime))
 	}
-	return
-}
-
-// ValidateVerificationRunSummaryResponseBody runs the validations defined on
-// VerificationRunSummary
-func ValidateVerificationRunSummaryResponseBody(body *VerificationRunSummaryResponseBody) (err error) {
-	if body.RunID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
-	}
-	if body.State == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
-	}
-	if body.InputsCurrent == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("inputs_current", "body"))
-	}
-	if body.AcceptedAt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
-	}
-	if body.State != nil {
-		if !(*body.State == "running" || *body.State == "passed" || *body.State == "failed" || *body.State == "not_completed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "passed", "failed", "not_completed"}))
-		}
-	}
-	if body.AcceptedAt != nil {
-		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *body.AcceptedAt, goa.FormatDateTime))
-	}
-	if body.Progress != nil {
-
-		if err2 := body.Progress.Validate(); err2 != nil {
+	if body.LatestVerification != nil {
+		if err2 := validateVerificationRunSummaryResponseBody(body.LatestVerification, path+".latest_verification"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
-		} else {
-			switch string(body.Progress.Kind()) {
-			case "preparing":
-				actual, _ := body.Progress.AsPreparing()
-				if actual != nil {
-					if err2 := validateVerificationPreparationResponseBody(actual, "body.progress.value"); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			case "running_scenarios":
-				actual, _ := body.Progress.AsRunningScenarios()
-				if actual != nil {
-					if err2 := validateVerificationScenariosResponseBody(actual, "body.progress.value"); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			}
 		}
-
-	}
-	return
-}
-
-// validateVerificationRunSummaryResponseBody checks VerificationRunSummary and
-// reports errors using the path supplied by its caller
-func validateVerificationRunSummaryResponseBody(body *VerificationRunSummaryResponseBody, path string) (err error) {
-	if body.RunID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", path))
-	}
-	if body.State == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
-	}
-	if body.InputsCurrent == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("inputs_current", path))
-	}
-	if body.AcceptedAt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", path))
-	}
-	if body.State != nil {
-		if !(*body.State == "running" || *body.State == "passed" || *body.State == "failed" || *body.State == "not_completed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"running", "passed", "failed", "not_completed"}))
-		}
-	}
-	if body.AcceptedAt != nil {
-		err = goa.MergeErrors(err, goa.ValidateFormat(path+".accepted_at", *body.AcceptedAt, goa.FormatDateTime))
-	}
-	if body.Progress != nil {
-
-		if err2 := body.Progress.Validate(); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		} else {
-			switch string(body.Progress.Kind()) {
-			case "preparing":
-				actual, _ := body.Progress.AsPreparing()
-				if actual != nil {
-					if err2 := validateVerificationPreparationResponseBody(actual, path+".progress.value"); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			case "running_scenarios":
-				actual, _ := body.Progress.AsRunningScenarios()
-				if actual != nil {
-					if err2 := validateVerificationScenariosResponseBody(actual, path+".progress.value"); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			}
-		}
-
 	}
 	return
 }
@@ -110889,6 +111663,150 @@ func validateSubmittedBriefResponseBody(body *SubmittedBriefResponseBody, path s
 	return
 }
 
+// ValidateArchitectBriefResponseBody runs the validations defined on
+// ArchitectBrief
+func ValidateArchitectBriefResponseBody(body *ArchitectBriefResponseBody) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.Brief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("brief", "body"))
+	}
+	if body.Attachments == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attachments", "body"))
+	}
+	if body.Revision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("revision", "body"))
+	}
+	for _, e := range body.Attachments {
+		if e != nil {
+			if err2 := validateArchitectBriefFileResponseBody(e, "body.attachments[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.Adoption != nil {
+		if err2 := validateWorkspaceAdoptionResponseBody(body.Adoption, "body.adoption"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.NextAction != nil {
+		if err2 := validateBriefNextActionOutcomeResponseBody(body.NextAction, "body.next_action"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.RepositoryScope != nil {
+		if err2 := validateRepositoryScopeResponseBody(body.RepositoryScope, "body.repository_scope"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.RepositoryDocuments != nil {
+		if err2 := validateRepositoryDocumentWindowResponseBody(body.RepositoryDocuments, "body.repository_documents"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.RepairDrawings != nil {
+		if err2 := validateRepairDrawingEvidenceResponseBody(body.RepairDrawings, "body.repair_drawings"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Outcomes != nil {
+		if err2 := validateBriefOutcomesResponseBody(body.Outcomes, "body.outcomes"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Revision != nil {
+		if *body.Revision < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.revision", *body.Revision, 0, true))
+		}
+	}
+	return
+}
+
+// validateArchitectBriefResponseBody checks ArchitectBrief and reports errors
+// using the path supplied by its caller
+func validateArchitectBriefResponseBody(body *ArchitectBriefResponseBody, path string) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
+	}
+	if body.Brief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("brief", path))
+	}
+	if body.Attachments == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attachments", path))
+	}
+	if body.Revision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("revision", path))
+	}
+	for _, e := range body.Attachments {
+		if e != nil {
+			if err2 := validateArchitectBriefFileResponseBody(e, path+".attachments[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.Adoption != nil {
+		if err2 := validateWorkspaceAdoptionResponseBody(body.Adoption, path+".adoption"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.NextAction != nil {
+		if err2 := validateBriefNextActionOutcomeResponseBody(body.NextAction, path+".next_action"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.RepositoryScope != nil {
+		if err2 := validateRepositoryScopeResponseBody(body.RepositoryScope, path+".repository_scope"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.RepositoryDocuments != nil {
+		if err2 := validateRepositoryDocumentWindowResponseBody(body.RepositoryDocuments, path+".repository_documents"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.RepairDrawings != nil {
+		if err2 := validateRepairDrawingEvidenceResponseBody(body.RepairDrawings, path+".repair_drawings"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Outcomes != nil {
+		if err2 := validateBriefOutcomesResponseBody(body.Outcomes, path+".outcomes"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Revision != nil {
+		if *body.Revision < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".revision", *body.Revision, 0, true))
+		}
+	}
+	return
+}
+
+// ValidateArchitectBriefFileResponseBody runs the validations defined on
+// ArchitectBriefFile
+func ValidateArchitectBriefFileResponseBody(body *ArchitectBriefFileResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	return
+}
+
+// validateArchitectBriefFileResponseBody checks ArchitectBriefFile and reports
+// errors using the path supplied by its caller
+func validateArchitectBriefFileResponseBody(body *ArchitectBriefFileResponseBody, path string) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", path))
+	}
+	if body.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", path))
+	}
+	return
+}
+
 // ValidateBriefNextActionOutcomeResponseBody runs the validations defined on
 // BriefNextActionOutcome
 func ValidateBriefNextActionOutcomeResponseBody(body *BriefNextActionOutcomeResponseBody) (err error) {
@@ -111388,30 +112306,6 @@ func validateOutcomesRecheckResponseBody(body *OutcomesRecheckResponseBody, path
 	return
 }
 
-// ValidateArchitectBriefFileResponseBody runs the validations defined on
-// ArchitectBriefFile
-func ValidateArchitectBriefFileResponseBody(body *ArchitectBriefFileResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.Path == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
-	}
-	return
-}
-
-// validateArchitectBriefFileResponseBody checks ArchitectBriefFile and reports
-// errors using the path supplied by its caller
-func validateArchitectBriefFileResponseBody(body *ArchitectBriefFileResponseBody, path string) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", path))
-	}
-	if body.Path == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("path", path))
-	}
-	return
-}
-
 // ValidateRepositoryScopeResponseBody runs the validations defined on
 // RepositoryScope
 func ValidateRepositoryScopeResponseBody(body *RepositoryScopeResponseBody) (err error) {
@@ -111761,65 +112655,73 @@ func validateDesignEvidencePageResponseBody(body *DesignEvidencePageResponseBody
 	return
 }
 
-// ValidateDesignEvidenceReferenceResponseBody runs the validations defined on
-// DesignEvidenceReference
-func ValidateDesignEvidenceReferenceResponseBody(body *DesignEvidenceReferenceResponseBody) (err error) {
-	if body.Kind == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+// ValidateUnopenedBriefResponseBody runs the validations defined on
+// UnopenedBrief
+func ValidateUnopenedBriefResponseBody(body *UnopenedBriefResponseBody) (err error) {
+	if body.Revision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("revision", "body"))
 	}
-	if body.Reference == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("reference", "body"))
+	if body.GetBrief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("get_brief", "body"))
 	}
-	if body.Kind != nil {
-		if !(*body.Kind == "agreement_blockers" || *body.Kind == "diagnostics" || *body.Kind == "flows" || *body.Kind == "changes" || *body.Kind == "decisions" || *body.Kind == "decision_removals" || *body.Kind == "decision_answers" || *body.Kind == "findings" || *body.Kind == "areas" || *body.Kind == "services" || *body.Kind == "operations" || *body.Kind == "types" || *body.Kind == "containers" || *body.Kind == "relationships" || *body.Kind == "agent_policies" || *body.Kind == "agent_tools" || *body.Kind == "service_policies" || *body.Kind == "service_tools" || *body.Kind == "streams" || *body.Kind == "pools" || *body.Kind == "documents" || *body.Kind == "dependency_floor" || *body.Kind == "verification_plan" || *body.Kind == "trace_ticks" || *body.Kind == "embedded_files" || *body.Kind == "model" || *body.Kind == "design_predecessors" || *body.Kind == "architecture_summary" || *body.Kind == "architecture_repair_gaps" || *body.Kind == "source_files" || *body.Kind == "agreed_predecessors" || *body.Kind == "clients" || *body.Kind == "published_events" || *body.Kind == "subscribed_events" || *body.Kind == "dispatched_jobs" || *body.Kind == "processed_jobs" || *body.Kind == "service_placements" || *body.Kind == "document_references") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+	if body.Revision != nil {
+		if *body.Revision < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.revision", *body.Revision, 0, true))
 		}
 	}
-	if body.Reference != nil {
-		if utf8.RuneCountInString(*body.Reference) > 120 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reference", *body.Reference, utf8.RuneCountInString(*body.Reference), 120, false))
-		}
-	}
-	if body.Verification != nil {
-		if !(*body.Verification == "included" || *body.Verification == "unfinished" || *body.Verification == "generation_blocked" || *body.Verification == "not_generated") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.verification", *body.Verification, []any{"included", "unfinished", "generation_blocked", "not_generated"}))
-		}
-	}
-	if body.ExampleCount != nil {
-		if *body.ExampleCount < 0 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.example_count", *body.ExampleCount, 0, true))
+	if body.GetBrief != nil {
+		if err2 := validateGetBriefPayloadResponseBody(body.GetBrief, "body.get_brief"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
 }
 
-// validateDesignEvidenceReferenceResponseBody checks DesignEvidenceReference
-// and reports errors using the path supplied by its caller
-func validateDesignEvidenceReferenceResponseBody(body *DesignEvidenceReferenceResponseBody, path string) (err error) {
-	if body.Kind == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("kind", path))
+// validateUnopenedBriefResponseBody checks UnopenedBrief and reports errors
+// using the path supplied by its caller
+func validateUnopenedBriefResponseBody(body *UnopenedBriefResponseBody, path string) (err error) {
+	if body.Revision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("revision", path))
 	}
-	if body.Reference == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("reference", path))
+	if body.GetBrief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("get_brief", path))
 	}
-	if body.Kind != nil {
-		if !(*body.Kind == "agreement_blockers" || *body.Kind == "diagnostics" || *body.Kind == "flows" || *body.Kind == "changes" || *body.Kind == "decisions" || *body.Kind == "decision_removals" || *body.Kind == "decision_answers" || *body.Kind == "findings" || *body.Kind == "areas" || *body.Kind == "services" || *body.Kind == "operations" || *body.Kind == "types" || *body.Kind == "containers" || *body.Kind == "relationships" || *body.Kind == "agent_policies" || *body.Kind == "agent_tools" || *body.Kind == "service_policies" || *body.Kind == "service_tools" || *body.Kind == "streams" || *body.Kind == "pools" || *body.Kind == "documents" || *body.Kind == "dependency_floor" || *body.Kind == "verification_plan" || *body.Kind == "trace_ticks" || *body.Kind == "embedded_files" || *body.Kind == "model" || *body.Kind == "design_predecessors" || *body.Kind == "architecture_summary" || *body.Kind == "architecture_repair_gaps" || *body.Kind == "source_files" || *body.Kind == "agreed_predecessors" || *body.Kind == "clients" || *body.Kind == "published_events" || *body.Kind == "subscribed_events" || *body.Kind == "dispatched_jobs" || *body.Kind == "processed_jobs" || *body.Kind == "service_placements" || *body.Kind == "document_references") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+	if body.Revision != nil {
+		if *body.Revision < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".revision", *body.Revision, 0, true))
 		}
 	}
-	if body.Reference != nil {
-		if utf8.RuneCountInString(*body.Reference) > 120 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".reference", *body.Reference, utf8.RuneCountInString(*body.Reference), 120, false))
+	if body.GetBrief != nil {
+		if err2 := validateGetBriefPayloadResponseBody(body.GetBrief, path+".get_brief"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.Verification != nil {
-		if !(*body.Verification == "included" || *body.Verification == "unfinished" || *body.Verification == "generation_blocked" || *body.Verification == "not_generated") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".verification", *body.Verification, []any{"included", "unfinished", "generation_blocked", "not_generated"}))
+	return
+}
+
+// ValidateGetBriefPayloadResponseBody runs the validations defined on
+// GetBriefPayload
+func ValidateGetBriefPayloadResponseBody(body *GetBriefPayloadResponseBody) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
 		}
 	}
-	if body.ExampleCount != nil {
-		if *body.ExampleCount < 0 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".example_count", *body.ExampleCount, 0, true))
+	return
+}
+
+// validateGetBriefPayloadResponseBody checks GetBriefPayload and reports
+// errors using the path supplied by its caller
+func validateGetBriefPayloadResponseBody(body *GetBriefPayloadResponseBody, path string) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
 		}
 	}
 	return

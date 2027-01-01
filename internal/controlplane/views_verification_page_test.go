@@ -10,6 +10,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -45,11 +46,10 @@ func TestViewsPageKeepsApprovalOnTheExactRun(t *testing.T) {
 	fixture.prepareUnavailable = true
 	user := asCaller(pageOwner, CallerUser)
 	guide := asCaller(pageOwner, CallerGuide)
-	agreed, err := fixture.GetChange(user, &genhighbay.GetChangePayload{ChangeID: fixture.current.ChangeID})
-	require.NoError(t, err)
+	agreed := mustGetChange(t, fixture.ControlPlane, user, fixture.current.ChangeID)
 	require.NotEmpty(t, agreed.Examples)
 	payload := revisionPayload(agreed.ChangeID, agreed.RequestRevision, "Record the delivery location", agreed.Examples[0].ID)
-	revised, err := fixture.ReviseChange(guide, payload)
+	revised, err := testchange.OpenedDesignCard(fixture.ReviseChange(guide, payload))
 	require.NoError(t, err)
 	require.NotNil(t, revised.ProposedRevision)
 	err = fixture.DeferProposal(user, &genhighbay.ChangeRevision{

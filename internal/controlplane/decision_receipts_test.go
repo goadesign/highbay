@@ -54,8 +54,7 @@ func TestPendingDecisionAnswersKeepTheirUpdate(t *testing.T) {
 	const rollback = "rollback_gate"
 	const words = "Tell the owner when someone rolls back."
 	updateID := submit(timeline, firstTimeline)
-	first, err := cp.GetChange(user, read)
-	require.NoError(t, err)
+	first := mustGetChange(t, cp, user, read.ChangeID)
 	require.Len(t, first.DesignUpdates.Items, 1)
 	assert.Equal(t, updateID, first.DesignUpdates.Items[0].UpdateID)
 	// The first Decision in this batch could be saved by itself. The second
@@ -82,8 +81,7 @@ func TestPendingDecisionAnswersKeepTheirUpdate(t *testing.T) {
 		SeenRevision: card.RequestRevision,
 		Choice:       genhighbay.NewAcceptedDecisionChoiceCustomAnswer(firstTimeline),
 	}, conflict.CurrentAnswer)
-	afterConflict, err := cp.GetChange(user, read)
-	require.NoError(t, err)
+	afterConflict := mustGetChange(t, cp, user, read.ChangeID)
 	assert.Equal(t, first.DesignUpdates, afterConflict.DesignUpdates)
 	assert.Equal(t, updateID, submit(rollback, words))
 	assert.Equal(t, updateID, submit(rollback, words))
@@ -100,8 +98,7 @@ func TestPendingDecisionAnswersKeepTheirUpdate(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Equal(t, updateID, changed.UpdateID)
-	after, err := cp.GetChange(user, read)
-	require.NoError(t, err)
+	after := mustGetChange(t, cp, user, read.ChangeID)
 	require.Len(t, after.DesignUpdates.Items, 1)
 	assert.Equal(t, updateID, after.DesignUpdates.Items[0].UpdateID)
 	input, ok := after.DesignUpdates.Items[0].Input.AsAnswer()

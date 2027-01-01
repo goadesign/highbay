@@ -1337,6 +1337,7 @@ all act for that owner.
 | [`start_test_repair`](#start_test_repair) | ✓ |  | | | | | HTTP |
 | [`approve_test_repair`](#approve_test_repair) | ✓ |  | | | | | HTTP |
 | [`discard_test_repair`](#discard_test_repair) | ✓ |  | | | | | HTTP |
+| [`reopen_discarded_repair`](#reopen_discarded_repair) | ✓ |  | | | | | HTTP |
 | [`get_test_repair_diff`](#get_test_repair_diff) | ✓ |  | | | | | HTTP |
 | [`recover_repository_diff`](#recover_repository_diff) | ✓ |  | | | | | HTTP |
 | [`get_test_repair_file`](#get_test_repair_file) | ✓ |  | | | | | HTTP |
@@ -2121,13 +2122,12 @@ Returns `TestRepair` (`200 OK`), or `not_found` (`404`), `conflict` (`409`),
 #### `discard_test_repair`
 
 `POST /workspace/adoption/repairs/{repair_id}/discard`, the browser user. Stops
-the repair worker, cancels any in-flight check, and removes the verified
-isolated worktree, including any uncommitted files and files Git ignores in it,
-and the repair branch. If the workspace changed and Highbay
-cannot verify the worktree's Git link, it ends the repair and reports where it
-left the isolated files. The project branch and saved requests are preserved.
+the repair worker, cancels any in-flight check, and keeps the isolated folder
+and repair branch, including uncommitted and ignored files. A reopened repair
+requires the displayed `reopened_from` value. The project branch and saved
+requests are preserved.
 Returns `TestRepair` (`200 OK`), or `not_found` (`404`) or `conflict` (`409`)
-when the repair is merging or already merged.
+when a newer reopen replaced the one shown or the repair is merging or merged.
 
 After replacing the initial checkout and discarding a repair, the owner can
 see in Discover where Highbay left the isolated files. If Discover says the
@@ -2135,6 +2135,16 @@ project folder changed, let other project work finish, then run `highbay stop`
 followed by `highbay` in the project folder. Reopen Discover to read the saved
 result. If Highbay asks for the original folder on startup, restore it before
 opening the project.
+
+#### `reopen_discarded_repair`
+
+`POST /workspace/discarded-repairs/{id}/reopen`, the browser user. Pass
+`retention_id` from the `discarded_repairs` row in [`get_workspace`](#get_workspace).
+Restores the original test repair or legacy cleanup in its original working copy.
+A later merge or **Keep legacy code** leaves the copy available for inspection
+only. A missing or replaced copy cannot reopen. Returns `204 No Content`,
+`not_found` (`404`) for an unknown attempt, or `conflict` (`409`) when the copy,
+discard, or available slot changed. Read `get_workspace` for the saved result.
 
 #### `get_test_repair_diff`
 
@@ -2522,8 +2532,9 @@ what prevents it.
 the `change_id` and `starting_commit` from the migration notice or
 `list_changes.migration_to_frame`, plus a `brief` describing the existing
 behavior to preserve. Highbay opens that migration on the owner-selected
-repository commit and branch. Repeating the call returns the same migration
-`change_id` after framing. A stopped migration, stale starting commit, or
+repository commit and branch. Repeating the call opens the same saved
+request. Both calls return the [opened request or the arguments to open it](#begin_change).
+A stopped migration, stale starting commit, or
 changed checkout returns `conflict` (`409`). Highbay returns
 `unprocessable` (`422`) when the baseline has not passed or its
 `service_imports.migration` is `unowned_files`. Returns `BegunChange`
@@ -2572,12 +2583,11 @@ them and says why in `message`. Returns `LegacyCleanup` (`200 OK`), or
 #### `discard_legacy_cleanup`
 
 `POST /workspace/adoption/cleanups/{cleanup_id}/discard`, the browser user.
-Stops the cleanup worker and removes its verified isolated worktree, including
-any uncommitted files and files Git ignores in it, and its branch.
-Like [`discard_test_repair`](#discard_test_repair), it reports where it left
-isolated files after a checkout replacement. The landed migration stays in
-place and the feature waits for a cleanup decision. After reopening the
-project, the saved result is shown with that decision. Returns `LegacyCleanup`
+Stops the cleanup worker and keeps its folder, branch, and any uncommitted or
+ignored files in **Discarded repairs**. Like [`discard_test_repair`](#discard_test_repair),
+a reopened attempt requires the displayed `reopened_from` value. The landed
+migration stays in place and the feature waits for a cleanup decision.
+Returns `LegacyCleanup`
 (`200 OK`), or `not_found` (`404`) or `conflict` (`409`).
 
 #### `get_legacy_cleanup_diff`
@@ -2690,17 +2700,23 @@ cause.
 
 #### `begin_change`
 
-`POST /changes/begin` or MCP tool `begin_change`, the Architect. Save the
-user's words when they request a new change in a coding session. Returns a
-server-issued `change_id` and, during first-use repository setup, `adoption` and `next_action`: who acts next for this change's setup and the
-exact step (for example, initialize the project, restart for the current commit,
-choose a service, or have the person resolve a workspace step such as
-`review_service_imports`), derived by the server from the adoption. Until the person starts the request,
-design waits for them: wherever the setup would let design continue,
-`next_action` is `start_request` (actor `person`). The person starts this same
-saved request in Highbay, and Highbay tells the Architect on its `change_id`.
-The same words in the same authenticated session reuse that ID while the brief
-has no proposal.
+`POST /changes/begin` or MCP tool `begin_change`. The Architect saves the
+person's words and opens the request. Repeating the same words in the same
+session opens that request until it has a proposal. After that, the same
+words start a new request.
+
+Both request starts return `BegunChange`. Check `request.type` before using
+`request.value`.
+
+| `request.type` | What the Architect receives in `request.value` |
+| --- | --- |
+| `opened` | The same request as [`get_brief`](#get_brief), including its `change_id`, `revision` and any `next_action`. |
+| `saved_only` | Highbay saved the request but could not open it. The reply gives the saved `revision` and the exact `get_brief` arguments. Call that tool to open the request without saving again. |
+
+Opening the request settles its first notice. During repository setup,
+`next_action` says who acts next and what to do. For example, if the person
+must choose **Start designing**, the Architect waits. The page shows the
+Architect at work only when the Architect or Highbay has the next step.
 
 #### `get_brief`
 
@@ -2739,8 +2755,10 @@ when the saved commit is stale), and the request's `repository_scope`.
   commit.
 - `address_correction` names a saved correction to address before other steps.
 
-The browser records when the Architect first opens the brief at its current
-scope. The Architect also receives any saved outcome report and a window
+Highbay records `architect_read_at` when the Architect first opens the brief
+at its current scope with no step waiting on the person. For example, reading
+before the person chooses **Start** leaves the request waiting for that choice.
+The Architect also receives any saved outcome report and a window
 of `repository_documents` from the saved repository scope or the current
 commit. The window gives the first 40 Markdown paths within 4 KiB and reports
 how many remain, including counts by folder. The Skeptic
@@ -2873,6 +2891,7 @@ change omits `latest_verification` until a newer run can be read.
 | --- | --- |
 | `run_id` | The run, as [`get_verification`](#get_verification) reads it. |
 | `state` | `running`, `passed`, `failed` or `not_completed`. |
+| `get_verification` | Arguments to inspect this exact run. Only agents allowed to inspect a run receive them, and only for `failed` or `not_completed`. |
 | `inputs_current` | `true` when the run names the agreed revision and the tests a run of that revision would use. Without stored verification settings, the change's build must be of the agreed revision and its accepted tests commit must be the run's; a later report, or the acceptance of another commit, makes the fact `false`. With stored verification settings, the run must have used the evaluator those settings name: the same repository, commit, module and command. |
 
 The latest run stays readable as history whatever `inputs_current` says. The
@@ -3230,7 +3249,14 @@ it returns the same version. The wait is traced outside the diagnostics history.
 
 #### `get_change`
 
-`GET /changes/{change_id}`. **Output:** `ChangeCard`.
+`GET /changes/{change_id}` returns `ChangeDetail`. The `card` field holds the
+Change Card. For coding agents, `verification` also reports
+`latest_verification` and `verification_unreadable` as in [`list_changes`](#list_changes).
+For example, a failed run with `inputs_current: false` does not establish
+that the current design fails. A Skeptic sees the outcome but receives no
+call to open the run. If Highbay cannot tell whether the open build was
+discarded, it still returns the readable card and sets
+`verification_unreadable` to true.
 
 Reads one Change Card and changes nothing. The card's fields describe the
 agreed revision, or the only revision while none is confirmed; `answers`
@@ -3297,7 +3323,15 @@ when the release binaries cannot be read.
 #### `propose_change`
 
 `POST /changes/propose`. **Input:** `change_id`, `story_refresh_op_id?`,
-`outcomes_revision`, `analysis`. **Output:** `ChangeCard`.
+`outcomes_revision`, `analysis`. Both this call and [`revise_change`](#revise_change)
+return `SavedDesign`. A successful save remains successful even when a read
+fails. Check `design.type` before using `design.value`.
+
+| `design.type` | What the Architect receives in `design.value` |
+| --- | --- |
+| `opened` | The Change Card in `card` and the saved revision's [design overview](#get_studio_snapshot) in `overview`. When a proposal waits beside an agreed revision, the overview describes `card.proposed_revision.request_revision`. |
+| `card_only` | The Change Card in `card` and the exact `get_studio_snapshot` arguments to open the saved revision. |
+| `saved_only` | The saved `request_revision` and the exact `get_change` arguments to read the current card. |
 
 Saves the Architect's analysis of a request as a Change Card waiting for the
 user, populating `ChangeCard.prompt` from the saved brief's words. Use a saved
@@ -3329,8 +3363,8 @@ the working draft. A project folder with a `go.mod` requires
 `story_refresh_op_id` for a new card. With neither a `go.mod` nor
 `story_refresh_op_id`, the card records no design.
 
-Send the `outcomes_revision` used for the analysis: `revision` from
-`get_brief`, or `revision` from the result that last saved the direction (zero
+Send the `outcomes_revision` used for the analysis. Use `revision` from
+the opened request or from the result that last saved the direction (zero
 before any saved direction or repository scope change). Highbay checks the
 revision and `outcomes.planned_commit` when saving the proposal. If the
 direction or scope changed, a correction is open, or the saved direction was
@@ -3369,8 +3403,8 @@ that when confirming.
 
 `POST /changes/revise`. **Input:** `change_id`, `request_revision`, `prompt`,
 `revision_note`, `story_refresh_op_id?`, `design_update_id?`, `analysis` (as for
-`propose_change`, with `examples[].prior_id` and `removed_example_ids`). **Output:**
-`ChangeCard`.
+`propose_change`, with `examples[].prior_id` and `removed_example_ids`).
+The result is [`SavedDesign`](#propose_change) for this revision.
 
 `prompt` is the change's complete feature request as it now stands, restated
 in full: every requirement that still applies, with additions, changes and
@@ -3760,9 +3794,11 @@ If evaluation of the checked-out commit times out, the method returns
 | `sections` | How many entries each design section holds, so the reader can choose what to open next with [`read_design_detail`](#read_design_detail). |
 | `evidence` | The first review references. Each Flow reference reports its declared `example_count` and whether Story test generation includes it (`included`), excludes it as `unfinished`, cannot generate the plan (`generation_blocked`), or produces no scenario for it (`not_generated`). Open `verification_plan` to see exact scenario and Example keys. |
 
-After saving a proposal, the Architect calls `get_studio_snapshot` with the
-returned `change_id` and `request_revision`. If a revision waits beside an
-agreed card, use `proposed_revision.request_revision`. Open the
+The Architect receives the overview when `propose_change` or `revise_change`
+opens the saved design. For `card_only`, use `design.value.get_studio_snapshot`.
+To reopen it later, pass the change ID and the revision from `get_change`.
+Use `card.proposed_revision.request_revision` for a waiting proposal and
+`card.request_revision` for the revision in force. Open the
 `agreement_blockers` catalog with [`read_design_detail`](#read_design_detail)
 to see which required specifications are missing from that revision.
 
@@ -4542,7 +4578,7 @@ requirements from this draft result. When `state` is `succeeded`,
 `eval_outcome` is `succeeded_with_diagnostics` if the returned list has
 entries, and `succeeded` if it is empty. Save the evaluation with
 [`propose_change`](#propose_change) or [`revise_change`](#revise_change), then
-open the exact revision with [`get_studio_snapshot`](#get_studio_snapshot)
+read the returned overview or reopen it with [`get_studio_snapshot`](#get_studio_snapshot)
 to see what its [Agreement gate](#agreement-gate) requires.
 The `service_placements` list shows the implementation and command paths
 relative to the project module. Its `code` field is `existing` for a resolved
@@ -7546,7 +7582,8 @@ Highbay checks the answers against that revision, posts the message, and then
 records the answers, each replacing the answer recorded earlier for its
 question, and
 [`get_change`](#get_change) reports them as `draft_answers` and
-`pending_answers`. On an agreed revision, an answer equal to the confirmed one
+`pending_answers` on `card.proposed_revision` when a proposal waits beside
+an agreed revision, otherwise on `card`. On an agreed revision, an answer equal to the confirmed one
 is recorded only when it replaces a recorded answer, which takes back an
 earlier request to change it. The message
 the Architect reads quotes each question's text and its answer as literal

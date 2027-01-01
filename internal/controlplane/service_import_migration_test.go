@@ -551,8 +551,11 @@ func TestMigrationRestartWaitsForEveryFileToHaveAService(t *testing.T) {
 	_, err = cp.BeginMigrationChange(guide, begin)
 	assert.Equal(t, "conflict", goaErrorName(err), "the original notice cannot frame a restarted migration")
 	begin.StartingCommit = fixed
-	opened, err := cp.BeginMigrationChange(guide, begin)
+	savedMigration, err := cp.BeginMigrationChange(guide, begin)
 	require.NoError(t, err)
+	opened, ok := savedMigration.Request.AsOpened()
+	require.True(t, ok)
+	assert.Equal(t, begin.Brief, opened.Brief)
 
 	// Once the migration card exists, a newer blocked commit neither drops
 	// the hold nor changes the card the Architect replays.
@@ -563,9 +566,14 @@ func TestMigrationRestartWaitsForEveryFileToHaveAService(t *testing.T) {
 	stale.Commit = blocked
 	_, err = cp.StartSavedRepositoryBrief(user, stale)
 	assert.Equal(t, "conflict", goaErrorName(err))
-	replay, err := cp.BeginMigrationChange(guide, begin)
+	begin.Brief = "This retry must not replace the saved request."
+	repeatedMigration, err := cp.BeginMigrationChange(guide, begin)
 	require.NoError(t, err)
+	replay, ok := repeatedMigration.Request.AsOpened()
+	require.True(t, ok)
 	assert.Equal(t, opened.ChangeID, replay.ChangeID)
+	assert.Equal(t, opened.Brief, replay.Brief)
+	assert.Equal(t, opened.Revision, replay.Revision)
 }
 
 // TestHeldMigrationRestartAfterALandingKeepsItsChecks lands a change while a

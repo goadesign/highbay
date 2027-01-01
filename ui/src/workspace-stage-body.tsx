@@ -15,7 +15,7 @@ import { CurrentDesignReadState, WorkspaceDesignTab } from "./workspace-design-t
 import { proposalDocumentEditing } from "./workspace-document-editing";
 import type { buildStageWork } from "./features/build/build-model";
 import type { GuideStageWork } from "./workspace-stage-activity";
-import { projectDiscoverEntry, WorkspaceAdoptionCards, WorkspaceBriefStage, WorkspaceProposalCommitStart, type AdoptionCardsOptions, type WorkspaceBriefStageProps } from "./workspace-adoption-cards";
+import { projectDiscoverEntry, WorkspaceAdoptionCards, WorkspaceBriefStage, WorkspaceDiscardedRepairs, WorkspaceProposalCommitStart, type AdoptionCardsOptions, type WorkspaceBriefStageProps } from "./workspace-adoption-cards";
 import { ProjectHome, type ProjectMergeNotice } from "./features/project/project-view";
 import { DependencyUpdate } from "./features/project/adoption-panel";
 import type { RequestSendStatus } from "./features/project/discover-opening";
@@ -217,7 +217,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     <WorkspaceAdoptionCards
       workspaceAdoption={workspaceAdoption}
       activity={workspace.activity}
-      testRepair={activeRepair}
+      testRepair={workspace.test_repair}
       migration={showMigration ? workspaceMigration : undefined}
       designing={workspace.designing}
       roles={team.roles}
@@ -308,6 +308,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           {build}
         </>}
         setAside={setAside}
+        discardedRepairs={<WorkspaceDiscardedRepairs workspace={workspace} adoption={adoption} disabled={disabled} />}
         mergeChecks={mergeChecks}
         mergeCheckNotice={buildPress?.operation === "run_checks_again" ? pressNoticeText(buildPress, agreementRow) : undefined}
         onRetry={onRefresh}

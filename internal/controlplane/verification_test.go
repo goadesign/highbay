@@ -19,6 +19,7 @@ import (
 	"goa.design/goa-ai/eval"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
@@ -449,7 +450,7 @@ func TestListVerifications(t *testing.T) {
 
 		// Revise the card into needs_confirmation; prior R1 runs must remain discoverable.
 		priorID := "check_01"
-		revised, err := cp.ReviseChange(alice, &genhighbay.ReviseChangePayload{
+		revised, err := testchange.OpenedDesignCard(cp.ReviseChange(alice, &genhighbay.ReviseChangePayload{
 			ChangeID:        "chg",
 			RequestRevision: card.RequestRevision,
 			Prompt:          "Require a refund reason.",
@@ -470,7 +471,7 @@ func TestListVerifications(t *testing.T) {
 				RemovedExampleIds:  []string{},
 				PreservedBehaviors: []string{},
 			},
-		})
+		}))
 		require.NoError(t, err)
 		require.Equal(t, StatusConfirmed, revised.Status, "the agreed revision stays in force")
 		require.NotNil(t, revised.ProposedRevision, "the revision waits as a proposal")

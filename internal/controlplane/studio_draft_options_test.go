@@ -11,6 +11,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhighbayhttp "github.com/goadesign/highbay/gen/http/highbay/server"
+	"github.com/goadesign/highbay/internal/testchange"
 )
 
 // TestStudioDraftOptionUsesCurrentCommitment checks a renamed option and an
@@ -152,11 +153,11 @@ func TestConfirmIntentRecordsAppliedFinalizedCommitment(t *testing.T) {
 		if updateID != nil {
 			bindSeededRefreshToAssignment(t, cp, guide, parent.ChangeID, *updateID, parent.RequestRevision, op)
 		}
-		result, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		result, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 			ChangeID: parent.ChangeID, RequestRevision: parent.RequestRevision, Prompt: parent.Prompt,
 			RevisionNote: note, StoryRefreshOpID: &op, DesignUpdateID: updateID,
 			Analysis: studioCP1RevisionAnalysis(parent.Examples),
-		})
+		}))
 		require.NoError(t, err)
 		return result
 	}
@@ -355,11 +356,11 @@ func TestViewsPageStudioDraftOptionTracksAppliedAnswer(t *testing.T) {
 		if updateID != nil {
 			bindSeededRefreshToAssignment(t, cp, guide, parent.ChangeID, *updateID, parent.RequestRevision, op)
 		}
-		result, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		result, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 			ChangeID: parent.ChangeID, RequestRevision: parent.RequestRevision, Prompt: parent.Prompt,
 			RevisionNote: note, StoryRefreshOpID: &op, DesignUpdateID: updateID,
 			Analysis: studioCP1RevisionAnalysis(parent.Examples),
-		})
+		}))
 		require.NoError(t, err)
 		return result
 	}

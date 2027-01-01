@@ -377,8 +377,7 @@ func TestCP1FailuresProduceSafeSavedRecovery(t *testing.T) {
 		},
 	})
 	assertServiceError(t, err, "unprocessable")
-	unchanged, err := cp.GetChange(ctx, &genhighbay.GetChangePayload{ChangeID: "existing"})
-	require.NoError(t, err)
+	unchanged := mustGetChange(t, cp, ctx, "existing")
 	assert.Equal(t, seed.RequestRevision, unchanged.RequestRevision)
 
 	// The existing card-store fault fixture makes only the final save fail.
@@ -693,7 +692,7 @@ func TestHistoryLeavesOutOnlyTheUsersSuccessfulReads(t *testing.T) {
 					goahttp.RequestEncoder, goahttp.ResponseDecoder, false)
 				mcp := &genmcphighbay.Client{ToolsCallEndpoint: transport.ToolsCall()}
 				read := callMCPTool(t, mcp, "get_change", `{"change_id":"`+card.ChangeID+`"}`, genhighbaytools.UnmarshalGetChangeResult)
-				assert.Equal(t, card.ChangeID, read.ChangeID)
+				assert.Equal(t, card.ChangeID, read.Card.ChangeID)
 				return http.StatusOK
 			},
 			wantStatus: http.StatusOK,

@@ -64,6 +64,7 @@ const PAGE_OPERATIONS = [
   "highbay#approve_test_repair",
   "highbay#recover_repository_diff",
   "highbay#discard_test_repair",
+  "highbay#reopen_discarded_repair",
   "highbay#get_test_repair_diff",
   "highbay#get_test_repair_file",
   "highbay#get_test_repair_file_source",

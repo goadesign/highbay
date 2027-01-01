@@ -349,6 +349,11 @@ func GetServiceImportFileHighbayPath() string {
 	return "/workspace/adoption/service-imports/file"
 }
 
+// ReopenDiscardedRepairHighbayPath returns the URL path to the highbay service reopen_discarded_repair HTTP endpoint.
+func ReopenDiscardedRepairHighbayPath(id string) string {
+	return fmt.Sprintf("/workspace/discarded-repairs/%v/reopen", id)
+}
+
 // GetWorkspaceHighbayPath returns the URL path to the highbay service get_workspace HTTP endpoint.
 func GetWorkspaceHighbayPath() string {
 	return "/workspace/overview"

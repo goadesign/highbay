@@ -10,6 +10,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
@@ -94,7 +95,7 @@ func TestMergedBuildReplayStartsFresh(t *testing.T) {
 			refresh := mustRefreshStory(t, cp, agreedGuide)
 			payload := revisionPayload(card.ChangeID, card.RequestRevision, "Confirm the recorded item.", card.Examples[0].ID)
 			payload.StoryRefreshOpID = refresh.OpID
-			revised, err := cp.ReviseChange(agreedGuide, payload)
+			revised, err := testchange.OpenedDesignCard(cp.ReviseChange(agreedGuide, payload))
 			require.NoError(t, err)
 			proposal := revised.ProposedRevision
 			require.NotNil(t, proposal)

@@ -173,6 +173,54 @@ main[data-view="project"] > .ui-button[aria-disabled="true"]:not(:disabled, [ari
   border-block-start: 1px solid var(--border);
 }
 
+.discarded-repair {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+.discarded-repair > div {
+  min-width: 0;
+}
+
+.discarded-repair dl {
+  margin: 6px 0 0;
+}
+
+.discarded-repair dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+
+@media (min-width: 481px) {
+  .discarded-repair dl {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 2px 8px;
+  }
+
+  .discarded-repair dl > div {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+}
+
+.discarded-repair dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.discarded-repair p {
+  margin: 6px 0 0;
+  color: var(--muted);
+}
+
 .workspace-rows :is(.workspace-link, .ui-link-button:where([data-variant="navigation"])) {
   width: 100%;
   min-height: 48px;

@@ -20,6 +20,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhighbaytools "github.com/goadesign/highbay/gen/highbay/toolsets/highbay"
 	"github.com/goadesign/highbay/internal/project"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
 
@@ -102,8 +103,8 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 		},
 	})
 	require.NoError(t, err)
-	card, err := genhighbay.DecodeChangeCard(
-		trustedSuiteCall(t, stepContext(t, journeyQuickWait), j.guide, "propose_change", args))
+	card, err := testchange.OpenedDesignCard(genhighbay.DecodeSavedDesign(
+		trustedSuiteCall(t, stepContext(t, journeyQuickWait), j.guide, "propose_change", args)))
 	require.NoError(t, err)
 	j.reviewStudioJourney(t, card.RequestRevision)
 	ctx = stepContext(t, journeyQuickWait)
@@ -175,13 +176,14 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 		},
 	})
 	require.NoError(t, err)
-	revised, err := genhighbay.DecodeChangeCard(
-		trustedSuiteCall(t, stepContext(t, journeyQuickWait), j.guide, "revise_change", args))
+	revised, err := testchange.OpenedDesignCard(genhighbay.DecodeSavedDesign(
+		trustedSuiteCall(t, stepContext(t, journeyQuickWait), j.guide, "revise_change", args)))
 	require.NoError(t, err)
 	require.NotEqual(t, revision, revised.RequestRevision)
 	// Reopen the person's saved answer before agreeing to the design it produced.
-	saved, err := j.user.GetChange(stepContext(t, journeyQuickWait), &genhighbay.GetChangePayload{ChangeID: change})
+	savedDetail, err := j.user.GetChange(stepContext(t, journeyQuickWait), &genhighbay.GetChangePayload{ChangeID: change})
 	require.NoError(t, err)
+	saved := savedDetail.Card
 	require.NotNil(t, saved.DesignUpdates)
 	require.Len(t, saved.DesignUpdates.Items, 1)
 	update := saved.DesignUpdates.Items[0]

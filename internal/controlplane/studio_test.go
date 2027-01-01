@@ -21,6 +21,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/testchange"
 )
 
 const (
@@ -143,11 +144,11 @@ func TestStoryRefreshReportsChangedCommitment(t *testing.T) {
 		if update != nil {
 			bindSeededRefreshToAssignment(t, cp, guide, card.ChangeID, *update, card.RequestRevision, op)
 		}
-		result, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		result, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
 			RevisionNote: note, StoryRefreshOpID: &op, DesignUpdateID: update,
 			Analysis: studioCP1RevisionAnalysis(card.Examples),
-		})
+		}))
 		require.NoError(t, err)
 		return result
 	}
@@ -431,8 +432,7 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	ansDraft := findAnswerByKey(snapDraft.DecisionAnswers, "rollback_gate")
 	require.NotNil(t, ansDraft)
 	assert.Equal(t, "draft", ansDraft.Status)
-	cardWithDraft, err := cp.GetChange(userCtx, &genhighbay.GetChangePayload{ChangeID: card1.ChangeID})
-	require.NoError(t, err)
+	cardWithDraft := mustGetChange(t, cp, userCtx, card1.ChangeID)
 	require.Len(t, cardWithDraft.DesignUpdates.Items, 1)
 	assert.Equal(t, "answer", cardWithDraft.DesignUpdates.Items[0].Source)
 
@@ -498,7 +498,7 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	partialSource := studioTwoServiceModule(t)
 	op2 := seedStudioAuthoredRefreshOp(t, cp, studioOwner, "22222222222222222222222222222222", "design-v2-partial", evalPartial, partialSource)
 	bindSeededRefreshToAssignment(t, cp, guideCtx, card1.ChangeID, work.UpdateID, work.RequestRevision, op2)
-	card2, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+	card2, err := testchange.OpenedDesignCard(cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:         card1.ChangeID,
 		RequestRevision:  card1.RequestRevision,
 		Prompt:           card1.Prompt,
@@ -506,7 +506,7 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 		StoryRefreshOpID: &op2,
 		DesignUpdateID:   &work.UpdateID,
 		Analysis:         studioCP1RevisionAnalysis(card1.Examples),
-	})
+	}))
 	require.NoError(t, err)
 
 	snapMismatch, err := cp.GetStudioSnapshot(userCtx, &genhighbay.GetStudioSnapshotPayload{ChangeID: &card2.ChangeID})
@@ -526,14 +526,14 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 		GRPC: "fp-record-rollback",
 	}
 	op3 := seedStudioRefreshOp(t, cp, studioOwner, "33333333333333333333333333333333", "design-v3-verified", evalVerified)
-	card3, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+	card3, err := testchange.OpenedDesignCard(cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:         card2.ChangeID,
 		RequestRevision:  card2.RequestRevision,
 		Prompt:           card2.Prompt,
 		RevisionNote:     "Added commander -> audit_sink gRPC call",
 		StoryRefreshOpID: &op3,
 		Analysis:         studioCP1RevisionAnalysis(card2.Examples),
-	})
+	}))
 	require.NoError(t, err)
 
 	snapVerified, err := cp.GetStudioSnapshot(userCtx, &genhighbay.GetStudioSnapshotPayload{ChangeID: &card3.ChangeID})
@@ -571,14 +571,14 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 		{Op: "removes_call", Target: "commander", Detail: new("audit_sink"), Operation: new("record_rollback"), Transport: new("grpc")},
 	}
 	opMoved := seedStudioRefreshOp(t, cp, studioOwner, "66666666666666666666666666666666", "design-v4-moved", evalMoved)
-	moved, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+	moved, err := testchange.OpenedDesignCard(cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:         card3.ChangeID,
 		RequestRevision:  card3.RequestRevision,
 		Prompt:           card3.Prompt,
 		RevisionNote:     "Move the audit call to intake",
 		StoryRefreshOpID: &opMoved,
 		Analysis:         studioCP1RevisionAnalysis(card3.Examples),
-	})
+	}))
 	require.NoError(t, err)
 	changeID := moved.ChangeID
 	snapMoved, err := cp.GetStudioSnapshot(userCtx, &genhighbay.GetStudioSnapshotPayload{ChangeID: &changeID})
@@ -613,14 +613,14 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	evalSuperseded.Decisions[1].Options[0] = movedOption
 	evalSuperseded.Decisions[0].Options[0].Commitment = new("Send live timeline updates to everyone on the project.")
 	op5 := seedStudioRefreshOp(t, cp, studioOwner, "55555555555555555555555555555555", "design-v5-superseded", evalSuperseded)
-	card4, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+	card4, err := testchange.OpenedDesignCard(cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:         changeID,
 		RequestRevision:  moved.RequestRevision,
 		Prompt:           moved.Prompt,
 		RevisionNote:     "Removed the audit call and widened timeline access",
 		StoryRefreshOpID: &op5,
 		Analysis:         studioCP1RevisionAnalysis(moved.Examples),
-	})
+	}))
 	require.NoError(t, err)
 
 	snapSup, err := cp.GetStudioSnapshot(userCtx, &genhighbay.GetStudioSnapshotPayload{ChangeID: &card4.ChangeID})
@@ -647,14 +647,14 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	currentAuditOption.Deltas = []*genhighbay.StudioProposedDelta{}
 	evalRestored.Decisions[1].Options[0] = &currentAuditOption
 	opRestored := seedStudioRefreshOp(t, cp, studioOwner, "77777777777777777777777777777777", "design-v6-restored", evalRestored)
-	restored, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+	restored, err := testchange.OpenedDesignCard(cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:         changeID,
 		RequestRevision:  card4.RequestRevision,
 		Prompt:           card4.Prompt,
 		RevisionNote:     "Send timeline updates only to responders again",
 		StoryRefreshOpID: &opRestored,
 		Analysis:         studioCP1RevisionAnalysis(card4.Examples),
-	})
+	}))
 	require.NoError(t, err)
 	snapRestored, err := cp.GetStudioSnapshot(userCtx, &genhighbay.GetStudioSnapshotPayload{ChangeID: &changeID})
 	require.NoError(t, err)
@@ -705,18 +705,17 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	assert.Nil(t, confirmation.SupersededBy)
 
 	opAfter := seedStudioRefreshOp(t, cp, studioOwner, "88888888888888888888888888888888", "design-v7-audit-confirmed", evalRestored)
-	after, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+	after, err := testchange.OpenedDesignCard(cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID: changeID, RequestRevision: restored.RequestRevision, Prompt: restored.Prompt,
 		RevisionNote: "Refresh the confirmed audit design", StoryRefreshOpID: &opAfter,
 		Analysis: studioCP1RevisionAnalysis(restored.Examples),
-	})
+	}))
 	require.NoError(t, err)
 	current := readDecisionSnapshot(t, cp, userCtx, changeID, after.RequestRevision)
 	assert.Equal(t, confirmation, findAnswerByKey(current.DecisionAnswers, "rollback_gate"))
 	archived := readDecisionSnapshot(t, cp, userCtx, changeID, moved.RequestRevision)
 	assert.Equal(t, retained, findAnswerByKey(archived.DecisionAnswers, "rollback_gate"))
-	change, err := cp.GetChange(userCtx, &genhighbay.GetChangePayload{ChangeID: changeID})
-	require.NoError(t, err)
+	change := mustGetChange(t, cp, userCtx, changeID)
 	breadcrumb := slices.IndexFunc(change.DesignUpdates.Items, func(update *genhighbay.DesignUpdate) bool {
 		return update.UpdateID == work.UpdateID
 	})
@@ -795,14 +794,14 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	modifiedDesc := "Proposes confirmed canary rollbacks and records audit events."
 	evalB.Areas[1].Description = &modifiedDesc
 	opB := seedStudioRefreshOp(t, cp, studioOwner, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "design-b", evalB)
-	cardB, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+	cardB, err := testchange.OpenedDesignCard(cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:         cardA.ChangeID,
 		RequestRevision:  cardA.RequestRevision,
 		Prompt:           cardA.Prompt,
 		RevisionNote:     "Updated autonomous_mitigation description",
 		StoryRefreshOpID: &opB,
 		Analysis:         studioCP1RevisionAnalysis(cardA.Examples),
-	})
+	}))
 	require.NoError(t, err)
 
 	_, err = submitDesignReviewFixture(t, cp, skepticCtx, &genhighbay.SubmitDesignReviewPayload{
@@ -858,12 +857,12 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 		}},
 	})
 	opLinked := seedStudioRefreshOp(t, cp, studioOwner, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbc", "design-linked", evalB)
-	cardB, err = cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+	cardB, err = testchange.OpenedDesignCard(cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:        cardB.ChangeID,
 		RequestRevision: cardB.RequestRevision,
 		Prompt:          cardB.Prompt, RevisionNote: "Link the review finding to a Decision.",
 		StoryRefreshOpID: &opLinked, Analysis: studioCP1RevisionAnalysis(cardB.Examples),
-	})
+	}))
 	require.NoError(t, err)
 	_, err = cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
 		ChangeID:        cardB.ChangeID,
@@ -901,8 +900,7 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	require.NotNil(t, answer)
 	assert.Equal(t, "Stream timeline over HTTP SSE", answer.Answer)
 	assert.Equal(t, decisionStatusConfirmed, answer.Status)
-	afterAnswer, err := cp.GetChange(userCtx, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
-	require.NoError(t, err)
+	afterAnswer := mustGetChange(t, cp, userCtx, agreed.ChangeID)
 	assert.Equal(t, agreed.RequestRevision, afterAnswer.RequestRevision)
 	assert.Empty(t, afterAnswer.DesignUpdates.Items)
 
@@ -925,8 +923,7 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	require.NoError(t, err)
 	_, lateNoWork := lateRes.Work.AsNoWork()
 	assert.True(t, lateNoWork)
-	savedAgreed, err := cp.GetChange(userCtx, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
-	require.NoError(t, err)
+	savedAgreed := mustGetChange(t, cp, userCtx, agreed.ChangeID)
 	assert.Equal(t, "waived_while_running", derefStr(savedAgreed.SkepticStatus))
 
 	idempotentAgreed, err := confirmStudioFixture(t, cp, userCtx, &genhighbay.ConfirmIntentPayload{
@@ -941,14 +938,14 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 
 	// The next proposal carries the issue the Skeptic reported after agreement.
 	opNextProp := seedStudioRefreshOp(t, cp, studioOwner, "abababababababababababababab1234", "design-b-prop", evalB)
-	nextProp, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+	nextProp, err := testchange.OpenedDesignCard(cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:         agreed.ChangeID,
 		RequestRevision:  agreed.RequestRevision,
 		Prompt:           agreed.Prompt,
 		RevisionNote:     "Propose follow-up revision",
 		StoryRefreshOpID: &opNextProp,
 		Analysis:         studioCP1RevisionAnalysis(agreed.Examples),
-	})
+	}))
 	require.NoError(t, err)
 	require.NotNil(t, nextProp.ProposedRevision)
 	require.Len(t, nextProp.ProposedRevision.SkepticFindings, 4, "the next proposal includes the late finding")
@@ -980,8 +977,7 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 		Findings:         []*genhighbay.ReportedSkepticFinding{},
 	})
 	require.NoError(t, err)
-	savedC, err := cp.GetChange(userCtx, &genhighbay.GetChangePayload{ChangeID: cardC.ChangeID})
-	require.NoError(t, err)
+	savedC := mustGetChange(t, cp, userCtx, cardC.ChangeID)
 	assert.Equal(t, "same_model_family", derefStr(savedC.SkepticStatus))
 
 	team.mu.Lock()
@@ -1032,14 +1028,14 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	updatedAreaDesc := "Updated mitigation boundary at revision B."
 	evalR2.Areas[1].Description = &updatedAreaDesc
 	opR2 := seedStudioRefreshOp(t, cp, studioOwner, "22222222222222222222222222222223", "order-b", evalR2)
-	cardR2, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+	cardR2, err := testchange.OpenedDesignCard(cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:         cardR1.ChangeID,
 		RequestRevision:  cardR1.RequestRevision,
 		Prompt:           "Verify out-of-order Skeptic replay safety",
 		RevisionNote:     "Updated autonomous_mitigation at B",
 		StoryRefreshOpID: &opR2,
 		Analysis:         studioCP1RevisionAnalysis(cardR1.Examples),
-	})
+	}))
 	require.NoError(t, err)
 
 	_, err = submitDesignReviewFixture(t, cp, skepticCtx, &genhighbay.SubmitDesignReviewPayload{
@@ -1063,14 +1059,14 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	updatedIngestDesc := "Updated ingest note at C."
 	evalR3.Areas[0].Description = &updatedIngestDesc
 	opR3 := seedStudioRefreshOp(t, cp, studioOwner, "33333333333333333333333333333334", "order-c", evalR3)
-	cardR3, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+	cardR3, err := testchange.OpenedDesignCard(cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:         cardR2.ChangeID,
 		RequestRevision:  cardR2.RequestRevision,
 		Prompt:           "Verify out-of-order Skeptic replay safety",
 		RevisionNote:     "Updated alert_ingestion at C",
 		StoryRefreshOpID: &opR3,
 		Analysis:         studioCP1RevisionAnalysis(cardR2.Examples),
-	})
+	}))
 	require.NoError(t, err)
 
 	_, err = submitDesignReviewFixture(t, cp, skepticCtx, &genhighbay.SubmitDesignReviewPayload{
@@ -1115,14 +1111,14 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	evalColl2.Flows[0].Key = "intake"
 	evalColl2.Flows[0].Title = "Updated intake flow title without touching Service(intake)"
 	opColl2 := seedStudioRefreshOp(t, cp, studioOwner, "55555555555555555555555555555556", "coll-2", evalColl2)
-	cardColl2, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+	cardColl2, err := testchange.OpenedDesignCard(cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:         cardColl1.ChangeID,
 		RequestRevision:  cardColl1.RequestRevision,
 		Prompt:           "Verify Flow and Service bare-key fingerprint accumulation",
 		RevisionNote:     "Revised Flow(intake) only",
 		StoryRefreshOpID: &opColl2,
 		Analysis:         studioCP1RevisionAnalysis(cardColl1.Examples),
-	})
+	}))
 	require.NoError(t, err)
 
 	_, err = submitDesignReviewFixture(t, cp, skepticCtx, &genhighbay.SubmitDesignReviewPayload{
@@ -1178,14 +1174,14 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 		GRPC: "fp-grpc-v1",
 	}
 	opEdge2 := seedStudioRefreshOp(t, cp, studioOwner, "77777777777777777777777777777779", "edge-grpc-snap", evalEdge2)
-	cardEdge2, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+	cardEdge2, err := testchange.OpenedDesignCard(cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:         cardEdge1.ChangeID,
 		RequestRevision:  cardEdge1.RequestRevision,
 		Prompt:           "Verify C4 edge transport and visual edge fingerprinting",
 		RevisionNote:     "Switched read_intake transport to gRPC",
 		StoryRefreshOpID: &opEdge2,
 		Analysis:         studioCP1RevisionAnalysis(cardEdge1.Examples),
-	})
+	}))
 	require.NoError(t, err)
 
 	_, err = submitDesignReviewFixture(t, cp, skepticCtx, &genhighbay.SubmitDesignReviewPayload{
@@ -1220,14 +1216,14 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	evalEdge3.Bindings.EdgeKeys = evalEdge2.Bindings.EdgeKeys
 	evalEdge3.Structural.Calls = maps.Clone(evalEdge2.Structural.Calls)
 	opEdge3 := seedStudioRefreshOp(t, cp, studioOwner, "8888888888888888888888888888888a", "edge-vis-wss", evalEdge3)
-	cardEdge3, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+	cardEdge3, err := testchange.OpenedDesignCard(cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:         cardEdge2.ChangeID,
 		RequestRevision:  cardEdge2.RequestRevision,
 		Prompt:           "Verify C4 edge transport and visual edge fingerprinting",
 		RevisionNote:     "Updated watch_ui technology to WSS",
 		StoryRefreshOpID: &opEdge3,
 		Analysis:         studioCP1RevisionAnalysis(cardEdge2.Examples),
-	})
+	}))
 	require.NoError(t, err)
 	require.Len(t, cardEdge3.SkepticFindings, 2)
 	assert.True(t, cardEdge3.SkepticFindings[1].StaleTarget, "updating pure visual C4 edge watch_ui in ModelJSON must mark it stale")
@@ -1288,8 +1284,7 @@ func TestSkepticNotesHandOffToArchitect(t *testing.T) {
 	require.NoError(t, err)
 	reviewedFindings := savedSkepticFindings(t, cp, skeptic, card.ChangeID, card.RequestRevision)
 	require.Len(t, reviewedFindings, 3)
-	savedReview, err := cp.GetChange(skeptic, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
-	require.NoError(t, err)
+	savedReview := mustGetChange(t, cp, skeptic, card.ChangeID)
 	reviewedStatus := derefStr(savedReview.SkepticStatus)
 	owed, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
@@ -1308,13 +1303,13 @@ func TestSkepticNotesHandOffToArchitect(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, owed.Unread, replayed.Unread, "an exact replay has no new notice")
 
-	copyCard, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	copyCard, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID:        card.ChangeID,
 		RequestRevision: card.RequestRevision,
 		Prompt:          card.Prompt,
 		RevisionNote:    "Clarify the text describing the alert.",
 		Analysis:        studioCP1RevisionAnalysis(card.Examples),
-	})
+	}))
 	require.NoError(t, err)
 	copied, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
@@ -1334,14 +1329,14 @@ func TestSkepticNotesHandOffToArchitect(t *testing.T) {
 	linkOp := seedStudioRefreshOp(
 		t, cp, studioOwner, "11111111111111111111111111111103", "handoff-c", linkedDesign,
 	)
-	linked, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	linked, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID:         card.ChangeID,
 		RequestRevision:  copyCard.RequestRevision,
 		Prompt:           card.Prompt,
 		RevisionNote:     "Ask how long to ignore repeated alerts.",
 		StoryRefreshOpID: &linkOp,
 		Analysis:         studioCP1RevisionAnalysis(card.Examples),
-	})
+	}))
 	require.NoError(t, err)
 	assert.NotEqual(t, reviewedStatus, derefStr(linked.SkepticStatus))
 	done, err := cp.assignmentGenerations(t.Context())
@@ -1375,14 +1370,14 @@ func TestSkepticNotesHandOffToArchitect(t *testing.T) {
 	nextOp := seedStudioRefreshOp(
 		t, cp, studioOwner, "11111111111111111111111111111104", "handoff-d", nextDesign,
 	)
-	next, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	next, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID:         linked.ChangeID,
 		RequestRevision:  linked.RequestRevision,
 		Prompt:           linked.Prompt,
 		RevisionNote:     "Add signed alerts and their audit record.",
 		StoryRefreshOpID: &nextOp,
 		Analysis:         studioCP1RevisionAnalysis(linked.Examples),
-	})
+	}))
 	require.NoError(t, err)
 	review.ReviewID = fixtureReviewID(t, cp, linked.ChangeID, linked.RequestRevision)
 	review.Findings = []*genhighbay.ReportedSkepticFinding{{
@@ -1519,13 +1514,13 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	assert.False(t, afterReview.SkepticHasWork)
 	assert.Empty(t, afterReview.Unread)
 
-	copyRevised, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+	copyRevised, err := testchange.OpenedDesignCard(cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:        card.ChangeID,
 		RequestRevision: card.RequestRevision,
 		Prompt:          card.Prompt,
 		RevisionNote:    "Updated draft copy without structural or flow changes",
 		Analysis:        studioCP1RevisionAnalysis(card.Examples),
-	})
+	}))
 	require.NoError(t, err)
 	require.NotNil(t, copyRevised.SkepticStatus)
 	assert.Equal(t, skepticStatusReviewed, *copyRevised.SkepticStatus, "copy-only revision must preserve reviewed Skeptic status without re-waking Skeptic")
@@ -1541,14 +1536,14 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 		Fingerprint: "fp-audit",
 	}
 	opID3 := seedStudioRefreshOp(t, cp, studioOwner, "99999999999999999999999999999997", "unfinished-exempt-structural", evalDraftStructural)
-	revised, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+	revised, err := testchange.OpenedDesignCard(cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:         card.ChangeID,
 		RequestRevision:  copyRevised.RequestRevision,
 		Prompt:           card.Prompt,
 		RevisionNote:     "Added internal audit gRPC container",
 		StoryRefreshOpID: &opID3,
 		Analysis:         studioCP1RevisionAnalysis(copyRevised.Examples),
-	})
+	}))
 	require.NoError(t, err)
 	require.NotNil(t, revised.SkepticStatus)
 	assert.Equal(t, skepticStatusRunning, *revised.SkepticStatus)
@@ -1633,14 +1628,14 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	evalCompleteC := baseStudioSystemEval()
 	evalCompleteC.Decisions = nil
 	opIDC2 := seedStudioRefreshOp(t, cp, studioOwner, "99999999999999999999999999999994", "complete-card-c2", evalCompleteC)
-	revisedC, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+	revisedC, err := testchange.OpenedDesignCard(cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:         cardC.ChangeID,
 		RequestRevision:  cardC.RequestRevision,
 		Prompt:           cardC.Prompt,
 		RevisionNote:     "Added docs/design/intake.md without structural or flow changes",
 		StoryRefreshOpID: &opIDC2,
 		Analysis:         studioCP1RevisionAnalysis(cardC.Examples),
-	})
+	}))
 	require.NoError(t, err)
 	require.NotNil(t, revisedC.SkepticStatus)
 	assert.Equal(t, skepticStatusRunning, *revisedC.SkepticStatus, "completing a previously incomplete draft must trigger Skeptic review")
@@ -1666,8 +1661,7 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 		Findings:         []*genhighbay.ReportedSkepticFinding{},
 	})
 	require.NoError(t, err)
-	savedC2, err := cp.GetChange(skepticCtx, &genhighbay.GetChangePayload{ChangeID: cardC.ChangeID})
-	require.NoError(t, err)
+	savedC2 := mustGetChange(t, cp, skepticCtx, cardC.ChangeID)
 	assert.Equal(t, skepticStatusReviewed, derefStr(savedC2.SkepticStatus))
 
 	// Pre-fix saved card upgrade: loading an incomplete card persisted on disk with
@@ -1693,8 +1687,7 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	require.NoError(t, cp.cards.save(legacyRec))
 	cp.mu.Unlock()
 
-	loadedLegacy, err := cp.GetChange(skepticCtx, &genhighbay.GetChangePayload{ChangeID: legacyCard.ChangeID})
-	require.NoError(t, err)
+	loadedLegacy := mustGetChange(t, cp, skepticCtx, legacyCard.ChangeID)
 	require.NotNil(t, loadedLegacy.SkepticStatus)
 	assert.Equal(t, skepticStatusDidNotRun, *loadedLegacy.SkepticStatus)
 	snapLegacy, err := cp.GetStudioSnapshot(skepticCtx, &genhighbay.GetStudioSnapshotPayload{ChangeID: &legacyCard.ChangeID})
@@ -1748,11 +1741,11 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 			"design/stories/incidents.go": "package stories // prop-confirmed-a\n",
 			"docs/design/intake.md":       "# Alert intake\n\n@service:intake receives webhook alerts.\n",
 		})
-	amendedPropA, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+	amendedPropA, err := testchange.OpenedDesignCard(cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID: confirmedPropA.ChangeID, RequestRevision: confirmedPropA.RequestRevision, Prompt: confirmedPropA.Prompt,
 		RevisionNote: "Document the alert intake contract.", StoryRefreshOpID: &opPropASpec,
 		Analysis: studioCP1RevisionAnalysis(confirmedPropA.Examples),
-	})
+	}))
 	require.NoError(t, err)
 	require.NotNil(t, amendedPropA.ProposedRevision)
 	assert.Equal(t, skepticStatusRunning, derefStr(amendedPropA.ProposedRevision.SkepticStatus))
@@ -1782,14 +1775,14 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 		},
 	}
 	opPropB := seedStudioRefreshOp(t, cp, studioOwner, "99999999999999999999999999999989", "prop-incomplete-b", evalBrokenReference)
-	withPropB, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+	withPropB, err := testchange.OpenedDesignCard(cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:         confirmedPropA.ChangeID,
 		RequestRevision:  confirmedPropA.RequestRevision,
 		Prompt:           confirmedPropA.Prompt,
 		RevisionNote:     "Incomplete Day-2 proposal B",
 		StoryRefreshOpID: &opPropB,
 		Analysis:         studioCP1RevisionAnalysis(confirmedPropA.Examples),
-	})
+	}))
 	require.NoError(t, err)
 	require.NotNil(t, withPropB.ProposedRevision)
 	require.Equal(t, skepticStatusDidNotRun, derefStr(withPropB.ProposedRevision.SkepticStatus))
@@ -1807,14 +1800,14 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	cp.mu.Unlock()
 
 	opPropC := seedStudioRefreshOp(t, cp, studioOwner, "99999999999999999999999999999988", "prop-complete-c", evalCompleteC)
-	withPropC, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+	withPropC, err := testchange.OpenedDesignCard(cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:         confirmedPropA.ChangeID,
 		RequestRevision:  revPropB,
 		Prompt:           confirmedPropA.Prompt,
 		RevisionNote:     "Completed Day-2 proposal C with docs fix",
 		StoryRefreshOpID: &opPropC,
 		Analysis:         studioCP1RevisionAnalysis(confirmedPropA.Examples),
-	})
+	}))
 	require.NoError(t, err)
 	require.NotNil(t, withPropC.ProposedRevision)
 	assert.Equal(t, skepticStatusRunning, derefStr(withPropC.ProposedRevision.SkepticStatus))
@@ -1866,13 +1859,13 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	require.NotNil(t, cardDNR1.SkepticStatus)
 	assert.Equal(t, skepticStatusDidNotRun, *cardDNR1.SkepticStatus)
 	failLaunch = false
-	cardDNR2, err := cpDidNotRun.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+	cardDNR2, err := testchange.OpenedDesignCard(cpDidNotRun.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:        cardDNR1.ChangeID,
 		RequestRevision: cardDNR1.RequestRevision,
 		Prompt:          cardDNR1.Prompt,
 		RevisionNote:    "Copy-only edit after initial did_not_run",
 		Analysis:        studioCP1RevisionAnalysis(cardDNR1.Examples),
-	})
+	}))
 	require.NoError(t, err)
 	require.NotNil(t, cardDNR2.SkepticStatus)
 	assert.Equal(t, skepticStatusDidNotRun, *cardDNR2.SkepticStatus, "copy-only revision on a complete did_not_run card must preserve did_not_run")
@@ -2002,8 +1995,7 @@ func TestStudioAnswerDecisionsBatchAtomicity(t *testing.T) {
 	ansRollback := findAnswerByKey(snap.DecisionAnswers, "rollback_gate")
 	require.NotNil(t, ansRollback)
 	assert.Equal(t, decisionStatusPendingArchitect, ansRollback.Status)
-	updatedCard, err := cp.GetChange(userCtx, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
-	require.NoError(t, err)
+	updatedCard := mustGetChange(t, cp, userCtx, card.ChangeID)
 	require.Len(t, updatedCard.DesignUpdates.Items, 1)
 	assert.Equal(t, "answer", updatedCard.DesignUpdates.Items[0].Source)
 	assert.Equal(t, map[ArchitectTask]struct{}{{
@@ -2084,11 +2076,11 @@ func TestStudioAnswerDecisionsBatchAtomicity(t *testing.T) {
 	// The person's correction resumes an Architect-reported block even after
 	// another proposal becomes current. Other choices retain their own revision.
 	op2 := seedStudioRefreshOp(t, cp, studioOwner, "21111111111111111111111111111112", "batch-v2", evaluation)
-	current, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+	current, err := testchange.OpenedDesignCard(cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
 		RevisionNote: "Refresh the rollout review.", StoryRefreshOpID: &op2,
 		Analysis: studioCP1RevisionAnalysis(card.Examples),
-	})
+	}))
 	require.NoError(t, err)
 	require.NotEqual(t, card.RequestRevision, current.RequestRevision)
 	corrected, err := cp.ChangeDesignAnswer(userCtx, &genhighbay.ChangeDesignAnswerPayload{
@@ -2137,11 +2129,11 @@ func TestStudioProposalAndRevisionRejectAnalysisAmbiguities(t *testing.T) {
 	assert.Contains(t, err.Error(), "ambiguities: in a system design")
 
 	// Proposing with [] ambiguities succeeds, then revising with non-empty ambiguities fails.
-	card, err := cp.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
+	card, err := testchange.OpenedDesignCard(cp.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-studio-no-ambig",
 		StoryRefreshOpID: &op1,
 		Analysis:         studioCP1Analysis(),
-	})
+	}))
 	require.NoError(t, err)
 
 	op2 := seedStudioRefreshOp(t, cp, studioOwner, "32222222222222222222222222222222", "studio-ambig-v2", baseStudioSystemEval())

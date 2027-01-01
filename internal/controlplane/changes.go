@@ -52,6 +52,7 @@ type projectChanges struct {
 	landed           bool
 	activity         []*genhighbay.WorkspaceActivity
 	testRepair       *genhighbay.TestRepair
+	discardedRepairs []*genhighbay.DiscardedRepair
 	testerRecovery   *genhighbay.TesterCheckRecovery
 	copyUpdates      []*genhighbay.WorkingCopyUpdate
 	migration        *genhighbay.RepositoryMigration
@@ -322,6 +323,7 @@ func (c *ControlPlane) readProjectChanges(
 	// open build's tests, so both show the same state and both feed the
 	// version a waiting page compares.
 	tester := c.readTesterCheck(ctx, projectBuild.TesterCheck)
+	principal, _ := PrincipalFromContext(ctx)
 	var latest map[string]verifyrun.Run
 	var mergeRequests map[string]verifyrun.Request
 	var damagedChanges map[string]bool
@@ -404,9 +406,7 @@ func (c *ControlPlane) readProjectChanges(
 			SavedAt:                record.savedAt.UTC().Format(time.RFC3339Nano),
 		}
 		if run, ok := latest[record.card.ChangeID]; ok {
-			item.LatestVerification = latestVerification(
-				run, c.verificationInputsCurrent(record, saved, activeFound, run.Request),
-			)
+			item.LatestVerification = c.latestVerification(principal.Kind, record, saved, activeFound, run)
 		}
 		if record.proposed != nil {
 			item.ProposedRevision = &record.proposed.card.RequestRevision
@@ -427,14 +427,21 @@ func (c *ControlPlane) readProjectChanges(
 	var adoption string
 	var slotCheck *genhighbay.RepositoryCheckActivity
 	var (
-		story      storyEvaluationVersion
-		draftState *string
-		testRepair *genhighbay.TestRepair
+		story            storyEvaluationVersion
+		draftState       *string
+		testRepair       *genhighbay.TestRepair
+		discardedRepairs []*genhighbay.DiscardedRepair
 	)
 	if initializing == nil {
 		if owner == c.team.Owner {
 			testRepair, err = c.readTestRepairOverview(ctx)
 			if err != nil {
+				return nil, err
+			}
+			discardedRepairs, err = c.discardedRepairViews()
+			if err != nil {
+				span.RecordError(err)
+				span.SetStatus(codes.Error, "read discarded repairs")
 				return nil, err
 			}
 		}
@@ -503,7 +510,6 @@ func (c *ControlPlane) readProjectChanges(
 		}
 		team = workspaceTeam.Snapshot
 		retireSettledDesignWork(team, workspaceTeam.PendingActivities, records)
-		principal, _ := PrincipalFromContext(ctx)
 		if principal.Kind == CallerGuide || !architectWork && architectRecoveryNeedsWork(team.Roles) {
 			c.mu.RLock()
 			refreshes, err := c.pendingDrawingRefreshes(ctx, records)
@@ -671,7 +677,8 @@ func (c *ControlPlane) readProjectChanges(
 		held: held, heldID: saved.ChangeID, target: target, agreements: agreements,
 		checkableMerges: checkable, mergedChanges: merged, currentDesign: currentDesign, targetBranchCommit: targetBranchCommit,
 		waitingEnhancement: waitingEnhancement, requiredFixes: requiredFixes,
-		workspaceTeam: workspaceTeam, testRepair: testRepair, migration: migration, storyEvaluation: story,
+		workspaceTeam: workspaceTeam, testRepair: testRepair, discardedRepairs: discardedRepairs,
+		migration: migration, storyEvaluation: story,
 		architectOwesWork: architectWork, landed: landed,
 		testerRecovery:  tester.recovery(placed.savedOpenBuild(provenance)),
 		copyUpdates:     c.workingCopyUpdates(placed.savedOpenBuild(provenance), projectBuild.CopyUpdates),
@@ -706,6 +713,7 @@ func (c *ControlPlane) readProjectChanges(
 		WorkspaceBuild     string                                  `json:"workspace_build"`
 		Adoption           string                                  `json:"adoption,omitempty"`
 		TestRepair         *genhighbay.TestRepair                  `json:"test_repair,omitempty"`
+		DiscardedRepairs   []*genhighbay.DiscardedRepair           `json:"discarded_repairs,omitempty"`
 		Migration          *genhighbay.RepositoryMigration         `json:"migration,omitempty"`
 		TesterRecovery     *genhighbay.TesterCheckRecovery         `json:"tester_check_recovery,omitempty"`
 		CopyUpdates        []*genhighbay.WorkingCopyUpdate         `json:"working_copy_updates,omitempty"`
@@ -734,7 +742,7 @@ func (c *ControlPlane) readProjectChanges(
 		Unreadable         []*genhighbay.UnreadableWorkspaceChange `json:"unreadable,omitempty"`
 		Activity           []*genhighbay.WorkspaceActivity         `json:"activity,omitempty"`
 		TerminalRequests   []*genhighbay.WorkspaceAgentRequest     `json:"terminal_requests,omitempty"`
-	}{ViewsPageScriptSHA256, adoption, testRepair, migration, state.testerRecovery, state.copyUpdates, designing, deliveries, briefOutcomes, changeWire, buildVersions, studioVersions, currentDesign, approvalAvailable, team, workspaceTeam.PersonQuestions, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
+	}{ViewsPageScriptSHA256, adoption, testRepair, discardedRepairs, migration, state.testerRecovery, state.copyUpdates, designing, deliveries, briefOutcomes, changeWire, buildVersions, studioVersions, currentDesign, approvalAvailable, team, workspaceTeam.PersonQuestions, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
 		openBuild, targetWire, agreements, requiredFixes, checkable, unreadableNames, unknown, state.activity,
 		state.terminalRequests})
 	if err != nil {
@@ -811,17 +819,52 @@ func firstChangeDraftState(storyState string, hasDraft, initCompleted bool) *str
 	return &state
 }
 
-// latestVerification reduces a run to the state the change list shows; a
-// completed run reports whether the suite checked the required Story tests
-// and passed. It relies on verifyrun
-// reporting only the three kinds below: no encoder between here and the
-// caller checks the state against the design's values.
-func latestVerification(run verifyrun.Run, inputsCurrent bool) *genhighbay.VerificationRunSummary {
-	return &genhighbay.VerificationRunSummary{
-		RunID: run.Request.RunID, State: verificationRunOutcome(run), InputsCurrent: inputsCurrent,
-		AcceptedAt: run.Request.AcceptedAt.UTC().Format(time.RFC3339Nano),
-		Progress:   verificationProgress(run.State),
+// changeVerification keeps a failed history read distinct from a change
+// without any runs. The card remains available in both cases.
+func (c *ControlPlane) changeVerification(
+	ctx context.Context, kind CallerKind, record storedChangeCard,
+	build buildFile, active bool, buildErr error,
+) *genhighbay.ChangeVerification {
+	result := &genhighbay.ChangeVerification{}
+	if c.runsDir == "" {
+		return result
 	}
+	_, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.change_verification",
+		trace.WithAttributes(attribute.String("highbay.change_id", record.card.ChangeID)))
+	defer span.End()
+	if buildErr != nil {
+		span.RecordError(buildErr)
+		span.SetStatus(codes.Error, "read the active build's verification inputs")
+		result.VerificationUnreadable = true
+		return result
+	}
+	run, found, err := verifyrun.LatestForChange(c.runsDir, record.owner, record.card.ChangeID)
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "read verification runs")
+		result.VerificationUnreadable = true
+	} else if found {
+		result.LatestVerification = c.latestVerification(kind, record, build, active, run)
+	}
+	return result
+}
+
+// latestVerification gives list and detail readers the same outcome and
+// freshness. Only an agent allowed to inspect this run gets its exact call.
+func (c *ControlPlane) latestVerification(
+	kind CallerKind, record storedChangeCard, build buildFile, active bool, run verifyrun.Run,
+) *genhighbay.VerificationRunSummary {
+	summary := &genhighbay.VerificationRunSummary{
+		RunID: run.Request.RunID, State: verificationRunOutcome(run),
+		InputsCurrent: c.verificationInputsCurrent(record, build, active, run.Request),
+		AcceptedAt:    run.Request.AcceptedAt.UTC().Format(time.RFC3339Nano),
+		Progress:      verificationProgress(run.State),
+	}
+	if (summary.State == "failed" || summary.State == "not_completed") &&
+		kind != CallerUser && OperationAllowed(kind, "get_verification") {
+		summary.GetVerification = &genhighbay.GetVerificationPayload{RunID: summary.RunID}
+	}
+	return summary
 }
 
 // verificationRunOutcome reduces the run's observed state to its displayable outcome.
