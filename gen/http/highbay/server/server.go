@@ -29,7 +29,9 @@ type Server struct {
 	PreviewArchitecture             http.Handler
 	DraftOverride                   http.Handler
 	StartLiveTarget                 http.Handler
+	StartResult                     http.Handler
 	StopLiveTarget                  http.Handler
+	StopResult                      http.Handler
 	GetLiveTarget                   http.Handler
 	VerifyChange                    http.Handler
 	GetVerification                 http.Handler
@@ -232,7 +234,9 @@ func New(
 			{"PreviewArchitecture", "POST", "/changes/preview"},
 			{"DraftOverride", "POST", "/sandbox/draft"},
 			{"StartLiveTarget", "POST", "/live-target"},
+			{"StartResult", "POST", "/live-target/result"},
 			{"StopLiveTarget", "DELETE", "/live-target"},
+			{"StopResult", "POST", "/live-target/result/stop"},
 			{"GetLiveTarget", "GET", "/live-target"},
 			{"VerifyChange", "POST", "/changes/{change_id}/verifications"},
 			{"GetVerification", "GET", "/verifications/{run_id}"},
@@ -402,7 +406,9 @@ func New(
 		PreviewArchitecture:             NewPreviewArchitectureHandler(e.PreviewArchitecture, mux, decoder, encoder, errhandler, formatter),
 		DraftOverride:                   NewDraftOverrideHandler(e.DraftOverride, mux, decoder, encoder, errhandler, formatter),
 		StartLiveTarget:                 NewStartLiveTargetHandler(e.StartLiveTarget, mux, decoder, encoder, errhandler, formatter),
+		StartResult:                     NewStartResultHandler(e.StartResult, mux, decoder, encoder, errhandler, formatter),
 		StopLiveTarget:                  NewStopLiveTargetHandler(e.StopLiveTarget, mux, decoder, encoder, errhandler, formatter),
+		StopResult:                      NewStopResultHandler(e.StopResult, mux, decoder, encoder, errhandler, formatter),
 		GetLiveTarget:                   NewGetLiveTargetHandler(e.GetLiveTarget, mux, decoder, encoder, errhandler, formatter),
 		VerifyChange:                    NewVerifyChangeHandler(e.VerifyChange, mux, decoder, encoder, errhandler, formatter),
 		GetVerification:                 NewGetVerificationHandler(e.GetVerification, mux, decoder, encoder, errhandler, formatter),
@@ -579,7 +585,9 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.PreviewArchitecture = m(s.PreviewArchitecture)
 	s.DraftOverride = m(s.DraftOverride)
 	s.StartLiveTarget = m(s.StartLiveTarget)
+	s.StartResult = m(s.StartResult)
 	s.StopLiveTarget = m(s.StopLiveTarget)
+	s.StopResult = m(s.StopResult)
 	s.GetLiveTarget = m(s.GetLiveTarget)
 	s.VerifyChange = m(s.VerifyChange)
 	s.GetVerification = m(s.GetVerification)
@@ -755,7 +763,9 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountPreviewArchitectureHandler(mux, h.PreviewArchitecture)
 	MountDraftOverrideHandler(mux, h.DraftOverride)
 	MountStartLiveTargetHandler(mux, h.StartLiveTarget)
+	MountStartResultHandler(mux, h.StartResult)
 	MountStopLiveTargetHandler(mux, h.StopLiveTarget)
+	MountStopResultHandler(mux, h.StopResult)
 	MountGetLiveTargetHandler(mux, h.GetLiveTarget)
 	MountVerifyChangeHandler(mux, h.VerifyChange)
 	MountGetVerificationHandler(mux, h.GetVerification)
@@ -1437,6 +1447,59 @@ func NewStartLiveTargetHandler(
 	})
 }
 
+// MountStartResultHandler configures the mux to serve the "highbay" service
+// "start_result" endpoint.
+func MountStartResultHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/live-target/result", f)
+}
+
+// NewStartResultHandler creates a HTTP handler which loads the HTTP request
+// and calls the "highbay" service "start_result" endpoint.
+func NewStartResultHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeStartResultRequest(mux, decoder)
+		encodeResponse = EncodeStartResultResponse(encoder)
+		encodeError    = EncodeStartResultError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "start_result")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
 // MountStopLiveTargetHandler configures the mux to serve the "highbay" service
 // "stop_live_target" endpoint.
 func MountStopLiveTargetHandler(mux goahttp.Muxer, h http.Handler) {
@@ -1467,6 +1530,59 @@ func NewStopLiveTargetHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "stop_live_target")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountStopResultHandler configures the mux to serve the "highbay" service
+// "stop_result" endpoint.
+func MountStopResultHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/live-target/result/stop", f)
+}
+
+// NewStopResultHandler creates a HTTP handler which loads the HTTP request and
+// calls the "highbay" service "stop_result" endpoint.
+func NewStopResultHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeStopResultRequest(mux, decoder)
+		encodeResponse = EncodeStopResultResponse(encoder)
+		encodeError    = EncodeStopResultError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "stop_result")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

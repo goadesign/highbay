@@ -57,9 +57,17 @@ type Client struct {
 	// start_live_target endpoint.
 	StartLiveTargetDoer goahttp.Doer
 
+	// StartResult Doer is the HTTP client used to make requests to the
+	// start_result endpoint.
+	StartResultDoer goahttp.Doer
+
 	// StopLiveTarget Doer is the HTTP client used to make requests to the
 	// stop_live_target endpoint.
 	StopLiveTargetDoer goahttp.Doer
+
+	// StopResult Doer is the HTTP client used to make requests to the stop_result
+	// endpoint.
+	StopResultDoer goahttp.Doer
 
 	// GetLiveTarget Doer is the HTTP client used to make requests to the
 	// get_live_target endpoint.
@@ -736,7 +744,9 @@ func NewClient(
 		PreviewArchitectureDoer:             doer,
 		DraftOverrideDoer:                   doer,
 		StartLiveTargetDoer:                 doer,
+		StartResultDoer:                     doer,
 		StopLiveTargetDoer:                  doer,
+		StopResultDoer:                      doer,
 		GetLiveTargetDoer:                   doer,
 		VerifyChangeDoer:                    doer,
 		GetVerificationDoer:                 doer,
@@ -1130,6 +1140,30 @@ func (c *Client) StartLiveTarget() goa.Endpoint {
 	}
 }
 
+// StartResult returns an endpoint that makes HTTP requests to the highbay
+// service start_result server.
+func (c *Client) StartResult() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeStartResultRequest(c.encoder)
+		decodeResponse = DecodeStartResultResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildStartResultRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.StartResultDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "start_result", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
 // StopLiveTarget returns an endpoint that makes HTTP requests to the highbay
 // service stop_live_target server.
 func (c *Client) StopLiveTarget() goa.Endpoint {
@@ -1149,6 +1183,30 @@ func (c *Client) StopLiveTarget() goa.Endpoint {
 		resp, err := c.StopLiveTargetDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "stop_live_target", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// StopResult returns an endpoint that makes HTTP requests to the highbay
+// service stop_result server.
+func (c *Client) StopResult() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeStopResultRequest(c.encoder)
+		decodeResponse = DecodeStopResultResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildStopResultRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.StopResultDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "stop_result", err)
 		}
 		return decodeResponse(resp)
 	}

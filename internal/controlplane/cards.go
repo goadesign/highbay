@@ -22,7 +22,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	"github.com/goadesign/highbay/internal/abspath"
+	"github.com/goadesign/highbay/internal/controlplane/internal/records"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/verify"
 )
@@ -54,11 +54,11 @@ type (
 		assignmentsChanged chan struct{}
 		// designInitMu serializes the first creation of the design repository.
 		designInitMu sync.Mutex
-		// lock is the open lock file whose flock keeps other processes out.
+		// lock holds the open file that keeps other processes out.
 		// close sets it to nil; the store then refuses to read or write, so
 		// a request still running when the lock is released cannot write to
 		// a directory another process may now hold.
-		lock *os.File
+		lock *CardsLock
 		// syncAdoptionDir flushes dir once saveAdoption has renamed a new
 		// repository setup record into it. It is syncDir; tests replace it to
 		// fail only that flush.
@@ -316,16 +316,9 @@ var (
 // missing, and takes its lock. It fails when another process already holds the
 // lock.
 func openCardStore(dir string) (*cardStore, error) {
-	physDir, err := cardStoreDir(dir)
+	physDir, lock, err := records.AcquireWriter(dir)
 	if err != nil {
 		return nil, err
-	}
-	lock, busy, err := tryCardStoreWriterLock(physDir, os.O_CREATE)
-	if err != nil {
-		return nil, err
-	}
-	if busy {
-		return nil, fmt.Errorf("cards directory %s is in use by another process", physDir)
 	}
 	return startCardStore(physDir, lock)
 }
@@ -335,39 +328,16 @@ func openCardStore(dir string) (*cardStore, error) {
 // the current lock of dir. Every failure releases held, which is then of no
 // use to this process.
 func takeOverCardStore(dir string, held *CardsLock) (*cardStore, error) {
-	physDir, err := cardStoreDir(dir)
-	if err == nil {
-		err = held.confirm(physDir)
-	}
+	physDir, err := records.AdoptWriter(dir, held)
 	if err != nil {
-		return nil, errors.Join(err, held.Release())
+		return nil, err
 	}
-	return startCardStore(physDir, held.file)
-}
-
-// cardStoreDir resolves dir to its physical path and creates it (0700) when
-// missing.
-func cardStoreDir(dir string) (string, error) {
-	if dir == "" {
-		return "", errors.New("cards directory is required")
-	}
-	physDir, err := abspath.EvalMissing(dir)
-	if err != nil {
-		return "", fmt.Errorf("resolve cards directory: %w", err)
-	}
-	if err := os.MkdirAll(physDir, 0o700); err != nil {
-		return "", fmt.Errorf("create cards directory: %w", err)
-	}
-	physDir, err = abspath.Eval(physDir)
-	if err != nil {
-		return "", fmt.Errorf("resolve created cards directory: %w", err)
-	}
-	return physDir, nil
+	return startCardStore(physDir, held)
 }
 
 // startCardStore serves the cards in physDir under lock, its held writer
 // lock, which the store owns from here on.
-func startCardStore(physDir string, lock *os.File) (*cardStore, error) {
+func startCardStore(physDir string, lock *CardsLock) (*cardStore, error) {
 	store := &cardStore{
 		dir: physDir, lock: lock, assignmentsChanged: make(chan struct{}, 1),
 		syncAdoptionDir: syncDir, syncBuildDir: (*os.File).Sync, buildsSaved: func(projectBuilds) {},
@@ -395,7 +365,7 @@ func (s *cardStore) close() error {
 	}
 	// A child between fork and exec can still hold a duplicate descriptor.
 	// The store owns the lock lifetime, so release it before closing our copy.
-	err := releaseCardStoreWriterLock(s.lock)
+	err := s.lock.Release()
 	s.lock = nil
 	return err
 }
@@ -407,7 +377,7 @@ func (s *cardStore) handOver() *CardsLock {
 	if s.lock == nil {
 		return nil
 	}
-	lock := &CardsLock{file: s.lock}
+	lock := s.lock
 	s.lock = nil
 	return lock
 }
