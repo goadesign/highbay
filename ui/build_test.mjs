@@ -47664,3 +47664,38 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
     }
   });
 });
+
+test("browser harness lists a request once its address arrives, even when headers came first", () => {
+  const { observe } = requirePageTestDependency("./testing/browser_harness.cjs");
+  const tab = { requests: [], byId: new Map(), console: [], frames: [], contexts: [], session: null };
+  // Chrome can send the extra-info (headers) event before requestWillBeSent
+  // sets the url. The entry must not appear in tab.requests with an empty
+  // url: consumers call new URL(entry.url) on every listed request.
+  observe(tab, {
+    method: "Network.requestWillBeSentExtraInfo",
+    params: { requestId: "r1", headers: { "X-Test": "yes" } },
+  });
+  assert.equal(tab.requests.length, 0);
+  observe(tab, {
+    method: "Network.requestWillBeSent",
+    params: {
+      requestId: "r1",
+      type: "Fetch",
+      request: { method: "GET", url: "http://127.0.0.1/change", headers: {} },
+    },
+  });
+  assert.equal(tab.requests.length, 1);
+  assert.equal(tab.requests[0].url, "http://127.0.0.1/change");
+  assert.equal(tab.requests[0].sent_headers["x-test"], "yes");
+  // A redirect sends requestWillBeSent again for the same request: still once.
+  observe(tab, {
+    method: "Network.requestWillBeSent",
+    params: {
+      requestId: "r1",
+      type: "Fetch",
+      request: { method: "GET", url: "http://127.0.0.1/redirected", headers: {} },
+    },
+  });
+  assert.equal(tab.requests.length, 1);
+  assert.equal(tab.requests[0].url, "http://127.0.0.1/redirected");
+});

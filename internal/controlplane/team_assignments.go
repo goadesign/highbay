@@ -232,8 +232,11 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 				}
 			}
 			if failed := c.builderRepairRun(build, runs); failed != nil && !targetLatestUnknown(runs, damaged, saved) {
-				var err error
-				repairUnread, err = studioVerificationRepairUnread(saved, build.record, *failed)
+				design, err := c.buildDesign(saved, build.record)
+				if err != nil {
+					return TeamAssignments{}, err
+				}
+				repairUnread, err = studioVerificationRepairUnread(saved, design, *failed)
 				if err != nil {
 					return TeamAssignments{}, err
 				}

@@ -140,28 +140,25 @@ func expandTransitiveSliceServices(
 
 // studioScenarioServices maps each generated Story scenario identifier to the
 // conclusive transitive closure of active build slice services reachable from
-// its owning Story flow (via step Areas, ServiceKey or ContainerKey Calls,
-// C4 client dependencies on ServiceContracts, and Pulse stream/pool hops).
-// Flows with duplicate keys, empty steps, unresolved calls or pool jobs,
-// unbound non-actor steps, or zero reachable slice services are omitted so
-// unattributed failures safely fall back to waking every slice.
+// its owning Story flow in the build's design (via step Areas, ServiceKey or
+// ContainerKey Calls, C4 client dependencies on ServiceContracts, and Pulse
+// stream/pool hops). topo is the topology of the same design. Flows with
+// duplicate keys, empty steps, unresolved calls or pool jobs, unbound non-actor
+// steps, or zero reachable slice services are omitted so unattributed failures
+// safely fall back to waking every slice.
 func studioScenarioServices(
 	saved buildFile,
-	record storedChangeCard,
+	design *designeval.SystemEvaluation,
 	sliceServices map[string]bool,
 	topo *studioServiceTopology,
 ) map[string]map[string]bool {
-	if topo == nil || record.systemEval == nil {
-		return nil
-	}
 	scenarios, _, err := designeval.StoryScenarios(saved.Stories)
 	if err != nil || len(scenarios) == 0 {
 		return nil
 	}
-	eval := record.systemEval
-	flowsByKey := make(map[string]*genhighbay.StudioFlow, len(eval.Flows))
+	flowsByKey := make(map[string]*genhighbay.StudioFlow, len(design.Flows))
 	duplicateFlow := make(map[string]bool)
-	for _, flow := range eval.Flows {
+	for _, flow := range design.Flows {
 		if flow == nil || flow.Key == "" {
 			continue
 		}
@@ -181,7 +178,7 @@ func studioScenarioServices(
 		if flow == nil {
 			continue
 		}
-		svcs := studioFlowServices(flow, eval, topo, sliceServices)
+		svcs := studioFlowServices(flow, design, topo, sliceServices)
 		if len(svcs) > 0 {
 			out[sc.Scenario] = svcs
 		}
