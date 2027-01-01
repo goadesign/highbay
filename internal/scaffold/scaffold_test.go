@@ -497,8 +497,10 @@ func TestInitReadmeFirstRunSnippetsMatchTheProject(t *testing.T) {
 	assertInOrder(t, steps, "The guide", "agree", "The builder reads", "`check_project`",
 		"The builder commits", "`check_project` again", "Highbay starts verification once the checks")
 	draft := between(t, readme, "## Try a prompt change", "## Verify a commit")
-	assertInOrder(t, draft, "`start_live_target`", "`draft_override`", "`check_project`",
-		"Commit the change", "`check_project` again", "Highbay starts verification once the checks")
+	assertInOrder(t, strings.Join(strings.Fields(draft), " "), "`start_live_target`", "`draft_override`",
+		"To keep the wording, create your own Git branch from the commit you tried and save the wording in `systemPrompt` in `services/bakery/internal/helper/planner.go`.",
+		"Commit the edit, then follow [Verify a commit from a terminal](#verify-a-commit-from-a-terminal) to check it.")
+	assert.NotContains(t, draft, "`check_project`")
 	assert.Contains(t, readme, "-binary bakery=./services/bakery/cmd/bakery")
 	assert.Contains(t, readme, "-suite-command ./gen/cmd/bakery-evals")
 	assert.Contains(t, readme, "-report-dir \"$REPORT_DIR\" -builder-view")

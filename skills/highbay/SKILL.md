@@ -246,8 +246,6 @@ Read `highbay://golden-path` for the review rules and
   `highbay_generated_files` to Highbay. Highbay advances
   `base_generation` cleanly on `update_dependencies`, and assembles the combined
   candidate commit on `highbay/build-<n>` once every slice passes `check_project`.
-- When trying prompt wording with `draft_override`, follow the reply for the
-  next step. The accepted wording applies only to the running app.
 - `list_verifications` and `get_verification` read the verification runs
   started for a change and their results.
 
