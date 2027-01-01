@@ -26,7 +26,7 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 const requirePageTestDependency = createRequire(import.meta.url);
 const openApiPath = path.resolve(dirname, "../gen/http/openapi3.json");
 const openDecisionAssessment = { standing: { kind: "open" } };
-const emptyAgreementReview = { predecessors: [], answers: {}, examples: [], choices: [], removals: [] };
+const emptyAgreementReview = { predecessors: [], answers: [], examples: [], choices: [], removals: [] };
 const noFindingFiles = { type: "none", value: {} };
 const refusal = {
   name: "replay_conflict",
@@ -1803,19 +1803,21 @@ test("an answer that changes within the reviewed proposal needs a new look befor
   vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports, URL, URLSearchParams });
   const { createProposalAgreement } = module.exports;
   const subject = { change_id: "notice", request_revision: "same-revision" };
-  const proposal = (answer) => ({
+  const proposal = (answer, includeLink) => ({
     brief: { change_id: subject.change_id },
     design: {
       revision: { ...subject, summary: "Send a notice" },
       snapshot: {
         subject_kind: "proposal", based_on: [],
-        agreement: { review: { ...emptyAgreementReview, choices: [{
+        agreement: { review: { ...emptyAgreementReview, answers: [{
+          question_id: "include-link", question: "Include a link?", answer: includeLink,
+        }], choices: [{
           decision_key: "channel", question: "How should we send the notice?", answer,
         }] } },
       },
     },
   });
-  const page = { visit: 1, address: { kind: "change", id: subject.change_id }, selected: proposal("Email") };
+  const page = { visit: 1, address: { kind: "change", id: subject.change_id }, selected: proposal("Email", "Yes") };
   const submissions = [];
   const controller = createProposalAgreement({
     request: async (operation, payload) => {
@@ -1828,7 +1830,13 @@ test("an answer that changes within the reviewed proposal needs a new look befor
   });
   controller.observe(page.selected, page.address);
 
-  page.selected = proposal("Text");
+  page.selected = proposal("Email", "No");
+  await controller.agree({}, undefined, []);
+  assert.deepEqual(submissions, [], "a changed brief answer also requires another review");
+  assert.equal(controller.action().changes[0].before.answers[0].answer, "Yes");
+  assert.equal(controller.action().changes[0].after.answers[0].answer, "No");
+
+  page.selected = proposal("Text", "No");
   await controller.agree({}, undefined, []);
   assert.deepEqual(submissions, [], "an updated background snapshot cannot supply consent");
   const changes = controller.action();
@@ -1842,6 +1850,7 @@ test("an answer that changes within the reviewed proposal needs a new look befor
   await controller.agree({}, undefined, []);
   assert.equal(submissions.length, 1);
   assert.equal(submissions[0].reviewed_choices[0].answer, "Text");
+  assert.deepEqual(submissions[0].answers, { "include-link": "No" });
 });
 
 test("Activity keeps the Tester's recovery after acceptance tests are submitted", () => {
@@ -22101,7 +22110,12 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     },
   }));
   const readyWithChoice = { state: "ready", blockers: [], review: {
-    ...emptyAgreementReview, choices: [{ decision_key: "receipt", question: "How do we send the receipt?", answer: "Email the receipt" }],
+    ...emptyAgreementReview,
+    answers: [
+      { question_id: "include-link", question: "Include a link?", answer: "Yes" },
+      { question_id: "include-summary", question: "Include a summary?", answer: "Yes" },
+    ],
+    choices: [{ decision_key: "receipt", question: "How do we send the receipt?", answer: "Email the receipt" }],
   } };
   const eligible = renderAgreementWalk(readyWithChoice, undefined);
   assert.match(eligible, /data-primary-action="true"[^>]*>Agree and build<\/button>/,
@@ -22111,6 +22125,8 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
   const scopeWithChoice = renderAgreementWalk(readyWithChoice, undefined, scope);
   assert.match(scopeWithChoice, /<div class="walk-agreement-review">.*Choices to save.*Email the receipt.*Agree and build/,
     "the scope shows reviewed choices before the button in the full-width content");
+  assert.match(scopeWithChoice, /Include a link\?<\/div><strong>Yes<\/strong>.*Include a summary\?<\/div><strong>Yes<\/strong>/,
+    "the Walk pairs identical brief answers with their own questions");
   assert.doesNotMatch(scopeWithChoice.match(/<nav class="walk-bar"[^>]*>.*?<\/nav>/)?.[0] ?? "", /Choices to save|Email the receipt/,
     "the Walk bar leaves room for navigation");
   const pendingChange = renderAgreementWalk({ state: "blocked", blockers: [{ kind: "pending_design_updates" }] }, undefined);

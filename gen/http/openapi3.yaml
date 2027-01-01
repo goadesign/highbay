@@ -23472,7 +23472,12 @@ paths:
                                           target_key: Eum recusandae cum magnam.
                                     review:
                                         answers:
-                                            Explicabo distinctio sequi provident.: Aspernatur eum dignissimos sed non perspiciatis in.
+                                            - answer: "8"
+                                              question: h
+                                              question_id: sqa
+                                            - answer: "8"
+                                              question: h
+                                              question_id: sqa
                                         choices:
                                             - answer: t9
                                               commitment: a
@@ -38466,6 +38471,33 @@ components:
                 - summary
                 - change_id
                 - request_revision
+        AgreementAnswer:
+            type: object
+            properties:
+                answer:
+                    type: string
+                    description: Option the person chose and this proposal implements.
+                    example: "8"
+                    minLength: 1
+                question:
+                    type: string
+                    description: The question the answer resolves.
+                    example: h
+                    minLength: 1
+                question_id:
+                    type: string
+                    description: Stable identifier used to submit the answer in confirm_intent.
+                    example: sqa
+                    minLength: 1
+            description: One answer to a brief question that the person reads before agreeing to a proposal.
+            example:
+                answer: "8"
+                question: h
+                question_id: sqa
+            required:
+                - question_id
+                - question
+                - answer
         AgreementChoice:
             type: object
             properties:
@@ -38709,13 +38741,17 @@ components:
             type: object
             properties:
                 answers:
-                    type: object
-                    description: The draft answers to the proposal's brief questions, as validated against that revision. Empty when there are no answers.
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/AgreementAnswer'
+                    description: The draft answers to the proposal's brief questions, in question order. Show each question and answer together. Send the answers in confirm_intent keyed by question_id. Empty when there are no answers.
                     example:
-                        Explicabo distinctio sequi provident.: Aspernatur eum dignissimos sed non perspiciatis in.
-                    additionalProperties:
-                        type: string
-                        example: Aspernatur eum dignissimos sed non perspiciatis in.
+                        - answer: "8"
+                          question: h
+                          question_id: sqa
+                        - answer: "8"
+                          question: h
+                          question_id: sqa
                 choices:
                     type: array
                     items:
@@ -38803,7 +38839,12 @@ components:
             description: The reviewed values for one proposal. The page shows the choices and removals and submits these same values on Agree.
             example:
                 answers:
-                    Explicabo distinctio sequi provident.: Aspernatur eum dignissimos sed non perspiciatis in.
+                    - answer: "8"
+                      question: h
+                      question_id: sqa
+                    - answer: "8"
+                      question: h
+                      question_id: sqa
                 choices:
                     - answer: t9
                       commitment: a
@@ -52322,7 +52363,12 @@ components:
                           example:
                             review:
                                 answers:
-                                    Explicabo distinctio sequi provident.: Aspernatur eum dignissimos sed non perspiciatis in.
+                                    - answer: "8"
+                                      question: h
+                                      question_id: sqa
+                                    - answer: "8"
+                                      question: h
+                                      question_id: sqa
                                 choices:
                                     - answer: t9
                                       commitment: a
@@ -67932,7 +67978,12 @@ components:
                       target_key: Eum recusandae cum magnam.
                 review:
                     answers:
-                        Explicabo distinctio sequi provident.: Aspernatur eum dignissimos sed non perspiciatis in.
+                        - answer: "8"
+                          question: h
+                          question_id: sqa
+                        - answer: "8"
+                          question: h
+                          question_id: sqa
                     choices:
                         - answer: t9
                           commitment: a
@@ -75870,7 +75921,12 @@ components:
                           target_key: Eum recusandae cum magnam.
                     review:
                         answers:
-                            Explicabo distinctio sequi provident.: Aspernatur eum dignissimos sed non perspiciatis in.
+                            - answer: "8"
+                              question: h
+                              question_id: sqa
+                            - answer: "8"
+                              question: h
+                              question_id: sqa
                         choices:
                             - answer: t9
                               commitment: a

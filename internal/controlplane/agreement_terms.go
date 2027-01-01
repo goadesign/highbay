@@ -87,9 +87,14 @@ func newAgreementReview(
 ) *genhighbay.AgreementReview {
 	decisionAnswers, _ := agreementDecisionAnswers(proposal, workflow, decisions)
 	terms := newAgreementTerms(workflow, decisions, decisionAnswers)
-	answers, _ := record.answers.views(proposal.card.Ambiguities)
-	if answers == nil {
-		answers = map[string]string{}
+	accepted, _ := record.answers.views(proposal.card.Ambiguities)
+	answers := make([]*genhighbay.AgreementAnswer, 0, len(accepted))
+	for _, question := range proposal.card.Ambiguities {
+		if answer, ok := accepted[question.ID]; ok {
+			answers = append(answers, &genhighbay.AgreementAnswer{
+				QuestionID: question.ID, Question: question.Question, Answer: answer,
+			})
+		}
 	}
 	return &genhighbay.AgreementReview{
 		Predecessors: revisionReferences(decisions.predecessors),

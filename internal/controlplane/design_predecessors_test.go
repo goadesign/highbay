@@ -167,7 +167,7 @@ func waitingAt(summary string, examples []*genhighbay.AcceptanceExample) genhigh
 	return genhighbay.NewEarlierRequestStateProposal(&genhighbay.EarlierProposal{
 		Summary: summary,
 		Review: &genhighbay.AgreementReview{
-			Predecessors: []*genhighbay.ChangeRevision{}, Answers: map[string]string{},
+			Predecessors: []*genhighbay.ChangeRevision{}, Answers: []*genhighbay.AgreementAnswer{},
 			Examples: nonNilSlice(examples), Choices: []*genhighbay.AgreementChoice{}, Removals: []*genhighbay.DroppedChoice{},
 		},
 	})

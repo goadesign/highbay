@@ -23127,9 +23127,10 @@ type AgreementReviewResponseBody struct {
 	// The earlier revisions in effect when these choices and removals were read,
 	// in the order the proposal uses them.
 	Predecessors []*ChangeRevisionResponseBody `form:"predecessors" json:"predecessors" xml:"predecessors"`
-	// The draft answers to the proposal's brief questions, as validated against
-	// that revision. Empty when there are no answers.
-	Answers map[string]string `form:"answers" json:"answers" xml:"answers"`
+	// The draft answers to the proposal's brief questions, in question order. Show
+	// each question and answer together. Send the answers in confirm_intent keyed
+	// by question_id. Empty when there are no answers.
+	Answers []*AgreementAnswerResponseBody `form:"answers" json:"answers" xml:"answers"`
 	// The exact saved example table for this proposal.
 	Examples []*AcceptanceExampleResponseBody `form:"examples" json:"examples" xml:"examples"`
 	// Every choice the saved Agreement would record, in Decision key order. Empty
@@ -23140,6 +23141,16 @@ type AgreementReviewResponseBody struct {
 	// its removal, in Decision key order. A choice made again since then is not
 	// listed. Show these to the person and send the same list as reviewed_removals.
 	Removals []*DroppedChoiceResponseBody `form:"removals" json:"removals" xml:"removals"`
+}
+
+// AgreementAnswerResponseBody is used to define fields on response body types.
+type AgreementAnswerResponseBody struct {
+	// Stable identifier used to submit the answer in confirm_intent.
+	QuestionID string `form:"question_id" json:"question_id" xml:"question_id"`
+	// The question the answer resolves.
+	Question string `form:"question" json:"question" xml:"question"`
+	// Option the person chose and this proposal implements.
+	Answer string `form:"answer" json:"answer" xml:"answer"`
 }
 
 // AgreementChoiceResponseBody is used to define fields on response body types.

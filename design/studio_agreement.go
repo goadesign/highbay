@@ -51,11 +51,20 @@ var StudioAgreementReadiness = Type("StudioAgreementReadiness", func() {
 var AgreementReview = Type("AgreementReview", func() {
 	Description("The reviewed values for one proposal. The page shows the choices and removals and submits these same values on Agree.")
 	Attribute("predecessors", ArrayOf(ChangeRevision), "The earlier revisions in effect when these choices and removals were read, in the order the proposal uses them.")
-	Attribute("answers", MapOf(String, String), "The draft answers to the proposal's brief questions, as validated against that revision. Empty when there are no answers.")
+	Attribute("answers", ArrayOf(AgreementAnswer), "The draft answers to the proposal's brief questions, in question order. Show each question and answer together. Send the answers in confirm_intent keyed by question_id. Empty when there are no answers.")
 	Attribute("examples", ArrayOf(AcceptanceExample), "The exact saved example table for this proposal.")
 	Attribute("choices", ArrayOf(AgreementChoice), "Every choice the saved Agreement would record, in Decision key order. Empty when it would record none. Show these to the person and send the same list as reviewed_choices.")
 	Attribute("removals", ArrayOf(DroppedChoice), "Every earlier choice this Agreement would end because the person accepted its removal, in Decision key order. A choice made again since then is not listed. Show these to the person and send the same list as reviewed_removals.")
 	Required("predecessors", "answers", "examples", "choices", "removals")
+})
+
+// AgreementAnswer pairs a brief question with the answer the proposal implements.
+var AgreementAnswer = Type("AgreementAnswer", func() {
+	Description("One answer to a brief question that the person reads before agreeing to a proposal.")
+	Attribute("question_id", String, "Stable identifier used to submit the answer in confirm_intent.", func() { MinLength(1) })
+	Attribute("question", String, "The question the answer resolves.", func() { MinLength(1) })
+	Attribute("answer", String, "Option the person chose and this proposal implements.", func() { MinLength(1) })
+	Required("question_id", "question", "answer")
 })
 
 // AgreementChoice is one answer an Agreement saves.

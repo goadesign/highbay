@@ -23127,9 +23127,10 @@ type AgreementReviewResponseBody struct {
 	// The earlier revisions in effect when these choices and removals were read,
 	// in the order the proposal uses them.
 	Predecessors []*ChangeRevisionResponseBody `form:"predecessors,omitempty" json:"predecessors,omitempty" xml:"predecessors,omitempty"`
-	// The draft answers to the proposal's brief questions, as validated against
-	// that revision. Empty when there are no answers.
-	Answers map[string]string `form:"answers,omitempty" json:"answers,omitempty" xml:"answers,omitempty"`
+	// The draft answers to the proposal's brief questions, in question order. Show
+	// each question and answer together. Send the answers in confirm_intent keyed
+	// by question_id. Empty when there are no answers.
+	Answers []*AgreementAnswerResponseBody `form:"answers,omitempty" json:"answers,omitempty" xml:"answers,omitempty"`
 	// The exact saved example table for this proposal.
 	Examples []*AcceptanceExampleResponseBody `form:"examples,omitempty" json:"examples,omitempty" xml:"examples,omitempty"`
 	// Every choice the saved Agreement would record, in Decision key order. Empty
@@ -23140,6 +23141,16 @@ type AgreementReviewResponseBody struct {
 	// its removal, in Decision key order. A choice made again since then is not
 	// listed. Show these to the person and send the same list as reviewed_removals.
 	Removals []*DroppedChoiceResponseBody `form:"removals,omitempty" json:"removals,omitempty" xml:"removals,omitempty"`
+}
+
+// AgreementAnswerResponseBody is used to define fields on response body types.
+type AgreementAnswerResponseBody struct {
+	// Stable identifier used to submit the answer in confirm_intent.
+	QuestionID *string `form:"question_id,omitempty" json:"question_id,omitempty" xml:"question_id,omitempty"`
+	// The question the answer resolves.
+	Question *string `form:"question,omitempty" json:"question,omitempty" xml:"question,omitempty"`
+	// Option the person chose and this proposal implements.
+	Answer *string `form:"answer,omitempty" json:"answer,omitempty" xml:"answer,omitempty"`
 }
 
 // AgreementChoiceResponseBody is used to define fields on response body types.
@@ -114696,6 +114707,13 @@ func ValidateAgreementReviewResponseBody(body *AgreementReviewResponseBody) (err
 			}
 		}
 	}
+	for _, e := range body.Answers {
+		if e != nil {
+			if err2 := validateAgreementAnswerResponseBody(e, "body.answers[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	for _, e := range body.Examples {
 		if e != nil {
 			if err2 := validateAcceptanceExampleResponseBody(e, "body.examples[*]"); err2 != nil {
@@ -114745,6 +114763,13 @@ func validateAgreementReviewResponseBody(body *AgreementReviewResponseBody, path
 			}
 		}
 	}
+	for _, e := range body.Answers {
+		if e != nil {
+			if err2 := validateAgreementAnswerResponseBody(e, path+".answers[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	for _, e := range body.Examples {
 		if e != nil {
 			if err2 := validateAcceptanceExampleResponseBody(e, path+".examples[*]"); err2 != nil {
@@ -114764,6 +114789,66 @@ func validateAgreementReviewResponseBody(body *AgreementReviewResponseBody, path
 			if err2 := validateDroppedChoiceResponseBody(e, path+".removals[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return
+}
+
+// ValidateAgreementAnswerResponseBody runs the validations defined on
+// AgreementAnswer
+func ValidateAgreementAnswerResponseBody(body *AgreementAnswerResponseBody) (err error) {
+	if body.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if body.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if body.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if body.QuestionID != nil {
+		if utf8.RuneCountInString(*body.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *body.QuestionID, utf8.RuneCountInString(*body.QuestionID), 1, true))
+		}
+	}
+	if body.Question != nil {
+		if utf8.RuneCountInString(*body.Question) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", *body.Question, utf8.RuneCountInString(*body.Question), 1, true))
+		}
+	}
+	if body.Answer != nil {
+		if utf8.RuneCountInString(*body.Answer) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.answer", *body.Answer, utf8.RuneCountInString(*body.Answer), 1, true))
+		}
+	}
+	return
+}
+
+// validateAgreementAnswerResponseBody checks AgreementAnswer and reports
+// errors using the path supplied by its caller
+func validateAgreementAnswerResponseBody(body *AgreementAnswerResponseBody, path string) (err error) {
+	if body.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", path))
+	}
+	if body.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", path))
+	}
+	if body.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", path))
+	}
+	if body.QuestionID != nil {
+		if utf8.RuneCountInString(*body.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".question_id", *body.QuestionID, utf8.RuneCountInString(*body.QuestionID), 1, true))
+		}
+	}
+	if body.Question != nil {
+		if utf8.RuneCountInString(*body.Question) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".question", *body.Question, utf8.RuneCountInString(*body.Question), 1, true))
+		}
+	}
+	if body.Answer != nil {
+		if utf8.RuneCountInString(*body.Answer) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".answer", *body.Answer, utf8.RuneCountInString(*body.Answer), 1, true))
 		}
 	}
 	return

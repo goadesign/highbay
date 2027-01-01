@@ -3516,8 +3516,9 @@ supplies no authorized choice, even if it is agreed to later.
 
 The proposal's `agreement.review` in [`get_studio_snapshot`](#get_studio_snapshot)
 supplies the earlier revisions, brief answers, examples, choices and removals
-from the same read. For an earlier request agreed in the same step, use the
-review in its `proposal` state in `based_on`. Send the displayed `choices` as
+from the same read. Show each brief question with its answer and submit the
+answers keyed by `question_id`. For an earlier request agreed in the same step,
+use the review in its `proposal` state in `based_on`. Send the displayed `choices` as
 `reviewed_choices` and `removals` as `reviewed_removals`. Send `[]` for an empty
 list. If another tab changes “Email the summary” to “Text the summary” after
 the review, Highbay refuses with `conflict` and keeps the proposal available

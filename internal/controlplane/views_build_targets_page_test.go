@@ -1188,7 +1188,7 @@ func TestViewsPageReviewsChangedEarlierAgreement(t *testing.T) {
 		assert.Equal(t, before, after, "the refused dependent Agreement mutated its proposal")
 	})
 	runPageScript(t, ps, map[string]any{
-		"change": latest.ChangeID, "revision": latest.RequestRevision, "title": latest.Summary,
+		"change": latest.ChangeID, "revision": latest.RequestRevision,
 		"earlier": earlier.ChangeID, "earlierTitle": earlier.Summary,
 	}, `
 const search = "?change=" + input.change + "&revision=" + input.revision;

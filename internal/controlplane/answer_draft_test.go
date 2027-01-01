@@ -48,6 +48,8 @@ func TestSendTeamMessageRecordsTheUsersAnswers(t *testing.T) {
 		sent []RequestedAnswer
 		// draft and pending are what a read reports afterwards.
 		draft, pending map[string]string
+		// reviewed pairs each accepted answer with the question shown at Agreement.
+		reviewed []*genhighbay.AgreementAnswer
 	}{
 		{
 			// Text that equals an option apart from surrounding spaces is
@@ -59,6 +61,7 @@ func TestSendTeamMessageRecordsTheUsersAnswers(t *testing.T) {
 				{QuestionID: notice, Question: noticeQuestion, Answer: "Nobody", Option: true, Implemented: true},
 			},
 			draft: map[string]string{notice: "Nobody"}, pending: map[string]string{payout: "Store credit"},
+			reviewed: []*genhighbay.AgreementAnswer{{QuestionID: notice, Question: noticeQuestion, Answer: "Nobody"}},
 		},
 		{
 			name:    "the user's own text waits for the guide, without surrounding spaces, beside the answer recorded earlier",
@@ -71,6 +74,7 @@ func TestSendTeamMessageRecordsTheUsersAnswers(t *testing.T) {
 			answers: map[string]string{payout: payoutDraft},
 			sent:    []RequestedAnswer{{QuestionID: payout, Question: payoutQuestion, Answer: payoutDraft, Option: true, Implemented: true}},
 			draft:   map[string]string{payout: payoutDraft}, pending: map[string]string{notice: "Only the store manager"},
+			reviewed: []*genhighbay.AgreementAnswer{{QuestionID: payout, Question: payoutQuestion, Answer: payoutDraft}},
 		},
 	} {
 		t.Run(step.name, func(t *testing.T) {
@@ -80,6 +84,10 @@ func TestSendTeamMessageRecordsTheUsersAnswers(t *testing.T) {
 			assert.Equal(t, step.draft, read.DraftAnswers)
 			assert.Equal(t, step.pending, read.PendingAnswers)
 			assert.Equal(t, card.RequestRevision, read.RequestRevision, "recorded answers are not part of the revision")
+			snapshot := readDecisionSnapshot(t, cp, agreedUser, card.ChangeID, card.RequestRevision)
+			require.NotNil(t, snapshot.Agreement)
+			require.NotNil(t, snapshot.Agreement.Review)
+			assert.Equal(t, nonNilSlice(step.reviewed), snapshot.Agreement.Review.Answers)
 		})
 	}
 }

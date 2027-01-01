@@ -61,6 +61,12 @@ export interface AgreedChangeSummary {
   summary: string;
 }
 
+export interface AgreementAnswer {
+  answer: string;
+  question: string;
+  question_id: string;
+}
+
 export interface AgreementChoice {
   answer: string;
   commitment?: string;
@@ -75,7 +81,7 @@ export interface AgreementIndependentReview {
 }
 
 export interface AgreementReview {
-  answers: Record<string, string>;
+  answers: AgreementAnswer[];
   choices: AgreementChoice[];
   examples: AcceptanceExample[];
   predecessors: ChangeRevision[];
@@ -5395,6 +5401,26 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "AgreementAnswer": {
+    "type": "object",
+    "required": [
+      "question_id",
+      "question",
+      "answer"
+    ],
+    "properties": {
+      "answer": {
+        "type": "string"
+      },
+      "question": {
+        "type": "string"
+      },
+      "question_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "AgreementChoice": {
     "type": "object",
     "required": [
@@ -5451,9 +5477,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     ],
     "properties": {
       "answers": {
-        "type": "object",
-        "additionalProperties": {
-          "type": "string"
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/AgreementAnswer"
         }
       },
       "choices": {

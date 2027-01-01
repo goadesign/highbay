@@ -11,7 +11,7 @@ import type { WorkspaceOverview } from "../../types";
 export function hasAgreementReviewValues(proposals: readonly ReviewedProposal[]): boolean {
   return proposals.length > 1 || proposals.some(({ review }) =>
     review.choices.length > 0 || review.removals.length > 0 || review.examples.length > 0 ||
-    Object.keys(review.answers).length > 0);
+    review.answers.length > 0);
 }
 
 // AgreementReviewValues shows the choices, removals and examples each request saves.
@@ -22,7 +22,7 @@ export function AgreementReviewValues({ proposals }: { proposals: readonly Revie
     {proposals.length > 1 ? <p>Highbay saves your agreement for each request in this order.</p> : null}
     {proposals.map(({ review, subject, title }) => <div key={changeRevisionKey(subject)}>
       {proposals.length > 1 ? <h3>{title}</h3> : null}
-      {review.choices.length === 0 && Object.keys(review.answers).length === 0 ? null : <>
+      {review.choices.length === 0 && review.answers.length === 0 ? null : <>
         <Heading>Choices to save</Heading>
         <ul className="proposal-source-revisions">
           {review.choices.map((choice) => <li key={choice.decision_key}>
@@ -30,7 +30,9 @@ export function AgreementReviewValues({ proposals }: { proposals: readonly Revie
             <strong>{choice.answer}</strong>
             {choice.commitment === undefined || choice.commitment === choice.answer ? null : <div>{choice.commitment}</div>}
           </li>)}
-          {Object.entries(review.answers).map(([question, answer]) => <li key={question}>{answer}</li>)}
+          {review.answers.map(({ question_id, question, answer }) => <li key={question_id}>
+            <div>{question}</div><strong>{answer}</strong>
+          </li>)}
         </ul>
       </>}
       {review.removals.length === 0 ? null : <>
@@ -105,11 +107,16 @@ export function ProposalAgreementReview({ action, workspace, onNavigate }: Propo
       const savedEarlier = action.notice?.savedEarlier?.find((item) => item.change_id === change_id);
       const name = title ?? savedEarlier?.title ?? earlierRevisionTitle(workspace, ref);
       if (action.phase === "shown" && !saved) return null;
-      const earlier = new Map(before?.choices.map((choice) => [choice.decision_key, choice]));
-      const changed = after?.choices.flatMap((choice) => {
-        const prior = earlier.get(choice.decision_key);
-        return prior !== undefined && prior.answer !== choice.answer ? [{ choice, prior }] : [];
-      }) ?? [];
+      const earlierChoices = new Map(before?.choices.map(({ decision_key, answer }) => [decision_key, answer]));
+      const earlierAnswers = new Map(before?.answers.map(({ question_id, answer }) => [question_id, answer]));
+      const changed = [
+        ...(after?.choices ?? []).map(({ decision_key, question, answer }) => ({
+          key: `decision:${decision_key}`, question, answer, prior: earlierChoices.get(decision_key),
+        })),
+        ...(after?.answers ?? []).map(({ question_id, question, answer }) => ({
+          key: `question:${question_id}`, question, answer, prior: earlierAnswers.get(question_id),
+        })),
+      ].filter(({ answer, prior }) => prior !== undefined && prior !== answer);
       const values = (review: NonNullable<typeof after>) => [review.answers, review.choices, review.removals, review.examples];
       const valuesChanged = before !== undefined && after !== undefined && JSON.stringify(values(before)) !== JSON.stringify(values(after));
       return <div key={changeRevisionKey(ref)}>
@@ -122,8 +129,8 @@ export function ProposalAgreementReview({ action, workspace, onNavigate }: Propo
             <strong>{choice.answer}</strong>
             {choice.commitment === undefined || choice.commitment === choice.answer ? null : <div>{choice.commitment}</div>}
           </li>)}</ul> : changed.length === 0 ? valuesChanged ? <p>Choices or examples changed.</p> : null :
-          <ul className="proposal-source-revisions">{changed.map(({ choice, prior }) =>
-            <li key={choice.decision_key}>{choice.question} <strong>{prior.answer}</strong> changed to <strong>{choice.answer}</strong>.</li>)}</ul>}
+          <ul className="proposal-source-revisions">{changed.map(({ key, question, answer, prior }) =>
+            <li key={key}>{question} <strong>{prior}</strong> changed to <strong>{answer}</strong>.</li>)}</ul>}
       </div>;
     })}
   </Alert>;

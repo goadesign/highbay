@@ -36495,11 +36495,13 @@ func unmarshalAgreementReviewResponseBodyToHighbayAgreementReview(v *AgreementRe
 		}
 		res.Predecessors[i] = unmarshalChangeRevisionResponseBodyToHighbayChangeRevision(val)
 	}
-	res.Answers = make(map[string]string, len(v.Answers))
-	for key, val := range v.Answers {
-		tk := key
-		tv := val
-		res.Answers[tk] = tv
+	res.Answers = make([]*highbay.AgreementAnswer, len(v.Answers))
+	for i, val := range v.Answers {
+		if val == nil {
+			res.Answers[i] = nil
+			continue
+		}
+		res.Answers[i] = unmarshalAgreementAnswerResponseBodyToHighbayAgreementAnswer(val)
 	}
 	res.Examples = make([]*highbay.AcceptanceExample, len(v.Examples))
 	for i, val := range v.Examples {
@@ -36524,6 +36526,19 @@ func unmarshalAgreementReviewResponseBodyToHighbayAgreementReview(v *AgreementRe
 			continue
 		}
 		res.Removals[i] = unmarshalDroppedChoiceResponseBodyToHighbayDroppedChoice(val)
+	}
+
+	return res
+}
+
+// unmarshalAgreementAnswerResponseBodyToHighbayAgreementAnswer builds a value
+// of type *highbay.AgreementAnswer from a value of type
+// *AgreementAnswerResponseBody.
+func unmarshalAgreementAnswerResponseBodyToHighbayAgreementAnswer(v *AgreementAnswerResponseBody) *highbay.AgreementAnswer {
+	res := &highbay.AgreementAnswer{
+		QuestionID: *v.QuestionID,
+		Question:   *v.Question,
+		Answer:     *v.Answer,
 	}
 
 	return res

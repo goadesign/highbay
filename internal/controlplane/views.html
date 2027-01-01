@@ -98443,6 +98443,26 @@ type: "string"
 },
 additionalProperties: !1
 },
+AgreementAnswer: {
+type: "object",
+required: [
+"question_id",
+"question",
+"answer"
+],
+properties: {
+answer: {
+type: "string"
+},
+question: {
+type: "string"
+},
+question_id: {
+type: "string"
+}
+},
+additionalProperties: !1
+},
 AgreementChoice: {
 type: "object",
 required: [
@@ -98499,9 +98519,9 @@ required: [
 ],
 properties: {
 answers: {
-type: "object",
-additionalProperties: {
-type: "string"
+type: "array",
+items: {
+$ref: "#/$defs/AgreementAnswer"
 }
 },
 choices: {
@@ -131232,7 +131252,7 @@ return [...workspace.ready_proposals, ...workspace.designing, ...workspace.agree
 
 var import_jsx_runtime67 = __toESM(require_jsx_runtime(), 1);
 function hasAgreementReviewValues(proposals) {
-return proposals.length > 1 || proposals.some(({ review }) => review.choices.length > 0 || review.removals.length > 0 || review.examples.length > 0 || Object.keys(review.answers).length > 0);
+return proposals.length > 1 || proposals.some(({ review }) => review.choices.length > 0 || review.removals.length > 0 || review.examples.length > 0 || review.answers.length > 0);
 }
 function AgreementReviewValues({ proposals }) {
 if (!hasAgreementReviewValues(proposals)) return null;
@@ -131241,7 +131261,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)("section", { "aria-label":
 proposals.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("p", { children: "Highbay saves your agreement for each request in this order." }) : null,
 proposals.map(({ review, subject, title }) => /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)("div", { children: [
 proposals.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("h3", { children: title }) : null,
-review.choices.length === 0 && Object.keys(review.answers).length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)(import_jsx_runtime67.Fragment, { children: [
+review.choices.length === 0 && review.answers.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)(import_jsx_runtime67.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(Heading, { children: "Choices to save" }),
 /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)("ul", { className: "proposal-source-revisions", children: [
 review.choices.map((choice) => /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)("li", { children: [
@@ -131249,7 +131269,10 @@ review.choices.map((choice) => /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)("l
 /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("strong", { children: choice.answer }),
 choice.commitment === void 0 || choice.commitment === choice.answer ? null : /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("div", { children: choice.commitment })
 ] }, choice.decision_key)),
-Object.entries(review.answers).map(([question, answer]) => /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("li", { children: answer }, question))
+review.answers.map(({ question_id, question, answer }) => /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)("li", { children: [
+/* @__PURE__ */ (0, import_jsx_runtime67.jsx)("div", { children: question }),
+/* @__PURE__ */ (0, import_jsx_runtime67.jsx)("strong", { children: answer })
+] }, question_id))
 ] })
 ] }),
 review.removals.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)(import_jsx_runtime67.Fragment, { children: [
@@ -131319,10 +131342,20 @@ action.phase === "shown" && action.notice === void 0 && !action.changes.some(({ 
 action.phase !== "review" && action.phase !== "shown" ? null : action.changes.map(({ change_id, request_revision, title, saved, before, after, savedChoices }) => {
 let ref = { change_id, request_revision }, savedEarlier = action.notice?.savedEarlier?.find((item) => item.change_id === change_id), name = title ?? savedEarlier?.title ?? earlierRevisionTitle(workspace, ref);
 if (action.phase === "shown" && !saved) return null;
-let earlier = new Map(before?.choices.map((choice) => [choice.decision_key, choice])), changed = after?.choices.flatMap((choice) => {
-let prior = earlier.get(choice.decision_key);
-return prior !== void 0 && prior.answer !== choice.answer ? [{ choice, prior }] : [];
-}) ?? [], values = (review) => [review.answers, review.choices, review.removals, review.examples], valuesChanged = before !== void 0 && after !== void 0 && JSON.stringify(values(before)) !== JSON.stringify(values(after));
+let earlierChoices = new Map(before?.choices.map(({ decision_key, answer }) => [decision_key, answer])), earlierAnswers = new Map(before?.answers.map(({ question_id, answer }) => [question_id, answer])), changed = [
+...(after?.choices ?? []).map(({ decision_key, question, answer }) => ({
+key: "decision:".concat(decision_key),
+question,
+answer,
+prior: earlierChoices.get(decision_key)
+})),
+...(after?.answers ?? []).map(({ question_id, question, answer }) => ({
+key: "question:".concat(question_id),
+question,
+answer,
+prior: earlierAnswers.get(question_id)
+}))
+].filter(({ answer, prior }) => prior !== void 0 && prior !== answer), values = (review) => [review.answers, review.choices, review.removals, review.examples], valuesChanged = before !== void 0 && after !== void 0 && JSON.stringify(values(before)) !== JSON.stringify(values(after));
 return /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)("div", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("p", { children: saved ? /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(
 WorkspaceLink,
@@ -131336,14 +131369,14 @@ action.phase === "shown" ? savedChoices === void 0 || savedChoices.length === 0 
 /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("div", { children: choice.question }),
 /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("strong", { children: choice.answer }),
 choice.commitment === void 0 || choice.commitment === choice.answer ? null : /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("div", { children: choice.commitment })
-] }, choice.decision_key)) }) : changed.length === 0 ? valuesChanged ? /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("p", { children: "Choices or examples changed." }) : null : /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("ul", { className: "proposal-source-revisions", children: changed.map(({ choice, prior }) => /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)("li", { children: [
-choice.question,
+] }, choice.decision_key)) }) : changed.length === 0 ? valuesChanged ? /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("p", { children: "Choices or examples changed." }) : null : /* @__PURE__ */ (0, import_jsx_runtime67.jsx)("ul", { className: "proposal-source-revisions", children: changed.map(({ key, question, answer, prior }) => /* @__PURE__ */ (0, import_jsx_runtime67.jsxs)("li", { children: [
+question,
 " ",
-/* @__PURE__ */ (0, import_jsx_runtime67.jsx)("strong", { children: prior.answer }),
+/* @__PURE__ */ (0, import_jsx_runtime67.jsx)("strong", { children: prior }),
 " changed to ",
-/* @__PURE__ */ (0, import_jsx_runtime67.jsx)("strong", { children: choice.answer }),
+/* @__PURE__ */ (0, import_jsx_runtime67.jsx)("strong", { children: answer }),
 "."
-] }, choice.decision_key)) })
+] }, key)) })
 ] }, changeRevisionKey(ref));
 })
 ]
@@ -137361,7 +137394,7 @@ return {
 reviewed_predecessors: review.predecessors,
 reviewed_choices: review.choices,
 reviewed_removals: review.removals,
-answers: review.answers,
+answers: Object.fromEntries(review.answers.map(({ question_id, answer }) => [question_id, answer])),
 examples: review.examples,
 ...options
 };

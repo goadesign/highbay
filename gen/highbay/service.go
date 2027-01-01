@@ -1377,6 +1377,17 @@ type AgreedChangeSummary struct {
 	RequestRevision string
 }
 
+// One answer to a brief question that the person reads before agreeing to a
+// proposal.
+type AgreementAnswer struct {
+	// Stable identifier used to submit the answer in confirm_intent.
+	QuestionID string
+	// The question the answer resolves.
+	Question string
+	// Option the person chose and this proposal implements.
+	Answer string
+}
+
 // One choice recorded by agreeing to a proposal, in the words shown to the
 // person.
 type AgreementChoice struct {
@@ -1416,9 +1427,10 @@ type AgreementReview struct {
 	// The earlier revisions in effect when these choices and removals were read,
 	// in the order the proposal uses them.
 	Predecessors []*ChangeRevision
-	// The draft answers to the proposal's brief questions, as validated against
-	// that revision. Empty when there are no answers.
-	Answers map[string]string
+	// The draft answers to the proposal's brief questions, in question order. Show
+	// each question and answer together. Send the answers in confirm_intent keyed
+	// by question_id. Empty when there are no answers.
+	Answers []*AgreementAnswer
 	// The exact saved example table for this proposal.
 	Examples []*AcceptanceExample
 	// Every choice the saved Agreement would record, in Decision key order. Empty
@@ -13052,6 +13064,48 @@ func validatejsonAgreedChangeSummaryTransport(value *jsonAgreedChangeSummaryTran
 	return err
 }
 
+// jsonAgreementAnswerTransport stores JSON fields until they have been validated.
+type jsonAgreementAnswerTransport struct {
+	// Stable identifier used to submit the answer in confirm_intent.
+	QuestionID *string `json:"question_id"`
+	// The question the answer resolves.
+	Question *string `json:"question"`
+	// Option the person chose and this proposal implements.
+	Answer *string `json:"answer"`
+}
+
+// validatejsonAgreementAnswerTransport checks decoded JSON before it becomes a service value.
+func validatejsonAgreementAnswerTransport(value *jsonAgreementAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.QuestionID != nil {
+		if utf8.RuneCountInString(*value.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *value.QuestionID, utf8.RuneCountInString(*value.QuestionID), 1, true))
+		}
+	}
+	if value.Question != nil {
+		if utf8.RuneCountInString(*value.Question) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", *value.Question, utf8.RuneCountInString(*value.Question), 1, true))
+		}
+	}
+	if value.Answer != nil {
+		if utf8.RuneCountInString(*value.Answer) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.answer", *value.Answer, utf8.RuneCountInString(*value.Answer), 1, true))
+		}
+	}
+	return err
+}
+
 // jsonAgreementChoiceTransport stores JSON fields until they have been validated.
 type jsonAgreementChoiceTransport struct {
 	// Stable key of the Decision.
@@ -13145,9 +13199,10 @@ type jsonAgreementReviewTransport struct {
 	// The earlier revisions in effect when these choices and removals were read,
 	// in the order the proposal uses them.
 	Predecessors []*jsonChangeRevisionTransport `json:"predecessors"`
-	// The draft answers to the proposal's brief questions, as validated against
-	// that revision. Empty when there are no answers.
-	Answers map[string]string `json:"answers"`
+	// The draft answers to the proposal's brief questions, in question order. Show
+	// each question and answer together. Send the answers in confirm_intent keyed
+	// by question_id. Empty when there are no answers.
+	Answers []*jsonAgreementAnswerTransport `json:"answers"`
 	// The exact saved example table for this proposal.
 	Examples []*jsonAcceptanceExampleTransport `json:"examples"`
 	// Every choice the saved Agreement would record, in Decision key order. Empty
@@ -13183,6 +13238,13 @@ func validatejsonAgreementReviewTransport(value *jsonAgreementReviewTransport) (
 	for _, e := range value.Predecessors {
 		if e != nil {
 			if err2 := validatejsonChangeRevisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Answers {
+		if e != nil {
+			if err2 := validatejsonAgreementAnswerTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -42637,6 +42699,20 @@ func validateAgreedChangeSummaryOriginal(value *AgreedChangeSummary) (err error)
 	return err
 }
 
+// validateAgreementAnswerOriginal checks the original typed value before JSON conversion.
+func validateAgreementAnswerOriginal(value *AgreementAnswer) (err error) {
+	if utf8.RuneCountInString(value.QuestionID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.question_id", value.QuestionID, utf8.RuneCountInString(value.QuestionID), 1, true))
+	}
+	if utf8.RuneCountInString(value.Question) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.question", value.Question, utf8.RuneCountInString(value.Question), 1, true))
+	}
+	if utf8.RuneCountInString(value.Answer) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.answer", value.Answer, utf8.RuneCountInString(value.Answer), 1, true))
+	}
+	return err
+}
+
 // validateAgreementChoiceOriginal checks the original typed value before JSON conversion.
 func validateAgreementChoiceOriginal(value *AgreementChoice) (err error) {
 	if utf8.RuneCountInString(value.DecisionKey) < 1 {
@@ -42786,6 +42862,13 @@ func validateAgreementReviewOriginal(value *AgreementReview) (err error) {
 	for _, e := range value.Predecessors {
 		if e != nil {
 			if err2 := validateChangeRevisionOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Answers {
+		if e != nil {
+			if err2 := validateAgreementAnswerOriginal(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -75305,6 +75388,95 @@ func DecodeAgreedChangeSummary(data []byte) (out *AgreedChangeSummary, err error
 	return out, nil
 }
 
+// EncodeAgreementAnswer turns a service value into JSON using the field names in the Goa design.
+func EncodeAgreementAnswer(in *AgreementAnswer) ([]byte, error) {
+	if err := checkAgreementAnswerValue(in); err != nil {
+		return nil, fmt.Errorf("encode AgreementAnswer JSON: %w", err)
+	}
+	if err := validateAgreementAnswerOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate AgreementAnswer value: %w", err)
+	}
+	var body *jsonAgreementAnswerTransport
+	{
+		body = &jsonAgreementAnswerTransport{
+			QuestionID: &in.QuestionID,
+			Question:   &in.Question,
+			Answer:     &in.Answer,
+		}
+	}
+	if err := validatejsonAgreementAnswerTransport(body); err != nil {
+		return nil, fmt.Errorf("validate AgreementAnswer JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode AgreementAnswer JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateAgreementAnswerValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateAgreementAnswerValue(in *AgreementAnswer) error {
+	if err := checkAgreementAnswerValue(in); err != nil {
+		return fmt.Errorf("validate AgreementAnswer value: %w", err)
+	}
+	if err := validateAgreementAnswerOriginal(in); err != nil {
+		return fmt.Errorf("validate AgreementAnswer value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "AgreementAnswer")
+	}
+
+	var body *jsonAgreementAnswerTransport
+	{
+		body = &jsonAgreementAnswerTransport{
+			QuestionID: &in.QuestionID,
+			Question:   &in.Question,
+			Answer:     &in.Answer,
+		}
+	}
+	if err := validatejsonAgreementAnswerTransport(body); err != nil {
+		return fmt.Errorf("validate AgreementAnswer value: %w", err)
+	}
+	return nil
+}
+
+// DecodeAgreementAnswer checks JSON field names from the Goa design and returns a service value.
+func DecodeAgreementAnswer(data []byte) (out *AgreementAnswer, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode AgreementAnswer JSON: %w", err)
+	}
+	if err := validateAgreementAnswerJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode AgreementAnswer JSON: %w", err)
+	}
+	var body *jsonAgreementAnswerTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode AgreementAnswer JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode AgreementAnswer JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode AgreementAnswer JSON after first value: %w", err)
+	}
+	if err := validatejsonAgreementAnswerTransport(body); err != nil {
+		return out, fmt.Errorf("validate AgreementAnswer JSON: %w", err)
+	}
+	{
+		out = &AgreementAnswer{
+			QuestionID: *body.QuestionID,
+			Question:   *body.Question,
+			Answer:     *body.Answer,
+		}
+	}
+	return out, nil
+}
+
 // EncodeAgreementChoice turns a service value into JSON using the field names in the Goa design.
 func EncodeAgreementChoice(in *AgreementChoice) ([]byte, error) {
 	if err := checkAgreementChoiceValue(in); err != nil {
@@ -75529,11 +75701,13 @@ func EncodeAgreementReview(in *AgreementReview) ([]byte, error) {
 			}
 			body.Predecessors[i] = encodeChangeRevisionToChangeRevisionTransport(val)
 		}
-		body.Answers = make(map[string]string, len(in.Answers))
-		for key, val := range in.Answers {
-			tk := key
-			tv := val
-			body.Answers[tk] = tv
+		body.Answers = make([]*jsonAgreementAnswerTransport, len(in.Answers))
+		for i, val := range in.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = encodeAgreementAnswerToAgreementAnswerTransport(val)
 		}
 		body.Examples = make([]*jsonAcceptanceExampleTransport, len(in.Examples))
 		for i, val := range in.Examples {
@@ -75596,11 +75770,13 @@ func ValidateAgreementReviewValue(in *AgreementReview) error {
 			}
 			body.Predecessors[i] = encodeChangeRevisionToChangeRevisionTransport(val)
 		}
-		body.Answers = make(map[string]string, len(in.Answers))
-		for key, val := range in.Answers {
-			tk := key
-			tv := val
-			body.Answers[tk] = tv
+		body.Answers = make([]*jsonAgreementAnswerTransport, len(in.Answers))
+		for i, val := range in.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = encodeAgreementAnswerToAgreementAnswerTransport(val)
 		}
 		body.Examples = make([]*jsonAcceptanceExampleTransport, len(in.Examples))
 		for i, val := range in.Examples {
@@ -75667,11 +75843,13 @@ func DecodeAgreementReview(data []byte) (out *AgreementReview, err error) {
 			}
 			out.Predecessors[i] = decodeChangeRevisionTransportToChangeRevision(val)
 		}
-		out.Answers = make(map[string]string, len(body.Answers))
-		for key, val := range body.Answers {
-			tk := key
-			tv := val
-			out.Answers[tk] = tv
+		out.Answers = make([]*AgreementAnswer, len(body.Answers))
+		for i, val := range body.Answers {
+			if val == nil {
+				out.Answers[i] = nil
+				continue
+			}
+			out.Answers[i] = decodeAgreementAnswerTransportToAgreementAnswer(val)
 		}
 		out.Examples = make([]*AcceptanceExample, len(body.Examples))
 		for i, val := range body.Examples {
@@ -149888,6 +150066,16 @@ func decodeAgreedChangeSummaryTransportToAgreedChangeSummary(v *jsonAgreedChange
 	return res
 }
 
+func decodeAgreementAnswerTransportToAgreementAnswer(v *jsonAgreementAnswerTransport) *AgreementAnswer {
+	res := &AgreementAnswer{
+		QuestionID: *v.QuestionID,
+		Question:   *v.Question,
+		Answer:     *v.Answer,
+	}
+
+	return res
+}
+
 func decodeAgreementChoiceTransportToAgreementChoice(v *jsonAgreementChoiceTransport) *AgreementChoice {
 	res := &AgreementChoice{
 		DecisionKey: *v.DecisionKey,
@@ -149927,11 +150115,13 @@ func decodeAgreementReviewTransportToAgreementReview(v *jsonAgreementReviewTrans
 		}
 		res.Predecessors[i] = decodeChangeRevisionTransportToChangeRevision(val)
 	}
-	res.Answers = make(map[string]string, len(v.Answers))
-	for key, val := range v.Answers {
-		tk := key
-		tv := val
-		res.Answers[tk] = tv
+	res.Answers = make([]*AgreementAnswer, len(v.Answers))
+	for i, val := range v.Answers {
+		if val == nil {
+			res.Answers[i] = nil
+			continue
+		}
+		res.Answers[i] = decodeAgreementAnswerTransportToAgreementAnswer(val)
 	}
 	res.Examples = make([]*AcceptanceExample, len(v.Examples))
 	for i, val := range v.Examples {
@@ -159076,6 +159266,16 @@ func encodeAgreedChangeSummaryToAgreedChangeSummaryTransport2(v *AgreedChangeSum
 	return res
 }
 
+func encodeAgreementAnswerToAgreementAnswerTransport(v *AgreementAnswer) *jsonAgreementAnswerTransport {
+	res := &jsonAgreementAnswerTransport{
+		QuestionID: &v.QuestionID,
+		Question:   &v.Question,
+		Answer:     &v.Answer,
+	}
+
+	return res
+}
+
 func encodeAgreementChoiceToAgreementChoiceTransport(v *AgreementChoice) *jsonAgreementChoiceTransport {
 	res := &jsonAgreementChoiceTransport{
 		DecisionKey: &v.DecisionKey,
@@ -159115,11 +159315,13 @@ func encodeAgreementReviewToAgreementReviewTransport(v *AgreementReview) *jsonAg
 		}
 		res.Predecessors[i] = encodeChangeRevisionToChangeRevisionTransport(val)
 	}
-	res.Answers = make(map[string]string, len(v.Answers))
-	for key, val := range v.Answers {
-		tk := key
-		tv := val
-		res.Answers[tk] = tv
+	res.Answers = make([]*jsonAgreementAnswerTransport, len(v.Answers))
+	for i, val := range v.Answers {
+		if val == nil {
+			res.Answers[i] = nil
+			continue
+		}
+		res.Answers[i] = encodeAgreementAnswerToAgreementAnswerTransport(val)
 	}
 	res.Examples = make([]*jsonAcceptanceExampleTransport, len(v.Examples))
 	for i, val := range v.Examples {
@@ -159159,11 +159361,13 @@ func encodeAgreementReviewToAgreementReviewTransport2(v *AgreementReview) *jsonA
 		}
 		res.Predecessors[i] = encodeChangeRevisionToChangeRevisionTransport(val)
 	}
-	res.Answers = make(map[string]string, len(v.Answers))
-	for key, val := range v.Answers {
-		tk := key
-		tv := val
-		res.Answers[tk] = tv
+	res.Answers = make([]*jsonAgreementAnswerTransport, len(v.Answers))
+	for i, val := range v.Answers {
+		if val == nil {
+			res.Answers[i] = nil
+			continue
+		}
+		res.Answers[i] = encodeAgreementAnswerToAgreementAnswerTransport(val)
 	}
 	res.Examples = make([]*jsonAcceptanceExampleTransport, len(v.Examples))
 	for i, val := range v.Examples {
@@ -172857,6 +173061,58 @@ func validateAgreedChangeSummaryJSONValue(path string, value any, description st
 	return nil
 }
 
+// validateAgreementAnswerJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAgreementAnswerJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "answer":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Option the person chose and this proposal implements.",
+			); err != nil {
+				return err
+			}
+		case "question":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The question the answer resolves.",
+			); err != nil {
+				return err
+			}
+		case "question_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Stable identifier used to submit the answer in confirm_intent.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"answer",
+				"question",
+				"question_id",
+			})
+		}
+	}
+	return nil
+}
+
 // validateAgreementChoiceJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateAgreementChoiceJSONValue(path string, value any, description string) error {
 	field := path
@@ -173334,7 +173590,7 @@ func validateAgreementReviewJSONValue(path string, value any, description string
 		case "answers":
 			if err := validateAgreementReviewJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The draft answers to the proposal's brief questions, as validated against that revision. Empty when there are no answers.",
+				typed[key], "The draft answers to the proposal's brief questions, in question order. Show each question and answer together. Send the answers in confirm_intent keyed by question_id. Empty when there are no answers.",
 			); err != nil {
 				return err
 			}
@@ -173386,21 +173642,19 @@ func validateAgreementReviewJSONValue2(path string, value any, description strin
 		field = "$payload"
 	}
 	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
 	}
-	typed, ok := value.(map[string]any)
+	typed, ok := value.([]any)
 	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		if err := validateAcceptanceExampleJSONValue2(
-			generatedJSONChildPath(path, key, true),
-			typed[key], description,
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateAgreementAnswerJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
 		); err != nil {
 			return err
 		}
@@ -220455,6 +220709,42 @@ func checkAgreedChangeSummaryAgreedChangeSummaryValue(in *AgreedChangeSummary, a
 	return "", nil
 }
 
+// checkAgreementAnswerValue checks text and cycles before conversion.
+func checkAgreementAnswerValue(in *AgreementAnswer) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkAgreementAnswerAgreementAnswerValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkAgreementAnswerAgreementAnswerValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkAgreementAnswerAgreementAnswerValue(in *AgreementAnswer, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.QuestionID)) {
+			return generatedJSONChildPath("", "question_id", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Question)) {
+			return generatedJSONChildPath("", "question", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Answer)) {
+			return generatedJSONChildPath("", "answer", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
 // checkAgreementChoiceValue checks text and cycles before conversion.
 func checkAgreementChoiceValue(in *AgreementChoice) error {
 	if in == nil {
@@ -220713,13 +221003,11 @@ func checkAgreementReviewAgreementReviewValue(in *AgreementReview, active map[an
 				return generatedJSONChildPath(generatedJSONChildPath("", "predecessors", false), strconv.Itoa(index1), true) + suffix, err
 			}
 		}
-		for key1, item1 := range in.Answers {
+		for index1, item1 := range in.Answers {
+			_ = index1
 			_ = item1
-			if !utf8.ValidString(string(key1)) {
-				return generatedJSONChildPath("", "answers", false), fmt.Errorf("invalid UTF-8 map key")
-			}
-			if !utf8.ValidString(string(item1)) {
-				return generatedJSONChildPath(generatedJSONChildPath("", "answers", false), string(key1), true), fmt.Errorf("invalid UTF-8")
+			if suffix, err := checkAgreementAnswerAgreementAnswerValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "answers", false), strconv.Itoa(index1), true) + suffix, err
 			}
 		}
 		for index1, item1 := range in.Examples {

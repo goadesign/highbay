@@ -129,7 +129,7 @@ function confirmationFor({ subject, review }: ReviewedProposal, options?: Agreem
     reviewed_predecessors: review.predecessors,
     reviewed_choices: review.choices,
     reviewed_removals: review.removals,
-    answers: review.answers,
+    answers: Object.fromEntries(review.answers.map(({ question_id, answer }) => [question_id, answer])),
     examples: review.examples,
     ...options,
   };
