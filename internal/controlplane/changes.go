@@ -52,6 +52,7 @@ type projectChanges struct {
 	landed           bool
 	activity         []*genhighbay.WorkspaceActivity
 	testRepair       *genhighbay.TestRepair
+	discardedRepairs []*genhighbay.DiscardedRepair
 	testerRecovery   *genhighbay.TesterCheckRecovery
 	copyUpdates      []*genhighbay.WorkingCopyUpdate
 	migration        *genhighbay.RepositoryMigration
@@ -427,14 +428,21 @@ func (c *ControlPlane) readProjectChanges(
 	var adoption string
 	var slotCheck *genhighbay.RepositoryCheckActivity
 	var (
-		story      storyEvaluationVersion
-		draftState *string
-		testRepair *genhighbay.TestRepair
+		story            storyEvaluationVersion
+		draftState       *string
+		testRepair       *genhighbay.TestRepair
+		discardedRepairs []*genhighbay.DiscardedRepair
 	)
 	if initializing == nil {
 		if owner == c.team.Owner {
 			testRepair, err = c.readTestRepairOverview(ctx)
 			if err != nil {
+				return nil, err
+			}
+			discardedRepairs, err = c.discardedRepairViews()
+			if err != nil {
+				span.RecordError(err)
+				span.SetStatus(codes.Error, "read discarded repairs")
 				return nil, err
 			}
 		}
@@ -671,7 +679,8 @@ func (c *ControlPlane) readProjectChanges(
 		held: held, heldID: saved.ChangeID, target: target, agreements: agreements,
 		checkableMerges: checkable, mergedChanges: merged, currentDesign: currentDesign, targetBranchCommit: targetBranchCommit,
 		waitingEnhancement: waitingEnhancement, requiredFixes: requiredFixes,
-		workspaceTeam: workspaceTeam, testRepair: testRepair, migration: migration, storyEvaluation: story,
+		workspaceTeam: workspaceTeam, testRepair: testRepair, discardedRepairs: discardedRepairs,
+		migration: migration, storyEvaluation: story,
 		architectOwesWork: architectWork, landed: landed,
 		testerRecovery:  tester.recovery(placed.savedOpenBuild(provenance)),
 		copyUpdates:     c.workingCopyUpdates(placed.savedOpenBuild(provenance), projectBuild.CopyUpdates),
@@ -706,6 +715,7 @@ func (c *ControlPlane) readProjectChanges(
 		WorkspaceBuild     string                                  `json:"workspace_build"`
 		Adoption           string                                  `json:"adoption,omitempty"`
 		TestRepair         *genhighbay.TestRepair                  `json:"test_repair,omitempty"`
+		DiscardedRepairs   []*genhighbay.DiscardedRepair           `json:"discarded_repairs,omitempty"`
 		Migration          *genhighbay.RepositoryMigration         `json:"migration,omitempty"`
 		TesterRecovery     *genhighbay.TesterCheckRecovery         `json:"tester_check_recovery,omitempty"`
 		CopyUpdates        []*genhighbay.WorkingCopyUpdate         `json:"working_copy_updates,omitempty"`
@@ -734,7 +744,7 @@ func (c *ControlPlane) readProjectChanges(
 		Unreadable         []*genhighbay.UnreadableWorkspaceChange `json:"unreadable,omitempty"`
 		Activity           []*genhighbay.WorkspaceActivity         `json:"activity,omitempty"`
 		TerminalRequests   []*genhighbay.WorkspaceAgentRequest     `json:"terminal_requests,omitempty"`
-	}{ViewsPageScriptSHA256, adoption, testRepair, migration, state.testerRecovery, state.copyUpdates, designing, deliveries, briefOutcomes, changeWire, buildVersions, studioVersions, currentDesign, approvalAvailable, team, workspaceTeam.PersonQuestions, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
+	}{ViewsPageScriptSHA256, adoption, testRepair, discardedRepairs, migration, state.testerRecovery, state.copyUpdates, designing, deliveries, briefOutcomes, changeWire, buildVersions, studioVersions, currentDesign, approvalAvailable, team, workspaceTeam.PersonQuestions, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
 		openBuild, targetWire, agreements, requiredFixes, checkable, unreadableNames, unknown, state.activity,
 		state.terminalRequests})
 	if err != nil {

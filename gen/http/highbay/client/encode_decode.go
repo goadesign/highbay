@@ -9948,6 +9948,137 @@ func DecodeGetServiceImportFileResponse(decoder func(*http.Response) goahttp.Dec
 	}
 }
 
+// BuildReopenDiscardedRepairRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service "reopen_discarded_repair"
+// endpoint
+func (c *Client) BuildReopenDiscardedRepairRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		id string
+	)
+	{
+		p, ok := v.(*highbay.ReopenDiscardedRepairPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "reopen_discarded_repair", "*highbay.ReopenDiscardedRepairPayload", v)
+		}
+		id = p.ID
+	}
+
+	rawPath := fmt.Sprintf("/workspace/discarded-repairs/%v/reopen", url.PathEscape(fmt.Sprint(id)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ReopenDiscardedRepairHighbayPath(id), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "reopen_discarded_repair", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeReopenDiscardedRepairRequest returns an encoder for requests sent to
+// the highbay reopen_discarded_repair server.
+func EncodeReopenDiscardedRepairRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.ReopenDiscardedRepairPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "reopen_discarded_repair", "*highbay.ReopenDiscardedRepairPayload", v)
+		}
+		body := NewReopenDiscardedRepairRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "reopen_discarded_repair", err)
+		}
+		return nil
+	}
+}
+
+// DecodeReopenDiscardedRepairResponse returns a decoder for responses returned
+// by the highbay reopen_discarded_repair endpoint. restoreBody controls
+// whether the response body should be restored after having been read.
+// DecodeReopenDiscardedRepairResponse may return the following errors:
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - error: internal error
+func DecodeReopenDiscardedRepairResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "reopen_discarded_repair", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "reopen_discarded_repair", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusNoContent:
+			return nil, nil
+		case http.StatusForbidden:
+			var (
+				body ReopenDiscardedRepairForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "reopen_discarded_repair", err)
+			}
+			err = ValidateReopenDiscardedRepairForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "reopen_discarded_repair", err)
+			}
+			return nil, NewReopenDiscardedRepairForbidden(&body)
+		case http.StatusNotFound:
+			var (
+				body ReopenDiscardedRepairNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "reopen_discarded_repair", err)
+			}
+			err = ValidateReopenDiscardedRepairNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "reopen_discarded_repair", err)
+			}
+			return nil, NewReopenDiscardedRepairNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body ReopenDiscardedRepairConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "reopen_discarded_repair", err)
+			}
+			err = ValidateReopenDiscardedRepairConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "reopen_discarded_repair", err)
+			}
+			return nil, NewReopenDiscardedRepairConflict(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "reopen_discarded_repair", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "reopen_discarded_repair", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildGetWorkspaceRequest instantiates a HTTP request object with method and
 // path set to call the "highbay" service "get_workspace" endpoint
 func (c *Client) BuildGetWorkspaceRequest(ctx context.Context, v any) (*http.Request, error) {
@@ -13926,6 +14057,23 @@ func (c *Client) BuildDiscardLegacyCleanupRequest(ctx context.Context, v any) (*
 	return req, nil
 }
 
+// EncodeDiscardLegacyCleanupRequest returns an encoder for requests sent to
+// the highbay discard_legacy_cleanup server.
+func EncodeDiscardLegacyCleanupRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.DiscardLegacyCleanupPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "discard_legacy_cleanup", "*highbay.DiscardLegacyCleanupPayload", v)
+		}
+		values := req.URL.Query()
+		if p.ReopenedFrom != nil {
+			values.Add("reopened_from", *p.ReopenedFrom)
+		}
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
 // DecodeDiscardLegacyCleanupResponse returns a decoder for responses returned
 // by the highbay discard_legacy_cleanup endpoint. restoreBody controls whether
 // the response body should be restored after having been read.
@@ -15096,6 +15244,23 @@ func (c *Client) BuildDiscardTestRepairRequest(ctx context.Context, v any) (*htt
 	}
 
 	return req, nil
+}
+
+// EncodeDiscardTestRepairRequest returns an encoder for requests sent to the
+// highbay discard_test_repair server.
+func EncodeDiscardTestRepairRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.DiscardTestRepairPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "discard_test_repair", "*highbay.DiscardTestRepairPayload", v)
+		}
+		values := req.URL.Query()
+		if p.ReopenedFrom != nil {
+			values.Add("reopened_from", *p.ReopenedFrom)
+		}
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
 }
 
 // DecodeDiscardTestRepairResponse returns a decoder for responses returned by
@@ -32307,6 +32472,7 @@ func unmarshalReadingSavedRepositoryCheckResponseBodyToHighbayReadingSavedReposi
 func unmarshalTestRepairResponseBodyToHighbayTestRepair(v *TestRepairResponseBody) *highbay.TestRepair {
 	res := &highbay.TestRepair{
 		RepairID:      highbay.TestRepairID(*v.RepairID),
+		ReopenedFrom:  v.ReopenedFrom,
 		BaseCommit:    highbay.RepositoryCommit(*v.BaseCommit),
 		TargetBranch:  *v.TargetBranch,
 		State:         highbay.TestRepairState(*v.State),
@@ -32496,6 +32662,23 @@ func unmarshalRepairApprovalUnavailableResponseBodyToHighbayRepairApprovalUnavai
 	return res
 }
 
+// unmarshalDiscardedRepairResponseBodyToHighbayDiscardedRepair builds a value
+// of type *highbay.DiscardedRepair from a value of type
+// *DiscardedRepairResponseBody.
+func unmarshalDiscardedRepairResponseBodyToHighbayDiscardedRepair(v *DiscardedRepairResponseBody) *highbay.DiscardedRepair {
+	res := &highbay.DiscardedRepair{
+		ID:            *v.ID,
+		RetentionID:   *v.RetentionID,
+		Kind:          *v.Kind,
+		Folder:        *v.Folder,
+		Branch:        *v.Branch,
+		CopyAvailable: *v.CopyAvailable,
+		ReopenBlocker: v.ReopenBlocker,
+	}
+
+	return res
+}
+
 // unmarshalTesterCheckRecoveryResponseBodyToHighbayTesterCheckRecovery builds
 // a value of type *highbay.TesterCheckRecovery from a value of type
 // *TesterCheckRecoveryResponseBody.
@@ -32644,6 +32827,7 @@ func unmarshalRepositoryMigrationResponseBodyToHighbayRepositoryMigration(v *Rep
 func unmarshalLegacyCleanupResponseBodyToHighbayLegacyCleanup(v *LegacyCleanupResponseBody) *highbay.LegacyCleanup {
 	res := &highbay.LegacyCleanup{
 		CleanupID:     highbay.LegacyCleanupID(*v.CleanupID),
+		ReopenedFrom:  v.ReopenedFrom,
 		State:         highbay.LegacyCleanupState(*v.State),
 		BaseCommit:    highbay.RepositoryCommit(*v.BaseCommit),
 		WorkerAction:  highbay.RepairWorkerAction(*v.WorkerAction),

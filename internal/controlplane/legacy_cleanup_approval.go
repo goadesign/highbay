@@ -40,8 +40,8 @@ func (c *ControlPlane) ApproveLegacyCleanup(
 	return c.legacyCleanupResult(ctx, start), nil
 }
 
-// DiscardLegacyCleanup stops the exact attempt before removing its private
-// checkout. A running accepted Story still owns its checkout inputs.
+// DiscardLegacyCleanup stops the exact attempt and keeps its private checkout.
+// A running accepted Story still owns its checkout inputs.
 func (c *ControlPlane) DiscardLegacyCleanup(
 	ctx context.Context, p *genhighbay.DiscardLegacyCleanupPayload,
 ) (*genhighbay.LegacyCleanup, error) {
@@ -51,7 +51,7 @@ func (c *ControlPlane) DiscardLegacyCleanup(
 	c.workspaceMu.Lock()
 	defer c.workspaceMu.Unlock()
 	c.mu.Lock()
-	start, task, err := c.admitLegacyCleanupDiscard(p.CleanupID)
+	start, task, err := c.admitLegacyCleanupDiscard(p.CleanupID, p.ReopenedFrom)
 	c.mu.Unlock()
 	if err != nil {
 		return nil, err
@@ -113,6 +113,7 @@ func (c *ControlPlane) legacyCleanupResult(ctx context.Context, start migrationA
 	result := &genhighbay.LegacyCleanup{
 		CleanupID: cleanup.ID, BaseCommit: cleanup.Base, State: genhighbay.LegacyCleanupState(state), Candidate: candidate,
 		WorkerAction: "none", DiffAvailable: c.repositoryDiffAvailable(cleanup.diffOperation()),
+		ReopenedFrom: c.reopenedFrom(string(cleanup.ID)),
 	}
 	if action := c.repositoryWorkerAction(CallerLegacyCleanup, cleanup.workerHandle(), state); action != "none" &&
 		c.requireMigrationCheckout(ctx, *start.binding, cleanup.Base) == nil {
@@ -157,6 +158,11 @@ func (c *ControlPlane) requireLegacyCleanupApproval(
 	}
 	migration := *start.binding
 	cleanup := *migration.Cleanup
+	if pending, err := c.discardPending(string(cleanup.ID)); err != nil {
+		return err
+	} else if pending {
+		return genhighbay.MakeConflict(errors.New("The cleanup is being discarded."))
+	}
 	if c.serverCtx.Err() != nil {
 		return genhighbay.MakeUnavailable(errors.New("the project server is shutting down"))
 	}
@@ -341,7 +347,7 @@ func (c *ControlPlane) settleLegacyMergeError(
 }
 
 // admitLegacyCleanupDiscard persists the owner's discard before stopping the worker.
-func (c *ControlPlane) admitLegacyCleanupDiscard(id genhighbay.LegacyCleanupID) (migrationAuthorization, *repositoryWorkTask, error) {
+func (c *ControlPlane) admitLegacyCleanupDiscard(id genhighbay.LegacyCleanupID, reopenedFrom *string) (migrationAuthorization, *repositoryWorkTask, error) {
 	start, err := c.legacyCleanupByID(id)
 	if err != nil {
 		return migrationAuthorization{}, nil, err
@@ -355,6 +361,20 @@ func (c *ControlPlane) admitLegacyCleanupDiscard(id genhighbay.LegacyCleanupID) 
 		return migrationAuthorization{}, nil, genhighbay.MakeConflict(errors.New("wait for the migration Story check to finish before discarding its checkout"))
 	}
 	if cleanup.State != "discarded" && cleanup.State != "discarding" {
+		pending, err := c.discardPending(string(id))
+		if err != nil {
+			return migrationAuthorization{}, nil, err
+		}
+		if !pending {
+			if err := c.checkDiscardVersion(string(id), reopenedFrom); err != nil {
+				return migrationAuthorization{}, nil, err
+			}
+			if err := c.beginDiscardedRepair(discardedRepair{
+				Cleanup: cleanup, MigrationID: start.changeID, Checkout: cleanup.checkout(c.cards.dir, *start.binding),
+			}); err != nil {
+				return migrationAuthorization{}, nil, err
+			}
+		}
 		cleanup.State, cleanup.Message = "discarding", ""
 		if err := start.save(c.cards); err != nil {
 			return migrationAuthorization{}, nil, err
@@ -363,14 +383,16 @@ func (c *ControlPlane) admitLegacyCleanupDiscard(id genhighbay.LegacyCleanupID) 
 	return start, c.repositoryTask(string(cleanup.ID)), nil
 }
 
-// finishLegacyCleanupDiscard stops the worker and removes only its isolated copy.
+// finishLegacyCleanupDiscard stops the worker and publishes its retained copy.
 func (c *ControlPlane) finishLegacyCleanupDiscard(ctx context.Context, start *migrationAuthorization) error {
 	migration := *start.binding
 	cleanup := migration.Cleanup
 	if err := c.team.Service.StopLegacyCleanupWorker(ctx, cleanup.workerHandle()); err != nil {
 		return err
 	}
-	message, err := c.discardRepositoryCheckout(ctx, cleanup.checkout(c.cards.dir, migration), migration.Target)
+	message, err := c.keepDiscardedRepair(ctx, discardedRepair{
+		Cleanup: cleanup, MigrationID: start.changeID, Checkout: cleanup.checkout(c.cards.dir, migration),
+	}, migration.Target)
 	if err != nil {
 		return err
 	}

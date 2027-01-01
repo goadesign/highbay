@@ -131,9 +131,6 @@ func TestRepairRecoveryCanBeDiscarded(t *testing.T) {
 	assert.NoDirExists(t, stopped.worktree(cp.cards.dir))
 	user := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, Kind: CallerUser})
 	checkout := unproven.checkout(cp.cards.dir)
-	message, err := cp.discardRepositoryCheckout(user, checkout, unproven.Target)
-	require.NoError(t, err)
-	assert.Empty(t, message, "Discard must not report keeping a branch it did not find")
 	// The replacement repository can contain a ref with the same name. With no
 	// linked worktree to establish ownership, Discard must leave that ref alone.
 	branch := checkout.Branch
@@ -160,8 +157,8 @@ func TestRepairRecoveryCanBeDiscarded(t *testing.T) {
 	require.True(t, found)
 	assert.Equal(t, genhighbay.TestRepairState("discarded"), settled.State)
 	assert.Empty(t, settled.Message)
-	assert.NoDirExists(t, checkout.Directory)
-	assert.Empty(t, adoptionTestGit(t, repo, "branch", "--list", checkout.Branch))
+	assert.DirExists(t, checkout.Directory)
+	assert.Equal(t, string(target.Commit), adoptionTestGit(t, repo, "rev-parse", "refs/heads/"+checkout.Branch))
 
 	// Block the accepted worker at preparation until Discard cancels it.
 	// Discard holds workspaceMu while it waits for the worker to finish.

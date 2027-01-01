@@ -497,14 +497,14 @@ checks the Git settings and the original branch before every attempt to write.
 Recovery at the exact landed commit completes the saved approval without
 another Git write.
 
-When the owner discards a repair or cleanup, Highbay
-stops its worker and removes its verified linked worktree and private branch.
-If the workspace identity changed and the isolated folder no longer has a
-verified Git link, Highbay ends the attempt, leaves Git refs alone, and reports
-where the owner can recover the retained files. When the isolated folder is
-absent, Highbay requires the original workspace identity to remove the private
-branch. A discard that encounters an inspection error without evidence of a
-changed workspace remains pending for retry.
+When the owner discards a repair or cleanup, the cards store saves the original
+attempt before changing its active phase. Highbay stops its task and agent,
+revokes the agent's credential, and records the retained linked worktree and
+branch in **Discarded repairs**. A restart completes an accepted discard by
+attempt ID. Reopening uses the same copy and registration, and checks the active
+slot before and after restart. A later Skip or merge makes the old copy available
+for inspection only. A missing or replaced copy stops a reopened attempt before
+Highbay launches its agent.
 
 `init_project` stages and checks the starter before publication and writes a
 random workspace identity token into `.git/highbay-workspace-id` (inside Git

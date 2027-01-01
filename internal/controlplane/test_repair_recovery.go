@@ -17,6 +17,7 @@ import (
 // for its files then settles before the saved requests read it. When the saved adoption
 // cannot be read, the pass that first reads it resumes the import scan.
 func (c *ControlPlane) resumeFirstUseWork() {
+	c.resumeDiscardedReopens()
 	c.resumeDependencyCheck()
 	c.resumeHeldBaseline()
 	if err := c.resumeAdoptionImports(); err != nil && !expectedRequestRefusal(err) {
@@ -34,13 +35,22 @@ func (c *ControlPlane) resumeTestRepair() {
 	defer c.workspaceMu.RUnlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	repair, found, err := c.cards.loadTestRepair()
+	repair, found, err := c.loadTestRepairDiscardState()
 	if err != nil {
 		otel.Handle(err)
 		return
 	}
 	if !found {
 		return
+	}
+	if repair.State != "discarded" && repair.State != "discarding" && repair.State != "merged" && repair.State != "merging" {
+		if err := c.verifyResumedDiscardedCopy(string(repair.ID), repair.checkout(c.cards.dir)); err != nil {
+			repair.State, repair.Message = "setup_failed", err.Error()
+			if err := c.cards.saveTestRepair(repair); err != nil {
+				otel.Handle(err)
+			}
+			return
+		}
 	}
 	switch repair.State {
 	case "working", "preparing":
@@ -85,7 +95,7 @@ func (c *ControlPlane) reconcileRepairWrite(expected testRepairRecord) {
 	c.workspaceMu.Lock()
 	defer c.workspaceMu.Unlock()
 	c.mu.RLock()
-	current, found, err := c.cards.loadTestRepair()
+	current, found, err := c.loadTestRepairDiscardState()
 	c.mu.RUnlock()
 	if err != nil {
 		otel.Handle(err)

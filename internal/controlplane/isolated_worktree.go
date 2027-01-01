@@ -52,47 +52,6 @@ type (
 	}
 )
 
-// discardRepositoryCheckout removes the saved attempt's verified linked
-// worktree. Without a verified link, a changed workspace ends the attempt
-// without removing files or refs. Inspection failures in an unchanged
-// workspace leave the discard pending for retry.
-func (c *ControlPlane) discardRepositoryCheckout(
-	ctx context.Context, checkout isolatedWorktree, target adoptionTarget,
-) (string, error) {
-	present, linkErr := checkout.inspectLink(ctx)
-	if linkErr != nil && !present {
-		return "", linkErr
-	}
-	if !present || linkErr != nil {
-		root, err := c.openBoundAdoptionRoot(target)
-		if errors.Is(err, ErrWorkspaceReplaced) || (!present && errors.Is(err, fs.ErrNotExist)) {
-			if err := ctx.Err(); err != nil {
-				return "", err
-			}
-			if present {
-				return fmt.Sprintf("Discard finished. The checkout changed, so Highbay kept this folder for recovery.\n%s", checkout.Directory), nil
-			}
-			return checkout.retainedBranchNotice(ctx)
-		}
-		if err != nil {
-			return "", err
-		}
-		if err := errors.Join(linkErr, root.Close()); err != nil {
-			return "", err
-		}
-	}
-	tip, err := checkout.branchTip(ctx)
-	if err != nil {
-		return "", err
-	}
-	if present {
-		if _, err := runMergeGit(ctx, checkout.Repo, os.DevNull, "", "worktree", "remove", "--force", "--", checkout.Directory); err != nil {
-			return "", err
-		}
-	}
-	return "", checkout.deleteBranch(ctx, tip)
-}
-
 // cleanUpMergedCheckout removes the private working copy and branch of a
 // candidate that landed as commit, when that loses nothing, and returns the
 // notice the merged record saves: "" when it kept nothing. The merge has
@@ -129,7 +88,7 @@ func (w isolatedWorktree) retainedBranchNotice(ctx context.Context) (string, err
 	if tip == "" || err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("Highbay left branch %s in the checkout because it could not verify the original workspace.", w.Branch), nil
+	return fmt.Sprintf("Highbay kept branch %s because the original working copy is unavailable.", w.Branch), nil
 }
 
 // create checks out the starting commit in a separate linked

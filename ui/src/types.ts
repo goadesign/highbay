@@ -650,6 +650,16 @@ export interface DesignUpdates {
 
 export type DetachedWorkingCopy = Record<string, never>;
 
+export interface DiscardedRepair {
+  branch: string;
+  copy_available: boolean;
+  folder: string;
+  id: string;
+  kind: "test_repair" | "legacy_cleanup";
+  reopen_blocker?: string;
+  retention_id: string;
+}
+
 export interface DraftAmbiguityAnswers {
   answers: Record<string, string>;
   change_id: string;
@@ -869,6 +879,7 @@ export interface LegacyCleanup {
   cleanup_id: string;
   diff_available: boolean;
   message?: string;
+  reopened_from?: string;
   state: "preparing" | "working" | "checking" | "verifying_story" | "ready_for_approval" | "setup_failed" | "interrupted" | "merging" | "merged" | "discarding" | "discarded";
   worker_action: "none" | "resume" | "retry";
 }
@@ -1212,6 +1223,10 @@ export interface RefusedImport {
 }
 
 export type RemovedBriefOutcome = Record<string, never>;
+
+export interface ReopenDiscardedRepairRequestBody {
+  retention_id: string;
+}
 
 export type RepairApprovalAvailable = Record<string, never>;
 
@@ -2401,6 +2416,7 @@ export interface TestRepair {
   diff_available: boolean;
   message?: string;
   reason: ({ "type": "failed_baseline"; "value": BaselineCheck } | { "type": "dependency_floor"; "value": DependencyFloorBlock });
+  reopened_from?: string;
   repair_id: string;
   running_check?: RepositoryCheckObservation;
   state: "preparing" | "working" | "checking" | "ready_for_approval" | "interrupted" | "merging" | "merged" | "discarding" | "discarded" | "setup_failed";
@@ -2866,6 +2882,7 @@ export interface WorkspaceOverview {
   conversation_activity?: ConversationActivity;
   current_design_source?: CurrentDesignSource;
   designing: WorkspaceChange[];
+  discarded_repairs: DiscardedRepair[];
   has_current_design: boolean;
   initializing_phase?: string;
   merged: MergedChange[];
@@ -3028,6 +3045,7 @@ export interface StartLegacyCleanupRequest {
 export type ApproveLegacyCleanupRequest = ApproveLegacyCleanupRequestBody & { "cleanup_id": string };
 
 export interface DiscardLegacyCleanupRequest {
+  "reopened_from"?: string;
   "cleanup_id": string;
 }
 
@@ -3051,8 +3069,11 @@ export type ApproveTestRepairRequest = ApproveLegacyCleanupRequestBody & { "repa
 export type RecoverRepositoryDiffRequest = RecoverRepositoryDiffRequestBody;
 
 export interface DiscardTestRepairRequest {
+  "reopened_from"?: string;
   "repair_id": string;
 }
+
+export type ReopenDiscardedRepairRequest = ReopenDiscardedRepairRequestBody & { "id": string };
 
 export interface GetTestRepairDiffRequest {
   "cursor"?: string;
@@ -3420,6 +3441,7 @@ export interface Operations {
   approve_test_repair: { request: ApproveTestRepairRequest; result: TestRepair; failure: ServerError };
   recover_repository_diff: { request: RecoverRepositoryDiffRequest; result: undefined; failure: ServerError };
   discard_test_repair: { request: DiscardTestRepairRequest; result: TestRepair; failure: ServerError };
+  reopen_discarded_repair: { request: ReopenDiscardedRepairRequest; result: undefined; failure: ServerError };
   get_test_repair_diff: { request: GetTestRepairDiffRequest; result: RepairDiffPage; failure: ServerError };
   get_test_repair_file: { request: GetTestRepairFileRequest; result: RepairFileComparison; failure: ServerError };
   get_test_repair_file_source: { request: GetTestRepairFileSourceRequest; result: CheckedFileSource; failure: ServerError };
@@ -3732,7 +3754,12 @@ function encodeApproveLegacyCleanup(request: ApproveLegacyCleanupRequest): Encod
 }
 
 function encodeDiscardLegacyCleanup(request: DiscardLegacyCleanupRequest): EncodedRequest {
-  return { path: "/workspace/adoption/cleanups/" + encodeURIComponent(String(request.cleanup_id)) + "/discard", body: undefined };
+  const query = new URLSearchParams();
+  if (request.reopened_from !== undefined) {
+    query.set("reopened_from", String(request.reopened_from));
+  }
+  const search = query.toString();
+  return { path: "/workspace/adoption/cleanups/" + encodeURIComponent(String(request.cleanup_id)) + "/discard" + (search === "" ? "" : "?" + search), body: undefined };
 }
 
 function encodeGetLegacyCleanupDiff(request: GetLegacyCleanupDiffRequest): EncodedRequest {
@@ -3770,7 +3797,17 @@ function encodeRecoverRepositoryDiff(request: RecoverRepositoryDiffRequest): Enc
 }
 
 function encodeDiscardTestRepair(request: DiscardTestRepairRequest): EncodedRequest {
-  return { path: "/workspace/adoption/repairs/" + encodeURIComponent(String(request.repair_id)) + "/discard", body: undefined };
+  const query = new URLSearchParams();
+  if (request.reopened_from !== undefined) {
+    query.set("reopened_from", String(request.reopened_from));
+  }
+  const search = query.toString();
+  return { path: "/workspace/adoption/repairs/" + encodeURIComponent(String(request.repair_id)) + "/discard" + (search === "" ? "" : "?" + search), body: undefined };
+}
+
+function encodeReopenDiscardedRepair(request: ReopenDiscardedRepairRequest): EncodedRequest {
+  const { id: _id, ...payload } = request;
+  return { path: "/workspace/discarded-repairs/" + encodeURIComponent(String(request.id)) + "/reopen", body: JSON.stringify(payload) };
 }
 
 function encodeGetTestRepairDiff(request: GetTestRepairDiffRequest): EncodedRequest {
@@ -4448,6 +4485,10 @@ function decodeDiscardTestRepairFailure(_status: number, value: unknown): value 
   return isServerError(value);
 }
 
+function decodeReopenDiscardedRepairFailure(_status: number, value: unknown): value is Operations["reopen_discarded_repair"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeGetTestRepairDiffFailure(_status: number, value: unknown): value is Operations["get_test_repair_diff"]["failure"] {
   return isServerError(value);
 }
@@ -4852,6 +4893,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   approve_test_repair: { method: "POST", success: 200, encode: encodeApproveTestRepair, decode: isTestRepair, decodeFailure: decodeApproveTestRepairFailure },
   recover_repository_diff: { method: "POST", success: 204, encode: encodeRecoverRepositoryDiff, decode: isNoContent, decodeFailure: decodeRecoverRepositoryDiffFailure },
   discard_test_repair: { method: "POST", success: 200, encode: encodeDiscardTestRepair, decode: isTestRepair, decodeFailure: decodeDiscardTestRepairFailure },
+  reopen_discarded_repair: { method: "POST", success: 204, encode: encodeReopenDiscardedRepair, decode: isNoContent, decodeFailure: decodeReopenDiscardedRepairFailure },
   get_test_repair_diff: { method: "GET", success: 200, encode: encodeGetTestRepairDiff, decode: isRepairDiffPage, decodeFailure: decodeGetTestRepairDiffFailure },
   get_test_repair_file: { method: "GET", success: 200, encode: encodeGetTestRepairFile, decode: isRepairFileComparison, decodeFailure: decodeGetTestRepairFileFailure },
   get_test_repair_file_source: { method: "GET", success: 200, encode: encodeGetTestRepairFileSource, decode: isCheckedFileSource, decodeFailure: decodeGetTestRepairFileSourceFailure },
@@ -9545,6 +9587,45 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "additionalProperties": false
   },
+  "DiscardedRepair": {
+    "type": "object",
+    "required": [
+      "id",
+      "retention_id",
+      "kind",
+      "folder",
+      "branch",
+      "copy_available"
+    ],
+    "properties": {
+      "branch": {
+        "type": "string"
+      },
+      "copy_available": {
+        "type": "boolean"
+      },
+      "folder": {
+        "type": "string"
+      },
+      "id": {
+        "type": "string"
+      },
+      "kind": {
+        "type": "string",
+        "enum": [
+          "test_repair",
+          "legacy_cleanup"
+        ]
+      },
+      "reopen_blocker": {
+        "type": "string"
+      },
+      "retention_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "DraftAmbiguityAnswers": {
     "type": "object",
     "required": [
@@ -10620,6 +10701,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "boolean"
       },
       "message": {
+        "type": "string"
+      },
+      "reopened_from": {
         "type": "string"
       },
       "state": {
@@ -12604,6 +12688,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   },
   "RemovedBriefOutcome": {
     "type": "object",
+    "additionalProperties": false
+  },
+  "ReopenDiscardedRepairRequestBody": {
+    "type": "object",
+    "required": [
+      "retention_id"
+    ],
+    "properties": {
+      "retention_id": {
+        "type": "string"
+      }
+    },
     "additionalProperties": false
   },
   "RepairApprovalAvailable": {
@@ -19359,6 +19455,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           }
         ]
       },
+      "reopened_from": {
+        "type": "string"
+      },
       "repair_id": {
         "type": "string"
       },
@@ -22750,7 +22849,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "has_current_design",
       "waiting",
       "unreadable",
-      "working_copy_updates"
+      "working_copy_updates",
+      "discarded_repairs"
     ],
     "properties": {
       "activity": {
@@ -22784,6 +22884,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "array",
         "items": {
           "$ref": "#/$defs/WorkspaceChange"
+        }
+      },
+      "discarded_repairs": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/DiscardedRepair"
         }
       },
       "has_current_design": {

@@ -363,7 +363,7 @@ export function WorkspaceAdoptionCards({
       onStartCleanup={(changeID) => void adoption.startLegacyCleanup(changeID)}
       onSkipCleanup={(changeID) => void adoption.skipLegacyCleanup(changeID)}
       onApproveCleanup={(cleanupID, candidateCommit, checkOpID) => void adoption.approveLegacyCleanup(cleanupID, candidateCommit, checkOpID)}
-      onDiscardCleanup={(cleanupID) => void adoption.discardLegacyCleanup(cleanupID)}
+      onDiscardCleanup={(cleanupID) => void adoption.discardLegacyCleanup(cleanupID, migration.cleanup?.reopened_from)}
       onConfirmChange={adoption.setCleanupConfirmed}
       onReviewFiles={(id, opener) => adoption.openReviewFiles("cleanup", id, opener)}
       onRestoreCleanupDiff={(id, commit, check) => void adoption.restoreCandidateDiff("cleanup", id, commit, check)}
@@ -395,7 +395,7 @@ export function WorkspaceAdoptionCards({
           attentionTerminal={repairAttention}
           onResume={(baseCommit) => void adoption.startTestRepair(baseCommit)}
           onApprove={(repairID, candidateCommit, checkOpID) => void adoption.approveTestRepair(repairID, candidateCommit, checkOpID)}
-          onDiscard={(repairID) => void adoption.discardTestRepair(repairID)}
+          onDiscard={(repairID) => void adoption.discardTestRepair(repairID, activeRepair.reopened_from)}
           onConfirmChange={adoption.setRepairConfirmed}
           onReviewFiles={(id, opener) => adoption.openReviewFiles("repair", id, opener)}
           onRestoreDiff={(id, commit, check) => void adoption.restoreCandidateDiff("repair", id, commit, check)}

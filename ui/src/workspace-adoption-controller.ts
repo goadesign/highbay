@@ -13,7 +13,7 @@ import {
 import type { ServiceFilesSource } from "./features/build/build-model";
 import type { Failure, Outcome } from "./transport";
 import type {
-  BaselineTestFailure, GetLegacyCleanupFileSourceRequest,
+  BaselineTestFailure, DiscardedRepair, GetLegacyCleanupFileSourceRequest,
   GetTestRepairFileRequest, LegacyCleanup, Operations, TesterCheckRecovery, TestRepair, WorkspaceAdoption,
   WorkspaceOpenBuild, WorkspaceOverview,
 } from "./types";
@@ -133,6 +133,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     repair: actionState<"start" | "approve" | "discard">(),
     confirmedRepairKey: null as string | null,
     cleanup: actionState<"start" | "skip" | "approve" | "discard">(),
+    discarded: actionState<string>(),
     confirmedCleanupKey: null as string | null,
     evidence: null as Evidence | null,
     get diff(): RepairDiffState { return reviewDiff.diff; },
@@ -155,6 +156,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     state.repair = actionState();
     state.confirmedRepairKey = null;
     state.cleanup = actionState();
+    state.discarded = actionState();
     state.confirmedCleanupKey = null;
     state.storyReport = emptyStoryReport();
   }
@@ -201,7 +203,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   // Replacing action state on sign-in makes old requests stop at either await.
   // settle turns a failed reply into the error it leaves, knowing whether the
   // server answered the reread.
-  async function runAction<Result, Group extends "baseline" | "repair" | "cleanup" | "migration">(
+  async function runAction<Result, Group extends "baseline" | "repair" | "cleanup" | "migration" | "discarded">(
     group: Group,
     step: NonNullable<(typeof state)[Group]["pending"]>,
     request: () => Promise<Outcome<Result>>,
@@ -760,12 +762,12 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     await readEvidence(result);
   }
 
-  function discardTestRepair(repairID: string) {
-    return runAction("repair", "discard", () => host.request("discard_test_repair", { repair_id: repairID }), (repair) => {
+  function discardTestRepair(repairID: string, reopenedFrom?: string) {
+    return runAction("repair", "discard", () => host.request("discard_test_repair", { repair_id: repairID, reopened_from: reopenedFrom }), (repair) => {
       clearCandidateReview("repair", repairID);
       host.acceptDiscard(repair);
       const status = repair.reason.type === "failed_baseline" ? "Baseline test repair discarded." : "Update discarded.";
-      return repair.message === undefined ? status : `${status} ${repair.message}`;
+      return `${status} ${repair.message ?? "To find the working copy, open Discarded repairs in Work."}`;
     });
   }
 
@@ -824,13 +826,19 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     await readEvidence(result);
   }
 
-  function discardLegacyCleanup(cleanupID: string) {
-    return runAction("cleanup", "discard", () => host.request("discard_legacy_cleanup", { cleanup_id: cleanupID }), (cleanup) => {
+  function discardLegacyCleanup(cleanupID: string, reopenedFrom?: string) {
+    return runAction("cleanup", "discard", () => host.request("discard_legacy_cleanup", { cleanup_id: cleanupID, reopened_from: reopenedFrom }), (cleanup) => {
       clearCandidateReview("cleanup", cleanupID);
       host.acceptDiscard(cleanup);
       const status = "Legacy cleanup discarded.";
-      return cleanup.message === undefined ? status : `${status} ${cleanup.message}`;
+      return `${status} ${cleanup.message ?? "To find the working copy, open Discarded repairs in Work."}`;
     });
+  }
+
+  function reopenDiscardedRepair(copy: DiscardedRepair) {
+    return runAction("discarded", copy.retention_id, () => host.request("reopen_discarded_repair", {
+      id: copy.id, retention_id: copy.retention_id,
+    }), () => copy.kind === "legacy_cleanup" ? "Legacy cleanup reopened." : "Test repair reopened.");
   }
 
   function clearCandidateReview(kind: "repair" | "cleanup", subjectID: string) {
@@ -927,6 +935,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     skipLegacyCleanup,
     approveLegacyCleanup,
     discardLegacyCleanup,
+    reopenDiscardedRepair,
     setCleanupConfirmed,
     openCleanupStoryReport,
     retryCleanupStoryReport,

@@ -451,6 +451,7 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"check_legacy_cleanup":           {CallerLegacyCleanup},
 		"start_test_repair":              {CallerUser}, "approve_test_repair": {CallerUser},
 		"discard_test_repair": {CallerUser}, "get_test_repair_diff": {CallerUser},
+		"reopen_discarded_repair":     {CallerUser},
 		"recover_repository_diff":     {CallerUser},
 		"get_test_repair_file":        {CallerUser},
 		"get_test_repair_file_source": {CallerUser},

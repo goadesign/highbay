@@ -43,8 +43,7 @@ func (c *ControlPlane) ApproveTestRepair(
 	return c.testRepairResult(work, merged), nil
 }
 
-// DiscardTestRepair durably ends the named repair and removes only its own
-// branch and registered worktree. The project branch is never modified.
+// DiscardTestRepair stops the named repair and retains its private copy and branch.
 func (c *ControlPlane) DiscardTestRepair(
 	ctx context.Context, p *genhighbay.DiscardTestRepairPayload,
 ) (*genhighbay.TestRepair, error) {
@@ -53,7 +52,7 @@ func (c *ControlPlane) DiscardTestRepair(
 	}
 	c.workspaceMu.Lock()
 	defer c.workspaceMu.Unlock()
-	repair, task, err := c.admitRepairDiscard(p.RepairID)
+	repair, task, err := c.admitRepairDiscard(p.RepairID, p.ReopenedFrom)
 	if err != nil {
 		return nil, err
 	}
@@ -237,7 +236,7 @@ func (c *ControlPlane) admitRepairApproval(
 ) (testRepairRecord, bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	repair, found, err := c.cards.loadTestRepair()
+	repair, found, err := c.loadTestRepairDiscardState()
 	if err != nil {
 		return testRepairRecord{}, false, err
 	}
@@ -527,7 +526,7 @@ func requireCleanRepairWorktree(ctx context.Context, path string) error {
 }
 
 // admitRepairDiscard marks the user's decision before stopping any worker.
-func (c *ControlPlane) admitRepairDiscard(id genhighbay.TestRepairID) (testRepairRecord, *repositoryWorkTask, error) {
+func (c *ControlPlane) admitRepairDiscard(id genhighbay.TestRepairID, reopenedFrom *string) (testRepairRecord, *repositoryWorkTask, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	repair, found, err := c.cards.loadTestRepair()
@@ -542,8 +541,20 @@ func (c *ControlPlane) admitRepairDiscard(id genhighbay.TestRepairID) (testRepai
 		return testRepairRecord{}, nil, genhighbay.MakeConflict(errors.New("a merged or merging repair cannot be discarded"))
 	case "discarded", "discarding":
 	default:
+		pending, err := c.discardPending(string(id))
+		if err != nil {
+			return testRepairRecord{}, nil, err
+		}
+		if !pending {
+			if err := c.checkDiscardVersion(string(id), reopenedFrom); err != nil {
+				return testRepairRecord{}, nil, err
+			}
+			if err := c.beginDiscardedRepair(discardedRepair{Repair: &repair, Checkout: repair.checkout(c.cards.dir)}); err != nil {
+				return testRepairRecord{}, nil, err
+			}
+		}
 		repair.State, repair.Message = "discarding", ""
-		err := c.cards.saveTestRepair(repair)
+		err = c.cards.saveTestRepair(repair)
 		if !savePublished(err) {
 			return testRepairRecord{}, nil, err
 		}
@@ -559,7 +570,7 @@ func (c *ControlPlane) finishRepairDiscard(ctx context.Context, repair testRepai
 	if err := c.team.Service.StopTestRepairWorker(ctx, repair.workerHandle()); err != nil {
 		return testRepairRecord{}, err
 	}
-	message, err := c.discardRepositoryCheckout(ctx, repair.checkout(c.cards.dir), repair.Target)
+	message, err := c.keepDiscardedRepair(ctx, discardedRepair{Repair: &repair, Checkout: repair.checkout(c.cards.dir)}, repair.Target)
 	if err != nil {
 		return testRepairRecord{}, err
 	}

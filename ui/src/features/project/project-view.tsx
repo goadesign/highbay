@@ -136,6 +136,7 @@ interface ProjectHomeProps {
   composer: React.ReactNode;
   build: React.ReactNode;
   setAside: React.ReactNode;
+  discardedRepairs: React.ReactNode;
   mergeChecks: readonly ProjectMergeCheck[];
   // mergeCheckNotice is the notice, naming its merge, for the last press of
   // Run checks again while that merge still offers it.
@@ -154,7 +155,7 @@ const changeStates: Record<WorkspaceChange["state"], string> = {
 // ProjectHome keeps the request at the same position as work bands arrive below it.
 export function ProjectHome({
   workspace, mergeNotice, adoptionPanel, adoptionFirst = true,
-  composer, build, setAside, mergeChecks, mergeCheckNotice, onNavigate, onRetry,
+  composer, build, setAside, discardedRepairs, mergeChecks, mergeCheckNotice, onNavigate, onRetry,
 }: ProjectHomeProps) {
   useLayoutEffect(() => {
     if (workspace.initializing_phase === undefined) restoreWorkReadingPlace();
@@ -203,6 +204,7 @@ export function ProjectHome({
         </section>
       )}
       <UnreadableChanges changes={workspace.unreadable} onNavigate={onNavigate} onRetry={onRetry} />
+      {discardedRepairs}
       {workspace.designing.length === 0 ? null : <section className="project-band" aria-label="Requests and designs">
         <h2>Requests and designs</h2>
         <ul className="workspace-rows">{workspace.designing.map((change) => {

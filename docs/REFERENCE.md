@@ -1352,6 +1352,7 @@ all act for that owner.
 | [`start_test_repair`](#start_test_repair) | ✓ |  | | | | | HTTP |
 | [`approve_test_repair`](#approve_test_repair) | ✓ |  | | | | | HTTP |
 | [`discard_test_repair`](#discard_test_repair) | ✓ |  | | | | | HTTP |
+| [`reopen_discarded_repair`](#reopen_discarded_repair) | ✓ |  | | | | | HTTP |
 | [`get_test_repair_diff`](#get_test_repair_diff) | ✓ |  | | | | | HTTP |
 | [`recover_repository_diff`](#recover_repository_diff) | ✓ |  | | | | | HTTP |
 | [`get_test_repair_file`](#get_test_repair_file) | ✓ |  | | | | | HTTP |
@@ -2134,13 +2135,12 @@ Returns `TestRepair` (`200 OK`), or `not_found` (`404`), `conflict` (`409`),
 #### `discard_test_repair`
 
 `POST /workspace/adoption/repairs/{repair_id}/discard`, the browser user. Stops
-the repair worker, cancels any in-flight check, and removes the verified
-isolated worktree, including any uncommitted files and files Git ignores in it,
-and the repair branch. If the workspace changed and Highbay
-cannot verify the worktree's Git link, it ends the repair and reports where it
-left the isolated files. The project branch and saved requests are preserved.
+the repair worker, cancels any in-flight check, and keeps the isolated folder
+and repair branch, including uncommitted and ignored files. A reopened repair
+requires the displayed `reopened_from` value. The project branch and saved
+requests are preserved.
 Returns `TestRepair` (`200 OK`), or `not_found` (`404`) or `conflict` (`409`)
-when the repair is merging or already merged.
+when a newer reopen replaced the one shown or the repair is merging or merged.
 
 After replacing the initial checkout and discarding a repair, the owner can
 see in Discover where Highbay left the isolated files. If Discover says the
@@ -2148,6 +2148,16 @@ project folder changed, let other project work finish, then run `highbay stop`
 followed by `highbay` in the project folder. Reopen Discover to read the saved
 result. If Highbay asks for the original folder on startup, restore it before
 opening the project.
+
+#### `reopen_discarded_repair`
+
+`POST /workspace/discarded-repairs/{id}/reopen`, the browser user. Pass
+`retention_id` from the `discarded_repairs` row in [`get_workspace`](#get_workspace).
+Restores the original test repair or legacy cleanup in its original working copy.
+A later merge or **Keep legacy code** leaves the copy available for inspection
+only. A missing or replaced copy cannot reopen. Returns `204 No Content`,
+`not_found` (`404`) for an unknown attempt, or `conflict` (`409`) when the copy,
+discard, or available slot changed. Read `get_workspace` for the saved result.
 
 #### `get_test_repair_diff`
 
@@ -2585,12 +2595,11 @@ them and says why in `message`. Returns `LegacyCleanup` (`200 OK`), or
 #### `discard_legacy_cleanup`
 
 `POST /workspace/adoption/cleanups/{cleanup_id}/discard`, the browser user.
-Stops the cleanup worker and removes its verified isolated worktree, including
-any uncommitted files and files Git ignores in it, and its branch.
-Like [`discard_test_repair`](#discard_test_repair), it reports where it left
-isolated files after a checkout replacement. The landed migration stays in
-place and the feature waits for a cleanup decision. After reopening the
-project, the saved result is shown with that decision. Returns `LegacyCleanup`
+Stops the cleanup worker and keeps its folder, branch, and any uncommitted or
+ignored files in **Discarded repairs**. Like [`discard_test_repair`](#discard_test_repair),
+a reopened attempt requires the displayed `reopened_from` value. The landed
+migration stays in place and the feature waits for a cleanup decision.
+Returns `LegacyCleanup`
 (`200 OK`), or `not_found` (`404`) or `conflict` (`409`).
 
 #### `get_legacy_cleanup_diff`

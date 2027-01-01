@@ -7356,6 +7356,111 @@ func EncodeGetServiceImportFileError(encoder func(context.Context, http.Response
 	}
 }
 
+// EncodeReopenDiscardedRepairResponse returns an encoder for responses
+// returned by the highbay reopen_discarded_repair endpoint.
+func EncodeReopenDiscardedRepairResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		w.WriteHeader(http.StatusNoContent)
+		return nil
+	}
+}
+
+// DecodeReopenDiscardedRepairRequest returns a decoder for requests sent to
+// the highbay reopen_discarded_repair endpoint.
+func DecodeReopenDiscardedRepairRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.ReopenDiscardedRepairPayload, error) {
+	return func(r *http.Request) (*highbay.ReopenDiscardedRepairPayload, error) {
+		var payload *highbay.ReopenDiscardedRepairPayload
+		var (
+			body ReopenDiscardedRepairRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateReopenDiscardedRepairRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+
+		var (
+			id string
+
+			params = mux.Vars(r)
+		)
+		id = params["id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("id", id, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return payload, err
+		}
+		payload = NewReopenDiscardedRepairPayload(&body, id)
+
+		return payload, nil
+	}
+}
+
+// EncodeReopenDiscardedRepairError returns an encoder for errors returned by
+// the reopen_discarded_repair highbay endpoint.
+func EncodeReopenDiscardedRepairError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewReopenDiscardedRepairForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewReopenDiscardedRepairNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewReopenDiscardedRepairConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeGetWorkspaceResponse returns an encoder for responses returned by the
 // highbay get_workspace endpoint.
 func EncodeGetWorkspaceResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -10301,17 +10406,25 @@ func DecodeDiscardLegacyCleanupRequest(mux goahttp.Muxer, decoder func(*http.Req
 	return func(r *http.Request) (*highbay.DiscardLegacyCleanupPayload, error) {
 		var payload *highbay.DiscardLegacyCleanupPayload
 		var (
-			cleanupID string
-			err       error
+			cleanupID    string
+			reopenedFrom *string
+			err          error
 
 			params = mux.Vars(r)
 		)
 		cleanupID = params["cleanup_id"]
 		err = goa.MergeErrors(err, goa.ValidatePattern("cleanup_id", cleanupID, "^[0-9a-f]{32}$"))
+		reopenedFromRaw := r.URL.Query().Get("reopened_from")
+		if reopenedFromRaw != "" {
+			reopenedFrom = &reopenedFromRaw
+		}
+		if reopenedFrom != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("reopened_from", *reopenedFrom, "^[0-9a-f]{32}$"))
+		}
 		if err != nil {
 			return payload, err
 		}
-		payload = NewDiscardLegacyCleanupPayload(cleanupID)
+		payload = NewDiscardLegacyCleanupPayload(cleanupID, reopenedFrom)
 
 		return payload, nil
 	}
@@ -11146,17 +11259,25 @@ func DecodeDiscardTestRepairRequest(mux goahttp.Muxer, decoder func(*http.Reques
 	return func(r *http.Request) (*highbay.DiscardTestRepairPayload, error) {
 		var payload *highbay.DiscardTestRepairPayload
 		var (
-			repairID string
-			err      error
+			repairID     string
+			reopenedFrom *string
+			err          error
 
 			params = mux.Vars(r)
 		)
 		repairID = params["repair_id"]
 		err = goa.MergeErrors(err, goa.ValidatePattern("repair_id", repairID, "^[0-9a-f]{32}$"))
+		reopenedFromRaw := r.URL.Query().Get("reopened_from")
+		if reopenedFromRaw != "" {
+			reopenedFrom = &reopenedFromRaw
+		}
+		if reopenedFrom != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("reopened_from", *reopenedFrom, "^[0-9a-f]{32}$"))
+		}
 		if err != nil {
 			return payload, err
 		}
-		payload = NewDiscardTestRepairPayload(repairID)
+		payload = NewDiscardTestRepairPayload(repairID, reopenedFrom)
 
 		return payload, nil
 	}
@@ -25544,6 +25665,7 @@ func marshalHighbayReadingSavedRepositoryCheckToReadingSavedRepositoryCheckRespo
 func marshalHighbayTestRepairToTestRepairResponseBody(v *highbay.TestRepair) *TestRepairResponseBody {
 	res := &TestRepairResponseBody{
 		RepairID:      string(v.RepairID),
+		ReopenedFrom:  v.ReopenedFrom,
 		BaseCommit:    string(v.BaseCommit),
 		TargetBranch:  v.TargetBranch,
 		State:         string(v.State),
@@ -25759,6 +25881,23 @@ func marshalHighbayRepairApprovalUnavailableToRepairApprovalUnavailableResponseB
 	return res
 }
 
+// marshalHighbayDiscardedRepairToDiscardedRepairResponseBody builds a value of
+// type *DiscardedRepairResponseBody from a value of type
+// *highbay.DiscardedRepair.
+func marshalHighbayDiscardedRepairToDiscardedRepairResponseBody(v *highbay.DiscardedRepair) *DiscardedRepairResponseBody {
+	res := &DiscardedRepairResponseBody{
+		ID:            v.ID,
+		RetentionID:   v.RetentionID,
+		Kind:          v.Kind,
+		Folder:        v.Folder,
+		Branch:        v.Branch,
+		CopyAvailable: v.CopyAvailable,
+		ReopenBlocker: v.ReopenBlocker,
+	}
+
+	return res
+}
+
 // marshalHighbayTesterCheckRecoveryToTesterCheckRecoveryResponseBody builds a
 // value of type *TesterCheckRecoveryResponseBody from a value of type
 // *highbay.TesterCheckRecovery.
@@ -25911,6 +26050,7 @@ func marshalHighbayRepositoryMigrationToRepositoryMigrationResponseBody(v *highb
 func marshalHighbayLegacyCleanupToLegacyCleanupResponseBody(v *highbay.LegacyCleanup) *LegacyCleanupResponseBody {
 	res := &LegacyCleanupResponseBody{
 		CleanupID:     string(v.CleanupID),
+		ReopenedFrom:  v.ReopenedFrom,
 		State:         string(v.State),
 		BaseCommit:    string(v.BaseCommit),
 		WorkerAction:  string(v.WorkerAction),

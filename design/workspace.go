@@ -383,10 +383,11 @@ var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Attribute("initializing_phase", String, "What project initialization is doing now, absent when it is idle.")
 	Attribute("adoption", WorkspaceAdoption, "Repository setup during first use, until a change lands on the project. Absent once the project is initialized or a change has landed, and while initialization is active. A migration the first merge left pending shows its own checks in migration.recovery.")
 	Attribute("test_repair", TestRepair, "Saved baseline test repair when the owner has started one.")
+	Attribute("discarded_repairs", ArrayOf(DiscardedRepair), "Discarded repairs and legacy cleanups retained for this owner. Empty when there are no retained attempts.")
 	Attribute("tester_check_recovery", TesterCheckRecovery, "The acceptance-test check awaiting the owner's confirmation. It can outlive the Build that started it.")
 	Attribute("working_copy_updates", ArrayOf(WorkingCopyUpdate), "Updates holding their Builder or Tester copy. An empty list means no update holds a copy.")
 	Attribute("migration", RepositoryMigration, "The migration holding a saved feature, including its cleanup decision when the migration lands.")
 	Required("version", "team", "activity", "designing", "ready_proposals", "ready_agreements", "waiting_agreements", "preparing_agreements",
 		"waiting_agreement_details", "set_aside_agreements", "checkable_merges", "agreement_summaries", "merged", "has_current_design", "waiting", "unreadable",
-		"working_copy_updates")
+		"working_copy_updates", "discarded_repairs")
 })

@@ -17,6 +17,7 @@ import type { buildStageWork } from "./features/build/build-model";
 import type { GuideStageWork } from "./workspace-stage-activity";
 import { projectDiscoverEntry, WorkspaceAdoptionCards, WorkspaceBriefStage, WorkspaceProposalCommitStart, type AdoptionCardsOptions, type WorkspaceBriefStageProps } from "./workspace-adoption-cards";
 import { ProjectHome, type ProjectMergeNotice } from "./features/project/project-view";
+import { DiscardedRepairs } from "./features/project/discarded-repairs";
 import { DependencyUpdate } from "./features/project/adoption-panel";
 import type { RequestSendStatus } from "./features/project/discover-opening";
 import { VerdictView, type VerdictLiveTrial } from "./features/verdict/verdict-view";
@@ -304,6 +305,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           {build}
         </>}
         setAside={setAside}
+        discardedRepairs={workspace.discarded_repairs.length === 0 ? null : <DiscardedRepairs copies={workspace.discarded_repairs}
+          disabled={disabled} pending={adoption.state.discarded.pending} error={adoption.state.discarded.error}
+          onReopen={(copy) => void adoption.reopenDiscardedRepair(copy)} />}
         mergeChecks={mergeChecks}
         mergeCheckNotice={buildPress?.operation === "run_checks_again" ? pressNoticeText(buildPress, agreementRow) : undefined}
         onRetry={onRefresh}

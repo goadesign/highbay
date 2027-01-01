@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|replace-build|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|refresh-drawing-review|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|prepare-merge-review|list-merge-review-files|get-merge-review-file|run-baseline-check|rerun-baseline-check|retry-check-cleanup|confirm-check-stopped|stop-repository-check|retry-repository-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|get-working-copy-update|get-working-copy-update-file|restore-missing-working-copy|resolve-working-copy-update|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|continue-repository-design|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|start-repository-migration|stop-repository-migration|resume-repository-migration|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|recover-repository-diff|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-ignored-collision-paths|list-build-working-copy-files|get-build-working-copy-file|list-service-commit-files|get-service-commit-file|set-aside-change|restore-set-aside-change|verify-build-target|list-target-verifications|run-checks-again|prepare-tests-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|list-proposal-command-files|get-proposal-command-file|get-proposal-dependency-file|start-architecture-repair|abandon-architecture-repair|continue-after-architecture-repair|list-proposal-import-files|get-proposal-import-file|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|retry-design-review|submit-design-review|record-dissent-response|save-diagram-layout|save-current-design-layout|get-design-update-conflict-file|get-design-update-conflict-text|submit-design-change-request|request-proposal-refresh|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|refresh-drawing-review|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|prepare-merge-review|list-merge-review-files|get-merge-review-file|run-baseline-check|rerun-baseline-check|retry-check-cleanup|confirm-check-stopped|stop-repository-check|retry-repository-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|reopen-discarded-repair|get-workspace|get-working-copy-update|get-working-copy-update-file|restore-missing-working-copy|resolve-working-copy-update|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|continue-repository-design|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|start-repository-migration|stop-repository-migration|resume-repository-migration|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|recover-repository-diff|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-ignored-collision-paths|list-build-working-copy-files|get-build-working-copy-file|list-service-commit-files|get-service-commit-file|set-aside-change|restore-set-aside-change|verify-build-target|list-target-verifications|run-checks-again|prepare-tests-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|list-proposal-command-files|get-proposal-command-file|get-proposal-dependency-file|start-architecture-repair|abandon-architecture-repair|continue-after-architecture-repair|list-proposal-import-files|get-proposal-import-file|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|retry-design-review|submit-design-review|record-dissent-response|save-diagram-layout|save-current-design-layout|get-design-update-conflict-file|get-design-update-conflict-text|submit-design-change-request|request-proposal-refresh|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -319,6 +319,10 @@ func ParseEndpoint(
 		highbayGetServiceImportFileCommitFlag = new(cliStringFlag)
 		highbayGetServiceImportFilePathFlag   = new(cliStringFlag)
 
+		highbayReopenDiscardedRepairFlags    = flag.NewFlagSet("reopen-discarded-repair", flag.ExitOnError)
+		highbayReopenDiscardedRepairBodyFlag = new(cliStringFlag)
+		highbayReopenDiscardedRepairIDFlag   = new(cliStringFlag)
+
 		highbayGetWorkspaceFlags = flag.NewFlagSet("get-workspace", flag.ExitOnError)
 
 		highbayGetWorkingCopyUpdateFlags          = flag.NewFlagSet("get-working-copy-update", flag.ExitOnError)
@@ -416,8 +420,9 @@ func ParseEndpoint(
 		highbayApproveLegacyCleanupBodyFlag      = new(cliStringFlag)
 		highbayApproveLegacyCleanupCleanupIDFlag = new(cliStringFlag)
 
-		highbayDiscardLegacyCleanupFlags         = flag.NewFlagSet("discard-legacy-cleanup", flag.ExitOnError)
-		highbayDiscardLegacyCleanupCleanupIDFlag = new(cliStringFlag)
+		highbayDiscardLegacyCleanupFlags            = flag.NewFlagSet("discard-legacy-cleanup", flag.ExitOnError)
+		highbayDiscardLegacyCleanupCleanupIDFlag    = new(cliStringFlag)
+		highbayDiscardLegacyCleanupReopenedFromFlag = new(cliStringFlag)
 
 		highbayGetLegacyCleanupDiffFlags         = flag.NewFlagSet("get-legacy-cleanup-diff", flag.ExitOnError)
 		highbayGetLegacyCleanupDiffCleanupIDFlag = new(cliStringFlag)
@@ -442,8 +447,9 @@ func ParseEndpoint(
 		highbayRecoverRepositoryDiffFlags    = flag.NewFlagSet("recover-repository-diff", flag.ExitOnError)
 		highbayRecoverRepositoryDiffBodyFlag = new(cliStringFlag)
 
-		highbayDiscardTestRepairFlags        = flag.NewFlagSet("discard-test-repair", flag.ExitOnError)
-		highbayDiscardTestRepairRepairIDFlag = new(cliStringFlag)
+		highbayDiscardTestRepairFlags            = flag.NewFlagSet("discard-test-repair", flag.ExitOnError)
+		highbayDiscardTestRepairRepairIDFlag     = new(cliStringFlag)
+		highbayDiscardTestRepairReopenedFromFlag = new(cliStringFlag)
 
 		highbayGetTestRepairDiffFlags        = flag.NewFlagSet("get-test-repair-diff", flag.ExitOnError)
 		highbayGetTestRepairDiffRepairIDFlag = new(cliStringFlag)
@@ -800,6 +806,8 @@ func ParseEndpoint(
 	highbayGetServiceImportFileFlags.Var(highbayGetServiceImportFileOpIDFlag, "op-id", "")
 	highbayGetServiceImportFileFlags.Var(highbayGetServiceImportFileCommitFlag, "commit", "")
 	highbayGetServiceImportFileFlags.Var(highbayGetServiceImportFilePathFlag, "path", "")
+	highbayReopenDiscardedRepairFlags.Var(highbayReopenDiscardedRepairBodyFlag, "body", "")
+	highbayReopenDiscardedRepairFlags.Var(highbayReopenDiscardedRepairIDFlag, "id", "The repair or cleanup in Discarded repairs.")
 	highbayGetWorkingCopyUpdateFlags.Var(highbayGetWorkingCopyUpdateUpdateIDFlag, "update-id", "The working copy review shown in Work or Build.")
 	highbayGetWorkingCopyUpdateFlags.Var(highbayGetWorkingCopyUpdatePageFlag, "page", "")
 	highbayGetWorkingCopyUpdateFlags.Var(highbayGetWorkingCopyUpdateStagedPageFlag, "staged-page", "")
@@ -842,6 +850,7 @@ func ParseEndpoint(
 	highbayApproveLegacyCleanupFlags.Var(highbayApproveLegacyCleanupBodyFlag, "body", "")
 	highbayApproveLegacyCleanupFlags.Var(highbayApproveLegacyCleanupCleanupIDFlag, "cleanup-id", "The cleanup being reviewed.")
 	highbayDiscardLegacyCleanupFlags.Var(highbayDiscardLegacyCleanupCleanupIDFlag, "cleanup-id", "The attempt the owner wants to discard.")
+	highbayDiscardLegacyCleanupFlags.Var(highbayDiscardLegacyCleanupReopenedFromFlag, "reopened-from", "")
 	highbayGetLegacyCleanupDiffFlags.Var(highbayGetLegacyCleanupDiffCleanupIDFlag, "cleanup-id", "The cleanup the owner is reviewing.")
 	highbayGetLegacyCleanupDiffFlags.Var(highbayGetLegacyCleanupDiffCursorFlag, "cursor", "")
 	highbayGetLegacyCleanupFileSourceFlags.Var(highbayGetLegacyCleanupFileSourceCleanupIDFlag, "cleanup-id", "The cleanup the owner is reviewing.")
@@ -852,6 +861,7 @@ func ParseEndpoint(
 	highbayApproveTestRepairFlags.Var(highbayApproveTestRepairRepairIDFlag, "repair-id", "The repair whose candidate the owner reviewed.")
 	highbayRecoverRepositoryDiffFlags.Var(highbayRecoverRepositoryDiffBodyFlag, "body", "")
 	highbayDiscardTestRepairFlags.Var(highbayDiscardTestRepairRepairIDFlag, "repair-id", "The owner's attempt to discard.")
+	highbayDiscardTestRepairFlags.Var(highbayDiscardTestRepairReopenedFromFlag, "reopened-from", "")
 	highbayGetTestRepairDiffFlags.Var(highbayGetTestRepairDiffRepairIDFlag, "repair-id", "The repair to inspect.")
 	highbayGetTestRepairDiffFlags.Var(highbayGetTestRepairDiffCursorFlag, "cursor", "")
 	highbayGetTestRepairFileFlags.Var(highbayGetTestRepairFileRepairIDFlag, "repair-id", "The repair whose file the owner selected.")
@@ -1068,6 +1078,7 @@ func ParseEndpoint(
 	highbayGetRepositoryFindingFileFlags.Usage = highbayGetRepositoryFindingFileUsage
 	highbayListServiceImportFilesFlags.Usage = highbayListServiceImportFilesUsage
 	highbayGetServiceImportFileFlags.Usage = highbayGetServiceImportFileUsage
+	highbayReopenDiscardedRepairFlags.Usage = highbayReopenDiscardedRepairUsage
 	highbayGetWorkspaceFlags.Usage = highbayGetWorkspaceUsage
 	highbayGetWorkingCopyUpdateFlags.Usage = highbayGetWorkingCopyUpdateUsage
 	highbayGetWorkingCopyUpdateFileFlags.Usage = highbayGetWorkingCopyUpdateFileUsage
@@ -1441,6 +1452,9 @@ func ParseEndpoint(
 
 			case "get-service-import-file":
 				epf = highbayGetServiceImportFileFlags
+
+			case "reopen-discarded-repair":
+				epf = highbayReopenDiscardedRepairFlags
 
 			case "get-workspace":
 				epf = highbayGetWorkspaceFlags
@@ -1987,6 +2001,9 @@ func ParseEndpoint(
 			case "get-service-import-file":
 				endpoint = c.GetServiceImportFile()
 				data, err = highbayc.BuildGetServiceImportFilePayload(highbayGetServiceImportFileOpIDFlag.value, highbayGetServiceImportFileCommitFlag.value, highbayGetServiceImportFilePathFlag.value)
+			case "reopen-discarded-repair":
+				endpoint = c.ReopenDiscardedRepair()
+				data, err = highbayc.BuildReopenDiscardedRepairPayload(highbayReopenDiscardedRepairBodyFlag.value, highbayReopenDiscardedRepairIDFlag.value)
 			case "get-workspace":
 				endpoint = c.GetWorkspace()
 			case "get-working-copy-update":
@@ -2071,7 +2088,7 @@ func ParseEndpoint(
 				data, err = highbayc.BuildApproveLegacyCleanupPayload(highbayApproveLegacyCleanupBodyFlag.value, highbayApproveLegacyCleanupCleanupIDFlag.value)
 			case "discard-legacy-cleanup":
 				endpoint = c.DiscardLegacyCleanup()
-				data, err = highbayc.BuildDiscardLegacyCleanupPayload(highbayDiscardLegacyCleanupCleanupIDFlag.value)
+				data, err = highbayc.BuildDiscardLegacyCleanupPayload(highbayDiscardLegacyCleanupCleanupIDFlag.value, highbayDiscardLegacyCleanupReopenedFromFlag.value)
 			case "get-legacy-cleanup-diff":
 				endpoint = c.GetLegacyCleanupDiff()
 				data, err = highbayc.BuildGetLegacyCleanupDiffPayload(highbayGetLegacyCleanupDiffCleanupIDFlag.value, highbayGetLegacyCleanupDiffCursorFlag.value)
@@ -2093,7 +2110,7 @@ func ParseEndpoint(
 				data, err = highbayc.BuildRecoverRepositoryDiffPayload(highbayRecoverRepositoryDiffBodyFlag.value)
 			case "discard-test-repair":
 				endpoint = c.DiscardTestRepair()
-				data, err = highbayc.BuildDiscardTestRepairPayload(highbayDiscardTestRepairRepairIDFlag.value)
+				data, err = highbayc.BuildDiscardTestRepairPayload(highbayDiscardTestRepairRepairIDFlag.value, highbayDiscardTestRepairReopenedFromFlag.value)
 			case "get-test-repair-diff":
 				endpoint = c.GetTestRepairDiff()
 				data, err = highbayc.BuildGetTestRepairDiffPayload(highbayGetTestRepairDiffRepairIDFlag.value, highbayGetTestRepairDiffCursorFlag.value)
@@ -2569,6 +2586,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    get-repository-finding-file: Read an exact file named by the current repository finding. Return its text and source, or the reason its text cannot be shown.`)
 	fmt.Fprintln(os.Stderr, `    list-service-import-files: List one page of distinct matching files named by the current passing baseline check, with all the check's rule counts. The project owner opens a file with get_service_import_file.`)
 	fmt.Fprintln(os.Stderr, `    get-service-import-file: Open one file named by the current baseline check's service source findings. Highbay reads it from the commit that check tested and returns its findings with the text when it fits the inline limit.`)
+	fmt.Fprintln(os.Stderr, `    reopen-discarded-repair: Restore the exact discarded attempt the project owner reviewed. It can only use the original working copy. Work shows whether a later decision or active attempt prevents reopening.`)
 	fmt.Fprintln(os.Stderr, `    get-workspace: Read the project owner's saved changes, requests for the user, repository setup, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.`)
 	fmt.Fprintln(os.Stderr, `    get-working-copy-update: Read the working copy review the owner opened in Work or Build. The result names the available action, any earlier committed comparison for a branch update, and any verified staged comparison available for restoring a missing copy. Page keys select the same reviewed comparison in either direction. Reading never changes the working copy.`)
 	fmt.Fprintln(os.Stderr, `    get-working-copy-update-file: Show the owner a listed file's two Git versions and diff. A branch update key compares the two recorded commits. A staged comparison key compares the checked-out commit with the verified staged version and binds the selected path to the reviewed state.`)
@@ -2597,7 +2615,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    skip-legacy-cleanup: Keep the remaining legacy files after the migration reaches its original branch. Highbay records the cleanup decision. A feature accepted with the migration can then start on that commit.`)
 	fmt.Fprintln(os.Stderr, `    start-legacy-cleanup: Prepare an isolated cleanup of superseded files from before the verified migration. Repeat to resume the same attempt when its worker stops.`)
 	fmt.Fprintln(os.Stderr, `    approve-legacy-cleanup: Apply the exact cleanup commit to the verified migration's original branch after both required checks pass.`)
-	fmt.Fprintln(os.Stderr, `    discard-legacy-cleanup: Stop the cleanup worker and discard the attempt. If a checkout replacement prevents verification of the isolated copy, the result reports where Highbay left its files. The migration stays in place and the feature waits for a cleanup decision.`)
+	fmt.Fprintln(os.Stderr, `    discard-legacy-cleanup: Stop the cleanup worker and keep its folder and branch in Discarded repairs. The migration stays in place and the feature waits for a cleanup decision.`)
 	fmt.Fprintln(os.Stderr, `    get-legacy-cleanup-diff: Read one page from the saved diff of the exact checked cleanup candidate.`)
 	fmt.Fprintln(os.Stderr, `    get-legacy-cleanup-file-source: Read a listed retired file at the verified migration commit that the cleanup deletes it from.`)
 	fmt.Fprintln(os.Stderr, `    get-legacy-cleanup-assignment: Read the isolated module and current results assigned to the authenticated cleanup worker.`)
@@ -2605,7 +2623,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    start-test-repair: Start an isolated repair for failed baseline tests or incompatible dependencies. Highbay observes the reason at the selected commit and prepares a separate copy.`)
 	fmt.Fprintln(os.Stderr, `    approve-test-repair: Apply the exact inspected candidate to the original clean local branch. Highbay fast-forwards only from the saved starting commit, then records the candidate's passing baseline.`)
 	fmt.Fprintln(os.Stderr, `    recover-repository-diff: Recreate the complete patch for the exact settled repair or cleanup review from its recorded Git commits when its saved patch is unavailable. The owner reopens the diff to read it. An available patch is kept. The check, test results and Story verification are unchanged.`)
-	fmt.Fprintln(os.Stderr, `    discard-test-repair: Stop the repair worker and discard the attempt. If a checkout replacement prevents verification of the isolated copy, the result reports where Highbay left its files. The project branch and any saved feature request are preserved.`)
+	fmt.Fprintln(os.Stderr, `    discard-test-repair: Stop the repair worker and keep its folder and branch in Discarded repairs. The project branch and saved feature requests are preserved.`)
 	fmt.Fprintln(os.Stderr, `    get-test-repair-diff: Read one bounded page of the latest checked candidate's saved diff. The cursor binds the repair, commit and check that captured the diff.`)
 	fmt.Fprintln(os.Stderr, `    get-test-repair-file: Open one changed file from the exact repair the project owner is reviewing. Highbay compares the recorded commits and returns text hunks when the file fits the inline limit.`)
 	fmt.Fprintln(os.Stderr, `    get-test-repair-file-source: Read the complete text of a file named by the reviewed repair candidate. Deleted files use the repair's starting commit; all other files use the checked candidate.`)
@@ -3911,6 +3929,26 @@ func highbayGetServiceImportFileUsage() {
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-service-import-file --op-id \"Fuga atque corporis quis omnis.\" --commit \"b4bb7ac9fa53112c8427a251b3dde371e34b3ce4\" --path \"3b1\"")
 }
 
+func highbayReopenDiscardedRepairUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay reopen-discarded-repair", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Restore the exact discarded attempt the project owner reviewed. It can only use the original working copy. Work shows whether a later decision or active attempt prevents reopening.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -id STRING: The repair or cleanup in Discarded repairs.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay reopen-discarded-repair --body '{\n      \"retention_id\": \"33a0f90b20d0df532b45019a8a50802b\"\n   }' --id \"d9339da77cf0d05ce4e158f6c9a079eb\"")
+}
+
 func highbayGetWorkspaceUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-workspace", os.Args[0])
@@ -4445,18 +4483,20 @@ func highbayDiscardLegacyCleanupUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay discard-legacy-cleanup", os.Args[0])
 	fmt.Fprint(os.Stderr, " -cleanup-id STRING")
+	fmt.Fprint(os.Stderr, " -reopened-from STRING")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Stop the cleanup worker and discard the attempt. If a checkout replacement prevents verification of the isolated copy, the result reports where Highbay left its files. The migration stays in place and the feature waits for a cleanup decision.`)
+	fmt.Fprintln(os.Stderr, `Stop the cleanup worker and keep its folder and branch in Discarded repairs. The migration stays in place and the feature waits for a cleanup decision.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -cleanup-id STRING: The attempt the owner wants to discard.`)
+	fmt.Fprintln(os.Stderr, `    -reopened-from STRING: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay discard-legacy-cleanup --cleanup-id \"65b56b7cf8802cdae2dca9fd71ba704c\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay discard-legacy-cleanup --cleanup-id \"65b56b7cf8802cdae2dca9fd71ba704c\" --reopened-from \"04e688e90e9f6a1b65b9c757542b092b\"")
 }
 
 func highbayGetLegacyCleanupDiffUsage() {
@@ -4593,18 +4633,20 @@ func highbayDiscardTestRepairUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay discard-test-repair", os.Args[0])
 	fmt.Fprint(os.Stderr, " -repair-id STRING")
+	fmt.Fprint(os.Stderr, " -reopened-from STRING")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Stop the repair worker and discard the attempt. If a checkout replacement prevents verification of the isolated copy, the result reports where Highbay left its files. The project branch and any saved feature request are preserved.`)
+	fmt.Fprintln(os.Stderr, `Stop the repair worker and keep its folder and branch in Discarded repairs. The project branch and saved feature requests are preserved.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -repair-id STRING: The owner's attempt to discard.`)
+	fmt.Fprintln(os.Stderr, `    -reopened-from STRING: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay discard-test-repair --repair-id \"6b14b4a4e71fde348279a73b51befe35\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay discard-test-repair --repair-id \"6b14b4a4e71fde348279a73b51befe35\" --reopened-from \"2f8a0c81e3dd1d2c681fa04b19fc6b5e\"")
 }
 
 func highbayGetTestRepairDiffUsage() {
