@@ -27551,6 +27551,12 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     "the only live Builder reports its error instead of a running count");
   assert.doesNotMatch(erroredModels, />Restart(?: Architect| Orders)<|>Start(?: Architect| Builder)/,
     "an error on a completed assignment offers no recovery action in Models");
+  const unknownDialog = renderToStaticMarkup(React.createElement(models.RestartRoleDialog, {
+    pending: { role: { ...healthyBuilder, availability: "unknown" } },
+    label: "Builder · Orders", availability: "available", onConfirm: () => {}, onCancel: () => {},
+  }));
+  assert.match(unknownDialog, /Highbay can&#x27;t tell whether Builder · Orders is still running\. If it is, its live session and scrollback will be cleared\. Files and commits stay intact\./,
+    "the question for a restart whose liveness the page cannot tell says so");
   const anotherRunningBuilder = { ...healthyBuilder, handle: "builder-billing", service_key: "billing" };
   assert.ok(modelStatuses(renderModelSettings([launchingBuilder, anotherRunningBuilder]))
     .includes("1 running · 1 starting"), "a pending launch leaves the running count truthful");
