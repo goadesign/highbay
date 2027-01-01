@@ -327,7 +327,7 @@ func TestDesignChangeRequestRefreshUsesItsAssignment(t *testing.T) {
 		StoryRefreshOpID: replayed.OpID, Analysis: studioCP1RevisionAnalysis(card.Examples),
 	}
 	_, err = cp.ReviseChange(guide, edit)
-	require.ErrorContains(t, err, "current evaluation of this Design change request")
+	require.ErrorContains(t, err, "current evaluation of this Design update assignment")
 
 	writeWorkspaceFiles(t, nextWork.InputDirectory, map[string]string{path: written})
 	payload.UpdateID = replacement.UpdateID

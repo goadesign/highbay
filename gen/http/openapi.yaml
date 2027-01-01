@@ -6283,7 +6283,7 @@ paths:
             tags:
                 - highbay
             summary: revise_change highbay
-            description: 'Save the next revision of an existing Checkpoint 1 Change Card from the change''s complete feature request as it now stands, a note saying what this revision changes and why, and the guide''s analysis. Only the guide revises a change; only the user confirms or adopts a revision, with confirm_intent on the views page. The request is bound to the latest revision: the proposed revision''s request_revision when one waits, otherwise the card''s. On a card that was never confirmed, the new revision replaces it. On a confirmed card, the new revision is saved as the proposed revision beside the confirmed one, replacing any earlier proposal, and the confirmed revision stays in force with its answers, confirmation, approval, Stories and design source until the user adopts the proposal with confirm_intent or declines it. The analysis accounts for every example of the revision it revises exactly once, keeping or editing it through prior_id or dropping it through removed_example_ids. Highbay keeps the IDs of kept examples, gives new examples the lowest check_NN ID neither card uses, adopts the evaluated draft''s design, Stories, architecture, go.mod and made-from list when story_refresh_op_id is given, without reading any file, or keeps every snapshot field of the revision it revises when it is omitted, even with zero Stories, and saves the new revision in needs_confirmation status for the user''s review. The analysis sends additions, edits, removals, and carries in question_edits. A carry names the Story Decision and the option that implements the earlier answer. The Story commitment is authorized only through Agreement. An edited question keeps its ID and position, and Highbay assigns IDs to new questions. The answers the user chose on the revised revision bind the new one, or the request is refused: it must keep each question listed in pending_answers and name the answer as its draft_option, and on every question it keeps it must still accept the answer listed in draft_answers. The user''s recorded answers, and the confirmed answers of an agreed revision, then carry over, as draft_answers, to every question that keeps its ID and whose options and draft_option still accept them; a question that gains an option other than an answer the user was waiting for stays open, so the user answers it again. The new revision has no confirmed answers, confirmed_by or approval: earlier decisions otherwise carry over only where the analysis restates them in its summary, examples or preserved behaviors. The result is the change as get_change returns it. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct. A project with a go.mod refuses an omitted op_id when the revision being revised has no design. A refresh from before the user dropped a build is refused with drafted_before_drop.'
+            description: 'Save the next revision of an existing Checkpoint 1 Change Card from the change''s complete feature request as it now stands, a note saying what this revision changes and why, and the guide''s analysis. Only the guide revises a change; only the user confirms or adopts a revision, with confirm_intent on the views page. The request is bound to the latest revision: the proposed revision''s request_revision when one waits, otherwise the card''s. On a card that was never confirmed, the new revision replaces it. On a confirmed card, the new revision is saved as the proposed revision beside the confirmed one, replacing any earlier proposal, and the confirmed revision stays in force with its answers, confirmation, approval, Stories and design source until the user adopts the proposal with confirm_intent or declines it. The analysis accounts for every example of the revision it revises exactly once, keeping or editing it through prior_id or dropping it through removed_example_ids. Highbay keeps the IDs of kept examples, gives new examples the lowest check_NN ID neither card uses, adopts the evaluated source''s design, Stories, architecture, go.mod and made-from list when story_refresh_op_id is given, without reading any file, or keeps every snapshot field of the revision it revises when it is omitted, even with zero Stories, and saves the new revision in needs_confirmation status for the user''s review. When the assigned update requires evaluation, the operation must come from refresh_design_update for that assignment. The analysis sends additions, edits, removals, and carries in question_edits. A carry names the Story Decision and the option that implements the earlier answer. The Story commitment is authorized only through Agreement. An edited question keeps its ID and position, and Highbay assigns IDs to new questions. The answers the user chose on the revised revision bind the new one, or the request is refused: it must keep each question listed in pending_answers and name the answer as its draft_option, and on every question it keeps it must still accept the answer listed in draft_answers. The user''s recorded answers, and the confirmed answers of an agreed revision, then carry over, as draft_answers, to every question that keeps its ID and whose options and draft_option still accept them; a question that gains an option other than an answer the user was waiting for stays open, so the user answers it again. The new revision has no confirmed answers, confirmed_by or approval: earlier decisions otherwise carry over only where the analysis restates them in its summary, examples or preserved behaviors. The result is the change as get_change returns it. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct. A project with a go.mod refuses an omitted op_id when the revision being revised has no design. A refresh from before the user dropped a build is refused with drafted_before_drop.'
             operationId: highbay#revise_change
             parameters:
                 - name: revise_change_request_body
@@ -6341,7 +6341,7 @@ paths:
                             timeout: false
                 "409":
                     description: |-
-                        drafted_before_drop: A build was dropped after this refresh. Call refresh_story to remake and evaluate the draft.
+                        drafted_before_drop: The evaluation used a design from before a dropped build. The message identifies how the Architect can proceed.
 
                         conflict: request_revision does not name the latest revision (the waiting proposal's, when one waits); read the change with get_change.
                     schema:
@@ -6355,7 +6355,7 @@ paths:
                             temporary: false
                             timeout: false
                 "422":
-                    description: 'unprocessable: The request could not be accepted: change_id, request_revision, prompt or revision_note is blank, a question edit references an unknown or repeated ID, an ambiguity repeats an option, the analysis does not account for every example of the revision it revises exactly once, the analysis drops or does not implement an answer listed in pending_answers or keeps a question without accepting its answer listed in draft_answers, story_refresh_op_id does not name a current succeeded evaluation of this change''s draft, or the project folder holds a go.mod and story_refresh_op_id is missing when the revision being revised has no design. The message says which; the card did not change.'
+                    description: 'unprocessable: The request could not be accepted: change_id, request_revision, prompt or revision_note is blank, a question edit references an unknown or repeated ID, an ambiguity repeats an option, the analysis does not account for every example of the revision it revises exactly once, the analysis drops or does not implement an answer listed in pending_answers or keeps a question without accepting its answer listed in draft_answers, story_refresh_op_id does not name a current succeeded evaluation of the required source, a card-only assignment tries to replace an existing design, or the project folder holds a go.mod and story_refresh_op_id is missing when the revision being revised has no design. The message says which; the card did not change.'
                     schema:
                         $ref: '#/definitions/HighbayReviseChangeUnprocessableResponseBody'
                     examples:
@@ -25127,15 +25127,14 @@ definitions:
                             example: Atque deserunt.
                         apply_with:
                             type: string
-                            description: How the Architect publishes this update. Design change requests, proposal refreshes and evaluated updates to a separate drawing review use refresh_design_update on the assigned source. Other updates use refresh_story first when they affect the evaluated design. With either refresh, pass its succeeded op_id to revise_change.
+                            description: How the Architect publishes this update. An update that needs evaluation uses refresh_design_update on the assigned source and passes its succeeded op_id to revise_change. An update that changes only the Change Card uses revise_change directly and keeps its saved design. If it adds the first Story design, it can include that draft evaluation.
                             example: refresh_design_update_then_revise_change
                             enum:
                                 - revise_change
-                                - refresh_story_then_revise_change
                                 - refresh_design_update_then_revise_change
                         input_directory:
                             type: string
-                            description: Local, private source folder. When apply_with is refresh_design_update_then_revise_change, make the requested edits in this folder and evaluate it with refresh_design_update. When apply_with is refresh_story_then_revise_change, apply the prepared input to the ordinary draft and evaluate that draft with refresh_story.
+                            description: Local, private source folder. When apply_with is refresh_design_update_then_revise_change, make the requested edits in this folder and evaluate it with refresh_design_update.
                             example: Atque dolorum.
                         request_revision:
                             type: string
@@ -67686,7 +67685,7 @@ definitions:
                 example: Ad sed sit consectetur exercitationem.
             design_update_id:
                 type: string
-                description: Assigned update_id from take_design_update when this evaluated revision applies an accepted Design update. Supply the succeeded story_refresh_op_id with it.
+                description: Assigned update_id from take_design_update when this revision applies an accepted Design update. When the assignment requires evaluation, include its succeeded story_refresh_op_id.
                 example: uq6
                 minLength: 1
             prompt:
@@ -67703,7 +67702,7 @@ definitions:
                 example: Qui commodi voluptatem est sed neque.
             story_refresh_op_id:
                 type: string
-                description: 'op_id of a succeeded evaluation of the draft this revision adopts. Use the evaluation for this change or its assigned Design update. When omitted, the revision keeps every snapshot field of the revision it revises: design, Stories, architecture, go.mod and made-from list, even with zero Stories. A project with a go.mod refuses an omitted op_id when that revision has no design. Highbay reads no file.'
+                description: 'op_id of the succeeded evaluation this revision adopts. If take_design_update requires evaluation, use refresh_design_update with that assignment. A Change Card-only update uses an evaluation only when adding the first design. For an unassigned revision or a first design, use the ordinary draft or separate drawing review evaluation. When omitted, the revision keeps every snapshot field of the revision it revises: design, Stories, architecture, go.mod and made-from list, even with zero Stories. A project with a go.mod refuses an omitted op_id when that revision has no design. Highbay reads no file.'
                 example: Sint laborum neque dolor sit qui.
         example:
             analysis:

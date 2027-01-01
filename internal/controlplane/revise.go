@@ -124,7 +124,7 @@ func (c *ControlPlane) ReviseChange(
 			target = drawingReviewRefreshTarget(brief.ChangeID)
 			refreshTool = "refresh_drawing_review"
 		}
-		if applying != nil && designUpdateApplyWith(record, *applying, brief.ArchitectureRepairFor != "") == designUpdateAssignedRefresh {
+		if applying != nil && designUpdateNeedsStoryRefresh(record, *applying) {
 			target = designUpdateRefreshTarget{changeID: p.ChangeID, updateID: applying.Item.UpdateID, revision: p.RequestRevision}
 			refreshTool = "refresh_design_update"
 		}
@@ -175,9 +175,6 @@ func (c *ControlPlane) ReviseChange(
 				return nil, fault
 			}
 			return nil, err
-		}
-		if applying.Item.Input.Kind() == genhighbay.DesignUpdateEditKindChangeRequest {
-			updateResult.Refresh = snapshot.assignment
 		}
 	}
 
@@ -323,7 +320,7 @@ func (c *ControlPlane) ReviseChange(
 		}
 	}
 	if brief.ArchitectureRepairFor == "" && snapshot.madeFrom.reviewedProjectCommit() == "" &&
-		updateResult != nil && updateResult.Refresh != nil {
+		applying != nil && snapshot.assignment != nil {
 		if err := c.finishPriorDraftRequest(ctx); err != nil {
 			return nil, err
 		}
@@ -762,7 +759,7 @@ func (c *ControlPlane) saveRevision(
 	}
 	saved.rememberDesign(current.latest())
 	if work.state != architectureBriefRepair && snapshot.madeFrom.reviewedProjectCommit() == "" &&
-		updateResult != nil && updateResult.Refresh != nil {
+		applying != nil && snapshot.assignment != nil {
 		if err := c.stageDraftRequest(p.ChangeID, applying.Item.UpdateID, rev); err != nil {
 			return storedChangeCard{}, err
 		}

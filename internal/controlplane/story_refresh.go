@@ -624,7 +624,7 @@ func (c *ControlPlane) adoptStoryRefreshFrom(
 	switch target.(type) {
 	case designUpdateRefreshTarget:
 		tool = "refresh_design_update"
-		operation = "evaluation of this Design change request"
+		operation = "evaluation of this Design update assignment"
 	case drawingReviewRefreshTarget:
 		tool = "refresh_drawing_review"
 		operation = "evaluation of this drawing review"

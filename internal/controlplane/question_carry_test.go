@@ -97,9 +97,10 @@ func TestViewsPageAuthorizesCarriedAnswersAtAgreement(t *testing.T) {
 	work, ok := assignment.Work.AsApplying()
 	require.True(t, ok)
 	assert.Equal(t, queued.UpdateID, work.UpdateID)
-	assert.Equal(t, "refresh_story_then_revise_change", work.ApplyWith)
+	assert.Equal(t, designUpdateAssignedRefresh, work.ApplyWith)
 
 	op = seedStudioRefreshOp(t, cp, agreedOwner, "55667788556677885566778855667788", "carry-notice", evaluation)
+	bindSeededRefreshToAssignment(t, cp, agreedGuide, card.ChangeID, work.UpdateID, work.RequestRevision, op)
 	_, err = revise(proposal.RequestRevision, &queued.UpdateID)
 	assert.ErrorContains(t, err, "option that carries the earlier answer")
 	updated, err := revise(proposal.RequestRevision, &queued.UpdateID, carryQuestionEdit(notice, noticeDecision, noticeOption))

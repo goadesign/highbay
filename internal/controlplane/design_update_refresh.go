@@ -1,5 +1,5 @@
-// This file admits a design evaluation using an Architect's assigned change
-// request directory and pins its identity to the current proposal.
+// This file admits a design evaluation using an Architect's assigned update
+// directory and pins its identity to the current proposal.
 package controlplane
 
 import (
@@ -50,7 +50,7 @@ type assignedStoryInput struct {
 // assignedStoryTarget distinguishes a taken Design update from other editable sources.
 func (designUpdateRefreshTarget) assignedStoryTarget() {}
 
-// RefreshDesignUpdate evaluates the edited source for a taken change request.
+// RefreshDesignUpdate evaluates the edited source for a taken Design update.
 // The caller can replay the request to read an evaluation still running.
 func (c *ControlPlane) RefreshDesignUpdate(
 	ctx context.Context, p *genhighbay.RefreshDesignUpdatePayload,
@@ -73,11 +73,11 @@ func (c *ControlPlane) assignedStorySource(
 	current := record.latest()
 	update := record.firstUnfinishedDesignUpdate()
 	if update == nil || update.Item.UpdateID != target.updateID ||
-		designUpdateApplyWith(record, *update, drawingReview) != designUpdateAssignedRefresh ||
+		!designUpdateNeedsStoryRefresh(record, *update) ||
 		update.Item.Status.Kind() != genhighbay.DesignUpdateStateKindApplying ||
 		update.AppliedFrom != target.revision || current.card.RequestRevision != target.revision {
 		return assignedStoryInput{}, genhighbay.MakeConflict(errors.New(
-			"this Design change request is no longer assigned to that proposal. Call take_design_update for the current proposal",
+			"this Design update is no longer assigned for evaluation on that proposal. Call take_design_update for the current proposal",
 		))
 	}
 	basis := cloneMadeFromSnapshot(current.madeFrom)
@@ -268,7 +268,7 @@ func (c *ControlPlane) verifyAssignedStoryRefresh(
 	return nil
 }
 
-// retireAssignedStoryRefresh cancels evaluation when the saved change request
+// retireAssignedStoryRefresh cancels evaluation when the saved Design update
 // leaves its assignment and releases its in-memory result.
 func (c *ControlPlane) retireAssignedStoryRefresh(target designUpdateRefreshTarget) {
 	c.retireStoryRefreshes(func(source assignedStoryTarget) bool { return source == target })

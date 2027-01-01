@@ -61827,12 +61827,12 @@ var reviseChangePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("story_refresh_op_id")},
 		JSONType:    "string",
-		Description: "op_id of a succeeded evaluation of the draft this revision adopts. Use the evaluation for this change or its assigned Design update. When omitted, the revision keeps every snapshot field of the revision it revises: design, Stories, architecture, go.mod and made-from list, even with zero Stories. A project with a go.mod refuses an omitted op_id when that revision has no design. Highbay reads no file.",
+		Description: "op_id of the succeeded evaluation this revision adopts. If take_design_update requires evaluation, use refresh_design_update with that assignment. A Change Card-only update uses an evaluation only when adding the first design. For an unassigned revision or a first design, use the ordinary draft or separate drawing review evaluation. When omitted, the revision keeps every snapshot field of the revision it revises: design, Stories, architecture, go.mod and made-from list, even with zero Stories. A project with a go.mod refuses an omitted op_id when that revision has no design. Highbay reads no file.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_update_id")},
 		JSONType:    "string",
-		Description: "Assigned update_id from take_design_update when this evaluated revision applies an accepted Design update. Supply the succeeded story_refresh_op_id with it.",
+		Description: "Assigned update_id from take_design_update when this revision applies an accepted Design update. When the assignment requires evaluation, include its succeeded story_refresh_op_id.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis")},
@@ -66603,7 +66603,7 @@ var takeDesignUpdateResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("apply_with")},
 		JSONType:    "string",
-		Description: "How the Architect publishes this update. Design change requests, proposal refreshes and evaluated updates to a separate drawing review use refresh_design_update on the assigned source. Other updates use refresh_story first when they affect the evaluated design. With either refresh, pass its succeeded op_id to revise_change.",
+		Description: "How the Architect publishes this update. An update that needs evaluation uses refresh_design_update on the assigned source and passes its succeeded op_id to revise_change. An update that changes only the Change Card uses revise_change directly and keeps its saved design. If it adds the first Story design, it can include that draft evaluation.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -66614,7 +66614,7 @@ var takeDesignUpdateResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("input_directory")},
 		JSONType:    "string",
-		Description: "Local, private source folder. When apply_with is refresh_design_update_then_revise_change, make the requested edits in this folder and evaluate it with refresh_design_update. When apply_with is refresh_story_then_revise_change, apply the prepared input to the ordinary draft and evaluate that draft with refresh_story.",
+		Description: "Local, private source folder. When apply_with is refresh_design_update_then_revise_change, make the requested edits in this folder and evaluate it with refresh_design_update.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -87160,7 +87160,7 @@ func validateReviseChangePayloadJSONValue(path string, value any, description st
 		case "design_update_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Assigned update_id from take_design_update when this evaluated revision applies an accepted Design update. Supply the succeeded story_refresh_op_id with it.",
+				typed[key], "Assigned update_id from take_design_update when this revision applies an accepted Design update. When the assignment requires evaluation, include its succeeded story_refresh_op_id.",
 			); err != nil {
 				return err
 			}
@@ -87188,7 +87188,7 @@ func validateReviseChangePayloadJSONValue(path string, value any, description st
 		case "story_refresh_op_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "op_id of a succeeded evaluation of the draft this revision adopts. Use the evaluation for this change or its assigned Design update. When omitted, the revision keeps every snapshot field of the revision it revises: design, Stories, architecture, go.mod and made-from list, even with zero Stories. A project with a go.mod refuses an omitted op_id when that revision has no design. Highbay reads no file.",
+				typed[key], "op_id of the succeeded evaluation this revision adopts. If take_design_update requires evaluation, use refresh_design_update with that assignment. A Change Card-only update uses an evaluation only when adding the first design. For an unassigned revision or a first design, use the ordinary draft or separate drawing review evaluation. When omitted, the revision keeps every snapshot field of the revision it revises: design, Stories, architecture, go.mod and made-from list, even with zero Stories. A project with a go.mod refuses an omitted op_id when that revision has no design. Highbay reads no file.",
 			); err != nil {
 				return err
 			}
@@ -105260,14 +105260,14 @@ func validateTakeDesignUpdateResultDesignUpdateWorkApplyingTransportJSONValue(pa
 		case "apply_with":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "How the Architect publishes this update. Design change requests, proposal refreshes and evaluated updates to a separate drawing review use refresh_design_update on the assigned source. Other updates use refresh_story first when they affect the evaluated design. With either refresh, pass its succeeded op_id to revise_change.",
+				typed[key], "How the Architect publishes this update. An update that needs evaluation uses refresh_design_update on the assigned source and passes its succeeded op_id to revise_change. An update that changes only the Change Card uses revise_change directly and keeps its saved design. If it adds the first Story design, it can include that draft evaluation.",
 			); err != nil {
 				return err
 			}
 		case "input_directory":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Local, private source folder. When apply_with is refresh_design_update_then_revise_change, make the requested edits in this folder and evaluate it with refresh_design_update. When apply_with is refresh_story_then_revise_change, apply the prepared input to the ordinary draft and evaluate that draft with refresh_story.",
+				typed[key], "Local, private source folder. When apply_with is refresh_design_update_then_revise_change, make the requested edits in this folder and evaluate it with refresh_design_update.",
 			); err != nil {
 				return err
 			}

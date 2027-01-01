@@ -4148,13 +4148,14 @@ The Architect calls `take_design_update` and receives the prepared source,
 accepted input and the exact assignment: the update's `update_id`, the
 revision to prepare against, and `apply_with`, the publishing follow-up
 Highbay derives from the update and its proposal. `revise_change` publishes
-directly. `refresh_story_then_revise_change` evaluates the ordinary draft
-with `refresh_story`. `refresh_design_update_then_revise_change` evaluates
-the assignment's own folder with `refresh_design_update`. For either
-evaluation, pass the succeeded `op_id` to `revise_change`. When the person
-keeps an earlier Change Card answer that a Story proposal dropped, the
-Architect evaluates the design and names the implemented option using a
-`carry` question edit.
+directly. `refresh_design_update_then_revise_change` evaluates the
+assignment's own folder with `refresh_design_update`. Pass that succeeded
+`op_id` to `revise_change` for the same change, update and revision. A direct
+Change Card update keeps any saved design. When the Architect applies an earlier
+answer alongside the first Story design, include the succeeded draft evaluation.
+When the person keeps an earlier Change Card answer that a Story proposal
+dropped, the Architect evaluates the design and names the implemented option
+using a `carry` question edit.
 Design shows the earlier answer beside the Story commitment. Agreement
 authorizes that commitment. The Architect calls `revise_change` with the
 assignment's `update_id` as `design_update_id`. When an existing Decision or a constraint
@@ -4194,8 +4195,12 @@ update ID as `design_update_id` to `revise_change`. A withdrawn or replaced
 assignment can no longer save a proposal. If the evaluated source is
 unchanged, the request still holds Agreement. The Architect edits the
 assigned folder and evaluates it again, or reports `cannot_apply` so the
-owner can decide whether to withdraw the request. The next ordinary draft
-update brings in the exact edits saved by the completed request.
+owner can decide whether to withdraw the request. After an evaluated update
+to the ordinary draft's design, `update_draft` and `refresh_story` bring in
+the saved edits and preserve other work. If a draft file has conflicting
+edits, `refresh_story` asks the Architect to correct them through
+`update_draft`. Proposal refreshes on a selected project commit and separate
+drawing reviews keep their own source.
 
 `restore_design_revision` queues an earlier evaluated design using the
 `base_revision` the owner reviewed. If a newer proposal exists when the

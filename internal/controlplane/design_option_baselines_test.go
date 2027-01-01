@@ -88,6 +88,9 @@ func TestAppliedDecisionOptionMovesDraftBaseline(t *testing.T) {
 	) *genhighbay.ChangeCard {
 		t.Helper()
 		op := seedDraft(id, note, draft)
+		if update != nil {
+			bindSeededRefreshToAssignment(t, cp, guide, card.ChangeID, *update, card.RequestRevision, op)
+		}
 		result, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
 			RevisionNote: note, StoryRefreshOpID: &op, DesignUpdateID: update,

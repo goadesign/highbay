@@ -11,6 +11,7 @@ import (
 	"errors"
 	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -60,12 +61,15 @@ func TestStoryRefreshReportsChangedCommitment(t *testing.T) {
 		reworded    = "Show each rollback only for a member signed in."
 		widened     = "Show each rollback to every signed-in member."
 	)
-	cp := newControlPlane(t, Options{Team: &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}}})
+	repo, _, cp := newStudioBuildHarness(t)
+	readDraftForTest(t, cp)
+	authored := studioTwoServiceModule(t)
+	writeWorkspaceFiles(t, filepath.Join(repo, draftFolderName), authored)
 	guide := asCaller(studioOwner, CallerGuide)
 	user := asCaller(studioOwner, CallerUser)
 	first := baseStudioSystemEval()
 	findDecisionOption(findDecision(first.Decisions, decisionKey).Options, selected).Commitment = new(original)
-	op := seedStudioRefreshOp(t, cp, studioOwner, "11111111111111111111111111111111", "pending-audit", first)
+	op := seedStudioAuthoredRefreshOp(t, cp, studioOwner, "11111111111111111111111111111111", "pending-audit", first, authored)
 	card, err := proposeWithBriefFixture(t, cp, guide, "Keep an audit for each rollback", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-rollback-audit",
 		StoryRefreshOpID: &op,
@@ -88,8 +92,7 @@ func TestStoryRefreshReportsChangedCommitment(t *testing.T) {
 	work, ok := assignment.Work.AsApplying()
 	require.True(t, ok)
 
-	authored := studioTwoServiceModule(t)
-	seedDraft := func(id, commitment string) string {
+	seedEvaluation := func(id, commitment string) (string, map[string]string) {
 		t.Helper()
 		evaluation := baseStudioSystemEval()
 		evaluation.Structural.Containers["audit_sink"] = designeval.ContainerSnap{Kind: "service", Fingerprint: "fp-audit-sink"}
@@ -126,10 +129,20 @@ func TestStoryRefreshReportsChangedCommitment(t *testing.T) {
 		cp.storyRefreshMu.Lock()
 		cp.storyRefreshes[key].revisions = order
 		cp.storyRefreshMu.Unlock()
+		return op, files
+	}
+	seedDraft := func(id, commitment string) string {
+		t.Helper()
+		readDraftForTest(t, cp)
+		op, files := seedEvaluation(id, commitment)
+		writeWorkspaceFiles(t, filepath.Join(repo, draftFolderName), files)
 		return op
 	}
 	revise := func(card *genhighbay.ChangeCard, op, note string, update *string) *genhighbay.ChangeCard {
 		t.Helper()
+		if update != nil {
+			bindSeededRefreshToAssignment(t, cp, guide, card.ChangeID, *update, card.RequestRevision, op)
+		}
 		result, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
 			RevisionNote: note, StoryRefreshOpID: &op, DesignUpdateID: update,
@@ -138,7 +151,8 @@ func TestStoryRefreshReportsChangedCommitment(t *testing.T) {
 		require.NoError(t, err)
 		return result
 	}
-	implemented := revise(card, seedDraft("22222222222222222222222222222222", original), "Store the rollback audit", &work.UpdateID)
+	implementedOp, _ := seedEvaluation("22222222222222222222222222222222", original)
+	implemented := revise(card, implementedOp, "Store the rollback audit", &work.UpdateID)
 	before := readDecisionSnapshot(t, cp, user, implemented.ChangeID, implemented.RequestRevision)
 	confirmed := findAnswerByKey(before.DecisionAnswers, decisionKey)
 	require.NotNil(t, confirmed)
@@ -230,7 +244,7 @@ func TestStoryRefreshReportsChangedCommitment(t *testing.T) {
 	work, ok = assignment.Work.AsApplying()
 	require.True(t, ok)
 	assert.Equal(t, queued.UpdateID, work.UpdateID)
-	keptOp := seedDraft("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", original)
+	keptOp, _ := seedEvaluation("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", original)
 	keptChoice := revise(changed, keptOp, "Restore the earlier audit commitment", &work.UpdateID)
 	afterKeep := readDecisionSnapshot(t, cp, user, keptChoice.ChangeID, keptChoice.RequestRevision)
 	keptAnswer := findAnswerByKey(afterKeep.DecisionAnswers, decisionKey)
@@ -310,7 +324,7 @@ func TestStoryRefreshReportsChangedCommitment(t *testing.T) {
 			work, ok := assigned.Work.AsApplying()
 			require.True(t, ok)
 			assert.Equal(t, update, work.UpdateID)
-			assert.Equal(t, "refresh_story_then_revise_change", work.ApplyWith)
+			assert.Equal(t, designUpdateAssignedRefresh, work.ApplyWith)
 			acceptedInput, err := os.ReadFile(work.AcceptedInputPath)
 			require.NoError(t, err)
 			var saved struct {
@@ -326,6 +340,7 @@ func TestStoryRefreshReportsChangedCommitment(t *testing.T) {
 		}
 		refuse := func(card *genhighbay.ChangeCard, update, op, message string) {
 			t.Helper()
+			bindSeededRefreshToAssignment(t, cp, guide, card.ChangeID, update, card.RequestRevision, op)
 			_, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 				ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
 				RevisionNote: "Record the response", StoryRefreshOpID: &op, DesignUpdateID: &update,
@@ -335,7 +350,7 @@ func TestStoryRefreshReportsChangedCommitment(t *testing.T) {
 		}
 		keep := queueAndTake(missing, "keep")
 		refuse(missing, keep, removedOp, "restore the accepted commitment")
-		restoredOp := seedDraft("77777777777777777777777777777777", widened)
+		restoredOp, _ := seedEvaluation("77777777777777777777777777777777", widened)
 		retained := revise(missing, restoredOp, "Restore the exact rollback audit promise", &keep)
 		afterKeep := readDecisionSnapshot(t, cp, user, retained.ChangeID, retained.RequestRevision)
 		assert.Empty(t, afterKeep.DecisionRemovals)
@@ -346,9 +361,9 @@ func TestStoryRefreshReportsChangedCommitment(t *testing.T) {
 		removedOp = seedDraft("88888888888888888888888888888888", "")
 		missing = revise(retained, removedOp, "Propose dropping the audit question again", nil)
 		remove := queueAndTake(missing, "remove")
-		stillPresent := seedDraft("99999999999999999999999999999999", widened)
+		stillPresent, _ := seedEvaluation("99999999999999999999999999999999", widened)
 		refuse(missing, remove, stillPresent, "remove decision")
-		finalOp := seedDraft("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "")
+		finalOp, _ := seedEvaluation("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "")
 		finished := revise(missing, finalOp, "Record the approved removal", &remove)
 		afterRemove := readDecisionSnapshot(t, cp, user, finished.ChangeID, finished.RequestRevision)
 		assert.Empty(t, afterRemove.DecisionRemovals)
@@ -482,6 +497,7 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	evalPartial.Decisions[1].Options[0].Deltas = []*genhighbay.StudioProposedDelta{}
 	partialSource := studioTwoServiceModule(t)
 	op2 := seedStudioAuthoredRefreshOp(t, cp, studioOwner, "22222222222222222222222222222222", "design-v2-partial", evalPartial, partialSource)
+	bindSeededRefreshToAssignment(t, cp, guideCtx, card1.ChangeID, work.UpdateID, work.RequestRevision, op2)
 	card2, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:         card1.ChangeID,
 		RequestRevision:  card1.RequestRevision,

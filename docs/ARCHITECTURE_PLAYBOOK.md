@@ -947,11 +947,13 @@ Design update queue records and verifies the person's response when a draft
 removes an authorized choice.
 
 A Design change request records the subject and its names from the owner's
-original proposal. The Architect evaluates its assigned source before saving
-a resulting proposal. The draft's existing write record names the exact
-saved request whose changes are entering the ordinary draft. Recovery checks
-the saved proposal before writing any file, compares the two saved designs,
-and leaves the project folder's merge history intact.
+original proposal. For any Design update that requires evaluation, the
+Architect evaluates the source prepared for its change, update and proposal
+revision. At save, the control plane checks that the succeeded operation still
+belongs to that assignment and that source folder. When the result belongs
+in the ordinary draft, its write record names the exact applied update.
+Recovery checks the saved proposal before writing any file, compares the two
+saved designs, and leaves the project folder's merge history intact.
 
 An owner who asks for an updated proposal reviews the selected project commit,
 the replacement earlier revisions, and their new prerequisites in Studio. The

@@ -79,7 +79,7 @@ func (c *ControlPlane) readDraftSnapshot(
 			return err
 		}
 		if list.Request != nil {
-			return genhighbay.MakeConflict(errors.New("call update_draft to correct the saved Design change request before refreshing the draft"))
+			return genhighbay.MakeConflict(errors.New("call update_draft to resolve conflicts with the saved Design update before refreshing the draft"))
 		}
 		snapshot.saved, snapshot.entryDir = list, entryDir
 		var readErr error

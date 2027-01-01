@@ -97,8 +97,11 @@ func (c *ControlPlane) recordRefreshedSnapshot(
 		}
 		var refusal *goa.ServiceError
 		if errors.As(err, &refusal) {
-			span.SetAttributes(attribute.String("highbay.public_summary",
-				"The selected Story refresh cannot be saved; call refresh_story and retry with its succeeded op_id."))
+			summary := "The selected Story refresh cannot be saved; call refresh_story and retry with its succeeded op_id."
+			if snapshot.assignment != nil {
+				summary = "The selected Story evaluation cannot be saved for this Design update."
+			}
+			span.SetAttributes(attribute.String("highbay.public_summary", summary))
 			return
 		}
 		span.SetAttributes(attribute.String("highbay.public_summary", "Could not record the evaluated design snapshot."))
@@ -113,6 +116,12 @@ func (c *ControlPlane) recordRefreshedSnapshot(
 		return genhighbay.MakeUnprocessable(errors.New("Story refresh provenance is missing; call refresh_story again"))
 	}
 	if snapshot.madeFrom.Start.Write < current.Start.Write && current.Start.Dropped != nil {
+		if snapshot.assignment != nil {
+			return genhighbay.MakeDraftedBeforeDrop(fmt.Errorf(
+				"the user dropped the build for change %q after this update's proposal was drafted. Call report_design_update_attention with cannot_apply so the user can cancel or withdraw it. After that, evaluate and save a fresh proposal before asking the user to resubmit the update",
+				current.Start.Dropped.ChangeID,
+			))
+		}
 		return genhighbay.MakeDraftedBeforeDrop(fmt.Errorf(
 			"the user dropped change %q after that Story refresh; call refresh_story to remake and evaluate the draft",
 			current.Start.Dropped.ChangeID,

@@ -19,8 +19,8 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// designUpdateInputs contains private working inputs which the Architect copies
-// into its usual draft. It does not share the person's editable files.
+// designUpdateInputs contains the private source the Architect edits and
+// evaluates for an assigned update. The person's editable files live separately.
 const designUpdateInputs = "design-update-inputs"
 
 // designUpdateAssignedRefresh tells the Architect to evaluate the supplied
@@ -59,12 +59,8 @@ func (c *ControlPlane) takeDesignUpdate(
 	}
 	c.mu.RLock()
 	record, err := c.ownedCard(principal, p.ChangeID)
-	var brief briefRecord
 	if err == nil && record.openArchitectureRepair() != nil {
 		err = genhighbay.MakeConflict(errors.New("This feature waits for its separate drawing review. Open the original feature to see its next step."))
-	}
-	if err == nil {
-		brief, _, err = c.cards.loadBrief(p.ChangeID)
 	}
 	c.mu.RUnlock()
 	if err != nil {
@@ -77,7 +73,7 @@ func (c *ControlPlane) takeDesignUpdate(
 	if update.Item.Status.Kind() == genhighbay.DesignUpdateStateKindNeedsAttention {
 		return waitingDesignUpdate(update.Item.UpdateID), nil
 	}
-	applyWith := designUpdateApplyWith(record, *update, brief.ArchitectureRepairFor != "")
+	applyWith := designUpdateApplyWith(record, *update)
 	revision := record.latest().card.RequestRevision
 	directory := c.cards.designUpdateInputPath(p.ChangeID, update.Item.UpdateID, revision)
 	projectRefresh, _ := update.Item.Input.AsProjectRefresh()
@@ -317,13 +313,15 @@ func (c *ControlPlane) prepareDesignUpdate(
 		}
 	}
 	if response, ok := update.Item.Input.AsResolveQuestionAnswer(); ok {
-		if record.questionAnswerResponseCurrent(response) {
+		if !record.questionAnswerResponseCurrent(response) {
+			attention := genhighbay.NewDesignUpdateObstacleCannotApply(&genhighbay.DesignUpdateObstacleBranchCannotApply{
+				Reason: "The proposal changed after you answered. Cancel this update and review the current proposal.",
+			})
+			return nil, &attention, nil
+		}
+		if !designUpdateNeedsStoryRefresh(record, update) {
 			return nil, nil, nil
 		}
-		attention := genhighbay.NewDesignUpdateObstacleCannotApply(&genhighbay.DesignUpdateObstacleBranchCannotApply{
-			Reason: "The proposal changed after you answered. Cancel this update and review the current proposal.",
-		})
-		return nil, &attention, nil
 	}
 	if restore, ok := update.Item.Input.AsRestore(); ok {
 		base, _ := update.Item.Base.From.AsRevision()
@@ -711,17 +709,10 @@ func designUpdateNeedsStoryRefresh(record storedChangeCard, update savedDesignUp
 	return revision.evaluation.hasEvaluation(revision.systemEval)
 }
 
-// designUpdateApplyWith names the publishing follow-up for an assigned
-// update. Drawing reviews use the assigned source so their updates never
-// enter the ordinary draft.
-func designUpdateApplyWith(record storedChangeCard, update savedDesignUpdate, drawingReview bool) string {
-	if withdrawableDesignRequest(update.Item.Input) ||
-		(record.latest().madeFrom.reviewedProjectCommit() != "" && designUpdateNeedsStoryRefresh(record, update)) ||
-		(drawingReview && designUpdateNeedsStoryRefresh(record, update)) {
-		return designUpdateAssignedRefresh
-	}
+// designUpdateApplyWith names the publishing follow-up for an assigned update.
+func designUpdateApplyWith(record storedChangeCard, update savedDesignUpdate) string {
 	if designUpdateNeedsStoryRefresh(record, update) {
-		return "refresh_story_then_revise_change"
+		return designUpdateAssignedRefresh
 	}
 	return "revise_change"
 }

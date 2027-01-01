@@ -251,20 +251,31 @@ func publishAnswerFlow(ctx context.Context, ws *workspace) error {
 	if !ok {
 		return errors.New("the Architect has no applying answer update")
 	}
-	folder, err := ws.draftFolder(ctx)
+	if err := finalizeReservationChoices(work.InputDirectory); err != nil {
+		return err
+	}
+	if err := writeReservationDocument(work.InputDirectory, "docs/design/reservation-holds.md",
+		"# Reservation holds\n\nHold an unclaimed reservation for one full day. Notify the library member when it expires.\n"); err != nil {
+		return err
+	}
+	refresh := &genhighbay.RefreshDesignUpdatePayload{
+		ChangeID: card.ChangeID, UpdateID: work.UpdateID, RequestRevision: work.RequestRevision,
+	}
+	evaluated, err := invoke[genhighbay.StoryRefresh](ctx, ws.guide.RefreshDesignUpdate(), refresh)
 	if err != nil {
 		return err
 	}
-	if err := finalizeReservationChoices(folder); err != nil {
-		return err
+	for evaluated.State == "running" {
+		evaluated, err = invoke[genhighbay.StoryRefresh](ctx, ws.guide.RefreshDesignUpdate(), refresh)
+		if err != nil {
+			return err
+		}
 	}
-	draft, err := prepareReservationDraft(ctx, ws, "docs/design/reservation-holds.md",
-		"# Reservation holds\n\nHold an unclaimed reservation for one full day. Notify the library member when it expires.\n")
-	if err != nil {
-		return err
+	if evaluated.State != "succeeded" {
+		return fmt.Errorf("answer update evaluation %s: %s", evaluated.State, textOrEmpty(evaluated.Diagnostic))
 	}
 	err = reviseReservationProposal(ctx, ws, card, work.RequestRevision, &work.UpdateID,
-		draft.OpID, "Document the reservation window and who gets a notice.")
+		evaluated.OpID, "Document the reservation window and who gets a notice.")
 	if err == nil {
 		ws.run.summary = "The Architect updated the design from both saved answers."
 	}
@@ -343,14 +354,19 @@ func prepareReservationDraft(
 	if err != nil {
 		return nil, err
 	}
-	path = filepath.Join(folder, path)
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return nil, err
-	}
-	if err := os.WriteFile(path, []byte(words), 0o600); err != nil {
+	if err := writeReservationDocument(folder, path, words); err != nil {
 		return nil, err
 	}
 	return ws.refresh(ctx)
+}
+
+// writeReservationDocument creates or replaces a document in the selected source.
+func writeReservationDocument(folder, path, words string) error {
+	path = filepath.Join(folder, path)
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(path, []byte(words), 0o600)
 }
 
 // reviseReservationProposal publishes the evaluated draft as a revision of

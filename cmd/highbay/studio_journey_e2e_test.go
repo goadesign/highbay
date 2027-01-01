@@ -17,7 +17,6 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhighbaytools "github.com/goadesign/highbay/gen/highbay/toolsets/highbay"
-	"github.com/goadesign/highbay/internal/designversion"
 	"github.com/goadesign/highbay/internal/project"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
@@ -137,22 +136,27 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 	require.True(t, ok, "the Guide took the waiting answer")
 	require.Equal(t, queued.UpdateID, work.UpdateID)
 	require.Equal(t, revision, work.RequestRevision)
-	input, err := os.OpenRoot(work.InputDirectory)
-	require.NoError(t, err)
-	files, readErr := designversion.ReadDraft(work.InputDirectory, input, "design")
-	require.NoError(t, input.Close())
-	require.NoError(t, readErr)
-	for name, content := range files {
-		writeJourneyFile(t, filepath.Join(draft.DraftFolder, name), content)
-	}
+	require.Equal(t, "refresh_design_update_then_revise_change", work.ApplyWith)
 
-	story := filepath.Join(draft.DraftFolder, "design/stories/routing.go")
+	story := filepath.Join(work.InputDirectory, "design/stories/routing.go")
 	replaceOnce(t, story, `DraftOption("Routed")`, `Option("Routed", func() {
 		Commitment("The receipt says the request was routed.")
 		NoStructuralChange()
 	})`)
 	replaceOnce(t, story, "tracked/queued/recorded", "routed/queued/recorded")
-	refresh = trustedSuiteRefresh(t, stepContext(t, journeyStepWait), j.guide)
+	refreshArgs, err := genhighbaytools.MarshalRefreshDesignUpdatePayload(&genhighbaytools.RefreshDesignUpdatePayload{
+		ChangeID: change, UpdateID: work.UpdateID, RequestRevision: work.RequestRevision,
+	})
+	require.NoError(t, err)
+	refreshCtx := stepContext(t, journeyStepWait)
+	for {
+		refresh, err = genhighbay.DecodeStoryRefresh(trustedSuiteCall(t, refreshCtx, j.guide, "refresh_design_update", refreshArgs))
+		require.NoError(t, err)
+		if refresh.State != "running" {
+			break
+		}
+	}
+	require.Equal(t, "succeeded", refresh.State, "%+v", refresh.Diagnostic)
 	args, err = genhighbay.EncodeReviseChangePayload(&genhighbay.ReviseChangePayload{
 		ChangeID: change, RequestRevision: revision,
 		Prompt:           "Route support tickets to a queue and return a receipt starting with routed.",
