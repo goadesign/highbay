@@ -279,12 +279,12 @@ type Service interface {
 	// value. Only the highbay command's management credential may call this
 	// operation; it is never an MCP tool.
 	HandOverModelSettings(context.Context, *HandOverModelSettingsPayload) (res *ModelSettings, err error)
-	// Initialize a Highbay starter project in the bound workspace. Highbay
-	// generates the Go module, service, and verification harness and commits the
-	// starter. A clean documentation-only Git repository keeps its branch,
-	// history, and tracked documentation. The project is blank unless
-	// worked_example requests the worked example. The tool reports progress during
-	// generation and publication.
+	// Initialize a Highbay starter project in the bound workspace. Highbay commits
+	// the Go module, system design, diagram, and empty Story. The worked example
+	// also contains a service and evaluator. A clean documentation-only Git
+	// repository keeps its branch, history, and tracked documentation. The project
+	// is blank unless worked_example requests the worked example. The tool reports
+	// progress during generation and publication.
 	InitProject(context.Context, *InitProjectPayload) (res *InitProjectResult, err error)
 	// Read the calling builder's assigned service slice and refresh its generated
 	// external-client mocks. Highbay reads the external-client inventory and Go
@@ -5053,20 +5053,19 @@ type InheritedImportCount struct {
 // InitProjectPayload is the payload type of the highbay service init_project
 // method.
 type InitProjectPayload struct {
-	// Optional Go module path of the new service (for example example.com/shop).
-	// Omit unless the user gave one: Highbay derives example.com/<service> from
-	// the target folder name.
+	// Optional Go module path of the new project (for example example.com/shop).
+	// Omit unless the user gave one. Highbay derives the path from the target
+	// folder name.
 	ModulePath *string
 	// Use . to initialize the bound workspace itself while preserving allowed
 	// agent configuration, or pass a direct child name. When omitted or empty,
-	// defaults to . when module_path is omitted, or to the service name derived
-	// from module_path when module_path is given.
+	// defaults to . when module_path is omitted, or to the last element of
+	// module_path when given.
 	Dir *string
-	// Omit it for the user's own product: Highbay creates a blank service with no
-	// methods, no Story flows and one test that the program starts, ready for the
-	// first change. Set true only when the user asks to see Highbay's worked
-	// example, a price-answering service with a helper agent, a model gateway and
-	// its own tests.
+	// Omit it to start the user's project with a system design, diagram, and empty
+	// Story. The first change adds services and tests. Set true only when the user
+	// asks for the worked example, a price-answering service with a helper agent,
+	// a model gateway and its own tests.
 	WorkedExample bool
 }
 
@@ -5078,11 +5077,10 @@ type InitProjectResult struct {
 	Dir string
 	// Initialized Go module path.
 	ModulePath string
-	// Derived service name.
-	ServiceName string
-	// Full commit ID of the initial starter commit created in the initialized
-	// repository (40 or 64 lowercase hex characters); start_live_target and
-	// verify_change take this commit ID.
+	// Service created when the user requested the runnable worked example.
+	ServiceName *string
+	// Full Git ID of the initial commit in the initialized repository (40 or 64
+	// lowercase hex characters).
 	Commit string
 }
 
@@ -11620,8 +11618,8 @@ type WorkspaceOverview struct {
 	// Agreed changes whose passing result is present in the project branch, newest
 	// landing first, with ties by change ID.
 	Merged []*MergedChange
-	// True when the project has a merged change or a committed Goa Golden Path
-	// repository design readable under Current design.
+	// Offers Current design after the first merge or when a committed Golden Path
+	// design already declares services.
 	HasCurrentDesign bool
 	// Source read by Current design when the checked-out workspace has a commit.
 	CurrentDesignSource *CurrentDesignSource
@@ -22897,20 +22895,19 @@ func validatejsonInheritedImportCountTransport(value *jsonInheritedImportCountTr
 
 // jsonInitProjectPayloadTransport stores JSON fields until they have been validated.
 type jsonInitProjectPayloadTransport struct {
-	// Optional Go module path of the new service (for example example.com/shop).
-	// Omit unless the user gave one: Highbay derives example.com/<service> from
-	// the target folder name.
+	// Optional Go module path of the new project (for example example.com/shop).
+	// Omit unless the user gave one. Highbay derives the path from the target
+	// folder name.
 	ModulePath *string `json:"module_path,omitempty"`
 	// Use . to initialize the bound workspace itself while preserving allowed
 	// agent configuration, or pass a direct child name. When omitted or empty,
-	// defaults to . when module_path is omitted, or to the service name derived
-	// from module_path when module_path is given.
+	// defaults to . when module_path is omitted, or to the last element of
+	// module_path when given.
 	Dir *string `json:"dir,omitempty"`
-	// Omit it for the user's own product: Highbay creates a blank service with no
-	// methods, no Story flows and one test that the program starts, ready for the
-	// first change. Set true only when the user asks to see Highbay's worked
-	// example, a price-answering service with a helper agent, a model gateway and
-	// its own tests.
+	// Omit it to start the user's project with a system design, diagram, and empty
+	// Story. The first change adds services and tests. Set true only when the user
+	// asks for the worked example, a price-answering service with a helper agent,
+	// a model gateway and its own tests.
 	WorkedExample *bool `json:"worked_example,omitempty"`
 }
 
@@ -22934,11 +22931,10 @@ type jsonInitProjectResultTransport struct {
 	Dir *string `json:"dir"`
 	// Initialized Go module path.
 	ModulePath *string `json:"module_path"`
-	// Derived service name.
-	ServiceName *string `json:"service_name"`
-	// Full commit ID of the initial starter commit created in the initialized
-	// repository (40 or 64 lowercase hex characters); start_live_target and
-	// verify_change take this commit ID.
+	// Service created when the user requested the runnable worked example.
+	ServiceName *string `json:"service_name,omitempty"`
+	// Full Git ID of the initial commit in the initialized repository (40 or 64
+	// lowercase hex characters).
 	Commit *string `json:"commit"`
 }
 
@@ -22952,9 +22948,6 @@ func validatejsonInitProjectResultTransport(value *jsonInitProjectResultTranspor
 	}
 	if value.ModulePath == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
-	}
-	if value.ServiceName == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("service_name", "body"))
 	}
 	if value.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
@@ -41458,8 +41451,8 @@ type jsonWorkspaceOverviewTransport struct {
 	// Agreed changes whose passing result is present in the project branch, newest
 	// landing first, with ties by change ID.
 	Merged []*jsonMergedChangeTransport `json:"merged"`
-	// True when the project has a merged change or a committed Goa Golden Path
-	// repository design readable under Current design.
+	// Offers Current design after the first merge or when a committed Golden Path
+	// design already declares services.
 	HasCurrentDesign *bool `json:"has_current_design"`
 	// Source read by Current design when the checked-out workspace has a commit.
 	CurrentDesignSource *jsonCurrentDesignSourceTransport `json:"current_design_source,omitempty"`
@@ -100763,7 +100756,7 @@ func EncodeInitProjectResult(in *InitProjectResult) ([]byte, error) {
 		body = &jsonInitProjectResultTransport{
 			Dir:         &in.Dir,
 			ModulePath:  &in.ModulePath,
-			ServiceName: &in.ServiceName,
+			ServiceName: in.ServiceName,
 			Commit:      &in.Commit,
 		}
 	}
@@ -100797,7 +100790,7 @@ func ValidateInitProjectResultValue(in *InitProjectResult) error {
 		body = &jsonInitProjectResultTransport{
 			Dir:         &in.Dir,
 			ModulePath:  &in.ModulePath,
-			ServiceName: &in.ServiceName,
+			ServiceName: in.ServiceName,
 			Commit:      &in.Commit,
 		}
 	}
@@ -100835,7 +100828,7 @@ func DecodeInitProjectResult(data []byte) (out *InitProjectResult, err error) {
 		out = &InitProjectResult{
 			Dir:         *body.Dir,
 			ModulePath:  *body.ModulePath,
-			ServiceName: *body.ServiceName,
+			ServiceName: body.ServiceName,
 			Commit:      *body.Commit,
 		}
 	}
@@ -198808,21 +198801,21 @@ func validateInitProjectPayloadJSONValue(path string, value any, description str
 		case "dir":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Use . to initialize the bound workspace itself while preserving allowed agent configuration, or pass a direct child name. When omitted or empty, defaults to . when module_path is omitted, or to the service name derived from module_path when module_path is given.",
+				typed[key], "Use . to initialize the bound workspace itself while preserving allowed agent configuration, or pass a direct child name. When omitted or empty, defaults to . when module_path is omitted, or to the last element of module_path when given.",
 			); err != nil {
 				return err
 			}
 		case "module_path":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Optional Go module path of the new service (for example example.com/shop). Omit unless the user gave one: Highbay derives example.com/<service> from the target folder name.",
+				typed[key], "Optional Go module path of the new project (for example example.com/shop). Omit unless the user gave one. Highbay derives the path from the target folder name.",
 			); err != nil {
 				return err
 			}
 		case "worked_example":
 			if err := validateAgentPolicyJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Omit it for the user's own product: Highbay creates a blank service with no methods, no Story flows and one test that the program starts, ready for the first change. Set true only when the user asks to see Highbay's worked example, a price-answering service with a helper agent, a model gateway and its own tests.",
+				typed[key], "Omit it to start the user's project with a system design, diagram, and empty Story. The first change adds services and tests. Set true only when the user asks for the worked example, a price-answering service with a helper agent, a model gateway and its own tests.",
 			); err != nil {
 				return err
 			}
@@ -198860,7 +198853,7 @@ func validateInitProjectResultJSONValue(path string, value any, description stri
 		case "commit":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Full commit ID of the initial starter commit created in the initialized repository (40 or 64 lowercase hex characters); start_live_target and verify_change take this commit ID.",
+				typed[key], "Full Git ID of the initial commit in the initialized repository (40 or 64 lowercase hex characters).",
 			); err != nil {
 				return err
 			}
@@ -198881,7 +198874,7 @@ func validateInitProjectResultJSONValue(path string, value any, description stri
 		case "service_name":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Derived service name.",
+				typed[key], "Service created when the user requested the runnable worked example.",
 			); err != nil {
 				return err
 			}
@@ -219523,7 +219516,7 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 		case "has_current_design":
 			if err := validateAgentPolicyJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "True when the project has a merged change or a committed Goa Golden Path repository design readable under Current design.",
+				typed[key], "Offers Current design after the first merge or when a committed Golden Path design already declares services.",
 			); err != nil {
 				return err
 			}
@@ -234653,8 +234646,10 @@ func checkInitProjectResultInitProjectResultValue(in *InitProjectResult, active 
 		if !utf8.ValidString(string(in.ModulePath)) {
 			return generatedJSONChildPath("", "module_path", false), fmt.Errorf("invalid UTF-8")
 		}
-		if !utf8.ValidString(string(in.ServiceName)) {
-			return generatedJSONChildPath("", "service_name", false), fmt.Errorf("invalid UTF-8")
+		if in.ServiceName != nil {
+			if !utf8.ValidString(string(*in.ServiceName)) {
+				return generatedJSONChildPath("", "service_name", false), fmt.Errorf("invalid UTF-8")
+			}
 		}
 		if !utf8.ValidString(string(in.Commit)) {
 			return generatedJSONChildPath("", "commit", false), fmt.Errorf("invalid UTF-8")

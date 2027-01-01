@@ -45,6 +45,8 @@ type (
 		hasDiagramJSON bool
 		// hasGenDir is true when any file sits under gen/.
 		hasGenDir bool
+		// hasGoOutsideDesign records Go files outside the authored design and diagram.
+		hasGoOutsideDesign bool
 		// evalFiles counts discovered entries under eval/.
 		evalFiles int
 		// rootNonTestGo holds priority-ordered non-test .go files owned by root.
@@ -168,7 +170,8 @@ func InspectWithLimits(
 		insp.Class = ClassScanIncomplete
 	case len(insp.Goa.V3DesignPackages) == 0:
 		insp.Class = ClassGo
-	case hasProjectDesign && hasServiceDesign && !hasMisplacedService:
+	case !hasMisplacedService && (hasProjectDesign && hasServiceDesign ||
+		insp.Goa.RootDeclaresAPI && !hasServiceDesign && !idx.hasGoOutsideDesign):
 		insp.Class = ClassGoaGoldenPath
 	default:
 		insp.Class = ClassGoaOffPath
@@ -241,6 +244,10 @@ func indexWorkspaceEntries(
 
 	for _, e := range entries {
 		idx.byPath[e.RelPath] = e
+		if strings.HasSuffix(e.RelPath, ".go") && !strings.HasPrefix(e.RelPath, "design/") &&
+			!strings.HasPrefix(e.RelPath, "diagram/") {
+			idx.hasGoOutsideDesign = true
+		}
 		base := path.Base(e.RelPath)
 		dirRel := path.Dir(e.RelPath)
 		if dirRel == "." {
@@ -854,7 +861,7 @@ func populateFindings(insp *Inspection, idx workspaceIndex, analysis goAnalysisR
 		if !insp.GoldenPath.HasDesignDocs {
 			missing = append(missing, "docs/design/index.md")
 		}
-		if !insp.GoldenPath.HasEvalModule {
+		if len(insp.Goa.ServiceDesignKeys) > 0 && !insp.GoldenPath.HasEvalModule {
 			missing = append(missing, "eval/go.mod (or highbay verification set)")
 		}
 		insp.GoldenPath.MissingAssets = missing

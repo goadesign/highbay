@@ -1992,9 +1992,6 @@ func ValidateInitProjectResultTransport(body *InitProjectResultTransport) (err e
 	if body.ModulePath == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
 	}
-	if body.ServiceName == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("service_name", "body"))
-	}
 	if body.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
 	}

@@ -789,7 +789,7 @@ func TestInitProjectErrorAndSpanClassificationAndEndToEndTransition(t *testing.T
 		return exp
 	}
 
-	t.Run("capability_unavailable_when_version_unset", func(t *testing.T) {
+	t.Run("worked_example_unavailable_when_version_unset", func(t *testing.T) {
 		exp := withTrackedSpans(t)
 		root := t.TempDir()
 		wsDir := filepath.Join(root, "ws")
@@ -805,7 +805,8 @@ func TestInitProjectErrorAndSpanClassificationAndEndToEndTransition(t *testing.T
 
 		shopModule := "example.com/shop"
 		_, err = cp.InitProject(aliceCtx, &genhighbay.InitProjectPayload{
-			ModulePath: &shopModule,
+			ModulePath:    &shopModule,
+			WorkedExample: true,
 		})
 		var svcErr *goa.ServiceError
 		require.ErrorAs(t, err, &svcErr)
@@ -813,6 +814,9 @@ func TestInitProjectErrorAndSpanClassificationAndEndToEndTransition(t *testing.T
 		spans := exp.GetSpans()
 		require.Len(t, spans, 1)
 		assert.Equal(t, codes.Unset, spans[0].Status.Code)
+		entries, err := os.ReadDir(wsDir)
+		require.NoError(t, err)
+		assert.Empty(t, entries, "refusing the worked example leaves the workspace empty")
 	})
 
 	t.Run("invalid_input_returns_unprocessable_with_unset_span_status", func(t *testing.T) {
@@ -1102,7 +1106,7 @@ func TestInitProjectErrorAndSpanClassificationAndEndToEndTransition(t *testing.T
 			ModulePath: &paddedModule,
 		})
 		require.NoError(t, err)
-		assert.Equal(t, "shop", res.ServiceName)
+		assert.Nil(t, res.ServiceName)
 		assert.Equal(t, "example.com/shop", res.ModulePath)
 		assert.Equal(t, "shop", filepath.Base(res.Dir))
 		assert.Equal(t, fakeInitialCommit, res.Commit)
@@ -1450,10 +1454,9 @@ func TestCP1WorkspaceDesignSourceProvenanceAcrossProposeReviseAndReopen(t *testi
 
 // Generate returns stub API sources and, for a Studio system, its implementation package.
 func (g *fakeInitGenerator) Generate(_ context.Context, snapshot designeval.ModuleSnapshot) (map[string][]byte, error) {
-	sources := map[string][]byte{
-		"gen/" + g.pkg + "/service.go": []byte("package " + g.pkg + "\n"),
-	}
-	if _, studio := snapshot.Files["diagram/model/model.go"]; studio {
+	sources := map[string][]byte{"gen/goa.json": []byte("{}")}
+	if _, example := snapshot.Files["services/"+g.pkg+"/design/design.go"]; example {
+		sources["gen/"+g.pkg+"/service.go"] = []byte("package " + g.pkg + "\n")
 		sources["services/"+g.pkg+"/dependencies_gen.go"] = []byte("package " + g.pkg + "\n\ntype Dependencies struct{}\n")
 	}
 	return sources, nil

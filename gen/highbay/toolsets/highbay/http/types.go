@@ -1218,20 +1218,19 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	InitProjectPayloadTransport struct {
-		// Optional Go module path of the new service (for example example.com/shop).
-		// Omit unless the user gave one: Highbay derives example.com/<service> from
-		// the target folder name.
+		// Optional Go module path of the new project (for example example.com/shop).
+		// Omit unless the user gave one. Highbay derives the path from the target
+		// folder name.
 		ModulePath *string `json:"module_path,omitempty"`
 		// Use . to initialize the bound workspace itself while preserving allowed
 		// agent configuration, or pass a direct child name. When omitted or empty,
-		// defaults to . when module_path is omitted, or to the service name derived
-		// from module_path when module_path is given.
+		// defaults to . when module_path is omitted, or to the last element of
+		// module_path when given.
 		Dir *string `json:"dir,omitempty"`
-		// Omit it for the user's own product: Highbay creates a blank service with no
-		// methods, no Story flows and one test that the program starts, ready for the
-		// first change. Set true only when the user asks to see Highbay's worked
-		// example, a price-answering service with a helper agent, a model gateway and
-		// its own tests.
+		// Omit it to start the user's project with a system design, diagram, and empty
+		// Story. The first change adds services and tests. Set true only when the user
+		// asks for the worked example, a price-answering service with a helper agent,
+		// a model gateway and its own tests.
 		WorkedExample *bool `json:"worked_example,omitempty"`
 	}
 	// InitProjectResultTransport is the internal JSON transport type for InitProjectResult.
@@ -1244,11 +1243,10 @@ type (
 		Dir *string `json:"dir"`
 		// Initialized Go module path.
 		ModulePath *string `json:"module_path"`
-		// Derived service name.
-		ServiceName *string `json:"service_name"`
-		// Full commit ID of the initial starter commit created in the initialized
-		// repository (40 or 64 lowercase hex characters); start_live_target and
-		// verify_change take this commit ID.
+		// Service created when the user requested the runnable worked example.
+		ServiceName *string `json:"service_name,omitempty"`
+		// Full Git ID of the initial commit in the initialized repository (40 or 64
+		// lowercase hex characters).
 		Commit *string `json:"commit"`
 	}
 	// ListChangesPayloadTransport is the internal JSON transport type for ListChangesPayload.

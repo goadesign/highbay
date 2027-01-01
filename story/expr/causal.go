@@ -369,8 +369,8 @@ func validateOptionDelta(verr *eval.ValidationErrors, opt *OptionExpr, d OptionD
 	}
 }
 
-// validateStepCausalBindings checks optional Area membership, cross-layer key
-// syntax, and predecessor references for a single step.
+// validateStepCausalBindings checks a step's Area, actor and agent declarations,
+// and the syntax of its cross-layer references.
 func validateStepCausalBindings(
 	verr *eval.ValidationErrors,
 	step *StepExpr,
@@ -386,6 +386,12 @@ func validateStepCausalBindings(
 	}
 	if step.AgentKey != "" && !keyPattern.MatchString(step.AgentKey) {
 		verr.Add(step, "invalid agent key %q: must match %s", step.AgentKey, keyPattern.String())
+	}
+	if !step.InitiatesFlow() && step.ActorKey != "" && step.AgentKey != "" {
+		verr.Add(step, "ByActor and ByAgent cannot appear on the same step")
+	}
+	if len(step.ToolIDs) > 0 && step.AgentKey == "" {
+		verr.Add(step, "UsesTool requires ByAgent on the same step")
 	}
 	if step.InitiatesFlow() && step.IsOutcome {
 		verr.Add(step, "AsOutcome() is not valid on %s %q; declare a separate outcome step", step.Kind, step.Key)

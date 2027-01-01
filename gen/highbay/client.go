@@ -699,7 +699,7 @@ func (c *Client) HandOverModelSettings(ctx context.Context, p *HandOverModelSett
 // InitProject may return the following errors:
 //   - "conflict" (type *goa.ServiceError): The workspace already holds a project, a pending starter setup, or durable work based on it; the target directory or an existing path cannot be preserved; or repository attribute rules or concurrent branch or working-tree changes stopped starter setup.
 //   - "unprocessable" (type *goa.ServiceError): The module path or child directory name is invalid.
-//   - "not_implemented" (type *goa.ServiceError): This control plane has no exact Highbay module version configured for starter generation.
+//   - "not_implemented" (type *goa.ServiceError): The worked example needs an exact Highbay module version, and this server has none configured.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) InitProject(ctx context.Context, p *InitProjectPayload) (res *InitProjectResult, err error) {

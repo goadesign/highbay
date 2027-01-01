@@ -21,7 +21,7 @@ an operation, who may call it, what it returns and how it refuses.
 | **The Skeptic** (`skeptic`) | An independent, read-only reviewer. When the Architect proposes or revises a change to a system, the Skeptic reads the evaluated design and submits review notes (`submit_design_review`). Highbay prefers an agent of a different family than the Architect's for it. |
 | **A Builder** (`builder`) | An agent that implements one service's hand-written code for a build, one *slice* at a time, on that slice's branch `highbay/build-<n>-<service_key>`. A build runs from zero to four Builders at once. A Builder also tries prompt wording on a live target and asks the server to verify the build's assembled commit. |
 | **The Tester** (`test_writer`) | The agent that writes one scenario test per finished flow in the system's `eval/` module, in its own working copy, and reports when they are finished. |
-| **System** | One repository that holds one or more services, each under `services/<svc>/`. A system with one service is still a system. |
+| **System** | One repository that holds the shared design and its services under `services/<svc>/`. A new system starts without services. |
 | **Story** | A description, in the system's Go design, of what the system does, written with the [Story language](../story/README.md). |
 | **Area** | A group of business rules inside one service. A Story declares it with `Area` and places it in a service with `InContainer`. |
 | **Flow** | One causal path through a Story. It starts with one `Trigger` and continues with `Happens` and `Reaction` steps linked by `After` and `When`. It can declare branches. A flow is *finished* when it has exactly one trigger, at least one trunk step marked `AsOutcome()`, every branch has steps and an outcome, and every step is reachable from the trigger. Each finished flow requires one test. It can still have open Decisions. |
@@ -781,55 +781,32 @@ branch, including a manual merge. A status read never starts or stops agents.
 <a id="hbay-init"></a>
 ### `highbay init`
 
-The starter is a system with one service, named after the last element of
-`-module`:
+The starter contains a Go module, root API, C4 model, empty Story, and
+Markdown overview. `highbay init` resolves dependencies, generates the design
+outputs, and checks the module before publishing the directory. The printed
+commands commit those files and start Highbay. Describe the first task you
+need the system to support to begin the first change.
 
-```text
-<dir>/
-  go.mod, go.sum, README.md, .gitignore
-  design/design.go                 the root API
-  design/stories/                  the Story: empty, or the worked example's flow
-  diagram/model/model.go           the C4 model
-  docs/design/index.md             the design doc's overview
-  docs/design/<service>.md         the service's specification
-  services/<service>/design/       the service's contract
-  services/<service>/service.go    the hand-written service, with New
-  services/<service>/cmd/<service>/main.go, gen/   generated
-  eval/                            the test module, with its own go.mod
-```
+The first draft adds the test module in `eval/`, and the first Build
+generates service commands from the design you agree to. To start with a
+runnable service and its evaluator, pass `-example`. It creates a service
+that answers prices using a helper agent.
 
-Its test module declares the evaluation suite with one scenario,
-`starts_and_listens`, and Highbay writes its Story table and generated code
-from the system. With `-example`, the service answers prices with a helper
-agent, the Story declares the finished flow `prices-cookie` (scenario
-`prices_cookie`), the test
-module adds `prices_tea` and `unknown_item` and a scripted model, and
-`AGENTS_QUICKSTART.md` is written at the root. The printed first commit
-stages `.gitignore`, `README.md`, `go.mod`, `go.sum`, `design`, `diagram`,
-`docs`, `gen`, `services` and `eval` (and `AGENTS_QUICKSTART.md` with
-`-example`).
-
-Creates a starter system in `<dir>` with a test module in `<dir>/eval`. It
-resolves dependencies, generates each module's code with the generator
-[`highbay gen`](#highbay-gen) uses, runs `go vet ./...` and
-`go test ./...` in both modules, and prints the commands that make the first
-commit and start `highbay` in the project. It builds the project in protected
-temporary storage on the destination's file system and moves it to `<dir>` in
-one step only when everything succeeded; a failure or interrupt leaves `<dir>`
-absent, and it never replaces an existing entry.
+The initializer prepares the files in temporary storage on the destination's
+file system and publishes them in one step. A failure or interrupt leaves
+`<dir>` absent.
 
 - `-dir <path>`: the folder to create; it must not exist *(required)*.
 - `-module <path>`: the Go module path, such as `example.com/shop`
-  *(required)*. Its last element names the service and must be a lowercase Go
+  *(required)*. Its last element names the starter and must be a lowercase Go
   identifier (`^[a-z][a-z0-9]*$`, not a Go keyword or `main`); otherwise
   `highbay init` refuses with `must end in a service name of lowercase
   letters and digits starting with a letter, other than a Go keyword or
   main`.
-- `-highbay-version <version>`: the exact semantic version of
-  `github.com/goadesign/highbay` that `eval/go.mod` requires. By default, Highbay
-  uses the binary's exact module version or its
-  [generation version stamp](#starter-generation-version). Supply an exact
-  version when the binary has neither.
+- `-highbay-version <version>` requires `-example`. It sets the exact
+  `github.com/goadesign/highbay` version in the worked example's `eval/go.mod`.
+  When omitted, the example uses the binary's exact module version or its
+  [generation version stamp](#starter-generation-version).
 - `-example`: create Highbay's worked example instead of the blank starter.
 - `-yes` authorizes installation of the pinned protobuf tools if the starter's
   design declares a gRPC transport.
@@ -837,10 +814,13 @@ absent, and it never replaces an existing entry.
 <a id="starter-generation-version"></a>
 #### Generating a project with a development build
 
-When you run Highbay from a modified checkout, you can choose a published
-Highbay version for the Go modules it creates. From the Highbay checkout,
-run the following command, substituting the exact tag or pseudo-version you
-want the generated project to use for `<published-version>`.
+The default `highbay init` and `init_project` can create a project from a
+development build. When the first draft opens, the server prepares `eval/`
+using its exact published Highbay version. The worked example needs a version
+during setup because it creates `eval/` immediately.
+
+From the Highbay checkout, run the following command, substituting an exact
+tag or pseudo-version for `<published-version>`.
 
 ```sh
 go install -ldflags '-X github.com/goadesign/highbay/internal/buildversion.generationVersion=<published-version>' ./cmd/highbay
@@ -852,7 +832,7 @@ that commit to a module version, which Highbay uses ahead of the stamp.
 
 If a project server is running, run `highbay stop` in the project folder and
 restart your coding agent with the new binary available on its path. Retry
-creating the starter or draft.
+opening the draft or creating the worked example.
 
 <a id="hbay-verification-and-hbay-promotion"></a>
 ### `highbay verification` and `highbay promotion`
@@ -4880,16 +4860,15 @@ Chorus. The link and session credential stay with the server and browser.
 
 `POST /workspace/init`. **Input:** `module_path?`, `dir?`,
 `worked_example?`. **Output:**
-`InitProjectResult` (`dir`, `module_path`, `service_name`, `commit`).
+`InitProjectResult` (`dir`, `module_path`, `commit`, `service_name?`).
 
-Creates the same system as [`highbay init`](#highbay-init), blank unless
-`worked_example` is `true`; `service_name` is its one service's name, the last
-element of `module_path`. It runs `go mod tidy`,
-`go vet ./...` and `go test ./...` in both modules. The server saves
-`Initial scaffold` with its Git identity and makes the starter its active
-workspace. With an MCP `progressToken`, the server reports each phase.
+Creates the same project as [`highbay init`](#highbay-init). The default
+project is ready for its first change. Set `worked_example` to create
+the runnable example and return its service name in `service_name`.
+The server saves the initial commit and opens the project in its workspace.
+With an MCP progress token, the server reports each setup phase.
 
-Omit `module_path` to derive `example.com/<service>` from the target folder's
+Omit `module_path` to derive `example.com/<project>` from the target folder's
 name (lowercased ASCII letters and non-leading digits up to 48 characters,
 appending `svc`—clamped to 48 characters—for `main`, a Go keyword, a `vN`
 module-version suffix or a reserved module path name, and falling back to
@@ -4899,7 +4878,7 @@ a valid service name.
 
 Pass `dir: "."` (or omit both `module_path` and `dir`) to initialize the bound
 folder in place. When `module_path` is given and `dir` is omitted or empty,
-Highbay creates a child folder named for the service. A named child must match
+Highbay names the child folder from the module path. A named child must match
 `^[a-zA-Z0-9][a-zA-Z0-9._-]*$` and cannot start with `.highbay`. In-place mode preserves existing unrelated files, notes (including `README.md`
 and `prompt.txt`, keeping an existing `README.md` outside the starter commit),
 and unrelated symlinks. In a Git repository with no commits, in-place mode
@@ -8314,8 +8293,8 @@ only when that minimum does. For example, with the root requirements currently
 in this repository, run:
 
 ```sh
-GOWORK=off go -C internal/project/testdata/story-fixture mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261215084349-5da7ea3d2d23 -require=goa.design/goa/v3@v3.38.0 </dev/null
-GOWORK=off go -C internal/project/testdata/story-evaluator mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261215084349-5da7ea3d2d23 -require=goa.design/goa/v3@v3.38.0 -require=goa.design/goa-ai@v0.91.0 </dev/null
+GOWORK=off go -C internal/project/testdata/story-fixture mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20270101175728-39c2827c8a22 -require=goa.design/goa/v3@v3.38.0 </dev/null
+GOWORK=off go -C internal/project/testdata/story-evaluator mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20270101175728-39c2827c8a22 -require=goa.design/goa/v3@v3.38.0 -require=goa.design/goa-ai@v0.91.0 </dev/null
 GOWORK=off go -C internal/testmodule/testdata/goa-goaai-dsl mod edit -require=goa.design/goa/v3@v3.38.0 -require=goa.design/goa-ai@v0.92.10 </dev/null
 GOWORK=off go -C internal/project/testdata/story-fixture mod download all </dev/null
 GOWORK=off go -C internal/project/testdata/story-evaluator mod download all </dev/null

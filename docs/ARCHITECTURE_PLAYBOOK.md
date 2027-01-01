@@ -133,9 +133,10 @@ to: Highbay's Tester preparation and report check do it during a build, and
 `highbay gen -dir eval` does it from a shell (see
 [the system's test module](REFERENCE.md#system-test-module)).
 
-`highbay init` and `init_project` create a system with one service in this
-layout, named after the last element of the module path, with a test module
-in `eval/`.
+`highbay init` and `init_project` create the system design before the first
+service exists. The first draft prepares the test module, and Build uses the
+agreed design to generate the service commands. The runnable worked example
+includes both modules at initialization.
 
 <a id="2-single-httpssemcp-edge-gateway-internal-grpc-services"></a>
 

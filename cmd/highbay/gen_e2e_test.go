@@ -83,9 +83,11 @@ func TestHighbayInitBlankProjectCommitsAndRegeneratesUnchanged(t *testing.T) {
 	dir := filepath.Join(workspace, "continuity")
 	var printed strings.Builder
 	require.NoError(t, runInit([]string{
-		"-dir", dir, "-module", "example.com/continuity", "-highbay-version", testmodule.StudioHighbayVersion,
+		"-dir", dir, "-module", "example.com/continuity",
 	}, &printed))
-	assert.Contains(t, printed.String(), "Created the continuity service as a blank project")
+	assert.Contains(t, printed.String(), "Created continuity with a system design")
+	assert.Contains(t, printed.String(), "opening your first draft requires a stamped Highbay server")
+	assert.Contains(t, printed.String(), "go install github.com/goadesign/highbay/cmd/highbay@<commit>")
 	commands := printedFirstCommit(t, printed.String())
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
@@ -97,22 +99,23 @@ func TestHighbayInitBlankProjectCommitsAndRegeneratesUnchanged(t *testing.T) {
 	assert.Empty(t, runTestGit(t, dir, "status", "--porcelain", "--untracked-files=all"),
 		"the printed commands commit every file the blank project has")
 
-	require.FileExists(t, filepath.Join(dir, "services", "continuity", "cmd", "continuity", "main.go"))
-	require.FileExists(t, filepath.Join(dir, "eval", "gen", "topology", "cluster_gen.go"))
+	require.NoDirExists(t, filepath.Join(dir, "services"))
+	require.NoDirExists(t, filepath.Join(dir, "eval"))
 	created := files(t, dir, ".")
-	assert.NotContains(t, created, quickstartGuide, "the blank design declares no agent, so goa-ai writes no guide")
-	assert.NotContains(t, created, "internal/service/service.go", "nothing of the worked example is written by default")
-	assert.Contains(t, created["eval/gen/evals/continuity_acceptance/suite.go"], "StartsAndListens(context.Context) (eval.Result, error)",
-		"the blank project's suite has the one test that the program starts")
-
-	require.Contains(t, created, genpublish.OutputsPath)
-	require.Contains(t, created, "eval/"+genpublish.OutputsPath)
-	for _, module := range []string{dir, filepath.Join(dir, "eval")} {
-		var out, warnings bytes.Buffer
-		require.NoError(t, runGen([]string{"-dir", module}, &out, &warnings))
-		assert.Contains(t, out.String(), "added: 0\nchanged: 0\nremoved: 0\n", module)
-		assert.Empty(t, warnings.String(), module)
+	var outputs []string
+	for name := range created {
+		if strings.HasPrefix(name, "gen/") || name == "diagram/design.json" {
+			outputs = append(outputs, name)
+			assert.False(t, strings.HasSuffix(name, ".go"), name)
+		}
 	}
+	slices.Sort(outputs)
+	t.Logf("starter generator wrote %v", outputs)
+	require.Contains(t, created, genpublish.OutputsPath)
+	var regenerated, warnings bytes.Buffer
+	require.NoError(t, runGen([]string{"-dir", dir}, &regenerated, &warnings))
+	assert.Contains(t, regenerated.String(), "added: 0\nchanged: 0\nremoved: 0\n")
+	assert.Empty(t, warnings.String())
 	assert.Equal(t, created, files(t, dir, "."))
 	assert.Empty(t, runTestGit(t, dir, "status", "--porcelain", "--untracked-files=all"))
 }
@@ -187,7 +190,8 @@ func TestGenOnAFreshStarterChangesNothingAndKeepsModulesApart(t *testing.T) {
 	dir := filepath.Join(physicalWorkspace, "shop")
 	assert.Equal(t, dir, initialized.Dir, "omitting dir uses the module's service name")
 	assert.Equal(t, "example.com/shop", initialized.ModulePath)
-	assert.Equal(t, "shop", initialized.ServiceName)
+	require.NotNil(t, initialized.ServiceName)
+	assert.Equal(t, "shop", *initialized.ServiceName)
 	assert.Regexp(t, "^([0-9a-f]{40}|[0-9a-f]{64})$", initialized.Commit)
 	headCmd := exec.CommandContext(stepContext(t, journeyQuickWait), "git", "-C", dir, "rev-parse", "--verify", "HEAD^{commit}")
 	headOut, err := headCmd.CombinedOutput()
