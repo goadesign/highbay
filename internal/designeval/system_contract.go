@@ -491,7 +491,6 @@ func (e *Evaluator) evaluateSystem(
 		DesignDeps:   deps,
 		ModelJSON:    string(res.ModelJSON),
 		Areas:        res.StoryLayer.Areas,
-		Flows:        res.StoryLayer.Flows,
 		PulseStreams: res.StoryLayer.PulseStreams,
 		PulsePools:   res.StoryLayer.PulsePools,
 		ParsedDocs:   parsedDocs,

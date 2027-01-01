@@ -85,7 +85,7 @@ func compileStudio(out *SystemEvaluation, design evaluatedDesign) error {
 	}
 	c.emitClientPackageDiagnostics()
 	c.recordClientPackages()
-	c.bindStory()
+	c.bindStory(design.StoryLayer.Flows)
 	if err := c.finishContainerSnapshots(design.Services); err != nil {
 		return err
 	}

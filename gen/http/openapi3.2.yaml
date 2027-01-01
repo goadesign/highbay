@@ -9585,6 +9585,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                     - client_package:
                                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -9602,6 +9603,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                     - client_package:
                                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -9619,6 +9621,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                     - client_package:
                                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -9636,6 +9639,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                 draft_folder: Quia eum sit non qui.
                                 eval_outcome: succeeded_with_diagnostics
@@ -10686,6 +10690,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                     - client_package:
                                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -10703,6 +10708,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                     - client_package:
                                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -10720,6 +10726,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                 draft_folder: Autem repellendus similique et qui voluptatem totam.
                                 eval_outcome: succeeded_with_diagnostics
@@ -24747,6 +24754,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                     - client_package:
                                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -24764,6 +24772,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                     - client_package:
                                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -24781,6 +24790,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                     - client_package:
                                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -24798,6 +24808,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                 embedded_design_changes:
                                     files:
@@ -37672,6 +37683,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                     - client_package:
                                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -37689,6 +37701,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                     - client_package:
                                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -37706,6 +37719,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                 draft_folder: Qui ipsa corrupti sequi molestiae minus.
                                 eval_outcome: succeeded
@@ -38070,6 +38084,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                     - client_package:
                                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -38087,6 +38102,7 @@ paths:
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
+                                      step_key: r
                                       target_key: Assumenda cum consequuntur quis.
                                 draft_folder: Dolor animi natus.
                                 eval_outcome: succeeded
@@ -74455,6 +74471,7 @@ components:
                           flow_key: ddh
                           line: 8700192173967439402
                           message: a
+                          step_key: r
                           target_key: Assumenda cum consequuntur quis.
                         - client_package:
                             attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -74472,6 +74489,7 @@ components:
                           flow_key: ddh
                           line: 8700192173967439402
                           message: a
+                          step_key: r
                           target_key: Assumenda cum consequuntur quis.
                 draft_folder:
                     type: string
@@ -74853,6 +74871,7 @@ components:
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
+                      step_key: r
                       target_key: Assumenda cum consequuntur quis.
                     - client_package:
                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -74870,6 +74889,7 @@ components:
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
+                      step_key: r
                       target_key: Assumenda cum consequuntur quis.
                 draft_folder: Dolor animi natus.
                 eval_outcome: succeeded
@@ -76424,6 +76444,11 @@ components:
                     description: Plain-English explanation and fix guidance. A refresh_error names the failed action and any known remedy without including compiler or Git output.
                     example: a
                     minLength: 1
+                step_key:
+                    type: string
+                    description: Key of the specific step within the diagnostic's Flow, when the issue belongs to that step.
+                    example: r
+                    minLength: 1
                 target_key:
                     type: string
                     description: Referenced element, relationship, service, decision, or @symbol key.
@@ -76446,6 +76471,7 @@ components:
                 flow_key: ddh
                 line: 8700192173967439402
                 message: a
+                step_key: r
                 target_key: Assumenda cum consequuntur quis.
             required:
                 - code
@@ -77732,7 +77758,7 @@ components:
             properties:
                 actor_key:
                     type: string
-                    description: Actor key initiating a Trigger step.
+                    description: Actor who initiates a Trigger or performs a later step.
                     example: Veritatis doloribus vero illum iste saepe.
                 after:
                     type: array
@@ -77762,7 +77788,7 @@ components:
                     example: Asperiores vel ipsa ut molestiae in voluptatem.
                 by_agent:
                     type: string
-                    description: Goa-AI durable Agent key executing this Reaction when agent-driven.
+                    description: Goa-AI Agent key when an agent performs this step.
                     example: Molestias autem illo dicta aliquam nobis.
                 calls:
                     type: array
@@ -80448,6 +80474,7 @@ components:
                           flow_key: ddh
                           line: 8700192173967439402
                           message: a
+                          step_key: r
                           target_key: Assumenda cum consequuntur quis.
                         - client_package:
                             attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -80465,6 +80492,7 @@ components:
                           flow_key: ddh
                           line: 8700192173967439402
                           message: a
+                          step_key: r
                           target_key: Assumenda cum consequuntur quis.
                         - client_package:
                             attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -80482,6 +80510,7 @@ components:
                           flow_key: ddh
                           line: 8700192173967439402
                           message: a
+                          step_key: r
                           target_key: Assumenda cum consequuntur quis.
                         - client_package:
                             attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -80499,6 +80528,7 @@ components:
                           flow_key: ddh
                           line: 8700192173967439402
                           message: a
+                          step_key: r
                           target_key: Assumenda cum consequuntur quis.
                 embedded_design_changes:
                     $ref: '#/components/schemas/EmbeddedDesignChanges'
@@ -84001,6 +84031,7 @@ components:
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
+                      step_key: r
                       target_key: Assumenda cum consequuntur quis.
                     - client_package:
                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -84018,6 +84049,7 @@ components:
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
+                      step_key: r
                       target_key: Assumenda cum consequuntur quis.
                     - client_package:
                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -84035,6 +84067,7 @@ components:
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
+                      step_key: r
                       target_key: Assumenda cum consequuntur quis.
                     - client_package:
                         attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -84052,6 +84085,7 @@ components:
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
+                      step_key: r
                       target_key: Assumenda cum consequuntur quis.
                 embedded_design_changes:
                     files:

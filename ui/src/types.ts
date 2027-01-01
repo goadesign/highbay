@@ -2044,6 +2044,7 @@ export interface StudioDesignDiagnostic {
   flow_key?: string;
   line?: number;
   message: string;
+  step_key?: string;
   target_key?: string;
 }
 
@@ -17321,6 +17322,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "minimum": 1
       },
       "message": {
+        "type": "string"
+      },
+      "step_key": {
         "type": "string"
       },
       "target_key": {

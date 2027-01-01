@@ -22507,6 +22507,7 @@ func marshalHighbayStudioDesignDiagnosticToStudioDesignDiagnosticResponseBody(v 
 		File:       v.File,
 		Line:       v.Line,
 		FlowKey:    v.FlowKey,
+		StepKey:    v.StepKey,
 		TargetKey:  v.TargetKey,
 		CommandDir: v.CommandDir,
 		Message:    v.Message,

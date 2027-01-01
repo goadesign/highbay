@@ -36,6 +36,7 @@ type (
 		Branches []studioBranch
 		Examples []studioExample
 		Decisions []studioDecision
+		ToolsByStep map[string][]string
 	}
 	studioStep struct {
 		Key, Kind, Summary string
@@ -164,6 +165,7 @@ func snapshotStudioFlow(storyName string, flow *storyexpr.FlowExpr) (studioFlow,
 	item := studioFlow{
 		Key: flow.Key, Title: flow.Title, Story: storyName, Description: studioText(flow.Description), Complete: flow.Complete(),
 		Steps: []studioStep{}, Branches: []studioBranch{}, Examples: []studioExample{}, Decisions: []studioDecision{},
+		ToolsByStep: make(map[string][]string),
 	}
 	for _, decision := range flow.Decisions {
 		item.Decisions = append(item.Decisions, snapshotStudioDecision(flow.Key, "", decision))
@@ -211,6 +213,9 @@ func (flow *studioFlow) addStep(step *storyexpr.StepExpr, branch string) error {
 		Assumptions: append([]string{}, step.Assumptions...),
 		After: append([]string{}, step.AfterKeys...), Calls: []studioCall{}, Publishes: []studioEvent{},
 		Dispatches: []studioJob{}, Processes: []studioJob{},
+	}
+	if len(step.ToolIDs) != 0 {
+		flow.ToolsByStep[step.Key] = step.ToolIDs
 	}
 	for _, call := range step.Calls {
 		item.Calls = append(item.Calls, studioCall{ServiceKey: call.ServiceKey, Operation: call.OperationKey})

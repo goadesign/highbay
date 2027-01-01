@@ -4849,8 +4849,10 @@ Evaluation checks the parts against each other, in this order:
    `Transport` (see [`highbay gen`](#highbay-gen) for client generation).
 4. **Story.** Each Area's `InContainer` names a container; keys are unique;
    each step's `Calls`, `Publishes`, `Dispatches` and `Processes` name declared
-   operations, streams and pools and have a C4 relationship; `ByAgent` and
-   `RequiresConfirmation` match the agent's tools.
+   operations, streams and pools and have a C4 relationship. A later
+   `ByActor` step needs a Model relationship from the actor for its calls.
+   Each `UsesTool` names a tool the `ByAgent` agent can call. A step with
+   `RequiresConfirmation` names one tool that asks for approval.
 5. **Design doc.** The evaluator checks for a nonempty `docs/design/index.md`,
    a `docs/design/<svc>.md` with `@service:<svc>` for every service, and a
    declared target for each `@service`, `@method`, `@event`, `@client`, and
@@ -4859,7 +4861,7 @@ Evaluation checks the parts against each other, in this order:
 The evaluator reports `succeeded` with no findings,
 `succeeded_with_diagnostics` when the design compiles with findings, or
 `failed` when evaluation fails. Each diagnostic has a `code`, a `message`
-and, when known, the `file`, `line`, `flow_key` and `target_key`:
+and, when known, the `file`, `line`, `flow_key`, `step_key` and `target_key`:
 
 | `code` | Meaning | Example message |
 | --- | --- | --- |

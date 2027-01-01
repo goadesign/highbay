@@ -9122,6 +9122,9 @@ type StudioDesignDiagnostic struct {
 	// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
 	// flow-scoped binding.
 	FlowKey *string
+	// Key of the specific step within the diagnostic's Flow, when the issue
+	// belongs to that step.
+	StepKey *string
 	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string
 	// Structured naming failure; present exactly when code is client_package_name.
@@ -9249,7 +9252,7 @@ type StudioFlowStep struct {
 	Key string
 	// Causal step role.
 	Kind string
-	// Actor key initiating a Trigger step.
+	// Actor who initiates a Trigger or performs a later step.
 	ActorKey *string
 	// Area key hosting this step when assigned.
 	AreaKey *string
@@ -9268,7 +9271,7 @@ type StudioFlowStep struct {
 	After []string
 	// Preceding step key that triggers a Reaction.
 	When *string
-	// Goa-AI durable Agent key executing this Reaction when agent-driven.
+	// Goa-AI Agent key when an agent performs this step.
 	ByAgent *string
 	// True when this step gates side effects behind human Confirmation.
 	RequiresConfirmation bool
@@ -33711,6 +33714,9 @@ type jsonStudioDesignDiagnosticTransport struct {
 	// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
 	// flow-scoped binding.
 	FlowKey *string `json:"flow_key,omitempty"`
+	// Key of the specific step within the diagnostic's Flow, when the issue
+	// belongs to that step.
+	StepKey *string `json:"step_key,omitempty"`
 	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string `json:"target_key,omitempty"`
 	// Structured naming failure; present exactly when code is client_package_name.
@@ -33746,6 +33752,11 @@ func validatejsonStudioDesignDiagnosticTransport(value *jsonStudioDesignDiagnost
 	if value.FlowKey != nil {
 		if utf8.RuneCountInString(*value.FlowKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.StepKey != nil {
+		if utf8.RuneCountInString(*value.StepKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step_key", *value.StepKey, utf8.RuneCountInString(*value.StepKey), 1, true))
 		}
 	}
 	if value.ClientPackage != nil {
@@ -34044,7 +34055,7 @@ type jsonStudioFlowStepTransport struct {
 	Key *string `json:"key"`
 	// Causal step role.
 	Kind *string `json:"kind"`
-	// Actor key initiating a Trigger step.
+	// Actor who initiates a Trigger or performs a later step.
 	ActorKey *string `json:"actor_key,omitempty"`
 	// Area key hosting this step when assigned.
 	AreaKey *string `json:"area_key,omitempty"`
@@ -34063,7 +34074,7 @@ type jsonStudioFlowStepTransport struct {
 	After []string `json:"after"`
 	// Preceding step key that triggers a Reaction.
 	When *string `json:"when,omitempty"`
-	// Goa-AI durable Agent key executing this Reaction when agent-driven.
+	// Goa-AI Agent key when an agent performs this step.
 	ByAgent *string `json:"by_agent,omitempty"`
 	// True when this step gates side effects behind human Confirmation.
 	RequiresConfirmation *bool `json:"requires_confirmation"`
@@ -52604,6 +52615,11 @@ func validateStudioDesignDiagnosticOriginal(value *StudioDesignDiagnostic) (err 
 	if value.FlowKey != nil {
 		if utf8.RuneCountInString(*value.FlowKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("value.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.StepKey != nil {
+		if utf8.RuneCountInString(*value.StepKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.step_key", *value.StepKey, utf8.RuneCountInString(*value.StepKey), 1, true))
 		}
 	}
 	if value.ClientPackage != nil {
@@ -131002,6 +131018,7 @@ func EncodeStudioDesignDiagnostic(in *StudioDesignDiagnostic) ([]byte, error) {
 			Code:       &in.Code,
 			File:       in.File,
 			FlowKey:    in.FlowKey,
+			StepKey:    in.StepKey,
 			TargetKey:  in.TargetKey,
 			CommandDir: in.CommandDir,
 			Message:    &in.Message,
@@ -131045,6 +131062,7 @@ func ValidateStudioDesignDiagnosticValue(in *StudioDesignDiagnostic) error {
 			Code:       &in.Code,
 			File:       in.File,
 			FlowKey:    in.FlowKey,
+			StepKey:    in.StepKey,
 			TargetKey:  in.TargetKey,
 			CommandDir: in.CommandDir,
 			Message:    &in.Message,
@@ -131092,6 +131110,7 @@ func DecodeStudioDesignDiagnostic(data []byte) (out *StudioDesignDiagnostic, err
 			Code:       *body.Code,
 			File:       body.File,
 			FlowKey:    body.FlowKey,
+			StepKey:    body.StepKey,
 			TargetKey:  body.TargetKey,
 			CommandDir: body.CommandDir,
 			Message:    *body.Message,
@@ -159355,6 +159374,7 @@ func decodeStudioDesignDiagnosticTransportToStudioDesignDiagnostic(v *jsonStudio
 		Code:       *v.Code,
 		File:       v.File,
 		FlowKey:    v.FlowKey,
+		StepKey:    v.StepKey,
 		TargetKey:  v.TargetKey,
 		CommandDir: v.CommandDir,
 		Message:    *v.Message,
@@ -172246,6 +172266,7 @@ func encodeStudioDesignDiagnosticToStudioDesignDiagnosticTransport(v *StudioDesi
 		Code:       &v.Code,
 		File:       v.File,
 		FlowKey:    v.FlowKey,
+		StepKey:    v.StepKey,
 		TargetKey:  v.TargetKey,
 		CommandDir: v.CommandDir,
 		Message:    &v.Message,
@@ -211870,6 +211891,13 @@ func validateStoryRefreshJSONValue5(path string, value any, description string) 
 			); err != nil {
 				return err
 			}
+		case "step_key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Key of the specific step within the diagnostic's Flow, when the issue belongs to that step.",
+			); err != nil {
+				return err
+			}
 		case "target_key":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -211886,6 +211914,7 @@ func validateStoryRefreshJSONValue5(path string, value any, description string) 
 				"flow_key",
 				"line",
 				"message",
+				"step_key",
 				"target_key",
 			})
 		}
@@ -214009,7 +214038,7 @@ func validateStudioFlowJSONValue19(path string, value any, description string) e
 		case "actor_key":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Actor key initiating a Trigger step.",
+				typed[key], "Actor who initiates a Trigger or performs a later step.",
 			); err != nil {
 				return err
 			}
@@ -214044,7 +214073,7 @@ func validateStudioFlowJSONValue19(path string, value any, description string) e
 		case "by_agent":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Goa-AI durable Agent key executing this Reaction when agent-driven.",
+				typed[key], "Goa-AI Agent key when an agent performs this step.",
 			); err != nil {
 				return err
 			}
@@ -245973,6 +246002,11 @@ func checkStoryRefreshStudioDesignDiagnosticValue(in *StudioDesignDiagnostic, ac
 		if in.FlowKey != nil {
 			if !utf8.ValidString(string(*in.FlowKey)) {
 				return generatedJSONChildPath("", "flow_key", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+		if in.StepKey != nil {
+			if !utf8.ValidString(string(*in.StepKey)) {
+				return generatedJSONChildPath("", "step_key", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
 		if in.TargetKey != nil {

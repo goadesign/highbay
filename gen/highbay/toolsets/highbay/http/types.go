@@ -5883,6 +5883,9 @@ type (
 		// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
 		// flow-scoped binding.
 		FlowKey *string `json:"flow_key,omitempty"`
+		// Key of the specific step within the diagnostic's Flow, when the issue
+		// belongs to that step.
+		StepKey *string `json:"step_key,omitempty"`
 		// Referenced element, relationship, service, decision, or @symbol key.
 		TargetKey *string `json:"target_key,omitempty"`
 		// Structured naming failure; present exactly when code is client_package_name.
