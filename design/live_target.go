@@ -182,12 +182,16 @@ var DraftOverridePayload = Type("DraftOverridePayload", func() {
 	Required("prompt_id", "new_content")
 })
 
-// DraftOverrideResult reports the prompt version accepted by the live target.
+// DraftOverrideResult confirms the prompt wording the app accepted and tells
+// the Builder how to read or wait for the current assignment.
 var DraftOverrideResult = Type("DraftOverrideResult", func() {
-	Description("The live target's confirmation that it saved the prompt draft.")
+	Description("The prompt version the running app accepted and what the Builder can do next. The draft applies only to that app.")
 	Attribute("prompt_version", String, "Version of the accepted prompt text, as the live target returned it.")
-	Attribute("message", String, "Operator-facing status explanation.")
-	Required("prompt_version", "message")
+	Attribute("message", String, "Names the accepted draft, the commit the app runs, and the Builder's next step.")
+	Attribute("next_actions", ArrayOfRequired(BuilderNextAction), "Contains get_builder_assignment so the Builder can read its current work. Empty when its working copy is held for review and the Builder must wait for an assignment notice.", func() {
+		Example([]string{"get_builder_assignment"})
+	})
+	Required("prompt_version", "message", "next_actions")
 })
 
 // discardPrompts is the wording a user's start or stop may discard.

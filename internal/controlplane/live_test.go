@@ -365,7 +365,7 @@ func TestLiveTargetAppliesDraftsThroughTheGeneratedContract(t *testing.T) {
 	require.NoError(t, err)
 	sum := sha256.Sum256([]byte("Answer in French."))
 	assert.Equal(t, "sha256:"+hex.EncodeToString(sum[:]), out.PromptVersion)
-	assert.Contains(t, out.Message, "It is not verified")
+	assert.Contains(t, out.Message, "This changes only that running app. Your source files are unchanged.")
 	assert.Equal(t, "Answer in French.", lastText(t, res.URL), "the text reached the target")
 
 	cases := []struct {

@@ -770,7 +770,7 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("draft_override", func() {
-		Description("Replace a prompt template on the live target started by start_live_target and return the version that target accepted. A rejected update leaves the target's text unchanged. An update_not_confirmed error means the target may or may not have applied the draft.")
+		Description("Replace a prompt template on the running app and return the version it accepted and the Builder's next step. The draft only changes that app. A rejected update leaves the app's text unchanged. An update_not_confirmed error means the app may or may not have applied the draft.")
 		Payload(DraftOverridePayload)
 		Result(DraftOverrideResult)
 		Error("no_live_target", ErrorResult, "No live target is running, so nothing changed. Call start_live_target with an owned confirmed change_id and a candidate commit first.")
@@ -779,7 +779,7 @@ var _ = Service("highbay", func() {
 		Error("live_target_ended", ErrorResult, "The live target stopped or was replaced, so the text is not in force. Call get_live_target before sending it again.")
 		Error("target_rejected_credential", ErrorResult, "The live target rejected this server's key; nothing changed. Start the target again with start_live_target.")
 		Error("update_not_confirmed", ErrorResult, "The live target did not confirm the update, so it may or may not have applied it. Keep the draft and send it again.")
-		Tool("draft_override", "Replace a registered prompt template on the live target. Use the prompt ID from the target's prompt list and include service_key when the same ID is registered by multiple live services. Returns the version the target accepted.")
+		Tool("draft_override", "Replace a registered prompt template on the running app. Use the prompt ID from its prompt list and include service_key when several services register that ID. Returns the accepted version and your next step. The draft applies only to that app.")
 		HTTP(func() {
 			POST("/sandbox/draft")
 			Response(StatusOK)
@@ -797,7 +797,7 @@ var _ = Service("highbay", func() {
 		Payload(StartLiveTargetPayload)
 		Result(LiveTargetRecord)
 		liveStartErrors()
-		Tool("start_live_target", "Start the local application for your confirmed change_id at candidate_commit. If it has editable prompts, draft_override can try new wording. Without stored verification settings, the current build's accepted tests start the target. They require a chosen model unless their generated command declares that it can start without one. Tell the user when a refusal names their next step. A refusal preserves a running target. An accepted replacement discards its prompt drafts even if the new start fails. Commit prompt text to preserve it.")
+		Tool("start_live_target", "Start the local application for your confirmed change_id at candidate_commit. If it has editable prompts, draft_override can try new wording. Without stored verification settings, the current build's accepted tests start the target. They require a chosen model unless their generated command declares that it can start without one. Tell the user when a refusal names their next step. A refusal preserves a running target. An accepted replacement discards its prompt drafts even if the new start fails.")
 		HTTP(func() {
 			POST("/live-target")
 			Response(StatusOK)

@@ -23945,7 +23945,7 @@ var draftOverridePayloadFields = []tools.FieldMetadata{
 var draftOverrideResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "The live target's confirmation that it saved the prompt draft.",
+		Description: "The prompt version the running app accepted and what the Builder can do next. The draft applies only to that app.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("prompt_version")},
@@ -23955,7 +23955,17 @@ var draftOverrideResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("message")},
 		JSONType:    "string",
-		Description: "Operator-facing status explanation.",
+		Description: "Names the accepted draft, the commit the app runs, and the Builder's next step.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_actions")},
+		JSONType:    "array",
+		Description: "Contains get_builder_assignment so the Builder can read its current work. Empty when its working copy is held for review and the Builder must wait for an assignment notice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_actions"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Contains get_builder_assignment so the Builder can read its current work. Empty when its working copy is held for review and the Builder must wait for an assignment notice.",
 	},
 }
 var generateCodePayloadFields = []tools.FieldMetadata{
@@ -98075,6 +98085,12 @@ func MarshalDraftOverrideResult(v *DraftOverrideResult) ([]byte, error) {
 		PromptVersion: &in.PromptVersion,
 		Message:       &in.Message,
 	}
+	out.NextActions = make([]*toolhttp.BuilderNextActionTransport, len(in.NextActions))
+	for i, val := range in.NextActions {
+		var transformed toolhttp.BuilderNextActionTransport
+		transformed = toolhttp.BuilderNextActionTransport(val)
+		out.NextActions[i] = &transformed
+	}
 	return json.Marshal(out)
 }
 
@@ -98101,6 +98117,10 @@ func UnmarshalDraftOverrideResult(data []byte) (*DraftOverrideResult, error) {
 	out = &DraftOverrideResult{
 		PromptVersion: *in.PromptVersion,
 		Message:       *in.Message,
+	}
+	out.NextActions = make([]BuilderNextAction, len(in.NextActions))
+	for i, val := range in.NextActions {
+		out.NextActions[i] = BuilderNextAction(*val)
 	}
 	return out, nil
 }
@@ -111537,7 +111557,14 @@ func validateDraftOverrideResultJSONValue(path string, value any, description st
 		case "message":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Operator-facing status explanation.",
+				typed[key], "Names the accepted draft, the commit the app runs, and the Builder's next step.",
+			); err != nil {
+				return err
+			}
+		case "next_actions":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Contains get_builder_assignment so the Builder can read its current work. Empty when its working copy is held for review and the Builder must wait for an assignment notice.",
 			); err != nil {
 				return err
 			}
@@ -111551,6 +111578,7 @@ func validateDraftOverrideResultJSONValue(path string, value any, description st
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"message",
+				"next_actions",
 				"prompt_version",
 			})
 		}

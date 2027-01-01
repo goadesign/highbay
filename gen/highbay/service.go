@@ -152,10 +152,10 @@ type Service interface {
 	// requirements. The guide sees the architecture of an unsaved draft with
 	// highbay preview -dir <draft_folder>.
 	PreviewArchitecture(context.Context, *PreviewArchitecturePayload) (res *ArchitecturePreviewResult, err error)
-	// Replace a prompt template on the live target started by start_live_target
-	// and return the version that target accepted. A rejected update leaves the
-	// target's text unchanged. An update_not_confirmed error means the target may
-	// or may not have applied the draft.
+	// Replace a prompt template on the running app and return the version it
+	// accepted and the Builder's next step. The draft only changes that app. A
+	// rejected update leaves the app's text unchanged. An update_not_confirmed
+	// error means the app may or may not have applied the draft.
 	DraftOverride(context.Context, *DraftOverridePayload) (res *DraftOverrideResult, err error)
 	// Build the candidate commit for the owner's confirmed change and bind
 	// draft_override to this server's one live target. The Builder starts it with
@@ -4328,8 +4328,13 @@ type DraftOverridePayload struct {
 type DraftOverrideResult struct {
 	// Version of the accepted prompt text, as the live target returned it.
 	PromptVersion string
-	// Operator-facing status explanation.
+	// Names the accepted draft, the commit the app runs, and the Builder's next
+	// step.
 	Message string
+	// Contains get_builder_assignment so the Builder can read its current work.
+	// Empty when its working copy is held for review and the Builder must wait for
+	// an assignment notice.
+	NextActions []BuilderNextAction
 }
 
 // DraftUpdateResult is the result type of the highbay service update_draft
@@ -21757,8 +21762,13 @@ func validatejsonDraftOverridePayloadTransport(value *jsonDraftOverridePayloadTr
 type jsonDraftOverrideResultTransport struct {
 	// Version of the accepted prompt text, as the live target returned it.
 	PromptVersion *string `json:"prompt_version"`
-	// Operator-facing status explanation.
+	// Names the accepted draft, the commit the app runs, and the Builder's next
+	// step.
 	Message *string `json:"message"`
+	// Contains get_builder_assignment so the Builder can read its current work.
+	// Empty when its working copy is held for review and the Builder must wait for
+	// an assignment notice.
+	NextActions []*jsonBuilderNextActionTransport `json:"next_actions"`
 }
 
 // validatejsonDraftOverrideResultTransport checks decoded JSON before it becomes a service value.
@@ -21771,6 +21781,19 @@ func validatejsonDraftOverrideResultTransport(value *jsonDraftOverrideResultTran
 	}
 	if value.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if value.NextActions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
+	}
+	for _, e := range value.NextActions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
+		}
+		if e != nil {
+			if !(string(*e) == "get_builder_assignment" || string(*e) == "generate_code" || string(*e) == "check_project" || string(*e) == "read_check_output" || string(*e) == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "report_progress"}))
+			}
+		}
 	}
 	return err
 }
@@ -49569,6 +49592,19 @@ func validateDraftOverridePayloadOriginal(value *DraftOverridePayload) (err erro
 	}
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.prompt_id", value.PromptID, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.new_content", value.NewContent, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	return err
+}
+
+// validateDraftOverrideResultOriginal checks the original typed value before JSON conversion.
+func validateDraftOverrideResultOriginal(value *DraftOverrideResult) (err error) {
+	if value.NextActions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "value"))
+	}
+	for _, e := range value.NextActions {
+		if !(string(e) == "get_builder_assignment" || string(e) == "generate_code" || string(e) == "check_project" || string(e) == "read_check_output" || string(e) == "report_progress") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.next_actions[*]", string(e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "report_progress"}))
+		}
+	}
 	return err
 }
 
@@ -97880,11 +97916,20 @@ func EncodeDraftOverrideResult(in *DraftOverrideResult) ([]byte, error) {
 	if err := checkDraftOverrideResultValue(in); err != nil {
 		return nil, fmt.Errorf("encode DraftOverrideResult JSON: %w", err)
 	}
+	if err := validateDraftOverrideResultOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate DraftOverrideResult value: %w", err)
+	}
 	var body *jsonDraftOverrideResultTransport
 	{
 		body = &jsonDraftOverrideResultTransport{
 			PromptVersion: &in.PromptVersion,
 			Message:       &in.Message,
+		}
+		body.NextActions = make([]*jsonBuilderNextActionTransport, len(in.NextActions))
+		for i, val := range in.NextActions {
+			var transformed jsonBuilderNextActionTransport
+			transformed = jsonBuilderNextActionTransport(val)
+			body.NextActions[i] = &transformed
 		}
 	}
 	if err := validatejsonDraftOverrideResultTransport(body); err != nil {
@@ -97904,6 +97949,9 @@ func ValidateDraftOverrideResultValue(in *DraftOverrideResult) error {
 	if err := checkDraftOverrideResultValue(in); err != nil {
 		return fmt.Errorf("validate DraftOverrideResult value: %w", err)
 	}
+	if err := validateDraftOverrideResultOriginal(in); err != nil {
+		return fmt.Errorf("validate DraftOverrideResult value: %w", err)
+	}
 
 	if in == nil {
 		return goa.MissingFieldError("result", "DraftOverrideResult")
@@ -97914,6 +97962,12 @@ func ValidateDraftOverrideResultValue(in *DraftOverrideResult) error {
 		body = &jsonDraftOverrideResultTransport{
 			PromptVersion: &in.PromptVersion,
 			Message:       &in.Message,
+		}
+		body.NextActions = make([]*jsonBuilderNextActionTransport, len(in.NextActions))
+		for i, val := range in.NextActions {
+			var transformed jsonBuilderNextActionTransport
+			transformed = jsonBuilderNextActionTransport(val)
+			body.NextActions[i] = &transformed
 		}
 	}
 	if err := validatejsonDraftOverrideResultTransport(body); err != nil {
@@ -97950,6 +98004,10 @@ func DecodeDraftOverrideResult(data []byte) (out *DraftOverrideResult, err error
 		out = &DraftOverrideResult{
 			PromptVersion: *body.PromptVersion,
 			Message:       *body.Message,
+		}
+		out.NextActions = make([]BuilderNextAction, len(body.NextActions))
+		for i, val := range body.NextActions {
+			out.NextActions[i] = BuilderNextAction(*val)
 		}
 	}
 	return out, nil
@@ -200638,7 +200696,14 @@ func validateDraftOverrideResultJSONValue(path string, value any, description st
 		case "message":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Operator-facing status explanation.",
+				typed[key], "Names the accepted draft, the commit the app runs, and the Builder's next step.",
+			); err != nil {
+				return err
+			}
+		case "next_actions":
+			if err := validateDraftOverrideResultJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Contains get_builder_assignment so the Builder can read its current work. Empty when its working copy is held for review and the Builder must wait for an assignment notice.",
 			); err != nil {
 				return err
 			}
@@ -200652,8 +200717,33 @@ func validateDraftOverrideResultJSONValue(path string, value any, description st
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"message",
+				"next_actions",
 				"prompt_version",
 			})
+		}
+	}
+	return nil
+}
+
+// validateDraftOverrideResultJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateDraftOverrideResultJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -237528,6 +237618,13 @@ func checkDraftOverrideResultDraftOverrideResultValue(in *DraftOverrideResult, a
 		}
 		if !utf8.ValidString(string(in.Message)) {
 			return generatedJSONChildPath("", "message", false), fmt.Errorf("invalid UTF-8")
+		}
+		for index1, item1 := range in.NextActions {
+			_ = index1
+			_ = item1
+			if suffix, err := checkBuilderAssignmentOutcomeBuilderNextActionValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "next_actions", false), strconv.Itoa(index1), true) + suffix, err
+			}
 		}
 	}
 	return "", nil

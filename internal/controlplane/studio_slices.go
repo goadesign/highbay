@@ -543,7 +543,7 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 	defer releaseTurn()
 
 	c.mu.RLock()
-	owned, err := c.workerOwnedBuild(principal, changeID)
+	owned, state, err := c.loadWorkerBuild(principal, changeID)
 	c.mu.RUnlock()
 	if err != nil {
 		return builderAssignmentRead{}, recordBuildError(span, err, "load build")
@@ -560,7 +560,7 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 			return builderAssignmentRead{}, recordBuildError(span, err, "reopen failed slices for repair")
 		}
 		c.mu.RLock()
-		owned, err = c.workerOwnedBuild(principal, changeID)
+		owned, state, err = c.loadWorkerBuild(principal, changeID)
 		c.mu.RUnlock()
 		if err != nil {
 			return builderAssignmentRead{}, recordBuildError(span, err, "load build")
@@ -572,11 +572,8 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 	}
 	sl := owned.file.Slices[sliceIdx]
 	role := testwriter.BuilderSlotRole(slot)
-	if err := c.requireWorkingCopyAvailable(slot); err != nil {
-		return builderAssignmentRead{}, recordBuildError(span, err, "check Builder copy ownership")
-	}
-	if refusal := owned.file.builderCopyReviewRefusal(slot); refusal != nil {
-		return builderAssignmentRead{}, recordBuildError(span, refusal, "await working copy review")
+	if err := state.requireBuilderCopyAvailable(slot); err != nil {
+		return builderAssignmentRead{}, recordBuildError(span, err, "check Builder copy availability")
 	}
 	repair, err := c.readBuilderRepairMaterial(owned, slot)
 	if err != nil {
@@ -757,15 +754,16 @@ func (c *ControlPlane) builderCopyReadyForSlot(
 	}
 
 	c.mu.RLock()
-	saved, found, err := c.cards.loadOpenBuild()
+	state, err := c.cards.loadProjectBuilds()
 	if err != nil {
 		c.mu.RUnlock()
 		return builderReadyCopy{}, err
 	}
-	if !found || !c.usableBuild(saved) {
+	if state.Current == nil || !c.usableBuild(*state.Current) {
 		c.mu.RUnlock()
 		return builderReadyCopy{}, genhighbay.MakeNoBuild(errors.New("No build is open: the user starts builds on the views page."))
 	}
+	saved := *state.Current
 	record, cardFound, err := c.cards.load(saved.ChangeID)
 	if err != nil {
 		c.mu.RUnlock()
@@ -811,11 +809,8 @@ func (c *ControlPlane) builderCopyReadyForSlot(
 		))
 	}
 	sl := saved.Slices[sliceIdx]
-	if err := c.requireWorkingCopyAvailable(slot); err != nil {
+	if err := state.requireBuilderCopyAvailable(slot); err != nil {
 		return builderReadyCopy{}, err
-	}
-	if refusal := saved.builderCopyReviewRefusal(slot); refusal != nil {
-		return builderReadyCopy{}, refusal
 	}
 	if !sl.Read {
 		return builderReadyCopy{}, genhighbay.MakeAssignmentUnread(fmt.Errorf(

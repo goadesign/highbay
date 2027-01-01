@@ -17019,12 +17019,28 @@ func ValidateDraftOverridePayloadTransport(value *DraftOverridePayloadTransport)
 	return err
 }
 
+// DraftOverrideResultBuilderNextActionTransport stores JSON fields until they have been validated.
+type DraftOverrideResultBuilderNextActionTransport string
+
+// ValidateDraftOverrideResultBuilderNextActionTransport checks decoded JSON before it becomes a service value.
+func ValidateDraftOverrideResultBuilderNextActionTransport(value DraftOverrideResultBuilderNextActionTransport) (err error) {
+	if !(string(value) == "get_builder_assignment" || string(value) == "generate_code" || string(value) == "check_project" || string(value) == "read_check_output" || string(value) == "report_progress") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "report_progress"}))
+	}
+	return err
+}
+
 // DraftOverrideResultTransport stores JSON fields until they have been validated.
 type DraftOverrideResultTransport struct {
 	// Version of the accepted prompt text, as the live target returned it.
 	PromptVersion *string `json:"prompt_version"`
-	// Operator-facing status explanation.
+	// Names the accepted draft, the commit the app runs, and the Builder's next
+	// step.
 	Message *string `json:"message"`
+	// Contains get_builder_assignment so the Builder can read its current work.
+	// Empty when its working copy is held for review and the Builder must wait for
+	// an assignment notice.
+	NextActions []*DraftOverrideResultBuilderNextActionTransport `json:"next_actions"`
 }
 
 // ValidateDraftOverrideResultTransport checks decoded JSON before it becomes a service value.
@@ -17037,6 +17053,19 @@ func ValidateDraftOverrideResultTransport(value *DraftOverrideResultTransport) (
 	}
 	if value.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if value.NextActions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
+	}
+	for _, e := range value.NextActions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
+		}
+		if e != nil {
+			if !(string(*e) == "get_builder_assignment" || string(*e) == "generate_code" || string(*e) == "check_project" || string(*e) == "read_check_output" || string(*e) == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "report_progress"}))
+			}
+		}
 	}
 	return err
 }
@@ -78238,6 +78267,12 @@ func EncodeDraftOverrideResult(in *highbay.DraftOverrideResult) ([]byte, error) 
 		body = &DraftOverrideResultTransport{
 			PromptVersion: &in.PromptVersion,
 			Message:       &in.Message,
+		}
+		body.NextActions = make([]*DraftOverrideResultBuilderNextActionTransport, len(in.NextActions))
+		for i, val := range in.NextActions {
+			var transformed DraftOverrideResultBuilderNextActionTransport
+			transformed = DraftOverrideResultBuilderNextActionTransport(val)
+			body.NextActions[i] = &transformed
 		}
 	}
 	if err := ValidateDraftOverrideResultTransport(body); err != nil {

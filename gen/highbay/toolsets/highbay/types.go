@@ -604,8 +604,13 @@ type (
 	DraftOverrideResult = struct {
 		// Version of the accepted prompt text, as the live target returned it.
 		PromptVersion string
-		// Operator-facing status explanation.
+		// Names the accepted draft, the commit the app runs, and the Builder's next
+		// step.
 		Message string
+		// Contains get_builder_assignment so the Builder can read its current work.
+		// Empty when its working copy is held for review and the Builder must wait for
+		// an assignment notice.
+		NextActions []BuilderNextAction
 	}
 	// GenerateCodePayload defines the JSON payload for the highbay.generate_code tool.
 	GenerateCodePayload = struct {
