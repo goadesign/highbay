@@ -84,6 +84,8 @@ type Client struct {
 	ListServiceImportFilesEndpoint          goa.Endpoint
 	GetServiceImportFileEndpoint            goa.Endpoint
 	ReopenDiscardedRepairEndpoint           goa.Endpoint
+	TrashDiscardedRepairEndpoint            goa.Endpoint
+	RemoveDiscardedRepairFromListEndpoint   goa.Endpoint
 	GetWorkspaceEndpoint                    goa.Endpoint
 	GetWorkingCopyUpdateEndpoint            goa.Endpoint
 	GetWorkingCopyUpdateFileEndpoint        goa.Endpoint
@@ -193,7 +195,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, startResult, stopLiveTarget, stopResult, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, refreshDesignUpdate, refreshDrawingReview, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamInstalledAgents, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, prepareMergeReview, listMergeReviewFiles, getMergeReviewFile, runBaselineCheck, rerunBaselineCheck, retryCheckCleanup, confirmCheckStopped, stopRepositoryCheck, retryRepositoryCheck, getBaselineTestFailures, getBaselineTestSource, listRepositoryFindingFiles, getRepositoryFindingFile, listServiceImportFiles, getServiceImportFile, reopenDiscardedRepair, getWorkspace, getWorkingCopyUpdate, getWorkingCopyUpdateFile, restoreMissingWorkingCopy, resolveWorkingCopyUpdate, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, continueRepositoryDesign, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, recordBriefSourceReads, addressBriefCorrection, submitBriefCorrection, withdrawBriefCorrection, startRepositoryMigration, stopRepositoryMigration, resumeRepositoryMigration, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupFileSource, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, recoverRepositoryDiff, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairFileSource, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, listBuildIgnoredCollisionPaths, listBuildWorkingCopyFiles, getBuildWorkingCopyFile, listServiceCommitFiles, getServiceCommitFile, setAsideChange, restoreSetAsideChange, verifyBuildTarget, listTargetVerifications, runChecksAgain, prepareTestsAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getRevisionRepositoryDocument, listProposalCommandFiles, getProposalCommandFile, getProposalDependencyFile, startArchitectureRepair, abandonArchitectureRepair, continueAfterArchitectureRepair, listProposalImportFiles, getProposalImportFile, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, retryDesignReview, submitDesignReview, recordDissentResponse, saveDiagramLayout, saveCurrentDesignLayout, getDesignOverview, getArchitectureOverview, readDesignDetail, getDesignUpdateConflictFile, getDesignUpdateConflictText, readAssignedOverlapInput, submitDesignChangeRequest, requestProposalRefresh, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, startResult, stopLiveTarget, stopResult, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, refreshDesignUpdate, refreshDrawingReview, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamInstalledAgents, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, prepareMergeReview, listMergeReviewFiles, getMergeReviewFile, runBaselineCheck, rerunBaselineCheck, retryCheckCleanup, confirmCheckStopped, stopRepositoryCheck, retryRepositoryCheck, getBaselineTestFailures, getBaselineTestSource, listRepositoryFindingFiles, getRepositoryFindingFile, listServiceImportFiles, getServiceImportFile, reopenDiscardedRepair, trashDiscardedRepair, removeDiscardedRepairFromList, getWorkspace, getWorkingCopyUpdate, getWorkingCopyUpdateFile, restoreMissingWorkingCopy, resolveWorkingCopyUpdate, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, continueRepositoryDesign, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, recordBriefSourceReads, addressBriefCorrection, submitBriefCorrection, withdrawBriefCorrection, startRepositoryMigration, stopRepositoryMigration, resumeRepositoryMigration, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupFileSource, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, recoverRepositoryDiff, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairFileSource, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, listBuildIgnoredCollisionPaths, listBuildWorkingCopyFiles, getBuildWorkingCopyFile, listServiceCommitFiles, getServiceCommitFile, setAsideChange, restoreSetAsideChange, verifyBuildTarget, listTargetVerifications, runChecksAgain, prepareTestsAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getRevisionRepositoryDocument, listProposalCommandFiles, getProposalCommandFile, getProposalDependencyFile, startArchitectureRepair, abandonArchitectureRepair, continueAfterArchitectureRepair, listProposalImportFiles, getProposalImportFile, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, retryDesignReview, submitDesignReview, recordDissentResponse, saveDiagramLayout, saveCurrentDesignLayout, getDesignOverview, getArchitectureOverview, readDesignDetail, getDesignUpdateConflictFile, getDesignUpdateConflictText, readAssignedOverlapInput, submitDesignChangeRequest, requestProposalRefresh, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                      goldenPath,
 		ModelDiagramWritingEndpoint:             modelDiagramWriting,
@@ -264,6 +266,8 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		ListServiceImportFilesEndpoint:          listServiceImportFiles,
 		GetServiceImportFileEndpoint:            getServiceImportFile,
 		ReopenDiscardedRepairEndpoint:           reopenDiscardedRepair,
+		TrashDiscardedRepairEndpoint:            trashDiscardedRepair,
+		RemoveDiscardedRepairFromListEndpoint:   removeDiscardedRepairFromList,
 		GetWorkspaceEndpoint:                    getWorkspace,
 		GetWorkingCopyUpdateEndpoint:            getWorkingCopyUpdate,
 		GetWorkingCopyUpdateFileEndpoint:        getWorkingCopyUpdateFile,
@@ -1511,6 +1515,32 @@ func (c *Client) GetServiceImportFile(ctx context.Context, p *GetServiceImportFi
 //   - error: internal error
 func (c *Client) ReopenDiscardedRepair(ctx context.Context, p *ReopenDiscardedRepairPayload) (err error) {
 	_, err = c.ReopenDiscardedRepairEndpoint(ctx, p)
+	return
+}
+
+// TrashDiscardedRepair calls the "trash_discarded_repair" endpoint of the
+// "highbay" service.
+// TrashDiscardedRepair may return the following errors:
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - "not_found" (type *goa.ServiceError): There is no retained repair with this ID.
+//   - "conflict" (type *goa.ServiceError): The discard is changing or the confirmed Trash action no longer applies.
+//   - "unavailable" (type *goa.ServiceError): The folder was not moved. The reason includes the saved folder path.
+//   - "trash_entry_not_removed" (type *goa.ServiceError): The folder moved to Trash, but Highbay could not save the removal of its entry from Work.
+//   - error: internal error
+func (c *Client) TrashDiscardedRepair(ctx context.Context, p *TrashDiscardedRepairPayload) (err error) {
+	_, err = c.TrashDiscardedRepairEndpoint(ctx, p)
+	return
+}
+
+// RemoveDiscardedRepairFromList calls the "remove_discarded_repair_from_list"
+// endpoint of the "highbay" service.
+// RemoveDiscardedRepairFromList may return the following errors:
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - "not_found" (type *goa.ServiceError): There is no retained repair with this ID.
+//   - "conflict" (type *goa.ServiceError): The discard is changing or the confirmed list removal no longer applies.
+//   - error: internal error
+func (c *Client) RemoveDiscardedRepairFromList(ctx context.Context, p *RemoveDiscardedRepairFromListPayload) (err error) {
+	_, err = c.RemoveDiscardedRepairFromListEndpoint(ctx, p)
 	return
 }
 

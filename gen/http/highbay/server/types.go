@@ -457,6 +457,20 @@ type ReopenDiscardedRepairRequestBody struct {
 	RetentionID *string `form:"retention_id,omitempty" json:"retention_id,omitempty" xml:"retention_id,omitempty"`
 }
 
+// TrashDiscardedRepairRequestBody is the type of the "highbay" service
+// "trash_discarded_repair" endpoint HTTP request body.
+type TrashDiscardedRepairRequestBody struct {
+	// The discard shown when the owner confirmed this action.
+	RetentionID *string `form:"retention_id,omitempty" json:"retention_id,omitempty" xml:"retention_id,omitempty"`
+}
+
+// RemoveDiscardedRepairFromListRequestBody is the type of the "highbay"
+// service "remove_discarded_repair_from_list" endpoint HTTP request body.
+type RemoveDiscardedRepairFromListRequestBody struct {
+	// The discard shown when the owner confirmed this action.
+	RetentionID *string `form:"retention_id,omitempty" json:"retention_id,omitempty" xml:"retention_id,omitempty"`
+}
+
 // RestoreMissingWorkingCopyRequestBody is the type of the "highbay" service
 // "restore_missing_working_copy" endpoint HTTP request body.
 type RestoreMissingWorkingCopyRequestBody struct {
@@ -10107,6 +10121,158 @@ type ReopenDiscardedRepairNotFoundResponseBody struct {
 // service "reopen_discarded_repair" endpoint HTTP response body for the
 // "conflict" error.
 type ReopenDiscardedRepairConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// TrashDiscardedRepairForbiddenResponseBody is the type of the "highbay"
+// service "trash_discarded_repair" endpoint HTTP response body for the
+// "forbidden" error.
+type TrashDiscardedRepairForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// TrashDiscardedRepairNotFoundResponseBody is the type of the "highbay"
+// service "trash_discarded_repair" endpoint HTTP response body for the
+// "not_found" error.
+type TrashDiscardedRepairNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// TrashDiscardedRepairConflictResponseBody is the type of the "highbay"
+// service "trash_discarded_repair" endpoint HTTP response body for the
+// "conflict" error.
+type TrashDiscardedRepairConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// TrashDiscardedRepairUnavailableResponseBody is the type of the "highbay"
+// service "trash_discarded_repair" endpoint HTTP response body for the
+// "unavailable" error.
+type TrashDiscardedRepairUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// TrashDiscardedRepairTrashEntryNotRemovedResponseBody is the type of the
+// "highbay" service "trash_discarded_repair" endpoint HTTP response body for
+// the "trash_entry_not_removed" error.
+type TrashDiscardedRepairTrashEntryNotRemovedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RemoveDiscardedRepairFromListForbiddenResponseBody is the type of the
+// "highbay" service "remove_discarded_repair_from_list" endpoint HTTP response
+// body for the "forbidden" error.
+type RemoveDiscardedRepairFromListForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RemoveDiscardedRepairFromListNotFoundResponseBody is the type of the
+// "highbay" service "remove_discarded_repair_from_list" endpoint HTTP response
+// body for the "not_found" error.
+type RemoveDiscardedRepairFromListNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RemoveDiscardedRepairFromListConflictResponseBody is the type of the
+// "highbay" service "remove_discarded_repair_from_list" endpoint HTTP response
+// body for the "conflict" error.
+type RemoveDiscardedRepairFromListConflictResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -21856,6 +22022,13 @@ type DiscardedRepairResponseBody struct {
 	CopyAvailable bool `form:"copy_available" json:"copy_available" xml:"copy_available"`
 	// Why the copy cannot be reopened. Omitted when the owner can reopen it.
 	ReopenBlocker *string `form:"reopen_blocker,omitempty" json:"reopen_blocker,omitempty" xml:"reopen_blocker,omitempty"`
+	// The action the owner can confirm for this discard. Trash requires a verified
+	// folder. List removal leaves the checkout alone. An unsettled discard offers
+	// neither action.
+	Removal string `form:"removal" json:"removal" xml:"removal"`
+	// What must finish before the owner can remove this entry, when removal is
+	// unavailable.
+	RemovalBlocker *string `form:"removal_blocker,omitempty" json:"removal_blocker,omitempty" xml:"removal_blocker,omitempty"`
 }
 
 // TesterCheckRecoveryResponseBody is used to define fields on response body
@@ -60785,6 +60958,126 @@ func NewReopenDiscardedRepairConflictResponseBody(res *goa.ServiceError) *Reopen
 	return body
 }
 
+// NewTrashDiscardedRepairForbiddenResponseBody builds the HTTP response body
+// from the result of the "trash_discarded_repair" endpoint of the "highbay"
+// service.
+func NewTrashDiscardedRepairForbiddenResponseBody(res *goa.ServiceError) *TrashDiscardedRepairForbiddenResponseBody {
+	body := &TrashDiscardedRepairForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewTrashDiscardedRepairNotFoundResponseBody builds the HTTP response body
+// from the result of the "trash_discarded_repair" endpoint of the "highbay"
+// service.
+func NewTrashDiscardedRepairNotFoundResponseBody(res *goa.ServiceError) *TrashDiscardedRepairNotFoundResponseBody {
+	body := &TrashDiscardedRepairNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewTrashDiscardedRepairConflictResponseBody builds the HTTP response body
+// from the result of the "trash_discarded_repair" endpoint of the "highbay"
+// service.
+func NewTrashDiscardedRepairConflictResponseBody(res *goa.ServiceError) *TrashDiscardedRepairConflictResponseBody {
+	body := &TrashDiscardedRepairConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewTrashDiscardedRepairUnavailableResponseBody builds the HTTP response body
+// from the result of the "trash_discarded_repair" endpoint of the "highbay"
+// service.
+func NewTrashDiscardedRepairUnavailableResponseBody(res *goa.ServiceError) *TrashDiscardedRepairUnavailableResponseBody {
+	body := &TrashDiscardedRepairUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewTrashDiscardedRepairTrashEntryNotRemovedResponseBody builds the HTTP
+// response body from the result of the "trash_discarded_repair" endpoint of
+// the "highbay" service.
+func NewTrashDiscardedRepairTrashEntryNotRemovedResponseBody(res *goa.ServiceError) *TrashDiscardedRepairTrashEntryNotRemovedResponseBody {
+	body := &TrashDiscardedRepairTrashEntryNotRemovedResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRemoveDiscardedRepairFromListForbiddenResponseBody builds the HTTP
+// response body from the result of the "remove_discarded_repair_from_list"
+// endpoint of the "highbay" service.
+func NewRemoveDiscardedRepairFromListForbiddenResponseBody(res *goa.ServiceError) *RemoveDiscardedRepairFromListForbiddenResponseBody {
+	body := &RemoveDiscardedRepairFromListForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRemoveDiscardedRepairFromListNotFoundResponseBody builds the HTTP
+// response body from the result of the "remove_discarded_repair_from_list"
+// endpoint of the "highbay" service.
+func NewRemoveDiscardedRepairFromListNotFoundResponseBody(res *goa.ServiceError) *RemoveDiscardedRepairFromListNotFoundResponseBody {
+	body := &RemoveDiscardedRepairFromListNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRemoveDiscardedRepairFromListConflictResponseBody builds the HTTP
+// response body from the result of the "remove_discarded_repair_from_list"
+// endpoint of the "highbay" service.
+func NewRemoveDiscardedRepairFromListConflictResponseBody(res *goa.ServiceError) *RemoveDiscardedRepairFromListConflictResponseBody {
+	body := &RemoveDiscardedRepairFromListConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewGetWorkspaceForbiddenResponseBody builds the HTTP response body from the
 // result of the "get_workspace" endpoint of the "highbay" service.
 func NewGetWorkspaceForbiddenResponseBody(res *goa.ServiceError) *GetWorkspaceForbiddenResponseBody {
@@ -68019,6 +68312,28 @@ func NewReopenDiscardedRepairPayload(body *ReopenDiscardedRepairRequestBody, id 
 	return v
 }
 
+// NewTrashDiscardedRepairPayload builds a highbay service
+// trash_discarded_repair endpoint payload.
+func NewTrashDiscardedRepairPayload(body *TrashDiscardedRepairRequestBody, id string) *highbay.TrashDiscardedRepairPayload {
+	v := &highbay.TrashDiscardedRepairPayload{
+		RetentionID: *body.RetentionID,
+	}
+	v.ID = id
+
+	return v
+}
+
+// NewRemoveDiscardedRepairFromListPayload builds a highbay service
+// remove_discarded_repair_from_list endpoint payload.
+func NewRemoveDiscardedRepairFromListPayload(body *RemoveDiscardedRepairFromListRequestBody, id string) *highbay.RemoveDiscardedRepairFromListPayload {
+	v := &highbay.RemoveDiscardedRepairFromListPayload{
+		RetentionID: *body.RetentionID,
+	}
+	v.ID = id
+
+	return v
+}
+
 // NewGetWorkingCopyUpdatePayload builds a highbay service
 // get_working_copy_update endpoint payload.
 func NewGetWorkingCopyUpdatePayload(updateID string, page *string, stagedPage *string) *highbay.GetWorkingCopyUpdatePayload {
@@ -70126,6 +70441,30 @@ func ValidateRerunBaselineCheckRequestBody(body *RerunBaselineCheckRequestBody) 
 // ValidateReopenDiscardedRepairRequestBody runs the validations defined on
 // ReopenDiscardedRepairRequestBody
 func ValidateReopenDiscardedRepairRequestBody(body *ReopenDiscardedRepairRequestBody) (err error) {
+	if body.RetentionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("retention_id", "body"))
+	}
+	if body.RetentionID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.retention_id", *body.RetentionID, "^[0-9a-f]{32}$"))
+	}
+	return
+}
+
+// ValidateTrashDiscardedRepairRequestBody runs the validations defined on
+// TrashDiscardedRepairRequestBody
+func ValidateTrashDiscardedRepairRequestBody(body *TrashDiscardedRepairRequestBody) (err error) {
+	if body.RetentionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("retention_id", "body"))
+	}
+	if body.RetentionID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.retention_id", *body.RetentionID, "^[0-9a-f]{32}$"))
+	}
+	return
+}
+
+// ValidateRemoveDiscardedRepairFromListRequestBody runs the validations
+// defined on RemoveDiscardedRepairFromListRequestBody
+func ValidateRemoveDiscardedRepairFromListRequestBody(body *RemoveDiscardedRepairFromListRequestBody) (err error) {
 	if body.RetentionID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("retention_id", "body"))
 	}

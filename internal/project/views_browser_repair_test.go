@@ -237,6 +237,7 @@ var additionalTotals = [][3]int{
 		Link:             link,
 		TestRepair:       true,
 		CaptureDirectory: os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
+		TrashCaptureDir:  os.Getenv("HIGHBAY_TEST_TRASH_CAPTURE_DIR"),
 	})
 	require.NotNil(t, facts.TestRepair)
 	assert.True(t, facts.TestRepair.StartOffered, "Discover did not offer Prepare a fix after baseline failure")

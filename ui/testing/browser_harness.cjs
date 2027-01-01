@@ -10831,7 +10831,8 @@ async function checkRetainedRepairInBrowser(tab, input, { retained, savedAddress
   };
   const rowShows = (copy) => `(${row(copy.folder)})?.textContent.includes(${JSON.stringify(copy.branch)})`;
   const dialog = `document.querySelector('#discarded-repair-removal[open]')`;
-  const captureRemoval = (name, match) => captureBriefScreens(tab, input.capture_directory, name, async () => {
+  const captureDirectory = input.trash_capture_directory || input.capture_directory;
+  const captureRemoval = (name, match) => captureBriefScreens(tab, captureDirectory, name, async () => {
     await evaluate(tab, `(${match})?.scrollIntoView({ block: 'center' })`);
     await evaluate(tab, "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
   }, [[1280, 820, "desktop"], [390, 844, "phone"]]);
@@ -10851,7 +10852,7 @@ async function checkRetainedRepairInBrowser(tab, input, { retained, savedAddress
   await captureRemoval("discarded-repair-trash-refusal", dialog);
   await press(button(dialog, "Cancel"), "The Trash refusal could not be dismissed");
   await must(`!(${dialog}) && (${rowShows(retained)})`, "A refused Trash move removed the row");
-  if (input.capture_directory) await setViewport(tab, 1440, 900);
+  if (captureDirectory) await setViewport(tab, 1440, 900);
   await press(button(row(retained.folder), "Reopen repair"), "The original copy could not reopen");
   await must(`(${fixing}) && Boolean(document.activeElement?.closest('.repair-card'))`, "Reopen did not focus the restored repair");
   await postRepairFixture(input, "replace-retained-repair");
@@ -10900,7 +10901,7 @@ async function checkRetainedRepairInBrowser(tab, input, { retained, savedAddress
   await must(`!(${row(retained.folder)}) && !(${dialog}) &&
     document.querySelector('[aria-label="Discarded repairs"]')?.textContent.includes('Removed entry from Discarded repairs.')`,
   "Removing the last entry did not keep a visible confirmation");
-  if (input.capture_directory) await setViewport(tab, 1440, 900);
+  if (captureDirectory) await setViewport(tab, 1440, 900);
 }
 
 // captureRepairDiff waits for the sheet's finite transitions at each viewport.
