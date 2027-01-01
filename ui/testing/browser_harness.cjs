@@ -206,6 +206,9 @@ function observe(tab, { method, params }) {
       const entry = requestEntry(tab, params.requestId);
       entry.method = params.request.method;
       entry.url = params.request.url;
+      if (!tab.requests.includes(entry)) {
+        tab.requests.push(entry);
+      }
       entry.type = params.type || "";
       entry.page_headers = headerMap(params.request.headers);
       const auth = params.request.headers.Authorization || params.request.headers.authorization;
@@ -266,12 +269,16 @@ function observe(tab, { method, params }) {
   }
 }
 
+// Every request is stored in tab.byId from its first event, but it joins
+// tab.requests only once Network.requestWillBeSent has set its url: Chrome
+// can send the extra-info (headers) event first, and consumers read
+// tab.requests expecting every entry to carry its url (new URL(entry.url)
+// must never see ""). Listing follows the order urls arrive in.
 function requestEntry(tab, requestId) {
   let entry = tab.byId.get(requestId);
   if (!entry) {
     entry = { id: requestId, method: "", url: "", type: "", page_headers: {}, sent_headers: null, status: 0, failure: "" };
     tab.byId.set(requestId, entry);
-    tab.requests.push(entry);
   }
   return entry;
 }
@@ -3380,7 +3387,7 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await evaluate(tab, `(${row}).click()`);
   await wait(`${currentText} === '7\\n' && document.activeElement === (${backToFiles})`,
     "The earlier working file was not open before the check finished");
-  const checkedReads = () => tab.requests.filter(({ url }) => new URL(url || input.origin).pathname.includes("/commit/"));
+  const checkedReads = () => tab.requests.filter(({ url }) => new URL(url).pathname.includes("/commit/"));
   const beforeCheck = checkedReads().length;
   const act = await fetch(input.origin + "/__test/act", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: "finish-copy-check" }),
@@ -12222,6 +12229,8 @@ async function captureBriefScreens(tab, directory, name, prepare, viewports = BR
     }
   }
 }
+
+module.exports = { observe, requestEntry };
 
 if (require.main === module) {
   main().catch((err) => {
