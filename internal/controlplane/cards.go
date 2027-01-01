@@ -218,6 +218,8 @@ type (
 		DesignUpdates []savedDesignUpdate `json:"design_updates,omitempty"`
 		// SettledDecisions records the earlier choices behind agreed and declined versions.
 		SettledDecisions []savedSettledDecision `json:"settled_decisions,omitempty"`
+		// DraftAgreements names the agreements that settled drafts were made on.
+		DraftAgreements []savedDraftAgreement `json:"draft_agreements,omitempty"`
 		// DeferredProposalRevision removes that proposal's request from Needs you.
 		DeferredProposalRevision string `json:"deferred_proposal_revision,omitempty"`
 		// ArchitectureRepairs keeps the owner's exact choices and accepted continuations.
@@ -585,6 +587,7 @@ func (s *cardStore) saveAt(record storedChangeCard, savedAt time.Time) error {
 		AgreedDiagramLayout:     json.RawMessage(record.agreedLayoutJSON),
 		DesignUpdates:           record.designUpdates,
 		SettledDecisions:        record.settledDecisions,
+		DraftAgreements:         record.draftAgreements,
 		ArchitectureRepairs:     record.architectureRepairs,
 		DesignHistory:           record.designHistory,
 		EditableDocuments:       record.editableDocuments,

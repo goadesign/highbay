@@ -32,6 +32,16 @@ type savedSettledDecision struct {
 	Updates []string `json:"updates,omitempty"`
 }
 
+// savedDraftAgreement names the agreement that settled drafts were made on, by
+// the draft number it had then. Agreeing to the same content again gives that
+// agreement a newer number, so its ID alone cannot tell which drafts followed it.
+type savedDraftAgreement struct {
+	// DraftSeq is the agreement's number when the drafts after it were settled.
+	DraftSeq uint64 `json:"draft_seq"`
+	// RequestRevision is the agreement's ID.
+	RequestRevision string `json:"request_revision"`
+}
+
 // savedSettledChoice holds one earlierDecision as it stood at that draft.
 type savedSettledChoice struct {
 	// Question is shown when the version leaves the Decision out.
@@ -80,19 +90,23 @@ func (record storedChangeCard) openVersions() []string {
 // lastEvaluatedAgreement names the newest agreement with a numbered design.
 // It is empty before the first one.
 func (record storedChangeCard) lastEvaluatedAgreement() string {
-	return record.evaluatedAgreementBefore(math.MaxUint64)
-}
-
-// evaluatedAgreementBefore names the newest agreement to a draft numbered below
-// the given one, or none.
-func (record storedChangeCard) evaluatedAgreementBefore(sequence uint64) string {
 	for _, version := range slices.Backward(record.agreedVersions()) {
-		number := record.revisionDraftSeq(version)
-		if _, agreed := record.agreementSummary(version); agreed && number != 0 && number < sequence {
+		if _, agreed := record.agreementSummary(version); agreed && record.revisionDraftSeq(version) != 0 {
 			return version
 		}
 	}
 	return ""
+}
+
+// agreementBeforeDraft returns the agreement a settled draft was made on, or
+// nil when the draft came before the first one.
+func (record storedChangeCard) agreementBeforeDraft(sequence uint64) *savedDraftAgreement {
+	for i := range slices.Backward(record.draftAgreements) {
+		if record.draftAgreements[i].DraftSeq < sequence {
+			return &record.draftAgreements[i]
+		}
+	}
+	return nil
 }
 
 // readOpenDecisions adds the latest agreement's choices to the basis, then
@@ -131,6 +145,7 @@ func (record storedChangeCard) readOpenDecisions(basis decisionBasis, visit func
 // only where the state of a Decision changes.
 func (record *storedChangeCard) settleDecisions() error {
 	record.dropUnreachableSettledDecisions()
+	record.recordDraftAgreement()
 	saved := record.settledDecisionsAt(math.MaxUint64)
 	updates := record.openDecisionUpdates()
 	basis := decisionBasis{choices: make(map[string]earlierDecision)}
@@ -145,6 +160,21 @@ func (record *storedChangeCard) settleDecisions() error {
 		record.recordDecisionChanges(record.revisionDraftSeq(version), basis, applied, saved)
 		return true
 	})
+}
+
+// recordDraftAgreement names the agreement the open proposal was made on, once
+// for all the proposals made on it.
+func (record *storedChangeCard) recordDraftAgreement() {
+	agreement := record.lastEvaluatedAgreement()
+	if agreement == "" || !slices.ContainsFunc(record.openVersions(), func(version string) bool {
+		return record.revisionDraftSeq(version) != 0
+	}) {
+		return
+	}
+	entry := savedDraftAgreement{DraftSeq: record.revisionDraftSeq(agreement), RequestRevision: agreement}
+	if !slices.Contains(record.draftAgreements, entry) {
+		record.draftAgreements = append(record.draftAgreements, entry)
+	}
 }
 
 // recordDecisionChanges saves each Decision whose state at the numbered draft
@@ -221,20 +251,37 @@ func agreementDecisionChanges(
 	return changes
 }
 
-// dropUnreachableSettledDecisions removes the records no settled version reads
-// any more. A version stops reading its records when a later proposal repeats
-// it, because its ID then names the newer draft.
+// dropUnreachableSettledDecisions removes the records and draft agreements no
+// settled version reads any more. A version stops reading its records when a
+// later proposal repeats it, because its ID then names the newer draft.
 func (record *storedChangeCard) dropUnreachableSettledDecisions() {
 	open := record.openVersions()
 	var settled []uint64
 	if record.agreedRevision() != "" && record.draftSeq != 0 {
 		settled = append(settled, record.draftSeq)
 	}
+	used := make(map[savedDraftAgreement]bool)
 	for version, past := range record.designHistory {
-		if past.Revision.DraftSeq != 0 && !slices.Contains(open, version) {
-			settled = append(settled, past.Revision.DraftSeq)
+		if past.Revision.DraftSeq == 0 || slices.Contains(open, version) {
+			continue
+		}
+		settled = append(settled, past.Revision.DraftSeq)
+		if past.Revision.Card.Status == StatusConfirmed {
+			continue
+		}
+		if agreement := record.agreementBeforeDraft(past.Revision.DraftSeq); agreement != nil {
+			used[*agreement] = true
 		}
 	}
+	var agreements []savedDraftAgreement
+	for _, agreement := range record.draftAgreements {
+		if used[agreement] {
+			agreements = append(agreements, agreement)
+			// A draft also reads the removals counted up to its agreement.
+			settled = append(settled, agreement.DraftSeq)
+		}
+	}
+	record.draftAgreements = agreements
 	slices.Sort(settled)
 	// Walking back from the newest record gives each one the draft that ends it.
 	ends := make(map[string]uint64)
@@ -372,13 +419,13 @@ func (record storedChangeCard) endDraftChoices(
 ) error {
 	var agreed map[string]savedSettledDecision
 	sequence := record.revisionDraftSeq(draft.card.RequestRevision)
-	if previous := record.evaluatedAgreementBefore(sequence); previous != "" {
-		agreement, _, err := record.revisionMetadataAt(previous)
+	if previous := record.agreementBeforeDraft(sequence); previous != nil {
+		agreement, _, err := record.revisionMetadataAt(previous.RequestRevision)
 		if err != nil {
 			return err
 		}
 		endAgreedChoices(agreement, basis)
-		agreed = record.settledDecisionsAt(record.revisionDraftSeq(previous))
+		agreed = record.settledDecisionsAt(previous.DraftSeq)
 	}
 	for _, update := range record.designUpdates {
 		response, removal := update.Item.Input.AsResolveRemoval()
@@ -415,9 +462,27 @@ func decisionsOfUpdate(update savedDesignUpdate) []string {
 	return keys
 }
 
-// validateSettledDecisions checks the saved records against the Decision and
-// the applied updates they name before a version uses them.
+// validateSettledDecisions checks the saved records against the Decision, the
+// applied updates and the agreements they name before a version uses them.
 func validateSettledDecisions(file cardFile) error {
+	var last uint64
+	for _, agreement := range file.DraftAgreements {
+		if agreement.DraftSeq <= last {
+			return errors.New("a saved draft agreement is out of draft order")
+		}
+		last = agreement.DraftSeq
+		named := file.Card
+		if named.RequestRevision != agreement.RequestRevision {
+			past := file.DesignHistory[agreement.RequestRevision].Revision
+			if past == nil || past.Card == nil {
+				return errors.New("a saved draft names an unknown agreement")
+			}
+			named = past.Card
+		}
+		if named.Status != StatusConfirmed {
+			return errors.New("a saved draft names a version the person did not agree to")
+		}
+	}
 	updates := make(map[string]savedDesignUpdate, len(file.DesignUpdates))
 	for _, update := range file.DesignUpdates {
 		updates[update.Item.UpdateID] = update

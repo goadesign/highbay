@@ -136,6 +136,7 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 		agreedLayoutJSON:         string(f.AgreedDiagramLayout),
 		designUpdates:            f.DesignUpdates,
 		settledDecisions:         f.SettledDecisions,
+		draftAgreements:          f.DraftAgreements,
 		deferredProposalRevision: f.DeferredProposalRevision,
 		architectureRepairs:      f.ArchitectureRepairs,
 		designHistory:            f.DesignHistory,

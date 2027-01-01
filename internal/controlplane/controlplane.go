@@ -318,6 +318,9 @@ type (
 		// settledDecisions records the earlier choices behind each version whose
 		// proposal the person agreed to or declined, in draft order.
 		settledDecisions []savedSettledDecision
+		// draftAgreements names the agreements that settled drafts were made on,
+		// in draft order.
+		draftAgreements []savedDraftAgreement
 		// deferredProposalRevision is the exact proposal the owner chose to review later.
 		deferredProposalRevision string
 		// architectureRepairs records separate repairs the owner chose for this feature.

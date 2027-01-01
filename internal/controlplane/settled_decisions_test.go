@@ -209,6 +209,108 @@ func TestReopenedDeclinedVersionKeepsItsDecisions(t *testing.T) {
 	}
 }
 
+// TestDraftKeepsTheAgreementItWasMadeOn agrees again to the design a draft was
+// made on. The agreement keeps its ID and gets a newer draft number, and the
+// draft still starts from what that agreement had decided. One draft drops the
+// choice an earlier request made, and the next keeps the one it made afterwards.
+func TestDraftKeepsTheAgreementItWasMadeOn(t *testing.T) {
+	t.Parallel()
+	one := []string{declinedAgreedKey}
+	for _, test := range []struct {
+		name string
+		// settle ends the draft's proposal.
+		settle func(f *declinedAnswersFixture)
+	}{
+		{"declined", func(f *declinedAnswersFixture) { f.decline() }},
+		{"agreed in a later draft", func(f *declinedAnswersFixture) {
+			f.revise("final", one...)
+			require.NoError(f.t, f.agree())
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			f := newDeclinedAnswersFixture(t)
+			f.agreeToTimeline()
+			f.revise("without")
+			f.saveAppliedRemoval()
+			require.NoError(t, f.agree())
+			base := f.card
+			f.proposeChange("chg-earlier", "earlier request", one...)
+			f.answer(declinedAgreedKey, 0)
+			require.NoError(t, f.agree())
+			f.earlier, f.card = f.card, base
+			f.revise("dropped")
+			f.saveAppliedRemoval()
+			dropped := f.latest()
+
+			change := f.card
+			f.card, f.earlier = f.earlier, nil
+			reworded := *f.decisions[declinedAgreedKey]
+			option := *reworded.Options[0]
+			option.Commitment = new("Responders see new events within a second.")
+			reworded.Options = []*genhighbay.StudioDecisionOption{&option}
+			f.decisions[declinedAgreedKey] = &reworded
+			f.revise("earlier request again", one...)
+			f.answer(declinedAgreedKey, 0)
+			require.NoError(t, f.agree())
+			f.earlier, f.card = f.card, change
+			f.revise("kept", one...)
+			kept := f.latest()
+
+			shown := func() string { return f.decisionsShown(dropped) + "then\n" + f.decisionsShown(kept) }
+			want := shown()
+			require.NotContains(t, f.decisionsShown(dropped), declinedAgreedKey)
+			require.Contains(t, f.decisionsShown(kept), declinedAgreedKey+": settled_in_predecessor")
+			test.settle(f)
+			assert.Equal(t, want, shown(), "after the proposal")
+			entries := func() []savedDraftAgreement {
+				return loadMetadataRecord(t, f.cp, base.ChangeID).draftAgreements
+			}
+			first := entries()[len(entries())-1]
+			require.Equal(t, base.RequestRevision, first.RequestRevision)
+
+			earlier := f.earlier
+			for range 2 {
+				f.earlier = nil
+				f.revise("between")
+				require.NoError(t, f.agree())
+				f.revise("without")
+				request := &genhighbay.ConfirmIntentPayload{
+					ChangeID: base.ChangeID, RequestRevision: f.latest(),
+					Answers: map[string]string{}, Examples: f.card.Examples, WaiveSkeptic: true,
+				}
+				again, err := confirmStudioFixture(t, f.cp, f.user, request)
+				require.NoError(t, err)
+				f.card = again
+				require.Equal(t, base.RequestRevision, f.card.RequestRevision)
+				f.earlier = earlier
+				assert.Equal(t, want, shown(), "after the repeated agreement")
+				before := entries()
+				_, err = f.cp.ConfirmIntent(f.user, request)
+				require.ErrorContains(t, err, "request_revision mismatch")
+				_, err = f.cp.ConfirmIntent(f.user, &genhighbay.ConfirmIntentPayload{
+					ChangeID: base.ChangeID, RequestRevision: again.RequestRevision,
+					Answers: map[string]string{}, Examples: again.Examples,
+				})
+				require.NoError(t, err)
+				assert.Equal(t, before, entries(), "after the same agreement is sent again")
+				f.restart()
+				assert.Equal(t, want, shown(), "after a restart")
+			}
+			assert.Contains(t, entries(), first)
+
+			agreement := &genhighbay.BuildAgreement{ChangeID: base.ChangeID, RequestRevision: base.RequestRevision}
+			_, err := f.cp.SetAsideChange(f.user, &genhighbay.SetAsideChangePayload{
+				Agreement: agreement, From: genhighbay.NewAgreementPlacementWaiting(&genhighbay.BuildWaitingAgreement{}),
+			})
+			require.NoError(t, err)
+			assert.Equal(t, want, shown(), "while set aside")
+			require.NoError(t, f.cp.RestoreSetAsideChange(f.user, agreement))
+			assert.Equal(t, want, shown(), "after it is restored")
+		})
+	}
+}
+
 // TestRepeatedDraftLeavesAgreementsAlone repeats the content of a draft saved
 // before the agreement, with a different answer or removal. Whatever the person
 // then does, the agreement, its draft, and requests built on it stay the same.
@@ -656,6 +758,23 @@ func TestSettledDecisionsRecordOnlyChanges(t *testing.T) {
 		assert.Greater(t, saved[0].DraftSeq, previous)
 		previous = saved[0].DraftSeq
 	}
+
+	// The drafts made on the first agreement share one record of it, kept until
+	// a later proposal that repeats every one of them is settled.
+	agreements := func() []savedDraftAgreement {
+		return loadMetadataRecord(t, f.cp, f.card.ChangeID).draftAgreements
+	}
+	first := savedDraftAgreement{DraftSeq: 1, RequestRevision: f.card.RequestRevision}
+	assert.Equal(t, []savedDraftAgreement{first}, agreements())
+	f.revise("other", declinedAgreedKey)
+	require.NoError(t, f.agree())
+	for _, tag := range []string{"draft 0", "draft 1", "draft 2", "other"} {
+		f.revise(tag, declinedAgreedKey)
+	}
+	assert.Equal(t, []savedDraftAgreement{first}, agreements())
+	f.decline()
+	require.Len(t, agreements(), 1)
+	assert.Equal(t, f.card.RequestRevision, agreements()[0].RequestRevision)
 }
 
 // TestDraftNumbersStayAboveSavedVersions covers a store Highbay can read only
@@ -723,6 +842,27 @@ func TestSavedSettledDecisionsMatchTheirSources(t *testing.T) {
 			t.Parallel()
 			assert.ErrorContains(t, validateSettledDecisions(file(test.states...)), test.refusal)
 		})
+	}
+
+	saved := func(agreements ...savedDraftAgreement) cardFile {
+		return cardFile{
+			Card: &savedCard{ChangeID: "chg-summary", RequestRevision: "current", Status: StatusConfirmed},
+			DesignHistory: map[string]savedHistoricalDesign{
+				"earlier": {Revision: &proposedFile{Card: &savedCard{Status: StatusConfirmed}}},
+				"draft":   {Revision: &proposedFile{Card: &savedCard{Status: StatusNeedsConfirmation}}},
+			},
+			DraftAgreements: agreements,
+		}
+	}
+	require.NoError(t, validateSettledDecisions(saved(
+		savedDraftAgreement{2, "earlier"}, savedDraftAgreement{4, "current"}, savedDraftAgreement{6, "earlier"},
+	)))
+	for refusal, agreements := range map[string][]savedDraftAgreement{
+		"out of draft order": {{4, "current"}, {2, "earlier"}},
+		"unknown agreement":  {{2, "gone"}},
+		"did not agree to":   {{2, "draft"}},
+	} {
+		assert.ErrorContains(t, validateSettledDecisions(saved(agreements...)), refusal)
 	}
 }
 
