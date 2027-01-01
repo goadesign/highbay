@@ -1,25 +1,15 @@
-// Package model declares the services that make up the system.
+// Package model describes the system in its environment.
 package model
 
-import (
-	service "[[.Module]]/services/[[.Name]]/design"
-
-	. "goa.design/model/dsl"
-)
+import . "goa.design/model/dsl"
 
 var _ = Design("[[.Name]]", func() {
 	system := SoftwareSystem("[[.Name]]", "The system under development.", func() {
 		Key("[[.Name]]_system")
-		Container(service.Definition, "[[.Name]] service", func() {
-			Key("[[.Name]]")
-		})
 	})
 
 	Views(func() {
 		SystemContextView(system, "context", "The system in its environment.", func() {
-			AddAll()
-		})
-		ContainerView(system, "services", "Services in the system.", func() {
 			AddAll()
 		})
 	})

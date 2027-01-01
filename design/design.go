@@ -77,28 +77,28 @@ var DeclineRevisionPayload = Type("DeclineRevisionPayload", func() {
 // InitProjectPayload is the input to the init_project tool.
 var InitProjectPayload = Type("InitProjectPayload", func() {
 	Description("Optional Go module path, directory and starting content for initializing a new Highbay project in the bound workspace.")
-	Attribute("module_path", String, "Optional Go module path of the new service (for example example.com/shop). Omit unless the user gave one: Highbay derives example.com/<service> from the target folder name.", func() {
+	Attribute("module_path", String, "Optional Go module path of the new project (for example example.com/shop). Omit unless the user gave one. Highbay derives the path from the target folder name.", func() {
 		MinLength(3)
 		Example("example.com/shop")
 	})
-	Attribute("dir", String, "Use . to initialize the bound workspace itself while preserving allowed agent configuration, or pass a direct child name. When omitted or empty, defaults to . when module_path is omitted, or to the service name derived from module_path when module_path is given.", func() {
+	Attribute("dir", String, "Use . to initialize the bound workspace itself while preserving allowed agent configuration, or pass a direct child name. When omitted or empty, defaults to . when module_path is omitted, or to the last element of module_path when given.", func() {
 		Example(".")
 	})
-	Attribute("worked_example", Boolean, "Omit it for the user's own product: Highbay creates a blank service with no methods, no Story flows and one test that the program starts, ready for the first change. Set true only when the user asks to see Highbay's worked example, a price-answering service with a helper agent, a model gateway and its own tests.", func() {
+	Attribute("worked_example", Boolean, "Omit it to start the user's project with a system design, diagram, and empty Story. The first change adds services and tests. Set true only when the user asks for the worked example, a price-answering service with a helper agent, a model gateway and its own tests.", func() {
 		Default(false)
 	})
 })
 
 // InitProjectResult is the output of the init_project tool.
 var InitProjectResult = Type("InitProjectResult", func() {
-	Description("Newly initialized Highbay starter project directory, derived service identity, and initial Git commit.")
+	Description("Initialized Highbay project directory, Go module path, and initial Git commit.")
 	Attribute("dir", String, "Physical directory path of the newly created starter project (now the server's active workspace).")
 	Attribute("module_path", String, "Initialized Go module path.")
-	Attribute("service_name", String, "Derived service name.")
-	Attribute("commit", String, "Full commit ID of the initial starter commit created in the initialized repository (40 or 64 lowercase hex characters); start_live_target and verify_change take this commit ID.", func() {
+	Attribute("service_name", String, "Service created when the user requested the runnable worked example.")
+	Attribute("commit", String, "Full Git ID of the initial commit in the initialized repository (40 or 64 lowercase hex characters).", func() {
 		Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$")
 	})
-	Required("dir", "module_path", "service_name", "commit")
+	Required("dir", "module_path", "commit")
 })
 
 // GenerateCodePayload is the empty request for the caller's assigned slice.
@@ -1119,13 +1119,13 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("init_project", func() {
-		Description("Initialize a Highbay starter project in the bound workspace. Highbay generates the Go module, service, and verification harness and commits the starter. A clean documentation-only Git repository keeps its branch, history, and tracked documentation. The project is blank unless worked_example requests the worked example. The tool reports progress during generation and publication.")
+		Description("Initialize a Highbay starter project in the bound workspace. Highbay commits the Go module, system design, diagram, and empty Story. The worked example also contains a service and evaluator. A clean documentation-only Git repository keeps its branch, history, and tracked documentation. The project is blank unless worked_example requests the worked example. The tool reports progress during generation and publication.")
 		Payload(InitProjectPayload)
 		Result(InitProjectResult)
 		Error("conflict", ErrorResult, "The workspace already holds a project, a pending starter setup, or durable work based on it; the target directory or an existing path cannot be preserved; or repository attribute rules or concurrent branch or working-tree changes stopped starter setup.")
 		Error("unprocessable", ErrorResult, "The module path or child directory name is invalid.")
-		Error("not_implemented", ErrorResult, "This control plane has no exact Highbay module version configured for starter generation.")
-		Tool("init_project", "Initialize a new Highbay starter project inside the bound workspace directory, create its initial Git commit, and switch the server's active workspace to that project. With no arguments, initializes the bound folder in place and derives its module path from the folder name. When the user gives a module path, pass module_path and set dir to \".\" to initialize in place. Pass worked_example: true only when the user asks to see Highbay's worked example. Returns the created commit ID in commit for start_live_target and verify_change.")
+		Error("not_implemented", ErrorResult, "The worked example needs an exact Highbay module version, and this server has none configured.")
+		Tool("init_project", "Initialize a new Highbay starter project inside the bound workspace directory, create its initial Git commit, and switch the server's active workspace to that project. With no arguments, initializes the bound folder in place and derives its module path from the folder name. When the user gives a module path, pass module_path and set dir to \".\" to initialize in place. Pass worked_example: true only when the user asks to see Highbay's worked example. Returns the initial Git commit in commit. For the default starter, the first change adds services and tests.")
 		HTTP(func() {
 			POST("/workspace/init")
 			Response(StatusOK)

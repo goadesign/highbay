@@ -54,34 +54,29 @@ func TestInitCreatesAProjectWhoseSuitePasses(t *testing.T) {
 	prices := []designeval.StoryScenario{
 		{Story: "Prices", Key: "prices-cookie", Scenario: "prices_cookie", Hook: "PricesCookie", ExampleIDs: []string{"cookie_price"}},
 	}
-	// errors is generated as package errors_, so the example's second case
-	// also proves its imports follow the package goa gen produced. The blank
-	// project imports no generated package, so one case covers it.
+	// Goa generates the errors service as package errors_. The second case
+	// also checks that the example imports that package name.
 	for _, tc := range []struct {
 		name      string
-		example   bool
 		service   string
 		scenarios []string
 		stories   []string
 		required  []designeval.StoryScenario
 	}{
-		{name: "blank", service: "errors", scenarios: []string{"starts_and_listens"}, stories: []string{"errors"}},
-		{name: "example", example: true, service: "shop", stories: []string{"Prices"}, required: prices,
+		{name: "example", service: "shop", stories: []string{"Prices"}, required: prices,
 			scenarios: []string{"prices_tea", "unknown_item", "prices_cookie"}},
-		{name: "example renamed package", example: true, service: "errors", stories: []string{"Prices"}, required: prices,
+		{name: "example renamed package", service: "errors", stories: []string{"Prices"}, required: prices,
 			scenarios: []string{"prices_tea", "unknown_item", "prices_cookie"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			service, scenarios := tc.service, tc.scenarios
 			dir := filepath.Join(t.TempDir(), service)
 			name, err := Init(t.Context(), Options{
-				Dir: dir, WorkDir: t.TempDir(), Module: "example.com/" + service, HighbayVersion: published, Example: tc.example,
+				Dir: dir, WorkDir: t.TempDir(), Module: "example.com/" + service, HighbayVersion: published, Example: true,
 			}, RunCommand, starterGenerator(t))
 			require.NoError(t, err)
-			// With the real generator, the project holds exactly what its
-			// first commit stages: for instance, no guide for coding agents
-			// when the design declares no agent.
-			assertOnly(t, dir, FirstCommitPaths(tc.example)...)
+			// The worked example's first commit stages everything the generator produced.
+			assertOnly(t, dir, FirstCommitPaths(true)...)
 			assertReadmeStagesTheProject(t, dir)
 			bin := t.TempDir()
 			build := func(moduleDir, out, pkg string) {
@@ -117,20 +112,6 @@ func TestInitCreatesAProjectWhoseSuitePasses(t *testing.T) {
 				}
 			}
 			runSuite(scenarios)
-			if !tc.example {
-				// An exiting process cannot pass the generated launcher's readiness check.
-				file := filepath.Join(t.TempDir(), "main.go")
-				require.NoError(t, os.WriteFile(file, []byte("package main\n\nfunc main() {}\n"), 0o600))
-				build(filepath.Dir(file), "quits", file)
-				out, err := exec.CommandContext(t.Context(), filepath.Join(bin, name+"-evals"),
-					"--artifact", name+"="+filepath.Join(bin, "quits")).Output()
-				require.Error(t, err)
-				var report eval.Report
-				require.NoError(t, json.Unmarshal(out, &report), "%s", out)
-				assert.False(t, report.Passed)
-				require.Len(t, report.Scenarios, 1)
-				assert.False(t, report.Scenarios[0].Passed)
-			}
 
 			ev, err := designeval.NewEvaluatorWithCache(t.TempDir(), testmodule.CompilerCache(t))
 			require.NoError(t, err)

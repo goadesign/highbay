@@ -36,20 +36,31 @@ var draftSuitePaths = []string{
 // eval path. Projects already configured with an evaluator can still use it.
 const draftSuiteConflict = "The project already has files at eval/ that are not a Highbay test module. Move that path aside and commit the change, or configure an evaluator with highbay verification set, then try again."
 
-// prepareDraftSuite selects a committed project suite or prepares the starter
-// files after the existing repository passes its adoption baseline.
+// prepareDraftSuite uses the project's test module when present. It seeds a
+// missing module for a Highbay starter or a project admitted through adoption,
+// including one that previously used a stored evaluator.
+// adopted records the passed baseline and Start at the moment the draft pinned
+// its commit. A check on a newer commit can replace the saved baseline while
+// the draft is still preparing the approved commit.
 func (c *ControlPlane) prepareDraftSuite(
-	ctx context.Context, project *os.Root, manifests map[string]string, restoredCommit, entryDir string,
+	ctx context.Context, project *os.Root, manifests map[string]string, restoredCommit, entryDir string, adopted bool,
 ) (map[string]string, error) {
 	if c.storedEvaluator() {
 		return nil, nil
 	}
-	c.mu.RLock()
-	adoption, err := c.cards.loadAdoption()
-	c.mu.RUnlock()
-	if err != nil || adoption.Baseline == nil || adoption.Baseline.State != "passed" ||
-		adoption.BaselineTarget.Directory != project.Name() {
-		return nil, err
+	if !adopted {
+		c.mu.RLock()
+		_, canSeed, err := c.readWorkspaceRecord()
+		if err == nil && !canSeed {
+			var adoption savedAdoption
+			adoption, err = c.cards.loadAdoption()
+			canSeed = adoption.Baseline != nil && adoption.Baseline.State == "passed" &&
+				adoption.BaselineTarget.Directory == project.Name()
+		}
+		c.mu.RUnlock()
+		if err != nil || !canSeed {
+			return nil, err
+		}
 	}
 	info, statErr := project.Lstat(scaffold.SuiteDir)
 	switch {

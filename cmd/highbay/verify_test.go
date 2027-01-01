@@ -359,7 +359,7 @@ func TestRunPrintsHelpAndDispatchesCommands(t *testing.T) {
 		{name: "approve without flags", args: []string{"approve"}, wantErr: "approve requires -report"},
 		{name: "init without flags", args: []string{"init"}, wantErr: "init requires -dir and -module"},
 		{name: "help for init", args: []string{"help", "init"}},
-		{name: "init with a mutable version", args: []string{"init", "-dir", "x", "-module", "example.com/x", "-highbay-version", "latest"}, wantErr: "not an exact module version"},
+		{name: "example init with a mutable version", args: []string{"init", "-example", "-dir", "x", "-module", "example.com/x", "-highbay-version", "latest"}, wantErr: "not an exact module version"},
 
 		{name: "diff with a stray argument", args: []string{"diff", "-old-dir", "a", "-new-dir", "b", "c"}, wantErr: `unexpected arguments ["c"]`},
 		{name: "preview with a bad flag", args: []string{"preview", "-nope"}, wantErr: "flag provided but not defined"},

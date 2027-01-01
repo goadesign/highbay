@@ -44721,23 +44721,23 @@ var initProjectPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("module_path")},
 		JSONType:    "string",
-		Description: "Optional Go module path of the new service (for example example.com/shop). Omit unless the user gave one: Highbay derives example.com/<service> from the target folder name.",
+		Description: "Optional Go module path of the new project (for example example.com/shop). Omit unless the user gave one. Highbay derives the path from the target folder name.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("dir")},
 		JSONType:    "string",
-		Description: "Use . to initialize the bound workspace itself while preserving allowed agent configuration, or pass a direct child name. When omitted or empty, defaults to . when module_path is omitted, or to the service name derived from module_path when module_path is given.",
+		Description: "Use . to initialize the bound workspace itself while preserving allowed agent configuration, or pass a direct child name. When omitted or empty, defaults to . when module_path is omitted, or to the last element of module_path when given.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("worked_example")},
 		JSONType:    "boolean",
-		Description: "Omit it for the user's own product: Highbay creates a blank service with no methods, no Story flows and one test that the program starts, ready for the first change. Set true only when the user asks to see Highbay's worked example, a price-answering service with a helper agent, a model gateway and its own tests.",
+		Description: "Omit it to start the user's project with a system design, diagram, and empty Story. The first change adds services and tests. Set true only when the user asks for the worked example, a price-answering service with a helper agent, a model gateway and its own tests.",
 	},
 }
 var initProjectResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "Newly initialized Highbay starter project directory, derived service identity, and initial Git commit.",
+		Description: "Initialized Highbay project directory, Go module path, and initial Git commit.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("dir")},
@@ -44752,12 +44752,12 @@ var initProjectResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("service_name")},
 		JSONType:    "string",
-		Description: "Derived service name.",
+		Description: "Service created when the user requested the runnable worked example.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("commit")},
 		JSONType:    "string",
-		Description: "Full commit ID of the initial starter commit created in the initialized repository (40 or 64 lowercase hex characters); start_live_target and verify_change take this commit ID.",
+		Description: "Full Git ID of the initial commit in the initialized repository (40 or 64 lowercase hex characters).",
 	},
 }
 var listChangesPayloadFields = []tools.FieldMetadata{
@@ -77220,7 +77220,7 @@ func MarshalInitProjectResult(v *InitProjectResult) ([]byte, error) {
 	out = &toolhttp.InitProjectResultTransport{
 		Dir:         &in.Dir,
 		ModulePath:  &in.ModulePath,
-		ServiceName: &in.ServiceName,
+		ServiceName: in.ServiceName,
 		Commit:      &in.Commit,
 	}
 	return json.Marshal(out)
@@ -77249,7 +77249,7 @@ func UnmarshalInitProjectResult(data []byte) (*InitProjectResult, error) {
 	out = &InitProjectResult{
 		Dir:         *in.Dir,
 		ModulePath:  *in.ModulePath,
-		ServiceName: *in.ServiceName,
+		ServiceName: in.ServiceName,
 		Commit:      *in.Commit,
 	}
 	return out, nil
@@ -90186,21 +90186,21 @@ func validateInitProjectPayloadJSONValue(path string, value any, description str
 		case "dir":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Use . to initialize the bound workspace itself while preserving allowed agent configuration, or pass a direct child name. When omitted or empty, defaults to . when module_path is omitted, or to the service name derived from module_path when module_path is given.",
+				typed[key], "Use . to initialize the bound workspace itself while preserving allowed agent configuration, or pass a direct child name. When omitted or empty, defaults to . when module_path is omitted, or to the last element of module_path when given.",
 			); err != nil {
 				return err
 			}
 		case "module_path":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Optional Go module path of the new service (for example example.com/shop). Omit unless the user gave one: Highbay derives example.com/<service> from the target folder name.",
+				typed[key], "Optional Go module path of the new project (for example example.com/shop). Omit unless the user gave one. Highbay derives the path from the target folder name.",
 			); err != nil {
 				return err
 			}
 		case "worked_example":
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Omit it for the user's own product: Highbay creates a blank service with no methods, no Story flows and one test that the program starts, ready for the first change. Set true only when the user asks to see Highbay's worked example, a price-answering service with a helper agent, a model gateway and its own tests.",
+				typed[key], "Omit it to start the user's project with a system design, diagram, and empty Story. The first change adds services and tests. Set true only when the user asks for the worked example, a price-answering service with a helper agent, a model gateway and its own tests.",
 			); err != nil {
 				return err
 			}
@@ -90238,7 +90238,7 @@ func validateInitProjectResultJSONValue(path string, value any, description stri
 		case "commit":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Full commit ID of the initial starter commit created in the initialized repository (40 or 64 lowercase hex characters); start_live_target and verify_change take this commit ID.",
+				typed[key], "Full Git ID of the initial commit in the initialized repository (40 or 64 lowercase hex characters).",
 			); err != nil {
 				return err
 			}
@@ -90259,7 +90259,7 @@ func validateInitProjectResultJSONValue(path string, value any, description stri
 		case "service_name":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Derived service name.",
+				typed[key], "Service created when the user requested the runnable worked example.",
 			); err != nil {
 				return err
 			}

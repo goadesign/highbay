@@ -189,8 +189,7 @@ printf go-temp > "$GOTMPDIR/go-file"
 // returns stops the preparation with that error and publishes nothing.
 func TestInitReportsEachSlowPhaseBeforeItStarts(t *testing.T) {
 	want := []string{
-		"Resolving the service's Go modules", "Generating the service's code", "Building and testing the service",
-		"Resolving the test module's Go modules", "Generating the test module's code", "Building and testing the test module",
+		"Resolving the project's Go modules", "Generating the project's code", "Building and testing the project",
 	}
 	t.Run("in order", func(t *testing.T) {
 		workspace, work := t.TempDir(), t.TempDir()
@@ -208,7 +207,7 @@ func TestInitReportsEachSlowPhaseBeforeItStarts(t *testing.T) {
 		}, run, &fakeGenerator{pkgs: []string{"shop"}})
 		require.NoError(t, err)
 		assert.Equal(t, want, phases)
-		for _, phase := range []string{want[0], want[2], want[3], want[5]} {
+		for _, phase := range []string{want[0], want[2]} {
 			assert.Positive(t, commands[phase], "commands run under %q", phase)
 		}
 	})

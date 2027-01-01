@@ -377,7 +377,7 @@ func (c *ControlPlane) makeDraft(
 			}
 		}
 	}
-	suite, err := c.prepareDraftSuite(ctx, project, files, restoredCommit, entryDir)
+	suite, err := c.prepareDraftSuite(ctx, project, files, restoredCommit, entryDir, approved != nil)
 	if err != nil {
 		return err
 	}
