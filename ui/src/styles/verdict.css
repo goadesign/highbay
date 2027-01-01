@@ -187,6 +187,12 @@
   gap: var(--s2);
 }
 
+.verdict-merge-destination {
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
 .verdict-decide-actions > .ui-button {
   inline-size: 100%;
   justify-content: center;

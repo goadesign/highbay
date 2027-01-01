@@ -702,6 +702,13 @@ export function VerdictView({
                   {pending ? "Merging…" : approvalSaved ? "Merge" : "Approve and merge"}
                 </WorkspaceWriteButton>
               )}
+              {onMerge === undefined || review === undefined ? null : (
+                <span className="verdict-merge-destination">
+                  into <code>{review.destination.branch}</code>
+                  {preparation.fileCount === undefined ? null :
+                    ` · ${preparation.fileCount} changed ${preparation.fileCount === 1 ? "file" : "files"}`}
+                </span>
+              )}
               {previous === undefined ? null : (
                 <WorkspaceWriteButton variant="secondary" {...mergeControl} onClick={() => setConfirmPrevious(previous)}>
                   Merge last verified result
