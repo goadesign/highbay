@@ -89,7 +89,7 @@ func (o Outputs) ChangedPaths(previous Outputs) []string {
 // generated in this commit. Missing files and publication records are not
 // generated payloads. An unreadable or nonregular entry fails the comparison.
 func (o Outputs) Owns(name string) (bool, error) {
-	digest, err := o.generatedDigest(name)
+	digest, err := o.Digest(name)
 	return digest != "", err
 }
 
@@ -99,7 +99,7 @@ func (o Outputs) ownsCopy(previous map[string]string, name string, file io.Reade
 	if previous != nil && previous[name] == "" {
 		return false, nil
 	}
-	digest, err := o.generatedDigest(name)
+	digest, err := o.Digest(name)
 	if err != nil || digest == "" || previous != nil && previous[name] != digest {
 		return false, err
 	}
@@ -107,9 +107,9 @@ func (o Outputs) ownsCopy(previous map[string]string, name string, file io.Reade
 	return current == digest, err
 }
 
-// generatedDigest returns an empty digest without positive evidence from
+// Digest returns an empty digest without positive generation evidence from
 // this module. An embedded module owns its own generated files.
-func (o Outputs) generatedDigest(name string) (_ string, err error) {
+func (o Outputs) Digest(name string) (_ string, err error) {
 	if !generatedPath(name) || o.files[name] == "" {
 		return "", nil
 	}
