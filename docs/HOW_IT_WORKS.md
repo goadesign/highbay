@@ -39,6 +39,8 @@ Run `highbay` in an empty folder, a Git repository, or an existing Highbay
 project. In a folder without source code, the browser asks what you would like
 to build. If the folder has a Git repository with no commits, Highbay adds the
 starter as the first commit on your current branch and keeps your notes.
+The starter has a design, diagram, and empty Story. The first change adds
+services and tests. **Current design** appears after the first merge.
 Unstage files you want to keep in the working tree. If you make an initial
 commit, commit only documentation. Describe the outcome, who needs it, and
 constraints or existing systems the Architect should know about. You can add
@@ -464,6 +466,19 @@ remove the question or ask the Architect to restore your earlier choice.
 **Agree and build** also agrees each earlier proposal the design builds on,
 in order, when they are all ready. Otherwise the agreement lists what it waits
 for and links to the current version of any earlier request that changed.
+The Agreement panel and the last step of the Walk show the answers and choices
+you are accepting and the earlier choices you are ending. If another tab saves
+a different answer while you read, review that answer before agreeing. If a
+choice or an earlier request changes, check the updated proposal before agreeing.
+When several requests are ready together, Highbay saves them in the order
+shown. If it stops partway, it links to the agreements it saved and names
+where to continue. If all agreements saved but the build did not start,
+retry the build from the saved agreement without agreeing again.
+
+An agreement keeps the choices and removals you reviewed. If you change a
+choice from email to text and later choose email again, Highbay shows the new
+choice on proposals that rely on it. Your earlier agreement keeps the choice
+you made there.
 When Highbay offers **Review earlier requests**, open it to see
 the exact revisions in order, including any additional request the new design
 needs. Add any instructions and select **Request updated proposal**. If an

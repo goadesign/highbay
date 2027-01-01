@@ -507,14 +507,17 @@ func (j *wholeJourney) agreeChange(t *testing.T, changeID string, p journeyPropo
 	assert.Equal(t, controlplane.StatusNeedsConfirmation, proposed.Status)
 	assert.Equal(t, refresh.Stories, proposed.Stories, "the card adopts the evaluated Story")
 
-	reviewID := studioWaiverReviewID(t, ctx, j.user.GetStudioSnapshot, proposed)
+	agreement := studioWaiverAgreement(t, ctx, j.user.GetStudioSnapshot, proposed)
 	confirmed, err := j.user.ConfirmIntent(ctx, &genhighbay.ConfirmIntentPayload{
-		ChangeID:        changeID,
-		RequestRevision: proposed.RequestRevision,
-		Answers:         map[string]string{},
-		Examples:        proposed.Examples,
-		WaiveSkeptic:    true,
-		WaiveReviewID:   reviewID,
+		ChangeID:             changeID,
+		RequestRevision:      proposed.RequestRevision,
+		ReviewedPredecessors: agreement.Review.Predecessors,
+		Answers:              map[string]string{},
+		Examples:             proposed.Examples,
+		WaiveSkeptic:         true,
+		WaiveReviewID:        agreement.ReviewID,
+		ReviewedChoices:      agreement.Review.Choices,
+		ReviewedRemovals:     agreement.Review.Removals,
 	})
 	require.NoError(t, err)
 	assert.Equal(t, controlplane.StatusConfirmed, confirmed.Status)

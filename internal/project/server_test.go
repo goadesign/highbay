@@ -160,7 +160,11 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 	beforeStaleWrites, err := io.ReadAll(read.Body)
 	require.NoError(t, err)
 	require.NoError(t, read.Body.Close())
-	confirm := &genhighbay.ConfirmIntentPayload{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Answers: map[string]string{}, Examples: card.Examples}
+	confirm := &genhighbay.ConfirmIntentPayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+		ReviewedPredecessors: card.BasedOn, Answers: map[string]string{}, Examples: card.Examples,
+		ReviewedChoices: []*genhighbay.AgreementChoice{}, ReviewedRemovals: []*genhighbay.DroppedChoice{},
+	}
 	confirmRaw, err := genhighbay.EncodeConfirmIntentPayload(confirm)
 	require.NoError(t, err)
 	denied := testRequest(t, api.Client(), http.MethodPost, state.Origin()+"/changes/confirm", string(confirmRaw), string(guideRaw), true)

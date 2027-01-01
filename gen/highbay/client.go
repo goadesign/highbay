@@ -435,7 +435,7 @@ func (c *Client) ReviseChange(ctx context.Context, p *ReviseChangePayload) (res 
 // ConfirmIntent calls the "confirm_intent" endpoint of the "highbay" service.
 // ConfirmIntent may return the following errors:
 //   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id.
-//   - "conflict" (type *goa.ServiceError): request_revision names neither the card's revision nor a waiting proposal's, or it names the confirmed revision while a proposal waits (adopt or decline the proposal first); read the change with get_change.
+//   - "conflict" (type *goa.ServiceError): The selected revision, a recorded answer, a choice the Agreement would save or end, or an earlier request changed after review, or a waiting proposal prevents refinement of the confirmed revision. Review the latest proposal before agreeing. Adopt or decline a waiting proposal before refining its confirmed revision.
 //   - "unprocessable" (type *goa.ServiceError): The submitted answers, examples, or System Studio Agreement gate checks did not pass (such as an unresolved Decision on a finished Flow, an unaddressed non-stale Skeptic needs_decision finding, a system design diagnostic or missing service specification, missing Flow or Example coverage, or an unwaived pending/running Skeptic review); the message states which check failed.
 //   - "unavailable" (type *goa.ServiceError): Highbay temporarily could not read the saved dependency comparison. No agreement was saved. The current proposal shows how to retry the comparison.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
@@ -742,7 +742,7 @@ func (c *Client) HandOverModelSettings(ctx context.Context, p *HandOverModelSett
 // InitProject may return the following errors:
 //   - "conflict" (type *goa.ServiceError): The workspace already holds a project, a pending starter setup, or durable work based on it; the target directory or an existing path cannot be preserved; or repository attribute rules or concurrent branch or working-tree changes stopped starter setup.
 //   - "unprocessable" (type *goa.ServiceError): The module path or child directory name is invalid.
-//   - "not_implemented" (type *goa.ServiceError): This control plane has no exact Highbay module version configured for starter generation.
+//   - "not_implemented" (type *goa.ServiceError): The worked example needs an exact Highbay module version, and this server has none configured.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) InitProject(ctx context.Context, p *InitProjectPayload) (res *InitProjectResult, err error) {

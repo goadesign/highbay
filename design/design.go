@@ -77,28 +77,28 @@ var DeclineRevisionPayload = Type("DeclineRevisionPayload", func() {
 // InitProjectPayload is the input to the init_project tool.
 var InitProjectPayload = Type("InitProjectPayload", func() {
 	Description("Optional Go module path, directory and starting content for initializing a new Highbay project in the bound workspace.")
-	Attribute("module_path", String, "Optional Go module path of the new service (for example example.com/shop). Omit unless the user gave one: Highbay derives example.com/<service> from the target folder name.", func() {
+	Attribute("module_path", String, "Optional Go module path of the new project (for example example.com/shop). Omit unless the user gave one. Highbay derives the path from the target folder name.", func() {
 		MinLength(3)
 		Example("example.com/shop")
 	})
-	Attribute("dir", String, "Use . to initialize the bound workspace itself while preserving allowed agent configuration, or pass a direct child name. When omitted or empty, defaults to . when module_path is omitted, or to the service name derived from module_path when module_path is given.", func() {
+	Attribute("dir", String, "Use . to initialize the bound workspace itself while preserving allowed agent configuration, or pass a direct child name. When omitted or empty, defaults to . when module_path is omitted, or to the last element of module_path when given.", func() {
 		Example(".")
 	})
-	Attribute("worked_example", Boolean, "Omit it for the user's own product: Highbay creates a blank service with no methods, no Story flows and one test that the program starts, ready for the first change. Set true only when the user asks to see Highbay's worked example, a price-answering service with a helper agent, a model gateway and its own tests.", func() {
+	Attribute("worked_example", Boolean, "Omit it to start the user's project with a system design, diagram, and empty Story. The first change adds services and tests. Set true only when the user asks for the worked example, a price-answering service with a helper agent, a model gateway and its own tests.", func() {
 		Default(false)
 	})
 })
 
 // InitProjectResult is the output of the init_project tool.
 var InitProjectResult = Type("InitProjectResult", func() {
-	Description("Newly initialized Highbay starter project directory, derived service identity, and initial Git commit.")
+	Description("Initialized Highbay project directory, Go module path, and initial Git commit.")
 	Attribute("dir", String, "Physical directory path of the newly created starter project (now the server's active workspace).")
 	Attribute("module_path", String, "Initialized Go module path.")
-	Attribute("service_name", String, "Derived service name.")
-	Attribute("commit", String, "Full commit ID of the initial starter commit created in the initialized repository (40 or 64 lowercase hex characters); start_live_target and verify_change take this commit ID.", func() {
+	Attribute("service_name", String, "Service created when the user requested the runnable worked example.")
+	Attribute("commit", String, "Full Git ID of the initial commit in the initialized repository (40 or 64 lowercase hex characters).", func() {
 		Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$")
 	})
-	Required("dir", "module_path", "service_name", "commit")
+	Required("dir", "module_path", "commit")
 })
 
 // GenerateCodePayload is the empty request for the caller's assigned slice.
@@ -235,7 +235,7 @@ var ChangeCard = Type("ChangeCard", func() {
 	Attribute("examples", ArrayOf(AcceptanceExample), "Concrete examples mapped to evaluator checks.")
 	Attribute("preserved_behaviors", ArrayOf(String), "Existing contract invariants preserved by this change.")
 	Attribute("stories", ArrayOf(StorySummary), "Evaluated domain Stories adopted from refresh_story for this Change Card revision in declaration order; omitted when the card has no Stories. Included in request_revision.")
-	Attribute("based_on", ArrayOf(ChangeRevision), "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.")
+	Attribute("based_on", ArrayOf(ChangeRevision), "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.")
 	Attribute("confirmed_by", String, "User who confirmed the Change Card.")
 	Attribute("request_revision", String, "SHA-256 digest of the canonical versioned Change Card.")
 	Attribute("skeptic_status", String, "Skeptic review state for this revision: pending, running, reviewed, same_model_family, waived_while_running, or did_not_run.", func() {
@@ -259,14 +259,17 @@ var ConfirmIntentPayload = Type("ConfirmIntentPayload", func() {
 	Description("The user's confirmation of Checkpoint 1 ambiguity answers and concrete examples.")
 	Attribute("change_id", String, "Change identifier.")
 	Attribute("request_revision", String, "Reviewed CP1 request_revision digest being confirmed.")
-	Attribute("answers", MapOf(String, String), "Selected resolution per ambiguity question ID. Answer every current question, and give each value exactly as one string from that question's options, character for character. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide first (send_team_message with a revise_answers context); the user confirms the revision that implements it.")
+	Attribute("reviewed_predecessors", ArrayOf(ChangeRevision), "The exact earlier agreements or waiting drafts the person reviewed, in the order of the proposal's earlier requests. Use the earlier request's agreed revision when Studio reports one, and the recorded revision while it still awaits agreement. When agreeing to several requests together, use the saved agreement returned for each earlier request. Send an empty list for a standalone change.")
+	Attribute("reviewed_choices", ArrayOf(AgreementChoice), "The choices the person saw in the proposal's agreement review, or the earlier proposal's review when several requests are agreed together. Send [] when there are none. Highbay refuses with conflict when agreeing would save anything else. Refining an agreement already in force does not use this list.")
+	Attribute("reviewed_removals", ArrayOf(DroppedChoice), "The earlier choices the person reviewed as ending with this Agreement, exactly as listed beside the reviewed choices. Send [] when there are none.")
+	Attribute("answers", MapOf(String, String), "Selected resolution per ambiguity question ID. Answer every current question, and give each value exactly as one string from that question's options, character for character. On a waiting proposal, an answer must match any answer already recorded for that question. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide first (send_team_message with a revise_answers context); the user confirms the revision that implements it.")
 	Attribute("examples", ArrayOf(AcceptanceExample), "The complete example table. For a Studio change, send the saved revision's exact table, which may be empty when its examples are on Story flows. To change it, request a design change and review the revised proposal before Agreement. For other changes, include any examples you edited or added. Keep an existing example's id and give a new example a unique, non-blank id.")
 	Attribute("waive_skeptic", Boolean, "When true, waives an unstarted or still-running Skeptic pass and records skeptic_status as waived_while_running. Findings that already need the person's decision still block Agreement.", func() {
 		Default(false)
 	})
 	Attribute("waive_review_id", ReviewID, "Required with waive_skeptic. The current review_id shown for the proposal whose Skeptic review the person chooses to waive.")
 	Attribute("keep_architecture", KeepProposalArchitecture, "The owner's explicit choice to keep the architecture with this proposal. Send only when the named proposal offers the choice.")
-	Required("change_id", "request_revision", "answers", "examples")
+	Required("change_id", "request_revision", "reviewed_predecessors", "reviewed_choices", "reviewed_removals", "answers", "examples")
 })
 
 // C4Container describes one architecture element in a Checkpoint 2 preview.
@@ -393,29 +396,6 @@ var ArchitecturePreviewResult = Type("ArchitecturePreviewResult", func() {
 		"tools",
 		"banner",
 	)
-})
-
-// DraftOverridePayload is the input to the CP3 Fast Draft Mode tool.
-var DraftOverridePayload = Type("DraftOverridePayload", func() {
-	Description("Replace a registered prompt template on the live target started by start_live_target.")
-	Attribute("service_key", String, "Service that owns the prompt, required when more than one live service registers the same prompt ID.", func() {
-		Pattern(nonBlank)
-	})
-	Attribute("prompt_id", String, "Identifier of the registered prompt to update.", func() {
-		Pattern(nonBlank)
-	})
-	Attribute("new_content", String, "Replacement text for the prompt template.", func() {
-		Pattern(nonBlank)
-	})
-	Required("prompt_id", "new_content")
-})
-
-// DraftOverrideResult reports the prompt version accepted by the live target.
-var DraftOverrideResult = Type("DraftOverrideResult", func() {
-	Description("The live target's confirmation that it saved the prompt draft.")
-	Attribute("prompt_version", String, "Version of the accepted prompt text, as the live target returned it.")
-	Attribute("message", String, "Operator-facing status explanation.")
-	Required("prompt_version", "message")
 })
 
 // ModelNone is the model connection when no model is chosen.
@@ -732,10 +712,10 @@ var _ = Service("highbay", func() {
 		Payload(ConfirmIntentPayload)
 		Result(ChangeCard)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
-		Error("conflict", ErrorResult, "request_revision names neither the card's revision nor a waiting proposal's, or it names the confirmed revision while a proposal waits (adopt or decline the proposal first); read the change with get_change.")
+		Error("conflict", ErrorResult, "The selected revision, a recorded answer, a choice the Agreement would save or end, or an earlier request changed after review, or a waiting proposal prevents refinement of the confirmed revision. Review the latest proposal before agreeing. Adopt or decline a waiting proposal before refining its confirmed revision.")
 		Error("unprocessable", ErrorResult, "The submitted answers, examples, or System Studio Agreement gate checks did not pass (such as an unresolved Decision on a finished Flow, an unaddressed non-stale Skeptic needs_decision finding, a system design diagnostic or missing service specification, missing Flow or Example coverage, or an unwaived pending/running Skeptic review); the message states which check failed.")
 		Error("unavailable", ErrorResult, "Highbay temporarily could not read the saved dependency comparison. No agreement was saved. The current proposal shows how to retry the comparison.")
-		Tool("confirm_intent", "Confirm or refine Checkpoint 1 ambiguity answers and example checks for the card's current request_revision, or adopt a waiting proposed revision by naming its request_revision with answers to its questions. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide, which records it with revise_change; the user then confirms the resulting revision.")
+		Tool("confirm_intent", "Confirm or refine Checkpoint 1 ambiguity answers and example checks for the card's current request_revision, or adopt a waiting proposed revision by naming its request_revision with answers to its questions. Send the exact earlier revisions reviewed, in design order, or an empty list for a standalone change. Send the choices and removals the person reviewed, or empty lists when there are none. If an earlier revision or one of those choices changed, review the latest proposal before confirming. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide, which records it with revise_change; the user then confirms the resulting revision.")
 		HTTP(func() {
 			POST("/changes/confirm")
 			Response(StatusOK)
@@ -1025,13 +1005,13 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("init_project", func() {
-		Description("Initialize a Highbay starter project in the bound workspace. Highbay generates the Go module, service, and verification harness and commits the starter. A clean documentation-only Git repository keeps its branch, history, and tracked documentation. The project is blank unless worked_example requests the worked example. The tool reports progress during generation and publication.")
+		Description("Initialize a Highbay starter project in the bound workspace. Highbay commits the Go module, system design, diagram, and empty Story. The worked example also contains a service and evaluator. A clean documentation-only Git repository keeps its branch, history, and tracked documentation. The project is blank unless worked_example requests the worked example. The tool reports progress during generation and publication.")
 		Payload(InitProjectPayload)
 		Result(InitProjectResult)
 		Error("conflict", ErrorResult, "The workspace already holds a project, a pending starter setup, or durable work based on it; the target directory or an existing path cannot be preserved; or repository attribute rules or concurrent branch or working-tree changes stopped starter setup.")
 		Error("unprocessable", ErrorResult, "The module path or child directory name is invalid.")
-		Error("not_implemented", ErrorResult, "This control plane has no exact Highbay module version configured for starter generation.")
-		Tool("init_project", "Initialize a new Highbay starter project inside the bound workspace directory, create its initial Git commit, and switch the server's active workspace to that project. With no arguments, initializes the bound folder in place and derives its module path from the folder name. When the user gives a module path, pass module_path and set dir to \".\" to initialize in place. Pass worked_example: true only when the user asks to see Highbay's worked example. Returns the created commit ID in commit for start_live_target and verify_change.")
+		Error("not_implemented", ErrorResult, "The worked example needs an exact Highbay module version, and this server has none configured.")
+		Tool("init_project", "Initialize a new Highbay starter project inside the bound workspace directory, create its initial Git commit, and switch the server's active workspace to that project. With no arguments, initializes the bound folder in place and derives its module path from the folder name. When the user gives a module path, pass module_path and set dir to \".\" to initialize in place. Pass worked_example: true only when the user asks to see Highbay's worked example. Returns the initial Git commit in commit. For the default starter, the first change adds services and tests.")
 		HTTP(func() {
 			POST("/workspace/init")
 			Response(StatusOK)

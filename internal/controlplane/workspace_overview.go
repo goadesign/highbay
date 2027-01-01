@@ -78,7 +78,7 @@ func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceO
 		c.initGate.RUnlock()
 	}
 	if err == nil {
-		overview.HasCurrentDesign, err = c.workspaceHasCurrentDesign(ctx, state, overview)
+		overview.HasCurrentDesign, err = c.workspaceHasCurrentDesign(ctx, state, overview, reading.inspection)
 	}
 	if errors.Is(err, ErrWorkspaceReplaced) {
 		return nil, genhighbay.MakeWorkspaceReplaced(err)
@@ -272,12 +272,13 @@ func workspaceTerminalRequests(state *projectChanges) []*genhighbay.WorkspaceAge
 }
 
 // workspaceHasCurrentDesign reports whether the project has an evaluated design
-// to read under Current design: either at least one merged Highbay change or a
-// committed Goa Golden Path repository classified by repoclass.
+// to read under Current design: either a merged Highbay change or a committed
+// Golden Path design whose services already exist.
 func (c *ControlPlane) workspaceHasCurrentDesign(
 	ctx context.Context,
 	state *projectChanges,
 	overview *genhighbay.WorkspaceOverview,
+	insp repoclass.Inspection,
 ) (bool, error) {
 	if len(overview.Merged) > 0 {
 		return true, nil
@@ -285,18 +286,17 @@ func (c *ControlPlane) workspaceHasCurrentDesign(
 	if state.list.InitializingPhase != nil {
 		return false, nil
 	}
-	if overview.Adoption != nil {
-		return overview.Adoption.Repository.Class == string(repoclass.ClassGoaGoldenPath) &&
-			overview.Adoption.Repository.Source == string(repoclass.SourceCommittedTree), nil
-	}
-	c.workspaceMu.RLock()
-	defer c.workspaceMu.RUnlock()
-	insp, _, err := c.inspectAdoption(ctx)
-	if err != nil {
-		return false, err
+	if insp.Class == "" {
+		c.workspaceMu.RLock()
+		defer c.workspaceMu.RUnlock()
+		var err error
+		insp, _, err = c.inspectAdoption(ctx)
+		if err != nil {
+			return false, err
+		}
 	}
 	return insp.Class == repoclass.ClassGoaGoldenPath &&
-		insp.Source == repoclass.SourceCommittedTree, nil
+		insp.Source == repoclass.SourceCommittedTree && len(insp.Goa.ServiceDesignKeys) > 0, nil
 }
 
 // addWorkspaceBuild puts the open build and its current passing result on the workspace.

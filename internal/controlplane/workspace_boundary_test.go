@@ -344,8 +344,7 @@ func TestInitProjectEmitsMCPProgress(t *testing.T) {
 	require.NoError(t, json.Unmarshal(final.Result.StructuredContent, &res))
 	assert.Equal(t, fakeInitialCommit, res.Commit)
 	want := []string{
-		"Resolving the service's Go modules", "Generating the service's code", "Building and testing the service",
-		"Resolving the test module's Go modules", "Generating the test module's code", "Building and testing the test module",
+		"Resolving the project's Go modules", "Generating the project's code", "Building and testing the project",
 		"Committing the starter project", "Publishing the starter project into the folder",
 	}
 	require.Len(t, events, len(want))

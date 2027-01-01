@@ -513,7 +513,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	} else {
 		targetRev.skepticFindings = record.skepticFindingsOnRevision(targetRev, targetRev.skepticFindings)
 	}
-	agreedPredecessors, earlierRequests, err := c.designPredecessors(record.owner, targetRev.card.BasedOn)
+	agreedPredecessors, earlierRequests, err := c.designPredecessors(record.owner, targetRev.card)
 	if err != nil {
 		c.mu.RUnlock()
 		return nil, err
@@ -679,6 +679,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 			cmp.Or(architectureBlocker, record.designUpdateAgreementBlocker(), record.agreedObligationBlocker(), programs.blocker()),
 			dependencyBlocker,
 		)
+		res.Agreement.Review = newAgreementReview(record, targetRev, workflow, assessment)
 	}
 	populateStudioSnapshotChanges(res, targetRev, changeBaseline.comparedWith, changeBaseline.projectCommit,
 		changeBaseline.evaluation, baselineAuthored)

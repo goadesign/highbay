@@ -143,6 +143,9 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 		editableDocuments:        f.EditableDocuments,
 		savedAt:                  f.SavedAt,
 	}
+	if err := record.validateAgreementAuthorizations(record.revisionInForce()); err != nil {
+		return storedChangeCard{}, fmt.Errorf("change card %q: %w", label, err)
+	}
 	if f.Proposed == nil {
 		return withSavedAnswerDraft(label, record, f.AnswerDraft)
 	}

@@ -5881,6 +5881,9 @@ paths:
                     required:
                         - change_id
                         - request_revision
+                        - reviewed_predecessors
+                        - reviewed_choices
+                        - reviewed_removals
                         - answers
                         - examples
             responses:
@@ -5926,7 +5929,7 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: 'conflict: request_revision names neither the card''s revision nor a waiting proposal''s, or it names the confirmed revision while a proposal waits (adopt or decline the proposal first); read the change with get_change.'
+                    description: 'conflict: The selected revision, a recorded answer, a choice the Agreement would save or end, or an earlier request changed after review, or a waiting proposal prevents refinement of the confirmed revision. Review the latest proposal before agreeing. Adopt or decline a waiting proposal before refining its confirmed revision.'
                     schema:
                         $ref: '#/definitions/HighbayConfirmIntentConflictResponseBody'
                     examples:
@@ -13005,7 +13008,7 @@ paths:
             tags:
                 - highbay
             summary: init_project highbay
-            description: Initialize a Highbay starter project in the bound workspace. Highbay generates the Go module, service, and verification harness and commits the starter. A clean documentation-only Git repository keeps its branch, history, and tracked documentation. The project is blank unless worked_example requests the worked example. The tool reports progress during generation and publication.
+            description: Initialize a Highbay starter project in the bound workspace. Highbay commits the Go module, system design, diagram, and empty Story. The worked example also contains a service and evaluator. A clean documentation-only Git repository keeps its branch, history, and tracked documentation. The project is blank unless worked_example requests the worked example. The tool reports progress during generation and publication.
             operationId: highbay#init_project
             parameters:
                 - name: init_project_request_body
@@ -13021,7 +13024,6 @@ paths:
                         required:
                             - dir
                             - module_path
-                            - service_name
                             - commit
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -13060,7 +13062,7 @@ paths:
                             temporary: false
                             timeout: false
                 "501":
-                    description: 'not_implemented: This control plane has no exact Highbay module version configured for starter generation.'
+                    description: 'not_implemented: The worked example needs an exact Highbay module version, and this server has none configured.'
                     schema:
                         $ref: '#/definitions/HighbayInitProjectNotImplementedResponseBody'
                     examples:
@@ -13938,6 +13940,67 @@ definitions:
             - summary
             - change_id
             - request_revision
+    AgreementAnswer:
+        title: AgreementAnswer
+        type: object
+        properties:
+            answer:
+                type: string
+                description: Option the person chose and this proposal implements.
+                example: "8"
+                minLength: 1
+            question:
+                type: string
+                description: The question the answer resolves.
+                example: h
+                minLength: 1
+            question_id:
+                type: string
+                description: Stable identifier used to submit the answer in confirm_intent.
+                example: sqa
+                minLength: 1
+        description: One answer to a brief question that the person reads before agreeing to a proposal.
+        example:
+            answer: "8"
+            question: h
+            question_id: sqa
+        required:
+            - question_id
+            - question
+            - answer
+    AgreementChoice:
+        title: AgreementChoice
+        type: object
+        properties:
+            answer:
+                type: string
+                description: Label of the chosen option, or the person's own words.
+                example: t9
+                minLength: 1
+            commitment:
+                type: string
+                description: Exact promise the Agreement authorizes. Omitted when the answer is saved without authorizing a promise, for example on an unfinished Flow.
+                example: a
+                minLength: 1
+            decision_key:
+                type: string
+                description: Stable key of the Decision.
+                example: k83
+                minLength: 1
+            question:
+                type: string
+                description: The question the choice answers.
+                example: Culpa repellat et.
+        description: One choice recorded by agreeing to a proposal, in the words shown to the person.
+        example:
+            answer: t9
+            commitment: a
+            decision_key: k83
+            question: Culpa repellat et.
+        required:
+            - decision_key
+            - question
+            - answer
     AgreementIndependentReview:
         title: AgreementIndependentReview
         type: object
@@ -14146,6 +14209,185 @@ definitions:
         required:
             - agreement
             - followup_defects
+    AgreementReview:
+        title: AgreementReview
+        type: object
+        properties:
+            answers:
+                type: array
+                items:
+                    $ref: '#/definitions/AgreementAnswer'
+                description: The draft answers to the proposal's brief questions, in question order. Show each question and answer together. Send the answers in confirm_intent keyed by question_id. Empty when there are no answers.
+                example:
+                    - answer: "8"
+                      question: h
+                      question_id: sqa
+                    - answer: "8"
+                      question: h
+                      question_id: sqa
+            choices:
+                type: array
+                items:
+                    $ref: '#/definitions/AgreementChoice'
+                description: Every choice the saved Agreement would record, in Decision key order. Empty when it would record none. Show these to the person and send the same list as reviewed_choices.
+                example:
+                    - answer: t9
+                      commitment: a
+                      decision_key: k83
+                      question: Culpa repellat et.
+                    - answer: t9
+                      commitment: a
+                      decision_key: k83
+                      question: Culpa repellat et.
+                    - answer: t9
+                      commitment: a
+                      decision_key: k83
+                      question: Culpa repellat et.
+            examples:
+                type: array
+                items:
+                    $ref: '#/definitions/AcceptanceExample'
+                description: The exact saved example table for this proposal.
+                example:
+                    - expected_outcome: A maiores impedit odio et nisi.
+                      id: Beatae est quisquam sed nisi quia.
+                      input_summary: Quod eum iste autem unde.
+                      scenario: Ut blanditiis tempora.
+                      verification_kind: deterministic
+                    - expected_outcome: A maiores impedit odio et nisi.
+                      id: Beatae est quisquam sed nisi quia.
+                      input_summary: Quod eum iste autem unde.
+                      scenario: Ut blanditiis tempora.
+                      verification_kind: deterministic
+                    - expected_outcome: A maiores impedit odio et nisi.
+                      id: Beatae est quisquam sed nisi quia.
+                      input_summary: Quod eum iste autem unde.
+                      scenario: Ut blanditiis tempora.
+                      verification_kind: deterministic
+            predecessors:
+                type: array
+                items:
+                    $ref: '#/definitions/ChangeRevision'
+                description: The earlier revisions in effect when these choices and removals were read, in the order the proposal uses them.
+                example:
+                    - change_id: q
+                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    - change_id: q
+                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    - change_id: q
+                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+            removals:
+                type: array
+                items:
+                    $ref: '#/definitions/DroppedChoice'
+                description: Every earlier choice this Agreement would end because the person accepted its removal, in Decision key order. A choice made again since then is not listed. Show these to the person and send the same list as reviewed_removals.
+                example:
+                    - decision_key: f8
+                      previous:
+                        commitment: u
+                        option: a
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Corrupti fugit aut eos ea consectetur.
+                      question: Sunt cupiditate enim aut non illo omnis.
+                    - decision_key: f8
+                      previous:
+                        commitment: u
+                        option: a
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Corrupti fugit aut eos ea consectetur.
+                      question: Sunt cupiditate enim aut non illo omnis.
+                    - decision_key: f8
+                      previous:
+                        commitment: u
+                        option: a
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Corrupti fugit aut eos ea consectetur.
+                      question: Sunt cupiditate enim aut non illo omnis.
+        description: The reviewed values for one proposal. The page shows the choices and removals and submits these same values on Agree.
+        example:
+            answers:
+                - answer: "8"
+                  question: h
+                  question_id: sqa
+                - answer: "8"
+                  question: h
+                  question_id: sqa
+            choices:
+                - answer: t9
+                  commitment: a
+                  decision_key: k83
+                  question: Culpa repellat et.
+                - answer: t9
+                  commitment: a
+                  decision_key: k83
+                  question: Culpa repellat et.
+                - answer: t9
+                  commitment: a
+                  decision_key: k83
+                  question: Culpa repellat et.
+            examples:
+                - expected_outcome: A maiores impedit odio et nisi.
+                  id: Beatae est quisquam sed nisi quia.
+                  input_summary: Quod eum iste autem unde.
+                  scenario: Ut blanditiis tempora.
+                  verification_kind: deterministic
+                - expected_outcome: A maiores impedit odio et nisi.
+                  id: Beatae est quisquam sed nisi quia.
+                  input_summary: Quod eum iste autem unde.
+                  scenario: Ut blanditiis tempora.
+                  verification_kind: deterministic
+                - expected_outcome: A maiores impedit odio et nisi.
+                  id: Beatae est quisquam sed nisi quia.
+                  input_summary: Quod eum iste autem unde.
+                  scenario: Ut blanditiis tempora.
+                  verification_kind: deterministic
+            predecessors:
+                - change_id: q
+                  request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                - change_id: q
+                  request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                - change_id: q
+                  request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+            removals:
+                - decision_key: f8
+                  previous:
+                    commitment: u
+                    option: a
+                    source:
+                        change_id: q
+                        request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    summary: Corrupti fugit aut eos ea consectetur.
+                  question: Sunt cupiditate enim aut non illo omnis.
+                - decision_key: f8
+                  previous:
+                    commitment: u
+                    option: a
+                    source:
+                        change_id: q
+                        request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    summary: Corrupti fugit aut eos ea consectetur.
+                  question: Sunt cupiditate enim aut non illo omnis.
+                - decision_key: f8
+                  previous:
+                    commitment: u
+                    option: a
+                    source:
+                        change_id: q
+                        request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    summary: Corrupti fugit aut eos ea consectetur.
+                  question: Sunt cupiditate enim aut non illo omnis.
+        required:
+            - predecessors
+            - answers
+            - examples
+            - choices
+            - removals
     AmbiguityEdit:
         title: AmbiguityEdit
         type: object
@@ -20506,7 +20748,7 @@ definitions:
                 type: array
                 items:
                     $ref: '#/definitions/ChangeRevision'
-                description: Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.
+                description: Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.
                 example:
                     - change_id: q
                       request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
@@ -23276,7 +23518,7 @@ definitions:
         properties:
             answers:
                 type: object
-                description: Selected resolution per ambiguity question ID. Answer every current question, and give each value exactly as one string from that question's options, character for character. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide first (send_team_message with a revise_answers context); the user confirms the revision that implements it.
+                description: Selected resolution per ambiguity question ID. Answer every current question, and give each value exactly as one string from that question's options, character for character. On a waiting proposal, an answer must match any answer already recorded for that question. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide first (send_team_message with a revise_answers context); the user confirms the revision that implements it.
                 example:
                     Facilis placeat quas.: Nostrum repellendus suscipit inventore reprehenderit explicabo.
                     Itaque aut.: Quo ipsum ipsum odit.
@@ -23314,6 +23556,65 @@ definitions:
                 type: string
                 description: Reviewed CP1 request_revision digest being confirmed.
                 example: Et quod praesentium.
+            reviewed_choices:
+                type: array
+                items:
+                    $ref: '#/definitions/AgreementChoice'
+                description: The choices the person saw in the proposal's agreement review, or the earlier proposal's review when several requests are agreed together. Send [] when there are none. Highbay refuses with conflict when agreeing would save anything else. Refining an agreement already in force does not use this list.
+                example:
+                    - answer: t9
+                      commitment: a
+                      decision_key: k83
+                      question: Culpa repellat et.
+                    - answer: t9
+                      commitment: a
+                      decision_key: k83
+                      question: Culpa repellat et.
+            reviewed_predecessors:
+                type: array
+                items:
+                    $ref: '#/definitions/ChangeRevision'
+                description: The exact earlier agreements or waiting drafts the person reviewed, in the order of the proposal's earlier requests. Use the earlier request's agreed revision when Studio reports one, and the recorded revision while it still awaits agreement. When agreeing to several requests together, use the saved agreement returned for each earlier request. Send an empty list for a standalone change.
+                example:
+                    - change_id: q
+                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    - change_id: q
+                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    - change_id: q
+                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+            reviewed_removals:
+                type: array
+                items:
+                    $ref: '#/definitions/DroppedChoice'
+                description: The earlier choices the person reviewed as ending with this Agreement, exactly as listed beside the reviewed choices. Send [] when there are none.
+                example:
+                    - decision_key: f8
+                      previous:
+                        commitment: u
+                        option: a
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Corrupti fugit aut eos ea consectetur.
+                      question: Sunt cupiditate enim aut non illo omnis.
+                    - decision_key: f8
+                      previous:
+                        commitment: u
+                        option: a
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Corrupti fugit aut eos ea consectetur.
+                      question: Sunt cupiditate enim aut non illo omnis.
+                    - decision_key: f8
+                      previous:
+                        commitment: u
+                        option: a
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Corrupti fugit aut eos ea consectetur.
+                      question: Sunt cupiditate enim aut non illo omnis.
             waive_review_id:
                 type: string
                 description: Required with waive_skeptic. The current review_id shown for the proposal whose Skeptic review the person chooses to waive.
@@ -23347,11 +23648,58 @@ definitions:
                   verification_kind: deterministic
             keep_architecture: {}
             request_revision: Et quod praesentium.
+            reviewed_choices:
+                - answer: t9
+                  commitment: a
+                  decision_key: k83
+                  question: Culpa repellat et.
+                - answer: t9
+                  commitment: a
+                  decision_key: k83
+                  question: Culpa repellat et.
+            reviewed_predecessors:
+                - change_id: q
+                  request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                - change_id: q
+                  request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                - change_id: q
+                  request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+            reviewed_removals:
+                - decision_key: f8
+                  previous:
+                    commitment: u
+                    option: a
+                    source:
+                        change_id: q
+                        request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    summary: Corrupti fugit aut eos ea consectetur.
+                  question: Sunt cupiditate enim aut non illo omnis.
+                - decision_key: f8
+                  previous:
+                    commitment: u
+                    option: a
+                    source:
+                        change_id: q
+                        request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    summary: Corrupti fugit aut eos ea consectetur.
+                  question: Sunt cupiditate enim aut non illo omnis.
+                - decision_key: f8
+                  previous:
+                    commitment: u
+                    option: a
+                    source:
+                        change_id: q
+                        request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    summary: Corrupti fugit aut eos ea consectetur.
+                  question: Sunt cupiditate enim aut non illo omnis.
             waive_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
             waive_skeptic: false
         required:
             - change_id
             - request_revision
+            - reviewed_predecessors
+            - reviewed_choices
+            - reviewed_removals
             - answers
             - examples
     ConfirmedAnswer:
@@ -26017,6 +26365,36 @@ definitions:
             starting_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
         required:
             - starting_commit
+    DroppedChoice:
+        title: DroppedChoice
+        type: object
+        properties:
+            decision_key:
+                type: string
+                description: Stable key of the Decision.
+                example: f8
+                minLength: 1
+            previous:
+                $ref: '#/definitions/RecordedCommitment'
+            question:
+                type: string
+                description: The question the person answered earlier.
+                example: Sunt cupiditate enim aut non illo omnis.
+        description: An earlier choice that no longer stands once the person agrees to a proposal, because they accepted its removal.
+        example:
+            decision_key: f8
+            previous:
+                commitment: u
+                option: a
+                source:
+                    change_id: q
+                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                summary: Corrupti fugit aut eos ea consectetur.
+            question: Sunt cupiditate enim aut non illo omnis.
+        required:
+            - decision_key
+            - question
+            - previous
     EarlierAnswerReview:
         title: EarlierAnswerReview
         type: object
@@ -26185,7 +26563,15 @@ definitions:
                             type: string
                             enum:
                                 - proposal
+                        review:
+                            $ref: '#/definitions/AgreementReview'
+                        summary:
+                            type: string
+                            description: The proposal summary that identifies this earlier request on the Agreement page.
+                            example: Eveniet adipisci facilis aut.
                       required:
+                        - summary
+                        - review
                         - kind
                     - type: object
                       properties:
@@ -59826,16 +60212,16 @@ definitions:
         properties:
             dir:
                 type: string
-                description: Use . to initialize the bound workspace itself while preserving allowed agent configuration, or pass a direct child name. When omitted or empty, defaults to . when module_path is omitted, or to the service name derived from module_path when module_path is given.
+                description: Use . to initialize the bound workspace itself while preserving allowed agent configuration, or pass a direct child name. When omitted or empty, defaults to . when module_path is omitted, or to the last element of module_path when given.
                 example: .
             module_path:
                 type: string
-                description: 'Optional Go module path of the new service (for example example.com/shop). Omit unless the user gave one: Highbay derives example.com/<service> from the target folder name.'
+                description: Optional Go module path of the new project (for example example.com/shop). Omit unless the user gave one. Highbay derives the path from the target folder name.
                 example: example.com/shop
                 minLength: 3
             worked_example:
                 type: boolean
-                description: 'Omit it for the user''s own product: Highbay creates a blank service with no methods, no Story flows and one test that the program starts, ready for the first change. Set true only when the user asks to see Highbay''s worked example, a price-answering service with a helper agent, a model gateway and its own tests.'
+                description: Omit it to start the user's project with a system design, diagram, and empty Story. The first change adds services and tests. Set true only when the user asks for the worked example, a price-answering service with a helper agent, a model gateway and its own tests.
                 default: false
                 example: true
         example:
@@ -59848,7 +60234,7 @@ definitions:
         properties:
             commit:
                 type: string
-                description: Full commit ID of the initial starter commit created in the initialized repository (40 or 64 lowercase hex characters); start_live_target and verify_change take this commit ID.
+                description: Full Git ID of the initial commit in the initialized repository (40 or 64 lowercase hex characters).
                 example: a08cbf69b1db00ad948eeb166939416387873f1279d26e45587b5651f6ddc7ba
                 pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
             dir:
@@ -59861,9 +60247,9 @@ definitions:
                 example: Repudiandae facilis minima et.
             service_name:
                 type: string
-                description: Derived service name.
+                description: Service created when the user requested the runnable worked example.
                 example: Praesentium aut.
-        description: Newly initialized Highbay starter project directory, derived service identity, and initial Git commit.
+        description: Initialized Highbay project directory, Go module path, and initial Git commit.
         example:
             commit: a08cbf69b1db00ad948eeb166939416387873f1279d26e45587b5651f6ddc7ba
             dir: Non maxime eos qui numquam pariatur.
@@ -59872,7 +60258,6 @@ definitions:
         required:
             - dir
             - module_path
-            - service_name
             - commit
     InitializeProject:
         title: InitializeProject
@@ -73858,6 +74243,8 @@ definitions:
                     - kind: defect
                       message: h
                       target_key: Eum recusandae cum magnam.
+            review:
+                $ref: '#/definitions/AgreementReview'
             review_id:
                 type: string
                 description: Exact review assigned to the proposal when the owner can waive it, either alone or in the same confirmation as the architecture choice.
@@ -73886,11 +74273,84 @@ definitions:
                 - kind: defect
                   message: h
                   target_key: Eum recusandae cum magnam.
+            review:
+                answers:
+                    - answer: "8"
+                      question: h
+                      question_id: sqa
+                    - answer: "8"
+                      question: h
+                      question_id: sqa
+                choices:
+                    - answer: t9
+                      commitment: a
+                      decision_key: k83
+                      question: Culpa repellat et.
+                    - answer: t9
+                      commitment: a
+                      decision_key: k83
+                      question: Culpa repellat et.
+                    - answer: t9
+                      commitment: a
+                      decision_key: k83
+                      question: Culpa repellat et.
+                examples:
+                    - expected_outcome: A maiores impedit odio et nisi.
+                      id: Beatae est quisquam sed nisi quia.
+                      input_summary: Quod eum iste autem unde.
+                      scenario: Ut blanditiis tempora.
+                      verification_kind: deterministic
+                    - expected_outcome: A maiores impedit odio et nisi.
+                      id: Beatae est quisquam sed nisi quia.
+                      input_summary: Quod eum iste autem unde.
+                      scenario: Ut blanditiis tempora.
+                      verification_kind: deterministic
+                    - expected_outcome: A maiores impedit odio et nisi.
+                      id: Beatae est quisquam sed nisi quia.
+                      input_summary: Quod eum iste autem unde.
+                      scenario: Ut blanditiis tempora.
+                      verification_kind: deterministic
+                predecessors:
+                    - change_id: q
+                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    - change_id: q
+                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    - change_id: q
+                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                removals:
+                    - decision_key: f8
+                      previous:
+                        commitment: u
+                        option: a
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Corrupti fugit aut eos ea consectetur.
+                      question: Sunt cupiditate enim aut non illo omnis.
+                    - decision_key: f8
+                      previous:
+                        commitment: u
+                        option: a
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Corrupti fugit aut eos ea consectetur.
+                      question: Sunt cupiditate enim aut non illo omnis.
+                    - decision_key: f8
+                      previous:
+                        commitment: u
+                        option: a
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Corrupti fugit aut eos ea consectetur.
+                      question: Sunt cupiditate enim aut non illo omnis.
             review_id: review_zzfyiqx5rzacotkkrchx27jrqz
             state: blocked
         required:
             - state
             - blockers
+            - review
     StudioArea:
         title: StudioArea
         type: object
@@ -81765,6 +82225,78 @@ definitions:
                     - kind: defect
                       message: h
                       target_key: Eum recusandae cum magnam.
+                review:
+                    answers:
+                        - answer: "8"
+                          question: h
+                          question_id: sqa
+                        - answer: "8"
+                          question: h
+                          question_id: sqa
+                    choices:
+                        - answer: t9
+                          commitment: a
+                          decision_key: k83
+                          question: Culpa repellat et.
+                        - answer: t9
+                          commitment: a
+                          decision_key: k83
+                          question: Culpa repellat et.
+                        - answer: t9
+                          commitment: a
+                          decision_key: k83
+                          question: Culpa repellat et.
+                    examples:
+                        - expected_outcome: A maiores impedit odio et nisi.
+                          id: Beatae est quisquam sed nisi quia.
+                          input_summary: Quod eum iste autem unde.
+                          scenario: Ut blanditiis tempora.
+                          verification_kind: deterministic
+                        - expected_outcome: A maiores impedit odio et nisi.
+                          id: Beatae est quisquam sed nisi quia.
+                          input_summary: Quod eum iste autem unde.
+                          scenario: Ut blanditiis tempora.
+                          verification_kind: deterministic
+                        - expected_outcome: A maiores impedit odio et nisi.
+                          id: Beatae est quisquam sed nisi quia.
+                          input_summary: Quod eum iste autem unde.
+                          scenario: Ut blanditiis tempora.
+                          verification_kind: deterministic
+                    predecessors:
+                        - change_id: q
+                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        - change_id: q
+                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        - change_id: q
+                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    removals:
+                        - decision_key: f8
+                          previous:
+                            commitment: u
+                            option: a
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Corrupti fugit aut eos ea consectetur.
+                          question: Sunt cupiditate enim aut non illo omnis.
+                        - decision_key: f8
+                          previous:
+                            commitment: u
+                            option: a
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Corrupti fugit aut eos ea consectetur.
+                          question: Sunt cupiditate enim aut non illo omnis.
+                        - decision_key: f8
+                          previous:
+                            commitment: u
+                            option: a
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Corrupti fugit aut eos ea consectetur.
+                          question: Sunt cupiditate enim aut non illo omnis.
                 review_id: review_zzfyiqx5rzacotkkrchx27jrqz
                 state: blocked
             areas:
@@ -96577,7 +97109,7 @@ definitions:
                       summary: Nesciunt odit rerum molestias quos temporibus.
             has_current_design:
                 type: boolean
-                description: True when the project has a merged change or a committed Goa Golden Path repository design readable under Current design.
+                description: Offers Current design after the first merge or when a committed Golden Path design already declares services.
                 example: true
             initializing_phase:
                 type: string

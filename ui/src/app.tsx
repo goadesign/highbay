@@ -23,15 +23,13 @@ import {
   changeRevisionKey, workspaceURL,
   type AnswerReceiptAddress, type WorkspaceAddress,
 } from "./domain/journey";
-import type {
-  BuildAgreement, ChangeBuild, ChangeRevision,
-  Operations, StudioSnapshot, TestFindings, WorkspaceOverview,
-} from "./types";
+import type { ChangeBuild, Operations, StudioSnapshot, TestFindings, WorkspaceOverview } from "./types";
 import { createAdoptionController, workspaceAfterDiscard } from "./workspace-adoption-controller";
 import { createAgentsController } from "./workspace-agents-controller";
 import { createSetAsideController } from "./workspace-set-aside-controller";
 import { createBriefController } from "./workspace-brief-controller";
-import { admissionNotice, buildErrorNotice, confirmBuildAgreements, designBuildRecovery, visibleAddition, type BuildAdmissionNotice, type BuildErrorNotice, type ProposalActionNotice } from "./workspace-build-admission";
+import { createProposalAgreement } from "./workspace-agreement-review";
+import { admissionNotice, buildErrorNotice, designBuildRecovery, visibleAddition, type BuildAdmissionNotice, type BuildErrorNotice, type ProposalActionNotice } from "./workspace-build-admission";
 import { keptPressNotice, placePressNotice, pressNotice, pressNoticeText, settlesFromRead, supersededPrepareConflict, type BuildPressNotice } from "./workspace-build-unconfirmed";
 import { buildWorkspaceAgreementLists, checksBuild, hasMissingAgreementTitle, setAsideOffers } from "./workspace-build-agreements";
 import { createCompanionController } from "./workspace-companion-controller";
@@ -47,7 +45,7 @@ import {
   selectedDesignRevisionFor, showsOpenBuild, stageScrollKey,
   verdictAgreementFor, verdictRunKey,
   workspaceStageAddressesFor, workspaceStageFor,
-  type AddAgreements, type BuildOperation,
+  type BuildOperation,
   type ProposalArrival, type SelectedChangeContent, type VerdictRead,
 } from "./workspace-route";
 import { bootstrapViewsPage, type WorkspacePageElements } from "./workspace-bootstrap";
@@ -192,6 +190,7 @@ function openWorkspace(
     getAddress: () => address,
     setAddress: (next) => {
       visit++;
+      proposalAgreement.move(next);
       setAsides.state.opening = undefined;
       if (answerDraft?.value.saveProblem === "clear_changed") answerDraft = null;
       currentDesign.selectionChanged(address.kind === "project-design", next.kind === "project-design");
@@ -220,6 +219,30 @@ function openWorkspace(
   const verdictActions = createVerdictActions({
     request, refresh: () => refresh(), render, canAct: canSendChanges, getAddress: () => address, navigate,
     showMerged: (notice) => { mergeNotice = notice; },
+  });
+  const proposalAgreement = createProposalAgreement({
+    request, refresh: () => refresh(true), render: () => render(true),
+    current: () => ({ visit, address, selected, openBuild: workspace?.open_build, readFailed: subjectError !== null || reconnecting }),
+    canStart: () => !proposalActionPending() && pendingBuild === undefined && canSendChanges(),
+    start: (payload, addTo) => {
+      if (addTo !== undefined && address.kind === "change" && !address.discover && address.proposal === undefined) {
+        // Pin an open proposal so the same bare link cannot turn into Build.
+        address = { ...address, proposal: { revision: payload.request_revision } };
+        replaceFollowedProposalAddress(address);
+      }
+      const owner = sessionCtrl.state.session;
+      proposalPending = true;
+      agreementAction = { visit, phase: "saving" };
+      return {
+        active: () => sessionCtrl.state.session === owner && sessionCtrl.isActive(),
+        from: addTo === undefined ? view.querySelector(".stage-lead")?.getBoundingClientRect() : undefined,
+      };
+    },
+    adding: (at) => { agreementAction = { visit: at, phase: "adding" }; },
+    finish: () => { proposalPending = false; agreementAction = undefined; },
+    add: (payload, at) => updateBuild({ operation: "add_to_build", payload }, at),
+    navigate: (next, arrival) => navigate(next, null, { arrival }),
+    showError: (notice) => { proposalError = notice; },
   });
   // refresh answers whether the page now shows a new read (readPage).
   async function refresh(preserveStage = false, scope: "address" | "workspace" = "address"): Promise<boolean> {
@@ -337,6 +360,7 @@ function openWorkspace(
           if (refreshRequest?.controller === controller) refreshRequest.address = address;
           replaceFollowedProposalAddress(address);
         }
+        if (read.subjectError === null && read.selected !== undefined) proposalAgreement.observe(read.selected, address);
       }
     }
     if (controller.signal.aborted) return false;
@@ -426,59 +450,6 @@ function openWorkspace(
     }
     pendingBuild = undefined;
     render(add !== undefined);
-  }
-
-  async function agreeProposal(
-    payload: Operations["confirm_intent"]["request"],
-    addTo: AddAgreements["base"] | undefined,
-    approved: readonly BuildAgreement[],
-    pending: readonly ChangeRevision[],
-  ) {
-    if (proposalActionPending() || pendingBuild !== undefined || !canSendChanges()) return;
-    if (addTo !== undefined && address.kind === "change" && !address.discover && address.proposal === undefined) {
-      // The bare change link can also open Build. Pin the proposal currently
-      // on screen so a workspace refresh cannot reinterpret this visit.
-      address = { ...address, proposal: { revision: payload.request_revision } };
-      replaceFollowedProposalAddress(address);
-    }
-    const startedAt = visit;
-    const owner = sessionCtrl.state.session;
-    const source = addTo === undefined ? view.querySelector(".stage-lead")?.getBoundingClientRect() : undefined;
-    proposalPending = true;
-    agreementAction = { visit, phase: "saving" };
-    proposalError = null;
-    render(true);
-    let refreshAfter = true;
-    try {
-      const active = () => sessionCtrl.state.session === owner && sessionCtrl.isActive();
-      const saved = await confirmBuildAgreements(request, payload, approved, pending, active);
-      if (saved === undefined || !active()) return;
-      if ("reload" in saved) { refreshAfter = false; return; }
-      if ("message" in saved) { if (visit === startedAt) proposalError = saved; return; }
-      const { agreements } = saved;
-      if (addTo !== undefined) {
-        agreementAction = { visit: startedAt, phase: "adding" };
-        await updateBuild({ operation: "add_to_build", payload: { agreements, base: addTo } }, startedAt);
-        return;
-      }
-      if (visit === startedAt && !showsOpenBuild(address, workspace?.open_build)) {
-        const agreement = agreements[agreements.length - 1];
-        const openBuild = workspace?.open_build;
-        const members = openBuild?.target_progress?.target.agreements ?? (openBuild === undefined ? undefined : [openBuild]);
-        if (members !== undefined) {
-          navigate(addressForBuildTarget(members), null, { arrival: {
-            kind: "agreed", changeID: agreement.change_id, revision: agreement.request_revision, from: source,
-          } });
-        } else {
-          navigate({ kind: "change", id: agreement.change_id, proposal: { revision: agreement.request_revision } });
-        }
-      }
-    } finally {
-      proposalPending = false;
-      agreementAction = undefined;
-      if (visit === startedAt && refreshAfter) await refresh(true);
-      else render();
-    }
   }
 
   async function updateProposal<K extends "answer_decisions" | "change_design_answer" | "decline_revision" | "send_team_message">(
@@ -867,6 +838,7 @@ function openWorkspace(
           subjectError={shownSubjectError}
           designReload={designReload}
           proposalError={proposalError}
+          agreementReview={proposalAgreement.action()}
           proposalPending={proposalActionPending()}
           questionDraft={questionDraft}
           observeInlineDrafts={drafts.observeInlineDrafts}
@@ -886,7 +858,7 @@ function openWorkspace(
             buildLaunchDraft = { ...currentDraft, choices: { ...currentDraft.choices, [role]: choice } };
             render();
           }}
-          onAgreeProposal={(payload, addTo, approved, pending) => void agreeProposal(payload, addTo, approved, pending)}
+          onAgreeProposal={(options, addTo, approved, subject) => void proposalAgreement.agree(options, addTo, approved, subject)}
           onUpdateProposal={updateProposal}
           onDeferProposal={(revision, next) => {
             if (proposalActionPending() || !canSendChanges()) return;
@@ -982,6 +954,7 @@ function openWorkspace(
       currentDesign.reset();
       companion.clearLayoutSession();
       placement.resetSession();
+      proposalAgreement.reset();
       buildAdmission = undefined;
       agreementAction = undefined;
       verdictRead = null;

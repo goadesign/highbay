@@ -364,7 +364,8 @@ func followSelectedProgram(t *testing.T, step string, changed bool) {
 		assert.Empty(t, loadMetadataRecord(t, cp, dependent.ChangeID).agreedRevision())
 		confirmed, err := confirmStudioFixture(t, cp, user, &genhighbay.ConfirmIntentPayload{
 			ChangeID: updated.ChangeID, RequestRevision: updated.RequestRevision,
-			Answers: map[string]string{}, Examples: updated.Examples, WaiveSkeptic: true,
+			ReviewedPredecessors: updated.BasedOn,
+			Answers:              map[string]string{}, Examples: updated.Examples, WaiveSkeptic: true,
 		})
 		require.NoError(t, err)
 		assert.Equal(t, confirmed.RequestRevision, loadMetadataRecord(t, cp, dependent.ChangeID).agreedRevision())

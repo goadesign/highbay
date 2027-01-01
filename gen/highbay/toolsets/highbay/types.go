@@ -95,9 +95,11 @@ type (
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
 		Stories []*StorySummary
-		// Earlier design revisions Highbay recorded with this change, in design order.
-		// Empty for a standalone change. Highbay checks that their agreed commitments
-		// still match before adding this design to a build.
+		// Earlier design revisions in design order. A proposal names the revisions
+		// used to prepare it. An agreement names the exact earlier agreements it used
+		// and any drafts that were still waiting when it was saved. A waiting draft
+		// supplies no authorized choice. Empty for a standalone change. Highbay checks
+		// the earlier commitments before adding this agreement to a build.
 		BasedOn []*ChangeRevision
 		// User who confirmed the Change Card.
 		ConfirmedBy *string
@@ -301,12 +303,28 @@ type (
 		ChangeID string
 		// Reviewed CP1 request_revision digest being confirmed.
 		RequestRevision string
+		// The exact earlier agreements or waiting drafts the person reviewed, in the
+		// order of the proposal's earlier requests. Use the earlier request's agreed
+		// revision when Studio reports one, and the recorded revision while it still
+		// awaits agreement. When agreeing to several requests together, use the saved
+		// agreement returned for each earlier request. Send an empty list for a
+		// standalone change.
+		ReviewedPredecessors []*ChangeRevision
+		// The choices the person saw in the proposal's agreement review, or the
+		// earlier proposal's review when several requests are agreed together. Send []
+		// when there are none. Highbay refuses with conflict when agreeing would save
+		// anything else. Refining an agreement already in force does not use this list.
+		ReviewedChoices []*AgreementChoice
+		// The earlier choices the person reviewed as ending with this Agreement,
+		// exactly as listed beside the reviewed choices. Send [] when there are none.
+		ReviewedRemovals []*DroppedChoice
 		// Selected resolution per ambiguity question ID. Answer every current
 		// question, and give each value exactly as one string from that question's
-		// options, character for character. A decision that no option expresses, or an
-		// option other than a question's draft_option, goes to the guide first
-		// (send_team_message with a revise_answers context); the user confirms the
-		// revision that implements it.
+		// options, character for character. On a waiting proposal, an answer must
+		// match any answer already recorded for that question. A decision that no
+		// option expresses, or an option other than a question's draft_option, goes to
+		// the guide first (send_team_message with a revise_answers context); the user
+		// confirms the revision that implements it.
 		Answers map[string]string
 		// The complete example table. For a Studio change, send the saved revision's
 		// exact table, which may be empty when its examples are on Story flows. To
@@ -369,9 +387,11 @@ type (
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
 		Stories []*StorySummary
-		// Earlier design revisions Highbay recorded with this change, in design order.
-		// Empty for a standalone change. Highbay checks that their agreed commitments
-		// still match before adding this design to a build.
+		// Earlier design revisions in design order. A proposal names the revisions
+		// used to prepare it. An agreement names the exact earlier agreements it used
+		// and any drafts that were still waiting when it was saved. A waiting draft
+		// supplies no authorized choice. Empty for a standalone change. Highbay checks
+		// the earlier commitments before adding this agreement to a build.
 		BasedOn []*ChangeRevision
 		// User who confirmed the Change Card.
 		ConfirmedBy *string
@@ -489,9 +509,11 @@ type (
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
 		Stories []*StorySummary
-		// Earlier design revisions Highbay recorded with this change, in design order.
-		// Empty for a standalone change. Highbay checks that their agreed commitments
-		// still match before adding this design to a build.
+		// Earlier design revisions in design order. A proposal names the revisions
+		// used to prepare it. An agreement names the exact earlier agreements it used
+		// and any drafts that were still waiting when it was saved. A waiting draft
+		// supplies no authorized choice. Empty for a standalone change. Highbay checks
+		// the earlier commitments before adding this agreement to a build.
 		BasedOn []*ChangeRevision
 		// User who confirmed the Change Card.
 		ConfirmedBy *string
@@ -738,9 +760,11 @@ type (
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
 		Stories []*StorySummary
-		// Earlier design revisions Highbay recorded with this change, in design order.
-		// Empty for a standalone change. Highbay checks that their agreed commitments
-		// still match before adding this design to a build.
+		// Earlier design revisions in design order. A proposal names the revisions
+		// used to prepare it. An agreement names the exact earlier agreements it used
+		// and any drafts that were still waiting when it was saved. A waiting draft
+		// supplies no authorized choice. Empty for a standalone change. Highbay checks
+		// the earlier commitments before adding this agreement to a build.
 		BasedOn []*ChangeRevision
 		// User who confirmed the Change Card.
 		ConfirmedBy *string
@@ -1036,20 +1060,19 @@ type (
 	}
 	// InitProjectPayload defines the JSON payload for the highbay.init_project tool.
 	InitProjectPayload = struct {
-		// Optional Go module path of the new service (for example example.com/shop).
-		// Omit unless the user gave one: Highbay derives example.com/<service> from
-		// the target folder name.
+		// Optional Go module path of the new project (for example example.com/shop).
+		// Omit unless the user gave one. Highbay derives the path from the target
+		// folder name.
 		ModulePath *string
 		// Use . to initialize the bound workspace itself while preserving allowed
 		// agent configuration, or pass a direct child name. When omitted or empty,
-		// defaults to . when module_path is omitted, or to the service name derived
-		// from module_path when module_path is given.
+		// defaults to . when module_path is omitted, or to the last element of
+		// module_path when given.
 		Dir *string
-		// Omit it for the user's own product: Highbay creates a blank service with no
-		// methods, no Story flows and one test that the program starts, ready for the
-		// first change. Set true only when the user asks to see Highbay's worked
-		// example, a price-answering service with a helper agent, a model gateway and
-		// its own tests.
+		// Omit it to start the user's project with a system design, diagram, and empty
+		// Story. The first change adds services and tests. Set true only when the user
+		// asks for the worked example, a price-answering service with a helper agent,
+		// a model gateway and its own tests.
 		WorkedExample bool
 	}
 	// InitProjectResult defines the JSON result for the highbay.init_project tool.
@@ -1059,11 +1082,10 @@ type (
 		Dir string
 		// Initialized Go module path.
 		ModulePath string
-		// Derived service name.
-		ServiceName string
-		// Full commit ID of the initial starter commit created in the initialized
-		// repository (40 or 64 lowercase hex characters); start_live_target and
-		// verify_change take this commit ID.
+		// Service created when the user requested the runnable worked example.
+		ServiceName *string
+		// Full Git ID of the initial commit in the initialized repository (40 or 64
+		// lowercase hex characters).
 		Commit string
 	}
 	// ListChangesPayload defines the JSON payload for the highbay.list_changes tool.
@@ -1257,9 +1279,11 @@ type (
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
 		Stories []*StorySummary
-		// Earlier design revisions Highbay recorded with this change, in design order.
-		// Empty for a standalone change. Highbay checks that their agreed commitments
-		// still match before adding this design to a build.
+		// Earlier design revisions in design order. A proposal names the revisions
+		// used to prepare it. An agreement names the exact earlier agreements it used
+		// and any drafts that were still waiting when it was saved. A waiting draft
+		// supplies no authorized choice. Empty for a standalone change. Highbay checks
+		// the earlier commitments before adding this agreement to a build.
 		BasedOn []*ChangeRevision
 		// User who confirmed the Change Card.
 		ConfirmedBy *string
@@ -1827,9 +1851,11 @@ type (
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
 		Stories []*StorySummary
-		// Earlier design revisions Highbay recorded with this change, in design order.
-		// Empty for a standalone change. Highbay checks that their agreed commitments
-		// still match before adding this design to a build.
+		// Earlier design revisions in design order. A proposal names the revisions
+		// used to prepare it. An agreement names the exact earlier agreements it used
+		// and any drafts that were still waiting when it was saved. A waiting draft
+		// supplies no authorized choice. Empty for a standalone change. Highbay checks
+		// the earlier commitments before adding this agreement to a build.
 		BasedOn []*ChangeRevision
 		// User who confirmed the Change Card.
 		ConfirmedBy *string
@@ -2102,6 +2128,18 @@ type (
 		ChangeID string
 		// Identifier of the exact saved revision.
 		RequestRevision string
+	}
+	// AgreementChoice is a nested type used by the generated JSON contract.
+	AgreementChoice = struct {
+		// Stable key of the Decision.
+		DecisionKey string
+		// The question the choice answers.
+		Question string
+		// Label of the chosen option, or the person's own words.
+		Answer string
+		// Exact promise the Agreement authorizes. Omitted when the answer is saved
+		// without authorizing a promise, for example on an unfinished Flow.
+		Commitment *string
 	}
 	// AgreementIndependentReview is a nested type used by the generated JSON contract.
 	AgreementIndependentReview = struct {
@@ -3316,6 +3354,15 @@ type (
 	}
 	// DropAnsweredQuestion is a nested type used by the generated JSON contract.
 	DropAnsweredQuestion = struct {
+	}
+	// DroppedChoice is a nested type used by the generated JSON contract.
+	DroppedChoice = struct {
+		// Stable key of the Decision.
+		DecisionKey string
+		// The question the person answered earlier.
+		Question string
+		// The earlier answer, its exact promise, and the revision that recorded it.
+		Previous *RecordedCommitment
 	}
 	// EarlierAnswerReview is a nested type used by the generated JSON contract.
 	EarlierAnswerReview = struct {

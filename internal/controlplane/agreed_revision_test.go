@@ -766,19 +766,25 @@ func revisionPayload(changeID, rev, summary, kept string) *genhighbay.ReviseChan
 	}
 }
 
-// adoptProposal confirms proposal as the user, choosing the first option
-// for every question the proposal presents and accepting every earlier
-// example or preserved-behavior change the proposal makes.
+// adoptProposal accepts the earlier examples and preserved behaviors the
+// proposal changes, then confirms it with each saved answer. It chooses the
+// first option for questions that do not have a saved answer.
 func adoptProposal(t *testing.T, cp *ControlPlane, changeID string, proposal *genhighbay.ProposedRevision) *genhighbay.ChangeCard {
 	t.Helper()
-	acceptAllObligations(t, cp, agreedUser, changeID)
-	answers := make(map[string]string, len(proposal.Ambiguities))
-	for _, question := range proposal.Ambiguities {
-		answers[question.ID] = question.Options[0]
+	current := acceptAllObligations(t, cp, agreedUser, changeID).ProposedRevision
+	require.NotNil(t, current)
+	require.Equal(t, proposal.RequestRevision, current.RequestRevision)
+	answers := make(map[string]string, len(current.Ambiguities))
+	for _, question := range current.Ambiguities {
+		answer, recorded := current.DraftAnswers[question.ID]
+		if !recorded {
+			answer = question.Options[0]
+		}
+		answers[question.ID] = answer
 	}
 	adopted, err := cp.ConfirmIntent(agreedUser, &genhighbay.ConfirmIntentPayload{
-		ChangeID: changeID, RequestRevision: proposal.RequestRevision,
-		Answers: answers, Examples: proposal.Examples,
+		ChangeID: changeID, RequestRevision: current.RequestRevision,
+		Answers: answers, Examples: current.Examples,
 	})
 	require.NoError(t, err)
 	return adopted

@@ -8,7 +8,7 @@ import type {
 } from "./features/verdict/live-trial-panel";
 import type { CannotStartResult } from "./features/verdict/verdict-view";
 import { replyUnconfirmed, type Outcome } from "./transport";
-import type { LiveTargetStatus, ModelConnection, Operations } from "./types";
+import type { LiveTargetStatus, LiveTargetTrialRef, ModelConnection, Operations } from "./types";
 import type { WorkspaceRequest } from "./workspace-route";
 
 // TrialStartPress is one press of Start locally for commit. observed is the
@@ -93,6 +93,23 @@ export function cannotStartResult(runID: string, buildOpen: boolean, current: Ve
     reason: "This result is from an earlier version of the build, so it can’t be started.",
     next: current === undefined || current.runID === runID ? { label: "Open build", address: { kind: "build" } }
       : { label: "Open current result", address: { ...current, tab: "try" } },
+  };
+}
+
+// trialRequest addresses what the person asks about run's app to the Builder of
+// service. It returns undefined when several Builders work on the build and
+// service names none of them.
+export function trialRequest(
+  run: LiveTargetTrialRef, builderServices: readonly string[], text: string, service?: string,
+): Operations["send_team_message"]["request"] | undefined {
+  if (builderServices.length > 1 && (service === undefined || !builderServices.includes(service))) return undefined;
+  return {
+    to: "builder",
+    text,
+    context: {
+      type: "live_target",
+      value: { candidate_commit: run.candidate_commit, target_id: run.target_id, service_key: service },
+    },
   };
 }
 

@@ -1,6 +1,7 @@
 // Live target design: the candidate commit a live start names, the prompt
-// wording the user agrees to lose, and the one application the server runs, in
-// each state get_live_target reports.
+// wording a Builder sends to the running application or the user agrees to
+// lose, and the one application the server runs, in each state get_live_target
+// reports.
 package design
 
 import (
@@ -164,6 +165,29 @@ var LiveTargetStatus = Type("LiveTargetStatus", func() {
 		Attribute("start_failed", LiveTargetStartFailure)
 	})
 	Required("live_target")
+})
+
+// DraftOverridePayload is the input to the CP3 Fast Draft Mode tool.
+var DraftOverridePayload = Type("DraftOverridePayload", func() {
+	Description("Replace a registered prompt template on the live target started by start_live_target.")
+	Attribute("service_key", String, "Service that owns the prompt, required when more than one live service registers the same prompt ID.", func() {
+		Pattern(nonBlank)
+	})
+	Attribute("prompt_id", String, "Identifier of the registered prompt to update.", func() {
+		Pattern(nonBlank)
+	})
+	Attribute("new_content", String, "Replacement text for the prompt template.", func() {
+		Pattern(nonBlank)
+	})
+	Required("prompt_id", "new_content")
+})
+
+// DraftOverrideResult reports the prompt version accepted by the live target.
+var DraftOverrideResult = Type("DraftOverrideResult", func() {
+	Description("The live target's confirmation that it saved the prompt draft.")
+	Attribute("prompt_version", String, "Version of the accepted prompt text, as the live target returned it.")
+	Attribute("message", String, "Operator-facing status explanation.")
+	Required("prompt_version", "message")
 })
 
 // discardPrompts is the wording a user's start or stop may discard.
