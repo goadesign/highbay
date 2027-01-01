@@ -188,7 +188,9 @@ export function ProposalView({
   };
   const [inlineDrafts, setInlineDrafts] = useState<Record<string, StoredProposalAnswer>>({});
   const [answerEdit, setAnswerEdit] = useState<AnswerEdit>();
-  const undo = useDiscardUndo(JSON.stringify([changeID, decisionKey, receipt]));
+  // The page can move to a newer proposal by itself. A draft discarded on the
+  // earlier one has no editor there, so its Undo ends with that proposal.
+  const undo = useDiscardUndo(JSON.stringify([changeID, revision.request_revision, decisionKey, receipt]));
   const { feedback: answerFeedback, setFeedback: setAnswerFeedback, check: readAnswer } = useAnswerRecovery();
   const [preview, setPreview] = useState<{ decision: string; option: string; outgrewRail?: boolean }>();
   const previewTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -401,6 +403,7 @@ export function ProposalView({
     key: string, shown: StoredProposalAnswer, nextDraft: ProposalAnswerEdit, updateID?: string, earlier?: SubmittedAnswerDraft,
   ): StoredProposalAnswer {
     const storage = answerStorage(key, updateID);
+    if (undo.discarded?.slot === storage) undo.withdraw();
     const question = questions.find((item) => item.key === key)?.text ?? shown.question;
     const saved = editProposalAnswer(proposalAnswerEditTarget(storage, shown), nextDraft, question, earlier);
     setInlineDrafts((previous) => ({ ...previous, [storage]: saved }));
@@ -471,7 +474,7 @@ export function ProposalView({
     finishEdit();
   }
   // discardDraft clears the draft in the open question or receipt editor. Undo
-  // saves it again and opens that editor, also after a newer proposal arrived.
+  // saves it again and opens that editor.
   function discardDraft(key: string): DiscardedDraft | undefined {
     const source = proposalAnswerSource(carriedDraft?.key ?? key, activeDraft);
     const opener = document.activeElement;
@@ -603,10 +606,10 @@ export function ProposalView({
       }}
       onDraft={(nextDraft) => {
         const earlier = carriedDraft ?? exactDraft.earlier;
-        if (undo.discarded?.slot === answerStorage(activeQuestionKey)) undo.withdraw();
         if (editingAnswer !== undefined) {
           draftChoice(activeQuestionKey, exactDraft, { ...activeDraft, ...nextDraft, attempt: undefined, previous }, editingUpdate, earlier);
         } else if (decisionKey === activeQuestionKey && activeQuestion !== undefined) {
+          if (undo.discarded?.slot === answerStorage(activeQuestionKey)) undo.withdraw();
           forgetDraft(answerStorage(activeQuestionKey), activeDraft);
           onDraft(nextDraft, activeQuestion.text, earlier);
         } else {

@@ -17327,7 +17327,7 @@ test("the proposal editor settles only the observed draft when a write is refuse
         }
       });
     }
-    await t.test("new input, another request and an empty draft offer no Undo", async () => {
+    await t.test("new input, a newer proposal, another request and an empty draft offer no Undo", async () => {
       const refused = JSON.stringify({ ...JSON.parse(original), conflict,
         attempt: { decision_key: "when", answer: { type: "custom_answer", value: "Keep the notice until noon." } } });
       const press = (label) => React.act(() => Array.from(document.querySelectorAll("button"))
@@ -17341,6 +17341,11 @@ test("the proposal editor settles only the observed draft when a write is refuse
       const remove = storageType.removeItem;
       let root = createRoot(document.getElementById("root"));
       const show = (props) => React.act(() => root.render(React.createElement(ProposalView, { ...base, onNavigate: noop, ...props })));
+      const reopen = async () => {
+        await React.act(() => root.unmount());
+        root = createRoot(document.getElementById("root"));
+        storage.clear();
+      };
       try {
         storage.clear();
         storage.setItem(address("current"), refused);
@@ -17351,8 +17356,56 @@ test("the proposal editor settles only the observed draft when a write is refuse
         assert.ok(!offersUndo(), "the new answer belongs to the same question");
         assert.equal(JSON.parse(storage.getItem(address("current"))).words, "Send it at once.");
 
-        await React.act(() => root.unmount());
-        root = createRoot(document.getElementById("root"));
+        await reopen();
+        storage.setItem(address("current"), JSON.stringify({ choice: "", words: "", question: prompt, conflict,
+          attempt: { decision_key: "when", answer: { type: "resolve_removal", value: { action: "remove" } } } }));
+        await show({ onAnswer: async () => ({ ok: true, result: {} }), snapshot: { ...base.snapshot, decisions: [], decision_removals: [
+          { decision_key: "when", prompt, assessment: openDecisionAssessment,
+            previous: { commitment: "Send every notice at noon.", option: "At noon", summary: "Dispatch notices", source: {} } },
+        ] } });
+        await press("Discard draft");
+        assert.ok(offersUndo());
+        await press("Keep my choice");
+        assert.ok(!offersUndo(), "an answer sent in one press replaces the discarded draft");
+
+        // The page follows a newer proposal in place. The same question stays
+        // open, and the words typed there are only in the page's memory.
+        const newer = { ...base.revision, request_revision: "newer" };
+        const shownWords = () => document.querySelector('textarea[aria-label="Your answer"]')?.value;
+        const focused = { decisionKey: "when", draft: { ...JSON.parse(refused), stored: refused },
+          onDraft: (next, _question, source) => {
+            clearProposalAnswer(source);
+            return next;
+          } };
+        await reopen();
+        storage.setItem(address("current"), refused);
+        await show(focused);
+        await press("Discard draft");
+        assert.ok(offersUndo());
+        await show({ ...focused, draft: { choice: "", words: "" } });
+        await type('textarea[aria-label="Your answer"]', "Ask before sending it.");
+        assert.ok(!offersUndo(), "a question on its own page ends Undo with the next word too");
+
+        await reopen();
+        storage.setItem(address("current"), refused);
+        await show(focused);
+        await press("Discard draft");
+        assert.ok(offersUndo());
+        await show({ ...focused, revision: newer, draft: { choice: "custom", words: "Ask before sending it.", saveProblem: "storage" } });
+        assert.ok(!offersUndo(), "Undo ends with the proposal the draft was discarded on");
+        assert.equal(shownWords(), "Ask before sending it.");
+
+        await reopen();
+        storage.setItem(address("current", "waiting"), original);
+        const receipt = { receipt: { kind: "update", updateID: "waiting" }, receiptUpdate: pendingAnswer, questionsToAnswer: new Set() };
+        await show(receipt);
+        await press("Unsent change · Open");
+        await press("Discard draft");
+        assert.ok(offersUndo());
+        await show({ ...receipt, revision: newer });
+        assert.ok(!offersUndo(), "a saved answer's row offers no Undo for the earlier proposal");
+
+        await reopen();
         storage.setItem(address("current"), refused);
         await show();
         await press("Discard draft");
@@ -17360,11 +17413,9 @@ test("the proposal editor settles only the observed draft when a write is refuse
         await show({ changeID: "another" });
         assert.ok(!offersUndo(), "another request never shows this request's draft");
 
-        await React.act(() => root.unmount());
-        root = createRoot(document.getElementById("root"));
-        storage.clear();
+        await reopen();
         storage.setItem(address("current", "waiting"), original);
-        await show({ receipt: { kind: "update", updateID: "waiting" }, receiptUpdate: pendingAnswer, questionsToAnswer: new Set() });
+        await show(receipt);
         await press("Unsent change · Open");
         storageType.removeItem = () => { throw new Error("Browser blocked clearing the draft"); };
         await type(".answer-receipt-editor textarea", "");

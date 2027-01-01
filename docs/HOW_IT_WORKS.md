@@ -622,7 +622,8 @@ its receipt.
 Closing an editor keeps your unsent words or choice. Select **Unsent change ·
 Open** to resume the draft, or select **Discard draft** inside the editor to
 remove it. Select **Undo** to bring a discarded draft back. You can undo until
-you edit or discard again in the same place, or leave the page.
+you answer, edit or discard again in the same place, or leave the page. Undo also
+ends when a newer proposal opens.
 
 After the Architect applies the answer, open the changes from its receipt.
 For example, **View 3 changes** opens links to three places in the saved

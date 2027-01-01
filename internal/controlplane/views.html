@@ -158653,7 +158653,7 @@ onCloseReview(changeID, revision.request_revision), setDetail({ kind, opener });
 detail === kind ? setDetail(void 0) : showDetail(kind, opener);
 }, toggleReview = (event) => {
 reviewOpen || (reviewOpener.current = event.currentTarget, setDetail(void 0)), onToggleReview();
-}, [inlineDrafts, setInlineDrafts] = (0, import_react117.useState)({}), [answerEdit, setAnswerEdit] = (0, import_react117.useState)(), undo = useDiscardUndo(JSON.stringify([changeID, decisionKey, receipt])), { feedback: answerFeedback, setFeedback: setAnswerFeedback, check: readAnswer } = useAnswerRecovery(), [preview, setPreview] = (0, import_react117.useState)(), previewTriggerRef = (0, import_react117.useRef)(null), answerField = (0, import_react117.useRef)(null), keepEditingOnNarrow = (0, import_react117.useCallback)((narrow2) => {
+}, [inlineDrafts, setInlineDrafts] = (0, import_react117.useState)({}), [answerEdit, setAnswerEdit] = (0, import_react117.useState)(), undo = useDiscardUndo(JSON.stringify([changeID, revision.request_revision, decisionKey, receipt])), { feedback: answerFeedback, setFeedback: setAnswerFeedback, check: readAnswer } = useAnswerRecovery(), [preview, setPreview] = (0, import_react117.useState)(), previewTriggerRef = (0, import_react117.useRef)(null), answerField = (0, import_react117.useRef)(null), keepEditingOnNarrow = (0, import_react117.useCallback)((narrow2) => {
 let editor = answerField.current;
 narrow2 && editor !== null && editor.ownerDocument.activeElement === editor && setPreview(void 0), narrow2 || setPreview((current) => current && { ...current, outgrewRail: !1 });
 }, []), narrow = useNarrowViewport(keepEditingOnNarrow), leaveRail = (0, import_react117.useCallback)(() => {
@@ -158763,7 +158763,9 @@ function finishEdit(submittedFrom = null, keptNewerDraft = !1) {
 queueAnswerFocus("row", submittedFrom), setAnswerEdit((current) => keptNewerDraft || current === void 0 || current.scope === editScope && current.key === editingAnswer ? { scope: editScope, keptNewerDraft } : current), setPreview(void 0);
 }
 function draftChoice(key, shown2, nextDraft, updateID, earlier2) {
-let storage = answerStorage(key, updateID), question = questions.find((item) => item.key === key)?.text ?? shown2.question, saved = editProposalAnswer(proposalAnswerEditTarget(storage, shown2), nextDraft, question, earlier2);
+let storage = answerStorage(key, updateID);
+undo.discarded?.slot === storage && undo.withdraw();
+let question = questions.find((item) => item.key === key)?.text ?? shown2.question, saved = editProposalAnswer(proposalAnswerEditTarget(storage, shown2), nextDraft, question, earlier2);
 return setInlineDrafts((previous2) => ({ ...previous2, [storage]: saved })), saved;
 }
 function recordAnswerRefusal(key, saved, conflict) {
@@ -158930,7 +158932,7 @@ return replyNoticeFor(key, shown2, shown2.attempt);
 },
 onDraft: (nextDraft) => {
 let earlier2 = carriedDraft ?? exactDraft.earlier;
-undo.discarded?.slot === answerStorage(activeQuestionKey) && undo.withdraw(), editingAnswer !== void 0 ? draftChoice(activeQuestionKey, exactDraft, { ...activeDraft, ...nextDraft, attempt: void 0, previous }, editingUpdate, earlier2) : decisionKey === activeQuestionKey && activeQuestion !== void 0 ? (forgetDraft(answerStorage(activeQuestionKey), activeDraft), onDraft(nextDraft, activeQuestion.text, earlier2)) : draftChoice(activeQuestionKey, exactDraft, nextDraft, editingUpdate, earlier2);
+editingAnswer !== void 0 ? draftChoice(activeQuestionKey, exactDraft, { ...activeDraft, ...nextDraft, attempt: void 0, previous }, editingUpdate, earlier2) : decisionKey === activeQuestionKey && activeQuestion !== void 0 ? (undo.discarded?.slot === answerStorage(activeQuestionKey) && undo.withdraw(), forgetDraft(answerStorage(activeQuestionKey), activeDraft), onDraft(nextDraft, activeQuestion.text, earlier2)) : draftChoice(activeQuestionKey, exactDraft, nextDraft, editingUpdate, earlier2);
 },
 onAnswer: (question, answer) => void sendAnswer(question, answer),
 onNavigate,
