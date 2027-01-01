@@ -834,7 +834,8 @@ type (
 		// running with its commit, address, start time and the prompts whose drafts
 		// are in force; not_confirmed_stopped when its processes could not be
 		// confirmed stopped; ended when a ready target ended unexpectedly and cleanup
-		// is confirmed.
+		// is confirmed; start_failed when the last accepted start did not produce a
+		// running target and cleanup is confirmed.
 		LiveTarget LiveTargetLifecycle
 	}
 	// GetSkepticAssignmentPayload defines the JSON payload for the highbay.get_skeptic_assignment tool.
@@ -1896,7 +1897,8 @@ type (
 	}
 	// StartLiveTargetPayload defines the JSON payload for the highbay.start_live_target tool.
 	StartLiveTargetPayload = struct {
-		// Owned, confirmed change from get_builder_assignment.
+		// Owned, confirmed change of the open build: the Builder takes it from
+		// get_builder_assignment, the views page from the workspace overview.
 		ChangeID string
 		// Full commit ID to build, in the candidate repository's object format.
 		CandidateCommit string
@@ -3473,6 +3475,20 @@ type (
 		// The commit it was built from.
 		CandidateCommit string
 		// What happened and what to do next.
+		Message string
+	}
+	// LiveTargetStartFailure is a nested type used by the generated JSON contract.
+	LiveTargetStartFailure = struct {
+		// The commit that did not start.
+		CandidateCommit string
+		// When the server observed the failure.
+		FailedAt string
+		// Which step failed: prepare obtains the candidate, the accepted tests and
+		// their dependencies; build compiles them; start covers launching the program
+		// and waiting until it is ready.
+		FailedStep string
+		// What failed and what to do next. After a failed prepare or build it names
+		// the builder's own tool, so a page words those two steps itself.
 		Message string
 	}
 	// LiveTargetStarting is a nested type used by the generated JSON contract.

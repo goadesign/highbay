@@ -151,20 +151,22 @@ type Service interface {
 	// or may not have applied the draft.
 	DraftOverride(context.Context, *DraftOverridePayload) (res *DraftOverrideResult, err error)
 	// Build the candidate commit for the owner's confirmed change and bind
-	// draft_override to this server's one live target. Stored verification
-	// settings use the operator's evaluator and need no build. Otherwise the
-	// change's current revision must have a build with accepted tests. The
-	// candidate programs come from candidate_commit and the test program from the
-	// accepted tests commit. When the generated test program declares no model
-	// gateway, the target starts without a model connection. Other written test
-	// programs require a chosen model. With a direct provider the executor serves
-	// the model through a loopback gateway and passes no provider settings to the
-	// program. Any local process can use that gateway while the target runs
-	// without receiving the provider key. Card, tests, model and plan refusals
-	// preserve the running target. After those checks a replacement stops the old
-	// target and discards its drafts, even if the new startup fails. An unexpected
-	// exit is reported after confirmed cleanup. A server restart leaves no live
-	// target.
+	// draft_override to this server's one live target. The user starts it from Try
+	// it live on the views page, and the builder with its tool. Stored
+	// verification settings use the operator's evaluator and need no build.
+	// Otherwise the change's current revision must have a build with accepted
+	// tests. The candidate programs come from candidate_commit and the test
+	// program from the accepted tests commit. When the generated test program
+	// declares no model gateway, the target starts without a model connection.
+	// Other written test programs require a chosen model. With a direct provider
+	// the executor serves the model through a loopback gateway and passes no
+	// provider settings to the program. Any local process can use that gateway
+	// while the target runs without receiving the provider key. Card, tests, model
+	// and plan refusals preserve the running target. After those checks a
+	// replacement stops the old target and discards its drafts, even if the new
+	// startup fails. An unexpected exit, and an accepted start that fails, are
+	// reported by get_live_target after confirmed cleanup. A server restart leaves
+	// no live target.
 	StartLiveTarget(context.Context, *StartLiveTargetPayload) (res *LiveTargetRecord, err error)
 	// Stop the running candidate named in the request and unbind its prompt
 	// drafts. Refuse if the running candidate has changed. If none runs, report
@@ -174,10 +176,12 @@ type Service interface {
 	// built; running, with its commit, its address, when it became ready and, for
 	// each prompt whose draft it accepted, the prompt identifier, the version in
 	// force and when it was accepted; ended after an unexpected ending with
-	// confirmed cleanup, or not confirmed stopped, with what to do next. Prompt
-	// text is never returned. It changes nothing and saves nothing: an ended
-	// observation lasts until explicit stop, an accepted replacement, or server
-	// restart.
+	// confirmed cleanup; start_failed after an accepted start that did not produce
+	// a running target, with what failed; or not confirmed stopped, with what to
+	// do next. Prompt text is never returned. It changes nothing and saves
+	// nothing: an ended observation lasts until explicit stop, an accepted
+	// replacement, or server restart, and a failed start until the next accepted
+	// start or server restart.
 	GetLiveTarget(context.Context) (res *LiveTargetStatus, err error)
 	// Start Checkpoint 4 verification of a candidate commit for the owner's
 	// confirmed Change Card revision and return its run_id at once. The change's
@@ -5369,6 +5373,24 @@ type LiveTargetRecord struct {
 	Message string
 }
 
+// The last accepted start failed and its processes are confirmed stopped. This
+// in-memory observation lasts until the next accepted start or a server
+// restart. A start refused before it was accepted is never recorded here. It
+// contains no address, credential, provider detail or program output.
+type LiveTargetStartFailure struct {
+	// The commit that did not start.
+	CandidateCommit string
+	// When the server observed the failure.
+	FailedAt string
+	// Which step failed: prepare obtains the candidate, the accepted tests and
+	// their dependencies; build compiles them; start covers launching the program
+	// and waiting until it is ready.
+	FailedStep string
+	// What failed and what to do next. After a failed prepare or build it names
+	// the builder's own tool, so a page words those two steps itself.
+	Message string
+}
+
 // A live target is being built from a commit and started. It cannot be stopped
 // until the start finishes.
 type LiveTargetStarting struct {
@@ -5385,7 +5407,8 @@ type LiveTargetStatus struct {
 	// running with its commit, address, start time and the prompts whose drafts
 	// are in force; not_confirmed_stopped when its processes could not be
 	// confirmed stopped; ended when a ready target ended unexpectedly and cleanup
-	// is confirmed.
+	// is confirmed; start_failed when the last accepted start did not produce a
+	// running target and cleanup is confirmed.
 	LiveTarget LiveTargetLifecycle
 }
 
@@ -8207,7 +8230,8 @@ type StartLegacyCleanupPayload struct {
 // StartLiveTargetPayload is the payload type of the highbay service
 // start_live_target method.
 type StartLiveTargetPayload struct {
-	// Owned, confirmed change from get_builder_assignment.
+	// Owned, confirmed change of the open build: the Builder takes it from
+	// get_builder_assignment, the views page from the workspace overview.
 	ChangeID string
 	// Full commit ID to build, in the candidate repository's object format.
 	CandidateCommit string
@@ -11792,6 +11816,11 @@ func MakeTestsNotAccepted(err error) *goa.ServiceError {
 // MakeNoTestLayout builds a goa.ServiceError from an error.
 func MakeNoTestLayout(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "no_test_layout", false, false, false)
+}
+
+// MakeLiveModelRequired builds a goa.ServiceError from an error.
+func MakeLiveModelRequired(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "live_model_required", false, false, false)
 }
 
 // MakeLiveTargetUnavailable builds a goa.ServiceError from an error.
@@ -23264,6 +23293,49 @@ func validatejsonLiveTargetRecordTransport(value *jsonLiveTargetRecordTransport)
 	return err
 }
 
+// jsonLiveTargetStartFailureTransport stores JSON fields until they have been validated.
+type jsonLiveTargetStartFailureTransport struct {
+	// The commit that did not start.
+	CandidateCommit *string `json:"candidate_commit"`
+	// When the server observed the failure.
+	FailedAt *string `json:"failed_at"`
+	// Which step failed: prepare obtains the candidate, the accepted tests and
+	// their dependencies; build compiles them; start covers launching the program
+	// and waiting until it is ready.
+	FailedStep *string `json:"failed_step"`
+	// What failed and what to do next. After a failed prepare or build it names
+	// the builder's own tool, so a page words those two steps itself.
+	Message *string `json:"message"`
+}
+
+// validatejsonLiveTargetStartFailureTransport checks decoded JSON before it becomes a service value.
+func validatejsonLiveTargetStartFailureTransport(value *jsonLiveTargetStartFailureTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.CandidateCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
+	}
+	if value.FailedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_at", "body"))
+	}
+	if value.FailedStep == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_step", "body"))
+	}
+	if value.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if value.FailedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.failed_at", *value.FailedAt, goa.FormatDateTime))
+	}
+	if value.FailedStep != nil {
+		if !(*value.FailedStep == "prepare" || *value.FailedStep == "build" || *value.FailedStep == "start") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failed_step", *value.FailedStep, []any{"prepare", "build", "start"}))
+		}
+	}
+	return err
+}
+
 // jsonLiveTargetStartingTransport stores JSON fields until they have been validated.
 type jsonLiveTargetStartingTransport struct {
 	// The commit being built.
@@ -23295,7 +23367,8 @@ type jsonLiveTargetStatusTransport struct {
 	// running with its commit, address, start time and the prompts whose drafts
 	// are in force; not_confirmed_stopped when its processes could not be
 	// confirmed stopped; ended when a ready target ended unexpectedly and cleanup
-	// is confirmed.
+	// is confirmed; start_failed when the last accepted start did not produce a
+	// running target and cleanup is confirmed.
 	LiveTarget *jsonLiveTargetLifecycleTransport `json:"live_target"`
 }
 
@@ -23338,6 +23411,13 @@ func validatejsonLiveTargetStatusTransport(value *jsonLiveTargetStatusTransport)
 				actual, _ := value.LiveTarget.AsEnded()
 				if actual != nil {
 					if err2 := validatejsonLiveTargetEndedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "start_failed":
+				actual, _ := value.LiveTarget.AsStartFailed()
+				if actual != nil {
+					if err2 := validatejsonLiveTargetStartFailureTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -31080,7 +31160,8 @@ func validatejsonSourceTextOmissionTransport(value jsonSourceTextOmissionTranspo
 
 // jsonStartLiveTargetPayloadTransport stores JSON fields until they have been validated.
 type jsonStartLiveTargetPayloadTransport struct {
-	// Owned, confirmed change from get_builder_assignment.
+	// Owned, confirmed change of the open build: the Builder takes it from
+	// get_builder_assignment, the views page from the workspace overview.
 	ChangeID *string `json:"change_id"`
 	// Full commit ID to build, in the candidate repository's object format.
 	CandidateCommit *string `json:"candidate_commit"`
@@ -48931,6 +49012,15 @@ func validateLiveTargetEndedOriginal(value *LiveTargetEnded) (err error) {
 	return err
 }
 
+// validateLiveTargetStartFailureOriginal checks the original typed value before JSON conversion.
+func validateLiveTargetStartFailureOriginal(value *LiveTargetStartFailure) (err error) {
+	err = goa.MergeErrors(err, goa.ValidateFormat("value.failed_at", value.FailedAt, goa.FormatDateTime))
+	if !(value.FailedStep == "prepare" || value.FailedStep == "build" || value.FailedStep == "start") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.failed_step", value.FailedStep, []any{"prepare", "build", "start"}))
+	}
+	return err
+}
+
 // validateLiveTargetStartingOriginal checks the original typed value before JSON conversion.
 func validateLiveTargetStartingOriginal(value *LiveTargetStarting) (err error) {
 	err = goa.MergeErrors(err, goa.ValidateFormat("value.since", value.Since, goa.FormatDateTime))
@@ -48965,6 +49055,13 @@ func validateLiveTargetStatusOriginal(value *LiveTargetStatus) (err error) {
 			actual, _ := value.LiveTarget.AsEnded()
 			if actual != nil {
 				if err2 := validateLiveTargetEndedOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "start_failed":
+			actual, _ := value.LiveTarget.AsStartFailed()
+			if actual != nil {
+				if err2 := validateLiveTargetStartFailureOriginal(actual); err2 != nil {
 					err = goa.MergeErrors(err, err2)
 				}
 			}
@@ -62876,6 +62973,7 @@ type jsonLiveTargetLifecycleTransport struct {
 	Running             *jsonRunningLiveTargetTransport
 	NotConfirmedStopped *jsonLiveTargetNotConfirmedStoppedTransport
 	Ended               *jsonLiveTargetEndedTransport
+	StartFailed         *jsonLiveTargetStartFailureTransport
 }
 
 // jsonLiveTargetLifecycleTransportKind identifies the selected branch of jsonLiveTargetLifecycleTransport.
@@ -62887,6 +62985,7 @@ const (
 	jsonLiveTargetLifecycleTransportKindRunning             jsonLiveTargetLifecycleTransportKind = "running"
 	jsonLiveTargetLifecycleTransportKindNotConfirmedStopped jsonLiveTargetLifecycleTransportKind = "not_confirmed_stopped"
 	jsonLiveTargetLifecycleTransportKindEnded               jsonLiveTargetLifecycleTransportKind = "ended"
+	jsonLiveTargetLifecycleTransportKindStartFailed         jsonLiveTargetLifecycleTransportKind = "start_failed"
 )
 
 // Kind returns the selected branch.
@@ -62989,6 +63088,25 @@ func (u *jsonLiveTargetLifecycleTransport) SetEnded(value *jsonLiveTargetEndedTr
 	u.Ended = value
 }
 
+// newjsonLiveTargetLifecycleTransportStartFailed creates jsonLiveTargetLifecycleTransport with its start_failed branch selected.
+func newjsonLiveTargetLifecycleTransportStartFailed(value *jsonLiveTargetStartFailureTransport) jsonLiveTargetLifecycleTransport {
+	return jsonLiveTargetLifecycleTransport{kind: jsonLiveTargetLifecycleTransportKindStartFailed, StartFailed: value}
+}
+
+// AsStartFailed returns the start_failed branch when it is selected.
+func (u jsonLiveTargetLifecycleTransport) AsStartFailed() (_ *jsonLiveTargetStartFailureTransport, ok bool) {
+	if u.kind != jsonLiveTargetLifecycleTransportKindStartFailed {
+		return
+	}
+	return u.StartFailed, true
+}
+
+// SetStartFailed selects the start_failed branch.
+func (u *jsonLiveTargetLifecycleTransport) SetStartFailed(value *jsonLiveTargetStartFailureTransport) {
+	u.kind = jsonLiveTargetLifecycleTransportKindStartFailed
+	u.StartFailed = value
+}
+
 // Validate checks that one complete branch is selected.
 func (u jsonLiveTargetLifecycleTransport) Validate() error {
 	switch u.kind {
@@ -63017,10 +63135,15 @@ func (u jsonLiveTargetLifecycleTransport) Validate() error {
 			return goa.MissingFieldError("value", "jsonLiveTargetLifecycleTransport")
 		}
 		return nil
+	case jsonLiveTargetLifecycleTransportKindStartFailed:
+		if u.StartFailed == nil {
+			return goa.MissingFieldError("value", "jsonLiveTargetLifecycleTransport")
+		}
+		return nil
 	case "":
 		return goa.MissingFieldError("state", "jsonLiveTargetLifecycleTransport")
 	default:
-		return goa.InvalidEnumValueError("state", u.kind, []any{string(jsonLiveTargetLifecycleTransportKindNone), string(jsonLiveTargetLifecycleTransportKindStarting), string(jsonLiveTargetLifecycleTransportKindRunning), string(jsonLiveTargetLifecycleTransportKindNotConfirmedStopped), string(jsonLiveTargetLifecycleTransportKindEnded)})
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(jsonLiveTargetLifecycleTransportKindNone), string(jsonLiveTargetLifecycleTransportKindStarting), string(jsonLiveTargetLifecycleTransportKindRunning), string(jsonLiveTargetLifecycleTransportKindNotConfirmedStopped), string(jsonLiveTargetLifecycleTransportKindEnded), string(jsonLiveTargetLifecycleTransportKindStartFailed)})
 	}
 }
 
@@ -63041,6 +63164,8 @@ func (u jsonLiveTargetLifecycleTransport) MarshalJSON() ([]byte, error) {
 		value = u.NotConfirmedStopped
 	case jsonLiveTargetLifecycleTransportKindEnded:
 		value = u.Ended
+	case jsonLiveTargetLifecycleTransportKindStartFailed:
+		value = u.StartFailed
 	default:
 		return nil, fmt.Errorf("unexpected jsonLiveTargetLifecycleTransport branch %q", u.kind)
 	}
@@ -63138,8 +63263,17 @@ func (u *jsonLiveTargetLifecycleTransport) UnmarshalJSON(data []byte) error {
 		}
 		u.kind = jsonLiveTargetLifecycleTransportKindEnded
 		u.Ended = value
+	case string(jsonLiveTargetLifecycleTransportKindStartFailed):
+		var value *jsonLiveTargetStartFailureTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonLiveTargetLifecycleTransportKindStartFailed
+		u.StartFailed = value
 	default:
-		return goa.InvalidEnumValueError("state", raw.Type, []any{string(jsonLiveTargetLifecycleTransportKindNone), string(jsonLiveTargetLifecycleTransportKindStarting), string(jsonLiveTargetLifecycleTransportKindRunning), string(jsonLiveTargetLifecycleTransportKindNotConfirmedStopped), string(jsonLiveTargetLifecycleTransportKindEnded)})
+		return goa.InvalidEnumValueError("state", raw.Type, []any{string(jsonLiveTargetLifecycleTransportKindNone), string(jsonLiveTargetLifecycleTransportKindStarting), string(jsonLiveTargetLifecycleTransportKindRunning), string(jsonLiveTargetLifecycleTransportKindNotConfirmedStopped), string(jsonLiveTargetLifecycleTransportKindEnded), string(jsonLiveTargetLifecycleTransportKindStartFailed)})
 	}
 	return u.Validate()
 }
@@ -101485,6 +101619,98 @@ func DecodeLiveTargetRecord(data []byte) (out *LiveTargetRecord, err error) {
 	return out, nil
 }
 
+// EncodeLiveTargetStartFailure turns a service value into JSON using the field names in the Goa design.
+func EncodeLiveTargetStartFailure(in *LiveTargetStartFailure) ([]byte, error) {
+	if err := checkLiveTargetStartFailureValue(in); err != nil {
+		return nil, fmt.Errorf("encode LiveTargetStartFailure JSON: %w", err)
+	}
+	if err := validateLiveTargetStartFailureOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate LiveTargetStartFailure value: %w", err)
+	}
+	var body *jsonLiveTargetStartFailureTransport
+	{
+		body = &jsonLiveTargetStartFailureTransport{
+			CandidateCommit: &in.CandidateCommit,
+			FailedAt:        &in.FailedAt,
+			FailedStep:      &in.FailedStep,
+			Message:         &in.Message,
+		}
+	}
+	if err := validatejsonLiveTargetStartFailureTransport(body); err != nil {
+		return nil, fmt.Errorf("validate LiveTargetStartFailure JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode LiveTargetStartFailure JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateLiveTargetStartFailureValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateLiveTargetStartFailureValue(in *LiveTargetStartFailure) error {
+	if err := checkLiveTargetStartFailureValue(in); err != nil {
+		return fmt.Errorf("validate LiveTargetStartFailure value: %w", err)
+	}
+	if err := validateLiveTargetStartFailureOriginal(in); err != nil {
+		return fmt.Errorf("validate LiveTargetStartFailure value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "LiveTargetStartFailure")
+	}
+
+	var body *jsonLiveTargetStartFailureTransport
+	{
+		body = &jsonLiveTargetStartFailureTransport{
+			CandidateCommit: &in.CandidateCommit,
+			FailedAt:        &in.FailedAt,
+			FailedStep:      &in.FailedStep,
+			Message:         &in.Message,
+		}
+	}
+	if err := validatejsonLiveTargetStartFailureTransport(body); err != nil {
+		return fmt.Errorf("validate LiveTargetStartFailure value: %w", err)
+	}
+	return nil
+}
+
+// DecodeLiveTargetStartFailure checks JSON field names from the Goa design and returns a service value.
+func DecodeLiveTargetStartFailure(data []byte) (out *LiveTargetStartFailure, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode LiveTargetStartFailure JSON: %w", err)
+	}
+	if err := validateLiveTargetStartFailureJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode LiveTargetStartFailure JSON: %w", err)
+	}
+	var body *jsonLiveTargetStartFailureTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode LiveTargetStartFailure JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode LiveTargetStartFailure JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode LiveTargetStartFailure JSON after first value: %w", err)
+	}
+	if err := validatejsonLiveTargetStartFailureTransport(body); err != nil {
+		return out, fmt.Errorf("validate LiveTargetStartFailure JSON: %w", err)
+	}
+	{
+		out = &LiveTargetStartFailure{
+			CandidateCommit: *body.CandidateCommit,
+			FailedAt:        *body.FailedAt,
+			FailedStep:      *body.FailedStep,
+			Message:         *body.Message,
+		}
+	}
+	return out, nil
+}
+
 // EncodeLiveTargetStarting turns a service value into JSON using the field names in the Goa design.
 func EncodeLiveTargetStarting(in *LiveTargetStarting) ([]byte, error) {
 	if err := checkLiveTargetStartingValue(in); err != nil {
@@ -101629,6 +101855,15 @@ func EncodeLiveTargetStatus(in *LiveTargetStatus) ([]byte, error) {
 			u := liveTargetValue
 			u.SetEnded((*jsonLiveTargetEndedTransport)(obj))
 			liveTargetValue = u
+		case "start_failed":
+			actual, _ := in.LiveTarget.AsStartFailed()
+			var obj *jsonLiveTargetStartFailureTransport
+			if actual != nil {
+				obj = encodeLiveTargetStartFailureToLiveTargetStartFailureTransport(actual)
+			}
+			u := liveTargetValue
+			u.SetStartFailed((*jsonLiveTargetStartFailureTransport)(obj))
+			liveTargetValue = u
 		}
 		body.LiveTarget = &liveTargetValue
 	}
@@ -101706,6 +101941,15 @@ func ValidateLiveTargetStatusValue(in *LiveTargetStatus) error {
 			}
 			u := liveTargetValue
 			u.SetEnded((*jsonLiveTargetEndedTransport)(obj))
+			liveTargetValue = u
+		case "start_failed":
+			actual, _ := in.LiveTarget.AsStartFailed()
+			var obj *jsonLiveTargetStartFailureTransport
+			if actual != nil {
+				obj = encodeLiveTargetStartFailureToLiveTargetStartFailureTransport(actual)
+			}
+			u := liveTargetValue
+			u.SetStartFailed((*jsonLiveTargetStartFailureTransport)(obj))
 			liveTargetValue = u
 		}
 		body.LiveTarget = &liveTargetValue
@@ -101787,6 +102031,15 @@ func DecodeLiveTargetStatus(data []byte) (out *LiveTargetStatus, err error) {
 			}
 			u := out.LiveTarget
 			u.SetEnded((*LiveTargetEnded)(obj))
+			out.LiveTarget = u
+		case "start_failed":
+			actual, _ := body.LiveTarget.AsStartFailed()
+			var obj *LiveTargetStartFailure
+			if actual != nil {
+				obj = decodeLiveTargetStartFailureTransportToLiveTargetStartFailure(actual)
+			}
+			u := out.LiveTarget
+			u.SetStartFailed((*LiveTargetStartFailure)(obj))
 			out.LiveTarget = u
 		}
 	}
@@ -151998,6 +152251,17 @@ func decodeLiveTargetNotConfirmedStoppedTransportToLiveTargetNotConfirmedStopped
 	return res
 }
 
+func decodeLiveTargetStartFailureTransportToLiveTargetStartFailure(v *jsonLiveTargetStartFailureTransport) *LiveTargetStartFailure {
+	res := &LiveTargetStartFailure{
+		CandidateCommit: *v.CandidateCommit,
+		FailedAt:        *v.FailedAt,
+		FailedStep:      *v.FailedStep,
+		Message:         *v.Message,
+	}
+
+	return res
+}
+
 func decodeLiveTargetStartingTransportToLiveTargetStarting(v *jsonLiveTargetStartingTransport) *LiveTargetStarting {
 	res := &LiveTargetStarting{
 		CandidateCommit: *v.CandidateCommit,
@@ -162884,6 +163148,17 @@ func encodeLiveTargetNoneToLiveTargetNoneTransport(v *LiveTargetNone) *jsonLiveT
 func encodeLiveTargetNotConfirmedStoppedToLiveTargetNotConfirmedStoppedTransport(v *LiveTargetNotConfirmedStopped) *jsonLiveTargetNotConfirmedStoppedTransport {
 	res := &jsonLiveTargetNotConfirmedStoppedTransport{
 		CandidateCommit: &v.CandidateCommit,
+		Message:         &v.Message,
+	}
+
+	return res
+}
+
+func encodeLiveTargetStartFailureToLiveTargetStartFailureTransport(v *LiveTargetStartFailure) *jsonLiveTargetStartFailureTransport {
+	res := &jsonLiveTargetStartFailureTransport{
+		CandidateCommit: &v.CandidateCommit,
+		FailedAt:        &v.FailedAt,
+		FailedStep:      &v.FailedStep,
 		Message:         &v.Message,
 	}
 
@@ -198384,6 +198659,66 @@ func validateLiveTargetRecordJSONValue(path string, value any, description strin
 	return nil
 }
 
+// validateLiveTargetStartFailureJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateLiveTargetStartFailureJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "candidate_commit":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The commit that did not start.",
+			); err != nil {
+				return err
+			}
+		case "failed_at":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When the server observed the failure.",
+			); err != nil {
+				return err
+			}
+		case "failed_step":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Which step failed: prepare obtains the candidate, the accepted tests and their dependencies; build compiles them; start covers launching the program and waiting until it is ready.",
+			); err != nil {
+				return err
+			}
+		case "message":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What failed and what to do next. After a failed prepare or build it names the builder's own tool, so a page words those two steps itself.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"candidate_commit",
+				"failed_at",
+				"failed_step",
+				"message",
+			})
+		}
+	}
+	return nil
+}
+
 // validateLiveTargetStartingJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateLiveTargetStartingJSONValue(path string, value any, description string) error {
 	field := path
@@ -198451,7 +198786,7 @@ func validateLiveTargetStatusJSONValue(path string, value any, description strin
 		case "live_target":
 			if err := validateLiveTargetStatusJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "none when no live target runs; starting while one is built and started; running with its commit, address, start time and the prompts whose drafts are in force; not_confirmed_stopped when its processes could not be confirmed stopped; ended when a ready target ended unexpectedly and cleanup is confirmed.",
+				typed[key], "none when no live target runs; starting while one is built and started; running with its commit, address, start time and the prompts whose drafts are in force; not_confirmed_stopped when its processes could not be confirmed stopped; ended when a ready target ended unexpectedly and cleanup is confirmed; start_failed when the last accepted start did not produce a running target and cleanup is confirmed.",
 			); err != nil {
 				return err
 			}
@@ -198498,6 +198833,8 @@ func validateLiveTargetStatusJSONValue2(path string, value any, description stri
 		return validateLiveTargetNotConfirmedStoppedJSONValue(path, branch, "")
 	case "ended":
 		return validateLiveTargetEndedJSONValue(path, branch, "")
+	case "start_failed":
+		return validateLiveTargetStartFailureJSONValue(path, branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
@@ -205596,7 +205933,7 @@ func validateStartLiveTargetPayloadJSONValue(path string, value any, description
 		case "change_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Owned, confirmed change from get_builder_assignment.",
+				typed[key], "Owned, confirmed change of the open build: the Builder takes it from get_builder_assignment, the views page from the workspace overview.",
 			); err != nil {
 				return err
 			}
@@ -233412,6 +233749,45 @@ func checkLiveTargetRecordLiveTargetRecordValue(in *LiveTargetRecord, active map
 	return "", nil
 }
 
+// checkLiveTargetStartFailureValue checks text and cycles before conversion.
+func checkLiveTargetStartFailureValue(in *LiveTargetStartFailure) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkLiveTargetStartFailureLiveTargetStartFailureValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkLiveTargetStartFailureLiveTargetStartFailureValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkLiveTargetStartFailureLiveTargetStartFailureValue(in *LiveTargetStartFailure, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.CandidateCommit)) {
+			return generatedJSONChildPath("", "candidate_commit", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.FailedAt)) {
+			return generatedJSONChildPath("", "failed_at", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.FailedStep)) {
+			return generatedJSONChildPath("", "failed_step", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Message)) {
+			return generatedJSONChildPath("", "message", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
 // checkLiveTargetStartingValue checks text and cycles before conversion.
 func checkLiveTargetStartingValue(in *LiveTargetStarting) error {
 	if in == nil {
@@ -233505,6 +233881,14 @@ func checkLiveTargetStatusLiveTargetStatusValue(in *LiveTargetStatus, active map
 			if branch1 != nil {
 			}
 			if suffix, err := checkLiveTargetEndedLiveTargetEndedValue(branch1, active); err != nil {
+				return generatedJSONChildPath("", "live_target", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.LiveTarget.AsStartFailed(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if suffix, err := checkLiveTargetStartFailureLiveTargetStartFailureValue(branch1, active); err != nil {
 				return generatedJSONChildPath("", "live_target", false) + suffix, err
 			}
 		}

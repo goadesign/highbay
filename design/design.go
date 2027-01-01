@@ -814,7 +814,7 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("start_live_target", func() {
-		Description("Build the candidate commit for the owner's confirmed change and bind draft_override to this server's one live target. Stored verification settings use the operator's evaluator and need no build. Otherwise the change's current revision must have a build with accepted tests. The candidate programs come from candidate_commit and the test program from the accepted tests commit. When the generated test program declares no model gateway, the target starts without a model connection. Other written test programs require a chosen model. With a direct provider the executor serves the model through a loopback gateway and passes no provider settings to the program. Any local process can use that gateway while the target runs without receiving the provider key. Card, tests, model and plan refusals preserve the running target. After those checks a replacement stops the old target and discards its drafts, even if the new startup fails. An unexpected exit is reported after confirmed cleanup. A server restart leaves no live target.")
+		Description("Build the candidate commit for the owner's confirmed change and bind draft_override to this server's one live target. The user starts it from Try it live on the views page, and the builder with its tool. Stored verification settings use the operator's evaluator and need no build. Otherwise the change's current revision must have a build with accepted tests. The candidate programs come from candidate_commit and the test program from the accepted tests commit. When the generated test program declares no model gateway, the target starts without a model connection. Other written test programs require a chosen model. With a direct provider the executor serves the model through a loopback gateway and passes no provider settings to the program. Any local process can use that gateway while the target runs without receiving the provider key. Card, tests, model and plan refusals preserve the running target. After those checks a replacement stops the old target and discards its drafts, even if the new startup fails. An unexpected exit, and an accepted start that fails, are reported by get_live_target after confirmed cleanup. A server restart leaves no live target.")
 		Error("not_found", ErrorResult, "No owned Change Card exists with this change_id.")
 		Error("conflict", ErrorResult, "The change is not confirmed, a required commit is unavailable, the project folder was replaced, or the candidate changes hand-written test-module files or shares no history with the accepted tests.")
 		Error("no_build", ErrorResult, "The current change revision has no usable build.")
@@ -822,7 +822,8 @@ var _ = Service("highbay", func() {
 		Error("no_test_layout", ErrorResult, "The candidate or accepted tests lacks the required test layout.")
 		Payload(StartLiveTargetPayload)
 		Result(LiveTargetRecord)
-		Error("live_target_unavailable", ErrorResult, "The server cannot build or start the target. The message identifies unavailable verification, a missing model, or a test program whose declared requirements could not be verified.")
+		Error("live_model_required", ErrorResult, "The accepted test program needs a model and none is chosen. Nothing changed. Choose one with configure_model, then start the target again.")
+		Error("live_target_unavailable", ErrorResult, "The server cannot build or start the target. The message identifies unavailable verification or a test program whose declared requirements could not be verified.")
 		Error("live_target_failed", ErrorResult, "The live target could not be built or started; the message says which step failed.")
 		Tool("start_live_target", "Start the local application for your confirmed change_id at candidate_commit. If it has editable prompts, draft_override can try new wording. Without stored verification settings, the current build's accepted tests start the target. They require a chosen model unless their generated command declares that it can start without one. Tell the user when a refusal names their next step. A refusal preserves a running target. An accepted replacement discards its prompt drafts even if the new start fails. Commit prompt text to preserve it.")
 		HTTP(func() {
@@ -833,6 +834,7 @@ var _ = Service("highbay", func() {
 			Response("tests_not_accepted", StatusConflict)
 			Response("no_test_layout", StatusConflict)
 			Response(StatusOK)
+			Response("live_model_required", StatusConflict)
 			Response("live_target_unavailable", StatusNotImplemented)
 			Response("live_target_failed", StatusUnprocessableEntity)
 		})
@@ -848,7 +850,7 @@ var _ = Service("highbay", func() {
 		})
 		Result(StopLiveTargetResult)
 		Error("conflict", ErrorResult, "A different candidate is running. Read the live target before stopping it.")
-		Error("live_target_stop_failed", ErrorResult, "The live target's processes could not be confirmed stopped; stop and start Highbay.")
+		Error("live_target_stop_failed", ErrorResult, "The live target's processes could not be confirmed stopped. Restarting Highbay clears it; another stop reports the same.")
 		Tool("stop_live_target", "Stop the candidate_commit returned by start_live_target or get_live_target. This discards every prompt draft applied to it. If a different candidate is now running, read get_live_target again.")
 		HTTP(func() {
 			DELETE("/live-target")
@@ -860,9 +862,9 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("get_live_target", func() {
-		Description("Report this server's live target: none; starting, with the commit being built; running, with its commit, its address, when it became ready and, for each prompt whose draft it accepted, the prompt identifier, the version in force and when it was accepted; ended after an unexpected ending with confirmed cleanup, or not confirmed stopped, with what to do next. Prompt text is never returned. It changes nothing and saves nothing: an ended observation lasts until explicit stop, an accepted replacement, or server restart.")
+		Description("Report this server's live target: none; starting, with the commit being built; running, with its commit, its address, when it became ready and, for each prompt whose draft it accepted, the prompt identifier, the version in force and when it was accepted; ended after an unexpected ending with confirmed cleanup; start_failed after an accepted start that did not produce a running target, with what failed; or not confirmed stopped, with what to do next. Prompt text is never returned. It changes nothing and saves nothing: an ended observation lasts until explicit stop, an accepted replacement, or server restart, and a failed start until the next accepted start or server restart.")
 		Result(LiveTargetStatus)
-		Tool("get_live_target", "Report this server's live target. It changes nothing. It answers none; starting, with the commit being built; running, with its commit, its address, when it became ready and, for each prompt whose draft it accepted, the prompt identifier, the version in force and when it was accepted (never the text); ended with commit, start and observed end times and a safe next step, or not_confirmed_stopped, with what to do next.")
+		Tool("get_live_target", "Report this server's live target. It changes nothing. It answers none; starting, with the commit being built; running, with its commit, its address, when it became ready and, for each prompt whose draft it accepted, the prompt identifier, the version in force and when it was accepted (never the text); ended with commit, start and observed end times and a safe next step; start_failed with the commit, when it failed and what failed; or not_confirmed_stopped, with what to do next.")
 		HTTP(func() {
 			GET("/live-target")
 			Response(StatusOK)

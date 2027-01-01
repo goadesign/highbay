@@ -519,7 +519,8 @@ func (c *Client) DraftOverride(ctx context.Context, p *DraftOverridePayload) (re
 //   - "no_build" (type *goa.ServiceError): The current change revision has no usable build.
 //   - "tests_not_accepted" (type *goa.ServiceError): The current build has no accepted tests; the message names who acts next.
 //   - "no_test_layout" (type *goa.ServiceError): The candidate or accepted tests lacks the required test layout.
-//   - "live_target_unavailable" (type *goa.ServiceError): The server cannot build or start the target. The message identifies unavailable verification, a missing model, or a test program whose declared requirements could not be verified.
+//   - "live_model_required" (type *goa.ServiceError): The accepted test program needs a model and none is chosen. Nothing changed. Choose one with configure_model, then start the target again.
+//   - "live_target_unavailable" (type *goa.ServiceError): The server cannot build or start the target. The message identifies unavailable verification or a test program whose declared requirements could not be verified.
 //   - "live_target_failed" (type *goa.ServiceError): The live target could not be built or started; the message says which step failed.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
@@ -536,7 +537,7 @@ func (c *Client) StartLiveTarget(ctx context.Context, p *StartLiveTargetPayload)
 // service.
 // StopLiveTarget may return the following errors:
 //   - "conflict" (type *goa.ServiceError): A different candidate is running. Read the live target before stopping it.
-//   - "live_target_stop_failed" (type *goa.ServiceError): The live target's processes could not be confirmed stopped; stop and start Highbay.
+//   - "live_target_stop_failed" (type *goa.ServiceError): The live target's processes could not be confirmed stopped. Restarting Highbay clears it; another stop reports the same.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) StopLiveTarget(ctx context.Context, p *StopLiveTargetPayload) (res *StopLiveTargetResult, err error) {

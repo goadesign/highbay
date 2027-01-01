@@ -414,7 +414,7 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"address_brief_correction":  {CallerGuide},
 		"propose_change":            {CallerGuide}, "revise_change": {CallerGuide}, "refresh_story": {CallerGuide}, "init_project": {CallerGuide},
 		"refresh_design_update": {CallerGuide}, "refresh_drawing_review": {CallerGuide},
-		"generate_code": {CallerBuilder}, "check_project": {CallerBuilder}, "update_dependencies": {CallerBuilder}, "start_live_target": {CallerBuilder}, "draft_override": {CallerBuilder}, "verify_change": {CallerBuilder}, "verify_build_target": {CallerUser}, "list_target_verifications": {CallerUser},
+		"generate_code": {CallerBuilder}, "check_project": {CallerBuilder}, "update_dependencies": {CallerBuilder}, "start_live_target": {CallerUser, CallerBuilder}, "draft_override": {CallerBuilder}, "verify_change": {CallerBuilder}, "verify_build_target": {CallerUser}, "list_target_verifications": {CallerUser},
 		"check_build_working_copy":           {CallerUser},
 		"list_build_ignored_collision_paths": {CallerUser},
 		"list_build_working_copy_files":      {CallerUser},

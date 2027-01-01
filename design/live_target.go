@@ -9,7 +9,7 @@ import (
 // StartLiveTargetPayload names the candidate commit a CP3 live target runs.
 var StartLiveTargetPayload = Type("StartLiveTargetPayload", func() {
 	Description("Owned, confirmed change and candidate commit to build and run as this server's live CP3 target.")
-	Attribute("change_id", String, "Owned, confirmed change from get_builder_assignment.", func() { MinLength(1) })
+	Attribute("change_id", String, "Owned, confirmed change of the open build: the Builder takes it from get_builder_assignment, the views page from the workspace overview.", func() { MinLength(1) })
 	Attribute("candidate_commit", String, "Full commit ID to build, in the candidate repository's object format.", func() {
 		Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$")
 		Example("4f0b3c1d2e5a6978877665544332211009988776")
@@ -102,10 +102,23 @@ var LiveTargetEnded = Type("LiveTargetEnded", func() {
 	Required("candidate_commit", "started_at", "ended_at", "message")
 })
 
+// LiveTargetStartFailure is the last accepted start that did not produce a
+// running target, after the server confirmed that its processes stopped.
+var LiveTargetStartFailure = Type("LiveTargetStartFailure", func() {
+	Description("The last accepted start failed and its processes are confirmed stopped. This in-memory observation lasts until the next accepted start or a server restart. A start refused before it was accepted is never recorded here. It contains no address, credential, provider detail or program output.")
+	Attribute("candidate_commit", String, "The commit that did not start.")
+	Attribute("failed_at", String, "When the server observed the failure.", func() { Format(FormatDateTime) })
+	Attribute("failed_step", String, "Which step failed: prepare obtains the candidate, the accepted tests and their dependencies; build compiles them; start covers launching the program and waiting until it is ready.", func() {
+		Enum("prepare", "build", "start")
+	})
+	Attribute("message", String, "What failed and what to do next. After a failed prepare or build it names the builder's own tool, so a page words those two steps itself.")
+	Required("candidate_commit", "failed_at", "failed_step", "message")
+})
+
 // LiveTargetStatus is this server's live target in exactly one state.
 var LiveTargetStatus = Type("LiveTargetStatus", func() {
 	Description("This server's live target, as get_live_target reports it.")
-	OneOf("live_target", "none when no live target runs; starting while one is built and started; running with its commit, address, start time and the prompts whose drafts are in force; not_confirmed_stopped when its processes could not be confirmed stopped; ended when a ready target ended unexpectedly and cleanup is confirmed.", func() {
+	OneOf("live_target", "none when no live target runs; starting while one is built and started; running with its commit, address, start time and the prompts whose drafts are in force; not_confirmed_stopped when its processes could not be confirmed stopped; ended when a ready target ended unexpectedly and cleanup is confirmed; start_failed when the last accepted start did not produce a running target and cleanup is confirmed.", func() {
 		TypeName("LiveTargetLifecycle")
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "state")
@@ -114,6 +127,7 @@ var LiveTargetStatus = Type("LiveTargetStatus", func() {
 		Attribute("running", RunningLiveTarget)
 		Attribute("not_confirmed_stopped", LiveTargetNotConfirmedStopped)
 		Attribute("ended", LiveTargetEnded)
+		Attribute("start_failed", LiveTargetStartFailure)
 	})
 	Required("live_target")
 })

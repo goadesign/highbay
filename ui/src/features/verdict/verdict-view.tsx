@@ -14,7 +14,7 @@ import {
 import type { WorkspaceActionAvailability, WorkspaceRequest } from "../../workspace-route";
 import { missingTestsNoun, verificationPassed } from "../../domain/verification";
 import { MergeReviewPane, useMergeReview } from "./merge-review";
-import { LiveTrialPanel, type LiveTrialDraft } from "./live-trial-panel";
+import { LiveTrialPanel, type LiveTrialDraft, type LiveTrialOperation, type LiveTrialStart } from "./live-trial-panel";
 import { CheckAgainButton, VerificationEvidencePanel, VerificationGroups } from "./verification-evidence";
 import {
   agreementAddress, formatVerificationEnvironment, verificationAgreedFlows,
@@ -29,22 +29,34 @@ export interface PreviousVerifiedResult {
   merge: (review: MergeReview) => Promise<"stale" | "settled">;
 }
 
+// CannotStartResult says why a result can never be started and where the
+// person goes instead.
+export interface CannotStartResult {
+  reason: string;
+  next: { label: string; address: WorkspaceAddress };
+}
+
 // VerdictLiveTrial binds the inline Try it live tab to the observed candidate.
 export interface VerdictLiveTrial {
   live?: LiveTargetStatus;
   nextModel?: ModelConnection;
+  start?: LiveTrialStart;
+  cannotStart?: CannotStartResult;
   builderServices: readonly string[];
   checking: boolean;
   verified: boolean;
   pending: boolean;
+  operation?: LiveTrialOperation;
   error?: string;
   notice?: string;
   draft: LiveTrialDraft;
   onChangeDraft: (patch: Partial<LiveTrialDraft>) => void;
   onOpenChannel: () => void;
   onAsk: (text: string, service?: string) => Promise<boolean>;
+  onStart: () => void;
+  onCheckAgain: () => void;
   onStop: (candidateCommit: string) => void;
-  onConfigure: (model: Operations["configure_model"]["request"]) => void;
+  onConfigure: (model: Operations["configure_model"]["request"]) => Promise<boolean>;
 }
 
 interface VerdictViewProps {
@@ -350,16 +362,29 @@ export function VerdictView({
             selection={{ candidate_commit: result.candidate_commit, target_id: result.target_id }}
             live={liveTrial.live}
             nextModel={liveTrial.nextModel}
+            start={liveTrial.start}
+            cannotStart={liveTrial.cannotStart === undefined ? undefined : (
+              <p className="verdict-current-banner">
+                <span>{liveTrial.cannotStart.reason}</span>
+                <WorkspaceLink variant="accent" address={liveTrial.cannotStart.next.address} onNavigate={onNavigate}>
+                  {liveTrial.cannotStart.next.label} <Icon name="arrow" />
+                </WorkspaceLink>
+              </p>
+            )}
+            operatorTests={result.test_source.source === "evaluator"}
             builderServices={liveTrial.builderServices}
             checking={liveTrial.checking}
             verified={liveTrial.verified}
             pending={liveTrial.pending}
+            operation={liveTrial.operation}
             error={liveTrial.error}
             notice={liveTrial.notice}
             draft={liveTrial.draft}
             onChangeDraft={liveTrial.onChangeDraft}
             onOpenChannel={liveTrial.onOpenChannel}
             onAsk={liveTrial.onAsk}
+            onStart={liveTrial.onStart}
+            onCheckAgain={liveTrial.onCheckAgain}
             onStop={liveTrial.onStop}
             onConfigure={liveTrial.onConfigure}
           />

@@ -1430,6 +1430,13 @@ func ValidateGetLiveTargetResultTransport(body *GetLiveTargetResultTransport) (e
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "start_failed":
+				actual, _ := body.LiveTarget.AsStartFailed()
+				if actual != nil {
+					if err2 := ValidateLiveTargetStartFailureTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			}
 		}
 
@@ -7429,6 +7436,31 @@ func ValidateLiveTargetNotConfirmedStoppedTransport(body *LiveTargetNotConfirmed
 	}
 	if body.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateLiveTargetStartFailureTransport runs the validations defined on LiveTargetStartFailureTransport.
+func ValidateLiveTargetStartFailureTransport(body *LiveTargetStartFailureTransport) (err error) {
+	if body.CandidateCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
+	}
+	if body.FailedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_at", "body"))
+	}
+	if body.FailedStep == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_step", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.FailedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.failed_at", *body.FailedAt, goa.FormatDateTime))
+	}
+	if body.FailedStep != nil {
+		if !(*body.FailedStep == "prepare" || *body.FailedStep == "build" || *body.FailedStep == "start") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failed_step", *body.FailedStep, []any{"prepare", "build", "start"}))
+		}
 	}
 	return
 }

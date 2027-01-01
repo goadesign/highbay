@@ -1315,7 +1315,7 @@ carries a credential, and the credential fixes the caller's kind:
 
 | Caller | Credential | What it is trusted with |
 | --- | --- | --- |
-| The user | A browser session from the workspace | Submitting briefs, answering Decisions, agreeing changes, building, approving, diagram layouts, the live target's model, and the agents' conversation, startup, and terminals |
+| The user | A browser session from the workspace | Submitting briefs, answering Decisions, agreeing changes, building, approving, diagram layouts, the live target and its model, and the agents' conversation, startup, and terminals |
 | The Architect (`guide`) | Its agent credential | Writing the design and proposing and revising changes, and creating the project |
 | The Skeptic (`skeptic`) | Its agent credential | Reading the evaluated design and submitting review notes |
 | A Builder (`builder`) | Its agent credential | Code, checks, live targets and prompt drafts, and asking for verification |
@@ -1425,7 +1425,7 @@ all act for that owner.
 | [`get_test_writer_assignment`](#get_test_writer_assignment) | | | | | ✓ | | MCP tool and HTTP |
 | [`get_skeptic_assignment`](#get_skeptic_assignment) | | | ✓ | | | | MCP tool and HTTP |
 | [`report_tests_finished`](#report_tests_finished) | | | | | ✓ | | MCP tool and HTTP |
-| [`start_live_target`](#start_live_target) | | | | ✓ | | | MCP tool and HTTP |
+| [`start_live_target`](#start_live_target) | ✓ | | | ✓ | | | MCP tool and HTTP |
 | [`stop_live_target`](#stop_live_target) | ✓ | | | ✓ | | | MCP tool and HTTP |
 | [`get_live_target`](#get_live_target) | ✓ | | | ✓ | | | MCP tool and HTTP |
 | [`draft_override`](#draft_override) | | | | ✓ | | | MCP tool and HTTP |
@@ -3206,7 +3206,7 @@ review on the open build, or a passed
 verification of the open build's agreed revision. Agent requests use `kind`
 values `auth`, `permission`, `question`
 (always surfaced unless suppressed, including for a finished worker asked to
-start a live target on **Try it live**), `unknown` (a blocked terminal without
+try something in the running app on **Try it live**), `unknown` (a blocked terminal without
 a specific prompt kind, shown for helper roles and for the Architect,
 Builders, Testers, and Skeptics while they owe work), `error` (a failed
 session that still owes work), and `first_turn_without_tools` (a managed agent
@@ -5419,7 +5419,8 @@ does.
 ### Live target and model connection
 
 A live target is the one running copy of the application the server builds
-from a commit, so the Builder can try prompt wording with
+from a commit. You start it from **Try it live** in **Validate** to use the
+application, and the Builder starts it to try prompt wording with
 [`draft_override`](#draft_override). Its program follows the
 [live target prompt contract](#live-target-prompt-contract).
 
@@ -5463,7 +5464,8 @@ ended observation, in place. Once a replacement is accepted and the old
 target is confirmed stopped, its drafts are discarded, even if the new build
 or start fails. Prompt text survives only when committed. A target runs until
 `stop_live_target`, a later accepted start, its own exit or the server's stop;
-building continues if the caller disconnects.
+building continues if the caller disconnects. When an accepted start fails,
+[`get_live_target`](#get_live_target) keeps the reason until the next one.
 
 | Refusal | When |
 | --- | --- |
@@ -5471,8 +5473,9 @@ building continues if the caller disconnects.
 | `conflict` (`409`) | The change is not confirmed, the commit is not in the repository, or the project folder was replaced. Without stored verification settings, a candidate that changes hand-written files of the test module or shares no history with the accepted tests is also refused. Follow the named user or builder step; after restoring and committing the test module, retry the intended verification or live-target start. |
 | `no_build` (`409`), `tests_not_accepted` (`409`) | Without stored settings, the current revision has no build or its tests are not accepted. The message names who acts. For `tests_not_accepted`, the Builder continues its assigned work or waits for Highbay; `start_live_target` requires accepted tests, and Highbay starts verification automatically when the build is ready. |
 | `no_test_layout` (`409`) | The required Highbay test module is missing. Follow the same layout step as verification. |
-| `live_target_failed` (`422`) | Building or starting failed. For written tests, fix the candidate's startup or tell the user so the Tester can correct and report its acceptance package. If the earlier target's processes could not be confirmed stopped, stop and start Highbay before another start. |
-| `live_target_unavailable` (`501`) | Verification is unavailable, the server is stopping, the command's declared requirements cannot be verified, or the accepted tests need a model that has not been configured. Follow the action in the error before retrying. For a missing model, run `highbay` from a shell with the provider's API key or set a running gateway with [`configure_model`](#configure_model). |
+| `live_model_required` (`409`) | The accepted tests need a model and none is chosen. Nothing changed. Choose one on **Try it live** or with [`configure_model`](#configure_model), or run `highbay` from a shell with the provider's API key, then start again. |
+| `live_target_failed` (`422`) | Building or starting failed. For written tests, the Builder fixes the candidate's startup, or the Tester corrects its acceptance package and reports again. If the earlier target's processes could not be confirmed stopped, restart Highbay before another start. |
+| `live_target_unavailable` (`501`) | Verification is unavailable, the server is stopping, or the command's declared requirements cannot be verified. Follow the action in the error before retrying. |
 
 #### `stop_live_target`
 
@@ -5486,7 +5489,7 @@ When no candidate runs, `stopped` is `false`. A matching ended notice is cleared
 | Refusal | When |
 | --- | --- |
 | `conflict` (`409`) | A different candidate is running. Read the live status before stopping it. |
-| `live_target_stop_failed` (`500`) | Its processes or folder could not be confirmed stopped; stop and start Highbay. A later stop reports the same. |
+| `live_target_stop_failed` (`500`) | Its processes or folder could not be confirmed stopped. Restart Highbay to clear it. A later stop reports the same. |
 
 #### `get_live_target`
 
@@ -5500,14 +5503,23 @@ which cannot be stopped until the start finishes; `running`
 draft's `service_key?`, `prompt_id`, `version` and `accepted_at`, never its
 text, and, for a multi-service target, `services`: each service's
 `service_key`, loopback `url` and `available_prompts`);
-`ended` (`candidate_commit`, `started_at`, `ended_at`, `message`); or
+`ended` (`candidate_commit`, `started_at`, `ended_at`, `message`);
+`start_failed` (`candidate_commit`, `failed_at`, `failed_step`, `message`) when
+the last accepted start produced no running target; or
 `not_confirmed_stopped` (`candidate_commit` and a `message` naming the step:
-stop and start Highbay). An unexpected ending is published only after confirmed
+restart Highbay). An unexpected ending is published only after confirmed
 process cleanup. Its message states that the exact cause is unavailable and
 names the Builder's recovery step; it exposes no address, key, provider
 settings, prompt drafts or logs. That one observation survives reads and page
 reloads until a successful explicit Stop, an accepted replacement, or the
-server's restart. It is not durable history. A read changes and saves nothing.
+server's restart. A failed start is published the same way. Its `failed_step`
+is `prepare` (obtaining the candidate, the accepted tests and their
+dependencies), `build` or `start`, and its message says what failed and who
+acts, naming the Builder's own tool after a failed `prepare` or `build`. The
+page words those two steps for the person. It lasts until the next accepted start
+or the server's restart. Neither is durable history. A start refused before it
+was accepted is returned to its caller and never appears here. A read changes
+and saves nothing.
 
 #### `draft_override`
 
@@ -5709,10 +5721,10 @@ provider's settings.
 
 | Refusal (all `409`) | When and the step |
 | --- | --- |
-| `no_build` | No build is open, the open build belongs to another change or is of another revision (named), the user dropped the build, or the build was started without a Tester while verification settings were stored and they have since been removed. The user builds again. |
+| `no_build` | No build is open, the open build belongs to another change or is of an earlier revision, the user dropped the build, or the build was started without a Tester while verification settings were stored and they have since been removed. The user builds again. |
 | `build_branch_mismatch` | `candidate_commit` is not on the open build's branch `highbay/build-<n>`, does not descend from the project commit the build started from, is that commit itself, or holds commits from another build's branch. |
 | `design_changed_outside` | A design file at `candidate_commit`'s merge base with the project's commit was changed outside Highbay. |
-| `tests_not_accepted` | Highbay has not accepted the build's tests. The message names their state (assigned, reported, needs changes, could not run) and who acts next, and ends with the Builder's own step, for example `the tests of this build are not accepted; their state is reported: Highbay is checking the test writer's report; your step: continue your assigned work. If none remains, wait for Highbay. start_live_target requires accepted tests. Highbay starts verification automatically when the build is ready`. |
+| `tests_not_accepted` | Highbay has not accepted the build's tests. The message names their state (assigned, reported, needs changes, could not run) and who acts next, and ends with the Builder's own step, for example `The tests of this build are not accepted (reported). Highbay is checking the Tester's report. The Builder continues its assigned work, or waits for Highbay if none remains. Trying a result live needs accepted tests. Highbay starts verification automatically when the build is ready.`. |
 | `no_test_layout` | A commit lacks the layout, naming what is missing (in a system, also a service's `./services/<svc>/cmd/<svc>`): the Builder fixes its commit, or the Tester reports again for the tests commit. Also an accepted tests commit the repository does not hold (the Tester reports again, or the user builds again), and a project folder in no Git repository (make it one and commit). |
 | `conflict` | The card is not confirmed or `request_revision` is stale; on a Studio build, not every slice is checked and assembled (`Highbay starts Studio verification once every service slice has passed check_project and the tests are ready.`), `candidate_commit` is not the assembled commit (`… see the assembled commit in the build view`), or a [contract check](#studio-candidate-checks) fails; Highbay is using the Builder's working copy (call `verify_change` again when that operation has ended); `candidate_commit` is not in the repository (commit it and try again) or shares no history with the project's current commit; without stored verification settings, `candidate_commit` changes the Tester's files in `eval/` (see below) or shares no commit with the accepted tests commit (build the change again from the project's current commit, then read the new assignments and verify again); or the project folder was replaced after the server started (stop and start Highbay). |
 

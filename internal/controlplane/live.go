@@ -148,7 +148,7 @@ type (
 		// Since is when its start began while it starts and when it became
 		// ready while it runs, so a new target of the same commit differs.
 		Since string `json:"since"`
-		// EndedAt is the observed ending time, empty for a live target.
+		// EndedAt is when a target ended or a start failed, empty otherwise.
 		EndedAt string `json:"ended_at,omitempty"`
 		// Services pairs each ready service_key with its loopback URL in sorted order.
 		Services [][2]string `json:"services,omitempty"`
@@ -193,13 +193,17 @@ type (
 		// shown is the target get_live_target reports and shownPhase its
 		// state. Every transition writes them while holding liveMu, so they
 		// follow owned and bound; a read takes bindMu alone. shown is nil
-		// exactly when shownPhase is livePhaseNone. A retained ended observation
-		// is separate from shown and contains no launch resources.
+		// exactly when shownPhase is livePhaseNone. A retained ended or failed
+		// observation is separate from shown and contains no launch resources.
 		shown      *liveTarget
 		shownPhase livePhase
 		// ended retains public observation values only after confirmed cleanup.
 		// bindMu guards it; it never retains a process, key or provider setting.
 		ended *genhighbay.LiveTargetEnded
+		// failed retains the last accepted start that produced no running
+		// target, until the next accepted start. bindMu guards it; at most one
+		// of failed and ended is set, and only while shown is nil.
+		failed *genhighbay.LiveTargetStartFailure
 	}
 )
 
@@ -223,21 +227,27 @@ const (
 	liveDirName = "live"
 	// msgStopFailed is the public explanation of a target whose processes
 	// could not be confirmed stopped.
-	msgStopFailed = "The live target's processes could not be confirmed stopped, so no other live target can start; stop and start Highbay."
+	msgStopFailed = "Highbay couldn't confirm that the previous app stopped, so a new one can't start yet. Restart Highbay to clear it."
 	// msgNoLiveTarget is draft_override's explanation when no live target
 	// runs: Highbay changes prompts only in a live target it started, so the
 	// enabling step is start_live_target.
 	msgNoLiveTarget = "No live target is running, so nothing changed. Call start_live_target with the confirmed change ID and candidate commit. Then draft_override can send prompt text to that target."
-	// msgLiveModelRequired names the user's step before starting a target that needs a model.
-	msgLiveModelRequired = "No model is set for the live target. Ask the user to run Highbay from a shell with their model provider's API key, or set a running model gateway with POST /cp1/model (configure_model). Then call start_live_target again."
+	// msgLiveModelRequired names the user's step before starting a target that
+	// needs a model. The user and the Builder both read it.
+	msgLiveModelRequired = "This app needs a model, and none is chosen. The user chooses one on Try it live, or runs Highbay from a shell with their model provider's API key. Then start the app again."
+	// msgLiveClosing refuses a start once the server has begun to close.
+	msgLiveClosing = "Highbay is shutting down, so it did not start the app."
 	// msgLiveEnded records only confirmed facts; process output cannot establish a cause.
 	msgLiveEnded = "The live connection ended unexpectedly; the exact cause is unavailable. The builder can check the program's startup and start a live target again from a corrected commit."
 )
 
 // StartLiveTarget checks the owner's confirmed change and accepted tests,
-// then starts its candidate commit as this server's live target. Refusals
-// preserve the running target; an accepted replacement stops it first. The build belongs to the server: it continues if the
-// caller disconnects and ends when the server closes or StartTimeout passes.
+// then starts its candidate commit as this server's live target. The user
+// starts it from the views page and the Builder with its tool, so each
+// refusal names who acts. Refusals preserve the running target; an accepted
+// replacement stops it first. The build belongs to the server: it continues if
+// the caller disconnects and ends when the server closes or StartTimeout
+// passes. get_live_target keeps reporting an accepted start that failed.
 // Starts are serialized, and none starts once Close has begun.
 func (c *ControlPlane) StartLiveTarget(ctx context.Context, p *genhighbay.StartLiveTargetPayload) (*genhighbay.LiveTargetRecord, error) {
 	principal, ok := PrincipalFromContext(ctx)
@@ -260,13 +270,13 @@ func (c *ControlPlane) StartLiveTarget(ctx context.Context, p *genhighbay.StartL
 		return nil, err
 	}
 	if modelUse == liveModelRequired && !c.hasLiveModel() {
-		return nil, genhighbay.MakeLiveTargetUnavailable(errors.New(msgLiveModelRequired))
+		return nil, genhighbay.MakeLiveModelRequired(errors.New(msgLiveModelRequired))
 	}
 
 	c.liveMu.Lock()
 	defer c.liveMu.Unlock()
 	if c.serverCtx.Err() != nil {
-		return nil, genhighbay.MakeLiveTargetUnavailable(errors.New("the server is shutting down, so it starts no live target"))
+		return nil, genhighbay.MakeLiveTargetUnavailable(errors.New(msgLiveClosing))
 	}
 	// A queued start uses the current confirmed revision, accepted tests and
 	// model settings. Every refusal precedes the previous target's cleanup.
@@ -320,7 +330,7 @@ func (c *ControlPlane) StartLiveTarget(ctx context.Context, p *genhighbay.StartL
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "live target did not launch")
-		return nil, genhighbay.MakeLiveTargetFailed(errors.New("The live target could not be launched; the server could not prepare its directory or start its process."))
+		return nil, c.failedStart(p.CandidateCommit, verifyrun.LiveStepStart, "Highbay could not prepare the folder or start the process that runs the app. Try again.")
 	}
 	// The control plane owns the target from launch, so a target whose
 	// cleanup fails is never forgotten.
@@ -336,19 +346,19 @@ func (c *ControlPlane) StartLiveTarget(ctx context.Context, p *genhighbay.StartL
 	startCtx, cancel := context.WithTimeout(c.serverCtx, timeout)
 	defer cancel()
 	if err := proc.AwaitReady(startCtx); err != nil {
-		summary := err.Error()
+		summary, step := err.Error(), verifyrun.LiveStepStart
 		switch {
 		case c.serverCtx.Err() != nil:
-			summary = "The server is shutting down, so the live target was not started."
+			summary = msgLiveClosing
 		case errors.Is(err, context.DeadlineExceeded):
-			summary = fmt.Sprintf("The live target did not become ready within the configured start timeout (%s). "+
+			summary = fmt.Sprintf("The app did not become ready within the configured start timeout (%s). "+
 				"Check the evaluator suite's startup, or raise the verification configuration's timeout.", timeout)
 			if plan.Tests == verify.TestsWritten {
-				summary = fmt.Sprintf("The live test program did not become ready within the configured start timeout (%s). Check the service startup at this commit; otherwise tell the user so the test writer can correct its acceptance package and report again. Then call start_live_target again.", timeout)
+				summary = fmt.Sprintf("The app did not become ready within the configured start timeout (%s). The Builder checks how its services start at this commit. If they start correctly, the Tester corrects its test package and reports again.", timeout)
 			}
-
 		}
 		if start := (*verifyrun.LiveStartError)(nil); errors.As(err, &start) {
+			step = start.Step
 			span.AddEvent("live target start failed", trace.WithAttributes(attribute.String("executor_log_tail", start.Detail)))
 		}
 		span.RecordError(err)
@@ -357,7 +367,10 @@ func (c *ControlPlane) StartLiveTarget(ctx context.Context, p *genhighbay.StartL
 			span.RecordError(stopErr)
 			return nil, genhighbay.MakeLiveTargetFailed(errors.New(summary + " " + msgStopFailed))
 		}
-		return nil, genhighbay.MakeLiveTargetFailed(errors.New(summary))
+		if c.serverCtx.Err() != nil {
+			return nil, genhighbay.MakeLiveTargetFailed(errors.New(summary))
+		}
+		return nil, c.failedStart(p.CandidateCommit, step, summary)
 	}
 	client, err := newPromptsClient(proc.URL)
 	if err != nil {
@@ -407,7 +420,7 @@ func (c *ControlPlane) livePlan(
 	c.mu.RLock()
 	if c.serverCtx.Err() != nil {
 		c.mu.RUnlock()
-		return VerificationConfig{}, livePlanKey{}, genhighbay.MakeLiveTargetUnavailable(errors.New("the server is shutting down, so it starts no live target"))
+		return VerificationConfig{}, livePlanKey{}, genhighbay.MakeLiveTargetUnavailable(errors.New(msgLiveClosing))
 	}
 	record, err := c.confirmedCard(principal, changeID)
 	if err != nil {
@@ -666,7 +679,20 @@ func (c *ControlPlane) show(lt *liveTarget, phase livePhase) {
 	c.bindMu.Lock()
 	defer c.bindMu.Unlock()
 	c.shown, c.shownPhase = lt, phase
-	c.ended = nil
+	c.ended, c.failed = nil, nil
+}
+
+// failedStart publishes that the accepted start of commit produced no running
+// target because step failed, and returns live_target_failed with the same
+// message, so the reply and every later get_live_target agree. Callers hold
+// c.liveMu and have confirmed that the start left no process.
+func (c *ControlPlane) failedStart(commit string, step verifyrun.LiveStartStep, message string) error {
+	c.bindMu.Lock()
+	defer c.bindMu.Unlock()
+	c.failed = &genhighbay.LiveTargetStartFailure{
+		CandidateCommit: commit, FailedAt: liveTime(time.Now()), FailedStep: string(step), Message: message,
+	}
+	return genhighbay.MakeLiveTargetFailed(errors.New(message))
 }
 
 // recordDraft keeps, on lt while it is still the bound target, the version
@@ -719,6 +745,10 @@ func (c *ControlPlane) liveTargetState() genhighbay.LiveTargetLifecycle {
 	if c.ended != nil {
 		ended := *c.ended
 		return genhighbay.NewLiveTargetLifecycleEnded(&ended)
+	}
+	if c.failed != nil {
+		failed := *c.failed
+		return genhighbay.NewLiveTargetLifecycleStartFailed(&failed)
 	}
 	lt := c.shown
 	switch c.shownPhase {
@@ -800,6 +830,9 @@ func (c *ControlPlane) liveTargetVersion() liveTargetVersion {
 	v := liveTargetVersion{State: string(state.Kind())}
 	if ended, ok := state.AsEnded(); ok {
 		v.Commit, v.Since, v.EndedAt = ended.CandidateCommit, ended.StartedAt, ended.EndedAt
+	}
+	if failed, ok := state.AsStartFailed(); ok {
+		v.Commit, v.EndedAt = failed.CandidateCommit, failed.FailedAt
 	}
 	if starting, ok := state.AsStarting(); ok {
 		v.Commit, v.Since = starting.CandidateCommit, starting.Since

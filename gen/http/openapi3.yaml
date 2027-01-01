@@ -21649,7 +21649,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "500":
-                    description: 'live_target_stop_failed: The live target''s processes could not be confirmed stopped; stop and start Highbay.'
+                    description: 'live_target_stop_failed: The live target''s processes could not be confirmed stopped. Restarting Highbay clears it; another stop reports the same.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -21665,7 +21665,7 @@ paths:
             tags:
                 - highbay
             summary: get_live_target highbay
-            description: 'Report this server''s live target: none; starting, with the commit being built; running, with its commit, its address, when it became ready and, for each prompt whose draft it accepted, the prompt identifier, the version in force and when it was accepted; ended after an unexpected ending with confirmed cleanup, or not confirmed stopped, with what to do next. Prompt text is never returned. It changes nothing and saves nothing: an ended observation lasts until explicit stop, an accepted replacement, or server restart.'
+            description: 'Report this server''s live target: none; starting, with the commit being built; running, with its commit, its address, when it became ready and, for each prompt whose draft it accepted, the prompt identifier, the version in force and when it was accepted; ended after an unexpected ending with confirmed cleanup; start_failed after an accepted start that did not produce a running target, with what failed; or not confirmed stopped, with what to do next. Prompt text is never returned. It changes nothing and saves nothing: an ended observation lasts until explicit stop, an accepted replacement, or server restart, and a failed start until the next accepted start or server restart.'
             operationId: highbay#get_live_target
             responses:
                 "200":
@@ -21676,58 +21676,9 @@ paths:
                                 $ref: '#/components/schemas/LiveTargetStatus'
                             example:
                                 live_target:
-                                    active_model:
-                                        connection:
-                                            gateway_addr: hjl
-                                            kind: gateway
-                                    candidate_commit: Aut earum dolores alias.
-                                    environment: Doloribus id maxime nobis quia.
-                                    prompts:
-                                        - accepted_at: "1979-11-05T23:32:08Z"
-                                          prompt_id: Rerum sint ut aperiam est.
-                                          service_key: 90e
-                                          version: Nisi consequuntur nulla error nisi quibusdam.
-                                        - accepted_at: "1979-11-05T23:32:08Z"
-                                          prompt_id: Rerum sint ut aperiam est.
-                                          service_key: 90e
-                                          version: Nisi consequuntur nulla error nisi quibusdam.
-                                        - accepted_at: "1979-11-05T23:32:08Z"
-                                          prompt_id: Rerum sint ut aperiam est.
-                                          service_key: 90e
-                                          version: Nisi consequuntur nulla error nisi quibusdam.
-                                        - accepted_at: "1979-11-05T23:32:08Z"
-                                          prompt_id: Rerum sint ut aperiam est.
-                                          service_key: 90e
-                                          version: Nisi consequuntur nulla error nisi quibusdam.
-                                    services:
-                                        - available_prompts:
-                                            - Recusandae nihil sit.
-                                            - Laudantium tempora placeat voluptatibus autem mollitia.
-                                            - Placeat eligendi ratione sint atque repellendus et.
-                                          service_key: w62
-                                          url: Itaque voluptates nam vel voluptate.
-                                        - available_prompts:
-                                            - Recusandae nihil sit.
-                                            - Laudantium tempora placeat voluptatibus autem mollitia.
-                                            - Placeat eligendi ratione sint atque repellendus et.
-                                          service_key: w62
-                                          url: Itaque voluptates nam vel voluptate.
-                                        - available_prompts:
-                                            - Recusandae nihil sit.
-                                            - Laudantium tempora placeat voluptatibus autem mollitia.
-                                            - Placeat eligendi ratione sint atque repellendus et.
-                                          service_key: w62
-                                          url: Itaque voluptates nam vel voluptate.
-                                        - available_prompts:
-                                            - Recusandae nihil sit.
-                                            - Laudantium tempora placeat voluptatibus autem mollitia.
-                                            - Placeat eligendi ratione sint atque repellendus et.
-                                          service_key: w62
-                                          url: Itaque voluptates nam vel voluptate.
-                                    started_at: "1980-10-21T23:13:41Z"
-                                    state: running
-                                    target_id: 592dfbd056af2253afdd30b581624d0a
-                                    url: Sit rerum commodi esse.
+                                    candidate_commit: Et ut est.
+                                    since: "2001-03-25T10:02:56Z"
+                                    state: starting
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -21745,7 +21696,7 @@ paths:
             tags:
                 - highbay
             summary: start_live_target highbay
-            description: Build the candidate commit for the owner's confirmed change and bind draft_override to this server's one live target. Stored verification settings use the operator's evaluator and need no build. Otherwise the change's current revision must have a build with accepted tests. The candidate programs come from candidate_commit and the test program from the accepted tests commit. When the generated test program declares no model gateway, the target starts without a model connection. Other written test programs require a chosen model. With a direct provider the executor serves the model through a loopback gateway and passes no provider settings to the program. Any local process can use that gateway while the target runs without receiving the provider key. Card, tests, model and plan refusals preserve the running target. After those checks a replacement stops the old target and discards its drafts, even if the new startup fails. An unexpected exit is reported after confirmed cleanup. A server restart leaves no live target.
+            description: Build the candidate commit for the owner's confirmed change and bind draft_override to this server's one live target. The user starts it from Try it live on the views page, and the builder with its tool. Stored verification settings use the operator's evaluator and need no build. Otherwise the change's current revision must have a build with accepted tests. The candidate programs come from candidate_commit and the test program from the accepted tests commit. When the generated test program declares no model gateway, the target starts without a model connection. Other written test programs require a chosen model. With a direct provider the executor serves the model through a loopback gateway and passes no provider settings to the program. Any local process can use that gateway while the target runs without receiving the provider key. Card, tests, model and plan refusals preserve the running target. After those checks a replacement stops the old target and discards its drafts, even if the new startup fails. An unexpected exit, and an accepted start that fails, are reported by get_live_target after confirmed cleanup. A server restart leaves no live target.
             operationId: highbay#start_live_target
             requestBody:
                 description: Request body for start_live_target.
@@ -21803,6 +21754,8 @@ paths:
                         tests_not_accepted: The current build has no accepted tests; the message names who acts next.
 
                         no_test_layout: The candidate or accepted tests lacks the required test layout.
+
+                        live_model_required: The accepted test program needs a model and none is chosen. Nothing changed. Choose one with configure_model, then start the target again.
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -21814,6 +21767,14 @@ paths:
                                         id: 123abc
                                         message: parameter 'p' must be an integer
                                         name: conflict
+                                        temporary: false
+                                        timeout: false
+                                live_model_required:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: live_model_required
                                         temporary: false
                                         timeout: false
                                 no_build:
@@ -21854,7 +21815,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "501":
-                    description: 'live_target_unavailable: The server cannot build or start the target. The message identifies unavailable verification, a missing model, or a test program whose declared requirements could not be verified.'
+                    description: 'live_target_unavailable: The server cannot build or start the target. The message identifies unavailable verification or a test program whose declared requirements could not be verified.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -53793,60 +53754,11 @@ components:
             properties:
                 live_target:
                     type: object
-                    description: none when no live target runs; starting while one is built and started; running with its commit, address, start time and the prompts whose drafts are in force; not_confirmed_stopped when its processes could not be confirmed stopped; ended when a ready target ended unexpectedly and cleanup is confirmed.
+                    description: none when no live target runs; starting while one is built and started; running with its commit, address, start time and the prompts whose drafts are in force; not_confirmed_stopped when its processes could not be confirmed stopped; ended when a ready target ended unexpectedly and cleanup is confirmed; start_failed when the last accepted start did not produce a running target and cleanup is confirmed.
                     example:
-                        active_model:
-                            connection:
-                                gateway_addr: hjl
-                                kind: gateway
-                        candidate_commit: Aut earum dolores alias.
-                        environment: Doloribus id maxime nobis quia.
-                        prompts:
-                            - accepted_at: "1979-11-05T23:32:08Z"
-                              prompt_id: Rerum sint ut aperiam est.
-                              service_key: 90e
-                              version: Nisi consequuntur nulla error nisi quibusdam.
-                            - accepted_at: "1979-11-05T23:32:08Z"
-                              prompt_id: Rerum sint ut aperiam est.
-                              service_key: 90e
-                              version: Nisi consequuntur nulla error nisi quibusdam.
-                            - accepted_at: "1979-11-05T23:32:08Z"
-                              prompt_id: Rerum sint ut aperiam est.
-                              service_key: 90e
-                              version: Nisi consequuntur nulla error nisi quibusdam.
-                            - accepted_at: "1979-11-05T23:32:08Z"
-                              prompt_id: Rerum sint ut aperiam est.
-                              service_key: 90e
-                              version: Nisi consequuntur nulla error nisi quibusdam.
-                        services:
-                            - available_prompts:
-                                - Recusandae nihil sit.
-                                - Laudantium tempora placeat voluptatibus autem mollitia.
-                                - Placeat eligendi ratione sint atque repellendus et.
-                              service_key: w62
-                              url: Itaque voluptates nam vel voluptate.
-                            - available_prompts:
-                                - Recusandae nihil sit.
-                                - Laudantium tempora placeat voluptatibus autem mollitia.
-                                - Placeat eligendi ratione sint atque repellendus et.
-                              service_key: w62
-                              url: Itaque voluptates nam vel voluptate.
-                            - available_prompts:
-                                - Recusandae nihil sit.
-                                - Laudantium tempora placeat voluptatibus autem mollitia.
-                                - Placeat eligendi ratione sint atque repellendus et.
-                              service_key: w62
-                              url: Itaque voluptates nam vel voluptate.
-                            - available_prompts:
-                                - Recusandae nihil sit.
-                                - Laudantium tempora placeat voluptatibus autem mollitia.
-                                - Placeat eligendi ratione sint atque repellendus et.
-                              service_key: w62
-                              url: Itaque voluptates nam vel voluptate.
-                        started_at: "1980-10-21T23:13:41Z"
-                        state: running
-                        target_id: 592dfbd056af2253afdd30b581624d0a
-                        url: Sit rerum commodi esse.
+                        candidate_commit: Et ut est.
+                        since: "2001-03-25T10:02:56Z"
+                        state: starting
                     anyOf:
                         - type: object
                           properties:
@@ -54044,61 +53956,50 @@ components:
                             - ended_at
                             - message
                             - state
+                        - type: object
+                          properties:
+                            candidate_commit:
+                                type: string
+                                description: The commit that did not start.
+                                example: Et eveniet.
+                            failed_at:
+                                type: string
+                                description: When the server observed the failure.
+                                example: "1977-01-15T07:38:43Z"
+                                format: date-time
+                            failed_step:
+                                type: string
+                                description: 'Which step failed: prepare obtains the candidate, the accepted tests and their dependencies; build compiles them; start covers launching the program and waiting until it is ready.'
+                                example: start
+                                enum:
+                                    - prepare
+                                    - build
+                                    - start
+                            message:
+                                type: string
+                                description: What failed and what to do next. After a failed prepare or build it names the builder's own tool, so a page words those two steps itself.
+                                example: Unde explicabo minima sint.
+                            state:
+                                type: string
+                                enum:
+                                    - start_failed
+                          example:
+                            candidate_commit: Et eveniet.
+                            failed_at: "1977-01-15T07:38:43Z"
+                            failed_step: start
+                            message: Unde explicabo minima sint.
+                          required:
+                            - candidate_commit
+                            - failed_at
+                            - failed_step
+                            - message
+                            - state
             description: This server's live target, as get_live_target reports it.
             example:
                 live_target:
-                    active_model:
-                        connection:
-                            gateway_addr: hjl
-                            kind: gateway
-                    candidate_commit: Aut earum dolores alias.
-                    environment: Doloribus id maxime nobis quia.
-                    prompts:
-                        - accepted_at: "1979-11-05T23:32:08Z"
-                          prompt_id: Rerum sint ut aperiam est.
-                          service_key: 90e
-                          version: Nisi consequuntur nulla error nisi quibusdam.
-                        - accepted_at: "1979-11-05T23:32:08Z"
-                          prompt_id: Rerum sint ut aperiam est.
-                          service_key: 90e
-                          version: Nisi consequuntur nulla error nisi quibusdam.
-                        - accepted_at: "1979-11-05T23:32:08Z"
-                          prompt_id: Rerum sint ut aperiam est.
-                          service_key: 90e
-                          version: Nisi consequuntur nulla error nisi quibusdam.
-                        - accepted_at: "1979-11-05T23:32:08Z"
-                          prompt_id: Rerum sint ut aperiam est.
-                          service_key: 90e
-                          version: Nisi consequuntur nulla error nisi quibusdam.
-                    services:
-                        - available_prompts:
-                            - Recusandae nihil sit.
-                            - Laudantium tempora placeat voluptatibus autem mollitia.
-                            - Placeat eligendi ratione sint atque repellendus et.
-                          service_key: w62
-                          url: Itaque voluptates nam vel voluptate.
-                        - available_prompts:
-                            - Recusandae nihil sit.
-                            - Laudantium tempora placeat voluptatibus autem mollitia.
-                            - Placeat eligendi ratione sint atque repellendus et.
-                          service_key: w62
-                          url: Itaque voluptates nam vel voluptate.
-                        - available_prompts:
-                            - Recusandae nihil sit.
-                            - Laudantium tempora placeat voluptatibus autem mollitia.
-                            - Placeat eligendi ratione sint atque repellendus et.
-                          service_key: w62
-                          url: Itaque voluptates nam vel voluptate.
-                        - available_prompts:
-                            - Recusandae nihil sit.
-                            - Laudantium tempora placeat voluptatibus autem mollitia.
-                            - Placeat eligendi ratione sint atque repellendus et.
-                          service_key: w62
-                          url: Itaque voluptates nam vel voluptate.
-                    started_at: "1980-10-21T23:13:41Z"
-                    state: running
-                    target_id: 592dfbd056af2253afdd30b581624d0a
-                    url: Sit rerum commodi esse.
+                    candidate_commit: Et ut est.
+                    since: "2001-03-25T10:02:56Z"
+                    state: starting
             required:
                 - live_target
         LiveTargetTrialRef:
@@ -64685,7 +64586,7 @@ components:
                     pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
                 change_id:
                     type: string
-                    description: Owned, confirmed change from get_builder_assignment.
+                    description: 'Owned, confirmed change of the open build: the Builder takes it from get_builder_assignment, the views page from the workspace overview.'
                     example: 3e
                     minLength: 1
             description: Request body for start_live_target.

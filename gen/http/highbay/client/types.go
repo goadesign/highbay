@@ -141,7 +141,8 @@ type DraftOverrideRequestBody struct {
 // StartLiveTargetRequestBody is the type of the "highbay" service
 // "start_live_target" endpoint HTTP request body.
 type StartLiveTargetRequestBody struct {
-	// Owned, confirmed change from get_builder_assignment.
+	// Owned, confirmed change of the open build: the Builder takes it from
+	// get_builder_assignment, the views page from the workspace overview.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 	// Full commit ID to build, in the candidate repository's object format.
 	CandidateCommit string `form:"candidate_commit" json:"candidate_commit" xml:"candidate_commit"`
@@ -1547,7 +1548,8 @@ type GetLiveTargetResponseBody struct {
 	// running with its commit, address, start time and the prompts whose drafts
 	// are in force; not_confirmed_stopped when its processes could not be
 	// confirmed stopped; ended when a ready target ended unexpectedly and cleanup
-	// is confirmed.
+	// is confirmed; start_failed when the last accepted start did not produce a
+	// running target and cleanup is confirmed.
 	LiveTarget *LiveTargetLifecycleResponseBody `form:"live_target,omitempty" json:"live_target,omitempty" xml:"live_target,omitempty"`
 }
 
@@ -5351,6 +5353,25 @@ type StartLiveTargetTestsNotAcceptedResponseBody struct {
 // "start_live_target" endpoint HTTP response body for the "no_test_layout"
 // error.
 type StartLiveTargetNoTestLayoutResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartLiveTargetLiveModelRequiredResponseBody is the type of the "highbay"
+// service "start_live_target" endpoint HTTP response body for the
+// "live_model_required" error.
+type StartLiveTargetLiveModelRequiredResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -19054,6 +19075,22 @@ type LiveTargetEndedResponseBody struct {
 	// When the server observed that target ending.
 	EndedAt *string `form:"ended_at,omitempty" json:"ended_at,omitempty" xml:"ended_at,omitempty"`
 	// Fixed explanation of what is known and the builder's next step.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// LiveTargetStartFailureResponseBody is used to define fields on response body
+// types.
+type LiveTargetStartFailureResponseBody struct {
+	// The commit that did not start.
+	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
+	// When the server observed the failure.
+	FailedAt *string `form:"failed_at,omitempty" json:"failed_at,omitempty" xml:"failed_at,omitempty"`
+	// Which step failed: prepare obtains the candidate, the accepted tests and
+	// their dependencies; build compiles them; start covers launching the program
+	// and waiting until it is ready.
+	FailedStep *string `form:"failed_step,omitempty" json:"failed_step,omitempty" xml:"failed_step,omitempty"`
+	// What failed and what to do next. After a failed prepare or build it names
+	// the builder's own tool, so a page words those two steps itself.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
@@ -35299,6 +35336,7 @@ type LiveTargetLifecycleResponseBody struct {
 	running             *RunningLiveTargetResponseBody
 	notConfirmedStopped *LiveTargetNotConfirmedStoppedResponseBody
 	ended               *LiveTargetEndedResponseBody
+	startFailed         *LiveTargetStartFailureResponseBody
 }
 
 // LiveTargetLifecycleResponseBodyKind records which LiveTargetLifecycleResponseBody branch is selected.
@@ -35315,6 +35353,8 @@ const (
 	LiveTargetLifecycleResponseBodyKindNotConfirmedStopped LiveTargetLifecycleResponseBodyKind = "not_confirmed_stopped"
 	// LiveTargetLifecycleResponseBodyKindEnded identifies the ended branch.
 	LiveTargetLifecycleResponseBodyKindEnded LiveTargetLifecycleResponseBodyKind = "ended"
+	// LiveTargetLifecycleResponseBodyKindStartFailed identifies the start_failed branch.
+	LiveTargetLifecycleResponseBodyKindStartFailed LiveTargetLifecycleResponseBodyKind = "start_failed"
 )
 
 // Kind returns the selected branch.
@@ -35442,6 +35482,30 @@ func (u *LiveTargetLifecycleResponseBody) SetEnded(v *LiveTargetEndedResponseBod
 	}
 }
 
+// NewLiveTargetLifecycleResponseBodyStartFailed constructs LiveTargetLifecycleResponseBody with the start_failed branch set.
+func NewLiveTargetLifecycleResponseBodyStartFailed(v *LiveTargetStartFailureResponseBody) LiveTargetLifecycleResponseBody {
+	return LiveTargetLifecycleResponseBody{
+		kind:        LiveTargetLifecycleResponseBodyKindStartFailed,
+		startFailed: v,
+	}
+}
+
+// AsStartFailed returns the value when the start_failed branch is selected.
+func (u LiveTargetLifecycleResponseBody) AsStartFailed() (_ *LiveTargetStartFailureResponseBody, ok bool) {
+	if u.kind != LiveTargetLifecycleResponseBodyKindStartFailed {
+		return
+	}
+	return u.startFailed, true
+}
+
+// SetStartFailed selects the start_failed branch and stores v.
+func (u *LiveTargetLifecycleResponseBody) SetStartFailed(v *LiveTargetStartFailureResponseBody) {
+	*u = LiveTargetLifecycleResponseBody{
+		kind:        LiveTargetLifecycleResponseBodyKindStartFailed,
+		startFailed: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u LiveTargetLifecycleResponseBody) Validate() error {
 	_, err := u.Value()
@@ -35459,6 +35523,7 @@ func (u LiveTargetLifecycleResponseBody) Value() (any, error) {
 			string(LiveTargetLifecycleResponseBodyKindRunning),
 			string(LiveTargetLifecycleResponseBodyKindNotConfirmedStopped),
 			string(LiveTargetLifecycleResponseBodyKindEnded),
+			string(LiveTargetLifecycleResponseBodyKindStartFailed),
 		})
 	case LiveTargetLifecycleResponseBodyKindNone:
 		if u.none == nil {
@@ -35485,6 +35550,11 @@ func (u LiveTargetLifecycleResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "LiveTargetLifecycleResponseBody")
 		}
 		return u.ended, nil
+	case LiveTargetLifecycleResponseBodyKindStartFailed:
+		if u.startFailed == nil {
+			return nil, goa.MissingFieldError("value", "LiveTargetLifecycleResponseBody")
+		}
+		return u.startFailed, nil
 	default:
 		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
 			string(LiveTargetLifecycleResponseBodyKindNone),
@@ -35492,6 +35562,7 @@ func (u LiveTargetLifecycleResponseBody) Value() (any, error) {
 			string(LiveTargetLifecycleResponseBodyKindRunning),
 			string(LiveTargetLifecycleResponseBodyKindNotConfirmedStopped),
 			string(LiveTargetLifecycleResponseBodyKindEnded),
+			string(LiveTargetLifecycleResponseBodyKindStartFailed),
 		})
 	}
 }
@@ -35581,6 +35652,12 @@ func (u *LiveTargetLifecycleResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetEnded(v)
+	case string(LiveTargetLifecycleResponseBodyKindStartFailed):
+		var v *LiveTargetStartFailureResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetStartFailed(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("state", "LiveTargetLifecycleResponseBody")
@@ -35591,6 +35668,7 @@ func (u *LiveTargetLifecycleResponseBody) UnmarshalJSON(data []byte) error {
 			string(LiveTargetLifecycleResponseBodyKindRunning),
 			string(LiveTargetLifecycleResponseBodyKindNotConfirmedStopped),
 			string(LiveTargetLifecycleResponseBodyKindEnded),
+			string(LiveTargetLifecycleResponseBodyKindStartFailed),
 		})
 	}
 	return nil
@@ -50869,6 +50947,21 @@ func NewStartLiveTargetNoTestLayout(body *StartLiveTargetNoTestLayoutResponseBod
 	return v
 }
 
+// NewStartLiveTargetLiveModelRequired builds a highbay service
+// start_live_target endpoint live_model_required error.
+func NewStartLiveTargetLiveModelRequired(body *StartLiveTargetLiveModelRequiredResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewStartLiveTargetLiveTargetUnavailable builds a highbay service
 // start_live_target endpoint live_target_unavailable error.
 func NewStartLiveTargetLiveTargetUnavailable(body *StartLiveTargetLiveTargetUnavailableResponseBody) *goa.ServiceError {
@@ -51019,6 +51112,15 @@ func NewGetLiveTargetLiveTargetStatusOK(body *GetLiveTargetResponseBody) *highba
 		}
 		u := v.LiveTarget
 		u.SetEnded((*highbay.LiveTargetEnded)(obj))
+		v.LiveTarget = u
+	case "start_failed":
+		actual, _ := body.LiveTarget.AsStartFailed()
+		var obj *highbay.LiveTargetStartFailure
+		if actual != nil {
+			obj = unmarshalLiveTargetStartFailureResponseBodyToHighbayLiveTargetStartFailure(actual)
+		}
+		u := v.LiveTarget
+		u.SetStartFailed((*highbay.LiveTargetStartFailure)(obj))
 		v.LiveTarget = u
 	}
 
@@ -67926,6 +68028,13 @@ func ValidateGetLiveTargetResponseBody(body *GetLiveTargetResponseBody) (err err
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "start_failed":
+				actual, _ := body.LiveTarget.AsStartFailed()
+				if actual != nil {
+					if err2 := validateLiveTargetStartFailureResponseBody(actual, "body.live_target.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			}
 		}
 
@@ -76550,6 +76659,30 @@ func ValidateStartLiveTargetTestsNotAcceptedResponseBody(body *StartLiveTargetTe
 // ValidateStartLiveTargetNoTestLayoutResponseBody runs the validations defined
 // on StartLiveTargetNoTestLayoutResponseBody
 func ValidateStartLiveTargetNoTestLayoutResponseBody(body *StartLiveTargetNoTestLayoutResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartLiveTargetLiveModelRequiredResponseBody runs the validations
+// defined on StartLiveTargetLiveModelRequiredResponseBody
+func ValidateStartLiveTargetLiveModelRequiredResponseBody(body *StartLiveTargetLiveModelRequiredResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -97130,6 +97263,58 @@ func validateLiveTargetEndedResponseBody(body *LiveTargetEndedResponseBody, path
 	}
 	if body.EndedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".ended_at", *body.EndedAt, goa.FormatDateTime))
+	}
+	return
+}
+
+// ValidateLiveTargetStartFailureResponseBody runs the validations defined on
+// LiveTargetStartFailure
+func ValidateLiveTargetStartFailureResponseBody(body *LiveTargetStartFailureResponseBody) (err error) {
+	if body.CandidateCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
+	}
+	if body.FailedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_at", "body"))
+	}
+	if body.FailedStep == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_step", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.FailedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.failed_at", *body.FailedAt, goa.FormatDateTime))
+	}
+	if body.FailedStep != nil {
+		if !(*body.FailedStep == "prepare" || *body.FailedStep == "build" || *body.FailedStep == "start") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failed_step", *body.FailedStep, []any{"prepare", "build", "start"}))
+		}
+	}
+	return
+}
+
+// validateLiveTargetStartFailureResponseBody checks LiveTargetStartFailure and
+// reports errors using the path supplied by its caller
+func validateLiveTargetStartFailureResponseBody(body *LiveTargetStartFailureResponseBody, path string) (err error) {
+	if body.CandidateCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", path))
+	}
+	if body.FailedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_at", path))
+	}
+	if body.FailedStep == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_step", path))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", path))
+	}
+	if body.FailedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".failed_at", *body.FailedAt, goa.FormatDateTime))
+	}
+	if body.FailedStep != nil {
+		if !(*body.FailedStep == "prepare" || *body.FailedStep == "build" || *body.FailedStep == "start") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".failed_step", *body.FailedStep, []any{"prepare", "build", "start"}))
+		}
 	}
 	return
 }

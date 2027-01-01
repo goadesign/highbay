@@ -94,7 +94,7 @@ var operationRoles = map[string][]CallerKind{
 	"refresh_design_update": {CallerGuide}, "refresh_drawing_review": {CallerGuide},
 	"get_story_refresh": {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder}, "init_project": {CallerGuide},
 	"generate_code": {CallerBuilder}, "check_project": {CallerBuilder}, "update_dependencies": {CallerBuilder},
-	"start_live_target": {CallerBuilder}, "stop_live_target": {CallerUser, CallerBuilder}, "draft_override": {CallerBuilder},
+	"start_live_target": {CallerUser, CallerBuilder}, "stop_live_target": {CallerUser, CallerBuilder}, "draft_override": {CallerBuilder},
 	"get_live_target": {CallerUser, CallerBuilder}, "get_model_connection": {CallerUser},
 	"verify_change":                      {CallerBuilder},
 	"verify_build_target":                {CallerUser},

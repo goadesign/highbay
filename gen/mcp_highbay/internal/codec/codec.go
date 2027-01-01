@@ -26034,6 +26034,49 @@ func ValidateGetLiveTargetResultLiveTargetNotConfirmedStoppedTransport(value *Ge
 	return err
 }
 
+// GetLiveTargetResultLiveTargetStartFailureTransport stores JSON fields until they have been validated.
+type GetLiveTargetResultLiveTargetStartFailureTransport struct {
+	// The commit that did not start.
+	CandidateCommit *string `json:"candidate_commit"`
+	// When the server observed the failure.
+	FailedAt *string `json:"failed_at"`
+	// Which step failed: prepare obtains the candidate, the accepted tests and
+	// their dependencies; build compiles them; start covers launching the program
+	// and waiting until it is ready.
+	FailedStep *string `json:"failed_step"`
+	// What failed and what to do next. After a failed prepare or build it names
+	// the builder's own tool, so a page words those two steps itself.
+	Message *string `json:"message"`
+}
+
+// ValidateGetLiveTargetResultLiveTargetStartFailureTransport checks decoded JSON before it becomes a service value.
+func ValidateGetLiveTargetResultLiveTargetStartFailureTransport(value *GetLiveTargetResultLiveTargetStartFailureTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.CandidateCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
+	}
+	if value.FailedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_at", "body"))
+	}
+	if value.FailedStep == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_step", "body"))
+	}
+	if value.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if value.FailedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.failed_at", *value.FailedAt, goa.FormatDateTime))
+	}
+	if value.FailedStep != nil {
+		if !(*value.FailedStep == "prepare" || *value.FailedStep == "build" || *value.FailedStep == "start") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failed_step", *value.FailedStep, []any{"prepare", "build", "start"}))
+		}
+	}
+	return err
+}
+
 // GetLiveTargetResultLiveTargetStartingTransport stores JSON fields until they have been validated.
 type GetLiveTargetResultLiveTargetStartingTransport struct {
 	// The commit being built.
@@ -26245,7 +26288,8 @@ type GetLiveTargetResultTransport struct {
 	// running with its commit, address, start time and the prompts whose drafts
 	// are in force; not_confirmed_stopped when its processes could not be
 	// confirmed stopped; ended when a ready target ended unexpectedly and cleanup
-	// is confirmed.
+	// is confirmed; start_failed when the last accepted start did not produce a
+	// running target and cleanup is confirmed.
 	LiveTarget *GetLiveTargetResultLiveTargetLifecycleTransport `json:"live_target"`
 }
 
@@ -26288,6 +26332,13 @@ func ValidateGetLiveTargetResultTransport(value *GetLiveTargetResultTransport) (
 				actual, _ := value.LiveTarget.AsEnded()
 				if actual != nil {
 					if err2 := ValidateGetLiveTargetResultLiveTargetEndedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "start_failed":
+				actual, _ := value.LiveTarget.AsStartFailed()
+				if actual != nil {
+					if err2 := ValidateGetLiveTargetResultLiveTargetStartFailureTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -47210,7 +47261,8 @@ func ValidateReviseChangeResultUnverifiedApprovalTransport(value *ReviseChangeRe
 
 // StartLiveTargetPayloadTransport stores JSON fields until they have been validated.
 type StartLiveTargetPayloadTransport struct {
-	// Owned, confirmed change from get_builder_assignment.
+	// Owned, confirmed change of the open build: the Builder takes it from
+	// get_builder_assignment, the views page from the workspace overview.
 	ChangeID *string `json:"change_id"`
 	// Full commit ID to build, in the candidate repository's object format.
 	CandidateCommit *string `json:"candidate_commit"`
@@ -62916,6 +62968,7 @@ type GetLiveTargetResultLiveTargetLifecycleTransport struct {
 	Running             *GetLiveTargetResultRunningLiveTargetTransport
 	NotConfirmedStopped *GetLiveTargetResultLiveTargetNotConfirmedStoppedTransport
 	Ended               *GetLiveTargetResultLiveTargetEndedTransport
+	StartFailed         *GetLiveTargetResultLiveTargetStartFailureTransport
 }
 
 // GetLiveTargetResultLiveTargetLifecycleTransportKind identifies the selected branch of GetLiveTargetResultLiveTargetLifecycleTransport.
@@ -62927,6 +62980,7 @@ const (
 	GetLiveTargetResultLiveTargetLifecycleTransportKindRunning             GetLiveTargetResultLiveTargetLifecycleTransportKind = "running"
 	GetLiveTargetResultLiveTargetLifecycleTransportKindNotConfirmedStopped GetLiveTargetResultLiveTargetLifecycleTransportKind = "not_confirmed_stopped"
 	GetLiveTargetResultLiveTargetLifecycleTransportKindEnded               GetLiveTargetResultLiveTargetLifecycleTransportKind = "ended"
+	GetLiveTargetResultLiveTargetLifecycleTransportKindStartFailed         GetLiveTargetResultLiveTargetLifecycleTransportKind = "start_failed"
 )
 
 // Kind returns the selected branch.
@@ -63029,6 +63083,25 @@ func (u *GetLiveTargetResultLiveTargetLifecycleTransport) SetEnded(value *GetLiv
 	u.Ended = value
 }
 
+// NewGetLiveTargetResultLiveTargetLifecycleTransportStartFailed creates GetLiveTargetResultLiveTargetLifecycleTransport with its start_failed branch selected.
+func NewGetLiveTargetResultLiveTargetLifecycleTransportStartFailed(value *GetLiveTargetResultLiveTargetStartFailureTransport) GetLiveTargetResultLiveTargetLifecycleTransport {
+	return GetLiveTargetResultLiveTargetLifecycleTransport{kind: GetLiveTargetResultLiveTargetLifecycleTransportKindStartFailed, StartFailed: value}
+}
+
+// AsStartFailed returns the start_failed branch when it is selected.
+func (u GetLiveTargetResultLiveTargetLifecycleTransport) AsStartFailed() (_ *GetLiveTargetResultLiveTargetStartFailureTransport, ok bool) {
+	if u.kind != GetLiveTargetResultLiveTargetLifecycleTransportKindStartFailed {
+		return
+	}
+	return u.StartFailed, true
+}
+
+// SetStartFailed selects the start_failed branch.
+func (u *GetLiveTargetResultLiveTargetLifecycleTransport) SetStartFailed(value *GetLiveTargetResultLiveTargetStartFailureTransport) {
+	u.kind = GetLiveTargetResultLiveTargetLifecycleTransportKindStartFailed
+	u.StartFailed = value
+}
+
 // Validate checks that one complete branch is selected.
 func (u GetLiveTargetResultLiveTargetLifecycleTransport) Validate() error {
 	switch u.kind {
@@ -63057,10 +63130,15 @@ func (u GetLiveTargetResultLiveTargetLifecycleTransport) Validate() error {
 			return goa.MissingFieldError("value", "GetLiveTargetResultLiveTargetLifecycleTransport")
 		}
 		return nil
+	case GetLiveTargetResultLiveTargetLifecycleTransportKindStartFailed:
+		if u.StartFailed == nil {
+			return goa.MissingFieldError("value", "GetLiveTargetResultLiveTargetLifecycleTransport")
+		}
+		return nil
 	case "":
 		return goa.MissingFieldError("state", "GetLiveTargetResultLiveTargetLifecycleTransport")
 	default:
-		return goa.InvalidEnumValueError("state", u.kind, []any{string(GetLiveTargetResultLiveTargetLifecycleTransportKindNone), string(GetLiveTargetResultLiveTargetLifecycleTransportKindStarting), string(GetLiveTargetResultLiveTargetLifecycleTransportKindRunning), string(GetLiveTargetResultLiveTargetLifecycleTransportKindNotConfirmedStopped), string(GetLiveTargetResultLiveTargetLifecycleTransportKindEnded)})
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(GetLiveTargetResultLiveTargetLifecycleTransportKindNone), string(GetLiveTargetResultLiveTargetLifecycleTransportKindStarting), string(GetLiveTargetResultLiveTargetLifecycleTransportKindRunning), string(GetLiveTargetResultLiveTargetLifecycleTransportKindNotConfirmedStopped), string(GetLiveTargetResultLiveTargetLifecycleTransportKindEnded), string(GetLiveTargetResultLiveTargetLifecycleTransportKindStartFailed)})
 	}
 }
 
@@ -63081,6 +63159,8 @@ func (u GetLiveTargetResultLiveTargetLifecycleTransport) MarshalJSON() ([]byte, 
 		value = u.NotConfirmedStopped
 	case GetLiveTargetResultLiveTargetLifecycleTransportKindEnded:
 		value = u.Ended
+	case GetLiveTargetResultLiveTargetLifecycleTransportKindStartFailed:
+		value = u.StartFailed
 	default:
 		return nil, fmt.Errorf("unexpected GetLiveTargetResultLiveTargetLifecycleTransport branch %q", u.kind)
 	}
@@ -75432,6 +75512,15 @@ func EncodeGetLiveTargetResult(in *highbay.LiveTargetStatus) ([]byte, error) {
 			}
 			u := liveTargetValue
 			u.SetEnded((*GetLiveTargetResultLiveTargetEndedTransport)(obj))
+			liveTargetValue = u
+		case "start_failed":
+			actual, _ := in.LiveTarget.AsStartFailed()
+			var obj *GetLiveTargetResultLiveTargetStartFailureTransport
+			if actual != nil {
+				obj = encodeLiveTargetStartFailureToGetLiveTargetResultLiveTargetStartFailureTransport(actual)
+			}
+			u := liveTargetValue
+			u.SetStartFailed((*GetLiveTargetResultLiveTargetStartFailureTransport)(obj))
 			liveTargetValue = u
 		}
 		body.LiveTarget = &liveTargetValue
@@ -91612,6 +91701,17 @@ func encodeLiveTargetNoneToGetLiveTargetResultLiveTargetNoneTransport(v *highbay
 func encodeLiveTargetNotConfirmedStoppedToGetLiveTargetResultLiveTargetNotConfirmedStoppedTransport(v *highbay.LiveTargetNotConfirmedStopped) *GetLiveTargetResultLiveTargetNotConfirmedStoppedTransport {
 	res := &GetLiveTargetResultLiveTargetNotConfirmedStoppedTransport{
 		CandidateCommit: &v.CandidateCommit,
+		Message:         &v.Message,
+	}
+
+	return res
+}
+
+func encodeLiveTargetStartFailureToGetLiveTargetResultLiveTargetStartFailureTransport(v *highbay.LiveTargetStartFailure) *GetLiveTargetResultLiveTargetStartFailureTransport {
+	res := &GetLiveTargetResultLiveTargetStartFailureTransport{
+		CandidateCommit: &v.CandidateCommit,
+		FailedAt:        &v.FailedAt,
+		FailedStep:      &v.FailedStep,
 		Message:         &v.Message,
 	}
 

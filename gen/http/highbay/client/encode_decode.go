@@ -1322,6 +1322,7 @@ func EncodeStartLiveTargetRequest(encoder func(*http.Request) goahttp.Encoder) f
 //   - "no_build" (type *goa.ServiceError): http.StatusConflict
 //   - "tests_not_accepted" (type *goa.ServiceError): http.StatusConflict
 //   - "no_test_layout" (type *goa.ServiceError): http.StatusConflict
+//   - "live_model_required" (type *goa.ServiceError): http.StatusConflict
 //   - "live_target_unavailable" (type *goa.ServiceError): http.StatusNotImplemented
 //   - "live_target_failed" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
@@ -1435,6 +1436,20 @@ func DecodeStartLiveTargetResponse(decoder func(*http.Response) goahttp.Decoder,
 					return nil, goahttp.ErrValidationError("highbay", "start_live_target", err)
 				}
 				return nil, NewStartLiveTargetNoTestLayout(&body)
+			case "live_model_required":
+				var (
+					body StartLiveTargetLiveModelRequiredResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "start_live_target", err)
+				}
+				err = ValidateStartLiveTargetLiveModelRequiredResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "start_live_target", err)
+				}
+				return nil, NewStartLiveTargetLiveModelRequired(&body)
 			default:
 				body, err := io.ReadAll(resp.Body)
 				if err != nil {
@@ -27999,6 +28014,20 @@ func unmarshalLiveTargetEndedResponseBodyToHighbayLiveTargetEnded(v *LiveTargetE
 		CandidateCommit: *v.CandidateCommit,
 		StartedAt:       *v.StartedAt,
 		EndedAt:         *v.EndedAt,
+		Message:         *v.Message,
+	}
+
+	return res
+}
+
+// unmarshalLiveTargetStartFailureResponseBodyToHighbayLiveTargetStartFailure
+// builds a value of type *highbay.LiveTargetStartFailure from a value of type
+// *LiveTargetStartFailureResponseBody.
+func unmarshalLiveTargetStartFailureResponseBodyToHighbayLiveTargetStartFailure(v *LiveTargetStartFailureResponseBody) *highbay.LiveTargetStartFailure {
+	res := &highbay.LiveTargetStartFailure{
+		CandidateCommit: *v.CandidateCommit,
+		FailedAt:        *v.FailedAt,
+		FailedStep:      *v.FailedStep,
 		Message:         *v.Message,
 	}
 

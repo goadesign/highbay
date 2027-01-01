@@ -1,11 +1,11 @@
-// LiveTrialPanel renders the inline Validate "Try it live" tab without a modal dialog.
-// It shows observed endpoints only for the exact candidate commit being validated and never
-// auto-starts a build on tab open.
+// LiveTrialPanel renders the inline Validate "Try it live" tab. The person starts and
+// stops the exact candidate commit being validated, and the tab shows what the server
+// observes about it: opening the tab starts nothing.
 import React from "react";
 import type { LiveTargetStatus, LiveTargetTrialRef, ModelConnection, Operations } from "../../types";
 import {
-  LinkButton, PillSwitch, ProjectChannelAudience, Select, Textarea, TextInput, WorkspaceReloadContext,
-  WorkspaceWriteButton,
+  Alert, Button, LinkButton, ModalDialog, PillSwitch, ProjectChannelAudience, Select, Textarea, TextInput,
+  WorkspaceReloadContext, WorkspaceWriteButton,
 } from "../../ui";
 import { formatVerificationEnvironment } from "./verification-model";
 
@@ -18,6 +18,8 @@ function formatProviderName(provider: string): string {
   return PROVIDER_LABELS[provider] ?? provider;
 }
 
+// RunningApp is the live target while it runs.
+type RunningApp = Extract<LiveTargetStatus["live_target"], { state: "running" }>;
 type TrialProvider = NonNullable<Operations["configure_model"]["request"]["provider"]>;
 export type TrialModelDraft = { kind: "direct"; provider: TrialProvider; model: string } |
   { kind: "gateway"; address: string };
@@ -29,31 +31,69 @@ export interface LiveTrialDraft {
   modelDraft: TrialModelDraft | null;
 }
 
+// LiveTrialOperation is the tab action, other than Start, whose reply is due.
+export type LiveTrialOperation = "send_team_message" | "stop_live_target" | "configure_model";
+
+// LiveTrialStart is a press of Start locally that the live target does not
+// show yet: sending has no reply so far; refused says why the server started
+// nothing, and modelRequired that choosing a model is the next step;
+// unconfirmed lost its reply, so the app may be starting.
+export type LiveTrialStart =
+  | { state: "sending" }
+  | { state: "refused"; message: string; modelRequired: boolean }
+  | { state: "unconfirmed" };
+
 export interface LiveTrialPanelProps {
   selection: LiveTargetTrialRef;
   live?: LiveTargetStatus;
   nextModel?: ModelConnection;
+  // start is this result's latest press of Start locally, until the live
+  // target shows what it did.
+  start?: LiveTrialStart;
+  // cannotStart says why this result can never be started, such as one from an
+  // earlier version of its build, and links where to go instead. The server
+  // refuses every other case itself.
+  cannotStart?: React.ReactNode;
+  // operatorTests means the operator's own evaluator starts the app. Highbay
+  // cannot tell then whether the app uses a model, so the choice stays offered.
+  operatorTests?: boolean;
   builderServices?: readonly string[];
   checking: boolean;
   verified: boolean;
   pending: boolean;
+  // operation is the sent action whose reply is due, so only its button says so.
+  operation?: LiveTrialOperation;
   error?: string;
   notice?: string;
   draft: LiveTrialDraft;
   onChangeDraft: (patch: Partial<LiveTrialDraft>) => void;
   onOpenChannel?: () => void;
   onAsk: (text: string, service?: string) => Promise<boolean>;
+  onStart: () => void;
+  // onCheckAgain reads the live target after a start whose reply was lost.
+  onCheckAgain: () => void;
   onStop: (candidateCommit: string) => void;
-  onConfigure: (model: Operations["configure_model"]["request"]) => void;
+  // onConfigure saves the model for the next start and reports whether it did.
+  onConfigure: (model: Operations["configure_model"]["request"]) => Promise<boolean>;
 }
 
+// UNBUILT_RESULT words a failure before the app ran for the person. The
+// server's message names the Builder's tool for it. Once the app ran, and for
+// an operator's own evaluator, the server's message is already the person's.
+const UNBUILT_RESULT = {
+  prepare: "Highbay couldn’t prepare this result’s files. Try again. If that doesn’t help, ask the Builder to check them.",
+  build: "The services or acceptance tests didn’t build. Ask the Builder to fix the services, or the Tester to fix the tests. Then start the new result.",
+};
+
 // LiveTrialPanel matches the observed candidate before showing its endpoints or Stop.
+// What is happening and its one action keep the same place in every state, so the
+// button the person pressed stays put, with its focus, while the app starts and runs.
 export function LiveTrialPanel({
-  selection, live, nextModel, builderServices = [], checking, verified,
-  pending, error, notice, draft, onChangeDraft, onOpenChannel, onAsk, onStop, onConfigure,
+  selection, live, nextModel, start, cannotStart, operatorTests = false, builderServices = [], checking, verified,
+  pending, operation, error, notice, draft, onChangeDraft, onOpenChannel, onAsk, onStart, onCheckAgain, onStop, onConfigure,
 }: LiveTrialPanelProps) {
   const askAudienceID = React.useId();
-  const startAudienceID = React.useId();
+  const [confirmingReplace, setConfirmingReplace] = React.useState(false);
   const serviceKey = draft.serviceKey || selection.service_key || "";
   const words = draft.words;
   const modelDraft = draft.modelDraft;
@@ -78,8 +118,43 @@ export function LiveTrialPanel({
   // from an earlier build keeps the words and sends nothing until Reload.
   const requiresReload = React.useContext(WorkspaceReloadContext) !== undefined;
   const canAsk = !pending && canAskBuilder && !requiresReload && words.trim() !== "";
-  const preparing = observed?.state === "starting" && observed.candidate_commit === selection.candidate_commit;
-  const askingStart = observed !== undefined && running === undefined && observed.state !== "not_confirmed_stopped" && !preparing;
+  const starting = running === undefined && (start?.state === "sending" ||
+    (observed?.state === "starting" && observed.candidate_commit === selection.candidate_commit));
+  // other is another result's app, which a start of this one stops.
+  const other = observed?.state === "running" && running === undefined ? observed : undefined;
+  const otherStarting = observed?.state === "starting" && !starting;
+  // settled is how this result's app last ended, when it is this result's.
+  const settled = (observed?.state === "ended" || observed?.state === "start_failed") &&
+    observed.candidate_commit === selection.candidate_commit ? observed : undefined;
+  const refused = !starting && running === undefined && start?.state === "refused" ? start : undefined;
+  const unconfirmed = !starting && running === undefined && start?.state === "unconfirmed";
+  const modelRequired = refused?.modelRequired === true;
+  const failure = refused !== undefined && !modelRequired ? refused.message
+    : refused === undefined && settled?.state === "start_failed"
+      ? (settled.failed_step === "start" || operatorTests ? settled.message : UNBUILT_RESULT[settled.failed_step])
+      : undefined;
+  const canStart = observed !== undefined && running === undefined && !unconfirmed && !otherStarting &&
+    cannotStart === undefined && observed.state !== "not_confirmed_stopped";
+  // Starting this result discards the prompt wording the other app is trying.
+  const discarded = other?.prompts ?? [];
+  const requestStart = () => {
+    if (discarded.length > 0) setConfirmingReplace(true);
+    else onStart();
+  };
+  // Saving the model a start needed closes the form, so a reader whose focus
+  // was there continues at the app's own button. When saving opens the question
+  // at once, closing the question does the same.
+  const action = React.useRef<HTMLButtonElement>(null);
+  const modelWasRequired = React.useRef(modelRequired);
+  React.useEffect(() => {
+    const was = modelWasRequired.current;
+    modelWasRequired.current = modelRequired;
+    if (was && !modelRequired && document.activeElement === document.body) action.current?.focus();
+  }, [modelRequired]);
+  // An app that runs without a model has no agents to choose one for, unless
+  // the operator's evaluator started it. An unsaved choice always stays in view.
+  const offersModel = nextModel !== undefined && (modelRequired || operatorTests || modelDraft !== null ||
+    (running === undefined ? nextModel.connection.kind !== "none" : running.active_model.connection.kind !== "none"));
 
   return (
     <section id="live-trial-panel" className="trial-panel surface-card" aria-label="Try it live">
@@ -90,8 +165,24 @@ export function LiveTrialPanel({
           <LinkButton variant="text" onClick={onOpenChannel}>Open Project channel</LinkButton>
         )}
         {observed === undefined && error === undefined ? <p role="status">Checking what is running…</p> : null}
-        {observed?.state === "not_confirmed_stopped" ? <p role="alert">{observed.message}</p> : null}
-        {preparing ? <p role="status">This result is starting.</p> : null}
+        {observed?.state === "not_confirmed_stopped" ? <Alert variant="destructive" role="alert">{observed.message}</Alert> : null}
+        {failure === undefined ? null : (
+          <Alert variant="destructive" role="alert">
+            <strong>Couldn’t start locally</strong>
+            <p>{failure}</p>
+          </Alert>
+        )}
+        {modelRequired ? <Alert variant="warning" role="alert">This app uses a model. Choose one to start it.</Alert> : null}
+        {unconfirmed ? (
+          <Alert variant="warning" role="alert">Highbay couldn’t confirm whether it started.</Alert>
+        ) : null}
+        {starting ? <p role="status">Starting locally…</p> : null}
+        {canStart && !starting && failure === undefined && refused === undefined && other === undefined ? (
+          <p>{settled?.state === "ended" ? "The running app stopped on its own." : "This result isn’t running."}</p>
+        ) : null}
+        {canStart && other !== undefined ? <p>Another result is running locally. Starting this one stops it.</p> : null}
+        {otherStarting ? <p role="status">Another result is starting. You can start this one when it finishes.</p> : null}
+        {cannotStart === undefined || observed === undefined || running !== undefined || starting ? null : cannotStart}
         {running === undefined ? null : (
           <>
             {checking
@@ -99,13 +190,31 @@ export function LiveTrialPanel({
               : verified
                 ? <p>The verified result is running locally{running.environment === undefined ? "" : ` (${formatVerificationEnvironment(running.environment)})`}.</p>
                 : <p>The assembled build is running locally{running.environment === undefined ? "" : ` (${formatVerificationEnvironment(running.environment)})`}.</p>}
-            {services.length === 0 ? <p><code>{running.url}</code></p> : (
+          </>
+        )}
+        <TrialAction
+          ref={action}
+          action={running !== undefined ? "stop" : starting ? "starting" : unconfirmed ? "check" : canStart && !modelRequired ? "start" : undefined}
+          again={failure === undefined ? undefined
+            : refused !== undefined || (settled?.state === "start_failed" && settled.failed_step === "build") ? "after_fix" : "now"}
+          pending={pending}
+          stopping={operation === "stop_live_target"}
+          onStart={requestStart}
+          onCheckAgain={onCheckAgain}
+          onStop={() => { if (running !== undefined) onStop(running.candidate_commit); }}
+        />
+        {starting ? (
+          <p className="highbay-muted">Building and starting this result can take a few minutes. You can leave this tab and come back.</p>
+        ) : null}
+        {running === undefined ? null : (
+          <>
+            {services.length === 0 ? <p><TrialAddress url={running.url} /></p> : (
               <dl className="trial-services">
                 {services.map((item) => (
                   <React.Fragment key={item.service_key}>
                     <dt>{item.service_key}</dt>
                     <dd>
-                      <code>{item.url}</code>
+                      <TrialAddress url={item.url} />
                       {item.available_prompts.length === 0 ? null : <small>Prompts: {item.available_prompts.join(", ")}</small>}
                     </dd>
                   </React.Fragment>
@@ -114,13 +223,10 @@ export function LiveTrialPanel({
             )}
             {running.prompts.length === 0 ? null : (
               <section className="trial-overrides">
-                <h2>Prompt overrides in use</h2>
+                <h2>Changed prompt wording</h2>
                 <ul>
                   {running.prompts.map((prompt) => (
-                    <li key={JSON.stringify([prompt.service_key, prompt.prompt_id])}>
-                      {prompt.service_key === undefined ? null : <>{prompt.service_key} · </>}
-                      <code>{prompt.prompt_id}</code> · {prompt.version}
-                    </li>
+                    <TrialPrompt key={JSON.stringify([prompt.service_key, prompt.prompt_id])} prompt={prompt} />
                   ))}
                 </ul>
               </section>
@@ -170,50 +276,94 @@ export function LiveTrialPanel({
                 />
               </label>
               <ProjectChannelAudience id={askAudienceID} notify={`${trialBuilder(requestedSubject)} and anyone you @mention`} />
-              <WorkspaceWriteButton type="submit" variant="primary" disabled={!canAsk}>
-                {pending ? "Sending…" : "Ask Builder"}
+              <WorkspaceWriteButton type="submit" variant="secondary" disabled={!canAsk}>
+                {operation === "send_team_message" ? "Sending…" : "Ask Builder"}
               </WorkspaceWriteButton>
             </form>
-            <WorkspaceWriteButton variant="ghost" disabled={pending} onClick={() => onStop(running.candidate_commit)}>
-              {pending ? "Stopping…" : "Stop running result"}
-            </WorkspaceWriteButton>
           </>
         )}
-        {askingStart ? (
-          <>
-            {observed.state === "running" ? <p>A different result is running.</p>
-              : observed.state === "ended" ? <p>{observed.message}</p>
-              : observed.state === "starting" ? <p>Another result is starting.</p>
-              : <p>This build isn’t running.</p>}
-            {availableServiceKeys.length > 1 ? (
-              <label className="trial-service-choice">
-                Service
-                <Select
-                  aria-label="Service"
-                  value={requestedSubject ?? availableServiceKeys[0]}
-                  options={availableServiceKeys.map((key) => ({ value: key, label: key }))}
-                  onValueChange={setServiceKey}
-                />
-              </label>
-            ) : null}
-            <ProjectChannelAudience id={startAudienceID} notify={trialBuilder(requestedSubject)} />
-            <WorkspaceWriteButton variant="primary" disabled={pending || !canAskBuilder} aria-describedby={startAudienceID} onClick={() => void onAsk("Start this result so I can try it.", requestedSubject)}>
-              {pending ? "Sending…" : "Ask a Builder to start it"}
-            </WorkspaceWriteButton>
-          </>
-        ) : null}
-        {nextModel === undefined ? null : (
+        {nextModel === undefined || !offersModel ? null : (
           <TrialModel
             model={nextModel}
             active={running?.active_model}
+            required={modelRequired}
             pending={pending}
+            saving={operation === "configure_model"}
             draft={modelDraft}
             onChangeDraft={setModelDraft}
-            onConfigure={onConfigure}
+            onConfigure={(model) => {
+              // A start that waited only for the model continues once it is saved.
+              void onConfigure(model).then((saved) => { if (saved && modelRequired) requestStart(); });
+            }}
           />
         )}
       </div>
+      <ModalDialog
+        id="live-trial-replace"
+        open={confirmingReplace && canStart && discarded.length > 0}
+        title="Start this result?"
+        onClose={() => setConfirmingReplace(false)}
+        returnFocusTo={() => action.current}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setConfirmingReplace(false)}>Cancel</Button>
+            <WorkspaceWriteButton variant="primary" disabled={pending} onClick={() => {
+              setConfirmingReplace(false);
+              onStart();
+            }}>Start this result</WorkspaceWriteButton>
+          </>
+        }
+      >
+        <p>Another result is running with changed prompt wording. Starting this one stops it and discards any wording that isn’t committed.</p>
+        <ul>{discarded.map((prompt) => <TrialPrompt key={JSON.stringify([prompt.service_key, prompt.prompt_id])} prompt={prompt} />)}</ul>
+      </ModalDialog>
     </section>
+  );
+}
+
+// TrialAction is the tab's one action on the app. Every state renders the same
+// button, so a press keeps its place and focus as the app starts and runs.
+function TrialAction({ ref, action, again, pending, stopping, onStart, onCheckAgain, onStop }: {
+  ref: React.Ref<HTMLButtonElement>;
+  action: "start" | "starting" | "check" | "stop" | undefined;
+  // again is set after a start of this result went wrong. A refusal and a
+  // failed build name what has to change first, so trying again isn't the step
+  // to emphasize.
+  again?: "now" | "after_fix";
+  pending: boolean;
+  stopping: boolean;
+  onStart: () => void;
+  onCheckAgain: () => void;
+  onStop: () => void;
+}) {
+  if (action === undefined) return null;
+  const label = action === "starting" ? "Starting…" : action === "check" ? "Check again"
+    : action === "stop" ? (stopping ? "Stopping…" : "Stop") : again === undefined ? "Start locally" : "Try again";
+  return (
+    <WorkspaceWriteButton
+      ref={ref}
+      variant={action === "starting" || (action === "start" && again !== "after_fix") ? "primary" : "secondary"}
+      busy={action === "starting" || stopping}
+      disabled={pending && !stopping && action !== "starting"}
+      onClick={action === "stop" ? onStop : action === "check" ? onCheckAgain : onStart}
+    >
+      {label}
+    </WorkspaceWriteButton>
+  );
+}
+
+// TrialAddress opens one of the running app's addresses in a new tab.
+function TrialAddress({ url }: { url: string }) {
+  return <a className="trial-address" href={url} target="_blank" rel="noopener noreferrer"><code>{url}</code></a>;
+}
+
+// TrialPrompt names one prompt whose wording the running app is trying.
+function TrialPrompt({ prompt }: { prompt: RunningApp["prompts"][number] }) {
+  return (
+    <li>
+      {prompt.service_key === undefined ? null : <>{prompt.service_key} · </>}
+      <code>{prompt.prompt_id}</code> · {prompt.version}
+    </li>
   );
 }
 
@@ -223,11 +373,15 @@ function trialBuilder(service: string | undefined): string {
   return service === undefined ? "Builder" : "Builder · " + service;
 }
 
-// TrialModel edits the model for the next launch and shows the active choice separately.
-function TrialModel({ model, active, pending, draft, onChangeDraft, onConfigure }: {
+// TrialModel names the model in use and the one chosen for the next start. The
+// form opens for a start that needs a model, or when the person changes the choice.
+function TrialModel({ model, active, required, pending, saving, draft, onChangeDraft, onConfigure }: {
   model: ModelConnection;
   active?: ModelConnection;
+  // required means the last start was refused because no model is chosen.
+  required: boolean;
   pending: boolean;
+  saving: boolean;
   draft: TrialModelDraft | null;
   onChangeDraft: (next: TrialModelDraft | null) => void;
   onConfigure: (model: Operations["configure_model"]["request"]) => void;
@@ -237,23 +391,41 @@ function TrialModel({ model, active, pending, draft, onChangeDraft, onConfigure 
   const choice = draft ?? (saved.kind === "gateway" ? { kind: "gateway", address: saved.gateway_addr }
     : { kind: "direct", provider: saved.kind === "direct" ? saved.provider : "anthropic", model: saved.kind === "direct" ? saved.model_name : "" });
   const current = active?.connection;
-  const savedLabel = saved.kind === "none" ? "No model configured"
+  const savedLabel = saved.kind === "none" ? "None chosen"
     : saved.kind === "gateway" ? saved.gateway_addr : `${formatProviderName(saved.provider)} · ${saved.model_name}`;
-  const currentLabel = current === undefined ? undefined : current.kind === "none" ? "No model configured"
+  const currentLabel = current === undefined ? undefined : current.kind === "none" ? "None"
     : current.kind === "gateway" ? current.gateway_addr : `${formatProviderName(current.provider)} · ${current.model_name}`;
   const valid = choice.kind === "gateway" ? choice.address.trim() !== "" : choice.model.trim() !== "";
   // A page from an earlier build keeps the choice and saves nothing until Reload.
   const requiresReload = React.useContext(WorkspaceReloadContext) !== undefined;
   const canSave = valid && !pending && !requiresReload;
+  // Opening or closing the form removes the button that did it, so a reader
+  // whose focus was there continues at the form, or at Change once it closes.
+  // Focus that moved elsewhere stays there, and a page that opens with an
+  // unsaved choice doesn't take it. The tab places focus after a required form.
+  const editing = required || draft !== null;
+  const form = React.useRef<HTMLFormElement>(null);
+  const change = React.useRef<HTMLButtonElement>(null);
+  const shown = React.useRef({ editing: editing && !required, required: false });
+  React.useEffect(() => {
+    const last = shown.current;
+    shown.current = { editing, required };
+    if (last.editing === editing || document.activeElement !== document.body) return;
+    if (editing) form.current?.querySelector("input")?.focus();
+    else if (!last.required) change.current?.focus();
+  }, [editing, required]);
   return (
     <section className="trial-model" aria-label="Model for agents in your app">
       <h3 className="trial-model-heading">Model for agents in your app</h3>
       <div className="trial-model-body">
-        {current === undefined ? null : current.kind === "none"
-          ? <p>Not configured — agents inside the running app cannot answer until a model is set.</p>
-          : <p>In use · {currentLabel}</p>}
-        {currentLabel === savedLabel ? null : <p>Next start · {savedLabel}</p>}
-        <form className="trial-form" onSubmit={(event) => {
+        {currentLabel === undefined ? null : <p>In use · {currentLabel}</p>}
+        {required || currentLabel === savedLabel ? null : <p>{currentLabel === undefined ? savedLabel : `Next start · ${savedLabel}`}</p>}
+        {editing ? null : (
+          <LinkButton ref={change} variant="text" aria-label="Change the model for the next start" onClick={() => setDraft(choice)}>
+            {saved.kind === "none" ? "Choose" : "Change"}
+          </LinkButton>
+        )}
+        {!editing ? null : <form ref={form} className="trial-form" onSubmit={(event) => {
           event.preventDefault();
           if (!canSave) return;
           onConfigure(choice.kind === "gateway" ? { gateway_addr: choice.address.trim() }
@@ -328,10 +500,13 @@ function TrialModel({ model, active, pending, draft, onChangeDraft, onConfigure 
               </label>
             </>
           )}
-          <WorkspaceWriteButton type="submit" variant="secondary" disabled={!canSave}>
-            {pending ? "Saving…" : "Use for next start"}
-          </WorkspaceWriteButton>
-        </form>
+          <div className="trial-model-actions">
+            <WorkspaceWriteButton type="submit" variant={required ? "primary" : "secondary"} disabled={!canSave}>
+              {saving ? "Saving…" : required ? "Use this model and start" : "Use for next start"}
+            </WorkspaceWriteButton>
+            {required ? null : <Button variant="ghost" onClick={() => setDraft(null)}>Cancel</Button>}
+          </div>
+        </form>}
       </div>
     </section>
   );

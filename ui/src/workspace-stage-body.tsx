@@ -61,6 +61,7 @@ import type { AgentsController } from "./workspace-agents-controller";
 import type { BuildErrorNotice, designBuildRecovery, ProposalActionNotice } from "./workspace-build-admission";
 import { pressNoticeText, type BuildPressNotice } from "./workspace-build-unconfirmed";
 import type { CompanionController } from "./workspace-companion-controller";
+import { cannotStartResult } from "./workspace-live-trial";
 import { latestFromEarlierProposal, type WorkspaceNavigationOptions } from "./workspace-navigation";
 import {
   confirmationFor, proposalReviewArrival, reviseAnswersMessage, selectedDesignRevisionFor,
@@ -419,13 +420,20 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const trialChecking = target?.id === run.target_id &&
       assembledCommit === run.candidate_commit &&
       latestRun?.state === "running";
+    // A start names the open build's request and runs its current version, so a
+    // result of an earlier version, or of an ended build, has nothing to start.
+    const startChange = run.target_id === history.current_target_id ? openBuild?.change_id : undefined;
     const liveTrial: VerdictLiveTrial | undefined = !completed?.report.passed || markedMerged !== undefined ? undefined : {
       live: trialMatchesRun ? companionState.trialLive : undefined,
       nextModel: trialMatchesRun ? companionState.trialModel : undefined,
+      start: companionState.trialStart?.commit === run.candidate_commit ? companionState.trialStart : undefined,
+      cannotStart: startChange !== undefined ? undefined
+        : cannotStartResult(openBuild !== undefined && history.current_target_id !== undefined, currentResult),
       builderServices,
       checking: trialChecking,
       verified: passed,
-      pending: companionState.trialPending || disabled,
+      pending: companionState.trialPending !== undefined || disabled,
+      operation: companionState.trialPending,
       error: trialMatchesRun ? (companionState.trialActionError ?? companionState.trialReadError) : undefined,
       notice: trialMatchesRun ? companionState.trialNotice : undefined,
       draft: companion.trialDraftFor(run.candidate_commit),
@@ -449,8 +457,10 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           "Request sent to the Builder.",
         );
       },
+      onStart: () => { if (startChange !== undefined) void companion.startLiveTrial(run.candidate_commit, startChange); },
+      onCheckAgain: () => void companion.checkLiveTrial(),
       onStop: (candidate_commit) => void companion.updateLiveTrial(run.candidate_commit, "stop_live_target", { candidate_commit }),
-      onConfigure: (model) => void companion.updateLiveTrial(run.candidate_commit, "configure_model", model, "Model saved for the next start."),
+      onConfigure: (model) => companion.updateLiveTrial(run.candidate_commit, "configure_model", model, "Model saved for the next start."),
     };
     return (
       <VerdictView

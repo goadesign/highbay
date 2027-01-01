@@ -1015,6 +1015,19 @@ func EncodeStartLiveTargetError(encoder func(context.Context, http.ResponseWrite
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusConflict)
 			return enc.Encode(body)
+		case "live_model_required":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStartLiveTargetLiveModelRequiredResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
 		case "live_target_unavailable":
 			var res *goa.ServiceError
 			errors.As(v, &res)
@@ -21197,6 +21210,20 @@ func marshalHighbayLiveTargetEndedToLiveTargetEndedResponseBody(v *highbay.LiveT
 		CandidateCommit: v.CandidateCommit,
 		StartedAt:       v.StartedAt,
 		EndedAt:         v.EndedAt,
+		Message:         v.Message,
+	}
+
+	return res
+}
+
+// marshalHighbayLiveTargetStartFailureToLiveTargetStartFailureResponseBody
+// builds a value of type *LiveTargetStartFailureResponseBody from a value of
+// type *highbay.LiveTargetStartFailure.
+func marshalHighbayLiveTargetStartFailureToLiveTargetStartFailureResponseBody(v *highbay.LiveTargetStartFailure) *LiveTargetStartFailureResponseBody {
+	res := &LiveTargetStartFailureResponseBody{
+		CandidateCommit: v.CandidateCommit,
+		FailedAt:        v.FailedAt,
+		FailedStep:      v.FailedStep,
 		Message:         v.Message,
 	}
 

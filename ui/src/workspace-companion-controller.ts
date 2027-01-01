@@ -1,9 +1,7 @@
-// Companion dialogs and drawers controller: inline Live Trial reads/actions,
-// Design Notes/Updates, Editable Path, Support & Reference.
-import type {
-  LiveTargetStatus, ModelConnection, Operations, ProposalSource, TraceSpan,
-} from "./types";
-import type { LiveTrialDraft, TrialModelDraft } from "./features/verdict/live-trial-panel";
+// Companion dialogs and drawers controller: Design Notes/Updates, Editable Path,
+// Support & Reference. It shares its state with the Try it live and History
+// actions, which live in their own modules.
+import type { Operations, ProposalSource, TraceSpan } from "./types";
 import { draftKey, saveStoredValue, storedValue } from "./browser-storage";
 import { briefCorrectionSubject, isProposalRefreshAddressKey, proposalRefreshDraftKey } from "./domain/corrections";
 import {
@@ -27,6 +25,7 @@ import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import type { DesignNoteCloseLoss, DesignNoteContext, DesignNoteDraft, WorkspaceRequest } from "./workspace-route";
 import type { AgentsController } from "./workspace-agents-controller";
 import { createDesignUpdatesActions, type OpenDesignUpdates } from "./workspace-design-updates";
+import { createLiveTrialActions, emptyLiveTrial } from "./workspace-live-trial";
 import { canFocusCopyRecovery, writeClipboardText } from "./ui";
 
 export interface CompanionControllerHost {
@@ -44,30 +43,9 @@ export interface CompanionControllerHost {
   agents: Pick<AgentsController, "openChannel" | "rememberAcceptedMessage">;
 }
 
-function modelDraftMatchesPayload(
-  draft: TrialModelDraft | null,
-  payload: Operations["send_team_message" | "stop_live_target" | "configure_model"]["request"],
-): boolean {
-  if (draft === null) return false;
-  if (draft.kind === "gateway") {
-    return "gateway_addr" in payload && payload.gateway_addr !== undefined && draft.address.trim() === payload.gateway_addr;
-  }
-  return !("gateway_addr" in payload && payload.gateway_addr !== undefined) &&
-    "provider" in payload && draft.provider === payload.provider &&
-    "model_name" in payload && draft.model.trim() === (payload.model_name ?? "");
-}
-
 export function createCompanionController(host: CompanionControllerHost) {
   const state = {
-    trialCommit: undefined as string | undefined,
-    trialLive: undefined as LiveTargetStatus | undefined,
-    trialModel: undefined as ModelConnection | undefined,
-    trialReadError: undefined as string | undefined,
-    trialActionError: undefined as string | undefined,
-    trialNotice: undefined as string | undefined,
-    trialPending: false,
-    trialDraftCommit: undefined as string | undefined,
-    trialDraft: { serviceKey: "", words: "", modelDraft: null } as LiveTrialDraft,
+    ...emptyLiveTrial(),
     designNote: null as DesignNoteDraft | null,
     sentProposalRequest: null as { subject: ProposalFeedbackSubject; updateID: string } | null,
     sendingDesignNote: false,
@@ -108,6 +86,9 @@ export function createCompanionController(host: CompanionControllerHost) {
     showDesignUpdates, toggleDesignUpdates, openDesignConflict, exitDesignConflict,
     changeDesignUpdate, refreshDesignUpdates, reconcileDesignUpdates, resetDesignUpdates,
   } = createDesignUpdatesActions(state, host);
+  const {
+    trialDraftFor, setTrialDraft, refreshLiveTrial, updateLiveTrial, startLiveTrial, checkLiveTrial, resetLiveTrial,
+  } = createLiveTrialActions(state, host);
   // refusedSaves counts the layout saves the server refused.
   let refusedSaves = 0;
   const pendingStore = createPendingDesignNoteStore(host.draftScope);
@@ -150,96 +131,8 @@ export function createCompanionController(host: CompanionControllerHost) {
     state.proposalRefreshNotice = null;
     resetDesignUpdates();
     clearLayoutSession();
-    state.trialCommit = undefined;
-    state.trialLive = undefined;
-    state.trialModel = undefined;
-    state.trialReadError = undefined;
-    state.trialActionError = undefined;
-    state.trialNotice = undefined;
-    state.trialDraftCommit = undefined;
-    state.trialDraft = { serviceKey: "", words: "", modelDraft: null };
+    resetLiveTrial();
     if (returnToUpdate !== undefined) state.openDesignUpdates = returnToUpdate;
-  }
-
-  function trialDraftFor(candidateCommit: string): LiveTrialDraft {
-    if (state.trialDraftCommit !== candidateCommit) {
-      return { serviceKey: "", words: "", modelDraft: null };
-    }
-    return state.trialDraft;
-  }
-
-  function setTrialDraft(candidateCommit: string, patch: Partial<LiveTrialDraft>) {
-    const base = trialDraftFor(candidateCommit);
-    state.trialDraftCommit = candidateCommit;
-    state.trialDraft = { ...base, ...patch };
-    host.render();
-  }
-
-  // refreshLiveTrial reads the observed live target and saved model config only
-  // when the Validate "Try it live" tab is active; it never starts a server and
-  // keeps prior action errors separate from read errors.
-  async function refreshLiveTrial(candidateCommit: string | undefined, signal: AbortSignal): Promise<boolean> {
-    if (candidateCommit === undefined) {
-      return true;
-    }
-    if (state.trialCommit !== candidateCommit) {
-      state.trialCommit = candidateCommit;
-      state.trialLive = undefined;
-      state.trialModel = undefined;
-      state.trialReadError = undefined;
-      state.trialActionError = undefined;
-      state.trialNotice = undefined;
-    }
-    const [live, model] = await Promise.all([
-      host.request("get_live_target", {}, signal),
-      host.request("get_model_connection", {}, signal),
-    ]);
-    if (signal.aborted || (!live.ok && live.kind === "session") || (!model.ok && model.kind === "session")) {
-      return false;
-    }
-    if (state.trialCommit === candidateCommit) {
-      state.trialLive = live.ok ? live.result : undefined;
-      state.trialModel = model.ok ? model.result : undefined;
-      if (!live.ok) state.trialReadError = live.message;
-      else if (!model.ok) state.trialReadError = model.message;
-      else state.trialReadError = undefined;
-    }
-    return true;
-  }
-
-  async function updateLiveTrial<K extends "send_team_message" | "stop_live_target" | "configure_model">(
-    candidateCommit: string,
-    operation: K,
-    payload: Operations[K]["request"],
-    notice?: string,
-  ): Promise<boolean> {
-    if (state.trialPending || !host.canAct()) return false;
-    state.trialCommit = candidateCommit;
-    state.trialPending = true;
-    state.trialActionError = undefined;
-    state.trialNotice = undefined;
-    host.render();
-    const updated = await host.request(operation, payload);
-    if (state.trialCommit === candidateCommit) {
-      if (updated.ok || updated.status === 409) await host.refresh();
-      if (state.trialCommit === candidateCommit) {
-        if (updated.ok) {
-          state.trialNotice = notice;
-          if (operation === "configure_model" && state.trialDraftCommit === candidateCommit &&
-            modelDraftMatchesPayload(state.trialDraft.modelDraft, payload)) {
-            state.trialDraft = { ...state.trialDraft, modelDraft: null };
-          } else if (operation === "send_team_message" && state.trialDraftCommit === candidateCommit &&
-            "text" in payload && state.trialDraft.words === payload.text) {
-            state.trialDraft = { ...state.trialDraft, words: "" };
-          }
-        } else if (updated.kind !== "session") {
-          state.trialActionError = updated.message;
-        }
-      }
-    }
-    state.trialPending = false;
-    host.render();
-    return updated.ok;
   }
 
   function setCloseGuard(note: DesignNoteDraft, closeGuard: NonNullable<DesignNoteDraft["closeGuard"]>, bumpPrompt = true): false {
@@ -954,7 +847,7 @@ export function createCompanionController(host: CompanionControllerHost) {
 
   return {
     state, resetSession, clearLayoutSession, refresh: host.refresh,
-    trialDraftFor, setTrialDraft, refreshLiveTrial, updateLiveTrial,
+    trialDraftFor, setTrialDraft, refreshLiveTrial, updateLiveTrial, startLiveTrial, checkLiveTrial,
     openDesignNote, draftDesignNote, closeDesignNote, commitDesignNoteSwitch, stopDesignNoteSwitch,
     cancelUnbackedSend, dismissPendingDesignNoteAttempt,
     requestProposalRefresh, pendingProposalRefreshAttempts, dismissProposalRefreshAttempt, cancelUnbackedProposalRefresh,

@@ -104,6 +104,7 @@ const PAGE_OPERATIONS = [
   "highbay#approve_and_merge",
   "highbay#merge_change",
   "highbay#get_live_target",
+  "highbay#start_live_target",
   "highbay#stop_live_target",
   "highbay#get_model_connection",
   "highbay#configure_model",

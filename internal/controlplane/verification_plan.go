@@ -167,11 +167,11 @@ const (
 	refusedNoCommonBase
 )
 
-// testsNotAcceptedBuilderStep tells the Builder what to do now: continue its
+// testsNotAcceptedBuilderStep says what the Builder does now: continue its
 // assigned work, or wait for Highbay if none remains; a live target requires
 // accepted tests, and Highbay starts verification automatically when the
 // build is ready, so no later retry is promised.
-const testsNotAcceptedBuilderStep = "continue your assigned work. If none remains, wait for Highbay. start_live_target requires accepted tests. Highbay starts verification automatically when the build is ready"
+const testsNotAcceptedBuilderStep = "The Builder continues its assigned work, or waits for Highbay if none remains. Trying a result live needs accepted tests. Highbay starts verification automatically when the build is ready."
 
 // Error says what is refused, why and who acts.
 func (r *layoutRefusal) Error() string {
@@ -282,13 +282,13 @@ func (c *ControlPlane) verificationBuild(
 				"change %q has no build for revision %s: the user starts a build on the views page",
 				changeID, revision))
 		}
-		return heldBuild{}, refuseNoBuild(changeID, revision, buildFile{}, false)
+		return heldBuild{}, refuseNoBuild(changeID, revision)
 	}
 	if err != nil {
 		return heldBuild{}, err
 	}
 	if held.file.RequestRevision != revision {
-		return heldBuild{}, refuseNoBuild(changeID, revision, held.file, true)
+		return heldBuild{}, refuseEarlierBuild()
 	}
 	return held, nil
 }
@@ -422,7 +422,8 @@ func (c *ControlPlane) verificationPlanForTests(
 ) (VerificationConfig, error) {
 	var notAccepted testsNotAccepted
 	if errors.As(err, &notAccepted) {
-		// Both verification and live starts are builder operations.
+		// The Builder starts verification; the Builder or the user starts a
+		// live target. The refusal names who acts for both readers.
 		return VerificationConfig{}, refuseTestsNotAccepted(notAccepted.saved)
 	}
 	if err != nil {
@@ -487,13 +488,13 @@ func (c *ControlPlane) testsChoice(
 		switch {
 		case errors.As(err, &missing) && missing.Name == "not_found":
 			// The caller checked the change, so what is missing is its build.
-			return testSelection{}, refuseNoBuild(changeID, revision, buildFile{}, false)
+			return testSelection{}, refuseNoBuild(changeID, revision)
 		case err != nil:
 			return testSelection{}, err
 		}
 		build := held.file
 		if build.RequestRevision != revision {
-			return testSelection{}, refuseNoBuild(changeID, revision, build, true)
+			return testSelection{}, refuseEarlierBuild()
 		}
 		commit := build.writtenSuiteCommit()
 		if commit == "" {
@@ -748,38 +749,40 @@ func verifierRuns(v verifier) *VerificationConfig {
 
 // refuseNoBuild is testsChoice's no_build refusal of changeID at revision:
 // ownedBuild found no build with a test writer (none was started, or the one
-// started while the project verified with stored settings has none), or the
-// build found is of another revision, which it names. It ends with the
-// user's step.
-func refuseNoBuild(changeID, revision string, build buildFile, found bool) error {
-	if !found {
-		return genhighbay.MakeNoBuild(fmt.Errorf(
-			"change %q has no build with a test writer, so no tests are accepted for revision %s: the user starts a build on the views page",
-			changeID, revision))
-	}
+// started while the project verified with stored settings has none). It ends
+// with the user's step.
+func refuseNoBuild(changeID, revision string) error {
 	return genhighbay.MakeNoBuild(fmt.Errorf(
-		"change %q is built at revision %s, but the revision in force is %s: the user starts a build of revision %s on the views page",
-		changeID, build.RequestRevision, revision, revision))
+		"change %q has no build with a test writer, so no tests are accepted for revision %s: the user starts a build on the views page",
+		changeID, revision))
 }
 
-// refuseTestsNotAccepted names the Tester state and who acts next when the
-// Builder calls verify_change or start_live_target before tests are accepted.
+// refuseEarlierBuild is the no_build refusal of a build made from an earlier
+// revision than the one agreed now. The user can read it on Try it live while
+// an update they agreed to waits for the next build.
+func refuseEarlierBuild() error {
+	return genhighbay.MakeNoBuild(errors.New(
+		"This build is from an earlier version of this request, and a newer version has since been agreed. To try the newer version, the user starts a build for it from Work."))
+}
+
+// refuseTestsNotAccepted names the Tester state and who acts next when
+// verify_change or start_live_target is called before tests are accepted.
 func refuseTestsNotAccepted(saved testWriterAssignment) error {
 	var state, who string
 	switch saved.verdictState() {
 	case testsAssigned:
-		state, who = "assigned", "the test writer writes the required tests and reports them finished"
+		state, who = "assigned", "The Tester writes the required tests and reports them finished."
 	case testsReported:
-		state, who = "reported", "Highbay is checking the test writer's report"
+		state, who = "reported", "Highbay is checking the Tester's report."
 	case testsNeedChanges:
-		state, who = "needs changes", "the test writer fixes Highbay's findings and reports again"
+		state, who = "needs changes", "The Tester fixes Highbay's findings and reports again."
 	case testsCouldNotRun:
 		// Who acts next on a stopped check depends on the saved operation's
 		// current state, which this refusal does not read. It is never the
 		// Builder, and Build shows it to the user.
-		state, who = "could not run", "Highbay's check could not run ("+saved.Reason+"); Build shows who acts next"
+		state, who = "could not run", "Highbay's check could not run ("+saved.Reason+"). Build shows who acts next."
 	}
-	return genhighbay.MakeTestsNotAccepted(fmt.Errorf("the tests of this build are not accepted; their state is %s: %s; your step: %s", state, who, testsNotAcceptedBuilderStep))
+	return genhighbay.MakeTestsNotAccepted(fmt.Errorf("The tests of this build are not accepted (%s). %s %s", state, who, testsNotAcceptedBuilderStep))
 }
 
 // refuseApprovalTestsNotAccepted is approve_merge's tests_not_accepted refusal
