@@ -13,11 +13,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestBuildGenerationRefusesBeforeWriting checks real worker readiness and
-// stale-revision refusals against a previously generated builder file.
+// TestBuildGenerationRefusesBeforeWriting checks real worker readiness
+// refusals against a previously generated builder file.
 func TestBuildGenerationRefusesBeforeWriting(t *testing.T) {
 	t.Parallel()
-	for _, state := range []string{"unread", "dropped", "off branch", "stale revision", "busy"} {
+	for _, state := range []string{"unread", "dropped", "off branch", "busy"} {
 		t.Run(state, func(t *testing.T) {
 			_, cp, card, assignment := buildGenerationFixture(t, ".")
 			working := assignment.WorkingFolder
@@ -41,13 +41,6 @@ func TestBuildGenerationRefusesBeforeWriting(t *testing.T) {
 				require.NoError(t, err)
 			case "off branch":
 				runGitForTest(t, working, "switch", "--quiet", "--detach")
-			case "stale revision":
-				record := loadMetadataRecord(t, cp, card.ChangeID)
-				record.card.Prompt += " More agreed work."
-				var err error
-				record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, record.designCommit)
-				require.NoError(t, err)
-				saveMetadataRecord(t, cp, record)
 			case "busy":
 				cp.builderCopyTurn <- struct{}{}
 				t.Cleanup(func() { <-cp.builderCopyTurn })
@@ -65,8 +58,6 @@ func TestBuildGenerationRefusesBeforeWriting(t *testing.T) {
 				assert.Equal(t, "copy_off_branch", refusal.Name)
 			case "busy":
 				assertServiceError(t, err, "working_copy_busy")
-			default:
-				assertServiceError(t, err, "conflict")
 			}
 			got, err := os.ReadFile(filepath.Join(working, "design/design.go"))
 			require.NoError(t, err)

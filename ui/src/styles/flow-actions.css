@@ -74,8 +74,32 @@
   color: var(--muted);
 }
 
+.flow-usage .ui-button {
+  justify-content: flex-start;
+  text-align: start;
+}
+
 @media (max-width: 640px) {
+  .flow-actions[data-stacked="true"] .flow-action-list {
+    row-gap: 10px;
+  }
+  .flow-actions[data-stacked="true"] .flow-action {
+    position: relative;
+    min-block-size: 44px;
+  }
+  .flow-actions[data-stacked="true"] .workspace-link {
+    display: inline;
+    min-block-size: 0;
+  }
+  .flow-actions[data-stacked="true"] .workspace-link::after {
+    /* Tap the whole row so the link can sit next to its note. */
+    position: absolute;
+    inset: 0;
+    content: "";
+  }
   .flow-action .workspace-link,
+  .flow-action-list > .ui-link-button,
+  .flow-other-actions .workspace-link,
   .flow-usage button {
     min-block-size: 44px;
     align-content: center;

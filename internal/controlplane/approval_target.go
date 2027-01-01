@@ -61,7 +61,7 @@ func (c *ControlPlane) approvalTarget(
 		return publishedBuildTarget{}, genhighbay.MakeUnprocessable(errors.New("The selected verification run did not pass."))
 	}
 	if !build.startupMatches(req) {
-		return publishedBuildTarget{}, genhighbay.MakeConflict(errors.New("The approved launch setup changed. Verify this target again before approving."))
+		return publishedBuildTarget{}, genhighbay.MakeConflict(errors.New("The approved service startup changed after this verification run. Run a new check of the current build before approving it."))
 	}
 	latest, found, err := verifyrun.LatestTargetRequest(c.runsDir, owner, target.ID)
 	if err != nil {

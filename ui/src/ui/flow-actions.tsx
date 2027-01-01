@@ -4,7 +4,8 @@ import { flowActionKey, flowStepActions } from "../domain/flow-actions";
 import type { DesignPosition, WalkPath, WorkspaceAddress } from "../domain/journey";
 import type { StudioFlow, StudioFlowStep, StudioSnapshot } from "../types";
 import { restoreDocumentReadingPlace, returningFlowLink } from "./document-reading-place";
-import { Badge, Button } from "./primitives";
+import { Icon } from "./icon";
+import { Badge, LinkButton } from "./primitives";
 import { WorkspaceLink } from "./workspace-bar";
 
 // FlowActions is shared by Flows and Walk so the action and its accompanying
@@ -56,7 +57,7 @@ export function FlowActions({ snapshot, flow, step, address, onNavigate, walk, f
                 variant="accent"
                 flowLink
                 address={address({ kind: "contracts", serviceKey: action.serviceKey, exposure: action.key,
-                  fromFlow: { flowKey: flow.key, stepKey: step.key, walk: walk !== undefined || undefined,
+                  fromFlow: { kind: "step", flowKey: flow.key, stepKey: step.key, walk: walk !== undefined || undefined,
                     path: walk === true ? undefined : walk } })}
                 onNavigate={onNavigate}>
                 {action.name}
@@ -66,9 +67,9 @@ export function FlowActions({ snapshot, flow, step, address, onNavigate, walk, f
             </span>
           ))}
           {hidden <= 0 || focusedTool !== undefined ? null : (
-            <Button variant="ghost" aria-controls={listID} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-              {expanded ? "Show fewer" : `+${hidden} more`}
-            </Button>
+            <LinkButton variant="text" aria-controls={listID} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+              {expanded ? "Show fewer" : `+${hidden} more`}<Icon name={expanded ? "caret" : "chevron"} />
+            </LinkButton>
           )}
         </div>
       </div>

@@ -21,9 +21,9 @@ import (
 
 // VerificationConfig is the operator's Checkpoint 4 configuration: what is
 // built, which evaluator suite runs, and where runs and reports live. A caller
-// of verify_change names only the Change Card revision and the candidate
-// commit; everything here comes from the operator, so a builder cannot choose
-// how its own work is graded.
+// of verify_change names only the Change Card and the candidate commit;
+// everything here comes from the operator, so a builder cannot choose how its
+// own work is graded.
 type VerificationConfig struct {
 	// RunsDir holds one directory per verification run (see verifyrun). It
 	// must be private to the evaluator.
@@ -50,10 +50,10 @@ const writtenTestsNotice = "These tests were written by a separate agent on this
 // control plane without a VerificationConfig.
 var errVerificationUnavailable = errors.New("verification is not configured on this control plane")
 
-// VerifyChange starts Checkpoint 4 verification of a candidate commit for the
-// caller's confirmed Change Card revision and returns at once with the run in
-// the running state. The caller must own the card, the card must be
-// confirmed, and request_revision must be its current revision. Both test
+// VerifyChange starts Checkpoint 4 verification of the open build's assembled
+// commit and returns at once with the run in the running state. The caller must
+// own the card, and its request must be agreed. The run is for the version the
+// build was started from, also after the user agrees to a newer one. Both test
 // sources require the current open build, its read builder assignment and a
 // candidate belonging to that build; verificationPlan then chooses the tests
 // and checks the committed test layout. The run is accepted into its own
@@ -67,7 +67,10 @@ func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyCha
 	if _, none := c.verifier.(noVerification); none {
 		return nil, genhighbay.MakeNotImplemented(errVerificationUnavailable)
 	}
-	if err := c.verifiableCard(principal, p.ChangeID, p.RequestRevision); err != nil {
+	c.mu.RLock()
+	_, err := c.confirmedCard(principal, p.ChangeID)
+	c.mu.RUnlock()
+	if err != nil {
 		return nil, err
 	}
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.start_verification",
@@ -88,7 +91,7 @@ func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyCha
 	}
 	defer releaseTurn()
 	c.mu.RLock()
-	held, err := c.verificationBuild(principal, p.ChangeID, p.RequestRevision)
+	held, err := c.verificationBuild(principal, p.ChangeID)
 	c.mu.RUnlock()
 	if err != nil {
 		return nil, verificationStartInputError(span, p.ChangeID, err)
@@ -354,7 +357,7 @@ func (c *ControlPlane) buildForVerificationStart(
 	if principal.Kind == CallerUser {
 		return c.buildTargetForVerification(ctx, workspace, targetID)
 	}
-	current, err := c.verificationBuild(principal, held.ChangeID, held.RequestRevision)
+	current, err := c.verificationBuild(principal, held.ChangeID)
 	if err != nil {
 		return buildFile{}, err
 	}
@@ -381,24 +384,9 @@ func verificationStartInputError(span trace.Span, changeID string, err error) er
 	return fmt.Errorf("start verification for %q: saved verification inputs could not be read", changeID)
 }
 
-// verifiableCard checks, under the read lock, that principal owns the card
-// changeID, that it is confirmed and that revision is its current revision.
-func (c *ControlPlane) verifiableCard(principal Principal, changeID, revision string) error {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	record, err := c.confirmedCard(principal, changeID)
-	if err != nil {
-		return err
-	}
-	if record.card.RequestRevision != revision {
-		return genhighbay.MakeConflict(fmt.Errorf("request_revision mismatch for %q: got %q, want %q", changeID, revision, record.card.RequestRevision))
-	}
-	return nil
-}
-
 // confirmedCard checks ownership and confirmation under the caller's c.mu.
-// Both verification and live starts use this boundary; live starts derive the
-// revision from this same read rather than guessing a caller-supplied revision.
+// Both verification and live starts use this boundary. A live start without an
+// open build runs the agreed revision from this same read.
 func (c *ControlPlane) confirmedCard(principal Principal, changeID string) (storedChangeCard, error) {
 	record, err := c.ownedCard(principal, changeID)
 	if err != nil {

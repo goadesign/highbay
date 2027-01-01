@@ -14,8 +14,10 @@ export type WalkPosition =
   | { kind: "scope" }
   | { kind: "flow"; flowKey: string; path?: WalkPath; tick?: number; stepKey?: string; diagram?: "system" | "sequence"; focusTool?: string };
 
-// FlowActionOrigin identifies the step that opened a tool contract.
-export type FlowActionOrigin = { flowKey: string; stepKey: string; walk?: true; path?: WalkPath };
+// FlowActionOrigin identifies the step or unused-action list that opened a contract.
+export type FlowActionOrigin =
+  | { kind: "step"; flowKey: string; stepKey: string; walk?: true; path?: WalkPath }
+  | { kind: "unused"; flowKey?: string };
 
 // DesignPosition identifies an evaluated record within a proposal or the merged project.
 export type DesignPosition =
@@ -267,10 +269,14 @@ function writeDesignPosition(query: URLSearchParams, design: DesignPosition | un
       if (design.exposure !== undefined) query.set("exposure", design.exposure);
       if (design.typeKey !== undefined) query.set("type", design.typeKey);
       if (design.fromFlow !== undefined) {
-        query.set("flow", design.fromFlow.flowKey);
-        query.set("step", design.fromFlow.stepKey);
-        if (design.fromFlow.walk) query.set("from-walk", "1");
-        if (design.fromFlow.path !== undefined) query.set(design.fromFlow.path.kind, design.fromFlow.path.key);
+        if (design.fromFlow.flowKey !== undefined) query.set("flow", design.fromFlow.flowKey);
+        if (design.fromFlow.kind === "unused") {
+          query.set("from-unused", "1");
+        } else {
+          query.set("step", design.fromFlow.stepKey);
+          if (design.fromFlow.walk) query.set("from-walk", "1");
+          if (design.fromFlow.path !== undefined) query.set(design.fromFlow.path.kind, design.fromFlow.path.key);
+        }
       }
       break;
     case "source":
@@ -312,9 +318,12 @@ function designFromURL(query: URLSearchParams, savedDesign = false): DesignPosit
     case "contracts": {
       const flowKey = query.get("flow");
       const stepKey = query.get("step");
-      const fromFlow: FlowActionOrigin | undefined = flowKey && stepKey ? {
-        flowKey, stepKey, walk: query.get("from-walk") === "1" || undefined, path: walkPathFromURL(query),
-      } : undefined;
+      let fromFlow: FlowActionOrigin | undefined;
+      if (query.get("from-unused") === "1") {
+        fromFlow = { kind: "unused", flowKey: flowKey || undefined };
+      } else if (flowKey && stepKey) {
+        fromFlow = { kind: "step", flowKey, stepKey, walk: query.get("from-walk") === "1" || undefined, path: walkPathFromURL(query) };
+      }
       return { kind: "contracts", serviceKey: query.get("service") || undefined,
         exposure: query.get("exposure") || undefined, typeKey: query.get("type") || undefined,
         ...(fromFlow === undefined ? {} : { fromFlow }) };

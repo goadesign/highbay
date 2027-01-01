@@ -49,6 +49,7 @@ export interface RepositoryMigrationPanelProps {
   disabled: boolean;
   pending: "start" | "skip" | "approve" | "discard" | null;
   error: string | null;
+  warning?: string;
   confirmedKey: string | null;
   diffProblem?: ReviewDiffProblem;
   diffOpen?: boolean;
@@ -107,6 +108,7 @@ export function RepositoryMigrationPanel({
   disabled,
   pending,
   error,
+  warning,
   confirmedKey,
   diffProblem,
   diffOpen = false,
@@ -485,6 +487,7 @@ export function RepositoryMigrationPanel({
         </div>
       ) : null}
 
+      {warning === undefined ? null : <Alert variant="warning" role="status">{warning}</Alert>}
       {!canApproveCleanup && error !== null ? (
         <p className="workspace-error" role="alert">{error}</p>
       ) : null}

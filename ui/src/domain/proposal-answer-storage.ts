@@ -56,6 +56,9 @@ export interface StoredProposalAnswer extends QuestionDraft {
   attempt?: DecisionSubmission;
   previous?: AcceptedDecisionAnswer;
   conflict?: AnswerChangeConflict;
+  unconfirmed?: "answer" | "message";
+  // An earlier receipt can send to a different revision from the draft's key.
+  attemptRevision?: string;
   // earlier stays with an in-memory edit until it can replace the earlier draft.
   earlier?: SubmittedAnswerDraft;
   // saveProblem belongs only to the editor that tried to write or clear the draft.
@@ -67,7 +70,7 @@ export interface StoredProposalAnswer extends QuestionDraft {
   unsavedFrom?: string;
 }
 
-export type ProposalAnswerEdit = QuestionDraft & Pick<StoredProposalAnswer, "attempt" | "previous" | "conflict">;
+export type ProposalAnswerEdit = QuestionDraft & Pick<StoredProposalAnswer, "attempt" | "previous" | "conflict" | "unconfirmed" | "attemptRevision">;
 export type ProposalAnswerSaveProblem = "changed" | "storage" | "clear_storage" | "clear_changed";
 
 // proposalAnswerDiscardFailure explains why the draft stayed visible after Discard draft.
@@ -98,8 +101,8 @@ export function editProposalAnswer(
   answer: ProposalAnswerEdit,
   question?: string, earlier?: SubmittedAnswerDraft,
 ): StoredProposalAnswer {
-  const { choice, words, attempt, previous, conflict } = answer;
-  const draft = { choice, words, question, attempt, previous, conflict };
+  const { choice, words, attempt, previous, conflict, unconfirmed, attemptRevision } = answer;
+  const draft = { choice, words, question, attempt, previous, conflict, unconfirmed, attemptRevision };
   if (!hasProposalAnswerDraft(draft)) {
     const saveProblem = discardProposalAnswer(earlier ?? { key, stored: shown });
     return saveProblem === undefined ? draft : { ...draft, earlier, saveProblem, unsavedFrom: shown };
@@ -118,12 +121,13 @@ export function editProposalAnswer(
   }
 }
 
-// saveProposalAnswerComparison records or dismisses a refusal on its exact
-// submitted draft. A response cannot create a draft after a clear or a failed save.
-export function saveProposalAnswerComparison(
-  key: string, submitted: StoredProposalAnswer, conflict: AnswerChangeConflict | undefined,
+// saveProposalAnswerOutcome records a refusal or an unanswered attempt on its
+// exact draft. A late reply cannot recreate a draft someone else cleared.
+export function saveProposalAnswerOutcome(
+  key: string, submitted: StoredProposalAnswer, { conflict, unconfirmed }: Pick<StoredProposalAnswer, "conflict" | "unconfirmed">,
 ): StoredProposalAnswer {
-  const next = { ...submitted, conflict, stored: undefined, saveProblem: undefined };
+  const next = { ...submitted, conflict, unconfirmed, attemptRevision: unconfirmed === undefined ? undefined : submitted.attemptRevision,
+    stored: undefined, saveProblem: undefined };
   try {
     const storage = window.localStorage;
     const current = storage.getItem(key);
@@ -264,6 +268,9 @@ export function readProposalAnswer(key: string | null): StoredProposalAnswer {
           previous: "previous" in draft && isAcceptedDecisionAnswer(draft.previous) ? draft.previous : undefined,
           conflict: "conflict" in draft && isAnswerChangeConflict(draft.conflict) && draft.conflict.name === "answer_changed"
             ? draft.conflict : undefined,
+          unconfirmed: "unconfirmed" in draft && (draft.unconfirmed === "answer" || draft.unconfirmed === "message")
+            ? draft.unconfirmed : undefined,
+          attemptRevision: "attemptRevision" in draft && typeof draft.attemptRevision === "string" ? draft.attemptRevision : undefined,
           stored,
         };
       }
@@ -277,8 +284,8 @@ export function readProposalAnswer(key: string | null): StoredProposalAnswer {
 
 // writeProposalAnswer saves only draft content after its caller checks ownership.
 function writeProposalAnswer(storage: Storage, key: string, draft: StoredProposalAnswer): StoredProposalAnswer {
-  const { choice, words, question, attempt, previous, conflict } = draft;
-  const content = { choice, words, question, attempt, previous, conflict };
+  const { choice, words, question, attempt, previous, conflict, unconfirmed, attemptRevision } = draft;
+  const content = { choice, words, question, attempt, previous, conflict, unconfirmed, attemptRevision };
   const stored = JSON.stringify(content);
   storage.setItem(key, stored);
   return { ...content, stored };

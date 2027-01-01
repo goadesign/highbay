@@ -1,7 +1,7 @@
 // Feedback on a proposal resolves the editor and Project channel posts for the
 // exact subject currently on screen, and hosts the DesignNote inspection and
 // cross-view recovery modal (#workspace-design-note).
-import React, { useContext, useEffect, useRef } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import { proposalRefreshDraftKey, proposalRefreshScope, type CorrectionRow, type CorrectionTarget } from "./domain/corrections";
 import { canSubmitDesignNote, designNoteDeciding } from "./domain/design-note";
 import { designNoteSaveNotice } from "./domain/design-note-storage";
@@ -13,7 +13,7 @@ import type { ProposalRecovery, ProposalRecoveryActionProps } from "./features/p
 import { ProposalVersionNotice } from "./features/proposal/proposal-read-fallback";
 import type { ChangeCard, StudioSnapshot, TeamSnapshot, WorkspaceOverview } from "./types";
 import {
-  DesignNoteCloseGuard, DesignNoteSwitchSlot, focusDesignNoteControl, ModalDialog, ProjectChannelAudience, Textarea,
+  DesignNoteCloseGuard, DesignNoteSwitchSlot, focusDesignNoteControl, MessageReplyUnconfirmed, ModalDialog, ProjectChannelAudience, Textarea,
   useDesignNoteReveal, useMountedDesignNoteEditor, WorkspaceReloadContext, WorkspaceWriteButton,
   type DesignNoteTarget,
 } from "./ui";
@@ -198,6 +198,7 @@ export function WorkspaceProposalFeedback({
         onDismissAttempt={companion.dismissPendingDesignNoteAttempt}
         onSendUnbacked={() => void companion.sendDesignNote({ allowUnbacked: true })}
         onCancelUnbacked={companion.cancelUnbackedSend}
+        onRecoverMessage={editor !== undefined && designNote?.messageUnconfirmed ? agents.openChannelFrom : undefined}
         onHistory={(updateID, opener) => companion.showDesignUpdates(changeID, updateID,
           updateID === undefined ? { returnTo: "your draft", opener } : undefined)}
         onOpenQuestion={agents.focusChannelMessage} />
@@ -254,6 +255,7 @@ function nonOwningStageStopReason({
 // by direct opening, Keep editing, and confirmed pending switches.
 export function WorkspaceDesignNoteModal({
   address, stage, card, selected, workspace, subjectLoadFailed = false, actionAvailability, companion, onNavigate,
+  channelOpen, onOpenChannel,
 }: {
   address: WorkspaceAddress;
   stage?: WorkspaceStageName;
@@ -264,8 +266,12 @@ export function WorkspaceDesignNoteModal({
   actionAvailability: WorkspaceActionAvailability;
   companion: CompanionController;
   onNavigate: (destination: WorkspaceAddress, content?: SelectedChangeContent | null) => void;
+  channelOpen: boolean;
+  onOpenChannel: (opener: HTMLButtonElement) => void;
 }) {
   const designNote = companion.state.designNote;
+  const [recoveringInChannel, setRecoveringInChannel] = useState<string>();
+  useEffect(() => { if (!channelOpen) setRecoveringInChannel(undefined); }, [channelOpen]);
   const sending = companion.state.sendingDesignNote;
   const deciding = designNoteDeciding(designNote);
   const unconfirmedCount = designNote?.closeGuard?.loss.unbackedIDs.length ?? 0;
@@ -298,7 +304,7 @@ export function WorkspaceDesignNoteModal({
     isDesignNoteOwnerRevisionCurrent(designNote, card, selected, workspace) ? designNote.sourceAddress : undefined;
   const staleSource = designNote !== null && designNote.context.kind !== "inspection" &&
     (returnAddress === undefined || unavailableReason !== undefined);
-  const open = designNote !== null &&
+  const open = designNote !== null && !(channelOpen && designNote.key === recoveringInChannel) &&
     (designNote.context.kind === "inspection" || (designNote.closeGuard !== undefined && mountedEditor === null));
 
   const currentAddressURL = workspaceURL(address);
@@ -499,9 +505,9 @@ export function WorkspaceDesignNoteModal({
       }}
       onClose={companion.closeDesignNote}
       footer={deciding ? undefined : (
-        <WorkspaceWriteButton variant="primary" type="submit" form="workspace-design-note-form"
+        <WorkspaceWriteButton variant={designNote?.messageUnconfirmed ? "secondary" : "primary"} type="submit" form="workspace-design-note-form"
           availability={actionAvailability} busy={sending} disabled={!canSendLocally}>
-          {sending ? "Sending…" : "Send to Architect"}
+          {sending ? "Sending…" : designNote?.messageUnconfirmed ? "Send again" : "Send to Architect"}
         </WorkspaceWriteButton>
       )}
     >
@@ -540,7 +546,7 @@ export function WorkspaceDesignNoteModal({
                   onKeyDown={(event) => {
                     if (!event.nativeEvent.isComposing && (event.metaKey || event.ctrlKey) && event.key === "Enter") {
                       event.preventDefault();
-                      if (canSendNow) void companion.sendDesignNote();
+                      if (canSendNow && !designNote.messageUnconfirmed) void companion.sendDesignNote();
                     }
                   }} />
                 <ProjectChannelAudience id="workspace-design-note-audience" notify="Architect and anyone you @mention" />
@@ -549,6 +555,12 @@ export function WorkspaceDesignNoteModal({
             {designNote.error === null ? null : designNote.closeGuard !== undefined
               ? <p className="row-request-help">{designNote.error}</p>
               : <p role="alert" className="workspace-error">{designNote.error}</p>}
+            {designNote.messageUnconfirmed && !sending && !deciding ? (
+              <MessageReplyUnconfirmed action="open-channel" onAction={(opener) => {
+                setRecoveringInChannel(designNote.key);
+                onOpenChannel(opener);
+              }} />
+            ) : null}
             {designNote.closeGuard !== undefined ? (
               <DesignNoteCloseGuard words={designNote.words} pendingAttempts={designNote.pendingAttempts} closeGuard={designNote.closeGuard}
                 isCorrection={designNote.context.kind === "correction"} showAllAtRisk={designNote.context.kind !== "inspection"}

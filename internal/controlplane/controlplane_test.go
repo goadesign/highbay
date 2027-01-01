@@ -815,8 +815,8 @@ func TestConfirmIntentRefinesNeedsConfirmationAndConfirmedCards(t *testing.T) {
 		_, err = cp.PreviewArchitecture(aliceCtx, &genhighbay.PreviewArchitecturePayload{
 			ChangeID: "chg", RequestRevision: first.RequestRevision,
 		})
-		if err == nil || !strings.Contains(err.Error(), "neither the revision in force nor the proposed revision") {
-			t.Fatalf("preview bound to the earlier revision err = %v, want refusal of a replaced revision", err)
+		if err == nil || !strings.Contains(err.Error(), "does not name a saved design") {
+			t.Fatalf("preview bound to the earlier revision err = %v, want refusal of a revision that is not saved", err)
 		}
 	})
 

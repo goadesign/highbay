@@ -5,6 +5,7 @@ import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } 
 import { ModelViewer, type DrawnItem, type ModelViewerHandle, type ModelViewerProps } from "@goadesign/model-viewer";
 import type { DesignPosition, WorkspaceAddress } from "../domain/journey";
 import { isRecord } from "../domain/model-items";
+import { replyUnconfirmed } from "../transport";
 import { AgreedDiagramExportContext } from "./agreed-diagram-export";
 import {
   DIFF_MARK_META, DiagramSelectionCard, diagramSelection, keepSelectionInView, placeDiagramCard, selectionShows,
@@ -650,7 +651,7 @@ function FittedDiagram({
           view_key: props.viewKey, presentation: sequence ? "sequence" : "spatial",
         });
         if (!exported.ok) {
-          setExportError(exported.message);
+          setExportError(replyUnconfirmed(exported) ? "Highbay didn’t get the diagram to download. Try Download again." : exported.message);
           return;
         }
         svg = exported.result.svg;

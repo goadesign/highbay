@@ -337,12 +337,12 @@ func checkQueuedLiveStart(t *testing.T, requirement designeval.SuiteModelGateway
 	for _, transition := range []struct {
 		name  string
 		apply func(*testing.T)
-		state string
+		who   string
 	}{
-		{name: "test writer reported again", state: "reported", apply: func(t *testing.T) {
+		{name: "test writer reported again", who: "Highbay is checking the Tester's report.", apply: func(t *testing.T) {
 			saveTestWriter(t, cp, "chg", testWriterAssignment{State: testsReported, Read: true, Findings: []string{}})
 		}},
-		{name: "user built the same revision again", state: "assigned", apply: func(t *testing.T) {
+		{name: "user built the same revision again", who: "The Tester writes the required tests and reports them finished.", apply: func(t *testing.T) {
 			acceptTests(t, cp, "chg", repo.candidate)
 			saveAssignedBuildFixture(t, cp, card)
 		}},
@@ -353,7 +353,7 @@ func checkQueuedLiveStart(t *testing.T, requirement designeval.SuiteModelGateway
 				ChangeID: "chg", CandidateCommit: repo.candidate,
 			})
 			assert.Equal(t, "tests_not_accepted", goaErrorName(err))
-			assert.ErrorContains(t, err, "The tests of this build are not accepted ("+transition.state+").")
+			assert.ErrorContains(t, err, "This build's tests aren't accepted yet. "+transition.who)
 			assert.Same(t, owned, boundTargetForTest(cp), "leaving Accepted does not stop an existing target")
 			assert.Equal(t, running, readRunning(t, cp))
 		})

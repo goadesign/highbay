@@ -240,7 +240,7 @@ func TestDraftIsRefusedOnceItsTargetIsUnbound(t *testing.T) {
 			if tc.waiting {
 				unbind()
 			}
-			_, err = cp.draftLive(builder, lt, "", fakePromptID, "Answer in French.")
+			_, _, err = cp.draftLive(builder, lt, "", fakePromptID, "Answer in French.")
 			assert.Equal(t, "live_target_ended", goaErrorName(err))
 			assert.Equal(t, tc.reached, target.last)
 			for _, draft := range lt.drafts {

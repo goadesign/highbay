@@ -1,9 +1,9 @@
 // Show how finished flows use the actions the design offers to agents.
-import React, { useId, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { actionName, flowActionKey, type FlowAction } from "../../domain/flow-actions";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import type { StudioSnapshot } from "../../types";
-import { Button, Icon, WorkspaceLink } from "../../ui";
+import { Button, Icon, WorkspaceLink, restoreDocumentReadingPlace, returningFlowLink } from "../../ui";
 
 type UsageLinks = {
   snapshot: StudioSnapshot;
@@ -12,9 +12,13 @@ type UsageLinks = {
 };
 
 // UnusedFlowActions groups the server's unused actions by consumer. The reader
-// can inspect any action's contract directly from a collapsed group.
-export function UnusedFlowActions({ snapshot, address, onNavigate }: UsageLinks) {
+// can open a contract and return to its link in the expanded group.
+export function UnusedFlowActions({ snapshot, address, onNavigate, flowKey, focusedTool }: UsageLinks & {
+  flowKey?: string;
+  focusedTool?: string;
+}) {
   const groups = new Map<string, { label: string; actions: FlowAction[] }>();
+  const focusLink = useRef<HTMLAnchorElement>(null);
   for (const row of snapshot.tool_usage) {
     if (row.flow_keys.length > 0) continue;
     const service = snapshot.service_contracts.find((candidate) => candidate.service_key === row.service_key);
@@ -35,17 +39,23 @@ export function UnusedFlowActions({ snapshot, address, onNavigate }: UsageLinks)
   }
   if (groups.size === 0) return null;
   return <section className="fl-sec flow-other-actions" aria-label="Actions outside finished flows">
-    {Array.from(groups, ([key, group]) => <UsageDisclosure key={key}
-      label={`${group.label} (not in a finished flow yet): ${group.actions.length}`}>
-      <p>Unfinished flows may not list every action yet. Review these if you want to remove an action that shouldn’t be offered.</p>
-      <ul>
-        {group.actions.map((action) => <li key={`${action.serviceKey}/${action.key}`}>
-          <WorkspaceLink address={address({ kind: "contracts", serviceKey: action.serviceKey, exposure: action.key })}
-            onNavigate={onNavigate}>{action.name}</WorkspaceLink>
-          {action.description === undefined ? null : <p>{action.description}</p>}
-        </li>)}
-      </ul>
-    </UsageDisclosure>)}
+    {Array.from(groups, ([key, group]) => {
+      const focused = group.actions.find((action) => flowActionKey(action.serviceKey, action.key) === focusedTool);
+      return <UsageDisclosure key={key} readingKey={JSON.stringify([flowKey, "unused", key])}
+        focusLink={focused === undefined ? undefined : focusLink}
+        label={`${group.label} (not in a finished flow yet): ${group.actions.length}`}>
+        <p>Unfinished flows may not list every action yet. Review these if you want to remove an action that shouldn’t be offered.</p>
+        <ul>
+          {group.actions.map((action) => <li key={flowActionKey(action.serviceKey, action.key)}>
+            <WorkspaceLink variant="accent" flowLink ref={action === focused ? focusLink : undefined}
+              address={address({ kind: "contracts", serviceKey: action.serviceKey, exposure: action.key,
+                fromFlow: { kind: "unused", flowKey } })}
+              onNavigate={onNavigate}>{action.name}</WorkspaceLink>
+            {action.description === undefined ? null : <p>{action.description}</p>}
+          </li>)}
+        </ul>
+      </UsageDisclosure>;
+    })}
   </section>;
 }
 
@@ -66,10 +76,21 @@ export function ActionUsage({ snapshot, address, onNavigate, serviceKey, toolKey
 }
 
 // UsageDisclosure keeps infrequently reviewed action details in place.
-function UsageDisclosure({ label, children }: { label: string; children: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
+function UsageDisclosure({ label, children, readingKey, focusLink }: {
+  label: string;
+  children: React.ReactNode;
+  readingKey?: string;
+  focusLink?: React.RefObject<HTMLAnchorElement | null>;
+}) {
+  const [open, setOpen] = useState(() => focusLink !== undefined || (readingKey !== undefined && returningFlowLink(readingKey)));
+  const region = useRef<HTMLDivElement>(null);
   const list = useId();
-  return <div className="flow-usage">
+  useEffect(() => {
+    if (!open || readingKey === undefined || restoreDocumentReadingPlace(region.current)) return;
+    focusLink?.current?.focus({ preventScroll: true });
+    focusLink?.current?.scrollIntoView?.({ block: "nearest" });
+  }, [open, readingKey, focusLink]);
+  return <div ref={region} className="flow-usage" data-flow-reading={readingKey}>
     <Button variant="ghost" aria-controls={list} aria-expanded={open} onClick={() => setOpen(!open)}>
       <Icon name={open ? "caret" : "chevron"} />{label}
     </Button>
@@ -77,13 +98,14 @@ function UsageDisclosure({ label, children }: { label: string; children: React.R
   </div>;
 }
 
-// contractFlowAddress returns to the exact action's step on Flows or Walk.
+// contractFlowAddress returns to the step or unused-action group that opened the contract.
 export function contractFlowAddress(position: Extract<DesignPosition, { kind: "contracts" }>,
   address: UsageLinks["address"]): WorkspaceAddress | undefined {
   const from = position.fromFlow;
   if (from === undefined) return undefined;
   const focusTool = position.exposure === undefined || position.serviceKey === undefined ? undefined
     : flowActionKey(position.serviceKey, position.exposure);
+  if (from.kind === "unused") return address({ kind: "overview", flowKey: from.flowKey, focusTool });
   const overview = address({ kind: "overview", flowKey: from.flowKey, stepKey: from.stepKey, focusTool });
   if (!from.walk || overview.kind !== "change" || overview.proposal === undefined) return overview;
   return {

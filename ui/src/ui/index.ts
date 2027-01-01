@@ -16,10 +16,11 @@ export { preservePaneSource } from "./pane-text-reading";
 export { AgentChoiceFields, AgentDiscoveryNotice, CheckInstalledAgentsButton, LaunchChoicesBox, LaunchOptionsNotice } from "./launch-choices";
 export { renderMessageMarkdown } from "./message-markdown";
 export { ProjectChannelAudience } from "./project-channel-audience";
+export { MessageReplyUnconfirmed } from "./message-reply-unconfirmed";
 export { headingIDs, resolveDocumentSection } from "./document-sections";
 export {
   documentReadingPlace, isReturningToDesignReading, restoreDocumentReadingPlace,
-  restoreWorkReadingPlace, returningOverviewRevision, returningProposalLink, setDocumentReadingReturn,
+  restoreWorkReadingPlace, returningFlowLink, returningOverviewRevision, returningProposalLink, setDocumentReadingReturn,
 } from "./document-reading-place";
 export { DesignCheckLocation, type DocumentEdits } from "./design-check-location";
 export { DesignMarkdown, createDesignMarkdownResolvers } from "./design-markdown";

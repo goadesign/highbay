@@ -87,7 +87,9 @@ func EncodeExecuteRollbackError(encoder func(context.Context, http.ResponseWrite
 		switch en.GoaErrorName() {
 		case "conflict":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -95,12 +97,11 @@ func EncodeExecuteRollbackError(encoder func(context.Context, http.ResponseWrite
 			} else {
 				body = NewExecuteRollbackConflictResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "conflict")
 			w.WriteHeader(http.StatusConflict)
 			return enc.Encode(body)
-		default:
-			return encodeError(ctx, w, v)
 		}
+		return encodeError(ctx, w, v)
 	}
 }
 
@@ -172,7 +173,9 @@ func EncodePinFeatureFlagError(encoder func(context.Context, http.ResponseWriter
 		switch en.GoaErrorName() {
 		case "conflict":
 			var res *goa.ServiceError
-			errors.As(v, &res)
+			if !errors.As(v, &res) {
+				break
+			}
 			enc := encoder(ctx, w)
 			var body any
 			if formatter != nil {
@@ -180,11 +183,10 @@ func EncodePinFeatureFlagError(encoder func(context.Context, http.ResponseWriter
 			} else {
 				body = NewPinFeatureFlagConflictResponseBody(res)
 			}
-			w.Header().Set("goa-error", res.GoaErrorName())
+			w.Header().Set("goa-error", "conflict")
 			w.WriteHeader(http.StatusConflict)
 			return enc.Encode(body)
-		default:
-			return encodeError(ctx, w, v)
 		}
+		return encodeError(ctx, w, v)
 	}
 }

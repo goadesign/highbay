@@ -159,7 +159,7 @@ func designReviewMethods() {
 		Payload(PreviewArchitecturePayload)
 		Result(ArchitectureOverview)
 		Error("not_found", ErrorResult, "The Change Card does not exist.")
-		Error("conflict", ErrorResult, "The revision is neither in force nor proposed.")
+		Error("conflict", ErrorResult, "request_revision names no saved revision of this change.")
 		Error("unprocessable", ErrorResult, "The saved architecture or request fails a Checkpoint 2 prerequisite.")
 		Tool("preview_architecture", "Validate and index one saved Change Card revision's C4 topology, evaluated guardrails and model-facing tool contracts. Pass change_id and exact request_revision. Open referenced evidence with read_design_detail.")
 	})

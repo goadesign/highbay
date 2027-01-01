@@ -367,6 +367,7 @@ export function WorkspaceAdoptionCards({
       disabled={disabled}
       pending={adoption.state.cleanup.pending}
       error={cleanupAlert?.message ?? adoption.state.cleanup.error}
+      warning={adoption.state.cleanup.warning}
       confirmedKey={adoption.state.confirmedCleanupKey}
       diffProblem={migration.cleanup?.candidate === undefined ? undefined
         : adoption.candidateDiffProblem("cleanup", migration.cleanup.cleanup_id)}
@@ -443,6 +444,7 @@ export function WorkspaceAdoptionCards({
           disabled={disabled}
           pending={adoption.state.repair.pending}
           error={repairAlert?.message ?? adoption.state.repair.error}
+          warning={adoption.state.repair.warning}
           confirmedKey={adoption.state.confirmedRepairKey}
           diffProblem={activeRepair.candidate === undefined ? undefined
             : adoption.candidateDiffProblem("repair", activeRepair.repair_id)}
@@ -485,6 +487,7 @@ export function WorkspaceAdoptionCards({
           availability={availability}
           startingBaseline={adoption.state.baseline.pending === "start"}
           baselineError={adoption.state.baseline.error}
+          baselineWarning={adoption.state.baseline.warning}
           checkControls={{
             changeFor: adoption.checkChangeFor,
             // While a migration holds the request, its panel presents the

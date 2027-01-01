@@ -23,13 +23,20 @@ func TestSavedDesignWithoutStepActionsReturnsARefusal(t *testing.T) {
 		Team: &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}},
 	})
 	eval := baseStudioSystemEval()
-	eval.Flows[0].Steps[0].UsesTools = nil
 	op := seedStudioRefreshOp(t, cp, studioOwner, strings.Repeat("c", 32), "missing-step-actions", eval)
 	card, err := proposeWithBriefFixture(t, cp, asCaller(studioOwner, CallerGuide), "Review the rollout.",
 		&genhighbay.ProposeChangePayload{
 			ChangeID: "review-rollout", StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
 		})
 	require.NoError(t, err)
+
+	// Simulate older evidence for the same revision after it has been saved.
+	record := loadMetadataRecord(t, cp, card.ChangeID)
+	require.NotNil(t, record.systemEval)
+	record.systemEval.Flows[0].Steps[0].UsesTools = nil
+	record.evaluation = evaluationBinding{}
+	saveMetadataRecord(t, cp, record)
+
 	snapshot, err := cp.GetStudioSnapshot(asCaller(studioOwner, CallerUser), &genhighbay.GetStudioSnapshotPayload{
 		ChangeID: &card.ChangeID, RequestRevision: &card.RequestRevision,
 	})

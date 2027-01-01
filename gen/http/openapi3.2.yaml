@@ -6074,7 +6074,7 @@ paths:
 
                         conflict: The Change Card is not confirmed, its request_revision does not match, or the accepted tests changed while approving; read the current revision with get_change.
 
-                        no_build: Without stored verification settings: the change's revision in force was not built with a test writer, so no tests are accepted for it.
+                        no_build: Without stored verification settings: the change has no build with a test writer, so no tests are accepted for it.
 
                         tests_not_accepted: Without stored verification settings: Highbay has not accepted the tests of the change's build. The message names the test writer's state and who acts.
 
@@ -12265,7 +12265,7 @@ paths:
             tags:
                 - highbay
             summary: verify_change highbay
-            description: 'Start Checkpoint 4 verification of a candidate commit for the owner''s confirmed Change Card revision and return its run_id at once. The change''s build must be the project''s open build, not dropped, and the builder''s working copy must have joined it. Every service slice must be checked at the current base_generation and candidate_commit must equal assembled_commit on highbay/build-<n>. Before any run Highbay checks, with git in the project''s repository: the candidate is on highbay/build-<n>, descends from the build''s base and is not that base (except Tester-only Flow/Example builds), and holds no commit of another build''s branch that the base lacks; its authored design files across design/, services/*/design/, diagram/, and docs/design/ match the build''s agreed design source version for version; and every design version at its merge base with the project''s commit is one the revision was made from. With verification settings stored with highbay verification set, the run uses the operator''s evaluator. Otherwise Highbay must have accepted the build''s tests: the run builds the candidate''s service binaries from the candidate commit and runs the generated entry point of the tests at the accepted commit. The server builds the commit and runs the tests in a separate process that keeps running when the caller disconnects or the server restarts; the builds, the tests and the programs they start run as ordinary processes with the user''s file and network access. get_verification reads its state. Only the builder view of the report is ever returned, with where its tests came from. A candidate the user already merged still verifies.'
+            description: 'Start Checkpoint 4 verification of a candidate commit for the change''s open build and return its run_id at once. The run is for the request_revision that build was started from, also after the user agrees to a newer one. The change''s build must be the project''s open build, not dropped, and the builder''s working copy must have joined it. Every service slice must be checked at the current base_generation and candidate_commit must equal assembled_commit on highbay/build-<n>. Before any run Highbay checks, with git in the project''s repository: the candidate is on highbay/build-<n>, descends from the build''s base and is not that base (except Tester-only Flow/Example builds), and holds no commit of another build''s branch that the base lacks; its authored design files across design/, services/*/design/, diagram/, and docs/design/ match the build''s agreed design source version for version; and every design version at its merge base with the project''s commit is one the revision was made from. With verification settings stored with highbay verification set, the run uses the operator''s evaluator. Otherwise Highbay must have accepted the build''s tests: the run builds the candidate''s service binaries from the candidate commit and runs the generated entry point of the tests at the accepted commit. The server builds the commit and runs the tests in a separate process that keeps running when the caller disconnects or the server restarts; the builds, the tests and the programs they start run as ordinary processes with the user''s file and network access. get_verification reads its state. Only the builder view of the report is ever returned, with where its tests came from. A candidate the user already merged still verifies.'
             operationId: highbay#verify_change
             parameters:
                 - name: change_id
@@ -12286,7 +12286,6 @@ paths:
                             $ref: '#/components/schemas/VerifyChangePayload'
                         example:
                             candidate_commit: 3551ecdf1046ae9441e98df8077eee5d637bd5e4
-                            request_revision: Quos quibusdam quia omnis eaque possimus.
             responses:
                 "200":
                     description: OK response.
@@ -12357,9 +12356,9 @@ paths:
 
                         design_changed_outside: A design file at the candidate's merge base with the project's commit is not a version the revision was made from: it was changed outside Highbay. The message names the file and the commit. When the change is uncommitted, the user commits the design change in the project folder, then asks the guide to call update_draft, refresh_story and revise_change.
 
-                        conflict: The Change Card is not confirmed or its request_revision does not match, the candidate commit is not in the project's repository or is not the current assembled_commit after all slices pass check_project, the project folder was replaced after the server started, the candidate's authored design files differ from the build's design source, or (without stored verification settings) the candidate changes hand-written files in the test module.
+                        conflict: The Change Card is not confirmed, the candidate commit is not in the project's repository or is not the current assembled_commit after all slices pass check_project, the project folder was replaced after the server started, the candidate's authored design files differ from the build's design source, or (without stored verification settings) the candidate changes hand-written files in the test module.
 
-                        no_build: No build of this change is open (the user built another change or none), the user dropped it, or the open build is for another revision of the change. The message names what Highbay found and the user's step.
+                        no_build: No build of this change is open (the user built another change or none), or the user dropped it. The message names what Highbay found and the user's step.
 
                         tests_not_accepted: Without stored verification settings: Highbay has not accepted the tests of the change's build. The message names the test writer's state and who acts, and ends with the step.
 
@@ -13904,7 +13903,7 @@ paths:
 
                         conflict: The Change Card is not confirmed, its request_revision does not match, or the accepted tests changed while approving; confirm the card, read the current revision with get_change, or approve again.
 
-                        no_build: Without stored verification settings: the user has not built the change's revision in force with a test writer, so no tests are accepted for it. The message names the revision built, if any, and ends with the user's step.
+                        no_build: Without stored verification settings: the change has no build with a test writer, so no tests are accepted for it. The message ends with the user's step.
 
                         tests_not_accepted: Without stored verification settings: Highbay has not accepted the tests of the change's build. The message names the test writer's state and who acts, and ends with the step.
                     content:
@@ -18379,7 +18378,7 @@ paths:
             tags:
                 - highbay
             summary: preview_architecture highbay
-            description: 'Return the Checkpoint 2 C4 container topology, tool contracts, and Goa-AI guardrails of one saved Change Card revision, from the architecture its refresh evaluated and the revision saved; it reads and evaluates no file. The revision is the one in force, confirmed or awaiting confirmation, or the one proposed beside a confirmed card, so the user reviews the architecture before confirming: confirming queues the change to build. It refuses a design with no Goa API or Service container and an agent without positive TimeBudget and DefaultCaps(MaxToolCalls). The result reports what the design declares; it does not compare the design with the Change Card''s requirements. The guide sees the architecture of an unsaved draft with highbay preview -dir <draft_folder>.'
+            description: 'Return the Checkpoint 2 C4 container topology, tool contracts, and Goa-AI guardrails of one saved Change Card revision, from the architecture its refresh evaluated and the revision saved; it reads and evaluates no file. The revision can be any the change has saved: the one in force, a proposal, or an earlier one, such as the one an open build was started from. The user reviews a proposal''s architecture before confirming it, because confirming queues the change to build. It refuses a design with no Goa API or Service container and an agent without positive TimeBudget and DefaultCaps(MaxToolCalls). The result reports what the design declares; it does not compare the design with the Change Card''s requirements. The guide sees the architecture of an unsaved draft with highbay preview -dir <draft_folder>.'
             operationId: highbay#preview_architecture
             requestBody:
                 description: Request body for preview_architecture.
@@ -18566,7 +18565,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "409":
-                    description: 'conflict: request_revision names neither the revision in force nor the proposed revision, for example a proposal that another proposal replaced; read the current revisions with get_change.'
+                    description: 'conflict: request_revision names no saved revision of this change; read the current revisions with get_change.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -22280,7 +22279,7 @@ paths:
             tags:
                 - highbay
             summary: start_live_target highbay
-            description: Build the candidate commit for the owner's confirmed change and bind draft_override to this server's one live target. The Builder starts it with its tool, and the user starts a result with start_result. Stored verification settings use the operator's evaluator and need no build. Otherwise the change's current revision must have a build with accepted tests. The candidate programs come from candidate_commit and the test program from the accepted tests commit. When the generated test program declares no model gateway, the target starts without a model connection. Other written test programs require a chosen model. With a direct provider the executor serves the model through a loopback gateway and passes no provider settings to the program. Any local process can use that gateway while the target runs without receiving the provider key. Card, tests, model and plan refusals preserve the running target. After those checks a replacement stops the old target and discards its drafts, even if the new startup fails. An unexpected exit, and an accepted start that fails, are reported by get_live_target after confirmed cleanup. A server restart leaves no live target.
+            description: Build the candidate commit for the owner's confirmed change and bind draft_override to this server's one live target. The Builder starts it with its tool, and the user starts a result with start_result. Stored verification settings use the operator's evaluator and need no build. Otherwise the change must have an open build with accepted tests. An open build runs at its own request_revision, also after the user agrees to a newer one. The candidate programs come from candidate_commit and the test program from the accepted tests commit. When the generated test program declares no model gateway, the target starts without a model connection. Other written test programs require a chosen model. With a direct provider the executor serves the model through a loopback gateway and passes no provider settings to the program. Any local process can use that gateway while the target runs without receiving the provider key. Card, tests, model and plan refusals preserve the running target. After those checks a replacement stops the old target and discards its drafts, even if the new startup fails. An unexpected exit, and an accepted start that fails, are reported by get_live_target after confirmed cleanup. A server restart leaves no live target.
             operationId: highbay#start_live_target
             requestBody:
                 description: Request body for start_live_target.
@@ -22333,7 +22332,7 @@ paths:
                     description: |-
                         conflict: The change is not confirmed, a required commit is unavailable, the project folder was replaced, or the candidate changes hand-written test-module files or shares no history with the accepted tests.
 
-                        no_build: The current change revision has no usable build.
+                        no_build: The change has no usable build.
 
                         tests_not_accepted: The current build has no accepted tests; the message names who acts next.
 
@@ -23597,7 +23596,7 @@ paths:
             tags:
                 - highbay
             summary: draft_override highbay
-            description: Replace a prompt template on the live target started by start_live_target and return the version that target accepted. A rejected update leaves the target's text unchanged. An update_not_confirmed error means the target may or may not have applied the draft.
+            description: Replace a prompt template on the running app and return the version it accepted and the Builder's next step. The draft only changes that app. A rejected update leaves the app's text unchanged. An update_not_confirmed error means the app may or may not have applied the draft.
             operationId: highbay#draft_override
             requestBody:
                 description: Request body for draft_override.
@@ -23619,6 +23618,8 @@ paths:
                                 $ref: '#/components/schemas/DraftOverrideResult'
                             example:
                                 message: Repellat saepe fugit voluptatem harum.
+                                next_actions:
+                                    - get_builder_assignment
                                 prompt_version: Quasi libero et optio aut iure.
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -27741,7 +27742,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "409":
-                    description: 'conflict: request_revision does not name the agreed revision, waiting proposal, or waived review''s proposal.'
+                    description: 'conflict: The revision is unavailable or its saved design lacks action evidence required by this version.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -36369,7 +36370,7 @@ paths:
 
                         working_folder_missing: Your working folder is missing; ask the user to build this change again on the views page.
 
-                        conflict: The open build is for an earlier agreed revision or the caller has no active service slice at the current build base.
+                        conflict: The caller has no active service slice at the current build base.
                     content:
                         application/json:
                             schema:
@@ -39459,15 +39460,17 @@ components:
                 agent_id:
                     type: string
                     description: Exact compiled identity of the agent that exported the tool.
-                    example: Optio totam quod minus et et.
+                    example: 9iy
+                    minLength: 1
                 name:
                     type: string
                     description: Name of the exporting agent as declared in the design.
-                    example: Reiciendis deleniti quis facere qui est.
+                    example: "9"
+                    minLength: 1
             description: Goa-AI selected this agent's export to handle the action.
             example:
-                agent_id: Optio totam quod minus et et.
-                name: Reiciendis deleniti quis facere qui est.
+                agent_id: 9iy
+                name: "9"
             required:
                 - agent_id
                 - name
@@ -43968,7 +43971,7 @@ components:
                     minLength: 1
                 in_force:
                     type: boolean
-                    description: True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; verify_change refuses this earlier revision, and the assignment stays as it is until the user builds again.
+                    description: True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; the assignment and every call you make for it stay on this revision until the user updates or replaces the build.
                     example: false
                 preserved_behaviors:
                     type: array
@@ -43995,7 +43998,7 @@ components:
                         - 7dh
                 request_revision:
                     type: string
-                    description: Change Card revision to build; verify_change takes it.
+                    description: Change Card revision to build. It stays this one while the build is open, until the user updates or replaces the build.
                     example: Qui debitis libero suscipit.
                 service_key:
                     type: string
@@ -55122,19 +55125,29 @@ components:
             properties:
                 message:
                     type: string
-                    description: Operator-facing status explanation.
+                    description: Names the accepted draft, the commit the app runs, and the Builder's next step.
                     example: Repellat saepe fugit voluptatem harum.
+                next_actions:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/BuilderNextAction'
+                    description: Contains get_builder_assignment so the Builder can read its current work. Empty when its working copy is held for review and the Builder must wait for an assignment notice.
+                    example:
+                        - get_builder_assignment
                 prompt_version:
                     type: string
                     description: Version of the accepted prompt text, as the live target returned it.
                     example: Quasi libero et optio aut iure.
-            description: The live target's confirmation that it saved the prompt draft.
+            description: The prompt version the running app accepted and what the Builder can do next. The draft applies only to that app.
             example:
                 message: Repellat saepe fugit voluptatem harum.
+                next_actions:
+                    - get_builder_assignment
                 prompt_version: Quasi libero et optio aut iure.
             required:
                 - prompt_version
                 - message
+                - next_actions
         DraftUpdateResult:
             type: object
             properties:
@@ -56024,10 +56037,11 @@ components:
                 provider:
                     type: string
                     description: Name of the external server or registry when declared.
-                    example: Iusto itaque ut id.
+                    example: voa
+                    minLength: 1
             description: The design names an external MCP server or registry for this action.
             example:
-                provider: Iusto itaque ut id.
+                provider: voa
         FailedBaseline:
             type: object
             properties:
@@ -57926,10 +57940,11 @@ components:
                 service_key:
                     type: string
                     description: Goa service offering the action over MCP.
-                    example: Necessitatibus qui labore aut.
+                    example: ip
+                    minLength: 1
             description: The action calls an MCP server offered by a Goa service in this design.
             example:
-                service_key: Necessitatibus qui labore aut.
+                service_key: ip
             required:
                 - service_key
         ManagedAgentLaunch:
@@ -58211,15 +58226,17 @@ components:
                 method:
                     type: string
                     description: Name of the bound Goa method.
-                    example: Omnis repellendus consequatur quis sunt explicabo.
+                    example: x
+                    minLength: 1
                 service_key:
                     type: string
                     description: Goa service that declares the bound method.
-                    example: Et voluptatem sint aut id libero id.
+                    example: cz7
+                    minLength: 1
             description: The action binds to a Goa service method in this design.
             example:
-                method: Omnis repellendus consequatur quis sunt explicabo.
-                service_key: Et voluptatem sint aut id libero id.
+                method: x
+                service_key: cz7
             required:
                 - service_key
                 - method
@@ -60935,7 +60952,7 @@ components:
                     example: Explicabo beatae minima voluptatem et error.
                 request_revision:
                     type: string
-                    description: 'request_revision of the revision to show: the revision in force, confirmed or awaiting confirmation, or the revision proposed beside a confirmed card.'
+                    description: 'request_revision of the saved revision to show: the one in force, a proposal, or an earlier one, such as the one an open build was started from.'
                     example: Consequatur qui aut non.
             description: Request body for preview_architecture.
             example:
@@ -100308,16 +100325,10 @@ components:
                     description: Full commit ID of the candidate to build and verify (40 or 64 lowercase hex characters).
                     example: 3551ecdf1046ae9441e98df8077eee5d637bd5e4
                     pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
-                request_revision:
-                    type: string
-                    description: Current request_revision of the confirmed Change Card.
-                    example: Quos quibusdam quia omnis eaque possimus.
             description: Request body for verify_change.
             example:
                 candidate_commit: 3551ecdf1046ae9441e98df8077eee5d637bd5e4
-                request_revision: Quos quibusdam quia omnis eaque possimus.
             required:
-                - request_revision
                 - candidate_commit
         WaitingAgreementDetails:
             type: object

@@ -15,6 +15,7 @@ export interface FlowsViewProps {
   snapshot: StudioSnapshot;
   selectedFlowKey?: string;
   focusedAction?: { stepKey: string; tool: string };
+  focusedUnusedTool?: string;
   subject?: { title: string; changeID: string; revision: string; saved?: true };
   openDecisionKeys?: ReadonlySet<string>;
   saved?: true;
@@ -27,6 +28,7 @@ export function FlowsView({
   snapshot,
   selectedFlowKey,
   focusedAction,
+  focusedUnusedTool,
   subject,
   openDecisionKeys,
   saved,
@@ -205,7 +207,7 @@ export function FlowsView({
         <p className="fl-none">{!designChecked(snapshot)
           ? uncheckedDesignText(snapshot, "Flows appear once Highbay has checked this design.")
           : "Flows describe how a request moves through your services. The Architect adds them when a change needs one."}</p>
-        <UnusedFlowActions snapshot={snapshot} address={address} onNavigate={onNavigate} />
+        <UnusedFlowActions snapshot={snapshot} address={address} onNavigate={onNavigate} focusedTool={focusedUnusedTool} />
       </div>
     );
   }
@@ -484,7 +486,8 @@ export function FlowsView({
                 ) : null}
               </div>
             )}
-            <UnusedFlowActions snapshot={snapshot} address={address} onNavigate={onNavigate} />
+            <UnusedFlowActions snapshot={snapshot} address={address} onNavigate={onNavigate}
+              flowKey={activeFlow?.key} focusedTool={focusedUnusedTool} />
           </section>
         }
       />

@@ -28,6 +28,7 @@ export interface TestRepairPanelProps {
   disabled: boolean;
   pending: "start" | "approve" | "discard" | null;
   error: string | null;
+  warning?: string;
   confirmedKey: string | null;
   diffProblem?: ReviewDiffProblem;
   diffOpen?: boolean;
@@ -120,6 +121,7 @@ export function TestRepairPanel({
   disabled,
   pending,
   error,
+  warning,
   confirmedKey,
   diffProblem,
   diffOpen = false,
@@ -291,6 +293,7 @@ export function TestRepairPanel({
         </div>
       ) : null}
 
+      {warning === undefined ? null : <Alert variant="warning" role="status">{warning}</Alert>}
       {!canApproveNow && error !== null ? (
         <p className="workspace-error" role="alert">{error}</p>
       ) : null}

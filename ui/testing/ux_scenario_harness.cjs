@@ -2840,7 +2840,7 @@ async function checkFailedReplyInterruption(buildTab, captureDir, viewports, the
       id: "fixture-receipt-loss", name: "delivery_unknown", message: "Highbay could not confirm delivery.",
       temporary: false, timeout: false, fault: false,
     });
-    const unknown = `(${row})?.textContent.includes('Highbay couldn’t confirm delivery')`;
+    const unknown = `(${row})?.textContent.includes('Your message may already have been sent.')`;
     const canRetry = `(${submit})?.textContent.trim() === 'Send again' && !(${submit}).disabled`;
     if ((await until(tab, `${unknown} && ${canRetry} && (${editor}).value === ${JSON.stringify(words)}`)).timed_out) {
       throw new Error("uncertain delivery did not keep an editable check reply and the explicit Send again action");

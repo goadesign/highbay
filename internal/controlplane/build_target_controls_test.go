@@ -235,7 +235,7 @@ func TestMixedReusedSuiteRepairsFailedScenariosFirst(t *testing.T) {
 	saveAssembledCandidateFixture(t, cp, candidate)
 	repaired := mustOpenBuildFile(t, cp)
 	cp.mu.RLock()
-	selection, err := cp.testsChoice(Principal{ID: principal.ID, Kind: CallerUser}, repaired.ChangeID, repaired.RequestRevision)
+	selection, err := cp.testsChoice(Principal{ID: principal.ID, Kind: CallerUser}, repaired.ChangeID)
 	cp.mu.RUnlock()
 	require.NoError(t, err)
 	assert.Equal(t, failed.Plan.SuiteCommit, selection.commit)
@@ -809,7 +809,7 @@ func TestRunChecksAgain(t *testing.T) {
 
 	testRequest := &genhighbay.VerifyBuildTargetPayload{TargetID: result.Target.ID}
 	_, err = cp.VerifyBuildTarget(user, testRequest)
-	assertRefusalSays(t, err, "conflict", "The tests of this build are not accepted (assigned).")
+	assertRefusalSays(t, err, "conflict", "This build's tests aren't accepted yet. The Tester writes the required tests and reports them finished.")
 	testsCopy, err := testwriter.MakeCopy(user, repo, testwriter.TestsRole, testwriter.TestsRole.Branch(current.Number), commit)
 	require.NoError(t, err)
 	writeWorkspaceFiles(t, testsCopy.Project(), map[string]string{"eval/acceptance/recheck.go": "package acceptance\n"})

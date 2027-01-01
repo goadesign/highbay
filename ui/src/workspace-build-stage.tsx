@@ -391,7 +391,8 @@ export function WorkspaceBuildStage({
         disabled: disconnected || team.chorus_status !== "connected",
         request,
         rememberPost: agents.rememberAcceptedMessage,
-        viewChannel: (id, opener) => id === undefined ? agents.openChannel() : agents.focusChannelMessage(id, opener),
+        viewChannel: (id, opener) => id !== undefined ? agents.focusChannelMessage(id, opener)
+          : opener === undefined ? agents.openChannel() : agents.openChannelFrom(opener),
       }}
       serviceStartup={targetProgress.service_startup}
       buildFocus={buildFocus}

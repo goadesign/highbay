@@ -136,8 +136,8 @@ type DeclineRevisionRequestBody struct {
 type PreviewArchitectureRequestBody struct {
 	// Change Card identifier.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
-	// request_revision of the revision to show: the revision in force, confirmed
-	// or awaiting confirmation, or the revision proposed beside a confirmed card.
+	// request_revision of the saved revision to show: the one in force, a
+	// proposal, or an earlier one, such as the one an open build was started from.
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
 }
 
@@ -186,8 +186,6 @@ type StopResultRequestBody struct {
 // VerifyChangeRequestBody is the type of the "highbay" service "verify_change"
 // endpoint HTTP request body.
 type VerifyChangeRequestBody struct {
-	// Current request_revision of the confirmed Change Card.
-	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
 	// Full commit ID of the candidate to build and verify (40 or 64 lowercase hex
 	// characters).
 	CandidateCommit string `form:"candidate_commit" json:"candidate_commit" xml:"candidate_commit"`
@@ -1245,8 +1243,13 @@ type PreviewArchitectureResponseBody struct {
 type DraftOverrideResponseBody struct {
 	// Version of the accepted prompt text, as the live target returned it.
 	PromptVersion *string `form:"prompt_version,omitempty" json:"prompt_version,omitempty" xml:"prompt_version,omitempty"`
-	// Operator-facing status explanation.
+	// Names the accepted draft, the commit the app runs, and the Builder's next
+	// step.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Contains get_builder_assignment so the Builder can read its current work.
+	// Empty when its working copy is held for review and the Builder must wait for
+	// an assignment notice.
+	NextActions []*string `form:"next_actions,omitempty" json:"next_actions,omitempty" xml:"next_actions,omitempty"`
 }
 
 // StartLiveTargetResponseBody is the type of the "highbay" service
@@ -23006,14 +23009,15 @@ type BuilderAssignedResponseBody struct {
 type BuilderAssignmentResponseBody struct {
 	// Change Card to build; get_change takes it.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
-	// Change Card revision to build; verify_change takes it.
+	// Change Card revision to build. It stays this one while the build is open,
+	// until the user updates or replaces the build.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
 	// True when request_revision is the change's agreed revision, the one in
 	// force, as get_build reports it. It stays true while a proposed revision
 	// waits and when a refreshed draft is adopted without changing
 	// request_revision. If adoption or confirmation changes the agreed
-	// request_revision, it becomes false; verify_change refuses this earlier
-	// revision, and the assignment stays as it is until the user builds again.
+	// request_revision, it becomes false; the assignment and every call you make
+	// for it stay on this revision until the user updates or replaces the build.
 	InForce *bool `form:"in_force,omitempty" json:"in_force,omitempty" xml:"in_force,omitempty"`
 	// True once you read this assignment in full with get_builder_assignment.
 	Read *bool `form:"read,omitempty" json:"read,omitempty" xml:"read,omitempty"`
@@ -49791,7 +49795,6 @@ func NewStopResultRequestBody(p *highbay.StopResultPayload) *StopResultRequestBo
 // the "verify_change" endpoint of the "highbay" service.
 func NewVerifyChangeRequestBody(p *highbay.VerifyChangePayload) *VerifyChangeRequestBody {
 	body := &VerifyChangeRequestBody{
-		RequestRevision: p.RequestRevision,
 		CandidateCommit: p.CandidateCommit,
 	}
 	return body
@@ -51856,6 +51859,10 @@ func NewDraftOverrideResultOK(body *DraftOverrideResponseBody) *highbay.DraftOve
 	v := &highbay.DraftOverrideResult{
 		PromptVersion: *body.PromptVersion,
 		Message:       *body.Message,
+	}
+	v.NextActions = make([]highbay.BuilderNextAction, len(body.NextActions))
+	for i, val := range body.NextActions {
+		v.NextActions[i] = highbay.BuilderNextAction(*val)
 	}
 
 	return v
@@ -69047,6 +69054,19 @@ func ValidateDraftOverrideResponseBody(body *DraftOverrideResponseBody) (err err
 	}
 	if body.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.NextActions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
+	}
+	for _, e := range body.NextActions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
+		}
+		if e != nil {
+			if !(*e == "get_builder_assignment" || *e == "generate_code" || *e == "check_project" || *e == "read_check_output" || *e == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", *e, []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "report_progress"}))
+			}
+		}
 	}
 	return
 }
@@ -99350,6 +99370,13 @@ func ValidateToolContractResponseBody(body *ToolContractResponseBody) (err error
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "outside_design":
+				actual, _ := body.Work.AsOutsideDesign()
+				if actual != nil {
+					if err2 := validateExternalToolWorkResponseBody(actual, "body.work.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			}
 		}
 
@@ -99425,6 +99452,13 @@ func validateToolContractResponseBody(body *ToolContractResponseBody, path strin
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "outside_design":
+				actual, _ := body.Work.AsOutsideDesign()
+				if actual != nil {
+					if err2 := validateExternalToolWorkResponseBody(actual, path+".work.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			}
 		}
 
@@ -99465,6 +99499,16 @@ func ValidateAgentToolWorkResponseBody(body *AgentToolWorkResponseBody) (err err
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
+	if body.AgentID != nil {
+		if utf8.RuneCountInString(*body.AgentID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.agent_id", *body.AgentID, utf8.RuneCountInString(*body.AgentID), 1, true))
+		}
+	}
+	if body.Name != nil {
+		if utf8.RuneCountInString(*body.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *body.Name, utf8.RuneCountInString(*body.Name), 1, true))
+		}
+	}
 	return
 }
 
@@ -99476,6 +99520,16 @@ func validateAgentToolWorkResponseBody(body *AgentToolWorkResponseBody, path str
 	}
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", path))
+	}
+	if body.AgentID != nil {
+		if utf8.RuneCountInString(*body.AgentID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".agent_id", *body.AgentID, utf8.RuneCountInString(*body.AgentID), 1, true))
+		}
+	}
+	if body.Name != nil {
+		if utf8.RuneCountInString(*body.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".name", *body.Name, utf8.RuneCountInString(*body.Name), 1, true))
+		}
 	}
 	return
 }
@@ -99489,6 +99543,16 @@ func ValidateMethodToolWorkResponseBody(body *MethodToolWorkResponseBody) (err e
 	if body.Method == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("method", "body"))
 	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	if body.Method != nil {
+		if utf8.RuneCountInString(*body.Method) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.method", *body.Method, utf8.RuneCountInString(*body.Method), 1, true))
+		}
+	}
 	return
 }
 
@@ -99501,6 +99565,16 @@ func validateMethodToolWorkResponseBody(body *MethodToolWorkResponseBody, path s
 	if body.Method == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("method", path))
 	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	if body.Method != nil {
+		if utf8.RuneCountInString(*body.Method) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".method", *body.Method, utf8.RuneCountInString(*body.Method), 1, true))
+		}
+	}
 	return
 }
 
@@ -99508,6 +99582,11 @@ func validateMethodToolWorkResponseBody(body *MethodToolWorkResponseBody, path s
 func ValidateMCPToolWorkResponseBody(body *MCPToolWorkResponseBody) (err error) {
 	if body.ServiceKey == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "body"))
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
 	}
 	return
 }
@@ -99517,6 +99596,33 @@ func ValidateMCPToolWorkResponseBody(body *MCPToolWorkResponseBody) (err error) 
 func validateMCPToolWorkResponseBody(body *MCPToolWorkResponseBody, path string) (err error) {
 	if body.ServiceKey == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", path))
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateExternalToolWorkResponseBody runs the validations defined on
+// ExternalToolWork
+func ValidateExternalToolWorkResponseBody(body *ExternalToolWorkResponseBody) (err error) {
+	if body.Provider != nil {
+		if utf8.RuneCountInString(*body.Provider) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.provider", *body.Provider, utf8.RuneCountInString(*body.Provider), 1, true))
+		}
+	}
+	return
+}
+
+// validateExternalToolWorkResponseBody checks ExternalToolWork and reports
+// errors using the path supplied by its caller
+func validateExternalToolWorkResponseBody(body *ExternalToolWorkResponseBody, path string) (err error) {
+	if body.Provider != nil {
+		if utf8.RuneCountInString(*body.Provider) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".provider", *body.Provider, utf8.RuneCountInString(*body.Provider), 1, true))
+		}
 	}
 	return
 }
