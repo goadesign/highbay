@@ -727,6 +727,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     --channel-column-w: 840px;
     --workspace-activity-h: 0px;
     --set-aside-notice-cover: 0px;
+    --set-aside-notice-h: 0px;
+    --set-aside-notice-inset: var(--s6);
+    --set-aside-notice-stage-clear: calc(var(--set-aside-notice-h) + var(--s2));
     --answer-editor-clearance: 0px;
     --activity-panel-w: 384px;
     --select-opening-height: 380px;
@@ -4217,11 +4220,32 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     margin: 0;
     overflow-wrap: anywhere;
   }
+  @media (width < 1360px) {
+    :root {
+      --set-aside-notice-stage-clear: calc(var(--set-aside-notice-inset) + var(--set-aside-notice-h) + var(--s2));
+    }
+  }
+  @media (max-width: 680px) {
+    :root {
+      --set-aside-notice-inset: 12px;
+    }
+  }
   body:has(#highbay-workspace-view .workspace-toasts > .set-aside-notice) {
-    scroll-padding-block-end: max(calc(var(--workspace-activity-h) + var(--s6)), calc(var(--set-aside-notice-cover) + var(--s2)));
+    scroll-padding-block-end: max(calc(var(--workspace-activity-h) + var(--s6)), calc(var(--workspace-activity-h) + var(--set-aside-notice-inset) + var(--set-aside-notice-h) + var(--s2)));
   }
   #highbay-workspace-view:not(:has(> .ui-dock[data-state=open]:not([hidden]))):has(.workspace-toasts > .set-aside-notice) > main {
-    margin-block-end: max(calc(var(--workspace-activity-h) + var(--s6)), calc(var(--set-aside-notice-cover) + var(--s2)));
+    margin-block-end: max(calc(var(--workspace-activity-h) + var(--s6)), calc(var(--workspace-activity-h) + var(--set-aside-notice-inset) + var(--set-aside-notice-h) + var(--s2)));
+  }
+  @media (width < 1360px) {
+    #highbay-workspace-view:not(:has(> .ui-dock[data-state=open]:not([hidden]))):has(.workspace-toasts > .set-aside-notice) > main {
+      margin-block-end: var(--set-aside-notice-stage-clear);
+    }
+  }
+  #highbay-workspace-view:has(> .ui-dock[data-state=open]:not([hidden], [data-expanded=true])):has(.workspace-toasts > .set-aside-notice) > main {
+    scroll-padding-block-end: var(--set-aside-notice-stage-clear);
+  }
+  #highbay-workspace-view:has(> .ui-dock[data-state=open]:not([hidden], [data-expanded=true])):has(.workspace-toasts > .set-aside-notice) > main.workspace-main {
+    padding-block-end: max(var(--stage-end-space), var(--set-aside-notice-stage-clear));
   }
   .set-aside-notice-summary,
   .set-aside-notice-list,
@@ -8047,6 +8071,18 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .dp[data-reading-header] .dp-body > :first-child {
     padding-block-start: var(--s2);
+  }
+  @media (width > 600px) {
+    #highbay-workspace-view:has(.workspace-toasts > .set-aside-notice) .dp[data-place=sheet] > .dp-body {
+      scroll-padding-block-end: max(var(--s2), var(--set-aside-notice-stage-clear));
+      padding-block-end: max(24px, var(--set-aside-notice-stage-clear));
+    }
+  }
+  @media (max-width: 600px) {
+    #highbay-workspace-view:has(.workspace-toasts > .set-aside-notice) .dp > .dp-body {
+      scroll-padding-block-end: max(var(--s2), calc(var(--workspace-activity-h) + var(--workspace-dock-h) + var(--set-aside-notice-stage-clear)));
+      padding-block-end: max(24px, calc(var(--workspace-activity-h) + var(--workspace-dock-h) + var(--set-aside-notice-stage-clear)));
+    }
   }
 }
 
@@ -140449,16 +140485,20 @@ let toasts = card.current?.parentElement;
 if (!shown2 || toasts === null || toasts === void 0) return;
 let root = document.documentElement, keepFocusClear = () => {
 let cover = toasts.getBoundingClientRect();
-root.style.setProperty("--set-aside-notice-cover", "".concat(Math.ceil(window.innerHeight - cover.top), "px"));
+root.style.setProperty("--set-aside-notice-cover", "".concat(Math.max(0, Math.ceil(window.innerHeight - cover.top)), "px")), root.style.setProperty("--set-aside-notice-h", "".concat(Math.max(0, Math.ceil(cover.height)), "px"));
 let active = document.activeElement;
 if (!(active instanceof HTMLElement) || active === document.body || toasts.contains(active)) return;
 let rect = active.getBoundingClientRect();
 rect.bottom > cover.top && rect.top < cover.bottom && rect.right > cover.left && rect.left < cover.right && active.scrollIntoView({ block: "nearest" });
+}, disposed = !1, resizeQueued = !1, onResize = () => {
+resizeQueued || (resizeQueued = !0, queueMicrotask(() => {
+resizeQueued = !1, disposed || keepFocusClear();
+}));
 };
 keepFocusClear();
 let observer = new ResizeObserver(keepFocusClear);
-return observer.observe(toasts), window.addEventListener("resize", keepFocusClear), () => {
-observer.disconnect(), window.removeEventListener("resize", keepFocusClear), root.style.removeProperty("--set-aside-notice-cover");
+return observer.observe(toasts), window.addEventListener("resize", onResize), () => {
+disposed = !0, observer.disconnect(), window.removeEventListener("resize", onResize), root.style.removeProperty("--set-aside-notice-cover"), root.style.removeProperty("--set-aside-notice-h");
 };
 }, [shown2]), (0, import_react63.useLayoutEffect)(() => {
 let target = focusAfter.current;

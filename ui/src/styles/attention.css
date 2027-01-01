@@ -620,22 +620,63 @@
   overflow-wrap: anywhere;
 }
 
-/* While a Set aside card shows, body keeps the band the floating notices
-   cover at the bottom of the window (set-aside-notice.tsx measures it) as
-   scroll padding, so a control that takes focus there scrolls clear of the
-   card. The selector outranks the Agents box's own padding (activity-panel.css),
-   which the band includes. */
-body:has(#highbay-workspace-view .workspace-toasts > .set-aside-notice) {
-  scroll-padding-block-end: max(calc(var(--workspace-activity-h) + var(--s6)),
-    calc(var(--set-aside-notice-cover) + var(--s2)));
+/* Derive scroll clearance from the floating notice's measured height
+   (--set-aside-notice-h, set-aside-notice.tsx) and the workspace's published
+   dock/activity heights so opening, closing, or resizing Agents updates every
+   scrollport in CSS without extra DOM scans. Defaults live in tokens.css:
+   above 1360 px main ends --s6 above the viewport bottom (activity-panel.css),
+   flush with the notice's bottom edge; below 1360 px main sits flush on the
+   dock/bar so the notice adds its bottom inset (--s6 on desktop, 12 px on phones). */
+@media (width < 1360px) {
+  :root {
+    --set-aside-notice-stage-clear: calc(var(--set-aside-notice-inset) + var(--set-aside-notice-h) + var(--s2));
+  }
 }
 
-/* Keep the bottom of the stage scrollable past the floating Set aside card so
-   a focused control in the last card (such as In this build) can scroll
-   completely clear of the notice without shifting content above it. */
+@media (max-width: 680px) {
+  :root {
+    --set-aside-notice-inset: 12px;
+  }
+}
+
+/* While a Set aside card shows and Agents is closed, body scrolls: keep the
+   covered bottom band as scroll padding on body and matching scroll runway
+   after main so a focused control in the last card scrolls clear without
+   shifting content above it. The selector outranks the Agents box's own
+   padding (activity-panel.css), which the band includes. */
+body:has(#highbay-workspace-view .workspace-toasts > .set-aside-notice) {
+  scroll-padding-block-end: max(
+    calc(var(--workspace-activity-h) + var(--s6)),
+    calc(var(--workspace-activity-h) + var(--set-aside-notice-inset) + var(--set-aside-notice-h) + var(--s2))
+  );
+}
+
 #highbay-workspace-view:not(:has(> .ui-dock[data-state="open"]:not([hidden]))):has(.workspace-toasts > .set-aside-notice) > main {
-  margin-block-end: max(calc(var(--workspace-activity-h) + var(--s6)),
-    calc(var(--set-aside-notice-cover) + var(--s2)));
+  margin-block-end: max(
+    calc(var(--workspace-activity-h) + var(--s6)),
+    calc(var(--workspace-activity-h) + var(--set-aside-notice-inset) + var(--set-aside-notice-h) + var(--s2))
+  );
+}
+
+@media (width < 1360px) {
+  /* Below 1360 px the collapsed Agents bar sits sticky in flow after main
+     (activity-panel.css), so main's margin reserves only the notice band
+     above that bar. */
+  #highbay-workspace-view:not(:has(> .ui-dock[data-state="open"]:not([hidden]))):has(.workspace-toasts > .set-aside-notice) > main {
+    margin-block-end: var(--set-aside-notice-stage-clear);
+  }
+}
+
+/* When Agents is open, main scrolls on its own beside or above the panel
+   (frame.css). Reserve the notice band inside main so focused controls and
+   adjacent links scroll clear without changing --stage-end-space or shifting
+   other readers. */
+#highbay-workspace-view:has(> .ui-dock[data-state="open"]:not([hidden], [data-expanded="true"])):has(.workspace-toasts > .set-aside-notice) > main {
+  scroll-padding-block-end: var(--set-aside-notice-stage-clear);
+}
+
+#highbay-workspace-view:has(> .ui-dock[data-state="open"]:not([hidden], [data-expanded="true"])):has(.workspace-toasts > .set-aside-notice) > main.workspace-main {
+  padding-block-end: max(var(--stage-end-space), var(--set-aside-notice-stage-clear));
 }
 
 .set-aside-notice-summary,

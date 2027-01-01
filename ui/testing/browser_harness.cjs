@@ -3966,6 +3966,31 @@ async function runWorkingCopyReviewScenario(dt, input) {
     await verifySetAsideFocus("a delayed",
       `document.querySelector('section[aria-label="In this build"] [data-request-row] a')`,
       "the build's remaining request", "Read design doc");
+    // While the Set aside notice stays visible and Agents is open (making main
+    // its own scrollport beside or above the dock), tabbing to the final link
+    // in the last card must scroll it completely clear of the floating notice.
+    await evaluate(tab, `document.getElementById('highbay-agents-toggle').click(), true`);
+    await wait(`document.querySelector('#highbay-agents[data-state="open"]:not([hidden])') !== null`,
+      "Agents panel did not open with Set aside notice shown");
+    for (const [width, height] of [[1440, 540], [1280, 700]]) {
+      await setViewport(tab, width, height);
+      await evaluate(tab, `document.querySelector('section[aria-label="In this build"] [data-request-row] a').focus(), true`);
+      await tapKey("Tab", 9);
+      await wait(`(() => {
+        const active = document.activeElement;
+        const notice = document.querySelector('.set-aside-notice');
+        if (!active || !notice || !active.textContent.includes('Read design doc')) return false;
+        const ar = active.getBoundingClientRect();
+        const nr = notice.getBoundingClientRect();
+        const hit = document.elementFromPoint(ar.left + Math.min(ar.width / 2, 12), ar.top + ar.height / 2);
+        const overlaps = ar.left < nr.right && ar.right > nr.left && ar.top < nr.bottom && ar.bottom > nr.top;
+        return ar.top >= 0 && ar.bottom <= innerHeight && !overlaps && (active === hit || active.contains(hit));
+      })()`, `With Agents open at ${width}x${height}, Tab to Read design doc stayed covered by .set-aside-notice`);
+    }
+    await evaluate(tab, `document.getElementById('highbay-dock-close').click(), true`);
+    await wait(`document.querySelector('#highbay-agents[data-state="open"]') === null`,
+      "Agents panel did not close after notice clearance check");
+    await setViewport(tab, 1440, 900);
     await evaluate(tab, `Array.from(document.querySelectorAll('.set-aside-notice button'))
       .find((button) => button.textContent.trim() === 'Dismiss').click(), true`);
   }

@@ -662,3 +662,22 @@
 .dp[data-reading-header] .dp-body > :first-child {
   padding-block-start: var(--s2);
 }
+
+/* When a floating Set aside notice overlaps a covering sheet pane, reserve the
+   CSS-derived notice band inside .dp-body so bottom links scroll clear; desktop
+   side and overlay panes sit on the right and stay untouched. */
+@media (width > 600px) {
+  #highbay-workspace-view:has(.workspace-toasts > .set-aside-notice) .dp[data-place="sheet"] > .dp-body {
+    scroll-padding-block-end: max(var(--s2), var(--set-aside-notice-stage-clear));
+    padding-block-end: max(24px, var(--set-aside-notice-stage-clear));
+  }
+}
+
+@media (max-width: 600px) {
+  /* On phones every pane runs to bottom: 0 behind the floating notice, so
+     reserve the activity/dock height plus the notice band inside .dp-body. */
+  #highbay-workspace-view:has(.workspace-toasts > .set-aside-notice) .dp > .dp-body {
+    scroll-padding-block-end: max(var(--s2), calc(var(--workspace-activity-h) + var(--workspace-dock-h) + var(--set-aside-notice-stage-clear)));
+    padding-block-end: max(24px, calc(var(--workspace-activity-h) + var(--workspace-dock-h) + var(--set-aside-notice-stage-clear)));
+  }
+}

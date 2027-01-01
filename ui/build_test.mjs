@@ -10830,7 +10830,9 @@ test("Set aside notices share one card that lists them on request and keeps focu
     assert.deepEqual(shown(), ["status", false, null, ["“Refunds” was set aside from the build. The build stayed open without it."],
       ["Open Work", "Dismiss"]], "one notice keeps its single card");
     const cover = () => doc.documentElement.style.getPropertyValue("--set-aside-notice-cover");
+    const noticeHeight = () => doc.documentElement.style.getPropertyValue("--set-aside-notice-h");
     assert.match(cover(), /^\d+px$/, "the card measures the band it covers");
+    assert.match(noticeHeight(), /^\d+px$/, "the card publishes its own height for CSS scrollports");
 
     // A second notice arriving while focus is in the card leaves the focused
     // notice in place, so its Dismiss still removes that notice.
@@ -10874,8 +10876,8 @@ test("Set aside notices share one card that lists them on request and keeps focu
     const last = [focusedNotice(), card().getAttribute("role"), controls()];
     await React.act(() => button("Cap", "Dismiss").click());
     await render([]);
-    assert.deepEqual([dismissed, next, last, card(), cover()], [["Audit", "Ledger", "Cap"], "Ledger",
-      ["Cap", "alert", ["Open Work", "Dismiss"]], null, ""],
+    assert.deepEqual([dismissed, next, last, card(), cover(), noticeHeight()], [["Audit", "Ledger", "Cap"], "Ledger",
+      ["Cap", "alert", ["Open Work", "Dismiss"]], null, "", ""],
     "each Dismiss acted on its own notice and focus followed, and the last one released the band");
   } finally {
     await React.act(() => root.unmount());
