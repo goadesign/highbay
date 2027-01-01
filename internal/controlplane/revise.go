@@ -758,13 +758,21 @@ func (c *ControlPlane) saveRevision(
 		summary = "Proposed a revision beside the confirmed Change Card (needs the user's adoption)."
 	}
 	saved.rememberDesign(current.latest())
+	var handoff pendingDraftRequest
+	var handoffWrite uint64
 	if work.state != architectureBriefRepair && snapshot.madeFrom.reviewedProjectCommit() == "" &&
 		applying != nil && snapshot.assignment != nil {
-		if err := c.stageDraftRequest(p.ChangeID, applying.Item.UpdateID, rev); err != nil {
+		handoff = pendingDraftRequest{ChangeID: p.ChangeID, UpdateID: applying.Item.UpdateID, Revision: rev}
+		handoffWrite, err = c.stageDraftRequest(handoff)
+		if err != nil {
 			return storedChangeCard{}, err
 		}
 	}
-	if err := c.cards.save(saved); err != nil {
+	err = c.cards.save(saved)
+	if handoffWrite != 0 {
+		err = c.finishDraftRequestSave(handoff, handoffWrite, err)
+	}
+	if err != nil {
 		span.SetAttributes(attribute.String("highbay.public_summary", cp1SafeFaultSummary(true, cp1FaultStorageSave)))
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "save revised cp1 change card")

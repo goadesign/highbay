@@ -87,6 +87,7 @@ func (c *ControlPlane) recordIsolatedDesignSnapshot(
 // recordRefreshedSnapshot checks Drop at the card-save boundary and enters only
 // this evaluated design's versions. The live list retains intervening work; the
 // card keeps the operation's history plus its own saved versions at this write.
+// An ordinary evaluation cannot publish across a saved edit to that draft.
 // draftMu and c.mu are held, in that order. Blobs and list precede the card.
 func (c *ControlPlane) recordRefreshedSnapshot(
 	span trace.Span, snapshot refreshedSnapshot,
@@ -129,6 +130,14 @@ func (c *ControlPlane) recordRefreshedSnapshot(
 	}
 	if snapshot.madeFrom.Start.Write != current.Start.Write {
 		return genhighbay.MakeUnprocessable(errors.New("Story refresh provenance no longer matches the draft start; call refresh_story again"))
+	}
+	if snapshot.assignment == nil {
+		c.storyRefreshMu.Lock()
+		invalidated := c.ordinaryStoryRefreshInvalidated(snapshot.listWrite)
+		c.storyRefreshMu.Unlock()
+		if invalidated {
+			return genhighbay.MakeUnprocessable(errors.New(ordinaryDraftRefreshChanged))
+		}
 	}
 	design, _ := splitAuthoredAndManifests(snapshot.files, snapshot.entryDir)
 	paths := map[string]bool{}

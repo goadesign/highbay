@@ -142,7 +142,15 @@ func TestDesignChangeRequestRefreshUsesItsAssignment(t *testing.T) {
 	hold := &spanHold{
 		name: "highbay.controlplane.revise_change", started: make(chan struct{}), release: make(chan struct{}),
 	}
-	provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(hold))
+	proposalHold := &spanHold{
+		name: "highbay.controlplane.propose_change", started: make(chan struct{}), release: make(chan struct{}),
+	}
+	evaluationHold := &spanHold{
+		name: "highbay.controlplane.run_story_refresh", started: make(chan struct{}), release: make(chan struct{}),
+	}
+	provider := sdktrace.NewTracerProvider(
+		sdktrace.WithSpanProcessor(hold), sdktrace.WithSpanProcessor(proposalHold), sdktrace.WithSpanProcessor(evaluationHold),
+	)
 	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
 	var reopen Options
 	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
@@ -305,8 +313,12 @@ func TestDesignChangeRequestRefreshUsesItsAssignment(t *testing.T) {
 	// never transfer edits from an assignment that is still in progress.
 	cp.draftMu.Lock()
 	cp.mu.Lock()
-	stageErr := cp.stageDraftRequest(card.ChangeID, replacement.UpdateID, strings.Repeat("a", 64))
-	anotherStageErr := cp.stageDraftRequest(card.ChangeID, replacement.UpdateID, strings.Repeat("b", 64))
+	pending := pendingDraftRequest{
+		ChangeID: card.ChangeID, UpdateID: replacement.UpdateID, Revision: strings.Repeat("a", 64),
+	}
+	_, stageErr := cp.stageDraftRequest(pending)
+	pending.Revision = strings.Repeat("b", 64)
+	_, anotherStageErr := cp.stageDraftRequest(pending)
 	cp.mu.Unlock()
 	cp.draftMu.Unlock()
 	require.NoError(t, stageErr)
@@ -337,13 +349,68 @@ func TestDesignChangeRequestRefreshUsesItsAssignment(t *testing.T) {
 	checked, err := cp.RefreshDesignUpdate(guide, payload)
 	require.NoError(t, err)
 	require.Equal(t, storyRefreshStateSucceeded, checked.State, "%+v", checked)
+	// A proposal may have selected the ordinary evaluation while another
+	// operation is about to save an assigned edit to the same draft.
+	oldOp := seedStoryRefreshForTest(t, cp, studioOwner, storyRefreshStateSucceeded, nil, "")
+	saveBriefFixture(t, cp, studioOwner, "beta-note", "Describe the local Beta note.")
+	proposalHold.armed.Store(true)
+	proposing := proposalHold.run(t, func() error {
+		_, err := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
+			ChangeID: "beta-note", StoryRefreshOpID: &oldOp, Analysis: studioCP1Analysis(),
+		})
+		return err
+	})
 	const betaDoc = "docs/design/beta.md"
 	betaText := files[betaDoc] + "\nThe guide is drafting an unrelated Beta note.\n"
 	writeWorkspaceFiles(t, projectDraft, map[string]string{betaDoc: betaText})
+	evaluationHold.armed.Store(true)
+	evaluating := evaluationHold.run(t, func() error {
+		_, err := cp.RefreshStory(guide)
+		return err
+	})
+	running, err := cp.GetStoryRefresh(guide)
+	require.NoError(t, err)
+	require.Equal(t, storyRefreshStateRunning, running.State)
+	require.NotNil(t, running.OpID)
 	edit.StoryRefreshOpID = checked.OpID
+
+	// A card write that fails before publication leaves the ordinary work
+	// running. Clearing the staged request does not copy the assigned edit.
+	blocked := filepath.Join(cp.cards.dir, stagingFile)
+	require.NoError(t, os.Mkdir(blocked, 0o700))
+	_, err = cp.ReviseChange(guide, edit)
+	require.NoError(t, os.Remove(blocked))
+	require.ErrorContains(t, err, "save change card")
+	stillRunning, err := cp.GetStoryRefresh(guide)
+	require.NoError(t, err)
+	assert.Equal(t, running.OpID, stillRunning.OpID)
+	cleared, err := cp.UpdateDraft(guide)
+	require.NoError(t, err)
+	assert.Empty(t, cleared.Taken)
+	assert.Empty(t, cleared.Merged)
+	assert.Empty(t, cleared.ToCorrect)
+
 	revised, err := cp.ReviseChange(guide, edit)
 	require.NoError(t, err)
 	assert.NotEqual(t, card.RequestRevision, revised.RequestRevision)
+	proposalHold.releaseOnce()
+	assert.ErrorContains(t, awaitHeld(t, proposing), ordinaryDraftRefreshChanged)
+	_, err = cp.GetChange(owner, &genhighbay.GetChangePayload{ChangeID: "beta-note"})
+	assertRefused(t, err, "not_found")
+	evaluationHold.releaseOnce()
+	if err := awaitHeld(t, evaluating); err != nil {
+		assert.ErrorContains(t, err, ordinaryDraftRefreshChanged)
+	}
+	cp.work.wait(storyRefreshWork)
+	retired, err := cp.GetStoryRefresh(guide)
+	require.NoError(t, err)
+	assert.Equal(t, storyRefreshStateNone, retired.State)
+	_, err = cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		ChangeID: card.ChangeID, RequestRevision: revised.RequestRevision, Prompt: revised.Prompt,
+		RevisionNote: "Describe the local Beta note.", StoryRefreshOpID: running.OpID,
+		Analysis: studioCP1RevisionAnalysis(revised.Examples),
+	})
+	require.ErrorContains(t, err, "call refresh_story")
 	_, err = cp.CancelDesignUpdate(owner, &genhighbay.CancelDesignUpdatePayload{
 		ChangeID: card.ChangeID, UpdateID: replacement.UpdateID,
 	})

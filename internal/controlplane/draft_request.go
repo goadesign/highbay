@@ -36,18 +36,37 @@ type requestDraftEdit struct {
 
 // stageDraftRequest records which save may change the shared draft. The card
 // write comes next. Until it succeeds, recovery cannot write any draft file.
+// The returned write number orders this handoff against draft evaluations.
 // The caller holds the draft and card locks.
-func (c *ControlPlane) stageDraftRequest(changeID, updateID, revision string) error {
+func (c *ControlPlane) stageDraftRequest(request pendingDraftRequest) (uint64, error) {
 	list, _, err := c.cards.loadMadeFrom()
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if list.Request != nil || list.Pending != nil {
-		return genhighbay.MakeConflict(errors.New("call update_draft to finish the saved draft update before publishing this Design update"))
+		return 0, genhighbay.MakeConflict(errors.New("call update_draft to finish the saved draft update before publishing this Design update"))
 	}
 	list.Write++
-	list.Request = &pendingDraftRequest{ChangeID: changeID, UpdateID: updateID, Revision: revision}
-	return c.cards.saveMadeFrom(list)
+	list.Request = &request
+	return list.Write, c.cards.saveMadeFrom(list)
+}
+
+// finishDraftRequestSave retires ordinary evaluations when the staged edit
+// becomes visible. A directory sync can fail after the card is renamed, so an
+// error requires an exact readback. Preserve evaluations when it proves the
+// card was not published. The caller holds the workspace, draft and card locks.
+func (c *ControlPlane) finishDraftRequestSave(
+	request pendingDraftRequest, write uint64, saveErr error,
+) error {
+	if saveErr != nil {
+		_, published, readErr := c.requestDraftCommits(request)
+		if readErr == nil && published == "" {
+			return saveErr
+		}
+		saveErr = errors.Join(saveErr, readErr)
+	}
+	c.retireOrdinaryDraftRefreshes(write)
+	return saveErr
 }
 
 // finishPriorDraftRequest completes a clean handoff before another request

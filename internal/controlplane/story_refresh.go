@@ -58,6 +58,8 @@ type (
 		permission proposalPermission
 		// madeFrom is the provenance read alongside that exact evaluated draft.
 		madeFrom *madeFromSnapshot
+		// listWrite identifies the draft list read alongside the evaluated files.
+		listWrite uint64
 		// revisions is the saved design order observed when evaluating the draft.
 		revisions []draftDesignRevision
 		// assignment binds an isolated evaluation to the current request and
@@ -181,6 +183,10 @@ const (
 
 	// studioRefreshError identifies a design check that could not finish.
 	studioRefreshError = "refresh_error"
+	// ordinaryDraftRefreshChanged tells the Architect how to evaluate a draft
+	// that has a newer saved Design update.
+	ordinaryDraftRefreshChanged = "A Design update was saved after this evaluation read the ordinary draft. " +
+		"Call update_draft, correct any reported files, then call refresh_story again."
 
 	// storyRefreshEvaluating marks the action whose compiler may report a
 	// more specific failed phase.
@@ -296,6 +302,12 @@ func (c *ControlPlane) refreshStory(
 		return nil, err
 	}
 	c.storyRefreshMu.Lock()
+	if target == nil && c.ordinaryStoryRefreshInvalidated(madeFrom.Write) {
+		c.storyRefreshMu.Unlock()
+		c.mu.RUnlock()
+		c.workspaceMu.RUnlock()
+		return nil, genhighbay.MakeConflict(errors.New(ordinaryDraftRefreshChanged))
+	}
 	current := c.storyRefreshes[key]
 	if current != nil && current.matchesDraft(digest, madeFrom) &&
 		(assignedSource == nil || os.SameFile(assignedSource, current.assignedSource)) &&
@@ -588,6 +600,39 @@ func (c *ControlPlane) runStoryRefresh(
 	op.architecture = architectureFromEvaluation(op.snapshotDigest, sysEval)
 }
 
+// retireOrdinaryDraftRefreshes closes the ordinary evaluations of this draft.
+// The cutoff also covers readers preparing an operation and callers that have
+// already selected one. The caller holds the workspace, draft and card locks.
+func (c *ControlPlane) retireOrdinaryDraftRefreshes(write uint64) {
+	c.storyRefreshMu.Lock()
+	defer c.storyRefreshMu.Unlock()
+	c.ordinaryDraftHandoffWrite = write
+	c.retireStoryRefreshesLocked(func(key storyRefreshKey) bool {
+		return key.source == nil && key.workspaceDir == c.activeWorkspaceDir &&
+			key.workspaceDev == c.boundWorkspaceDev && key.workspaceIno == c.boundWorkspaceIno
+	})
+}
+
+// ordinaryStoryRefreshInvalidated checks whether an ordinary draft input was
+// read before the latest saved assignment's handoff. The draft write number
+// advances for other reasons too. The caller holds storyRefreshMu.
+func (c *ControlPlane) ordinaryStoryRefreshInvalidated(write uint64) bool {
+	return write < c.ordinaryDraftHandoffWrite
+}
+
+// retireStoryRefreshesLocked releases selected operation slots before canceling
+// their work so late results cannot replace a current operation.
+func (c *ControlPlane) retireStoryRefreshesLocked(owns func(storyRefreshKey) bool) {
+	for key, op := range c.storyRefreshes {
+		if owns(key) {
+			delete(c.storyRefreshes, key)
+			if op.cancel != nil {
+				op.cancel()
+			}
+		}
+	}
+}
+
 // closeStoryRefreshes waits for all admitted Story refresh evaluations to
 // finish after c.cancelServer() and removes any interrupted running entries so
 // shutdown never leaves an operation running or publishes after Close.
@@ -677,6 +722,7 @@ func (c *ControlPlane) adoptStoryRefreshFrom(
 		packagePlan:    op.packagePlan,
 		pendingImports: op.pendingImports,
 		madeFrom:       cloneMadeFromSnapshot(op.madeFrom),
+		listWrite:      op.listWrite,
 		revisions:      slices.Clone(op.revisions),
 	}
 	if target != nil {
@@ -898,6 +944,10 @@ func (c *ControlPlane) readStoryRefreshResult(
 	key storyRefreshKey, op *storyRefreshOp,
 ) (*genhighbay.StoryRefresh, error) {
 	c.storyRefreshMu.Lock()
+	if key.source == nil && op != nil && c.ordinaryStoryRefreshInvalidated(op.listWrite) {
+		c.storyRefreshMu.Unlock()
+		return nil, genhighbay.MakeConflict(errors.New(ordinaryDraftRefreshChanged))
+	}
 	if key.source != nil && c.storyRefreshes[key] != op {
 		c.storyRefreshMu.Unlock()
 		return nil, genhighbay.MakeConflict(errors.New("the assigned design evaluation was closed or replaced"))

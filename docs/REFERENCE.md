@@ -4447,6 +4447,10 @@ before the drop are gone until a revision is saved.
 Before evaluating, Highbay brings in eligible saved Design updates as
 described under [`update_draft`](#update_draft). If the edits conflict with
 draft work, call `update_draft` to see what to correct, then refresh again.
+When Highbay saves a Design update for this draft, earlier ordinary
+evaluations can no longer publish a proposal or revision. Evaluate again
+after bringing in the saved edits, including when `update_draft` already
+copied them into the draft.
 
 Once all service locations resolve, Highbay checks the draft's service designs
 against the [import check](#the-import-check) rules and the

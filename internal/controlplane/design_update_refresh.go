@@ -271,14 +271,18 @@ func (c *ControlPlane) verifyAssignedStoryRefresh(
 // retireAssignedStoryRefresh cancels evaluation when the saved Design update
 // leaves its assignment and releases its in-memory result.
 func (c *ControlPlane) retireAssignedStoryRefresh(target designUpdateRefreshTarget) {
-	c.retireStoryRefreshes(func(source assignedStoryTarget) bool { return source == target })
+	c.storyRefreshMu.Lock()
+	defer c.storyRefreshMu.Unlock()
+	c.retireStoryRefreshesLocked(func(key storyRefreshKey) bool { return key.source == target })
 }
 
 // retireDrawingReviewRefresh closes the review's evaluations without removing
 // the Architect's unpublished edits or affecting another editable source.
 func (c *ControlPlane) retireDrawingReviewRefresh(changeID string) {
-	c.retireStoryRefreshes(func(source assignedStoryTarget) bool {
-		switch target := source.(type) {
+	c.storyRefreshMu.Lock()
+	defer c.storyRefreshMu.Unlock()
+	c.retireStoryRefreshesLocked(func(key storyRefreshKey) bool {
+		switch target := key.source.(type) {
 		case drawingReviewRefreshTarget:
 			return string(target) == changeID
 		case designUpdateRefreshTarget:
@@ -287,18 +291,4 @@ func (c *ControlPlane) retireDrawingReviewRefresh(changeID string) {
 			return false
 		}
 	})
-}
-
-// retireStoryRefreshes releases selected operation slots and cancels their work.
-func (c *ControlPlane) retireStoryRefreshes(owns func(assignedStoryTarget) bool) {
-	c.storyRefreshMu.Lock()
-	defer c.storyRefreshMu.Unlock()
-	for key, op := range c.storyRefreshes {
-		if owns(key.source) {
-			delete(c.storyRefreshes, key)
-			if op.cancel != nil {
-				op.cancel()
-			}
-		}
-	}
 }
