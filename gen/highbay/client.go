@@ -541,11 +541,8 @@ func (c *Client) StartLiveTarget(ctx context.Context, p *StartLiveTargetPayload)
 
 // StartResult calls the "start_result" endpoint of the "highbay" service.
 // StartResult may return the following errors:
-//   - "not_found" (type *goa.ServiceError): No owned Change Card exists with this change_id.
-//   - "conflict" (type *goa.ServiceError): The change is not confirmed, a required commit is unavailable, the project folder was replaced, or the candidate changes hand-written test-module files or shares no history with the accepted tests.
-//   - "no_build" (type *goa.ServiceError): The current change revision has no usable build.
-//   - "tests_not_accepted" (type *goa.ServiceError): The current build has no accepted tests; the message names who acts next.
-//   - "no_test_layout" (type *goa.ServiceError): The candidate or accepted tests lacks the required test layout.
+//   - "not_found" (type *goa.ServiceError): No verification run exists with this run_id.
+//   - "conflict" (type *goa.ServiceError): The run did not pass, its saved record does not show what passed, or a commit it used is no longer in the repository.
 //   - "live_model_required" (type *goa.ServiceError): The accepted test program needs a model and none is chosen. Nothing changed. Choose one with configure_model, then start the target again.
 //   - "live_target_unavailable" (type *goa.ServiceError): The server cannot build or start the target. The message identifies unavailable verification or a test program whose declared requirements could not be verified.
 //   - "live_target_failed" (type *goa.ServiceError): The live target could not be built or started; the message says which step failed.
@@ -579,7 +576,7 @@ func (c *Client) StopLiveTarget(ctx context.Context, p *StopLiveTargetPayload) (
 
 // StopResult calls the "stop_result" endpoint of the "highbay" service.
 // StopResult may return the following errors:
-//   - "conflict" (type *goa.ServiceError): A different candidate is running. Read the live target before stopping it.
+//   - "conflict" (type *goa.ServiceError): Another app is running. Read the live target before stopping it.
 //   - "prompt_wording_changed" (type *goa.ServiceError): The running app has changed prompt wording that discard_prompts does not list. Nothing was stopped. Show the user the current list from get_live_target and ask again.
 //   - "live_target_stop_failed" (type *goa.ServiceError): The live target's processes could not be confirmed stopped. Restarting Highbay clears it; another stop reports the same.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.

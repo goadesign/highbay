@@ -1787,6 +1787,9 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	ReviewVerificationResultTransport struct {
+		// What start_result runs for this run. get_live_target returns the same value
+		// for that app.
+		AppID *LiveAppIDTransport `json:"app_id"`
 		// Immutable Story evidence, independent review evidence and the owner's
 		// current approval observation.
 		Review *VerificationReviewTransport `json:"review"`
@@ -4162,6 +4165,11 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	LegacyCleanupStateTransport string
+	// LiveAppIDTransport is the internal JSON transport type for LiveAppIDTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	LiveAppIDTransport string
 	// LivePromptTransport is the internal JSON transport type for LivePromptTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4199,6 +4207,9 @@ type (
 	LiveTargetEndedTransport struct {
 		// The commit the ended target ran.
 		CandidateCommit *string `json:"candidate_commit"`
+		// What it runs. A result whose review_verification returns the same value was
+		// checked with the same commits, tests and service startup.
+		AppID *LiveAppIDTransport `json:"app_id"`
 		// When that target became ready.
 		StartedAt *string `json:"started_at"`
 		// When the server observed that target ending.
@@ -4229,6 +4240,9 @@ type (
 	LiveTargetStartFailureTransport struct {
 		// The commit that did not start.
 		CandidateCommit *string `json:"candidate_commit"`
+		// What it runs. A result whose review_verification returns the same value was
+		// checked with the same commits, tests and service startup.
+		AppID *LiveAppIDTransport `json:"app_id"`
 		// When the server observed the failure.
 		FailedAt *string `json:"failed_at"`
 		// Which step failed: prepare obtains the candidate, the accepted tests and
@@ -4246,6 +4260,9 @@ type (
 	LiveTargetStartingTransport struct {
 		// The commit being built.
 		CandidateCommit *string `json:"candidate_commit"`
+		// What it runs. A result whose review_verification returns the same value was
+		// checked with the same commits, tests and service startup.
+		AppID *LiveAppIDTransport `json:"app_id"`
 		// When the start began.
 		Since *string `json:"since"`
 	}
@@ -5262,9 +5279,9 @@ type (
 		// Per-service loopback origins and discovered prompt registries for
 		// multi-service live targets.
 		Services []*LiveServiceTargetTransport `json:"services,omitempty"`
-		// Exact target selected at start. Absent only when a stored evaluator starts a
-		// confirmed change with no open build.
-		TargetID *BuildTargetIDTransport `json:"target_id,omitempty"`
+		// What it runs. A result whose review_verification returns the same value was
+		// checked with the same commits, tests and service startup.
+		AppID *LiveAppIDTransport `json:"app_id"`
 		// Dependency profile used for this start, when one was recorded.
 		Environment *string `json:"environment,omitempty"`
 		// Model connection supplied when this result started.

@@ -5548,15 +5548,23 @@ When no candidate runs, `stopped` is `false`. A matching ended notice is cleared
 
 #### `start_result`
 
-`POST /live-target/result`. **Input:** `change_id`, `candidate_commit`,
-`discard_prompts`. **Output:** `LiveTargetRecord`.
+`POST /live-target/result`. **Input:** `run_id`, `discard_prompts`.
+**Output:** `LiveTargetRecord`.
 
-**Try it live** starts a result with this operation. It starts the same one live
-target as [`start_live_target`](#start_live_target), with the same checks and
-refusals. It also refuses a result that the open build has moved on from, and
-protects prompt wording you haven't seen. `discard_prompts` lists each changed
-prompt of the running app that the page showed you, with its `service_key?`,
-`prompt_id` and `version`; it is empty when the page showed none.
+**Try it live** starts a result with this operation. `run_id` names the
+verification run that passed. Highbay saved what that run checked: the candidate
+and tests commits, the base design and the service startup you had approved. The
+app starts from exactly those, with the model chosen now. So a result from an
+earlier version of a build, or from a build that has ended, runs as it was
+checked, and a service startup approved later doesn't change it. Only you can
+start a result this way: a Builder's
+[`start_live_target`](#start_live_target) uses its build's current tests and
+approved startup.
+
+It starts the same one live target as `start_live_target` and protects prompt
+wording you haven't seen. `discard_prompts` lists each changed prompt of the
+running app that the page showed you, with its `service_key?`, `prompt_id` and
+`version`; it is empty when the page showed none.
 
 Right before stopping that app, Highbay compares the list with the newest
 wording sent to each of its prompts. For example, the page shows `chat-assist`
@@ -5569,33 +5577,45 @@ you can stop the app.
 
 | Refusal | When |
 | --- | --- |
-| `conflict` (`409`) | `candidate_commit` isn't the commit the open build assembled last, or the build has ended. A tab opened before the build moved on can send it. Nothing was stopped. Open the build's current result. |
+| `not_found` (`404`), `forbidden` (`403`) | The run does not exist or belongs to another owner. |
+| `conflict` (`409`) | The run didn't pass, its saved record doesn't show what passed, or a commit it used is no longer in the repository. For example, the report describes another commit than the run saved. Nothing was stopped. Fetch or restore a missing commit, or start another result. |
 | `prompt_wording_changed` (`409`) | The running app has changed prompt wording that `discard_prompts` doesn't list at its newest version. Nothing was stopped. Read [`get_live_target`](#get_live_target) and ask again. |
+| `live_model_required` (`409`), `live_target_failed` (`422`), `live_target_unavailable` (`501`) | As for [`start_live_target`](#start_live_target). `live_target_unavailable` also covers a repository that Highbay couldn't read. |
 
 #### `stop_result`
 
-`POST /live-target/result/stop`. **Input:** `candidate_commit`,
-`discard_prompts`. **Output:** `StopLiveTargetResult`.
+`POST /live-target/result/stop`. **Input:** `app_id`, `discard_prompts`.
+**Output:** `StopLiveTargetResult`.
 
-**Try it live** stops the running result with this operation. It has the
-refusals of [`stop_live_target`](#stop_live_target), and refuses with
-`prompt_wording_changed` (`409`) as [`start_result`](#start_result) does.
+**Try it live** stops the running result with this operation. `app_id` comes from
+[`get_live_target`](#get_live_target). It refuses with `conflict` (`409`) when
+another result is running, which can be one of the same commit. It also refuses
+with `prompt_wording_changed` (`409`) as [`start_result`](#start_result) does,
+and with `live_target_stop_failed` (`500`) as
+[`stop_live_target`](#stop_live_target) does.
 
 #### `get_live_target`
 
 `GET /live-target`. **Output:** `LiveTargetStatus`.
 
-`live_target.state` is `none`; `starting` (`candidate_commit`, `since`),
-which cannot be stopped until the start finishes; `running`
-(`candidate_commit`, `target_id` when the launch belongs to a build,
-`environment` when reported, `active_model` selected when launching,
+`app_id` identifies what a live target runs: the commits, the programs, the
+tests and the approved service startup. A result runs the same app when
+[`review_verification`](#review_verification) returns the same value for it. The
+commit alone doesn't tell, because two checks of one commit can use different
+tests or another startup. For example, you approve a new startup and check the
+same commit again: the earlier result and the new one have different `app_id`
+values, so the page shows which of them runs.
+
+`live_target.state` is `none`; `starting` (`candidate_commit`, `app_id`,
+`since`), which cannot be stopped until the start finishes; `running`
+(`candidate_commit`, `app_id`, `environment` when reported, `active_model` selected when launching,
 `url`, `started_at`, and `prompts` with each draft's `service_key?`,
 `prompt_id`, `version`, `sent_at` and `confirmed`, never its
 text, and, for a multi-service target, `services`: each service's
 `service_key`, loopback `url` and `available_prompts`);
-`ended` (`candidate_commit`, `started_at`, `ended_at`, `message`);
-`start_failed` (`candidate_commit`, `failed_at`, `failed_step`, `message`) when
-the last accepted start produced no running target; or
+`ended` (`candidate_commit`, `app_id`, `started_at`, `ended_at`, `message`);
+`start_failed` (`candidate_commit`, `app_id`, `failed_at`, `failed_step`,
+`message`) when the last accepted start produced no running target; or
 `not_confirmed_stopped` (`candidate_commit` and a `message` naming the step:
 restart Highbay). An unexpected ending is published only after confirmed
 process cleanup. Its message states that the exact cause is unavailable and
@@ -5904,7 +5924,9 @@ suite exercised. The Tester describes how the checks cover individual examples.
 Only the user may call this read; agents use `get_verification`.
 
 Returns the same run status and builder-safe report fields as
-[`get_verification`](#get_verification), plus required `review`:
+[`get_verification`](#get_verification), plus two required fields. `app_id`
+identifies the app that [`start_result`](#start_result) runs for this run, as
+[`get_live_target`](#get_live_target) names it. `review` holds:
 
 | Field | Meaning |
 | --- | --- |

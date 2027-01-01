@@ -16,6 +16,7 @@ import { missingTestsNoun, verificationPassed } from "../../domain/verification"
 import { MergeReviewPane, useMergeReview } from "./merge-review";
 import {
   LiveTrialPanel, type LiveTrialDraft, type LiveTrialOperation, type LiveTrialQuestion, type LiveTrialStart,
+  type LiveTrialVersion,
 } from "./live-trial-panel";
 import { CheckAgainButton, VerificationEvidencePanel, VerificationGroups } from "./verification-evidence";
 import {
@@ -31,13 +32,6 @@ export interface PreviousVerifiedResult {
   merge: (review: MergeReview) => Promise<"stale" | "settled">;
 }
 
-// CannotStartResult says why a result can never be started and where the
-// person goes instead.
-export interface CannotStartResult {
-  reason: string;
-  next: { label: string; address: WorkspaceAddress };
-}
-
 // VerdictLiveTrial binds the inline Try it live tab to the observed candidate.
 export interface VerdictLiveTrial {
   live?: LiveTargetStatus;
@@ -45,7 +39,10 @@ export interface VerdictLiveTrial {
   start?: LiveTrialStart;
   question?: LiveTrialQuestion;
   wordingUnread: boolean;
-  cannotStart?: CannotStartResult;
+  // version is set for a result that isn't the open build's newest version,
+  // and newest links that version for an earlier one.
+  version?: LiveTrialVersion;
+  newest?: { label: string; address: WorkspaceAddress };
   builderServices: readonly string[];
   checking: boolean;
   verified: boolean;
@@ -364,20 +361,18 @@ export function VerdictView({
           </section>
         ) : (
           <LiveTrialPanel
-            key={result.candidate_commit}
-            selection={{ candidate_commit: result.candidate_commit, target_id: result.target_id }}
+            key={result.app_id}
+            appID={result.app_id}
             live={liveTrial.live}
             nextModel={liveTrial.nextModel}
             start={liveTrial.start}
             question={liveTrial.question}
             wordingUnread={liveTrial.wordingUnread}
-            cannotStart={liveTrial.cannotStart === undefined ? undefined : (
-              <p className="verdict-current-banner">
-                <span>{liveTrial.cannotStart.reason}</span>
-                <WorkspaceLink variant="accent" address={liveTrial.cannotStart.next.address} onNavigate={onNavigate}>
-                  {liveTrial.cannotStart.next.label} <Icon name="arrow" />
-                </WorkspaceLink>
-              </p>
+            version={liveTrial.version}
+            newest={liveTrial.newest === undefined ? undefined : (
+              <WorkspaceLink variant="accent" address={liveTrial.newest.address} onNavigate={onNavigate}>
+                {liveTrial.newest.label}
+              </WorkspaceLink>
             )}
             operatorTests={result.test_source.source === "evaluator"}
             builderServices={liveTrial.builderServices}

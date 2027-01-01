@@ -22249,6 +22249,7 @@ paths:
                                 $ref: '#/components/schemas/LiveTargetStatus'
                             example:
                                 live_target:
+                                    app_id: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
                                     candidate_commit: Et ut est.
                                     since: "2001-03-25T10:02:56Z"
                                     state: starting
@@ -22405,7 +22406,7 @@ paths:
             tags:
                 - highbay
             summary: start_result highbay
-            description: Run the open build's current result on the user's computer from Try it live on the views page. It starts the same one live target as start_live_target, from the same accepted tests and model. Starting it stops the app that runs now and discards that app's changed prompt wording. A candidate_commit that is not the assembled commit of the open build is refused as a conflict. When the running app has wording that discard_prompts does not list at its newest version, such as a draft a Builder sent since the page read it, the start is refused too. Every refusal leaves the app and all its wording in place.
+            description: Run a result that passed on the user's computer, from Try it live on the views page. Highbay starts the commit, tests and service startup that the run's check used, so a result from an earlier version of a build, or from a build that has ended, runs as it was checked. It starts the same one live target as start_live_target. Starting it stops the app that runs now and discards that app's changed prompt wording. When that app has wording that discard_prompts does not list at its newest version, such as a draft a Builder sent since the page read it, the start is refused. Every refusal leaves the app and all its wording in place.
             operationId: highbay#start_result
             requestBody:
                 description: Request body for start_result.
@@ -22415,8 +22416,6 @@ paths:
                         schema:
                             $ref: '#/components/schemas/StartResultPayload'
                         example:
-                            candidate_commit: 4f0b3c1d2e5a6978877665544332211009988776
-                            change_id: cw
                             discard_prompts:
                                 - prompt_id: Ipsam suscipit nesciunt cupiditate.
                                   service_key: "08"
@@ -22427,6 +22426,7 @@ paths:
                                 - prompt_id: Ipsam suscipit nesciunt cupiditate.
                                   service_key: "08"
                                   version: Autem earum impedit.
+                            run_id: "2"
             responses:
                 "200":
                     description: OK response.
@@ -22452,7 +22452,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "404":
-                    description: 'not_found: No owned Change Card exists with this change_id.'
+                    description: 'not_found: No verification run exists with this run_id.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -22466,13 +22466,7 @@ paths:
                                 timeout: false
                 "409":
                     description: |-
-                        conflict: The change is not confirmed, a required commit is unavailable, the project folder was replaced, or the candidate changes hand-written test-module files or shares no history with the accepted tests.
-
-                        no_build: The current change revision has no usable build.
-
-                        tests_not_accepted: The current build has no accepted tests; the message names who acts next.
-
-                        no_test_layout: The candidate or accepted tests lacks the required test layout.
+                        conflict: The run did not pass, its saved record does not show what passed, or a commit it used is no longer in the repository.
 
                         live_model_required: The accepted test program needs a model and none is chosen. Nothing changed. Choose one with configure_model, then start the target again.
 
@@ -22498,36 +22492,12 @@ paths:
                                         name: live_model_required
                                         temporary: false
                                         timeout: false
-                                no_build:
-                                    value:
-                                        fault: false
-                                        id: 123abc
-                                        message: parameter 'p' must be an integer
-                                        name: no_build
-                                        temporary: false
-                                        timeout: false
-                                no_test_layout:
-                                    value:
-                                        fault: false
-                                        id: 123abc
-                                        message: parameter 'p' must be an integer
-                                        name: no_test_layout
-                                        temporary: false
-                                        timeout: false
                                 prompt_wording_changed:
                                     value:
                                         fault: false
                                         id: 123abc
                                         message: parameter 'p' must be an integer
                                         name: prompt_wording_changed
-                                        temporary: false
-                                        timeout: false
-                                tests_not_accepted:
-                                    value:
-                                        fault: false
-                                        id: 123abc
-                                        message: parameter 'p' must be an integer
-                                        name: tests_not_accepted
                                         temporary: false
                                         timeout: false
                 "422":
@@ -22561,7 +22531,7 @@ paths:
             tags:
                 - highbay
             summary: stop_result highbay
-            description: Stop the running result from Try it live on the views page and discard its changed prompt wording. When the app has wording that discard_prompts does not list at its newest version, the stop is refused, and the app and all its wording stay. If nothing runs, report that and clear an ended notice for this commit.
+            description: Stop the running result from Try it live on the views page and discard its changed prompt wording. When the app has wording that discard_prompts does not list at its newest version, the stop is refused, and the app and all its wording stay. If nothing runs, report that and clear an ended notice for this result.
             operationId: highbay#stop_result
             requestBody:
                 description: Request body for stop_result.
@@ -22571,7 +22541,7 @@ paths:
                         schema:
                             $ref: '#/components/schemas/StopResultPayload'
                         example:
-                            candidate_commit: 435796f2b253b3fa96e6e7cbb1c1cd11fe3f09c8
+                            app_id: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
                             discard_prompts:
                                 - prompt_id: Ipsam suscipit nesciunt cupiditate.
                                   service_key: "08"
@@ -22610,7 +22580,7 @@ paths:
                                 timeout: false
                 "409":
                     description: |-
-                        conflict: A different candidate is running. Read the live target before stopping it.
+                        conflict: Another app is running. Read the live target before stopping it.
 
                         prompt_wording_changed: The running app has changed prompt wording that discard_prompts does not list. Nothing was stopped. Show the user the current list from get_live_target and ask again.
                     content:
@@ -30590,6 +30560,7 @@ paths:
                                     - change_id: d
                                       request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
                                       summary: sgu
+                                app_id: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
                                 candidate_binaries_dir: q
                                 candidate_commit: Esse ut voluptates et magni.
                                 change_id: Quae culpa consequatur et possimus vero non.
@@ -57616,6 +57587,7 @@ components:
                     type: object
                     description: none when no live target runs; starting while one is built and started; running with its commit, address, start time and the prompts whose drafts are in force; not_confirmed_stopped when its processes could not be confirmed stopped; ended when a ready target ended unexpectedly and cleanup is confirmed; start_failed when the last accepted start did not produce a running target and cleanup is confirmed.
                     example:
+                        app_id: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
                         candidate_commit: Et ut est.
                         since: "2001-03-25T10:02:56Z"
                         state: starting
@@ -57631,6 +57603,11 @@ components:
                             - state
                         - type: object
                           properties:
+                            app_id:
+                                type: string
+                                description: What it runs. A result whose review_verification returns the same value was checked with the same commits, tests and service startup.
+                                example: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
+                                pattern: ^[0-9a-f]{64}$
                             candidate_commit:
                                 type: string
                                 description: The commit being built.
@@ -57645,9 +57622,11 @@ components:
                                 enum:
                                     - starting
                           example:
+                            app_id: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
                             candidate_commit: Laboriosam voluptatem quam qui minus.
                             since: "2001-10-04T07:56:34Z"
                           required:
+                            - app_id
                             - candidate_commit
                             - since
                             - state
@@ -57655,6 +57634,11 @@ components:
                           properties:
                             active_model:
                                 $ref: '#/components/schemas/ModelConnection'
+                            app_id:
+                                type: string
+                                description: What it runs. A result whose review_verification returns the same value was checked with the same commits, tests and service startup.
+                                example: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
+                                pattern: ^[0-9a-f]{64}$
                             candidate_commit:
                                 type: string
                                 description: The commit it was built from.
@@ -57711,11 +57695,6 @@ components:
                                 type: string
                                 enum:
                                     - running
-                            target_id:
-                                type: string
-                                description: Exact target selected at start. Absent only when a stored evaluator starts a confirmed change with no open build.
-                                example: 592dfbd056af2253afdd30b581624d0a
-                                pattern: ^[0-9a-f]{32}$
                             url:
                                 type: string
                                 description: The primary edge origin it listens on, as its evaluator suite reported it.
@@ -57725,6 +57704,7 @@ components:
                                 connection:
                                     gateway_addr: hjl
                                     kind: gateway
+                            app_id: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
                             candidate_commit: Pariatur consequuntur voluptate dolorum ut ipsam quis.
                             environment: Corporis quod qui dolores odio illum officiis.
                             prompts:
@@ -57757,9 +57737,9 @@ components:
                                   service_key: w62
                                   url: Itaque voluptates nam vel voluptate.
                             started_at: "2011-02-13T19:09:25Z"
-                            target_id: 592dfbd056af2253afdd30b581624d0a
                             url: Minima enim ducimus blanditiis expedita et et.
                           required:
+                            - app_id
                             - candidate_commit
                             - url
                             - started_at
@@ -57789,6 +57769,11 @@ components:
                             - state
                         - type: object
                           properties:
+                            app_id:
+                                type: string
+                                description: What it runs. A result whose review_verification returns the same value was checked with the same commits, tests and service startup.
+                                example: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
+                                pattern: ^[0-9a-f]{64}$
                             candidate_commit:
                                 type: string
                                 description: The commit the ended target ran.
@@ -57812,11 +57797,13 @@ components:
                                 enum:
                                     - ended
                           example:
+                            app_id: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
                             candidate_commit: Rerum necessitatibus.
                             ended_at: "2006-12-07T02:47:18Z"
                             message: Nihil officiis sunt omnis.
                             started_at: "2002-07-16T23:41:23Z"
                           required:
+                            - app_id
                             - candidate_commit
                             - started_at
                             - ended_at
@@ -57824,6 +57811,11 @@ components:
                             - state
                         - type: object
                           properties:
+                            app_id:
+                                type: string
+                                description: What it runs. A result whose review_verification returns the same value was checked with the same commits, tests and service startup.
+                                example: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
+                                pattern: ^[0-9a-f]{64}$
                             candidate_commit:
                                 type: string
                                 description: The commit that did not start.
@@ -57850,11 +57842,13 @@ components:
                                 enum:
                                     - start_failed
                           example:
+                            app_id: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
                             candidate_commit: Et eveniet.
                             failed_at: "1977-01-15T07:38:43Z"
                             failed_step: start
                             message: Unde explicabo minima sint.
                           required:
+                            - app_id
                             - candidate_commit
                             - failed_at
                             - failed_step
@@ -57863,6 +57857,7 @@ components:
             description: This server's live target, as get_live_target reports it.
             example:
                 live_target:
+                    app_id: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
                     candidate_commit: Et ut est.
                     since: "2001-03-25T10:02:56Z"
                     state: starting
@@ -73344,16 +73339,6 @@ components:
         StartResultPayload:
             type: object
             properties:
-                candidate_commit:
-                    type: string
-                    description: Full candidate commit of the result, in the candidate repository's object format.
-                    example: 4f0b3c1d2e5a6978877665544332211009988776
-                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
-                change_id:
-                    type: string
-                    description: Owned, confirmed change of the open build, from the workspace overview.
-                    example: cw
-                    minLength: 1
                 discard_prompts:
                     type: array
                     items:
@@ -73369,10 +73354,13 @@ components:
                         - prompt_id: Ipsam suscipit nesciunt cupiditate.
                           service_key: "08"
                           version: Autem earum impedit.
+                run_id:
+                    type: string
+                    description: Verification run that passed, from the user's own runs. It names the commit, tests and startup to run.
+                    example: "2"
+                    minLength: 1
             description: Request body for start_result.
             example:
-                candidate_commit: 4f0b3c1d2e5a6978877665544332211009988776
-                change_id: cw
                 discard_prompts:
                     - prompt_id: Ipsam suscipit nesciunt cupiditate.
                       service_key: "08"
@@ -73383,9 +73371,9 @@ components:
                     - prompt_id: Ipsam suscipit nesciunt cupiditate.
                       service_key: "08"
                       version: Autem earum impedit.
+                run_id: "2"
             required:
-                - change_id
-                - candidate_commit
+                - run_id
                 - discard_prompts
         StartSavedRepositoryBriefRequestBody:
             type: object
@@ -74549,11 +74537,11 @@ components:
         StopResultPayload:
             type: object
             properties:
-                candidate_commit:
+                app_id:
                     type: string
-                    description: Full candidate commit of the running result, from get_live_target.
-                    example: 435796f2b253b3fa96e6e7cbb1c1cd11fe3f09c8
-                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                    description: The app to stop, from get_live_target.
+                    example: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
+                    pattern: ^[0-9a-f]{64}$
                 discard_prompts:
                     type: array
                     items:
@@ -74574,7 +74562,7 @@ components:
                           version: Autem earum impedit.
             description: Request body for stop_result.
             example:
-                candidate_commit: 435796f2b253b3fa96e6e7cbb1c1cd11fe3f09c8
+                app_id: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
                 discard_prompts:
                     - prompt_id: Ipsam suscipit nesciunt cupiditate.
                       service_key: "08"
@@ -74589,7 +74577,7 @@ components:
                       service_key: "08"
                       version: Autem earum impedit.
             required:
-                - candidate_commit
+                - app_id
                 - discard_prompts
         StoppedAgentActivity:
             type: object
@@ -98951,6 +98939,11 @@ components:
                           request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
                           summary: sgu
                     minItems: 1
+                app_id:
+                    type: string
+                    description: What start_result runs for this run. get_live_target returns the same value for that app.
+                    example: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
+                    pattern: ^[0-9a-f]{64}$
                 candidate_binaries_dir:
                     type: string
                     description: Absolute folder containing the binaries built by this completed run. Returned only to the user when promotion settings are configured, so the user can publish these exact binaries before approval. Agents never receive this private path.
@@ -99081,6 +99074,7 @@ components:
                     - change_id: d
                       request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
                       summary: sgu
+                app_id: 57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4
                 candidate_binaries_dir: q
                 candidate_commit: Esse ut voluptates et magni.
                 change_id: Quae culpa consequatur et possimus vero non.
@@ -99654,6 +99648,7 @@ components:
                 test_source:
                     source: evaluator
             required:
+                - app_id
                 - review
                 - run_id
                 - change_id

@@ -1151,45 +1151,6 @@ func EncodeStartResultError(encoder func(context.Context, http.ResponseWriter) g
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusConflict)
 			return enc.Encode(body)
-		case "no_build":
-			var res *goa.ServiceError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewStartResultNoBuildResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusConflict)
-			return enc.Encode(body)
-		case "tests_not_accepted":
-			var res *goa.ServiceError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewStartResultTestsNotAcceptedResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusConflict)
-			return enc.Encode(body)
-		case "no_test_layout":
-			var res *goa.ServiceError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewStartResultNoTestLayoutResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusConflict)
-			return enc.Encode(body)
 		case "live_model_required":
 			var res *goa.ServiceError
 			errors.As(v, &res)
@@ -21961,6 +21922,7 @@ func marshalHighbayLiveTargetNoneToLiveTargetNoneResponseBody(v *highbay.LiveTar
 func marshalHighbayLiveTargetStartingToLiveTargetStartingResponseBody(v *highbay.LiveTargetStarting) *LiveTargetStartingResponseBody {
 	res := &LiveTargetStartingResponseBody{
 		CandidateCommit: v.CandidateCommit,
+		AppID:           string(v.AppID),
 		Since:           v.Since,
 	}
 
@@ -21975,11 +21937,8 @@ func marshalHighbayRunningLiveTargetToRunningLiveTargetResponseBody(v *highbay.R
 		CandidateCommit: v.CandidateCommit,
 		URL:             v.URL,
 		StartedAt:       v.StartedAt,
+		AppID:           string(v.AppID),
 		Environment:     v.Environment,
-	}
-	if v.TargetID != nil {
-		targetID := string(*v.TargetID)
-		res.TargetID = &targetID
 	}
 	if v.Prompts != nil {
 		res.Prompts = make([]*LivePromptResponseBody, len(v.Prompts))
@@ -22131,6 +22090,7 @@ func marshalHighbayLiveTargetNotConfirmedStoppedToLiveTargetNotConfirmedStoppedR
 func marshalHighbayLiveTargetEndedToLiveTargetEndedResponseBody(v *highbay.LiveTargetEnded) *LiveTargetEndedResponseBody {
 	res := &LiveTargetEndedResponseBody{
 		CandidateCommit: v.CandidateCommit,
+		AppID:           string(v.AppID),
 		StartedAt:       v.StartedAt,
 		EndedAt:         v.EndedAt,
 		Message:         v.Message,
@@ -22145,6 +22105,7 @@ func marshalHighbayLiveTargetEndedToLiveTargetEndedResponseBody(v *highbay.LiveT
 func marshalHighbayLiveTargetStartFailureToLiveTargetStartFailureResponseBody(v *highbay.LiveTargetStartFailure) *LiveTargetStartFailureResponseBody {
 	res := &LiveTargetStartFailureResponseBody{
 		CandidateCommit: v.CandidateCommit,
+		AppID:           string(v.AppID),
 		FailedAt:        v.FailedAt,
 		FailedStep:      v.FailedStep,
 		Message:         v.Message,

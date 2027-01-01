@@ -98,8 +98,9 @@ var VerificationReview = Type("VerificationReview", func() {
 var VerificationReviewResult = Type("VerificationReviewResult", func() {
 	Description("A selected verification run and its required user review. get_verification and list_verifications retain their existing report contracts.")
 	Extend(VerificationRun)
+	Attribute("app_id", LiveAppID, "What start_result runs for this run. get_live_target returns the same value for that app.")
 	Attribute("review", VerificationReview, "Immutable Story evidence, independent review evidence and the owner's current approval observation.")
-	Required("review")
+	Required("app_id", "review")
 })
 
 // verificationReviewMethod registers the user-only read in the Highbay service.

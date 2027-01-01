@@ -475,8 +475,9 @@ func TestEndedLiveTargetRetainsOnlyItsPublicObservation(t *testing.T) {
 			LiveTarget map[string]any `json:"live_target"`
 		}
 		require.NoError(t, json.Unmarshal([]byte(body), &result))
-		assert.Len(t, result.LiveTarget, 5, "state plus exactly the four public observation fields")
+		assert.Len(t, result.LiveTarget, 6, "state plus exactly the five public observation fields")
 		assert.Equal(t, "ended", result.LiveTarget["state"])
+		assert.Equal(t, string(running.AppID), result.LiveTarget["app_id"], "the notice names the app that ran")
 		for _, private := range []string{started.URL, key, "A private prompt draft.", fakePromptID, sentinelKey, sentinelToken, sentinelURL, sentinelURLCred, header, "sentinel-ended-header-a71b"} {
 			assert.NotContains(t, body, private)
 		}

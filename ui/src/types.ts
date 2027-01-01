@@ -969,7 +969,7 @@ export interface LiveTargetRecord {
 }
 
 export interface LiveTargetStatus {
-  live_target: ({ "state": "none" } | { "candidate_commit": string; "since": string; "state": "starting" } | { "active_model": ModelConnection; "candidate_commit": string; "environment"?: string; "prompts": LivePrompt[]; "services"?: LiveServiceTarget[]; "started_at": string; "state": "running"; "target_id"?: string; "url": string } | { "candidate_commit": string; "message": string; "state": "not_confirmed_stopped" } | { "candidate_commit": string; "ended_at": string; "message": string; "started_at": string; "state": "ended" } | { "candidate_commit": string; "failed_at": string; "failed_step": "prepare" | "build" | "start"; "message": string; "state": "start_failed" });
+  live_target: ({ "state": "none" } | { "app_id": string; "candidate_commit": string; "since": string; "state": "starting" } | { "active_model": ModelConnection; "app_id": string; "candidate_commit": string; "environment"?: string; "prompts": LivePrompt[]; "services"?: LiveServiceTarget[]; "started_at": string; "state": "running"; "url": string } | { "candidate_commit": string; "message": string; "state": "not_confirmed_stopped" } | { "app_id": string; "candidate_commit": string; "ended_at": string; "message": string; "started_at": string; "state": "ended" } | { "app_id": string; "candidate_commit": string; "failed_at": string; "failed_step": "prepare" | "build" | "start"; "message": string; "state": "start_failed" });
 }
 
 export interface LiveTargetTrialRef {
@@ -1803,9 +1803,8 @@ export interface StartRepositoryMigrationRequestBody {
 }
 
 export interface StartResultPayload {
-  candidate_commit: string;
-  change_id: string;
   discard_prompts: PromptVersion[];
+  run_id: string;
 }
 
 export interface StartSavedRepositoryBriefRequestBody {
@@ -1855,7 +1854,7 @@ export interface StopLiveTargetResult {
 }
 
 export interface StopResultPayload {
-  candidate_commit: string;
+  app_id: string;
   discard_prompts: PromptVersion[];
 }
 
@@ -2727,6 +2726,7 @@ export interface VerificationReview {
 export interface VerificationReviewResult {
   accepted_at: string;
   agreements: AgreedChangeSummary[];
+  app_id: string;
   candidate_binaries_dir?: string;
   candidate_commit: string;
   change_id: string;
@@ -11208,11 +11208,15 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           {
             "type": "object",
             "required": [
+              "app_id",
               "candidate_commit",
               "since",
               "state"
             ],
             "properties": {
+              "app_id": {
+                "type": "string"
+              },
               "candidate_commit": {
                 "type": "string"
               },
@@ -11232,6 +11236,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           {
             "type": "object",
             "required": [
+              "app_id",
               "candidate_commit",
               "url",
               "started_at",
@@ -11242,6 +11247,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
             "properties": {
               "active_model": {
                 "$ref": "#/$defs/ModelConnection"
+              },
+              "app_id": {
+                "type": "string"
               },
               "candidate_commit": {
                 "type": "string"
@@ -11270,9 +11278,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 "enum": [
                   "running"
                 ]
-              },
-              "target_id": {
-                "type": "string"
               },
               "url": {
                 "type": "string"
@@ -11306,6 +11311,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           {
             "type": "object",
             "required": [
+              "app_id",
               "candidate_commit",
               "started_at",
               "ended_at",
@@ -11313,6 +11319,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               "state"
             ],
             "properties": {
+              "app_id": {
+                "type": "string"
+              },
               "candidate_commit": {
                 "type": "string"
               },
@@ -11339,6 +11348,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           {
             "type": "object",
             "required": [
+              "app_id",
               "candidate_commit",
               "failed_at",
               "failed_step",
@@ -11346,6 +11356,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               "state"
             ],
             "properties": {
+              "app_id": {
+                "type": "string"
+              },
               "candidate_commit": {
                 "type": "string"
               },
@@ -16182,22 +16195,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "StartResultPayload": {
     "type": "object",
     "required": [
-      "change_id",
-      "candidate_commit",
+      "run_id",
       "discard_prompts"
     ],
     "properties": {
-      "candidate_commit": {
-        "type": "string"
-      },
-      "change_id": {
-        "type": "string"
-      },
       "discard_prompts": {
         "type": "array",
         "items": {
           "$ref": "#/$defs/PromptVersion"
         }
+      },
+      "run_id": {
+        "type": "string"
       }
     },
     "additionalProperties": false
@@ -16549,11 +16558,11 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "StopResultPayload": {
     "type": "object",
     "required": [
-      "candidate_commit",
+      "app_id",
       "discard_prompts"
     ],
     "properties": {
-      "candidate_commit": {
+      "app_id": {
         "type": "string"
       },
       "discard_prompts": {
@@ -21276,6 +21285,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "VerificationReviewResult": {
     "type": "object",
     "required": [
+      "app_id",
       "review",
       "run_id",
       "change_id",
@@ -21299,6 +21309,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/AgreedChangeSummary"
         }
+      },
+      "app_id": {
+        "type": "string"
       },
       "candidate_binaries_dir": {
         "type": "string"

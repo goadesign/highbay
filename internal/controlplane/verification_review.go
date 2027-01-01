@@ -75,13 +75,19 @@ func (c *ControlPlane) ReviewVerification(
 			digests[binary] = digest
 		}
 	}
+	appID, err := verifyrun.AppID(req.Plan)
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "identify run's app")
+		return nil, errors.New("saved verification plan could not be read")
+	}
 	status := statusResult(req, state, inputsCurrent, binaries)
 	return &genhighbay.VerificationReviewResult{
 		RunID: status.RunID, ChangeID: status.ChangeID, TargetID: status.TargetID, Agreements: status.Agreements,
 		RequestRevision: status.RequestRevision, CandidateCommit: status.CandidateCommit,
 		SuiteCommit: status.SuiteCommit, AcceptedAt: status.AcceptedAt,
 		InputsCurrent: status.InputsCurrent, CandidateBinariesDir: status.CandidateBinariesDir,
-		TestSource: status.TestSource, State: status.State,
+		TestSource: status.TestSource, State: status.State, AppID: genhighbay.LiveAppID(appID),
 		Review: &genhighbay.VerificationReview{
 			StoryContext: story, Approval: approval, BinaryDigests: digests, IndependentReviews: independentReviews,
 		},

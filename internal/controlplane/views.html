@@ -104231,11 +104231,15 @@ additionalProperties: !1
 {
 type: "object",
 required: [
+"app_id",
 "candidate_commit",
 "since",
 "state"
 ],
 properties: {
+app_id: {
+type: "string"
+},
 candidate_commit: {
 type: "string"
 },
@@ -104255,6 +104259,7 @@ additionalProperties: !1
 {
 type: "object",
 required: [
+"app_id",
 "candidate_commit",
 "url",
 "started_at",
@@ -104265,6 +104270,9 @@ required: [
 properties: {
 active_model: {
 $ref: "#/$defs/ModelConnection"
+},
+app_id: {
+type: "string"
 },
 candidate_commit: {
 type: "string"
@@ -104293,9 +104301,6 @@ type: "string",
 enum: [
 "running"
 ]
-},
-target_id: {
-type: "string"
 },
 url: {
 type: "string"
@@ -104329,6 +104334,7 @@ additionalProperties: !1
 {
 type: "object",
 required: [
+"app_id",
 "candidate_commit",
 "started_at",
 "ended_at",
@@ -104336,6 +104342,9 @@ required: [
 "state"
 ],
 properties: {
+app_id: {
+type: "string"
+},
 candidate_commit: {
 type: "string"
 },
@@ -104362,6 +104371,7 @@ additionalProperties: !1
 {
 type: "object",
 required: [
+"app_id",
 "candidate_commit",
 "failed_at",
 "failed_step",
@@ -104369,6 +104379,9 @@ required: [
 "state"
 ],
 properties: {
+app_id: {
+type: "string"
+},
 candidate_commit: {
 type: "string"
 },
@@ -109205,22 +109218,18 @@ additionalProperties: !1
 StartResultPayload: {
 type: "object",
 required: [
-"change_id",
-"candidate_commit",
+"run_id",
 "discard_prompts"
 ],
 properties: {
-candidate_commit: {
-type: "string"
-},
-change_id: {
-type: "string"
-},
 discard_prompts: {
 type: "array",
 items: {
 $ref: "#/$defs/PromptVersion"
 }
+},
+run_id: {
+type: "string"
 }
 },
 additionalProperties: !1
@@ -109572,11 +109581,11 @@ additionalProperties: !1
 StopResultPayload: {
 type: "object",
 required: [
-"candidate_commit",
+"app_id",
 "discard_prompts"
 ],
 properties: {
-candidate_commit: {
+app_id: {
 type: "string"
 },
 discard_prompts: {
@@ -114299,6 +114308,7 @@ additionalProperties: !1
 VerificationReviewResult: {
 type: "object",
 required: [
+"app_id",
 "review",
 "run_id",
 "change_id",
@@ -114322,6 +114332,9 @@ type: "array",
 items: {
 $ref: "#/$defs/AgreedChangeSummary"
 }
+},
+app_id: {
+type: "string"
 },
 candidate_binaries_dir: {
 type: "string"
@@ -138612,13 +138625,12 @@ return !reply.ok && reply.body !== void 0 && "name" in reply.body && reply.body.
 function liveTargetFacts(live) {
 return JSON.stringify(live?.live_target ?? null, (key, value) => key === "prompts" ? void 0 : value);
 }
-function cannotStartResult(runID, buildOpen, current) {
-return buildOpen ? {
-reason: "This result is from an earlier version of the build, so it can\u2019t be started.",
-next: current === void 0 || current.runID === runID ? { label: "Open build", address: { kind: "build" } } : { label: "Open current result", address: { ...current, tab: "try" } }
-} : {
-reason: "This build has ended, so this result can\u2019t be started.",
-next: { label: "Open Work", address: { kind: "project" } }
+function trialVersion(run, newest, current) {
+if (newest === void 0) return { version: "ended" };
+let replaced = current !== void 0 && current.runID !== run.run_id;
+return run.target_id === newest.target && run.candidate_commit === newest.commit && (!replaced || run.inputs_current) ? {} : {
+version: "earlier",
+newest: replaced ? { label: "Open current result", address: { ...current, tab: "try" } } : { label: "Open build", address: { kind: "build" } }
 };
 }
 function trialRequest(run, builderServices, text, service) {
@@ -138634,7 +138646,7 @@ value: { candidate_commit: run.candidate_commit, target_id: run.target_id, servi
 }
 function emptyLiveTrial() {
 return {
-trialCommit: void 0,
+trialResult: void 0,
 trialLive: void 0,
 trialModel: void 0,
 trialReadError: void 0,
@@ -138644,7 +138656,7 @@ trialPending: void 0,
 trialStart: void 0,
 trialQuestion: void 0,
 trialWordingUnread: void 0,
-trialDraftCommit: void 0,
+trialDraftResult: void 0,
 trialDraft: { serviceKey: "", words: "", modelDraft: null }
 };
 }
@@ -138652,72 +138664,73 @@ function createLiveTrialActions(state, host) {
 function resetLiveTrial() {
 Object.assign(state, { ...emptyLiveTrial(), trialPending: state.trialPending });
 }
-function trialDraftFor(candidateCommit) {
-return state.trialDraftCommit !== candidateCommit ? { serviceKey: "", words: "", modelDraft: null } : state.trialDraft;
+function trialDraftFor(result) {
+return state.trialDraftResult !== result.app_id ? { serviceKey: "", words: "", modelDraft: null } : state.trialDraft;
 }
-function setTrialDraft(candidateCommit, patch) {
-let base = trialDraftFor(candidateCommit);
-state.trialDraftCommit = candidateCommit, state.trialDraft = { ...base, ...patch }, host.render();
+function setTrialDraft(result, patch) {
+let base = trialDraftFor(result);
+state.trialDraftResult = result.app_id, state.trialDraft = { ...base, ...patch }, host.render();
 }
-async function refreshLiveTrial(candidateCommit, signal) {
-if (candidateCommit === void 0)
+async function refreshLiveTrial(result, signal) {
+if (result === void 0)
 return !0;
-state.trialCommit !== candidateCommit && (state.trialCommit = candidateCommit, state.trialLive = void 0, state.trialModel = void 0, state.trialReadError = void 0, state.trialActionError = void 0, state.trialNotice = void 0);
+let key = result.app_id;
+state.trialResult !== key && (state.trialResult = key, state.trialLive = void 0, state.trialModel = void 0, state.trialReadError = void 0, state.trialActionError = void 0, state.trialNotice = void 0);
 let [live, model] = await Promise.all([
 host.request("get_live_target", {}, signal),
 host.request("get_model_connection", {}, signal)
 ]);
-return signal.aborted || !live.ok && live.kind === "session" || !model.ok && model.kind === "session" ? !1 : (state.trialCommit === candidateCommit && (state.trialLive = live.ok ? live.result : void 0, live.ok && observeLiveTarget(live.result), state.trialModel = model.ok ? model.result : void 0, live.ok ? model.ok ? state.trialReadError = void 0 : state.trialReadError = model.message : state.trialReadError = live.message), !0);
+return signal.aborted || !live.ok && live.kind === "session" || !model.ok && model.kind === "session" ? !1 : (state.trialResult === key && (state.trialLive = live.ok ? live.result : void 0, live.ok && observeLiveTarget(live.result), state.trialModel = model.ok ? model.result : void 0, live.ok ? model.ok ? state.trialReadError = void 0 : state.trialReadError = model.message : state.trialReadError = live.message), !0);
 }
 function observeLiveTarget(live) {
 state.trialWordingUnread = void 0, state.trialStart !== void 0 && state.trialStart.state !== "sending" && liveTargetFacts(live) !== state.trialStart.observed && (state.trialStart = void 0), runningApp(live)?.started_at !== state.trialQuestion?.app && (state.trialQuestion = void 0);
 }
 function askFirst(intent, before) {
 let app = runningApp(state.trialLive);
-return app === void 0 || app.prompts.length === 0 || intent.action === "stop" != (app.candidate_commit === intent.commit) ? !1 : (state.trialQuestion = { ...intent, app: app.started_at, prompts: app.prompts, changed: app.started_at === before?.started_at }, !0);
+return app === void 0 || app.prompts.length === 0 || intent.action === "stop" != (app.app_id === intent.result.app_id) ? !1 : (state.trialQuestion = { ...intent, app: app.started_at, prompts: app.prompts, changed: app.started_at === before?.started_at }, !0);
 }
 async function askAgain(intent, before) {
 let live = await host.request("get_live_target", {});
 if (!live.ok)
-return live.kind !== "session" && (state.trialWordingUnread = intent.commit), !0;
+return live.kind !== "session" && (state.trialWordingUnread = intent.result.app_id), !0;
 state.trialLive = live.result, observeLiveTarget(live.result);
-let open2 = state.trialQuestion;
-return open2 !== void 0 && open2.commit !== intent.commit && open2.commit === state.trialCommit ? !1 : askFirst(intent, before);
+let open2 = state.trialQuestion?.result.app_id;
+return open2 !== void 0 && open2 !== intent.result.app_id && open2 === state.trialResult ? !1 : askFirst(intent, before);
 }
 function closeTrialQuestion(question) {
 state.trialQuestion === question && (state.trialQuestion = void 0, host.render());
 }
 async function answerTrialQuestion(question) {
-state.trialQuestion !== question || state.trialPending !== void 0 || !host.canAct() || (state.trialQuestion = void 0, question.action === "start" ? await sendStart(question.commit, question.changeID, question.prompts) : await sendStop(question.commit, question.prompts));
+state.trialQuestion !== question || state.trialPending !== void 0 || !host.canAct() || (state.trialQuestion = void 0, await (question.action === "start" ? sendStart : sendStop)(question.result, question.prompts));
 }
-async function updateLiveTrial(candidateCommit, operation, payload, notice) {
+async function updateLiveTrial(result, operation, payload, notice) {
 if (state.trialPending !== void 0 || !host.canAct()) return !1;
-state.trialCommit = candidateCommit, state.trialPending = operation, state.trialActionError = void 0, state.trialNotice = void 0, host.render();
+let key = result.app_id;
+state.trialResult = key, state.trialPending = operation, state.trialActionError = void 0, state.trialNotice = void 0, host.render();
 let before = runningApp(state.trialLive), updated = await host.request(operation, payload);
-return wordingChanged(updated) ? await askAgain({ action: "stop", commit: candidateCommit }, before) : state.trialCommit === candidateCommit && ((updated.ok || updated.status === 409) && await host.refresh(), state.trialCommit === candidateCommit && (updated.ok ? (state.trialNotice = notice, operation === "configure_model" && state.trialStart?.state === "refused" && state.trialStart.modelRequired && (state.trialStart = void 0), operation === "configure_model" && state.trialDraftCommit === candidateCommit && modelDraftMatchesPayload(state.trialDraft.modelDraft, payload) ? state.trialDraft = { ...state.trialDraft, modelDraft: null } : operation === "send_team_message" && state.trialDraftCommit === candidateCommit && "text" in payload && state.trialDraft.words === payload.text && (state.trialDraft = { ...state.trialDraft, words: "" })) : updated.kind !== "session" && (state.trialActionError = updated.message))), state.trialPending = void 0, host.render(), updated.ok;
+return wordingChanged(updated) ? await askAgain({ action: "stop", result }, before) : state.trialResult === key && ((updated.ok || updated.status === 409) && await host.refresh(), state.trialResult === key && (updated.ok ? (state.trialNotice = notice, operation === "configure_model" && state.trialStart?.state === "refused" && state.trialStart.modelRequired && (state.trialStart = void 0), operation === "configure_model" && state.trialDraftResult === key && modelDraftMatchesPayload(state.trialDraft.modelDraft, payload) ? state.trialDraft = { ...state.trialDraft, modelDraft: null } : operation === "send_team_message" && state.trialDraftResult === key && "text" in payload && state.trialDraft.words === payload.text && (state.trialDraft = { ...state.trialDraft, words: "" })) : updated.kind !== "session" && (state.trialActionError = updated.message))), state.trialPending = void 0, host.render(), updated.ok;
 }
-async function startLiveTrial(candidateCommit, changeID) {
-state.trialStart?.state === "sending" || state.trialPending !== void 0 || !host.canAct() || (askFirst({ action: "start", commit: candidateCommit, changeID }) ? host.render() : await sendStart(candidateCommit, changeID, []));
+async function startLiveTrial(result) {
+state.trialStart?.state === "sending" || state.trialPending !== void 0 || !host.canAct() || (askFirst({ action: "start", result }) ? host.render() : await sendStart(result, []));
 }
-async function stopLiveTrial(candidateCommit) {
-state.trialPending !== void 0 || !host.canAct() || (askFirst({ action: "stop", commit: candidateCommit }) ? host.render() : await sendStop(candidateCommit, []));
+async function stopLiveTrial(result) {
+state.trialPending !== void 0 || !host.canAct() || (askFirst({ action: "stop", result }) ? host.render() : await sendStop(result, []));
 }
-async function sendStop(candidateCommit, reviewed) {
-await updateLiveTrial(candidateCommit, "stop_result", { candidate_commit: candidateCommit, discard_prompts: promptVersions(reviewed) });
-}
-async function sendStart(candidateCommit, changeID, reviewed) {
-if (state.trialStart?.state === "sending" || state.trialPending !== void 0) return;
-let before = state.trialLive;
-state.trialStart = { commit: candidateCommit, observed: liveTargetFacts(before), state: "sending" }, state.trialActionError = void 0, state.trialNotice = void 0, host.render();
-let reply = await host.request("start_result", {
-change_id: changeID,
-candidate_commit: candidateCommit,
+async function sendStop(result, reviewed) {
+await updateLiveTrial(result, "stop_result", {
+app_id: result.app_id,
 discard_prompts: promptVersions(reviewed)
 });
+}
+async function sendStart(result, reviewed) {
+if (state.trialStart?.state === "sending" || state.trialPending !== void 0) return;
+let key = result.app_id, before = state.trialLive;
+state.trialStart = { result: key, observed: liveTargetFacts(before), state: "sending" }, state.trialActionError = void 0, state.trialNotice = void 0, host.render();
+let reply = await host.request("start_result", { run_id: result.run_id, discard_prompts: promptVersions(reviewed) });
 if (!reply.ok && wordingChanged(reply)) {
-let asked = await askAgain({ action: "start", commit: candidateCommit, changeID }, runningApp(before));
+let asked = await askAgain({ action: "start", result }, runningApp(before));
 state.trialStart = asked ? void 0 : {
-commit: candidateCommit,
+result: key,
 observed: liveTargetFacts(state.trialLive),
 state: "refused",
 message: reply.message,
@@ -138726,7 +138739,7 @@ modelRequired: !1
 return;
 }
 await host.refresh();
-let settled = { commit: candidateCommit, observed: liveTargetFacts(state.trialLive ?? before) }, name = !reply.ok && reply.body !== void 0 && "name" in reply.body ? reply.body.name : void 0;
+let settled = { result: key, observed: liveTargetFacts(state.trialLive ?? before) }, name = !reply.ok && reply.body !== void 0 && "name" in reply.body ? reply.body.name : void 0;
 reply.ok || reply.kind === "session" || name === "live_target_failed" ? state.trialStart = void 0 : name === "live_target_unavailable" || !replyUnconfirmed(reply) ? state.trialStart = { ...settled, state: "refused", message: reply.message, modelRequired: name === "live_model_required" } : state.trialStart = settled.observed === liveTargetFacts(before) ? { ...settled, state: "unconfirmed" } : void 0, host.render();
 }
 async function checkLiveTrial() {
@@ -154810,6 +154823,12 @@ return PROVIDER_LABELS[provider] ?? provider;
 var UNBUILT_RESULT = {
 prepare: "Highbay couldn\u2019t prepare this result\u2019s files. Try again. If that doesn\u2019t help, ask the Builder to check them.",
 build: "The services or acceptance tests didn\u2019t build. Ask the Builder to fix the services, or the Tester to fix the tests. Then start the new result."
+}, UNBUILT_EARLIER_RESULT = {
+prepare: "Highbay couldn\u2019t prepare this result\u2019s files. Try again.",
+build: "The services or acceptance tests didn\u2019t build, although they built when Highbay checked this result. Try again."
+}, VERSION = {
+earlier: { running: "An earlier version of this build", other: "This is an earlier version of the build.", idle: "It isn\u2019t running." },
+ended: { running: "This result from an ended build", other: "This build has ended.", idle: "This result isn\u2019t running." }
 }, QUESTION = {
 start: {
 title: "Start this result?",
@@ -154825,13 +154844,14 @@ agree: "Stop"
 }
 };
 function LiveTrialPanel({
-selection,
+appID,
 live,
 nextModel,
 start,
 question,
 wordingUnread = !1,
-cannotStart,
+version: version2,
+newest,
 operatorTests = !1,
 builderServices = [],
 checking,
@@ -154851,23 +154871,17 @@ onAnswer,
 onCloseQuestion,
 onConfigure
 }) {
-let askAudienceID = import_react105.default.useId(), serviceKey = draft.serviceKey || selection.service_key || "", words = draft.words, modelDraft = draft.modelDraft, setServiceKey = (next) => onChangeDraft({ serviceKey: next }), setWords = (next) => onChangeDraft({ words: next }), setModelDraft = (next) => onChangeDraft({ modelDraft: next }), observed = live?.live_target, running = observed?.state === "running" && observed.candidate_commit === selection.candidate_commit ? observed : void 0, services = running?.services ?? [], availableServiceKeys = services.length > 0 ? services.map((item) => item.service_key) : [...builderServices], requestedSubject = availableServiceKeys.includes(serviceKey) ? serviceKey : availableServiceKeys.length > 1 && builderServices.length > 1 ? availableServiceKeys[0] : void 0, missingAssignedBuilder = builderServices.length > 1 && (requestedSubject === void 0 || !builderServices.includes(requestedSubject)), canAskBuilder = !missingAssignedBuilder, requiresReload = import_react105.default.useContext(WorkspaceReloadContext) !== void 0, canAsk = !pending && canAskBuilder && !requiresReload && words.trim() !== "", starting = running === void 0 && (start?.state === "sending" || observed?.state === "starting" && observed.candidate_commit === selection.candidate_commit), other = observed?.state === "running" && running === void 0 ? observed : void 0, otherStarting = observed?.state === "starting" && !starting, settled = (observed?.state === "ended" || observed?.state === "start_failed") && observed.candidate_commit === selection.candidate_commit ? observed : void 0, refused = !starting && running === void 0 && cannotStart === void 0 && start?.state === "refused" ? start : void 0, unconfirmed = !starting && running === void 0 && start?.state === "unconfirmed", modelRequired = refused?.modelRequired === !0, failure2 = refused !== void 0 && !modelRequired ? refused.message : refused === void 0 && settled?.state === "start_failed" ? settled.failed_step === "start" || operatorTests ? settled.message : UNBUILT_RESULT[settled.failed_step] : void 0, canStart = observed !== void 0 && running === void 0 && !unconfirmed && !otherStarting && cannotStart === void 0 && observed.state !== "not_confirmed_stopped", asked = QUESTION[question?.action ?? "start"], action = import_react105.default.useRef(null), modelWasRequired = import_react105.default.useRef(modelRequired);
+let askAudienceID = import_react105.default.useId(), serviceKey = draft.serviceKey, words = draft.words, modelDraft = draft.modelDraft, setServiceKey = (next) => onChangeDraft({ serviceKey: next }), setWords = (next) => onChangeDraft({ words: next }), setModelDraft = (next) => onChangeDraft({ modelDraft: next }), observed = live?.live_target, running = observed?.state === "running" && observed.app_id === appID ? observed : void 0, services = running?.services ?? [], availableServiceKeys = services.length > 0 ? services.map((item) => item.service_key) : [...builderServices], requestedSubject = availableServiceKeys.includes(serviceKey) ? serviceKey : availableServiceKeys.length > 1 && builderServices.length > 1 ? availableServiceKeys[0] : void 0, missingAssignedBuilder = builderServices.length > 1 && (requestedSubject === void 0 || !builderServices.includes(requestedSubject)), canAskBuilder = !missingAssignedBuilder, [keepsForm] = import_react105.default.useState(version2 === void 0 || words.trim() !== ""), asks = version2 === void 0 || keepsForm, requiresReload = import_react105.default.useContext(WorkspaceReloadContext) !== void 0, canAsk = !pending && canAskBuilder && !requiresReload && words.trim() !== "", starting = running === void 0 && (start?.state === "sending" || observed?.state === "starting" && observed.app_id === appID), other = observed?.state === "running" && running === void 0 ? observed : void 0, otherStarting = observed?.state === "starting" && !starting, settled = (observed?.state === "ended" || observed?.state === "start_failed") && observed.app_id === appID ? observed : void 0, refused = !starting && running === void 0 && start?.state === "refused" ? start : void 0, unconfirmed = !starting && running === void 0 && start?.state === "unconfirmed", modelRequired = refused?.modelRequired === !0, failure2 = refused !== void 0 && !modelRequired ? refused.message : refused === void 0 && settled?.state === "start_failed" ? settled.failed_step === "start" || operatorTests ? settled.message : (version2 === void 0 ? UNBUILT_RESULT : UNBUILT_EARLIER_RESULT)[settled.failed_step] : void 0, canStart = observed !== void 0 && running === void 0 && !unconfirmed && !otherStarting && observed.state !== "not_confirmed_stopped", happening = starting ? "Starting locally\u2026" : observed === void 0 ? error62 === void 0 ? "Checking what is running\u2026" : void 0 : otherStarting ? "Another result is starting. You can start this one when it finishes." : void 0, idle = canStart ? other !== void 0 ? "Another result is running locally. Starting this one stops it." : failure2 !== void 0 || refused !== void 0 ? void 0 : settled?.state === "ended" ? "The running app stopped on its own." : version2 === void 0 ? "This result isn\u2019t running." : VERSION[version2].idle : void 0, state = happening ?? idle, asked = QUESTION[question?.action ?? "start"], action = import_react105.default.useRef(null), modelWasRequired = import_react105.default.useRef(modelRequired);
 import_react105.default.useEffect(() => {
 let was = modelWasRequired.current;
 modelWasRequired.current = modelRequired, was && !modelRequired && document.activeElement === document.body && action.current?.focus();
 }, [modelRequired]);
-let offered = wordingUnread ? "check" : running !== void 0 ? "stop" : starting ? "starting" : unconfirmed ? "check" : canStart && !modelRequired ? "start" : void 0, reason = import_react105.default.useRef(null), couldAct = import_react105.default.useRef(offered !== void 0);
-import_react105.default.useEffect(() => {
-let could = couldAct.current;
-couldAct.current = offered !== void 0, could && offered === void 0 && document.activeElement === document.body && reason.current?.focus({ preventScroll: !0 });
-}, [offered]);
-let offersModel = nextModel !== void 0 && (modelRequired || operatorTests || modelDraft !== null || (running === void 0 ? nextModel.connection.kind !== "none" : running.active_model.connection.kind !== "none"));
+let offered = wordingUnread ? "check" : running !== void 0 ? "stop" : starting ? "starting" : unconfirmed ? "check" : canStart && !modelRequired ? "start" : void 0, offersModel = nextModel !== void 0 && (modelRequired || operatorTests || modelDraft !== null || (running === void 0 ? nextModel.connection.kind !== "none" : running.active_model.connection.kind !== "none"));
 return /* @__PURE__ */ (0, import_jsx_runtime137.jsxs)("section", { id: "live-trial-panel", className: "trial-panel surface-card", "aria-label": "Try it live", children: [
 /* @__PURE__ */ (0, import_jsx_runtime137.jsxs)("div", { className: "trial-content", children: [
 wordingUnread ? /* @__PURE__ */ (0, import_jsx_runtime137.jsx)(Alert, { variant: "warning", role: "alert", children: "Prompt wording changed, so nothing was stopped, and Highbay couldn\u2019t load the current list." }) : error62 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime137.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }),
 notice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime137.jsx)("p", { role: "status", children: notice }),
 onOpenChannel === void 0 || notice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime137.jsx)(LinkButton, { variant: "text", onClick: onOpenChannel, children: "Open Project channel" }),
-observed === void 0 && error62 === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime137.jsx)("p", { role: "status", children: "Checking what is running\u2026" }) : null,
 observed?.state === "not_confirmed_stopped" ? /* @__PURE__ */ (0, import_jsx_runtime137.jsx)(Alert, { variant: "destructive", role: "alert", children: observed.message }) : null,
 failure2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime137.jsxs)(Alert, { variant: "destructive", role: "alert", children: [
 /* @__PURE__ */ (0, import_jsx_runtime137.jsx)("strong", { children: "Couldn\u2019t start locally" }),
@@ -154875,30 +154889,32 @@ failure2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime137.jsxs)(Ale
 ] }),
 modelRequired ? /* @__PURE__ */ (0, import_jsx_runtime137.jsx)(Alert, { variant: "warning", role: "alert", children: "This app uses a model. Choose one to start it." }) : null,
 unconfirmed ? /* @__PURE__ */ (0, import_jsx_runtime137.jsx)(Alert, { variant: "warning", role: "alert", children: "Highbay couldn\u2019t confirm whether it started." }) : null,
-starting ? /* @__PURE__ */ (0, import_jsx_runtime137.jsx)("p", { role: "status", children: "Starting locally\u2026" }) : null,
-canStart && !starting && failure2 === void 0 && refused === void 0 && other === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime137.jsx)("p", { children: settled?.state === "ended" ? "The running app stopped on its own." : "This result isn\u2019t running." }) : null,
-canStart && other !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime137.jsx)("p", { children: "Another result is running locally. Starting this one stops it." }) : null,
-otherStarting ? /* @__PURE__ */ (0, import_jsx_runtime137.jsx)("p", { role: "status", children: "Another result is starting. You can start this one when it finishes." }) : null,
-cannotStart === void 0 || observed === void 0 || running !== void 0 || starting ? null : /* @__PURE__ */ (0, import_jsx_runtime137.jsx)("div", { ref: reason, tabIndex: -1, children: cannotStart }),
-running === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime137.jsx)(import_jsx_runtime137.Fragment, { children: checking ? /* @__PURE__ */ (0, import_jsx_runtime137.jsxs)("p", { children: [
-"The assembled build is running locally",
+running !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime137.jsxs)("p", { children: [
+version2 !== void 0 ? VERSION[version2].running : checking || !verified ? "The assembled build" : "The verified result",
+" is running locally",
 running.environment === void 0 ? "" : " (".concat(formatVerificationEnvironment(running.environment), ")"),
-" while verification continues."
-] }) : verified ? /* @__PURE__ */ (0, import_jsx_runtime137.jsxs)("p", { children: [
-"The verified result is running locally",
-running.environment === void 0 ? "" : " (".concat(formatVerificationEnvironment(running.environment), ")"),
-"."
-] }) : /* @__PURE__ */ (0, import_jsx_runtime137.jsxs)("p", { children: [
-"The assembled build is running locally",
-running.environment === void 0 ? "" : " (".concat(formatVerificationEnvironment(running.environment), ")"),
-"."
-] }) }),
+checking && version2 === void 0 ? " while verification continues." : ".",
+newest === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime137.jsxs)(import_jsx_runtime137.Fragment, { children: [
+" ",
+newest
+] })
+] }) : version2 === void 0 && state === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime137.jsxs)("p", { children: [
+version2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime137.jsxs)(import_jsx_runtime137.Fragment, { children: [
+VERSION[version2].other,
+" "
+] }),
+state === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime137.jsx)("span", { role: happening === void 0 ? void 0 : "status", children: state }),
+newest === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime137.jsxs)(import_jsx_runtime137.Fragment, { children: [
+" ",
+newest
+] })
+] }),
 /* @__PURE__ */ (0, import_jsx_runtime137.jsx)(
 TrialAction,
 {
 ref: action,
 action: offered,
-again: failure2 === void 0 ? void 0 : refused !== void 0 || settled?.state === "start_failed" && settled.failed_step === "build" ? "after_fix" : "now",
+again: failure2 === void 0 ? void 0 : refused !== void 0 || version2 === void 0 && settled?.state === "start_failed" && settled.failed_step === "build" ? "after_fix" : "now",
 pending,
 stopping: operation === "stop_result",
 onStart,
@@ -154922,7 +154938,7 @@ running.prompts.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime137.
 /* @__PURE__ */ (0, import_jsx_runtime137.jsx)("h2", { children: "Changed prompt wording" }),
 /* @__PURE__ */ (0, import_jsx_runtime137.jsx)("ul", { children: running.prompts.map((prompt) => /* @__PURE__ */ (0, import_jsx_runtime137.jsx)(TrialPrompt, { prompt }, JSON.stringify([prompt.service_key, prompt.prompt_id]))) })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime137.jsxs)("form", { className: "trial-form", onSubmit: (event) => {
+asks ? /* @__PURE__ */ (0, import_jsx_runtime137.jsxs)("form", { className: "trial-form", onSubmit: (event) => {
 event.preventDefault(), canAsk && onAsk(words, requestedSubject);
 }, children: [
 availableServiceKeys.length < 2 ? null : /* @__PURE__ */ (0, import_jsx_runtime137.jsxs)("label", { children: [
@@ -154965,7 +154981,7 @@ event.nativeEvent.isComposing || (event.metaKey || event.ctrlKey) && event.key =
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime137.jsx)(ProjectChannelAudience, { id: askAudienceID, notify: "".concat(trialBuilder(requestedSubject), " and anyone you @mention") }),
 /* @__PURE__ */ (0, import_jsx_runtime137.jsx)(WorkspaceWriteButton, { type: "submit", variant: "secondary", disabled: !canAsk, children: operation === "send_team_message" ? "Sending\u2026" : "Ask Builder" })
-] })
+] }) : null
 ] }),
 nextModel === void 0 || !offersModel ? null : /* @__PURE__ */ (0, import_jsx_runtime137.jsx)(
 TrialModel,
@@ -155636,20 +155652,14 @@ liveTrial === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime140.jsxs)("section"
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime140.jsx)(
 LiveTrialPanel,
 {
-selection: { candidate_commit: result.candidate_commit, target_id: result.target_id },
+appID: result.app_id,
 live: liveTrial.live,
 nextModel: liveTrial.nextModel,
 start: liveTrial.start,
 question: liveTrial.question,
 wordingUnread: liveTrial.wordingUnread,
-cannotStart: liveTrial.cannotStart === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime140.jsxs)("p", { className: "verdict-current-banner", children: [
-/* @__PURE__ */ (0, import_jsx_runtime140.jsx)("span", { children: liveTrial.cannotStart.reason }),
-/* @__PURE__ */ (0, import_jsx_runtime140.jsxs)(WorkspaceLink, { variant: "accent", address: liveTrial.cannotStart.next.address, onNavigate, children: [
-liveTrial.cannotStart.next.label,
-" ",
-/* @__PURE__ */ (0, import_jsx_runtime140.jsx)(Icon, { name: "arrow" })
-] })
-] }),
+version: liveTrial.version,
+newest: liveTrial.newest === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime140.jsx)(WorkspaceLink, { variant: "accent", address: liveTrial.newest.address, onNavigate, children: liveTrial.newest.label }),
 operatorTests: result.test_source.source === "evaluator",
 builderServices: liveTrial.builderServices,
 checking: liveTrial.checking,
@@ -155669,7 +155679,7 @@ onAnswer: liveTrial.onAnswer,
 onCloseQuestion: liveTrial.onCloseQuestion,
 onConfigure: liveTrial.onConfigure
 },
-result.candidate_commit
+result.app_id
 )
 ] });
 if (running !== void 0) {
@@ -159097,13 +159107,13 @@ return /* @__PURE__ */ (0, import_jsx_runtime148.jsx)(WorkspaceStage, { children
 /* @__PURE__ */ (0, import_jsx_runtime148.jsx)("p", { role: "alert", children: verdictError }),
 /* @__PURE__ */ (0, import_jsx_runtime148.jsx)(Button, { variant: "secondary", onClick: onRefresh, children: "Retry" })
 ] }) });
-let { result: run, evidenceResult, history } = verdict, branch = workspace.target_branch, branchCommit = workspace.target_branch_commit, notice = waiting.find(({ request: request2 }) => request2.type === "verdict" && request2.value.run_id === run.run_id)?.request, earlier = history.mergeable_previous_target, completed = run.state.type === "completed" ? run.state.value : void 0, passed = verificationPassed(run), markedMerged = history.merged_branch?.run_id === run.run_id ? history.merged_branch : void 0, earlierRun = earlier === void 0 ? void 0 : history.runs.find(({ run_id }) => run_id === earlier.run_id), recordedForCurrent = run.target_id === target?.id && (run.run_id === latestRun?.run_id || notice !== void 0), canMerge = branch !== void 0 && branchCommit !== void 0 && markedMerged === void 0 && verificationCanMerge(run, recordedForCurrent, earlier?.run_id), deferredProposals = new Set(workspace.designing.flatMap(({ change_id, request_revision, deferral }) => deferral !== void 0 && request_revision !== void 0 ? [changeRevisionKey({ change_id, request_revision })] : [])), waitingProposal = workspace.ready_proposals.find((proposal) => !deferredProposals.has(changeRevisionKey(proposal))), checkableTarget = targetProgress !== void 0 && targetProgress.target.id === history.current_target_id && assembledCommit !== void 0 && !targetProgress.paused && targetProgress.setup.progress.state === "ready" && latestRun?.state !== "running" && (latestRun === void 0 || !attemptMissingTestsOnly(latestRun)) ? targetProgress.target.id : void 0, currentResult = target?.id !== void 0 && target.id === history.current_target_id ? buildVerdict : void 0, repairingCurrentTarget = !passed && markedMerged === void 0 && openBuild !== void 0 && target?.id === run.target_id && latestRun?.run_id === run.run_id && building, builderServices = team.roles.flatMap((item) => item.role === "builder" && item.service_key !== void 0 && item.service_key !== "" ? [item.service_key] : []), trialMatchesRun = companionState.trialCommit === run.candidate_commit, trialChecking = target?.id === run.target_id && assembledCommit === run.candidate_commit && latestRun?.state === "running", startChange = run.candidate_commit === assembledCommit ? openBuild?.change_id : void 0, trialQuestion = companionState.trialQuestion?.commit === run.candidate_commit ? companionState.trialQuestion : void 0, liveTrial = !completed?.report.passed || markedMerged !== void 0 ? void 0 : {
+let { result: run, evidenceResult, history } = verdict, branch = workspace.target_branch, branchCommit = workspace.target_branch_commit, notice = waiting.find(({ request: request2 }) => request2.type === "verdict" && request2.value.run_id === run.run_id)?.request, earlier = history.mergeable_previous_target, completed = run.state.type === "completed" ? run.state.value : void 0, passed = verificationPassed(run), markedMerged = history.merged_branch?.run_id === run.run_id ? history.merged_branch : void 0, earlierRun = earlier === void 0 ? void 0 : history.runs.find(({ run_id }) => run_id === earlier.run_id), recordedForCurrent = run.target_id === target?.id && (run.run_id === latestRun?.run_id || notice !== void 0), canMerge = branch !== void 0 && branchCommit !== void 0 && markedMerged === void 0 && verificationCanMerge(run, recordedForCurrent, earlier?.run_id), deferredProposals = new Set(workspace.designing.flatMap(({ change_id, request_revision, deferral }) => deferral !== void 0 && request_revision !== void 0 ? [changeRevisionKey({ change_id, request_revision })] : [])), waitingProposal = workspace.ready_proposals.find((proposal) => !deferredProposals.has(changeRevisionKey(proposal))), checkableTarget = targetProgress !== void 0 && targetProgress.target.id === history.current_target_id && assembledCommit !== void 0 && !targetProgress.paused && targetProgress.setup.progress.state === "ready" && latestRun?.state !== "running" && (latestRun === void 0 || !attemptMissingTestsOnly(latestRun)) ? targetProgress.target.id : void 0, currentResult = target?.id !== void 0 && target.id === history.current_target_id ? buildVerdict : void 0, repairingCurrentTarget = !passed && markedMerged === void 0 && openBuild !== void 0 && target?.id === run.target_id && latestRun?.run_id === run.run_id && building, builderServices = team.roles.flatMap((item) => item.role === "builder" && item.service_key !== void 0 && item.service_key !== "" ? [item.service_key] : []), trialMatchesRun = companionState.trialResult === run.app_id, trialChecking = target?.id === run.target_id && assembledCommit === run.candidate_commit && latestRun?.state === "running", askedTrial = companionState.trialQuestion, trialQuestion = askedTrial?.result.app_id === run.app_id ? askedTrial : void 0, buildOpen = openBuild !== void 0 && history.current_target_id !== void 0, liveTrial = !completed?.report.passed || markedMerged !== void 0 ? void 0 : {
 live: trialMatchesRun ? companionState.trialLive : void 0,
 nextModel: trialMatchesRun ? companionState.trialModel : void 0,
-start: companionState.trialStart?.commit === run.candidate_commit ? companionState.trialStart : void 0,
+start: companionState.trialStart?.result === run.app_id ? companionState.trialStart : void 0,
 question: trialQuestion,
-wordingUnread: companionState.trialWordingUnread === run.candidate_commit,
-cannotStart: startChange !== void 0 ? void 0 : cannotStartResult(run.run_id, openBuild !== void 0 && history.current_target_id !== void 0, currentResult),
+wordingUnread: companionState.trialWordingUnread === run.app_id,
+...trialVersion(run, buildOpen ? { target: target?.id, commit: assembledCommit } : void 0, currentResult),
 builderServices,
 checking: trialChecking,
 verified: passed,
@@ -159111,25 +159121,23 @@ pending: companionState.trialPending !== void 0 || disabled,
 operation: companionState.trialPending,
 error: trialMatchesRun ? companionState.trialActionError ?? companionState.trialReadError : void 0,
 notice: trialMatchesRun ? companionState.trialNotice : void 0,
-draft: companion.trialDraftFor(run.candidate_commit),
-onChangeDraft: (patch) => companion.setTrialDraft(run.candidate_commit, patch),
+draft: companion.trialDraftFor(run),
+onChangeDraft: (patch) => companion.setTrialDraft(run, patch),
 onOpenChannel: () => agents.openChannel(),
 onAsk: (text, service) => {
 let message = trialRequest(run, builderServices, text, service);
-return message === void 0 ? Promise.resolve(!1) : companion.updateLiveTrial(run.candidate_commit, "send_team_message", message, "Request sent to the Builder.");
+return message === void 0 ? Promise.resolve(!1) : companion.updateLiveTrial(run, "send_team_message", message, "Request sent to the Builder.");
 },
-onStart: () => {
-startChange !== void 0 && companion.startLiveTrial(run.candidate_commit, startChange);
-},
+onStart: () => void companion.startLiveTrial(run),
 onCheckAgain: () => void companion.checkLiveTrial(),
-onStop: () => void companion.stopLiveTrial(run.candidate_commit),
+onStop: () => void companion.stopLiveTrial(run),
 onAnswer: () => {
 trialQuestion !== void 0 && companion.answerTrialQuestion(trialQuestion);
 },
 onCloseQuestion: () => {
 trialQuestion !== void 0 && companion.closeTrialQuestion(trialQuestion);
 },
-onConfigure: (model) => companion.updateLiveTrial(run.candidate_commit, "configure_model", model, "Model saved for the next start.")
+onConfigure: (model) => companion.updateLiveTrial(run, "configure_model", model, "Model saved for the next start.")
 };
 return /* @__PURE__ */ (0, import_jsx_runtime148.jsx)(
 VerdictView,
@@ -159892,8 +159900,8 @@ else {
 if (read.aborted) return !1;
 verdictError = read.error ?? null;
 }
-let trialCommit = current.tab === "try" && read.ok ? read.read.result.candidate_commit : void 0;
-if (!await companion.refreshLiveTrial(trialCommit, controller.signal)) return !1;
+let trialResult = current.tab === "try" && read.ok ? read.read.result : void 0;
+if (!await companion.refreshLiveTrial(trialResult, controller.signal)) return !1;
 } else {
 if (!await companion.refreshLiveTrial(void 0, controller.signal)) return !1;
 if (current.kind === "change" && !showsBuild && agreementAction?.visit !== visit2) {
