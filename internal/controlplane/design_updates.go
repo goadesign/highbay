@@ -149,6 +149,7 @@ func (c *ControlPlane) CancelDesignUpdate(
 func (c *ControlPlane) ResolveDesignUpdate(
 	ctx context.Context, p *genhighbay.ResolveDesignUpdatePayload,
 ) (*genhighbay.DesignUpdate, error) {
+	const reviewClosed = "This overlap review is no longer open. Your choice wasn’t applied. Check the update in History."
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok || principal.Kind != CallerUser {
 		return nil, genhighbay.MakeForbidden(errors.New("only the project owner can decide an overlap review"))
@@ -160,8 +161,11 @@ func (c *ControlPlane) ResolveDesignUpdate(
 			return nil, err
 		}
 		review := update.waitingOverlap()
-		if review == nil || review.RequestRevision != p.RequestRevision {
-			return nil, genhighbay.MakeConflict(errors.New("open the complete overlap review before proceeding"))
+		if review == nil {
+			return nil, genhighbay.MakeConflict(errors.New(reviewClosed))
+		}
+		if review.RequestRevision != p.RequestRevision {
+			return nil, genhighbay.MakeConflict(errors.New(overlapProposalChangedMessage))
 		}
 		if _, err := c.readDesignOverlaps(ctx, record, *update, review, ""); err != nil {
 			return nil, err
@@ -170,21 +174,26 @@ func (c *ControlPlane) ResolveDesignUpdate(
 	}
 	return c.transitionDesignUpdate(ctx, p.ChangeID, p.UpdateID, func(update *savedDesignUpdate, record storedChangeCard) (bool, error) {
 		if p.RequestRevision != record.latest().card.RequestRevision {
-			return false, genhighbay.MakeConflict(errors.New("the proposal changed since this conflict was prepared; reopen the Design update"))
+			return false, genhighbay.MakeConflict(errors.New(overlapProposalChangedMessage))
 		}
 		switch p.Resolution {
 		case "proceed":
 			review := update.waitingOverlap()
-			if review == nil || review.RequestRevision != p.RequestRevision ||
-				!sameDesignUpdatePreparation(observed, update) || !reflect.DeepEqual(observed.waitingOverlap(), review) {
-				return false, genhighbay.MakeConflict(errors.New("the overlap review changed; reopen it before proceeding"))
+			if review == nil {
+				return false, genhighbay.MakeConflict(errors.New(reviewClosed))
+			}
+			if review.RequestRevision != p.RequestRevision {
+				return false, genhighbay.MakeConflict(errors.New(overlapProposalChangedMessage))
+			}
+			if !sameDesignUpdatePreparation(observed, update) || !reflect.DeepEqual(observed.waitingOverlap(), review) {
+				return false, genhighbay.MakeConflict(errors.New("This overlap review changed. Your choice wasn’t applied. Check the update in History."))
 			}
 			update.ApprovedOverlap = review
 			update.LegacyResolveAgainst = ""
 			update.returnToQueue()
 		case "stop":
 			if !update.canStopOverlap(p.RequestRevision) {
-				return false, genhighbay.MakeConflict(errors.New("open the current overlap review before stopping the update"))
+				return false, genhighbay.MakeConflict(errors.New(reviewClosed))
 			}
 			update.Item.Status = genhighbay.NewDesignUpdateStateNotApplied(&genhighbay.DesignUpdateNotApplied{})
 			update.ApprovedOverlap = nil

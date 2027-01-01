@@ -89,13 +89,17 @@ func (c *ControlPlane) ReadAssignedOverlapInput(
 func (c *ControlPlane) ownerOverlapFile(
 	ctx context.Context, changeID, updateID, revision, path string,
 ) (designOverlap, string, error) {
+	const reviewClosed = "This overlap review is no longer open. Check the update in History."
 	record, update, err := c.designOverlapRecord(ctx, changeID, updateID, revision, CallerUser)
 	if err != nil {
 		return designOverlap{}, "", err
 	}
 	review := update.waitingOverlap()
-	if review == nil || review.RequestRevision != revision {
-		return designOverlap{}, "", genhighbay.MakeConflict(errors.New("open the current complete overlap review before reading a file"))
+	if review == nil {
+		return designOverlap{}, "", genhighbay.MakeConflict(errors.New(reviewClosed))
+	}
+	if review.RequestRevision != revision {
+		return designOverlap{}, "", genhighbay.MakeConflict(errors.New(overlapProposalChangedMessage))
 	}
 	files, err := c.readDesignOverlaps(ctx, record, *update, review, path)
 	if err != nil {
@@ -105,8 +109,15 @@ func (c *ControlPlane) ownerOverlapFile(
 	if err != nil {
 		return designOverlap{}, "", err
 	}
-	if !reflect.DeepEqual(review, current.waitingOverlap()) || !sameDesignUpdatePreparation(update, current) {
-		return designOverlap{}, "", genhighbay.MakeConflict(errors.New("the overlap review changed while reading the file"))
+	currentReview := current.waitingOverlap()
+	if currentReview == nil {
+		return designOverlap{}, "", genhighbay.MakeConflict(errors.New(reviewClosed))
+	}
+	if currentReview.RequestRevision != revision {
+		return designOverlap{}, "", genhighbay.MakeConflict(errors.New(overlapProposalChangedMessage))
+	}
+	if !reflect.DeepEqual(review, currentReview) || !sameDesignUpdatePreparation(update, current) {
+		return designOverlap{}, "", genhighbay.MakeConflict(errors.New("This overlap review changed while Highbay was reading the file. Check the update in History."))
 	}
 	return files[0], update.ReturnID, nil
 }

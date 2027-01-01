@@ -225,9 +225,10 @@ func TestProposalRefreshReviewsEveryOverlap(t *testing.T) {
 		{Path: story, StartingResult: "replaced_file"}, {Path: "go.mod", StartingResult: "file"},
 	}, review.Files)
 
-	detail, err := cp.GetDesignUpdateConflictFile(owner, &genhighbay.GetDesignUpdateConflictFilePayload{
+	fileRead := &genhighbay.GetDesignUpdateConflictFilePayload{
 		ChangeID: card.ChangeID, UpdateID: update.UpdateID, RequestRevision: card.RequestRevision, Path: "go.mod",
-	})
+	}
+	detail, err := cp.GetDesignUpdateConflictFile(owner, fileRead)
 	require.NoError(t, err)
 	preview, ok := detail.StartingResult.Content.AsText()
 	require.True(t, ok)
@@ -238,14 +239,41 @@ func TestProposalRefreshReviewsEveryOverlap(t *testing.T) {
 	}
 	stale := *proceed
 	stale.RequestRevision = strings.Repeat("0", 64)
+	const changedProposal = "The proposal changed since this overlap review was prepared. Check the current proposal."
 	_, err = cp.ResolveDesignUpdate(owner, &stale)
 	assertRefused(t, err, "conflict")
+	assert.ErrorContains(t, err, changedProposal)
+	stale.Resolution = "stop"
+	_, err = cp.ResolveDesignUpdate(owner, &stale)
+	assertRefused(t, err, "conflict")
+	assert.ErrorContains(t, err, changedProposal)
+	staleFile := *fileRead
+	staleFile.RequestRevision = stale.RequestRevision
+	_, err = cp.GetDesignUpdateConflictFile(owner, &staleFile)
+	assertRefused(t, err, "conflict")
+	assert.ErrorContains(t, err, changedProposal)
+
 	_, err = cp.ResolveDesignUpdate(owner, proceed)
 	require.NoError(t, err)
+	const closedChoice = "This overlap review is no longer open. Your choice wasn’t applied. Check the update in History."
+	_, err = cp.ResolveDesignUpdate(owner, proceed)
+	assertRefused(t, err, "conflict")
+	assert.ErrorContains(t, err, closedChoice)
 	stop := *proceed
 	stop.Resolution = "stop"
 	_, err = cp.ResolveDesignUpdate(owner, &stop)
 	assertRefused(t, err, "conflict")
+	assert.ErrorContains(t, err, closedChoice)
+	const closedReview = "This overlap review is no longer open. Check the update in History."
+	_, err = cp.GetDesignUpdateConflictFile(owner, fileRead)
+	assertRefused(t, err, "conflict")
+	assert.ErrorContains(t, err, closedReview)
+	_, err = cp.GetDesignUpdateConflictText(owner, &genhighbay.GetDesignUpdateConflictTextPayload{
+		ChangeID: card.ChangeID, UpdateID: update.UpdateID, RequestRevision: card.RequestRevision,
+		Path: "go.mod", Version: "starting_result",
+	})
+	assertRefused(t, err, "conflict")
+	assert.ErrorContains(t, err, closedReview)
 	work, err = cp.TakeDesignUpdate(guide, take)
 	require.NoError(t, err)
 	assignment, ok := work.Work.AsApplying()

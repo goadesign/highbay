@@ -38,6 +38,10 @@ type designOverlaps struct {
 	files []designOverlap
 }
 
+// overlapProposalChangedMessage tells callers why the saved revision can no
+// longer be used to read or decide the review.
+const overlapProposalChangedMessage = "The proposal changed since this overlap review was prepared. Check the current proposal."
+
 // designFileAt reads one version from a pinned snapshot.
 func designFileAt(files map[string]string, path string) designFile {
 	text, present := files[path]
@@ -261,7 +265,7 @@ func (c *ControlPlane) designOverlapRecord(
 		return record, nil, genhighbay.MakeNotFound(errors.New("the Design update does not exist on this change"))
 	}
 	if record.latest().card.RequestRevision != revision {
-		return record, nil, genhighbay.MakeConflict(errors.New("the proposal changed; open the current overlap review"))
+		return record, nil, genhighbay.MakeConflict(errors.New(overlapProposalChangedMessage))
 	}
 	return record, update, nil
 }
@@ -298,7 +302,7 @@ func (c *ControlPlane) readDesignOverlaps(
 	if index >= 0 && actual != nil && reflect.DeepEqual(actual.Files[0], review.Files[index]) {
 		return overlaps.files, nil
 	}
-	return nil, genhighbay.MakeConflict(errors.New("the overlap review no longer matches its source; open the current review"))
+	return nil, genhighbay.MakeConflict(errors.New("The files no longer match this overlap review. Check the update in History."))
 }
 
 // overlapFileIndex checks membership against the stored, complete review.
