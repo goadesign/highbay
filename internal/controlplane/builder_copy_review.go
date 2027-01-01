@@ -277,10 +277,14 @@ func (review selectedCopyReview) workerName() string {
 	return "Tester"
 }
 
-// builderCopyReviewRefusal shows a saved owner request on the worker's calls
-// until it clears. The request retains the evidence of the last observation.
-func (build buildFile) builderCopyReviewRefusal(slot int) error {
-	review, exists := build.copyReview(slot)
+// requireBuilderCopyAvailable checks project-owned copy holds before checking
+// the open build's review for this Builder slot. Both refuse use of the copy.
+// The caller has already resolved the slot on state.Current.
+func (state projectBuilds) requireBuilderCopyAvailable(slot int) error {
+	if err := state.requireCopyAvailable(slot); err != nil {
+		return err
+	}
+	review, exists := state.Current.copyReview(slot)
 	if !exists || review.Resumed {
 		return nil
 	}

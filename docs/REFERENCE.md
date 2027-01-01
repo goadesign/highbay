@@ -5639,11 +5639,17 @@ to settle it. A draft the app refuses leaves the entry as it was.
 #### `draft_override`
 
 `POST /sandbox/draft`. **Input:** `prompt_id`, `new_content`, `service_key?`.
-**Output:** `DraftOverrideResult` (`prompt_version`, `message`).
+**Output:** `DraftOverrideResult` (`prompt_version`, `message`, `next_actions`).
 
-Replaces a registered prompt template on the running live target and returns
-the `prompt_version` the target accepted along with an operator-facing status
-`message`.
+Replaces a registered prompt template on the running app. The reply names the
+version the app accepted and the commit it runs. The draft changes only that
+app, leaving the source files unchanged.
+
+Normally `next_actions` contains [`get_builder_assignment`](#get_builder_assignment),
+which reads the Builder's current work even if the app runs an earlier commit.
+If a working copy held for review blocks that read, `next_actions` is empty and
+the reply tells the Builder to wait for the assignment notice. If Highbay cannot
+read the copy's status, it confirms the draft and still names `get_builder_assignment`.
 
 On a multi-service target, Highbay sends the draft to the service that
 registers `prompt_id`. `service_key` chooses the service; it is required only
