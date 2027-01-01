@@ -355,9 +355,12 @@ type SetTeamAgentChoiceRequestBody struct {
 // RestartTeamRoleRequestBody is the type of the "highbay" service
 // "restart_team_role" endpoint HTTP request body.
 type RestartTeamRoleRequestBody struct {
-	// Optional coding-agent CLI selection for the restarted terminal; when
-	// omitted, uses the role's saved choice or installed default.
-	Choice *RoleAgentChoiceRequestBody `form:"choice,omitempty" json:"choice,omitempty" xml:"choice,omitempty"`
+	// Exact managed terminals the owner saw and authorized Highbay to end. Use an
+	// empty list when none were shown.
+	ManagedTerminalIDs []string `form:"managed_terminal_ids,omitempty" json:"managed_terminal_ids,omitempty" xml:"managed_terminal_ids,omitempty"`
+	// Optional model preference to use and save when a new terminal starts. The
+	// role's saved permission choice still applies.
+	Choice *RoleAgentModelRequestBody `form:"choice,omitempty" json:"choice,omitempty" xml:"choice,omitempty"`
 }
 
 // AttachRoleTerminalStreamingBody is the type of the "highbay" service
@@ -1921,6 +1924,14 @@ type StartTeamAgentsResponseBody struct {
 	Roles []*ProjectTeamRoleResponseBody `form:"roles" json:"roles" xml:"roles"`
 	// What the user does next for the prepared team.
 	Step string `form:"step" json:"step" xml:"step"`
+}
+
+// RestartTeamRoleResponseBody is the type of the "highbay" service
+// "restart_team_role" endpoint HTTP response body.
+type RestartTeamRoleResponseBody struct {
+	// Whether Highbay launched a new session using the selected choice or kept an
+	// unlisted session without saving the choice.
+	Outcome string `form:"outcome" json:"outcome" xml:"outcome"`
 }
 
 // CreateTerminalTicketResponseBody is the type of the "highbay" service
@@ -7548,6 +7559,24 @@ type StartTeamRoleUnprocessableResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// StartTeamRoleUnavailableResponseBody is the type of the "highbay" service
+// "start_team_role" endpoint HTTP response body for the "unavailable" error.
+type StartTeamRoleUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // StartTeamRoleTeamUnavailableResponseBody is the type of the "highbay"
 // service "start_team_role" endpoint HTTP response body for the
 // "team_unavailable" error.
@@ -7698,6 +7727,24 @@ type SetTeamAgentChoiceForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// RestartTeamRoleConflictResponseBody is the type of the "highbay" service
+// "restart_team_role" endpoint HTTP response body for the "conflict" error.
+type RestartTeamRoleConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // RestartTeamRoleRoleNotRunningResponseBody is the type of the "highbay"
 // service "restart_team_role" endpoint HTTP response body for the
 // "role_not_running" error.
@@ -7721,6 +7768,24 @@ type RestartTeamRoleRoleNotRunningResponseBody struct {
 // service "restart_team_role" endpoint HTTP response body for the
 // "unprocessable" error.
 type RestartTeamRoleUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RestartTeamRoleUnavailableResponseBody is the type of the "highbay" service
+// "restart_team_role" endpoint HTTP response body for the "unavailable" error.
+type RestartTeamRoleUnavailableResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -19625,6 +19690,9 @@ type StudioDesignDiagnosticResponseBody struct {
 	// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
 	// flow-scoped binding.
 	FlowKey *string `form:"flow_key,omitempty" json:"flow_key,omitempty" xml:"flow_key,omitempty"`
+	// Key of the specific step within the diagnostic's Flow, when the issue
+	// belongs to that step.
+	StepKey *string `form:"step_key,omitempty" json:"step_key,omitempty" xml:"step_key,omitempty"`
 	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string `form:"target_key,omitempty" json:"target_key,omitempty" xml:"target_key,omitempty"`
 	// Structured naming failure; present exactly when code is client_package_name.
@@ -19732,6 +19800,10 @@ type DraftCorrectionResponseBody struct {
 
 // TeamRoleStateResponseBody is used to define fields on response body types.
 type TeamRoleStateResponseBody struct {
+	// Observed terminals Highbay started that still hold this role. The page sends
+	// this list back to authorize ending those sessions. Empty when none hold the
+	// role.
+	ManagedTerminalIDs []string `form:"managed_terminal_ids" json:"managed_terminal_ids" xml:"managed_terminal_ids"`
 	// Current session available to act for this role, used to offer start,
 	// restart, or reconnect guidance.
 	Availability string `form:"availability" json:"availability" xml:"availability"`
@@ -23584,7 +23656,7 @@ type StudioFlowStepResponseBody struct {
 	Key string `form:"key" json:"key" xml:"key"`
 	// Causal step role.
 	Kind string `form:"kind" json:"kind" xml:"kind"`
-	// Actor key initiating a Trigger step.
+	// Actor who initiates a Trigger or performs a later step.
 	ActorKey *string `form:"actor_key,omitempty" json:"actor_key,omitempty" xml:"actor_key,omitempty"`
 	// Area key hosting this step when assigned.
 	AreaKey *string `form:"area_key,omitempty" json:"area_key,omitempty" xml:"area_key,omitempty"`
@@ -23603,7 +23675,7 @@ type StudioFlowStepResponseBody struct {
 	After []string `form:"after" json:"after" xml:"after"`
 	// Preceding step key that triggers a Reaction.
 	When *string `form:"when,omitempty" json:"when,omitempty" xml:"when,omitempty"`
-	// Goa-AI durable Agent key executing this Reaction when agent-driven.
+	// Goa-AI Agent key when an agent performs this step.
 	ByAgent *string `form:"by_agent,omitempty" json:"by_agent,omitempty" xml:"by_agent,omitempty"`
 	// True when this step gates side effects behind human Confirmation.
 	RequiresConfirmation bool `form:"requires_confirmation" json:"requires_confirmation" xml:"requires_confirmation"`
@@ -50765,6 +50837,15 @@ func NewStartTeamAgentsResponseBody(res *highbay.ProjectTeam) *StartTeamAgentsRe
 	return body
 }
 
+// NewRestartTeamRoleResponseBody builds the HTTP response body from the result
+// of the "restart_team_role" endpoint of the "highbay" service.
+func NewRestartTeamRoleResponseBody(res *highbay.RestartTeamRoleResult) *RestartTeamRoleResponseBody {
+	body := &RestartTeamRoleResponseBody{
+		Outcome: res.Outcome,
+	}
+	return body
+}
+
 // NewCreateTerminalTicketResponseBody builds the HTTP response body from the
 // result of the "create_terminal_ticket" endpoint of the "highbay" service.
 func NewCreateTerminalTicketResponseBody(res *highbay.TerminalTicketResult) *CreateTerminalTicketResponseBody {
@@ -58693,6 +58774,20 @@ func NewStartTeamRoleUnprocessableResponseBody(res *goa.ServiceError) *StartTeam
 	return body
 }
 
+// NewStartTeamRoleUnavailableResponseBody builds the HTTP response body from
+// the result of the "start_team_role" endpoint of the "highbay" service.
+func NewStartTeamRoleUnavailableResponseBody(res *goa.ServiceError) *StartTeamRoleUnavailableResponseBody {
+	body := &StartTeamRoleUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewStartTeamRoleTeamUnavailableResponseBody builds the HTTP response body
 // from the result of the "start_team_role" endpoint of the "highbay" service.
 func NewStartTeamRoleTeamUnavailableResponseBody(res *goa.ServiceError) *StartTeamRoleTeamUnavailableResponseBody {
@@ -58810,6 +58905,20 @@ func NewSetTeamAgentChoiceForbiddenResponseBody(res *goa.ServiceError) *SetTeamA
 	return body
 }
 
+// NewRestartTeamRoleConflictResponseBody builds the HTTP response body from
+// the result of the "restart_team_role" endpoint of the "highbay" service.
+func NewRestartTeamRoleConflictResponseBody(res *goa.ServiceError) *RestartTeamRoleConflictResponseBody {
+	body := &RestartTeamRoleConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewRestartTeamRoleRoleNotRunningResponseBody builds the HTTP response body
 // from the result of the "restart_team_role" endpoint of the "highbay" service.
 func NewRestartTeamRoleRoleNotRunningResponseBody(res *goa.ServiceError) *RestartTeamRoleRoleNotRunningResponseBody {
@@ -58828,6 +58937,20 @@ func NewRestartTeamRoleRoleNotRunningResponseBody(res *goa.ServiceError) *Restar
 // from the result of the "restart_team_role" endpoint of the "highbay" service.
 func NewRestartTeamRoleUnprocessableResponseBody(res *goa.ServiceError) *RestartTeamRoleUnprocessableResponseBody {
 	body := &RestartTeamRoleUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRestartTeamRoleUnavailableResponseBody builds the HTTP response body from
+// the result of the "restart_team_role" endpoint of the "highbay" service.
+func NewRestartTeamRoleUnavailableResponseBody(res *goa.ServiceError) *RestartTeamRoleUnavailableResponseBody {
+	body := &RestartTeamRoleUnavailableResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -67550,8 +67673,12 @@ func NewSetTeamAgentChoicePayload(body *SetTeamAgentChoiceRequestBody, role stri
 // endpoint payload.
 func NewRestartTeamRolePayload(body *RestartTeamRoleRequestBody, role string, serviceKey *string) *highbay.RestartTeamRolePayload {
 	v := &highbay.RestartTeamRolePayload{}
+	v.ManagedTerminalIDs = make([]string, len(body.ManagedTerminalIDs))
+	for i, val := range body.ManagedTerminalIDs {
+		v.ManagedTerminalIDs[i] = val
+	}
 	if body.Choice != nil {
-		v.Choice = unmarshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.Choice)
+		v.Choice = unmarshalRoleAgentModelRequestBodyToHighbayRoleAgentModel(body.Choice)
 	}
 	v.Role = role
 	v.ServiceKey = serviceKey
@@ -69743,8 +69870,16 @@ func ValidateSetTeamAgentChoiceRequestBody(body *SetTeamAgentChoiceRequestBody) 
 // ValidateRestartTeamRoleRequestBody runs the validations defined on
 // RestartTeamRoleRequestBody
 func ValidateRestartTeamRoleRequestBody(body *RestartTeamRoleRequestBody) (err error) {
+	if body.ManagedTerminalIDs == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("managed_terminal_ids", "body"))
+	}
+	for _, e := range body.ManagedTerminalIDs {
+		if utf8.RuneCountInString(e) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.managed_terminal_ids[*]", e, utf8.RuneCountInString(e), 1, true))
+		}
+	}
 	if body.Choice != nil {
-		if err2 := validateRoleAgentChoiceRequestBody(body.Choice, "body.choice"); err2 != nil {
+		if err2 := validateRoleAgentModelRequestBody(body.Choice, "body.choice"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}

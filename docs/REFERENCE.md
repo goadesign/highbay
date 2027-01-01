@@ -4849,8 +4849,10 @@ Evaluation checks the parts against each other, in this order:
    `Transport` (see [`highbay gen`](#highbay-gen) for client generation).
 4. **Story.** Each Area's `InContainer` names a container; keys are unique;
    each step's `Calls`, `Publishes`, `Dispatches` and `Processes` name declared
-   operations, streams and pools and have a C4 relationship; `ByAgent` and
-   `RequiresConfirmation` match the agent's tools.
+   operations, streams and pools and have a C4 relationship. A later
+   `ByActor` step needs a Model relationship from the actor for its calls.
+   Each `UsesTool` names a tool the `ByAgent` agent can call. A step with
+   `RequiresConfirmation` names one tool that asks for approval.
 5. **Design doc.** The evaluator checks for a nonempty `docs/design/index.md`,
    a `docs/design/<svc>.md` with `@service:<svc>` for every service, and a
    declared target for each `@service`, `@method`, `@event`, `@client`, and
@@ -4859,7 +4861,7 @@ Evaluation checks the parts against each other, in this order:
 The evaluator reports `succeeded` with no findings,
 `succeeded_with_diagnostics` when the design compiles with findings, or
 `failed` when evaluation fails. Each diagnostic has a `code`, a `message`
-and, when known, the `file`, `line`, `flow_key` and `target_key`:
+and, when known, the `file`, `line`, `flow_key`, `step_key` and `target_key`:
 
 | `code` | Meaning | Example message |
 | --- | --- | --- |
@@ -7667,17 +7669,25 @@ A role with no saved choice uses `project_default`. In **Models**, turning off
 **Skip permission prompts** saves `checks_on` and turning it on saves
 `unattended` for the shown executable.
 
-`POST /team/roles/{role}/restart` (`restart_team_role`) stops and removes the
-existing Highbay-managed terminal for `role` (`guide`, `skeptic`, `builder`,
-or `test_writer`, with `service_key` to choose one of several Builders), if
-any, and starts a fresh managed terminal using the optional
-`choice` payload, the role's saved choice, or an installed default. External
-user-attached sessions are never replaced. It returns `204` on success, `409`
-(`role_not_running`) when the role runs in a session Highbay did not start or
-is a worker no build has registered, `422` (`unprocessable`) when the selected
-coding-agent client is not installed or does not support the requested options,
-or `503` (`team_unavailable`) when Highbay cannot check the client's launch
-options or restart its terminal.
+`POST /team/roles/{role}/restart` (`restart_team_role`) restarts a role (`guide`,
+`skeptic`, `builder`, or `test_writer`, with `service_key` to select a Builder).
+Send the role's `managed_terminal_ids` from the page, including `[]` if it
+showed none. Highbay ends the listed managed terminals whose programs are
+running, starting, or recovering. An idle shell stays open with its scrollback.
+If one unlisted terminal is live, Highbay keeps it and returns `kept_running`.
+If none is live, Highbay starts one and returns `launched`. Only a launch
+saves the optional `choice` of model. The role's existing permission setting
+still applies. A retry with the same list leaves the replacement running.
+
+If several unlisted terminals are live, Highbay returns `409` (`conflict`)
+without ending any of them. Read the current role and confirm its list before
+sending another restart. Highbay also refuses a session the person attached
+or a worker no build has registered (`role_not_running`), unavailable coding
+clients or unsupported options (`unprocessable`), and uncertain terminal
+service outcomes (`team_unavailable`). A failed launch-options check returns
+`unavailable` before Highbay ends or starts a terminal. A confirmed refusal
+from herdr-core to start the replacement also returns `unavailable`. Any
+terminal that was already ended stays stopped, so the page can offer **Start**.
 
 ### `start_team_agents`
 

@@ -164,7 +164,7 @@ Never trust an LLM to supply or preserve security principals, tenant IDs, or cre
 
 ### 6. Durable Temporal Workflows & Zero-Wait Human Suspension
 - **Deterministic Replay**: Multi-step agent runs execute on the Goa-AI Temporal engine with a durable run log (`runtime/agent/runlog`), keeping workflow definitions pure and isolating I/O inside registered activities.
-- **Zero-Wait Human Approvals**: High-consequence tools declare design-time `Confirmation(...)`, and the Story marks the step with `RequiresConfirmation()`. The run then suspends and saves its suspension, holding no worker thread, until an authorized principal decides through the public API, which resumes it by calling `PrepareContinuation` and then `StartPrepared`.
+- **Zero-Wait Human Approvals**: High-consequence tools declare design-time `Confirmation(...)`. The Story names the exact approval tool with `UsesTool(...)` and marks its step with `RequiresConfirmation()`. The run then suspends and saves its suspension, holding no worker thread, until an authorized principal decides through the public API, which resumes it by calling `PrepareContinuation` and then `StartPrepared`.
 - **Payload & Context Bounds**: Paginate collection tools with `BoundedResult`, configure `RunPolicy` (`MaxToolCalls`, `TimeBudget`, `Cache`, `History` `Compress`), and keep each tool and activity payload small: Goa-AI rejects any single encoded value that crosses one workflow-engine call above 1 MiB (`engine.MaxPayloadBytes`), well under [Temporal's 2 MB per-request payload limit](https://docs.temporal.io/evaluate/cloud/limits#transaction-payload-size-limit). Reduce large domain results to durable references before they reach that boundary.
 
 ### 7. Customizing Generated Artifacts via Goa Plugins (`codegen.RegisterPluginLast`)
@@ -858,7 +858,7 @@ design once and connects its parts in this order:
 1. **Goa services**: each service's methods, agents and tools.
 2. **Pulse**: the streams, pools and their payload types.
 3. **C4 model**: each container bound to its Goa service, and each relationship's transport and called operations checked against that service.
-4. **Story**: each Area bound to its container, and each step's `Calls`, `Publishes`, `Dispatches`, `Processes` and `ByAgent` resolved against the contracts and the model.
+4. **Story**: each Area's container and each step's calls, publications and jobs are checked against the contracts and Model. A later `ByActor` step needs a relationship from the actor for its calls. Highbay checks each `UsesTool` against the step's `ByAgent` agent and any `RequiresConfirmation` declaration.
 5. **Design doc**: each `@` anchor resolved, and the required files present.
 
 Go loads the authored packages with the supplied `go.mod` and `go.sum`.
@@ -883,8 +883,8 @@ entries copied from the agreed system.
 
 The evaluator reports `succeeded` when there are no findings,
 `succeeded_with_diagnostics` when the design compiles with findings, and
-`failed` when evaluation fails. Each diagnostic names its file, line, flow
-or target key when known, and a plain-English fix:
+`failed` when evaluation fails. Each diagnostic names its file, line, flow,
+step or target key when known, and explains how to fix the problem:
 
 | Code | Example cause |
 | --- | --- |

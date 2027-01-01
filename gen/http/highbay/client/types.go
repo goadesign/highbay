@@ -355,9 +355,12 @@ type SetTeamAgentChoiceRequestBody struct {
 // RestartTeamRoleRequestBody is the type of the "highbay" service
 // "restart_team_role" endpoint HTTP request body.
 type RestartTeamRoleRequestBody struct {
-	// Optional coding-agent CLI selection for the restarted terminal; when
-	// omitted, uses the role's saved choice or installed default.
-	Choice *RoleAgentChoiceRequestBody `form:"choice,omitempty" json:"choice,omitempty" xml:"choice,omitempty"`
+	// Exact managed terminals the owner saw and authorized Highbay to end. Use an
+	// empty list when none were shown.
+	ManagedTerminalIDs []string `form:"managed_terminal_ids" json:"managed_terminal_ids" xml:"managed_terminal_ids"`
+	// Optional model preference to use and save when a new terminal starts. The
+	// role's saved permission choice still applies.
+	Choice *RoleAgentModelRequestBody `form:"choice,omitempty" json:"choice,omitempty" xml:"choice,omitempty"`
 }
 
 // AttachRoleTerminalStreamingBody is the type of the "highbay" service
@@ -1921,6 +1924,14 @@ type StartTeamAgentsResponseBody struct {
 	Roles []*ProjectTeamRoleResponseBody `form:"roles,omitempty" json:"roles,omitempty" xml:"roles,omitempty"`
 	// What the user does next for the prepared team.
 	Step *string `form:"step,omitempty" json:"step,omitempty" xml:"step,omitempty"`
+}
+
+// RestartTeamRoleResponseBody is the type of the "highbay" service
+// "restart_team_role" endpoint HTTP response body.
+type RestartTeamRoleResponseBody struct {
+	// Whether Highbay launched a new session using the selected choice or kept an
+	// unlisted session without saving the choice.
+	Outcome *string `form:"outcome,omitempty" json:"outcome,omitempty" xml:"outcome,omitempty"`
 }
 
 // CreateTerminalTicketResponseBody is the type of the "highbay" service
@@ -7548,6 +7559,24 @@ type StartTeamRoleUnprocessableResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// StartTeamRoleUnavailableResponseBody is the type of the "highbay" service
+// "start_team_role" endpoint HTTP response body for the "unavailable" error.
+type StartTeamRoleUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // StartTeamRoleTeamUnavailableResponseBody is the type of the "highbay"
 // service "start_team_role" endpoint HTTP response body for the
 // "team_unavailable" error.
@@ -7698,6 +7727,24 @@ type SetTeamAgentChoiceForbiddenResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// RestartTeamRoleConflictResponseBody is the type of the "highbay" service
+// "restart_team_role" endpoint HTTP response body for the "conflict" error.
+type RestartTeamRoleConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // RestartTeamRoleRoleNotRunningResponseBody is the type of the "highbay"
 // service "restart_team_role" endpoint HTTP response body for the
 // "role_not_running" error.
@@ -7721,6 +7768,24 @@ type RestartTeamRoleRoleNotRunningResponseBody struct {
 // service "restart_team_role" endpoint HTTP response body for the
 // "unprocessable" error.
 type RestartTeamRoleUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// RestartTeamRoleUnavailableResponseBody is the type of the "highbay" service
+// "restart_team_role" endpoint HTTP response body for the "unavailable" error.
+type RestartTeamRoleUnavailableResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -19625,6 +19690,9 @@ type StudioDesignDiagnosticResponseBody struct {
 	// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
 	// flow-scoped binding.
 	FlowKey *string `form:"flow_key,omitempty" json:"flow_key,omitempty" xml:"flow_key,omitempty"`
+	// Key of the specific step within the diagnostic's Flow, when the issue
+	// belongs to that step.
+	StepKey *string `form:"step_key,omitempty" json:"step_key,omitempty" xml:"step_key,omitempty"`
 	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string `form:"target_key,omitempty" json:"target_key,omitempty" xml:"target_key,omitempty"`
 	// Structured naming failure; present exactly when code is client_package_name.
@@ -19732,6 +19800,10 @@ type DraftCorrectionResponseBody struct {
 
 // TeamRoleStateResponseBody is used to define fields on response body types.
 type TeamRoleStateResponseBody struct {
+	// Observed terminals Highbay started that still hold this role. The page sends
+	// this list back to authorize ending those sessions. Empty when none hold the
+	// role.
+	ManagedTerminalIDs []string `form:"managed_terminal_ids,omitempty" json:"managed_terminal_ids,omitempty" xml:"managed_terminal_ids,omitempty"`
 	// Current session available to act for this role, used to offer start,
 	// restart, or reconnect guidance.
 	Availability *string `form:"availability,omitempty" json:"availability,omitempty" xml:"availability,omitempty"`
@@ -23584,7 +23656,7 @@ type StudioFlowStepResponseBody struct {
 	Key *string `form:"key,omitempty" json:"key,omitempty" xml:"key,omitempty"`
 	// Causal step role.
 	Kind *string `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
-	// Actor key initiating a Trigger step.
+	// Actor who initiates a Trigger or performs a later step.
 	ActorKey *string `form:"actor_key,omitempty" json:"actor_key,omitempty" xml:"actor_key,omitempty"`
 	// Area key hosting this step when assigned.
 	AreaKey *string `form:"area_key,omitempty" json:"area_key,omitempty" xml:"area_key,omitempty"`
@@ -23603,7 +23675,7 @@ type StudioFlowStepResponseBody struct {
 	After []string `form:"after,omitempty" json:"after,omitempty" xml:"after,omitempty"`
 	// Preceding step key that triggers a Reaction.
 	When *string `form:"when,omitempty" json:"when,omitempty" xml:"when,omitempty"`
-	// Goa-AI durable Agent key executing this Reaction when agent-driven.
+	// Goa-AI Agent key when an agent performs this step.
 	ByAgent *string `form:"by_agent,omitempty" json:"by_agent,omitempty" xml:"by_agent,omitempty"`
 	// True when this step gates side effects behind human Confirmation.
 	RequiresConfirmation *bool `form:"requires_confirmation,omitempty" json:"requires_confirmation,omitempty" xml:"requires_confirmation,omitempty"`
@@ -49486,8 +49558,16 @@ func NewSetTeamAgentChoiceRequestBody(p *highbay.SetTeamAgentChoicePayload) *Set
 // of the "restart_team_role" endpoint of the "highbay" service.
 func NewRestartTeamRoleRequestBody(p *highbay.RestartTeamRolePayload) *RestartTeamRoleRequestBody {
 	body := &RestartTeamRoleRequestBody{}
+	if p.ManagedTerminalIDs != nil {
+		body.ManagedTerminalIDs = make([]string, len(p.ManagedTerminalIDs))
+		for i, val := range p.ManagedTerminalIDs {
+			body.ManagedTerminalIDs[i] = val
+		}
+	} else {
+		body.ManagedTerminalIDs = []string{}
+	}
 	if p.Choice != nil {
-		body.Choice = marshalHighbayRoleAgentChoiceToRoleAgentChoiceRequestBody(p.Choice)
+		body.Choice = marshalHighbayRoleAgentModelToRoleAgentModelRequestBody(p.Choice)
 	}
 	return body
 }
@@ -54479,6 +54559,21 @@ func NewStartTeamRoleUnprocessable(body *StartTeamRoleUnprocessableResponseBody)
 	return v
 }
 
+// NewStartTeamRoleUnavailable builds a highbay service start_team_role
+// endpoint unavailable error.
+func NewStartTeamRoleUnavailable(body *StartTeamRoleUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewStartTeamRoleTeamUnavailable builds a highbay service start_team_role
 // endpoint team_unavailable error.
 func NewStartTeamRoleTeamUnavailable(body *StartTeamRoleTeamUnavailableResponseBody) *goa.ServiceError {
@@ -54599,6 +54694,31 @@ func NewSetTeamAgentChoiceForbidden(body *SetTeamAgentChoiceForbiddenResponseBod
 	return v
 }
 
+// NewRestartTeamRoleResultOK builds a "highbay" service "restart_team_role"
+// endpoint result from a HTTP "OK" response.
+func NewRestartTeamRoleResultOK(body *RestartTeamRoleResponseBody) *highbay.RestartTeamRoleResult {
+	v := &highbay.RestartTeamRoleResult{
+		Outcome: *body.Outcome,
+	}
+
+	return v
+}
+
+// NewRestartTeamRoleConflict builds a highbay service restart_team_role
+// endpoint conflict error.
+func NewRestartTeamRoleConflict(body *RestartTeamRoleConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewRestartTeamRoleRoleNotRunning builds a highbay service restart_team_role
 // endpoint role_not_running error.
 func NewRestartTeamRoleRoleNotRunning(body *RestartTeamRoleRoleNotRunningResponseBody) *goa.ServiceError {
@@ -54617,6 +54737,21 @@ func NewRestartTeamRoleRoleNotRunning(body *RestartTeamRoleRoleNotRunningRespons
 // NewRestartTeamRoleUnprocessable builds a highbay service restart_team_role
 // endpoint unprocessable error.
 func NewRestartTeamRoleUnprocessable(body *RestartTeamRoleUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewRestartTeamRoleUnavailable builds a highbay service restart_team_role
+// endpoint unavailable error.
+func NewRestartTeamRoleUnavailable(body *RestartTeamRoleUnavailableResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -69697,6 +69832,20 @@ func ValidateStartTeamAgentsResponseBody(body *StartTeamAgentsResponseBody) (err
 	return
 }
 
+// ValidateRestartTeamRoleResponseBody runs the validations defined on
+// RestartTeamRoleResponseBody
+func ValidateRestartTeamRoleResponseBody(body *RestartTeamRoleResponseBody) (err error) {
+	if body.Outcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcome", "body"))
+	}
+	if body.Outcome != nil {
+		if !(*body.Outcome == "launched" || *body.Outcome == "kept_running") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.outcome", *body.Outcome, []any{"launched", "kept_running"}))
+		}
+	}
+	return
+}
+
 // ValidateCreateTerminalTicketResponseBody runs the validations defined on
 // CreateTerminalTicketResponseBody
 func ValidateCreateTerminalTicketResponseBody(body *CreateTerminalTicketResponseBody) (err error) {
@@ -80378,6 +80527,30 @@ func ValidateStartTeamRoleUnprocessableResponseBody(body *StartTeamRoleUnprocess
 	return
 }
 
+// ValidateStartTeamRoleUnavailableResponseBody runs the validations defined on
+// StartTeamRoleUnavailableResponseBody
+func ValidateStartTeamRoleUnavailableResponseBody(body *StartTeamRoleUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateStartTeamRoleTeamUnavailableResponseBody runs the validations
 // defined on StartTeamRoleTeamUnavailableResponseBody
 func ValidateStartTeamRoleTeamUnavailableResponseBody(body *StartTeamRoleTeamUnavailableResponseBody) (err error) {
@@ -80570,6 +80743,30 @@ func ValidateSetTeamAgentChoiceForbiddenResponseBody(body *SetTeamAgentChoiceFor
 	return
 }
 
+// ValidateRestartTeamRoleConflictResponseBody runs the validations defined on
+// RestartTeamRoleConflictResponseBody
+func ValidateRestartTeamRoleConflictResponseBody(body *RestartTeamRoleConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateRestartTeamRoleRoleNotRunningResponseBody runs the validations
 // defined on RestartTeamRoleRoleNotRunningResponseBody
 func ValidateRestartTeamRoleRoleNotRunningResponseBody(body *RestartTeamRoleRoleNotRunningResponseBody) (err error) {
@@ -80597,6 +80794,30 @@ func ValidateRestartTeamRoleRoleNotRunningResponseBody(body *RestartTeamRoleRole
 // ValidateRestartTeamRoleUnprocessableResponseBody runs the validations
 // defined on RestartTeamRoleUnprocessableResponseBody
 func ValidateRestartTeamRoleUnprocessableResponseBody(body *RestartTeamRoleUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateRestartTeamRoleUnavailableResponseBody runs the validations defined
+// on RestartTeamRoleUnavailableResponseBody
+func ValidateRestartTeamRoleUnavailableResponseBody(body *RestartTeamRoleUnavailableResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -100087,6 +100308,11 @@ func ValidateStudioDesignDiagnosticResponseBody(body *StudioDesignDiagnosticResp
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *body.FlowKey, utf8.RuneCountInString(*body.FlowKey), 1, true))
 		}
 	}
+	if body.StepKey != nil {
+		if utf8.RuneCountInString(*body.StepKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step_key", *body.StepKey, utf8.RuneCountInString(*body.StepKey), 1, true))
+		}
+	}
 	if body.ClientPackage != nil {
 		if err2 := validateClientPackageNamingResponseBody(body.ClientPackage, "body.client_package"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -100127,6 +100353,11 @@ func validateStudioDesignDiagnosticResponseBody(body *StudioDesignDiagnosticResp
 	if body.FlowKey != nil {
 		if utf8.RuneCountInString(*body.FlowKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".flow_key", *body.FlowKey, utf8.RuneCountInString(*body.FlowKey), 1, true))
+		}
+	}
+	if body.StepKey != nil {
+		if utf8.RuneCountInString(*body.StepKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".step_key", *body.StepKey, utf8.RuneCountInString(*body.StepKey), 1, true))
 		}
 	}
 	if body.ClientPackage != nil {
@@ -100532,6 +100763,9 @@ func validateDraftCorrectionResponseBody(body *DraftCorrectionResponseBody, path
 // ValidateTeamRoleStateResponseBody runs the validations defined on
 // TeamRoleState
 func ValidateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody) (err error) {
+	if body.ManagedTerminalIDs == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("managed_terminal_ids", "body"))
+	}
 	if body.Availability == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("availability", "body"))
 	}
@@ -100558,6 +100792,11 @@ func ValidateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody) (err err
 	}
 	if body.Assignment == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
+	}
+	for _, e := range body.ManagedTerminalIDs {
+		if utf8.RuneCountInString(e) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.managed_terminal_ids[*]", e, utf8.RuneCountInString(e), 1, true))
+		}
 	}
 	if body.Availability != nil {
 		if !(*body.Availability == "running" || *body.Availability == "connected" || *body.Availability == "stopped" || *body.Availability == "unknown") {
@@ -100647,6 +100886,9 @@ func ValidateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody) (err err
 // validateTeamRoleStateResponseBody checks TeamRoleState and reports errors
 // using the path supplied by its caller
 func validateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody, path string) (err error) {
+	if body.ManagedTerminalIDs == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("managed_terminal_ids", path))
+	}
 	if body.Availability == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("availability", path))
 	}
@@ -100673,6 +100915,11 @@ func validateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody, path str
 	}
 	if body.Assignment == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", path))
+	}
+	for _, e := range body.ManagedTerminalIDs {
+		if utf8.RuneCountInString(e) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".managed_terminal_ids[*]", e, utf8.RuneCountInString(e), 1, true))
+		}
 	}
 	if body.Availability != nil {
 		if !(*body.Availability == "running" || *body.Availability == "connected" || *body.Availability == "stopped" || *body.Availability == "unknown") {

@@ -1288,10 +1288,18 @@ func BuildRestartTeamRolePayload(highbayRestartTeamRoleBody *string, highbayRest
 		}
 		err = json.Unmarshal([]byte(*highbayRestartTeamRoleBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      }\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Fugiat occaecati repudiandae aut.\",\n         \"program\": \"nh3\",\n         \"thinking\": \"Consequatur rerum corporis excepturi vero placeat autem.\"\n      },\n      \"managed_terminal_ids\": [\n         \"0ar\",\n         \"xce\",\n         \"i\"\n      ]\n   }'")
+		}
+		if body.ManagedTerminalIDs == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("managed_terminal_ids", "body"))
+		}
+		for _, e := range body.ManagedTerminalIDs {
+			if utf8.RuneCountInString(e) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.managed_terminal_ids[*]", e, utf8.RuneCountInString(e), 1, true))
+			}
 		}
 		if body.Choice != nil {
-			if err2 := validateRoleAgentChoiceRequestBody(body.Choice, "body.choice"); err2 != nil {
+			if err2 := validateRoleAgentModelRequestBody(body.Choice, "body.choice"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -1325,8 +1333,16 @@ func BuildRestartTeamRolePayload(highbayRestartTeamRoleBody *string, highbayRest
 		}
 	}
 	v := &highbay.RestartTeamRolePayload{}
+	if body.ManagedTerminalIDs != nil {
+		v.ManagedTerminalIDs = make([]string, len(body.ManagedTerminalIDs))
+		for i, val := range body.ManagedTerminalIDs {
+			v.ManagedTerminalIDs[i] = val
+		}
+	} else {
+		v.ManagedTerminalIDs = []string{}
+	}
 	if body.Choice != nil {
-		v.Choice = marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.Choice)
+		v.Choice = marshalRoleAgentModelRequestBodyToHighbayRoleAgentModel(body.Choice)
 	}
 	v.Role = role
 	v.ServiceKey = serviceKey

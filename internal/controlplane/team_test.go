@@ -150,6 +150,7 @@ func (f *teamServiceFixture) ReadTeam(context.Context) (*genhighbay.TeamSnapshot
 				continue
 			}
 			cloned := *role
+			cloned.ManagedTerminalIDs = append([]string{}, role.ManagedTerminalIDs...)
 			if role.Progress != nil {
 				progress := *role.Progress
 				cloned.Progress = &progress
@@ -441,33 +442,27 @@ func (f *teamServiceFixture) EnsureSkeptic(
 
 // RestartRole records which role the user restarted and with which coding
 // agent ("saved" when the request named none).
-func (f *teamServiceFixture) RestartRole(_ context.Context, role string, choice *genhighbay.RoleAgentChoice) error {
+func (f *teamServiceFixture) RestartRole(_ context.Context, p *genhighbay.RestartTeamRolePayload) (*genhighbay.RestartTeamRoleResult, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	role := p.Role
+	if p.ServiceKey != nil {
+		if !slices.ContainsFunc(f.snapshot.Roles, func(state *genhighbay.TeamRoleState) bool {
+			return state.Role == "builder" && state.ServiceKey != nil && *state.ServiceKey == *p.ServiceKey
+		}) {
+			return nil, genhighbay.MakeRoleNotRunning(errors.New("that service-scoped builder role is not part of this project's team yet; it joins when a multi-service build starts"))
+		}
+		role += "/" + *p.ServiceKey
+	}
 	client := "saved"
-	if choice != nil {
-		client = choice.Client
+	if p.Choice != nil {
+		client = p.Choice.Client
 	}
 	f.calls = append(f.calls, "restart:"+role+":"+client)
-	return f.restartErr
-}
-
-// RestartBuilderSlice records which service-slice builder the user restarted,
-// or refuses when no builder role owns serviceKey in the fixture snapshot.
-func (f *teamServiceFixture) RestartBuilderSlice(_ context.Context, serviceKey string, choice *genhighbay.RoleAgentChoice) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if !slices.ContainsFunc(f.snapshot.Roles, func(state *genhighbay.TeamRoleState) bool {
-		return state.Role == "builder" && state.ServiceKey != nil && *state.ServiceKey == serviceKey
-	}) {
-		return genhighbay.MakeRoleNotRunning(errors.New("that service-scoped builder role is not part of this project's team yet; it joins when a multi-service build starts"))
+	if f.restartErr != nil {
+		return nil, f.restartErr
 	}
-	client := "saved"
-	if choice != nil {
-		client = choice.Client
-	}
-	f.calls = append(f.calls, "restart:builder/"+serviceKey+":"+client)
-	return f.restartErr
+	return &genhighbay.RestartTeamRoleResult{Outcome: "launched"}, nil
 }
 
 // CreateTerminalTicket records the selected agent and any scoped service.
@@ -927,7 +922,7 @@ func TestTeamUserTransport(t *testing.T) {
 		{"GET", "/team/conversation", ""},
 		{"POST", "/team/messages", `{"to":"builder","text":"Please rerun the checks."}`},
 		{"POST", "/team/agents", `{}`},
-		{"POST", "/team/roles/builder/restart", `{}`},
+		{"POST", "/team/roles/builder/restart", `{"managed_terminal_ids":[]}`},
 		{"POST", "/team/roles/builder/terminal-ticket?agent_handle=builder-fixture", ""},
 		{"GET", "/team/agent-options", ""},
 		{"GET", "/team/installed-agents", ""},
@@ -960,10 +955,15 @@ func TestTeamUserTransport(t *testing.T) {
 				assert.Empty(t, f.recorded())
 			}
 			response := httptest.NewRecorder()
-			request := httptest.NewRequest("POST", "/team/roles/other/restart", strings.NewReader("{}"))
+			request := httptest.NewRequest("POST", "/team/roles/other/restart", strings.NewReader(`{"managed_terminal_ids":[]}`))
 			request.Header.Set(BrowserBuildHeader, ViewsPageScriptSHA256)
 			handler.ServeHTTP(response, request)
 			assert.Equal(t, 400, response.Code)
+			response = httptest.NewRecorder()
+			request = httptest.NewRequest("POST", "/team/roles/builder/restart", strings.NewReader(`{}`))
+			request.Header.Set(BrowserBuildHeader, ViewsPageScriptSHA256)
+			handler.ServeHTTP(response, request)
+			assert.Equal(t, 400, response.Code, "the terminal list must be present even when empty")
 		})
 	}
 	for _, tc := range []struct {
@@ -972,7 +972,7 @@ func TestTeamUserTransport(t *testing.T) {
 		owner                  *teamServiceFixture
 	}{
 		{
-			name: "role_not_running", path: "/team/roles/builder/restart", body: `{}`,
+			name: "role_not_running", path: "/team/roles/builder/restart", body: `{"managed_terminal_ids":[]}`,
 			call: "restart:builder:saved", status: http.StatusConflict,
 			owner: &teamServiceFixture{restartErr: genhighbay.MakeRoleNotRunning(
 				errors.New("that role runs in a session Highbay did not start; restart it there"),

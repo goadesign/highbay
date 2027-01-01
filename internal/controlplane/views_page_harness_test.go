@@ -539,9 +539,9 @@ func pageTeamSnapshot(state string) genhighbay.TeamSnapshot {
 		SavedChoices:        map[string]*genhighbay.SavedAgentChoice{},
 		DismissedNotices:    []string{},
 		Roles: []*genhighbay.TeamRoleState{
-			{Role: "guide", Handle: "guide-1", State: state, Attention: "none", Assignment: "no_work"},
-			{Role: "builder", Handle: "builder-1", State: state, Attention: "none", Assignment: "nothing_owed"},
-			{Role: "test_writer", Handle: "tester-1", State: state, Attention: "none", Assignment: "nothing_owed"},
+			{Role: "guide", Handle: "guide-1", State: state, Attention: "none", Assignment: "no_work", ManagedTerminalIDs: []string{}},
+			{Role: "builder", Handle: "builder-1", State: state, Attention: "none", Assignment: "nothing_owed", ManagedTerminalIDs: []string{}},
+			{Role: "test_writer", Handle: "tester-1", State: state, Attention: "none", Assignment: "nothing_owed", ManagedTerminalIDs: []string{}},
 		},
 	}
 }

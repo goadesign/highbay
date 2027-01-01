@@ -482,11 +482,11 @@ type Service interface {
 	// its selected executable. A currently running role keeps its terminal and
 	// settings.
 	SetTeamAgentChoice(context.Context, *SetTeamAgentChoicePayload) (err error)
-	// Atomically stop and remove a role's existing managed herdr-core terminal
-	// (when present) and launch a fresh managed herdr-core terminal for that role
-	// using the supplied choice, saved choice, or installed default. External
-	// non-managed sessions are never replaced.
-	RestartTeamRole(context.Context, *RestartTeamRolePayload) (err error)
+	// End the listed managed terminals still running for this role. Start one new
+	// session if no other managed terminal is live, or report that the one
+	// unlisted session was kept. Refuse when several unlisted terminals are live
+	// or the role uses a session the owner attached.
+	RestartTeamRole(context.Context, *RestartTeamRolePayload) (res *RestartTeamRoleResult, err error)
 	// Mint a single-use 30-second WebSocket upgrade ticket for the live terminal
 	// of the registered agent the project owner selected.
 	CreateTerminalTicket(context.Context, *CreateTerminalTicketPayload) (res *TerminalTicketResult, err error)
@@ -7395,9 +7395,20 @@ type RestartTeamRolePayload struct {
 	// Optional service slice key when restarting a specific multi-service builder
 	// worker.
 	ServiceKey *string
-	// Optional coding-agent CLI selection for the restarted terminal; when
-	// omitted, uses the role's saved choice or installed default.
-	Choice *RoleAgentChoice
+	// Exact managed terminals the owner saw and authorized Highbay to end. Use an
+	// empty list when none were shown.
+	ManagedTerminalIDs []string
+	// Optional model preference to use and save when a new terminal starts. The
+	// role's saved permission choice still applies.
+	Choice *RoleAgentModel
+}
+
+// RestartTeamRoleResult is the result type of the highbay service
+// restart_team_role method.
+type RestartTeamRoleResult struct {
+	// Whether Highbay launched a new session using the selected choice or kept an
+	// unlisted session without saving the choice.
+	Outcome string
 }
 
 // RestoreDesignRevisionPayload is the payload type of the highbay service
@@ -9124,6 +9135,9 @@ type StudioDesignDiagnostic struct {
 	// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
 	// flow-scoped binding.
 	FlowKey *string
+	// Key of the specific step within the diagnostic's Flow, when the issue
+	// belongs to that step.
+	StepKey *string
 	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string
 	// Structured naming failure; present exactly when code is client_package_name.
@@ -9251,7 +9265,7 @@ type StudioFlowStep struct {
 	Key string
 	// Causal step role.
 	Kind string
-	// Actor key initiating a Trigger step.
+	// Actor who initiates a Trigger or performs a later step.
 	ActorKey *string
 	// Area key hosting this step when assigned.
 	AreaKey *string
@@ -9270,7 +9284,7 @@ type StudioFlowStep struct {
 	After []string
 	// Preceding step key that triggers a Reaction.
 	When *string
-	// Goa-AI durable Agent key executing this Reaction when agent-driven.
+	// Goa-AI Agent key when an agent performs this step.
 	ByAgent *string
 	// True when this step gates side effects behind human Confirmation.
 	RequiresConfirmation bool
@@ -9931,6 +9945,10 @@ type TeamRoleProgress struct {
 // Current availability, terminal, activity, and assignment of one registered
 // project role.
 type TeamRoleState struct {
+	// Observed terminals Highbay started that still hold this role. The page sends
+	// this list back to authorize ending those sessions. Empty when none hold the
+	// role.
+	ManagedTerminalIDs []string
 	// Current session available to act for this role, used to offer start,
 	// restart, or reconnect guidance.
 	Availability RoleAvailability
@@ -33743,6 +33761,9 @@ type jsonStudioDesignDiagnosticTransport struct {
 	// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
 	// flow-scoped binding.
 	FlowKey *string `json:"flow_key,omitempty"`
+	// Key of the specific step within the diagnostic's Flow, when the issue
+	// belongs to that step.
+	StepKey *string `json:"step_key,omitempty"`
 	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string `json:"target_key,omitempty"`
 	// Structured naming failure; present exactly when code is client_package_name.
@@ -33778,6 +33799,11 @@ func validatejsonStudioDesignDiagnosticTransport(value *jsonStudioDesignDiagnost
 	if value.FlowKey != nil {
 		if utf8.RuneCountInString(*value.FlowKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.StepKey != nil {
+		if utf8.RuneCountInString(*value.StepKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step_key", *value.StepKey, utf8.RuneCountInString(*value.StepKey), 1, true))
 		}
 	}
 	if value.ClientPackage != nil {
@@ -34076,7 +34102,7 @@ type jsonStudioFlowStepTransport struct {
 	Key *string `json:"key"`
 	// Causal step role.
 	Kind *string `json:"kind"`
-	// Actor key initiating a Trigger step.
+	// Actor who initiates a Trigger or performs a later step.
 	ActorKey *string `json:"actor_key,omitempty"`
 	// Area key hosting this step when assigned.
 	AreaKey *string `json:"area_key,omitempty"`
@@ -34095,7 +34121,7 @@ type jsonStudioFlowStepTransport struct {
 	After []string `json:"after"`
 	// Preceding step key that triggers a Reaction.
 	When *string `json:"when,omitempty"`
-	// Goa-AI durable Agent key executing this Reaction when agent-driven.
+	// Goa-AI Agent key when an agent performs this step.
 	ByAgent *string `json:"by_agent,omitempty"`
 	// True when this step gates side effects behind human Confirmation.
 	RequiresConfirmation *bool `json:"requires_confirmation"`
@@ -36281,6 +36307,10 @@ func validatejsonTeamRoleProgressTransport(value *jsonTeamRoleProgressTransport)
 
 // jsonTeamRoleStateTransport stores JSON fields until they have been validated.
 type jsonTeamRoleStateTransport struct {
+	// Observed terminals Highbay started that still hold this role. The page sends
+	// this list back to authorize ending those sessions. Empty when none hold the
+	// role.
+	ManagedTerminalIDs []string `json:"managed_terminal_ids"`
 	// Current session available to act for this role, used to offer start,
 	// restart, or reconnect guidance.
 	Availability *jsonRoleAvailabilityTransport `json:"availability"`
@@ -36357,6 +36387,9 @@ func validatejsonTeamRoleStateTransport(value *jsonTeamRoleStateTransport) (err 
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
+	if value.ManagedTerminalIDs == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("managed_terminal_ids", "body"))
+	}
 	if value.Availability == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("availability", "body"))
 	}
@@ -36383,6 +36416,11 @@ func validatejsonTeamRoleStateTransport(value *jsonTeamRoleStateTransport) (err 
 	}
 	if value.Assignment == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
+	}
+	for _, e := range value.ManagedTerminalIDs {
+		if utf8.RuneCountInString(e) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.managed_terminal_ids[*]", e, utf8.RuneCountInString(e), 1, true))
+		}
 	}
 	if value.Availability != nil {
 		if !(string(*value.Availability) == "running" || string(*value.Availability) == "connected" || string(*value.Availability) == "stopped" || string(*value.Availability) == "unknown") {
@@ -52641,6 +52679,11 @@ func validateStudioDesignDiagnosticOriginal(value *StudioDesignDiagnostic) (err 
 			err = goa.MergeErrors(err, goa.InvalidLengthError("value.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
 		}
 	}
+	if value.StepKey != nil {
+		if utf8.RuneCountInString(*value.StepKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.step_key", *value.StepKey, utf8.RuneCountInString(*value.StepKey), 1, true))
+		}
+	}
 	if value.ClientPackage != nil {
 		if err2 := validateClientPackageNamingOriginal(value.ClientPackage); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -54121,6 +54164,14 @@ func validateTeamRoleProgressOriginal(value *TeamRoleProgress) (err error) {
 
 // validateTeamRoleStateOriginal checks the original typed value before JSON conversion.
 func validateTeamRoleStateOriginal(value *TeamRoleState) (err error) {
+	if value.ManagedTerminalIDs == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("managed_terminal_ids", "value"))
+	}
+	for _, e := range value.ManagedTerminalIDs {
+		if utf8.RuneCountInString(e) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.managed_terminal_ids[*]", e, utf8.RuneCountInString(e), 1, true))
+		}
+	}
 	if !(string(value.Availability) == "running" || string(value.Availability) == "connected" || string(value.Availability) == "stopped" || string(value.Availability) == "unknown") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.availability", string(value.Availability), []any{"running", "connected", "stopped", "unknown"}))
 	}
@@ -131108,6 +131159,7 @@ func EncodeStudioDesignDiagnostic(in *StudioDesignDiagnostic) ([]byte, error) {
 			Code:       &in.Code,
 			File:       in.File,
 			FlowKey:    in.FlowKey,
+			StepKey:    in.StepKey,
 			TargetKey:  in.TargetKey,
 			CommandDir: in.CommandDir,
 			Message:    &in.Message,
@@ -131151,6 +131203,7 @@ func ValidateStudioDesignDiagnosticValue(in *StudioDesignDiagnostic) error {
 			Code:       &in.Code,
 			File:       in.File,
 			FlowKey:    in.FlowKey,
+			StepKey:    in.StepKey,
 			TargetKey:  in.TargetKey,
 			CommandDir: in.CommandDir,
 			Message:    &in.Message,
@@ -131198,6 +131251,7 @@ func DecodeStudioDesignDiagnostic(data []byte) (out *StudioDesignDiagnostic, err
 			Code:       *body.Code,
 			File:       body.File,
 			FlowKey:    body.FlowKey,
+			StepKey:    body.StepKey,
 			TargetKey:  body.TargetKey,
 			CommandDir: body.CommandDir,
 			Message:    *body.Message,
@@ -136511,6 +136565,10 @@ func EncodeTeamRoleState(in *TeamRoleState) ([]byte, error) {
 			channelReadSeq := teamRoleStateIntTransport(*in.ChannelReadSeq)
 			body.ChannelReadSeq = &channelReadSeq
 		}
+		body.ManagedTerminalIDs = make([]string, len(in.ManagedTerminalIDs))
+		for i, val := range in.ManagedTerminalIDs {
+			body.ManagedTerminalIDs[i] = val
+		}
 		if in.Choice != nil {
 			body.Choice = encodeSavedAgentChoiceToSavedAgentChoiceTransport(in.Choice)
 		}
@@ -136584,6 +136642,10 @@ func ValidateTeamRoleStateValue(in *TeamRoleState) error {
 		if in.ChannelReadSeq != nil {
 			channelReadSeq := teamRoleStateIntTransport(*in.ChannelReadSeq)
 			body.ChannelReadSeq = &channelReadSeq
+		}
+		body.ManagedTerminalIDs = make([]string, len(in.ManagedTerminalIDs))
+		for i, val := range in.ManagedTerminalIDs {
+			body.ManagedTerminalIDs[i] = val
 		}
 		if in.Choice != nil {
 			body.Choice = encodeSavedAgentChoiceToSavedAgentChoiceTransport(in.Choice)
@@ -136661,6 +136723,10 @@ func DecodeTeamRoleState(data []byte) (out *TeamRoleState, err error) {
 		if body.ChannelReadSeq != nil {
 			channelReadSeq := int(*body.ChannelReadSeq)
 			out.ChannelReadSeq = &channelReadSeq
+		}
+		out.ManagedTerminalIDs = make([]string, len(body.ManagedTerminalIDs))
+		for i, val := range body.ManagedTerminalIDs {
+			out.ManagedTerminalIDs[i] = val
 		}
 		if body.Choice != nil {
 			out.Choice = decodeSavedAgentChoiceTransportToSavedAgentChoice(body.Choice)
@@ -159454,6 +159520,7 @@ func decodeStudioDesignDiagnosticTransportToStudioDesignDiagnostic(v *jsonStudio
 		Code:       *v.Code,
 		File:       v.File,
 		FlowKey:    v.FlowKey,
+		StepKey:    v.StepKey,
 		TargetKey:  v.TargetKey,
 		CommandDir: v.CommandDir,
 		Message:    *v.Message,
@@ -160212,6 +160279,10 @@ func decodeTeamRoleStateTransportToTeamRoleState(v *jsonTeamRoleStateTransport) 
 	if v.ChannelReadSeq != nil {
 		channelReadSeq := int(*v.ChannelReadSeq)
 		res.ChannelReadSeq = &channelReadSeq
+	}
+	res.ManagedTerminalIDs = make([]string, len(v.ManagedTerminalIDs))
+	for i, val := range v.ManagedTerminalIDs {
+		res.ManagedTerminalIDs[i] = val
 	}
 	if v.Choice != nil {
 		res.Choice = decodeSavedAgentChoiceTransportToSavedAgentChoice(v.Choice)
@@ -172345,6 +172416,7 @@ func encodeStudioDesignDiagnosticToStudioDesignDiagnosticTransport(v *StudioDesi
 		Code:       &v.Code,
 		File:       v.File,
 		FlowKey:    v.FlowKey,
+		StepKey:    v.StepKey,
 		TargetKey:  v.TargetKey,
 		CommandDir: v.CommandDir,
 		Message:    &v.Message,
@@ -173253,6 +173325,10 @@ func encodeTeamRoleStateToTeamRoleStateTransport(v *TeamRoleState) *jsonTeamRole
 	if v.ChannelReadSeq != nil {
 		channelReadSeq := teamRoleStateIntTransport(*v.ChannelReadSeq)
 		res.ChannelReadSeq = &channelReadSeq
+	}
+	res.ManagedTerminalIDs = make([]string, len(v.ManagedTerminalIDs))
+	for i, val := range v.ManagedTerminalIDs {
+		res.ManagedTerminalIDs[i] = val
 	}
 	if v.Choice != nil {
 		res.Choice = encodeSavedAgentChoiceToSavedAgentChoiceTransport(v.Choice)
@@ -211981,6 +212057,13 @@ func validateStoryRefreshJSONValue5(path string, value any, description string) 
 			); err != nil {
 				return err
 			}
+		case "step_key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Key of the specific step within the diagnostic's Flow, when the issue belongs to that step.",
+			); err != nil {
+				return err
+			}
 		case "target_key":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -211997,6 +212080,7 @@ func validateStoryRefreshJSONValue5(path string, value any, description string) 
 				"flow_key",
 				"line",
 				"message",
+				"step_key",
 				"target_key",
 			})
 		}
@@ -214120,7 +214204,7 @@ func validateStudioFlowJSONValue19(path string, value any, description string) e
 		case "actor_key":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Actor key initiating a Trigger step.",
+				typed[key], "Actor who initiates a Trigger or performs a later step.",
 			); err != nil {
 				return err
 			}
@@ -214155,7 +214239,7 @@ func validateStudioFlowJSONValue19(path string, value any, description string) e
 		case "by_agent":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Goa-AI durable Agent key executing this Reaction when agent-driven.",
+				typed[key], "Goa-AI Agent key when an agent performs this step.",
 			); err != nil {
 				return err
 			}
@@ -218376,8 +218460,15 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 			); err != nil {
 				return err
 			}
-		case "milestones":
+		case "managed_terminal_ids":
 			if err := validateTeamRoleStateJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Observed terminals Highbay started that still hold this role. The page sends this list back to authorize ending those sessions. Empty when none hold the role.",
+			); err != nil {
+				return err
+			}
+		case "milestones":
+			if err := validateTeamRoleStateJSONValue3(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Server-owned milestone rows Highbay derived from saved state for this role's exact current assignment, shown whether or not the role has reported progress. Empty when no milestone binds to the assignment.",
 			); err != nil {
@@ -218454,6 +218545,7 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 				"handle",
 				"has_terminal",
 				"launched",
+				"managed_terminal_ids",
 				"milestones",
 				"observed_activity",
 				"progress",
@@ -218471,6 +218563,30 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 
 // validateTeamRoleStateJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateTeamRoleStateJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateTeamRoleStateJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTeamRoleStateJSONValue3(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -246083,6 +246199,11 @@ func checkStoryRefreshStudioDesignDiagnosticValue(in *StudioDesignDiagnostic, ac
 				return generatedJSONChildPath("", "flow_key", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
+		if in.StepKey != nil {
+			if !utf8.ValidString(string(*in.StepKey)) {
+				return generatedJSONChildPath("", "step_key", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
 		if in.TargetKey != nil {
 			if !utf8.ValidString(string(*in.TargetKey)) {
 				return generatedJSONChildPath("", "target_key", false), fmt.Errorf("invalid UTF-8")
@@ -248893,6 +249014,13 @@ func checkTeamRoleStateTeamRoleStateValue(in *TeamRoleState, active map[any]bool
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
+		for index1, item1 := range in.ManagedTerminalIDs {
+			_ = index1
+			_ = item1
+			if !utf8.ValidString(string(item1)) {
+				return generatedJSONChildPath(generatedJSONChildPath("", "managed_terminal_ids", false), strconv.Itoa(index1), true), fmt.Errorf("invalid UTF-8")
+			}
+		}
 		if suffix, err := checkRoleAvailabilityRoleAvailabilityValue(in.Availability, active); err != nil {
 			return generatedJSONChildPath("", "availability", false) + suffix, err
 		}

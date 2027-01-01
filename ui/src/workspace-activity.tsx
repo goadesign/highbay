@@ -7,7 +7,7 @@ import {
 import { checkObservation, observedCheckOperationIDs, slotCheckOperation, type CheckContactState } from "./domain/check-progress";
 import { teamMessageRefID, teamMessageRefMatches, type MessageDeliveryTracker } from "./domain/conversation";
 import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
-import { agentStartResolved, matchesStart } from "./domain/launch-choices";
+import { agentStartResolved, matchesStart, unconfirmedLaunchMessage } from "./domain/launch-choices";
 import {
   canStartRoleSession, describeRoleChip, describeRoleError, firstTurnWithoutTools, formatSenderName,
   isConfigurableAgentRole, needsYouLabel, terminalActivityNotice,
@@ -723,6 +723,7 @@ function describeAgent(
   const name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
   const { state } = work;
   const roleKind = role.role;
+  const launch = agents.unconfirmedLaunch(roleKind, role.service_key);
   const terminal = role.has_terminal ? terminalAction(props, role, "Open terminal") : undefined;
   const start = canStartRoleSession(role) && isConfigurableAgentRole(roleKind) ? {
     id: "recovery", label: "Start", disabled: disabled || requiresReload || agents.state.pendingModelAction !== null,
@@ -734,16 +735,12 @@ function describeAgent(
     startFailure !== null && matchesStart(startFailure.target, roleKind, role.service_key)
     ? `Couldn't start ${name}. ${startFailure.message}` : undefined;
   const restartFailure = agents.state.restartFailure;
-  let restartError: string | undefined;
-  if (restartFailure?.handle === role.handle) {
-    if (restartFailure.source === "workspace") {
-      restartError = restartFailure.message;
-    } else if (showStart) {
-      restartError = `Couldn't restart ${name}. ${restartFailure.message}`;
-    }
-  }
+  const restartError = restartFailure?.handle !== role.handle ? undefined
+    : restartFailure.source === "workspace" ? restartFailure.message
+    : showStart ? `Couldn't restart ${name}. ${restartFailure.message}` : undefined;
   const firstTurnRecovery = state.type === "current" && state.value.status === "first_turn_without_tools";
-  const restartLabel = agentActivityRestartAction(role, state, name);
+  const restartLabel = launch?.kind === "restart" && role.availability !== "connected"
+    ? "Restart" : agentActivityRestartAction(role, state, name);
   const restart = restartLabel !== undefined ? {
     id: "recovery", label: agents.state.restartingHandle === role.handle ? "Restarting…" : restartLabel,
     disabled: disabled || requiresReload || agents.state.restartRole, onClick: () => void agents.restartTerminal(role),
@@ -815,6 +812,7 @@ function describeAgent(
     checklistStatus, steps, milestones: role.milestones,
     working: tone === "working",
     error: startError ?? restartError,
+    notice: launch === undefined || agents.state.modelsOpen ? undefined : unconfirmedLaunchMessage(launch, name),
     actions: [recovery, tone === "you" ? terminal : undefined, compose, tone !== "you" ? terminal : undefined]
       .filter((item) => item !== undefined),
     primaryAction: recovery?.id ?? (tone === "you" ? terminal?.id : undefined),
@@ -839,7 +837,7 @@ function describeAgent(
     // A settled entry is the server's idle state (not working, surviving
     // only on derived completed rows); marking it keeps its later
     // completion path from being mistaken for lost live work.
-    role: { ...roleView, settled: state.type === "idle" && roleView.error == null },
+    role: { ...roleView, settled: state.type === "idle" && roleView.error == null && roleView.notice === undefined },
   };
 }
 

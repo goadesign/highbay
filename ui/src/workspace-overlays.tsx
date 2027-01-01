@@ -600,6 +600,8 @@ export function WorkspaceOverlays({
           pendingAction={agentsState.pendingModelAction}
           restartingHandle={agentsState.restartingHandle}
           restartFailure={agentsState.restartFailure?.source === "models" ? agentsState.restartFailure : null}
+          restartModelKept={agentsState.restartModelKept}
+          unconfirmedLaunch={agents.unconfirmedLaunch}
           refreshing={agentsState.refreshingOptions}
           working={agentsState.pendingModelAction !== null || agentsState.restartRole}
           availability={actionAvailability}

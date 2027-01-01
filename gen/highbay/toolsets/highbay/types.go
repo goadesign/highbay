@@ -4661,6 +4661,9 @@ type (
 		// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
 		// flow-scoped binding.
 		FlowKey *string
+		// Key of the specific step within the diagnostic's Flow, when the issue
+		// belongs to that step.
+		StepKey *string
 		// Referenced element, relationship, service, decision, or @symbol key.
 		TargetKey *string
 		// Structured naming failure; present exactly when code is client_package_name.

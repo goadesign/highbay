@@ -17,6 +17,12 @@ type occupiedRoleStart struct {
 	terminals    []hc.Terminal
 }
 
+// roleLaunchRefusal preserves Core's proof that it started no terminal and
+// keeps the same user-facing error for callers that start a group of roles.
+type roleLaunchRefusal struct {
+	cause error
+}
+
 // Error gives the person the reason a second session cannot be started.
 func (e *occupiedRoleStart) Error() string {
 	if e.availability == "connected" {
@@ -24,6 +30,10 @@ func (e *occupiedRoleStart) Error() string {
 	}
 	return "this agent is already running"
 }
+
+func (e *roleLaunchRefusal) Error() string { return e.cause.Error() }
+
+func (e *roleLaunchRefusal) Unwrap() error { return e.cause }
 
 // startRole starts a role that had no running session when the caller decided
 // to start it. Core sessions can change independently while Highbay prepares
@@ -75,9 +85,18 @@ func (s *Server) releaseStoppedRoleTerminals(
 		}
 		return userTeamError(teamUnavailable(ctx, "clear_role", "hc"))
 	}
+	return s.releaseStoppedRoleBindings(ctx, client, record, role, terminals)
+}
+
+// releaseStoppedRoleBindings removes finished managed panes and clears the
+// role's labels from panes still open at an idle shell or attached by the user.
+func (s *Server) releaseStoppedRoleBindings(
+	ctx context.Context, client TeamTerminals, record Record, role teamRole, terminals []hc.Terminal,
+) error {
 	for _, terminal := range terminals {
 		managed := terminal.Labels[labelManaged] == "true"
 		finished := terminal.State == hc.StateFinished
+		var err error
 		if managed && finished {
 			// Core rejects Remove if its current record is live.
 			err = client.Remove(ctx, terminal.Address)

@@ -1013,7 +1013,8 @@ func (c *Client) StartTeamAgents(ctx context.Context, p *StartTeamAgentsPayload)
 // StartTeamRole may return the following errors:
 //   - "conflict" (type *goa.ServiceError): The role is already running, attached, or the worker no longer has this assignment. Read the team again.
 //   - "unprocessable" (type *goa.ServiceError): The role and service selection or the chosen client options are invalid.
-//   - "team_unavailable" (type *goa.ServiceError): Highbay could not check the chosen client's launch options, read the assignments, or start the terminal.
+//   - "unavailable" (type *goa.ServiceError): The requested terminal did not start because launch options could not be read or herdr-core refused to start it.
+//   - "team_unavailable" (type *goa.ServiceError): Highbay could not read the assignments or confirm terminal startup.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) StartTeamRole(ctx context.Context, p *StartTeamRolePayload) (err error) {
@@ -1048,14 +1049,20 @@ func (c *Client) SetTeamAgentChoice(ctx context.Context, p *SetTeamAgentChoicePa
 // RestartTeamRole calls the "restart_team_role" endpoint of the "highbay"
 // service.
 // RestartTeamRole may return the following errors:
+//   - "conflict" (type *goa.ServiceError): More than one unlisted terminal is still live, or Highbay could not confirm the Skeptic stopped. Refresh the role before confirming another restart.
 //   - "role_not_running" (type *goa.ServiceError): The requested role is attached to an external non-managed session rather than a managed herdr-core terminal.
 //   - "unprocessable" (type *goa.ServiceError): The selected coding-agent client is not installed or does not support the requested options.
-//   - "team_unavailable" (type *goa.ServiceError): Highbay could not check the chosen client's launch options, stop its current terminal, or start its replacement.
+//   - "unavailable" (type *goa.ServiceError): The replacement did not start because launch options could not be read or herdr-core refused to start it. A terminal already ended stays stopped.
+//   - "team_unavailable" (type *goa.ServiceError): Highbay could not confirm terminal state, shutdown, or startup.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) RestartTeamRole(ctx context.Context, p *RestartTeamRolePayload) (err error) {
-	_, err = c.RestartTeamRoleEndpoint(ctx, p)
-	return
+func (c *Client) RestartTeamRole(ctx context.Context, p *RestartTeamRolePayload) (res *RestartTeamRoleResult, err error) {
+	var ires any
+	ires, err = c.RestartTeamRoleEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*RestartTeamRoleResult), nil
 }
 
 // CreateTerminalTicket calls the "create_terminal_ticket" endpoint of the
