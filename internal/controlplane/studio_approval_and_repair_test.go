@@ -817,14 +817,28 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 			}
 			assert.Equal(t, map[string]string{"intake": "active", "triage": "checked", "audit": "checked"}, states)
 
+			cp.mu.RLock()
+			record, _, err := cp.cards.load(card.ChangeID)
+			cp.mu.RUnlock()
+			require.NoError(t, err)
+			progress, err := cp.targetProgress(
+				t.Context(), cp.currentWorkspaceDir(), projectBuilds{Current: &reopened}, testerCheckReading{}, record,
+				WorkspaceTeam{Snapshot: &genhighbay.TeamSnapshot{
+					Roles: []*genhighbay.TeamRoleState{{Role: "builder", Handle: "builder-1"}},
+				}},
+				[]verifyrun.Run{failed}, genhighbay.BuildDispositionKindBuilding,
+			)
+			require.NoError(t, err)
+			reasons := progress.Verification.LatestAttempt.FailureReasons
+			require.Len(t, reasons, 1)
+			assert.Equal(t, &genhighbay.VerificationRepairBuilder{
+				Handle: "builder-1", ServiceKey: "intake", Generation: repairs[0].Generation,
+			}, reasons[0].Builder, "the page offers a reply to the Builder who got the repair")
+
 			posted, err := cp.SendTeamMessage(asCaller(ownerPrincipal.ID, CallerUser), &genhighbay.SendTeamMessagePayload{
 				To: "builder", Text: "Please check the response status.",
 				Context: genhighbay.NewTeamMessageSubjectVerificationFailure(&genhighbay.VerificationFailureReply{
-					RunID: failed.Request.RunID,
-					Check: &genhighbay.VerificationCheckLocation{ScenarioID: "intake_accepts_alert", CheckIndex: 0},
-					Builder: &genhighbay.VerificationRepairBuilder{
-						Handle: repairs[0].Handle, ServiceKey: "intake", Generation: repairs[0].Generation,
-					},
+					RunID: failed.Request.RunID, Check: reasons[0].Check, Builder: reasons[0].Builder,
 				}),
 			})
 			require.NoError(t, err, "the person can write to the Builder who got the repair")
