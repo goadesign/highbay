@@ -58,11 +58,15 @@ type (
 // succeeded either way. The span records the outcome and a failed step, never
 // a path, a file name or Git output.
 func (c *ControlPlane) cleanUpMergedCheckout(
-	ctx context.Context, checkout isolatedWorktree, commit genhighbay.RepositoryCommit,
+	ctx context.Context, id string, checkout isolatedWorktree, commit genhighbay.RepositoryCommit,
 ) string {
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.clean_up_merged_checkout")
 	defer span.End()
-	result, err := checkout.removeMerged(ctx, string(commit))
+	result, err := checkout.removeMerged(ctx, string(commit), func() error {
+		c.mu.RLock()
+		defer c.mu.RUnlock()
+		return c.verifyReopenedRepairCopy(id, checkout)
+	})
 	span.SetAttributes(attribute.String("highbay.merged_checkout.outcome", result.outcome))
 	if err != nil {
 		span.RecordError(err)
@@ -183,7 +187,9 @@ func (w isolatedWorktree) inspect(ctx context.Context) error {
 // kept working copy is an expected result: err reports only a failed check or
 // Git command, and its message holds no path or Git output. The caller has
 // already stopped the worker and applied the candidate.
-func (w isolatedWorktree) removeMerged(ctx context.Context, expected string) (mergedCheckout, error) {
+func (w isolatedWorktree) removeMerged(
+	ctx context.Context, expected string, verifyCopy func() error,
+) (mergedCheckout, error) {
 	present, err := w.inspectLink(ctx)
 	if err != nil {
 		return w.unconfirmed(present), &checkoutStepError{step: "verify the working copy's Git link", cause: err}
@@ -227,6 +233,9 @@ func (w isolatedWorktree) removeMerged(ctx context.Context, expected string) (me
 	}
 	if removal.Loss != WorktreeLosesNothing {
 		return w.keptFor(removal.Loss), nil
+	}
+	if err := verifyCopy(); err != nil {
+		return w.unconfirmed(true), &checkoutStepError{step: "verify the original working copy", cause: err}
 	}
 	// Without --force, Git checks the copy again just before it deletes
 	// it and refuses uncommitted or untracked files; the setting makes it

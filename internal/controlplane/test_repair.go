@@ -207,11 +207,6 @@ func (c *ControlPlane) admitTestRepair(
 		return testRepairRecord{}, genhighbay.MakeUnprocessable(err)
 	}
 	repair.ID, repair.TargetRef, repair.State = genhighbay.TestRepairID(newOperationID()), ref, "preparing"
-	if found && current.State == "merged" {
-		if err := c.supersedeDiscardedRepairs(current); err != nil {
-			return testRepairRecord{}, err
-		}
-	}
 	if err := c.cards.saveTestRepair(repair); err != nil {
 		return testRepairRecord{}, err
 	}

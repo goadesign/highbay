@@ -11252,7 +11252,8 @@ test("a failed verdict keeps Set aside, named by its run, while a request title 
     onSelectSetAside: (selection, place) => { selected = selection; selectedPlace = place; },
     request: async (op) => { throw new Error(`unexpected request ${op}`); },
     onNavigate: noop, onRefresh: noop, onUpdateBuild: noop, composer: () => null,
-    adoption: { checkNotice: () => null, discardNotice: () => null }, agents: { state: { open: false, tab: "channel" } }, companion: { state: {} },
+    adoption: { state: { discarded: { pending: null, error: null } }, checkNotice: () => null, discardNotice: () => null },
+    agents: { state: { open: false, tab: "channel" } }, companion: { state: {} },
     ...session,
   })));
 
@@ -13680,10 +13681,12 @@ test("repository writes stay pending until the workspace read settles", async ()
   const kept = { id: "cleanup", kind: "legacy_cleanup", retention_id: "retained" };
   const landed = [];
   let response = { ...workspace, discarded_repairs: [kept] };
+  let readOutcome = true;
+  let readsForReopen = 0;
   const lostReply = createAdoptionController({
     getCheckedReviews: () => ({ repair: undefined, cleanup }),
     canAct: () => true, visit: () => 0, render() {},
-    request: async () => lost, rereadAfterAction: async () => true,
+    request: async () => lost, rereadAfterAction: async () => { readsForReopen++; return readOutcome; },
     repositoryWork: { workspace: () => response, navigate: (target) => landed.push(target) },
   });
   await lostReply.discardLegacyCleanup("cleanup");
@@ -13691,6 +13694,14 @@ test("repository writes stay pending until the workspace read settles", async ()
   await lostReply.reopenDiscardedRepair(kept);
   assert.equal(lostReply.state.discarded.error.retentionID, kept.retention_id);
   assert.equal(lostReply.state.discarded.error.unconfirmed, true, "a retained row cannot prove reopen");
+  readOutcome = false;
+  const check = lostReply.checkReopenedRepair(kept);
+  assert.equal(lostReply.state.discarded.pending, kept.retention_id);
+  await Promise.all([check, lostReply.checkReopenedRepair(kept)]);
+  assert.equal(readsForReopen, 3, "a pending Check again reads once");
+  assert.equal(lostReply.state.discarded.pending, null);
+  assert.match(lostReply.state.discarded.error.message, /couldn’t check whether this copy reopened/);
+  readOutcome = true;
   response = { ...workspace, discarded_repairs: [], migration: { cleanup: { ...cleanup, reopened_from: kept.retention_id } } };
   await lostReply.checkReopenedRepair(kept);
   assert.equal(landed.length, 1);
@@ -40768,7 +40779,7 @@ test("working copy recovery uses tagged roles, names the first exit request when
           heading: "Building", buildAddress: { kind: "build" }, missingAgreementTitle, ...lists,
           onSelectSetAside: selectSetAside, openCopyReview,
           request, onNavigate: noop, onRefresh: noop, onUpdateBuild: noop, composer: () => null,
-          adoption: { checkNotice: () => null, discardNotice: () => null },
+          adoption: { state: { discarded: { pending: null, error: null } }, checkNotice: () => null, discardNotice: () => null },
           agents: { state: { open: false, tab: "channel" } }, companion: { state: {} },
         })),
       ));

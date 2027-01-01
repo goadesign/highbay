@@ -124,11 +124,6 @@ export function createDiscardedRepairActions(host: DiscardedRepairActionsHost) {
         action.error = { retentionID: copy.retention_id, unconfirmed,
           message: unconfirmed ? "Highbay couldn’t confirm whether this copy reopened. Check again before trying again." : result.message,
         };
-        if (reread === true && !host.workspace()?.discarded_repairs.some((row) => row.retention_id === copy.retention_id)) {
-          requestAnimationFrame(() => {
-            if (document.activeElement === document.body) document.getElementById("highbay-workspace-view")?.focus();
-          });
-        }
       }
     }
     host.render();
@@ -138,10 +133,20 @@ export function createDiscardedRepairActions(host: DiscardedRepairActionsHost) {
     const action = state.discarded;
     if (action.pending !== null || !host.canAct()) return;
     const visit = host.visit();
+    action.pending = copy.retention_id;
+    host.render();
     const reread = await host.rereadAfterAction();
-    if (state.discarded !== action || host.visit() !== visit || reread !== true) return;
-    if (showsReopenedRepair(copy)) landReopenedRepair(copy);
-    action.error = null;
+    if (state.discarded !== action) return;
+    action.pending = null;
+    if (host.visit() === visit) {
+      if (reread === true) {
+        if (showsReopenedRepair(copy)) landReopenedRepair(copy);
+        action.error = null;
+      } else {
+        action.error = { retentionID: copy.retention_id, unconfirmed: true,
+          message: "Highbay couldn’t check whether this copy reopened. Try Check again." };
+      }
+    }
     host.render();
   }
 

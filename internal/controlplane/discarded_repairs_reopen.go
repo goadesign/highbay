@@ -134,17 +134,13 @@ func (c *ControlPlane) reopenEligibility(
 		return start, true, genhighbay.MakeConflict(errors.New("Wait for the current repository operation to finish before reopening this copy."))
 	}
 	if record.Superseded {
-		return start, true, genhighbay.MakeConflict(errors.New("A later repair merged. Its folder and branch remain on disk."))
+		return start, true, genhighbay.MakeConflict(errors.New("A later repair merged. This copy’s folder and branch remain on disk."))
 	}
 	var target adoptionTarget
 	if record.Repair != nil {
 		current, found, err := c.cards.loadTestRepair()
 		if err != nil {
 			return start, true, err
-		}
-		if found && current.State == "merged" &&
-			current.Repo == record.Repair.Repo && current.TargetRef == record.Repair.TargetRef {
-			return start, true, genhighbay.MakeConflict(errors.New("A later repair merged. Its folder and branch remain on disk."))
 		}
 		if found && current.State != "discarded" && current.State != "merged" {
 			return start, true, genhighbay.MakeConflict(errors.New("Finish or discard the active repair before reopening this copy."))
@@ -278,8 +274,8 @@ func (c *ControlPlane) restoredDiscardSlot(record discardedRepair) (bool, func(c
 	return true, nil, nil
 }
 
-// supersedeDiscardedRepairs records the merge before Start replaces the only
-// active repair slot that remembers it. These copies remain available to inspect.
+// supersedeDiscardedRepairs records the landing against earlier retained
+// repairs before the merged attempt releases the active slot.
 func (c *ControlPlane) supersedeDiscardedRepairs(merged testRepairRecord) error {
 	records, err := c.cards.discardedRepairs()
 	if err != nil {

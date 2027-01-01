@@ -44,7 +44,7 @@ func (c *ControlPlane) resumeTestRepair() {
 		return
 	}
 	if repair.State != "discarded" && repair.State != "discarding" && repair.State != "merged" && repair.State != "merging" {
-		if err := c.verifyResumedDiscardedCopy(string(repair.ID), repair.checkout(c.cards.dir)); err != nil {
+		if err := c.verifyReopenedRepairCopy(string(repair.ID), repair.checkout(c.cards.dir)); err != nil {
 			repair.State, repair.Message = "setup_failed", err.Error()
 			if err := c.cards.saveTestRepair(repair); err != nil {
 				otel.Handle(err)

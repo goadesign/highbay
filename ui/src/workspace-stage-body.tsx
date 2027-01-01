@@ -216,7 +216,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     <WorkspaceAdoptionCards
       workspaceAdoption={workspaceAdoption}
       activity={workspace.activity}
-      testRepair={activeRepair}
+      testRepair={workspace.test_repair}
       migration={showMigration ? workspaceMigration : undefined}
       designing={workspace.designing}
       roles={team.roles}

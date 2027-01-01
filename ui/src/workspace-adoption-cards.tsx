@@ -73,7 +73,7 @@ export function WorkspaceDiscardedRepairs({ workspace, adoption, disabled }: {
   adoption: AdoptionController;
   disabled: boolean;
 }) {
-  if (workspace.discarded_repairs.length === 0) return null;
+  if (workspace.discarded_repairs.length === 0 && adoption.state.discarded.error === null) return null;
   return <DiscardedRepairs copies={workspace.discarded_repairs} disabled={disabled}
     pending={adoption.state.discarded.pending} error={adoption.state.discarded.error}
     onHeading={(node) => adoption.focusRepairTarget(node, "list")}
@@ -214,8 +214,8 @@ function RepairDiscardFeedback({ message, error, onOpenWork }: {
   const notice = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { notice.current?.focus(); }, [message, error]);
   return <div className="repair-copy repair-discard-notice" ref={notice} tabIndex={-1} role={error ? "alert" : "status"}>
-    <p>{message}{error ? null : <> Find its folder and branch details in{" "}
-      <WorkspaceLink address={{ kind: "project" }} onNavigate={onOpenWork}>Discarded repairs in Work</WorkspaceLink>.</>}</p>
+    <p>{message}{error ? null : <> Kept in{" "}
+      <WorkspaceLink variant="accent" address={{ kind: "project" }} onNavigate={onOpenWork}>Discarded repairs</WorkspaceLink>.</>}</p>
   </div>;
 }
 

@@ -19,8 +19,12 @@ func (c *ControlPlane) beginDiscardedRepair(record discardedRepair) error {
 	if err != nil {
 		return err
 	}
-	if found && (current.Phase == pendingDiscard || current.Phase == keptDiscard) {
-		return syncDir(c.cards.dir)
+	if found {
+		if current.Phase == pendingDiscard || current.Phase == keptDiscard {
+			return syncDir(c.cards.dir)
+		}
+		// Reopening never authorizes a different folder at the same path.
+		record.Copy = current.Copy
 	}
 	record.Phase = pendingDiscard
 	record.RetentionID = newOperationID()
@@ -92,23 +96,27 @@ func (c *ControlPlane) keepDiscardedRepair(
 		}
 		return record.discardNotice(ctx)
 	}
-	copy, err := record.Checkout.captureDiscardedCopy(ctx)
-	if err != nil {
-		if err := ctx.Err(); err != nil {
-			return "", err
+	// Only the first discard captures a copy. A later discard frees the
+	// active slot even when the original copy is no longer available.
+	if record.Copy == nil {
+		copy, err := record.Checkout.captureDiscardedCopy(ctx)
+		if err != nil {
+			if err := ctx.Err(); err != nil {
+				return "", err
+			}
+			root, boundErr := c.openBoundAdoptionRoot(target)
+			if boundErr == nil {
+				return "", errors.Join(err, root.Close())
+			}
+			if !errors.Is(boundErr, ErrWorkspaceReplaced) && !errors.Is(boundErr, fs.ErrNotExist) {
+				return "", boundErr
+			}
+			// A replacement repository cannot vouch for the old working copy.
+			copy = nil
 		}
-		root, boundErr := c.openBoundAdoptionRoot(target)
-		if boundErr == nil {
-			return "", errors.Join(err, root.Close())
-		}
-		if !errors.Is(boundErr, ErrWorkspaceReplaced) && !errors.Is(boundErr, fs.ErrNotExist) {
-			return "", boundErr
-		}
-		// A replacement repository cannot vouch for the old working copy.
-		// The folder stays where it was and cannot be reopened by this record.
-		copy = nil
+		record.Copy = copy
 	}
-	record.Copy, record.Phase = copy, keptDiscard
+	record.Phase = keptDiscard
 	message, err := record.discardNotice(ctx)
 	if err != nil {
 		return "", err
@@ -132,18 +140,20 @@ func (record discardedRepair) discardNotice(ctx context.Context) (string, error)
 	return checkout.retainedBranchNotice(ctx)
 }
 
-// verifyResumedDiscardedCopy requires the original identity before startup can
-// resume a retained attempt. The caller holds the card lock.
-func (c *ControlPlane) verifyResumedDiscardedCopy(id string, checkout isolatedWorktree) error {
+// verifyReopenedRepairCopy requires the saved identity before work can resume,
+// be approved, or remove its checkout. The caller holds the card lock.
+func (c *ControlPlane) verifyReopenedRepairCopy(id string, checkout isolatedWorktree) error {
 	record, found, err := c.cards.loadDiscardedRepair(id)
 	if err != nil || !found {
 		return err
 	}
 	if record.Phase != reopenedDiscard {
-		return errors.New("The discarded repair has not been reopened.")
+		return genhighbay.MakeConflict(errors.New("The discarded repair has not been reopened."))
 	}
 	if err := record.Copy.verify(checkout); err != nil {
-		return fmt.Errorf("Highbay could not resume the original repair copy at %s. Check its folder and Git registration.", checkout.Directory)
+		return genhighbay.MakeConflict(fmt.Errorf(
+			"Highbay could not verify the original repair copy at %s. Check its folder and Git registration.", checkout.Directory,
+		))
 	}
 	return nil
 }

@@ -169,7 +169,11 @@ func (c *ControlPlane) requireLegacyCleanupApproval(
 	if err := c.requireCleanCleanupBase(ctx, migration); err != nil {
 		return err
 	}
-	tip, err := cleanup.checkout(c.cards.dir, migration).checkedCommit(ctx, string(cleanup.Base))
+	checkout := cleanup.checkout(c.cards.dir, migration)
+	if err := c.verifyReopenedRepairCopy(string(cleanup.ID), checkout); err != nil {
+		return err
+	}
+	tip, err := checkout.checkedCommit(ctx, string(cleanup.Base))
 	if err != nil {
 		return err
 	}
@@ -283,7 +287,7 @@ func (c *ControlPlane) applyLegacyCleanup(
 	// The working copy goes before the record says merged, so that save
 	// also says what Highbay kept. A restart in between finds the record
 	// still merging and repeats the cleanup for the same landed commit.
-	notice := c.cleanUpMergedCheckout(ctx, cleanup.checkout(c.cards.dir, migration), commit)
+	notice := c.cleanUpMergedCheckout(ctx, string(cleanup.ID), cleanup.checkout(c.cards.dir, migration), commit)
 	cleanup.State, cleanup.Commit, cleanup.Message, cleanup.KeptNotice = "merged", commit, "", notice
 	c.mu.Lock()
 	err = start.save(c.cards)
@@ -304,6 +308,12 @@ func (c *ControlPlane) fastForwardLegacyCleanup(ctx context.Context, migration r
 		return err
 	}
 	if err := c.requireCleanCleanupBase(ctx, migration); err != nil {
+		return err
+	}
+	c.mu.RLock()
+	err = c.verifyReopenedRepairCopy(string(cleanup.ID), cleanup.checkout(c.cards.dir, migration))
+	c.mu.RUnlock()
+	if err != nil {
 		return err
 	}
 	_, err = runMergeGit(ctx, migration.Repo, hooks, strings.TrimPrefix(migration.Ref, "refs/heads/"),

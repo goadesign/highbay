@@ -34,7 +34,7 @@ func (c *ControlPlane) resumeLegacyCleanup() {
 		cleanup.State = "discarding"
 	}
 	if cleanup.State != "discarding" && cleanup.State != "merging" {
-		if err := c.verifyResumedDiscardedCopy(string(cleanup.ID), cleanup.checkout(c.cards.dir, *start.binding)); err != nil {
+		if err := c.verifyReopenedRepairCopy(string(cleanup.ID), cleanup.checkout(c.cards.dir, *start.binding)); err != nil {
 			cleanup.State, cleanup.Message = "setup_failed", err.Error()
 			if err := start.save(c.cards); err != nil {
 				otel.Handle(err)
