@@ -116,7 +116,9 @@ func TestEarlierRequestStatesFollowEachChangeCard(t *testing.T) {
 				}
 			}
 			cp.mu.RLock()
-			included, earlier, err := cp.designPredecessors(agreedOwner, basis)
+			included, earlier, err := cp.designPredecessors(agreedOwner, &genhighbay.ChangeCard{
+				Status: StatusNeedsConfirmation, BasedOn: basis,
+			})
 			cp.mu.RUnlock()
 			require.NoError(t, err)
 			assert.Equal(t, want, earlier, "each earlier request keeps its recorded revision")

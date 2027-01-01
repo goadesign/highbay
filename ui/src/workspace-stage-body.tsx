@@ -632,7 +632,13 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onRefresh={() => void agents.refreshInstalledChoices()}
       />
     );
-    const confirmation = confirmationFor(changeID, design.revision);
+    const confirmation = {
+      ...confirmationFor(changeID, design.revision),
+      reviewed_predecessors: design.snapshot.based_on.map((earlier) => ({
+        change_id: earlier.change_id,
+        request_revision: earlier.state.kind === "agreed" ? earlier.state.agreed_revision : earlier.request_revision,
+      })),
+    };
     const pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length);
     const readyKeys = new Set(readyAgreements.map(changeRevisionKey));
     const readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item)));

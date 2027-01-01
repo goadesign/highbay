@@ -216,12 +216,13 @@ func journeyBuild(
 	defer cancelConfirm()
 	reviewID := studioWaiverReviewID(t, confirmCtx, user.GetStudioSnapshot, proposed)
 	confirmed, err := user.ConfirmIntent(confirmCtx, &genhighbay.ConfirmIntentPayload{
-		ChangeID:        proposed.ChangeID,
-		RequestRevision: proposed.RequestRevision,
-		Answers:         map[string]string{},
-		Examples:        proposed.Examples,
-		WaiveSkeptic:    true,
-		WaiveReviewID:   reviewID,
+		ChangeID:             proposed.ChangeID,
+		RequestRevision:      proposed.RequestRevision,
+		ReviewedPredecessors: proposed.BasedOn,
+		Answers:              map[string]string{},
+		Examples:             proposed.Examples,
+		WaiveSkeptic:         true,
+		WaiveReviewID:        reviewID,
 	})
 	require.NoError(t, err)
 	buildCtx, cancelBuild := context.WithTimeout(t.Context(), journeyCallTimeout)

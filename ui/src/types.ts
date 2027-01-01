@@ -485,6 +485,7 @@ export interface ConfirmIntentPayload {
   examples: AcceptanceExample[];
   keep_architecture?: KeepProposalArchitecture;
   request_revision: string;
+  reviewed_predecessors: ChangeRevision[];
   waive_review_id?: string;
   waive_skeptic?: boolean;
 }
@@ -7904,6 +7905,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "required": [
       "change_id",
       "request_revision",
+      "reviewed_predecessors",
       "answers",
       "examples"
     ],
@@ -7928,6 +7930,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "request_revision": {
         "type": "string"
+      },
+      "reviewed_predecessors": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ChangeRevision"
+        }
       },
       "waive_review_id": {
         "type": "string"

@@ -81,6 +81,13 @@ type ConfirmIntentRequestBody struct {
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 	// Reviewed CP1 request_revision digest being confirmed.
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+	// The exact earlier agreements or waiting drafts the person reviewed, in the
+	// order of the proposal's earlier requests. Use the earlier request's agreed
+	// revision when Studio reports one, and the recorded revision while it still
+	// awaits agreement. When agreeing to several requests together, use the saved
+	// agreement returned for each earlier request. Send an empty list for a
+	// standalone change.
+	ReviewedPredecessors []*ChangeRevisionRequestBody `form:"reviewed_predecessors" json:"reviewed_predecessors" xml:"reviewed_predecessors"`
 	// Selected resolution per ambiguity question ID. Answer every current
 	// question, and give each value exactly as one string from that question's
 	// options, character for character. A decision that no option expresses, or an
@@ -960,9 +967,11 @@ type ProposeChangeResponseBody struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*StorySummaryResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
+	// Earlier design revisions in design order. A proposal names the revisions
+	// used to prepare it. An agreement names the exact earlier agreements it used
+	// and any drafts that were still waiting when it was saved. A waiting draft
+	// supplies no authorized choice. Empty for a standalone change. Highbay checks
+	// the earlier commitments before adding this agreement to a build.
 	BasedOn []*ChangeRevisionResponseBody `form:"based_on,omitempty" json:"based_on,omitempty" xml:"based_on,omitempty"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `form:"confirmed_by,omitempty" json:"confirmed_by,omitempty" xml:"confirmed_by,omitempty"`
@@ -1074,9 +1083,11 @@ type ReviseChangeResponseBody struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*StorySummaryResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
+	// Earlier design revisions in design order. A proposal names the revisions
+	// used to prepare it. An agreement names the exact earlier agreements it used
+	// and any drafts that were still waiting when it was saved. A waiting draft
+	// supplies no authorized choice. Empty for a standalone change. Highbay checks
+	// the earlier commitments before adding this agreement to a build.
 	BasedOn []*ChangeRevisionResponseBody `form:"based_on,omitempty" json:"based_on,omitempty" xml:"based_on,omitempty"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `form:"confirmed_by,omitempty" json:"confirmed_by,omitempty" xml:"confirmed_by,omitempty"`
@@ -1188,9 +1199,11 @@ type ConfirmIntentResponseBody struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*StorySummaryResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
+	// Earlier design revisions in design order. A proposal names the revisions
+	// used to prepare it. An agreement names the exact earlier agreements it used
+	// and any drafts that were still waiting when it was saved. A waiting draft
+	// supplies no authorized choice. Empty for a standalone change. Highbay checks
+	// the earlier commitments before adding this agreement to a build.
 	BasedOn []*ChangeRevisionResponseBody `form:"based_on,omitempty" json:"based_on,omitempty" xml:"based_on,omitempty"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `form:"confirmed_by,omitempty" json:"confirmed_by,omitempty" xml:"confirmed_by,omitempty"`
@@ -1302,9 +1315,11 @@ type GetChangeResponseBody struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*StorySummaryResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
+	// Earlier design revisions in design order. A proposal names the revisions
+	// used to prepare it. An agreement names the exact earlier agreements it used
+	// and any drafts that were still waiting when it was saved. A waiting draft
+	// supplies no authorized choice. Empty for a standalone change. Highbay checks
+	// the earlier commitments before adding this agreement to a build.
 	BasedOn []*ChangeRevisionResponseBody `form:"based_on,omitempty" json:"based_on,omitempty" xml:"based_on,omitempty"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `form:"confirmed_by,omitempty" json:"confirmed_by,omitempty" xml:"confirmed_by,omitempty"`
@@ -1416,9 +1431,11 @@ type DeclineRevisionResponseBody struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*StorySummaryResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
+	// Earlier design revisions in design order. A proposal names the revisions
+	// used to prepare it. An agreement names the exact earlier agreements it used
+	// and any drafts that were still waiting when it was saved. A waiting draft
+	// supplies no authorized choice. Empty for a standalone change. Highbay checks
+	// the earlier commitments before adding this agreement to a build.
 	BasedOn []*ChangeRevisionResponseBody `form:"based_on,omitempty" json:"based_on,omitempty" xml:"based_on,omitempty"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `form:"confirmed_by,omitempty" json:"confirmed_by,omitempty" xml:"confirmed_by,omitempty"`
@@ -1687,9 +1704,11 @@ type ApproveMergeResponseBody struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*StorySummaryResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
+	// Earlier design revisions in design order. A proposal names the revisions
+	// used to prepare it. An agreement names the exact earlier agreements it used
+	// and any drafts that were still waiting when it was saved. A waiting draft
+	// supplies no authorized choice. Empty for a standalone change. Highbay checks
+	// the earlier commitments before adding this agreement to a build.
 	BasedOn []*ChangeRevisionResponseBody `form:"based_on,omitempty" json:"based_on,omitempty" xml:"based_on,omitempty"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `form:"confirmed_by,omitempty" json:"confirmed_by,omitempty" xml:"confirmed_by,omitempty"`
@@ -24295,6 +24314,14 @@ type CP1RevisionAnalysisExampleRequestBody struct {
 	VerificationKind string `form:"verification_kind" json:"verification_kind" xml:"verification_kind"`
 }
 
+// ChangeRevisionRequestBody is used to define fields on request body types.
+type ChangeRevisionRequestBody struct {
+	// Identifier of the Change Card.
+	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+}
+
 // AcceptanceExampleRequestBody is used to define fields on request body types.
 type AcceptanceExampleRequestBody struct {
 	// Stable example identifier. Default code-assigned IDs use check_01, check_02,
@@ -24858,14 +24885,6 @@ type ProposalSourceRequestBody struct {
 	// Exact additions and replacements in the proposal's design order. An empty
 	// list keeps the earlier designs the proposal already used.
 	EarlierRevisions []*ChangeRevisionRequestBody `form:"earlier_revisions" json:"earlier_revisions" xml:"earlier_revisions"`
-}
-
-// ChangeRevisionRequestBody is used to define fields on request body types.
-type ChangeRevisionRequestBody struct {
-	// Identifier of the Change Card.
-	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
-	// Identifier of the exact saved revision.
-	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
 }
 
 // DesignTextOriginRequestBody is used to define fields on request body types.
@@ -48200,6 +48219,18 @@ func NewConfirmIntentRequestBody(p *highbay.ConfirmIntentPayload) *ConfirmIntent
 	if p.WaiveReviewID != nil {
 		waiveReviewID := string(*p.WaiveReviewID)
 		body.WaiveReviewID = &waiveReviewID
+	}
+	if p.ReviewedPredecessors != nil {
+		body.ReviewedPredecessors = make([]*ChangeRevisionRequestBody, len(p.ReviewedPredecessors))
+		for i, val := range p.ReviewedPredecessors {
+			if val == nil {
+				body.ReviewedPredecessors[i] = nil
+				continue
+			}
+			body.ReviewedPredecessors[i] = marshalHighbayChangeRevisionToChangeRevisionRequestBody(val)
+		}
+	} else {
+		body.ReviewedPredecessors = []*ChangeRevisionRequestBody{}
 	}
 	if p.Answers != nil {
 		body.Answers = make(map[string]string, len(p.Answers))
@@ -119369,6 +119400,32 @@ func validateCP1RevisionAnalysisExampleRequestBody(body *CP1RevisionAnalysisExam
 	return
 }
 
+// ValidateChangeRevisionRequestBody runs the validations defined on
+// ChangeRevision
+func ValidateChangeRevisionRequestBody(body *ChangeRevisionRequestBody) (err error) {
+	if utf8.RuneCountInString(body.ChangeID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", body.ChangeID, utf8.RuneCountInString(body.ChangeID), 1, true))
+	}
+	if utf8.RuneCountInString(body.ChangeID) > 128 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", body.ChangeID, utf8.RuneCountInString(body.ChangeID), 128, false))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", body.RequestRevision, "^[0-9a-f]{64}$"))
+	return
+}
+
+// validateChangeRevisionRequestBody checks ChangeRevision and reports errors
+// using the path supplied by its caller
+func validateChangeRevisionRequestBody(body *ChangeRevisionRequestBody, path string) (err error) {
+	if utf8.RuneCountInString(body.ChangeID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", body.ChangeID, utf8.RuneCountInString(body.ChangeID), 1, true))
+	}
+	if utf8.RuneCountInString(body.ChangeID) > 128 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", body.ChangeID, utf8.RuneCountInString(body.ChangeID), 128, false))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern(path+".request_revision", body.RequestRevision, "^[0-9a-f]{64}$"))
+	return
+}
+
 // ValidateAcceptanceExampleRequestBody runs the validations defined on
 // AcceptanceExample
 func ValidateAcceptanceExampleRequestBody(body *AcceptanceExampleRequestBody) (err error) {
@@ -121440,32 +121497,6 @@ func validateProposalSourceRequestBody(body *ProposalSourceRequestBody, path str
 			}
 		}
 	}
-	return
-}
-
-// ValidateChangeRevisionRequestBody runs the validations defined on
-// ChangeRevision
-func ValidateChangeRevisionRequestBody(body *ChangeRevisionRequestBody) (err error) {
-	if utf8.RuneCountInString(body.ChangeID) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", body.ChangeID, utf8.RuneCountInString(body.ChangeID), 1, true))
-	}
-	if utf8.RuneCountInString(body.ChangeID) > 128 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", body.ChangeID, utf8.RuneCountInString(body.ChangeID), 128, false))
-	}
-	err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", body.RequestRevision, "^[0-9a-f]{64}$"))
-	return
-}
-
-// validateChangeRevisionRequestBody checks ChangeRevision and reports errors
-// using the path supplied by its caller
-func validateChangeRevisionRequestBody(body *ChangeRevisionRequestBody, path string) (err error) {
-	if utf8.RuneCountInString(body.ChangeID) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", body.ChangeID, utf8.RuneCountInString(body.ChangeID), 1, true))
-	}
-	if utf8.RuneCountInString(body.ChangeID) > 128 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", body.ChangeID, utf8.RuneCountInString(body.ChangeID), 128, false))
-	}
-	err = goa.MergeErrors(err, goa.ValidatePattern(path+".request_revision", body.RequestRevision, "^[0-9a-f]{64}$"))
 	return
 }
 

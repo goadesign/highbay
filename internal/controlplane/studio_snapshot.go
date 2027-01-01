@@ -513,7 +513,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	} else {
 		targetRev.skepticFindings = record.skepticFindingsOnRevision(targetRev, targetRev.skepticFindings)
 	}
-	agreedPredecessors, earlierRequests, err := c.designPredecessors(record.owner, targetRev.card.BasedOn)
+	agreedPredecessors, earlierRequests, err := c.designPredecessors(record.owner, targetRev.card)
 	if err != nil {
 		c.mu.RUnlock()
 		return nil, err

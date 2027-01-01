@@ -4670,12 +4670,12 @@ var approveMergeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on")},
 		JSONType:    "array",
-		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+		Description: "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+		Description: "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("change_id")},
@@ -12846,6 +12846,26 @@ var confirmIntentPayloadFields = []tools.FieldMetadata{
 		Description: "Reviewed CP1 request_revision digest being confirmed.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reviewed_predecessors")},
+		JSONType:    "array",
+		Description: "The exact earlier agreements or waiting drafts the person reviewed, in the order of the proposal's earlier requests. Use the earlier request's agreed revision when Studio reports one, and the recorded revision while it still awaits agreement. When agreeing to several requests together, use the saved agreement returned for each earlier request. Send an empty list for a standalone change.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reviewed_predecessors"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The exact earlier agreements or waiting drafts the person reviewed, in the order of the proposal's earlier requests. Use the earlier request's agreed revision when Studio reports one, and the recorded revision while it still awaits agreement. When agreeing to several requests together, use the saved agreement returned for each earlier request. Send an empty list for a standalone change.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reviewed_predecessors"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reviewed_predecessors"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("answers")},
 		JSONType:    "object",
 		Description: "Selected resolution per ambiguity question ID. Answer every current question, and give each value exactly as one string from that question's options, character for character. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide first (send_team_message with a revise_answers context); the user confirms the revision that implements it.",
@@ -13404,12 +13424,12 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on")},
 		JSONType:    "array",
-		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+		Description: "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+		Description: "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("change_id")},
@@ -17105,12 +17125,12 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on")},
 		JSONType:    "array",
-		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+		Description: "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+		Description: "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("change_id")},
@@ -35127,12 +35147,12 @@ var getChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on")},
 		JSONType:    "array",
-		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+		Description: "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+		Description: "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("change_id")},
@@ -46700,12 +46720,12 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on")},
 		JSONType:    "array",
-		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+		Description: "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+		Description: "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("change_id")},
@@ -62687,12 +62707,12 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on")},
 		JSONType:    "array",
-		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+		Description: "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+		Description: "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("based_on"), tools.DynamicField{}, tools.FixedField("change_id")},
@@ -73944,6 +73964,14 @@ func MarshalConfirmIntentPayload(v *ConfirmIntentPayload) ([]byte, error) {
 		waiveReviewID := toolhttp.ReviewIDTransport(*in.WaiveReviewID)
 		out.WaiveReviewID = &waiveReviewID
 	}
+	out.ReviewedPredecessors = make([]*toolhttp.ChangeRevisionTransport, len(in.ReviewedPredecessors))
+	for i, val := range in.ReviewedPredecessors {
+		if val == nil {
+			out.ReviewedPredecessors[i] = nil
+			continue
+		}
+		out.ReviewedPredecessors[i] = encodeChangeRevisionToChangeRevisionTransport(val)
+	}
 	out.Answers = make(map[string]string, len(in.Answers))
 	for key, val := range in.Answers {
 		tk := key
@@ -73994,6 +74022,14 @@ func UnmarshalConfirmIntentPayload(data []byte) (*ConfirmIntentPayload, error) {
 	if in.WaiveReviewID != nil {
 		waiveReviewID := ReviewID(*in.WaiveReviewID)
 		out.WaiveReviewID = &waiveReviewID
+	}
+	out.ReviewedPredecessors = make([]*ChangeRevision, len(in.ReviewedPredecessors))
+	for i, val := range in.ReviewedPredecessors {
+		if val == nil {
+			out.ReviewedPredecessors[i] = nil
+			continue
+		}
+		out.ReviewedPredecessors[i] = decodeChangeRevisionTransportToChangeRevision(val)
 	}
 	out.Answers = make(map[string]string, len(in.Answers))
 	for key, val := range in.Answers {
@@ -82980,7 +83016,7 @@ func validateProposeChangeResultJSONValue(path string, value any, description st
 		case "based_on":
 			if err := validateProposeChangeResultRootBasedOnJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+				typed[key], "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.",
 			); err != nil {
 				return err
 			}
@@ -87750,6 +87786,13 @@ func validateConfirmIntentPayloadJSONValue(path string, value any, description s
 			); err != nil {
 				return err
 			}
+		case "reviewed_predecessors":
+			if err := validateProposeChangeResultRootBasedOnJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The exact earlier agreements or waiting drafts the person reviewed, in the order of the proposal's earlier requests. Use the earlier request's agreed revision when Studio reports one, and the recorded revision while it still awaits agreement. When agreeing to several requests together, use the saved agreement returned for each earlier request. Send an empty list for a standalone change.",
+			); err != nil {
+				return err
+			}
 		case "waive_review_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -87771,6 +87814,7 @@ func validateConfirmIntentPayloadJSONValue(path string, value any, description s
 				"examples",
 				"keep_architecture",
 				"request_revision",
+				"reviewed_predecessors",
 				"waive_review_id",
 				"waive_skeptic",
 			})

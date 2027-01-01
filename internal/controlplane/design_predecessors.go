@@ -19,6 +19,17 @@ type draftDesignRevision struct {
 	InDraft bool
 }
 
+// earlierDesignComparison names two revisions and whether they are being compared
+// to use in a proposal or in a design the person already agreed to.
+type earlierDesignComparison struct {
+	reviewed, current changeRevision
+	dependentStatus   string
+}
+
+// matchingEarlierDesigns keeps the successful comparisons within one comparison
+// of ordered dependency lists. Several designs can name the same earlier pair.
+type matchingEarlierDesigns map[earlierDesignComparison]struct{}
+
 // draftRevisionOrder captures the preceding saved designs alongside a draft
 // refresh. The accepted target comes first, then evaluated changes in their
 // design order. The caller holds the card lock.
@@ -155,12 +166,12 @@ func changeRevisions(refs []*genhighbay.ChangeRevision) []changeRevision {
 // unavailable and reveals nothing more; a card that cannot be read fails the
 // snapshot. Callers hold the card lock so an adoption cannot race this read.
 func (c *ControlPlane) designPredecessors(
-	owner string, basis []*genhighbay.ChangeRevision,
+	owner string, card *genhighbay.ChangeCard,
 ) ([]*genhighbay.BuildAgreement, []*genhighbay.EarlierRequest, error) {
 	agreements := []*genhighbay.BuildAgreement{}
-	earlier := make([]*genhighbay.EarlierRequest, 0, len(basis))
-	for _, reference := range changeRevisions(basis) {
-		state, err := c.earlierRequestState(owner, reference)
+	earlier := make([]*genhighbay.EarlierRequest, 0, len(card.BasedOn))
+	for _, reference := range changeRevisions(card.BasedOn) {
+		state, err := c.earlierRequestState(owner, reference, card.Status)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -182,7 +193,7 @@ func (c *ControlPlane) designPredecessors(
 // Agree includes that agreement, and the state names that agreement's exact
 // revision.
 func (c *ControlPlane) earlierRequestState(
-	owner string, reference changeRevision,
+	owner string, reference changeRevision, dependentStatus string,
 ) (genhighbay.EarlierRequestState, error) {
 	record, found, err := c.cards.loadWorkflow(reference.ChangeID)
 	if err != nil {
@@ -191,14 +202,16 @@ func (c *ControlPlane) earlierRequestState(
 	if !found || record.owner != owner {
 		return genhighbay.NewEarlierRequestStateUnavailable(&genhighbay.UnavailableEarlierRequest{}), nil
 	}
-	return record.earlierRequestState(reference)
+	return record.earlierRequestState(reference, dependentStatus)
 }
 
 // earlierRequestState compares the exact referenced proposal with the
 // current agreement or the proposal that still awaits the person.
-func (record storedChangeCard) earlierRequestState(reference changeRevision) (genhighbay.EarlierRequestState, error) {
+func (record storedChangeCard) earlierRequestState(
+	reference changeRevision, dependentStatus string,
+) (genhighbay.EarlierRequestState, error) {
 	if revision := record.agreedRevision(); revision != "" {
-		matching, err := sameDesignCommitments(record, reference.RequestRevision, revision)
+		matching, err := sameDesignCommitments(record, reference.RequestRevision, revision, dependentStatus)
 		if err != nil {
 			return genhighbay.EarlierRequestState{}, err
 		}
@@ -229,7 +242,7 @@ func designBasisMatches(basis []changeRevision, agreements []buildAgreement, car
 		if !found {
 			return false, nil
 		}
-		matching, err := sameDesignCommitments(record, prior.RequestRevision, agreement.RequestRevision)
+		matching, err := sameDesignCommitments(record, prior.RequestRevision, agreement.RequestRevision, StatusConfirmed)
 		if err != nil || !matching {
 			return false, err
 		}
@@ -237,28 +250,48 @@ func designBasisMatches(basis []changeRevision, agreements []buildAgreement, car
 	return true, nil
 }
 
-// sameDesignCommitments compares the earlier reviewed design with its current
-// agreement using immutable revisions already owned by this Change Card.
-func sameDesignCommitments(record storedChangeCard, proposal, agreement string) (bool, error) {
-	if proposal == agreement {
+// sameDesignCommitments compares the reviewed revision with the prospective
+// agreement, keeping the exact earlier choices a confirmed dependent used.
+func sameDesignCommitments(
+	record storedChangeCard, reviewed, current, dependentStatus string,
+) (bool, error) {
+	return matchingEarlierDesigns{}.compare(record, reviewed, current, dependentStatus)
+}
+
+// compare verifies the design, authorized choices and earlier designs of one
+// pair. An earlier proposal can gain authorization during review. Once a
+// dependent is agreed, that proposal cannot add a choice to the saved design.
+func (matches matchingEarlierDesigns) compare(
+	record storedChangeCard, reviewed, current, dependentStatus string,
+) (bool, error) {
+	if reviewed == current {
 		return true, nil
 	}
-	planned, found, err := record.revisionMetadataAt(proposal)
+	changeID := record.card.ChangeID
+	pair := earlierDesignComparison{
+		reviewed:        changeRevision{ChangeID: changeID, RequestRevision: reviewed},
+		current:         changeRevision{ChangeID: changeID, RequestRevision: current},
+		dependentStatus: dependentStatus,
+	}
+	if _, done := matches[pair]; done {
+		return true, nil
+	}
+	planned, found, err := record.revisionMetadataAt(reviewed)
 	if err != nil || !found {
 		return false, err
 	}
-	current, found, err := record.revisionMetadataAt(agreement)
+	agreement, found, err := record.revisionMetadataAt(current)
 	if err != nil || !found {
 		return false, err
 	}
-	if current.card.Status != StatusConfirmed {
+	if agreement.card.Status != StatusConfirmed || !studioCommitmentsMatch(planned, agreement, dependentStatus) {
 		return false, nil
 	}
 	// Once either revision explicitly binds a selected source, a dependent
 	// design must have used that same project commit.
-	if planned.madeFrom.reviewedProjectCommit() != "" || current.madeFrom.reviewedProjectCommit() != "" {
-		if planned.madeFrom == nil || current.madeFrom == nil ||
-			planned.madeFrom.projectCommit() != current.madeFrom.projectCommit() {
+	if planned.madeFrom.reviewedProjectCommit() != "" || agreement.madeFrom.reviewedProjectCommit() != "" {
+		if planned.madeFrom == nil || agreement.madeFrom == nil ||
+			planned.madeFrom.projectCommit() != agreement.madeFrom.projectCommit() {
 			return false, nil
 		}
 	}
@@ -266,11 +299,49 @@ func sameDesignCommitments(record storedChangeCard, proposal, agreement string) 
 	if err != nil {
 		return false, err
 	}
-	after, err := designCommitments(current, record.owner)
+	after, err := designCommitments(agreement, record.owner)
 	if err != nil || before != after {
 		return false, err
 	}
-	return studioCommitmentsMatch(planned, current), nil
+	matching, err := matches.compareBasis(record, planned.card, agreement.card)
+	if err == nil && matching {
+		matches[pair] = struct{}{}
+	}
+	return matching, err
+}
+
+// compareBasis checks corresponding earlier revisions in design order. An
+// Agreement can replace a reviewed draft reference only if its design and
+// commitments match at that position.
+func (matches matchingEarlierDesigns) compareBasis(
+	record storedChangeCard, planned, agreement *genhighbay.ChangeCard,
+) (bool, error) {
+	earlier := changeRevisions(planned.BasedOn)
+	later := changeRevisions(agreement.BasedOn)
+	if len(earlier) != len(later) {
+		return false, nil
+	}
+	for i, prior := range earlier {
+		next := later[i]
+		if prior == next {
+			continue
+		}
+		if prior.ChangeID != next.ChangeID {
+			return false, nil
+		}
+		predecessor, found, err := record.store.loadWorkflow(prior.ChangeID)
+		if err != nil {
+			return false, err
+		}
+		if !found || predecessor.owner != record.owner {
+			return false, nil
+		}
+		matching, err := matches.compare(predecessor, prior.RequestRevision, next.RequestRevision, planned.Status)
+		if err != nil || !matching {
+			return false, err
+		}
+	}
+	return true, nil
 }
 
 // designCommitments compares authored design and Change Card terms independent
@@ -286,19 +357,36 @@ func designCommitments(revision storedRevision, owner string) (string, error) {
 		}
 	}
 	card.Status, card.ConfirmedBy = StatusNeedsConfirmation, nil
+	card.BasedOn = nil
 	return computeCanonicalRevisionWithStories(
 		&card, owner, revision.designCommit, revision.designDeps, revision.stories, nil,
 	)
 }
 
-// studioCommitmentsMatch compares exact promises already authorized in the
-// referenced design. When that design was a proposal, Agreement may also
-// authorize choices that were still open on the proposal.
-func studioCommitmentsMatch(planned, current storedRevision) bool {
+// studioCommitmentsMatch compares exact promises in the referenced design.
+// Agreement can add authorization while a dependent proposal is in review.
+// A dependent Agreement keeps the authorization it had when the person agreed.
+func studioCommitmentsMatch(planned, current storedRevision, dependentStatus string) bool {
 	before := finalizedStudioChoices(planned.decisionAnswers)
 	after := finalizedStudioChoices(current.decisionAnswers)
-	if planned.card.Status == StatusConfirmed &&
-		(len(before) != len(after) || !reflect.DeepEqual(planned.decisionChanges, current.decisionChanges)) {
+	if planned.card.Status == StatusConfirmed {
+		sameAuthorizations := slices.EqualFunc(
+			planned.decisionChanges, current.decisionChanges, func(left, right savedDecisionChange) bool {
+				if left.AuthorizedDraft != 0 {
+					left.AuthorizationRevision = left.authorizationSource(planned.card).RequestRevision
+				}
+				if right.AuthorizedDraft != 0 {
+					right.AuthorizationRevision = right.authorizationSource(current.card).RequestRevision
+				}
+				return reflect.DeepEqual(left, right)
+			},
+		)
+		if len(before) != len(after) || !sameAuthorizations {
+			return false
+		}
+	}
+	if dependentStatus == StatusConfirmed && planned.card.Status == StatusNeedsConfirmation &&
+		(len(after) != 0 || len(current.decisionChanges) != 0) {
 		return false
 	}
 	promises := make(map[string]string, len(after))
@@ -367,7 +455,7 @@ func (record storedChangeCard) revisionMetadataAt(revision string) (storedRevisi
 	if err != nil {
 		return storedRevision{}, false, fmt.Errorf("read earlier revision: %w", err)
 	}
-	return storedRevision{
+	selected := storedRevision{
 		card: card, stories: stories, designCommit: file.DesignCommit, designDeps: file.DesignDeps,
 		dependencyReview: file.DependencyReview,
 		architecture:     file.Architecture, architectureDigest: file.ArchitectureDigest,
@@ -379,5 +467,10 @@ func (record storedChangeCard) revisionMetadataAt(revision string) (storedRevisi
 		agreedLayoutJSON:   string(archived.AgreedLayout),
 		skepticStatus:      file.SkepticStatus, skepticPass: file.SkepticPass, skepticFindings: cloneSkepticFindings(file.SkepticFindings),
 		decisionAnswers: file.DecisionAnswers, decisionChanges: file.DecisionChanges,
-	}, true, nil
+		draftSeq: file.DraftSeq,
+	}
+	if err := record.validateAgreementAuthorizations(selected); err != nil {
+		return storedRevision{}, false, fmt.Errorf("read earlier revision: %w", err)
+	}
+	return selected, true, nil
 }

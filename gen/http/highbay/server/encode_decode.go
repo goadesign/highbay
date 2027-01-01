@@ -20893,6 +20893,17 @@ func unmarshalCP1RevisionAnalysisExampleRequestBodyToHighbayCP1RevisionAnalysisE
 	return res
 }
 
+// unmarshalChangeRevisionRequestBodyToHighbayChangeRevision builds a value of
+// type *highbay.ChangeRevision from a value of type *ChangeRevisionRequestBody.
+func unmarshalChangeRevisionRequestBodyToHighbayChangeRevision(v *ChangeRevisionRequestBody) *highbay.ChangeRevision {
+	res := &highbay.ChangeRevision{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+	}
+
+	return res
+}
+
 // unmarshalAcceptanceExampleRequestBodyToHighbayAcceptanceExample builds a
 // value of type *highbay.AcceptanceExample from a value of type
 // *AcceptanceExampleRequestBody.
@@ -31452,17 +31463,6 @@ func unmarshalProposalSourceRequestBodyToHighbayProposalSource(v *ProposalSource
 			continue
 		}
 		res.EarlierRevisions[i] = unmarshalChangeRevisionRequestBodyToHighbayChangeRevision(val)
-	}
-
-	return res
-}
-
-// unmarshalChangeRevisionRequestBodyToHighbayChangeRevision builds a value of
-// type *highbay.ChangeRevision from a value of type *ChangeRevisionRequestBody.
-func unmarshalChangeRevisionRequestBodyToHighbayChangeRevision(v *ChangeRevisionRequestBody) *highbay.ChangeRevision {
-	res := &highbay.ChangeRevision{
-		ChangeID:        *v.ChangeID,
-		RequestRevision: *v.RequestRevision,
 	}
 
 	return res

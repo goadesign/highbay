@@ -366,6 +366,7 @@ export function confirmationFor(
   return {
     change_id: changeID,
     request_revision: revision.request_revision,
+    reviewed_predecessors: revision.based_on,
     answers: revision.draft_answers ?? {},
     examples: revision.examples,
   };

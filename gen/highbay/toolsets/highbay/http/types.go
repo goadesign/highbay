@@ -107,9 +107,11 @@ type (
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
 		Stories []*StorySummaryTransport `json:"stories,omitempty"`
-		// Earlier design revisions Highbay recorded with this change, in design order.
-		// Empty for a standalone change. Highbay checks that their agreed commitments
-		// still match before adding this design to a build.
+		// Earlier design revisions in design order. A proposal names the revisions
+		// used to prepare it. An agreement names the exact earlier agreements it used
+		// and any drafts that were still waiting when it was saved. A waiting draft
+		// supplies no authorized choice. Empty for a standalone change. Highbay checks
+		// the earlier commitments before adding this agreement to a build.
 		BasedOn []*ChangeRevisionTransport `json:"based_on"`
 		// User who confirmed the Change Card.
 		ConfirmedBy *string `json:"confirmed_by,omitempty"`
@@ -358,6 +360,13 @@ type (
 		ChangeID *string `json:"change_id"`
 		// Reviewed CP1 request_revision digest being confirmed.
 		RequestRevision *string `json:"request_revision"`
+		// The exact earlier agreements or waiting drafts the person reviewed, in the
+		// order of the proposal's earlier requests. Use the earlier request's agreed
+		// revision when Studio reports one, and the recorded revision while it still
+		// awaits agreement. When agreeing to several requests together, use the saved
+		// agreement returned for each earlier request. Send an empty list for a
+		// standalone change.
+		ReviewedPredecessors []*ChangeRevisionTransport `json:"reviewed_predecessors"`
 		// Selected resolution per ambiguity question ID. Answer every current
 		// question, and give each value exactly as one string from that question's
 		// options, character for character. A decision that no option expresses, or an
@@ -429,9 +438,11 @@ type (
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
 		Stories []*StorySummaryTransport `json:"stories,omitempty"`
-		// Earlier design revisions Highbay recorded with this change, in design order.
-		// Empty for a standalone change. Highbay checks that their agreed commitments
-		// still match before adding this design to a build.
+		// Earlier design revisions in design order. A proposal names the revisions
+		// used to prepare it. An agreement names the exact earlier agreements it used
+		// and any drafts that were still waiting when it was saved. A waiting draft
+		// supplies no authorized choice. Empty for a standalone change. Highbay checks
+		// the earlier commitments before adding this agreement to a build.
 		BasedOn []*ChangeRevisionTransport `json:"based_on"`
 		// User who confirmed the Change Card.
 		ConfirmedBy *string `json:"confirmed_by,omitempty"`
@@ -555,9 +566,11 @@ type (
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
 		Stories []*StorySummaryTransport `json:"stories,omitempty"`
-		// Earlier design revisions Highbay recorded with this change, in design order.
-		// Empty for a standalone change. Highbay checks that their agreed commitments
-		// still match before adding this design to a build.
+		// Earlier design revisions in design order. A proposal names the revisions
+		// used to prepare it. An agreement names the exact earlier agreements it used
+		// and any drafts that were still waiting when it was saved. A waiting draft
+		// supplies no authorized choice. Empty for a standalone change. Highbay checks
+		// the earlier commitments before adding this agreement to a build.
 		BasedOn []*ChangeRevisionTransport `json:"based_on"`
 		// User who confirmed the Change Card.
 		ConfirmedBy *string `json:"confirmed_by,omitempty"`
@@ -846,9 +859,11 @@ type (
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
 		Stories []*StorySummaryTransport `json:"stories,omitempty"`
-		// Earlier design revisions Highbay recorded with this change, in design order.
-		// Empty for a standalone change. Highbay checks that their agreed commitments
-		// still match before adding this design to a build.
+		// Earlier design revisions in design order. A proposal names the revisions
+		// used to prepare it. An agreement names the exact earlier agreements it used
+		// and any drafts that were still waiting when it was saved. A waiting draft
+		// supplies no authorized choice. Empty for a standalone change. Highbay checks
+		// the earlier commitments before adding this agreement to a build.
 		BasedOn []*ChangeRevisionTransport `json:"based_on"`
 		// User who confirmed the Change Card.
 		ConfirmedBy *string `json:"confirmed_by,omitempty"`
@@ -1454,9 +1469,11 @@ type (
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
 		Stories []*StorySummaryTransport `json:"stories,omitempty"`
-		// Earlier design revisions Highbay recorded with this change, in design order.
-		// Empty for a standalone change. Highbay checks that their agreed commitments
-		// still match before adding this design to a build.
+		// Earlier design revisions in design order. A proposal names the revisions
+		// used to prepare it. An agreement names the exact earlier agreements it used
+		// and any drafts that were still waiting when it was saved. A waiting draft
+		// supplies no authorized choice. Empty for a standalone change. Highbay checks
+		// the earlier commitments before adding this agreement to a build.
 		BasedOn []*ChangeRevisionTransport `json:"based_on"`
 		// User who confirmed the Change Card.
 		ConfirmedBy *string `json:"confirmed_by,omitempty"`
@@ -2114,9 +2131,11 @@ type (
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
 		Stories []*StorySummaryTransport `json:"stories,omitempty"`
-		// Earlier design revisions Highbay recorded with this change, in design order.
-		// Empty for a standalone change. Highbay checks that their agreed commitments
-		// still match before adding this design to a build.
+		// Earlier design revisions in design order. A proposal names the revisions
+		// used to prepare it. An agreement names the exact earlier agreements it used
+		// and any drafts that were still waiting when it was saved. A waiting draft
+		// supplies no authorized choice. Empty for a standalone change. Highbay checks
+		// the earlier commitments before adding this agreement to a build.
 		BasedOn []*ChangeRevisionTransport `json:"based_on"`
 		// User who confirmed the Change Card.
 		ConfirmedBy *string `json:"confirmed_by,omitempty"`

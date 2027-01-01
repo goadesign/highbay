@@ -1042,8 +1042,7 @@ page.close();
 // design order and adds the revisions returned by those confirmations.
 func TestViewsPageAgreesBeforeAddingACombinedDesign(t *testing.T) {
 	t.Parallel()
-	fixture := newBuildProposalPageFixture(t, true)
-	fixture.earlier = saveBuildPageProposal(t, fixture.ControlPlane, "pickup", "Send a pickup receipt", "b")
+	fixture := newBuildProposalPageFixtureWithEarlier(t, true, "Send a pickup receipt")
 	latest, earlier := fixture.latest, fixture.earlier
 	ps := startPageServer(t, fixture)
 	runPageScript(t, ps, map[string]any{
@@ -1069,6 +1068,11 @@ expect(confirm.length === 2 && confirm[0].body.change_id === input.earlierChange
 expect(add.body.base.kind === "current_target" && add.body.base.target_id === input.target,
   "the combined add did not compare the target the proposal was read against");
 const saved = confirm.map(item => JSON.parse(item.answer));
+expect(confirm[0].body.reviewed_predecessors.length === 0 &&
+  confirm[1].body.reviewed_predecessors.length === 1 &&
+  confirm[1].body.reviewed_predecessors[0].change_id === saved[0].change_id &&
+  confirm[1].body.reviewed_predecessors[0].request_revision === saved[0].request_revision,
+  "the dependent confirmation must name the exact earlier agreement the server returned");
 expect(add.body.agreements.length === 2 && add.body.agreements.every((agreement, i) =>
   agreement.change_id === saved[i].change_id && agreement.request_revision === saved[i].request_revision),
   "add did not use the exact agreements returned by confirmation");
@@ -1085,8 +1089,7 @@ page.close();
 // keep the earlier revision and leave Agree unavailable.
 func TestViewsPageFollowsARevisedEarlierRequest(t *testing.T) {
 	t.Parallel()
-	fixture := newBuildProposalPageFixture(t, false)
-	fixture.earlier = saveBuildPageProposal(t, fixture.ControlPlane, "pickup", "Send a pickup receipt", "b")
+	fixture := newBuildProposalPageFixtureWithEarlier(t, false, "Send a pickup receipt")
 	latest, earlier := fixture.latest, fixture.earlier
 	ps := startPageServer(t, fixture)
 	ps.act("revise-earlier", func() {
@@ -1425,6 +1428,15 @@ func (fixture *buildOperationsPageFixture) RunChecksAgain(
 // separate earlier agreement already in the build.
 func newBuildProposalPageFixture(t *testing.T, withBuild bool) *buildProposalPageFixture {
 	t.Helper()
+	return newBuildProposalPageFixtureWithEarlier(t, withBuild, "")
+}
+
+// newBuildProposalPageFixtureWithEarlier records the earlier design before the
+// latest proposal is evaluated and saved.
+func newBuildProposalPageFixtureWithEarlier(
+	t *testing.T, withBuild bool, earlierTitle string,
+) *buildProposalPageFixture {
+	t.Helper()
 	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}}})
 	fixture := &buildProposalPageFixture{ControlPlane: cp}
 	if withBuild {
@@ -1437,16 +1449,32 @@ func newBuildProposalPageFixture(t *testing.T, withBuild bool) *buildProposalPag
 		require.NoError(t, err)
 		fixture.progress, fixture.summaries = viewsBuildTargetFixture(agreed.ChangeID, agreed.RequestRevision, title, "main")
 	}
-	fixture.latest = saveBuildPageProposal(t, cp, "returns", "Notify customers about returns", "c")
+	if earlierTitle != "" {
+		fixture.earlier = saveBuildPageProposal(t, cp, "pickup", earlierTitle, "b", nil)
+	}
+	fixture.latest = saveBuildPageProposal(t, cp, "returns", "Notify customers about returns", "c", fixture.earlier)
 	return fixture
 }
 
-// saveBuildPageProposal attaches an evaluated Story to an exact saved proposal.
-func saveBuildPageProposal(t *testing.T, cp *ControlPlane, id, title, key string) *genhighbay.ChangeCard {
+// saveBuildPageProposal attaches an evaluated Story and any earlier proposal
+// that supplies its design before the control plane stores the proposal.
+func saveBuildPageProposal(
+	t *testing.T, cp *ControlPlane, id, title, key string, earlier *genhighbay.ChangeCard,
+) *genhighbay.ChangeCard {
 	t.Helper()
 	evaluation := baseStudioSystemEval()
 	evaluation.Decisions = nil
 	op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat(key, 32), id, evaluation)
+	if earlier != nil {
+		dir, dev, ino := cp.currentWorkspaceTarget()
+		refresh := storyRefreshKey{owner: pageOwner, workspaceDir: dir, workspaceDev: dev, workspaceIno: ino}
+		cp.storyRefreshMu.Lock()
+		cp.storyRefreshes[refresh].revisions = []draftDesignRevision{{
+			Ref:     changeRevision{ChangeID: earlier.ChangeID, RequestRevision: earlier.RequestRevision},
+			InDraft: true,
+		}}
+		cp.storyRefreshMu.Unlock()
+	}
 	analysis := studioCP1Analysis()
 	analysis.Summary = title
 	card, err := proposeWithBriefFixture(t, cp, asCaller(pageOwner, CallerGuide), title, &genhighbay.ProposeChangePayload{
@@ -1460,33 +1488,6 @@ func saveBuildPageProposal(t *testing.T, cp *ControlPlane, id, title, key string
 	})
 	require.NoError(t, err)
 	return card
-}
-
-// GetStudioSnapshot describes the latest proposal as designed on the earlier
-// proposal's exact revision without making the test run the Architect. The
-// control plane reads that earlier request as it is now, as it does for a
-// design recorded on it.
-func (fixture *buildProposalPageFixture) GetStudioSnapshot(
-	ctx context.Context, payload *genhighbay.GetStudioSnapshotPayload,
-) (*genhighbay.StudioSnapshot, error) {
-	snapshot, err := fixture.ControlPlane.GetStudioSnapshot(ctx, payload)
-	if err != nil {
-		return nil, err
-	}
-	if fixture.earlier != nil && payload.ChangeID != nil && *payload.ChangeID == fixture.latest.ChangeID &&
-		snapshot.SubjectKind == "proposal" {
-		basis := []*genhighbay.ChangeRevision{{
-			ChangeID: fixture.earlier.ChangeID, RequestRevision: fixture.earlier.RequestRevision,
-		}}
-		fixture.ControlPlane.mu.RLock()
-		agreed, earlier, err := fixture.designPredecessors(pageOwner, basis)
-		fixture.ControlPlane.mu.RUnlock()
-		if err != nil {
-			return nil, err
-		}
-		snapshot.BasedOn, snapshot.AgreedPredecessors = earlier, agreed
-	}
-	return snapshot, nil
 }
 
 // GetWorkspace exposes the accepted target alongside the owner’s real saved

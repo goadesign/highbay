@@ -574,11 +574,21 @@ func ValidateConfirmIntentPayloadTransport(body *ConfirmIntentPayloadTransport) 
 	if body.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
+	if body.ReviewedPredecessors == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_predecessors", "body"))
+	}
 	if body.Answers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
 	}
 	if body.Examples == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("examples", "body"))
+	}
+	for _, e := range body.ReviewedPredecessors {
+		if e != nil {
+			if err2 := ValidateChangeRevisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	for _, e := range body.Examples {
 		if e != nil {

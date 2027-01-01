@@ -464,6 +464,12 @@ remove the question or ask the Architect to restore your earlier choice.
 **Agree and build** also agrees each earlier proposal the design builds on,
 in order, when they are all ready. Otherwise the agreement lists what it waits
 for and links to the current version of any earlier request that changed.
+Your saved Agreement keeps the choices from the earlier agreements you
+reviewed, including the choices you removed from this design. If one changes
+before you agree, reopen the proposal to review the updated choice. If you
+change a choice from email to text and later choose email again, Highbay shows
+that new choice on proposals that rely on it. Your previous Agreement keeps
+the choice you made there.
 When Highbay offers **Review earlier requests**, open it to see
 the exact revisions in order, including any additional request the new design
 needs. Add any instructions and select **Request updated proposal**. If an

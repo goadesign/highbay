@@ -100974,6 +100974,7 @@ type: "object",
 required: [
 "change_id",
 "request_revision",
+"reviewed_predecessors",
 "answers",
 "examples"
 ],
@@ -100998,6 +100999,12 @@ $ref: "#/$defs/KeepProposalArchitecture"
 },
 request_revision: {
 type: "string"
+},
+reviewed_predecessors: {
+type: "array",
+items: {
+$ref: "#/$defs/ChangeRevision"
+}
 },
 waive_review_id: {
 type: "string"
@@ -133581,6 +133588,7 @@ function confirmationFor(changeID, revision) {
 return {
 change_id: changeID,
 request_revision: revision.request_revision,
+reviewed_predecessors: revision.based_on,
 answers: revision.draft_answers ?? {},
 examples: revision.examples
 };
@@ -136978,17 +136986,21 @@ externalBranchRecovery: failure2.body?.name === "tests_branch_in_use" ? !0 : voi
 async function confirmBuildAgreements(request, current, approved, pending, sessionIsActive) {
 let collected = await collectPendingConfirmations(pending, request);
 if (!collected.ok) return { message: collected.message };
-let agreements = [...approved];
+let agreements = [...approved], reviewed = new Map(current.reviewed_predecessors.map((revision) => [revision.change_id, revision]));
 for (let { confirmation, title } of [...collected.confirmations, { confirmation: current, title: void 0 }]) {
 if (!sessionIsActive()) return;
-let saved = await request("confirm_intent", confirmation);
+let saved = await request("confirm_intent", {
+...confirmation,
+reviewed_predecessors: confirmation.reviewed_predecessors.map((revision) => reviewed.get(revision.change_id) ?? revision)
+});
 if (!saved.ok) {
 if (saved.kind === "reload")
 return agreements.length > approved.length ? { message: "Highbay saved your agreement on earlier requests." } : { reload: !0 };
 let message = (agreements.length > approved.length ? "Highbay saved your agreement on earlier requests. " : "") + (saved.body === void 0 ? "Highbay could not confirm whether it saved this agreement. Check the latest design before continuing." : saved.message);
 return title === void 0 ? { message } : { message, earlier: { change_id: confirmation.change_id, request_revision: confirmation.request_revision, title } };
 }
-agreements.push({ change_id: saved.result.change_id, request_revision: saved.result.request_revision });
+let agreement = { change_id: saved.result.change_id, request_revision: saved.result.request_revision };
+reviewed.set(agreement.change_id, agreement), agreements.push(agreement);
 }
 if (sessionIsActive()) return { agreements };
 }
@@ -157750,7 +157762,13 @@ checking: agentsState.waitingForInstalledChoices,
 error: agentsState.installedChoicesError,
 onRefresh: () => void agents.refreshInstalledChoices()
 }
-), confirmation = confirmationFor(changeID, design.revision), pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length), readyKeys = new Set(readyAgreements.map(changeRevisionKey)), readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item))), earlierStates = earlierRequestStates(pendingPredecessors, workspace), { included: included2, ...waiting2 } = earlierStates, includes = [...readyPredecessors.map((agreement2) => ({ ...agreementRow(agreement2), changeID: agreement2.change_id })), ...included2], buildAction = workspaceBuildAction(workspace), canStartBuild = buildAction.kind === "start_new" && design.snapshot.proposal_recovery === void 0, addTo = canStartBuild ? { kind: "no_open_build", choices: buildOverrides } : buildAction.kind === "update_current" ? { kind: "current_target", target_id: buildAction.targetID } : void 0, buildEffect = buildAction.kind === "update_current" ? "update_build" : canStartBuild ? "start_build" : "agree_only", agreeWaitReassurance = buildAction.kind === "wait_for_first_use" ? "Saves your agreement. Starting a build waits until ".concat(buildAction.reason, ".") : void 0, retry = buildRecovery?.retry, readiness = design.snapshot.agreement, workProposal = workspace.designing.find((row) => row.change_id === changeID && row.request_revision === requestRevision), recovery = editableFeedback ? currentReviewRecovery(workProposal?.review_recovery, design.snapshot.review_recovery) : void 0, reviewStatus = design.snapshot.review_recovery === void 0 ? design.snapshot.skeptic_status : void 0, reviewDelivery = workspace.team.roles.find((role) => role.role === "skeptic" && !(role.review_delivery === "joining" && roleNeedsUserInput(role, roleAttention)))?.review_delivery, navigateWithinProposal = (destination) => onNavigate(destination, selected), reviewRecovery = recovery === void 0 ? editableFeedback ? pendingReviewText(reviewStatus, reviewDelivery) : void 0 : /* @__PURE__ */ (0, import_jsx_runtime146.jsx)(ProposalReviewRecoveryLink, { action: recovery, changeID, revision: requestRevision, onNavigate: navigateWithinProposal }), leavesNeedsYou = workspace.waiting.some(({ request: request2 }) => (request2.type === "review_recovery" || request2.type === "question" || request2.type === "proposal") && request2.value.change_id === changeID && request2.value.request_revision === requestRevision), isConfirmed = design.snapshot.subject_kind === "confirmed", proposalRecoveryAction = workspaceProposalRecovery(
+), confirmation = {
+...confirmationFor(changeID, design.revision),
+reviewed_predecessors: design.snapshot.based_on.map((earlier) => ({
+change_id: earlier.change_id,
+request_revision: earlier.state.kind === "agreed" ? earlier.state.agreed_revision : earlier.request_revision
+}))
+}, pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length), readyKeys = new Set(readyAgreements.map(changeRevisionKey)), readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item))), earlierStates = earlierRequestStates(pendingPredecessors, workspace), { included: included2, ...waiting2 } = earlierStates, includes = [...readyPredecessors.map((agreement2) => ({ ...agreementRow(agreement2), changeID: agreement2.change_id })), ...included2], buildAction = workspaceBuildAction(workspace), canStartBuild = buildAction.kind === "start_new" && design.snapshot.proposal_recovery === void 0, addTo = canStartBuild ? { kind: "no_open_build", choices: buildOverrides } : buildAction.kind === "update_current" ? { kind: "current_target", target_id: buildAction.targetID } : void 0, buildEffect = buildAction.kind === "update_current" ? "update_build" : canStartBuild ? "start_build" : "agree_only", agreeWaitReassurance = buildAction.kind === "wait_for_first_use" ? "Saves your agreement. Starting a build waits until ".concat(buildAction.reason, ".") : void 0, retry = buildRecovery?.retry, readiness = design.snapshot.agreement, workProposal = workspace.designing.find((row) => row.change_id === changeID && row.request_revision === requestRevision), recovery = editableFeedback ? currentReviewRecovery(workProposal?.review_recovery, design.snapshot.review_recovery) : void 0, reviewStatus = design.snapshot.review_recovery === void 0 ? design.snapshot.skeptic_status : void 0, reviewDelivery = workspace.team.roles.find((role) => role.role === "skeptic" && !(role.review_delivery === "joining" && roleNeedsUserInput(role, roleAttention)))?.review_delivery, navigateWithinProposal = (destination) => onNavigate(destination, selected), reviewRecovery = recovery === void 0 ? editableFeedback ? pendingReviewText(reviewStatus, reviewDelivery) : void 0 : /* @__PURE__ */ (0, import_jsx_runtime146.jsx)(ProposalReviewRecoveryLink, { action: recovery, changeID, revision: requestRevision, onNavigate: navigateWithinProposal }), leavesNeedsYou = workspace.waiting.some(({ request: request2 }) => (request2.type === "review_recovery" || request2.type === "question" || request2.type === "proposal") && request2.value.change_id === changeID && request2.value.request_revision === requestRevision), isConfirmed = design.snapshot.subject_kind === "confirmed", proposalRecoveryAction = workspaceProposalRecovery(
 draftScope,
 changeID,
 requestRevision,

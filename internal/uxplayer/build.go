@@ -51,7 +51,8 @@ func prepareBuild(ctx context.Context, ws *workspace) error {
 	agreement, err := invoke[genhighbay.ChangeCard](ctx, ws.user.ConfirmIntent(),
 		&genhighbay.ConfirmIntentPayload{
 			ChangeID: proposal.ChangeID, RequestRevision: proposal.RequestRevision,
-			Answers: map[string]string{}, Examples: proposal.Examples,
+			ReviewedPredecessors: proposal.BasedOn,
+			Answers:              map[string]string{}, Examples: proposal.Examples,
 		})
 	if err != nil {
 		return fmt.Errorf("agree library design: %w", err)

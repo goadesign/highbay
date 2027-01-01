@@ -2834,9 +2834,11 @@ type ChangeCard struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*StorySummary
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
+	// Earlier design revisions in design order. A proposal names the revisions
+	// used to prepare it. An agreement names the exact earlier agreements it used
+	// and any drafts that were still waiting when it was saved. A waiting draft
+	// supplies no authorized choice. Empty for a standalone change. Highbay checks
+	// the earlier commitments before adding this agreement to a build.
 	BasedOn []*ChangeRevision
 	// User who confirmed the Change Card.
 	ConfirmedBy *string
@@ -3182,6 +3184,13 @@ type ConfirmIntentPayload struct {
 	ChangeID string
 	// Reviewed CP1 request_revision digest being confirmed.
 	RequestRevision string
+	// The exact earlier agreements or waiting drafts the person reviewed, in the
+	// order of the proposal's earlier requests. Use the earlier request's agreed
+	// revision when Studio reports one, and the recorded revision while it still
+	// awaits agreement. When agreeing to several requests together, use the saved
+	// agreement returned for each earlier request. Send an empty list for a
+	// standalone change.
+	ReviewedPredecessors []*ChangeRevision
 	// Selected resolution per ambiguity question ID. Answer every current
 	// question, and give each value exactly as one string from that question's
 	// options, character for character. A decision that no option expresses, or an
@@ -17092,9 +17101,11 @@ type jsonChangeCardTransport struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*jsonStorySummaryTransport `json:"stories,omitempty"`
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
+	// Earlier design revisions in design order. A proposal names the revisions
+	// used to prepare it. An agreement names the exact earlier agreements it used
+	// and any drafts that were still waiting when it was saved. A waiting draft
+	// supplies no authorized choice. Empty for a standalone change. Highbay checks
+	// the earlier commitments before adding this agreement to a build.
 	BasedOn []*jsonChangeRevisionTransport `json:"based_on"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `json:"confirmed_by,omitempty"`
@@ -17972,6 +17983,13 @@ type jsonConfirmIntentPayloadTransport struct {
 	ChangeID *string `json:"change_id"`
 	// Reviewed CP1 request_revision digest being confirmed.
 	RequestRevision *string `json:"request_revision"`
+	// The exact earlier agreements or waiting drafts the person reviewed, in the
+	// order of the proposal's earlier requests. Use the earlier request's agreed
+	// revision when Studio reports one, and the recorded revision while it still
+	// awaits agreement. When agreeing to several requests together, use the saved
+	// agreement returned for each earlier request. Send an empty list for a
+	// standalone change.
+	ReviewedPredecessors []*jsonChangeRevisionTransport `json:"reviewed_predecessors"`
 	// Selected resolution per ambiguity question ID. Answer every current
 	// question, and give each value exactly as one string from that question's
 	// options, character for character. A decision that no option expresses, or an
@@ -18008,11 +18026,21 @@ func validatejsonConfirmIntentPayloadTransport(value *jsonConfirmIntentPayloadTr
 	if value.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
+	if value.ReviewedPredecessors == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_predecessors", "body"))
+	}
 	if value.Answers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
 	}
 	if value.Examples == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("examples", "body"))
+	}
+	for _, e := range value.ReviewedPredecessors {
+		if e != nil {
+			if err2 := validatejsonChangeRevisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	for _, e := range value.Examples {
 		if e != nil {
@@ -47523,11 +47551,21 @@ func validateConfigureModelPayloadOriginal(value *ConfigureModelPayload) (err er
 
 // validateConfirmIntentPayloadOriginal checks the original typed value before JSON conversion.
 func validateConfirmIntentPayloadOriginal(value *ConfirmIntentPayload) (err error) {
+	if value.ReviewedPredecessors == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_predecessors", "value"))
+	}
 	if value.Answers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "value"))
 	}
 	if value.Examples == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("examples", "value"))
+	}
+	for _, e := range value.ReviewedPredecessors {
+		if e != nil {
+			if err2 := validateChangeRevisionOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	for _, e := range value.Examples {
 		if e != nil {
@@ -88195,6 +88233,14 @@ func EncodeConfirmIntentPayload(in *ConfirmIntentPayload) ([]byte, error) {
 			waiveReviewID := jsonReviewIDTransport(*in.WaiveReviewID)
 			body.WaiveReviewID = &waiveReviewID
 		}
+		body.ReviewedPredecessors = make([]*jsonChangeRevisionTransport, len(in.ReviewedPredecessors))
+		for i, val := range in.ReviewedPredecessors {
+			if val == nil {
+				body.ReviewedPredecessors[i] = nil
+				continue
+			}
+			body.ReviewedPredecessors[i] = encodeChangeRevisionToChangeRevisionTransport(val)
+		}
 		body.Answers = make(map[string]string, len(in.Answers))
 		for key, val := range in.Answers {
 			tk := key
@@ -88248,6 +88294,14 @@ func ValidateConfirmIntentPayloadValue(in *ConfirmIntentPayload) error {
 		if in.WaiveReviewID != nil {
 			waiveReviewID := jsonReviewIDTransport(*in.WaiveReviewID)
 			body.WaiveReviewID = &waiveReviewID
+		}
+		body.ReviewedPredecessors = make([]*jsonChangeRevisionTransport, len(in.ReviewedPredecessors))
+		for i, val := range in.ReviewedPredecessors {
+			if val == nil {
+				body.ReviewedPredecessors[i] = nil
+				continue
+			}
+			body.ReviewedPredecessors[i] = encodeChangeRevisionToChangeRevisionTransport(val)
 		}
 		body.Answers = make(map[string]string, len(in.Answers))
 		for key, val := range in.Answers {
@@ -88308,6 +88362,14 @@ func DecodeConfirmIntentPayload(data []byte) (out *ConfirmIntentPayload, err err
 		if body.WaiveReviewID != nil {
 			waiveReviewID := ReviewID(*body.WaiveReviewID)
 			out.WaiveReviewID = &waiveReviewID
+		}
+		out.ReviewedPredecessors = make([]*ChangeRevision, len(body.ReviewedPredecessors))
+		for i, val := range body.ReviewedPredecessors {
+			if val == nil {
+				out.ReviewedPredecessors[i] = nil
+				continue
+			}
+			out.ReviewedPredecessors[i] = decodeChangeRevisionTransportToChangeRevision(val)
 		}
 		out.Answers = make(map[string]string, len(body.Answers))
 		for key, val := range body.Answers {
@@ -186492,7 +186554,7 @@ func validateChangeCardJSONValue(path string, value any, description string) err
 		case "based_on":
 			if err := validateChangeCardJSONValue60(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.",
+				typed[key], "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.",
 			); err != nil {
 				return err
 			}
@@ -192558,6 +192620,13 @@ func validateConfirmIntentPayloadJSONValue(path string, value any, description s
 			); err != nil {
 				return err
 			}
+		case "reviewed_predecessors":
+			if err := validateConfirmIntentPayloadJSONValue5(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The exact earlier agreements or waiting drafts the person reviewed, in the order of the proposal's earlier requests. Use the earlier request's agreed revision when Studio reports one, and the recorded revision while it still awaits agreement. When agreeing to several requests together, use the saved agreement returned for each earlier request. Send an empty list for a standalone change.",
+			); err != nil {
+				return err
+			}
 		case "waive_review_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -192579,6 +192648,7 @@ func validateConfirmIntentPayloadJSONValue(path string, value any, description s
 				"examples",
 				"keep_architecture",
 				"request_revision",
+				"reviewed_predecessors",
 				"waive_review_id",
 				"waive_skeptic",
 			})
@@ -192665,6 +192735,33 @@ func validateConfirmIntentPayloadJSONValue4(path string, value any, description 
 		switch key {
 		default:
 			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateConfirmIntentPayloadJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateConfirmIntentPayloadJSONValue5(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateChangeCardJSONValue71(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -229318,6 +229415,13 @@ func checkConfirmIntentPayloadConfirmIntentPayloadValue(in *ConfirmIntentPayload
 		}
 		if !utf8.ValidString(string(in.RequestRevision)) {
 			return generatedJSONChildPath("", "request_revision", false), fmt.Errorf("invalid UTF-8")
+		}
+		for index1, item1 := range in.ReviewedPredecessors {
+			_ = index1
+			_ = item1
+			if suffix, err := checkChangeCardChangeRevisionValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "reviewed_predecessors", false), strconv.Itoa(index1), true) + suffix, err
+			}
 		}
 		for key1, item1 := range in.Answers {
 			_ = item1

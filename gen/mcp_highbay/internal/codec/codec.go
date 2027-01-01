@@ -4080,9 +4080,11 @@ type ApproveMergeResultTransport struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*ApproveMergeResultStorySummaryTransport `json:"stories,omitempty"`
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
+	// Earlier design revisions in design order. A proposal names the revisions
+	// used to prepare it. An agreement names the exact earlier agreements it used
+	// and any drafts that were still waiting when it was saved. A waiting draft
+	// supplies no authorized choice. Empty for a standalone change. Highbay checks
+	// the earlier commitments before adding this agreement to a build.
 	BasedOn []*ApproveMergeResultChangeRevisionTransport `json:"based_on"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `json:"confirmed_by,omitempty"`
@@ -9098,6 +9100,39 @@ func ValidateConfirmIntentPayloadAcceptanceExampleTransport(value *ConfirmIntent
 	return err
 }
 
+// ConfirmIntentPayloadChangeRevisionTransport stores JSON fields until they have been validated.
+type ConfirmIntentPayloadChangeRevisionTransport struct {
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateConfirmIntentPayloadChangeRevisionTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentPayloadChangeRevisionTransport(value *ConfirmIntentPayloadChangeRevisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
 // ConfirmIntentPayloadKeepProposalArchitectureTransport stores JSON fields until they have been validated.
 type ConfirmIntentPayloadKeepProposalArchitectureTransport struct {
 }
@@ -9126,6 +9161,13 @@ type ConfirmIntentPayloadTransport struct {
 	ChangeID *string `json:"change_id"`
 	// Reviewed CP1 request_revision digest being confirmed.
 	RequestRevision *string `json:"request_revision"`
+	// The exact earlier agreements or waiting drafts the person reviewed, in the
+	// order of the proposal's earlier requests. Use the earlier request's agreed
+	// revision when Studio reports one, and the recorded revision while it still
+	// awaits agreement. When agreeing to several requests together, use the saved
+	// agreement returned for each earlier request. Send an empty list for a
+	// standalone change.
+	ReviewedPredecessors []*ConfirmIntentPayloadChangeRevisionTransport `json:"reviewed_predecessors"`
 	// Selected resolution per ambiguity question ID. Answer every current
 	// question, and give each value exactly as one string from that question's
 	// options, character for character. A decision that no option expresses, or an
@@ -9162,11 +9204,21 @@ func ValidateConfirmIntentPayloadTransport(value *ConfirmIntentPayloadTransport)
 	if value.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
+	if value.ReviewedPredecessors == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_predecessors", "body"))
+	}
 	if value.Answers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
 	}
 	if value.Examples == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("examples", "body"))
+	}
+	for _, e := range value.ReviewedPredecessors {
+		if e != nil {
+			if err2 := ValidateConfirmIntentPayloadChangeRevisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	for _, e := range value.Examples {
 		if e != nil {
@@ -11971,9 +12023,11 @@ type ConfirmIntentResultTransport struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*ConfirmIntentResultStorySummaryTransport `json:"stories,omitempty"`
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
+	// Earlier design revisions in design order. A proposal names the revisions
+	// used to prepare it. An agreement names the exact earlier agreements it used
+	// and any drafts that were still waiting when it was saved. A waiting draft
+	// supplies no authorized choice. Empty for a standalone change. Highbay checks
+	// the earlier commitments before adding this agreement to a build.
 	BasedOn []*ConfirmIntentResultChangeRevisionTransport `json:"based_on"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `json:"confirmed_by,omitempty"`
@@ -15041,9 +15095,11 @@ type DeclineRevisionResultTransport struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*DeclineRevisionResultStorySummaryTransport `json:"stories,omitempty"`
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
+	// Earlier design revisions in design order. A proposal names the revisions
+	// used to prepare it. An agreement names the exact earlier agreements it used
+	// and any drafts that were still waiting when it was saved. A waiting draft
+	// supplies no authorized choice. Empty for a standalone change. Highbay checks
+	// the earlier commitments before adding this agreement to a build.
 	BasedOn []*DeclineRevisionResultChangeRevisionTransport `json:"based_on"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `json:"confirmed_by,omitempty"`
@@ -25148,9 +25204,11 @@ type GetChangeResultTransport struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*GetChangeResultStorySummaryTransport `json:"stories,omitempty"`
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
+	// Earlier design revisions in design order. A proposal names the revisions
+	// used to prepare it. An agreement names the exact earlier agreements it used
+	// and any drafts that were still waiting when it was saved. A waiting draft
+	// supplies no authorized choice. Empty for a standalone change. Highbay checks
+	// the earlier commitments before adding this agreement to a build.
 	BasedOn []*GetChangeResultChangeRevisionTransport `json:"based_on"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `json:"confirmed_by,omitempty"`
@@ -34733,9 +34791,11 @@ type ProposeChangeResultTransport struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*ProposeChangeResultStorySummaryTransport `json:"stories,omitempty"`
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
+	// Earlier design revisions in design order. A proposal names the revisions
+	// used to prepare it. An agreement names the exact earlier agreements it used
+	// and any drafts that were still waiting when it was saved. A waiting draft
+	// supplies no authorized choice. Empty for a standalone change. Highbay checks
+	// the earlier commitments before adding this agreement to a build.
 	BasedOn []*ProposeChangeResultChangeRevisionTransport `json:"based_on"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `json:"confirmed_by,omitempty"`
@@ -46959,9 +47019,11 @@ type ReviseChangeResultTransport struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*ReviseChangeResultStorySummaryTransport `json:"stories,omitempty"`
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
+	// Earlier design revisions in design order. A proposal names the revisions
+	// used to prepare it. An agreement names the exact earlier agreements it used
+	// and any drafts that were still waiting when it was saved. A waiting draft
+	// supplies no authorized choice. Empty for a standalone change. Highbay checks
+	// the earlier commitments before adding this agreement to a build.
 	BasedOn []*ReviseChangeResultChangeRevisionTransport `json:"based_on"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `json:"confirmed_by,omitempty"`
@@ -74289,6 +74351,14 @@ func DecodeConfirmIntentPayload(data []byte) (out *highbay.ConfirmIntentPayload,
 			waiveReviewID := highbay.ReviewID(*body.WaiveReviewID)
 			out.WaiveReviewID = &waiveReviewID
 		}
+		out.ReviewedPredecessors = make([]*highbay.ChangeRevision, len(body.ReviewedPredecessors))
+		for i, val := range body.ReviewedPredecessors {
+			if val == nil {
+				out.ReviewedPredecessors[i] = nil
+				continue
+			}
+			out.ReviewedPredecessors[i] = decodeConfirmIntentPayloadChangeRevisionTransportToChangeRevision(val)
+		}
 		out.Answers = make(map[string]string, len(body.Answers))
 		for key, val := range body.Answers {
 			tk := key
@@ -78169,6 +78239,15 @@ func decodeConfirmIntentPayloadAcceptanceExampleTransportToAcceptanceExample(v *
 		InputSummary:     *v.InputSummary,
 		ExpectedOutcome:  *v.ExpectedOutcome,
 		VerificationKind: *v.VerificationKind,
+	}
+
+	return res
+}
+
+func decodeConfirmIntentPayloadChangeRevisionTransportToChangeRevision(v *ConfirmIntentPayloadChangeRevisionTransport) *highbay.ChangeRevision {
+	res := &highbay.ChangeRevision{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
 	}
 
 	return res

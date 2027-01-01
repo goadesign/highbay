@@ -27691,6 +27691,17 @@ func marshalCP1RevisionAnalysisExampleRequestBodyToHighbayCP1RevisionAnalysisExa
 	return res
 }
 
+// marshalHighbayChangeRevisionToChangeRevisionRequestBody builds a value of
+// type *ChangeRevisionRequestBody from a value of type *highbay.ChangeRevision.
+func marshalHighbayChangeRevisionToChangeRevisionRequestBody(v *highbay.ChangeRevision) *ChangeRevisionRequestBody {
+	res := &ChangeRevisionRequestBody{
+		ChangeID:        v.ChangeID,
+		RequestRevision: v.RequestRevision,
+	}
+
+	return res
+}
+
 // marshalHighbayAcceptanceExampleToAcceptanceExampleRequestBody builds a value
 // of type *AcceptanceExampleRequestBody from a value of type
 // *highbay.AcceptanceExample.
@@ -27711,6 +27722,17 @@ func marshalHighbayAcceptanceExampleToAcceptanceExampleRequestBody(v *highbay.Ac
 // type *highbay.KeepProposalArchitecture.
 func marshalHighbayKeepProposalArchitectureToKeepProposalArchitectureRequestBody(v *highbay.KeepProposalArchitecture) *KeepProposalArchitectureRequestBody {
 	res := &KeepProposalArchitectureRequestBody{}
+
+	return res
+}
+
+// marshalChangeRevisionRequestBodyToHighbayChangeRevision builds a value of
+// type *highbay.ChangeRevision from a value of type *ChangeRevisionRequestBody.
+func marshalChangeRevisionRequestBodyToHighbayChangeRevision(v *ChangeRevisionRequestBody) *highbay.ChangeRevision {
+	res := &highbay.ChangeRevision{
+		ChangeID:        v.ChangeID,
+		RequestRevision: v.RequestRevision,
+	}
 
 	return res
 }
@@ -38540,17 +38562,6 @@ func marshalHighbayProposalSourceToProposalSourceRequestBody(v *highbay.Proposal
 	return res
 }
 
-// marshalHighbayChangeRevisionToChangeRevisionRequestBody builds a value of
-// type *ChangeRevisionRequestBody from a value of type *highbay.ChangeRevision.
-func marshalHighbayChangeRevisionToChangeRevisionRequestBody(v *highbay.ChangeRevision) *ChangeRevisionRequestBody {
-	res := &ChangeRevisionRequestBody{
-		ChangeID:        v.ChangeID,
-		RequestRevision: v.RequestRevision,
-	}
-
-	return res
-}
-
 // marshalProposalSourceRequestBodyToHighbayProposalSource builds a value of
 // type *highbay.ProposalSource from a value of type *ProposalSourceRequestBody.
 func marshalProposalSourceRequestBodyToHighbayProposalSource(v *ProposalSourceRequestBody) *highbay.ProposalSource {
@@ -38568,17 +38579,6 @@ func marshalProposalSourceRequestBodyToHighbayProposalSource(v *ProposalSourceRe
 		}
 	} else {
 		res.EarlierRevisions = []*highbay.ChangeRevision{}
-	}
-
-	return res
-}
-
-// marshalChangeRevisionRequestBodyToHighbayChangeRevision builds a value of
-// type *highbay.ChangeRevision from a value of type *ChangeRevisionRequestBody.
-func marshalChangeRevisionRequestBodyToHighbayChangeRevision(v *ChangeRevisionRequestBody) *highbay.ChangeRevision {
-	res := &highbay.ChangeRevision{
-		ChangeID:        v.ChangeID,
-		RequestRevision: v.RequestRevision,
 	}
 
 	return res

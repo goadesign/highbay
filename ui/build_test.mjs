@@ -1714,7 +1714,9 @@ test("a build opens only when the workspace can show all exact agreements", asyn
     message: "Reload this page before sending changes.",
     body: { name: "ui_build_changed", message: "Reload this page before sending changes." },
   };
-  const currentConfirm = { change_id: "latest", request_revision: "latest-saved", summary: "Latest", base_commit: "a".repeat(40) };
+  const currentConfirm = {
+    change_id: "latest", request_revision: "latest-saved", reviewed_predecessors: [], summary: "Latest", base_commit: "a".repeat(40),
+  };
   const singleReload = await confirmBuildAgreements(
     async (op) => {
       assert.equal(op, "confirm_intent");
@@ -1726,6 +1728,7 @@ test("a build opens only when the workspace can show all exact agreements", asyn
     "zero-save confirm_intent reload signals reload without duplicate alert text");
 
   let confirmCalls = 0;
+  const agreedEarlier = { ...earlier, request_revision: "earlier-agreed" };
   const partialReload = await confirmBuildAgreements(
     async (op, payload) => {
       if (op === "get_change") {
@@ -1733,7 +1736,7 @@ test("a build opens only when the workspace can show all exact agreements", asyn
           ok: true,
           result: {
             change_id: payload.change_id, summary: "Earlier", prompt: "Earlier", status: "needs_confirmation",
-            request_revision: earlier.request_revision,
+            request_revision: earlier.request_revision, based_on: [],
           },
         };
       }
@@ -1742,10 +1745,15 @@ test("a build opens only when the workspace can show all exact agreements", asyn
       }
       assert.equal(op, "confirm_intent");
       confirmCalls += 1;
-      if (confirmCalls === 1) return { ok: true, result: earlier };
+      if (confirmCalls === 1) {
+        assert.deepEqual(structuredClone(payload.reviewed_predecessors), []);
+        return { ok: true, result: agreedEarlier };
+      }
+      assert.deepEqual(structuredClone(payload.reviewed_predecessors), [agreedEarlier],
+        "the dependent confirmation uses the exact earlier Agreement that just saved");
       return reloadFailure;
     },
-    currentConfirm, [], [earlier], () => true,
+    { ...currentConfirm, reviewed_predecessors: [earlier] }, [], [earlier], () => true,
   );
   assert.deepEqual(structuredClone(partialReload), { message: "Highbay saved your agreement on earlier requests." },
     "partial-save reload keeps the truthful earlier-save note without repeating Reload");
@@ -1754,7 +1762,7 @@ test("a build opens only when the workspace can show all exact agreements", asyn
   const comparisonFailure = await confirmBuildAgreements(
     async (op, payload) => {
       if (op === "get_change") {
-        return { ok: true, result: { ...earlier, summary: "Earlier work", status: "needs_confirmation" } };
+        return { ok: true, result: { ...earlier, summary: "Earlier work", status: "needs_confirmation", based_on: [] } };
       }
       assert.equal(op, "confirm_intent");
       assert.equal(payload.change_id, earlier.change_id, "the later Agreement is never sent after the failed read");

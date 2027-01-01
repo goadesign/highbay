@@ -210,12 +210,13 @@ func assertVerifyRefusedWithoutBuild(
 	reviewID := studioWaiverReviewID(t, ownerCtx, cp.GetStudioSnapshot, proposed)
 	// This fixture exercises build admission without a Skeptic agent.
 	args, err = genhighbay.EncodeConfirmIntentPayload(&genhighbay.ConfirmIntentPayload{
-		ChangeID:        changeID,
-		RequestRevision: proposed.RequestRevision,
-		Answers:         map[string]string{},
-		Examples:        proposed.Examples,
-		WaiveSkeptic:    true,
-		WaiveReviewID:   reviewID,
+		ChangeID:             changeID,
+		RequestRevision:      proposed.RequestRevision,
+		ReviewedPredecessors: proposed.BasedOn,
+		Answers:              map[string]string{},
+		Examples:             proposed.Examples,
+		WaiveSkeptic:         true,
+		WaiveReviewID:        reviewID,
 	})
 	require.NoError(t, err)
 	card, err := genhighbay.DecodeChangeCard(trustedSuiteCall(t, stepContext(t, journeyQuickWait), client, "confirm_intent", args))

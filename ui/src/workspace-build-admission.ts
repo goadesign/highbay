@@ -49,9 +49,13 @@ export async function confirmBuildAgreements(
   const collected = await collectPendingConfirmations(pending, request);
   if (!collected.ok) return { message: collected.message };
   const agreements = [...approved];
+  const reviewed = new Map(current.reviewed_predecessors.map((revision) => [revision.change_id, revision]));
   for (const { confirmation, title } of [...collected.confirmations, { confirmation: current, title: undefined }]) {
     if (!sessionIsActive()) return;
-    const saved = await request("confirm_intent", confirmation);
+    const saved = await request("confirm_intent", {
+      ...confirmation,
+      reviewed_predecessors: confirmation.reviewed_predecessors.map((revision) => reviewed.get(revision.change_id) ?? revision),
+    });
     if (!saved.ok) {
       if (saved.kind === "reload") {
         return agreements.length > approved.length
@@ -65,7 +69,9 @@ export async function confirmBuildAgreements(
       if (title === undefined) return { message };
       return { message, earlier: { change_id: confirmation.change_id, request_revision: confirmation.request_revision, title } };
     }
-    agreements.push({ change_id: saved.result.change_id, request_revision: saved.result.request_revision });
+    const agreement = { change_id: saved.result.change_id, request_revision: saved.result.request_revision };
+    reviewed.set(agreement.change_id, agreement);
+    agreements.push(agreement);
   }
   if (sessionIsActive()) return { agreements };
 }

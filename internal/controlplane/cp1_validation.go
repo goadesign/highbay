@@ -629,6 +629,18 @@ func (c *ControlPlane) confirm(
 	if err != nil {
 		return storedChangeCard{}, false, err
 	}
+	predecessorsReviewed := slices.EqualFunc(
+		decisions.predecessors, p.ReviewedPredecessors,
+		func(saved changeRevision, reviewed *genhighbay.ChangeRevision) bool {
+			return reviewed != nil && saved.ChangeID == reviewed.ChangeID &&
+				saved.RequestRevision == reviewed.RequestRevision
+		},
+	)
+	if decisions.predecessorChanged || !predecessorsReviewed {
+		return storedChangeCard{}, false, genhighbay.MakeConflict(errors.New(
+			"An earlier request changed after this review. Reopen the proposal to review the current earlier requests before agreeing.",
+		))
+	}
 	if p.WaiveReviewID != nil && !p.WaiveSkeptic {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(errors.New(
 			"waive_review_id requires an explicit waiver. Choose Agree without the Skeptic’s review or omit the review ID.",
@@ -730,7 +742,7 @@ func (c *ControlPlane) confirm(
 		Answers:                 maps.Clone(p.Answers),
 		Examples:                examples,
 		PreservedBehaviors:      slices.Clone(existing.PreservedBehaviors),
-		BasedOn:                 revisionReferences(changeRevisions(existing.BasedOn)),
+		BasedOn:                 revisionReferences(decisions.predecessors),
 		Stories:                 storySummaryItemsOrNil(base.stories),
 		ConfirmedBy:             &confirmedBy,
 	}
@@ -745,7 +757,7 @@ func (c *ControlPlane) confirm(
 		}
 	}
 	confirmedChoices, finalizedChoices := agreementDecisionAnswers(base, decisions)
-	decisionChanges := agreementDecisionChanges(p.ChangeID, decisions, confirmedChoices)
+	decisionChanges := record.agreementDecisionChanges(base.draftSeq, decisions, confirmedChoices)
 	rev := existing.RequestRevision
 	if workflow == nil || existing.Status != StatusConfirmed {
 		rev, err = record.confirmedRevisionIdentity(

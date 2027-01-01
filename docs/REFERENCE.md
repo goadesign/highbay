@@ -252,6 +252,11 @@ Highbay 1.0: updating does not convert prior-format records, and another build
 Finish work you want to keep before updating, or wait to update until active
 changes are complete.
 
+A build that binds the earlier requests used by each Agreement cannot open
+Agreements saved by an earlier build if they depend on another request. The
+earlier build cannot open those Agreements after the new build saves them
+either. Before switching builds, finish that work on the build that saved it.
+
 When a newer build still opens a record saved by an earlier build, recovery
 actions added since may not be offered for that record. For example, a failure
 to prepare the Tester's tests saved before v0.5.0 shows its reason without
@@ -3494,12 +3499,22 @@ Decision answers:
 #### `confirm_intent`
 
 `POST /changes/confirm`. **Input:** `change_id`, `request_revision`,
-`answers`, `examples`, `waive_skeptic?` (default `false`), `waive_review_id?`,
+`reviewed_predecessors`, `answers`, `examples`, `waive_skeptic?` (default `false`), `waive_review_id?`,
 `keep_architecture?`. **Output:**
 `ChangeCard`.
 
 Confirms a waiting card, refines an agreed card, or adopts the proposed
-revision named by `request_revision`. `answers` maps every open card question's
+revision named by `request_revision`. Send the earlier requests from the
+reviewed design in order in `reviewed_predecessors`. Each item names the
+Agreement shown in Studio or the draft that is still waiting. When confirming
+several requests together, use the saved Agreement returned by each earlier
+confirmation. Send `[]` for a standalone change. If an earlier request
+changes after review, Highbay returns `conflict` and keeps the proposal.
+Reopen it before agreeing. The saved Agreement uses those exact earlier
+Agreements. A draft that was still waiting supplies no authorized choice,
+even if it is agreed to later.
+
+`answers` maps every open card question's
 `id` to exactly one of its `options`, character for character (`{}` when the
 card has none). For a Studio change, `examples` must match the saved revision's
 table. It may be `[]` when the examples live on Story flows. If you send a
@@ -3534,11 +3549,15 @@ Confirmation saves the agreement at its exact revision and keeps the
 finalized Story choices readable at that revision. If the person chooses
 a different finalized option during Drop recovery, the new agreement gets
 its own revision even when the evaluated design is unchanged. Agreeing
-again to the same content and choices keeps its revision. Confirming an agreed
-Studio change by its own `request_revision` also keeps that agreement, even if a
-choice in an earlier request has changed since. The owner can add
-an eligible prefix of agreements to a build. Agreements left outside the
-current target stay visible in the project workspace.
+again to the same content with the same choices still in force keeps its
+revision. Sending an agreed Studio design's own `request_revision` with its
+saved earlier revisions keeps that Agreement even after an earlier request
+changes. Choosing the original promise again in a new proposal after agreeing
+to change or remove it creates a new authorization and a different revision.
+A removal accepted for the original choice still applies in its saved design.
+Proposals that rely on the new authorization review it separately. The owner
+can add an eligible prefix of agreements to a build. Agreements left outside
+the current target stay visible in the project workspace.
 
 When Highbay can't verify the proposal's dependency changes, it refuses the
 confirmation. The error says that Highbay didn't save the agreement and what
@@ -4156,20 +4175,20 @@ When the person agrees to or declines a proposal, Highbay records the Decisions
 behind each of its versions. `get_studio_snapshot` reads that record, so nothing
 this change proposes afterwards changes the answers an agreement or a declined
 version shows from it. Each version shows answers and removals from the versions
-before it and nothing from later ones. Choices from an earlier request still come
-from that request's own record, so they can change when that request is agreed
-again. A request proposed on a version that was still waiting reads the earlier
-request's current agreement to that design.
+before it and nothing from later ones. A saved Agreement reads the exact earlier
+revisions the owner agreed to use. A declined draft based on a still-waiting
+version can read that earlier request's current Agreement if its design matches.
 
 A version ID identifies content, so a later proposal can repeat one. The ID then
 shows the latest version saved with that content. An agreement has its own ID,
 which repeating a draft never changes.
 
-Agreeing twice to the same design with the same answers gives the same ID. If
-the person's answers differ, the new agreement gets its own ID. For example, they
-may have dropped a choice made in an earlier request. On a Flow that is not
-finished, they may have typed "Send it on Friday" where they first typed "Send it
-on Monday". The first agreement keeps the answers the person gave on this change.
+Agreeing twice to the same design with the same answers and authorizations
+gives the same ID. If the person's answers differ, the new agreement gets
+its own ID. For example, they may have dropped a choice made in an earlier
+request. On a Flow that is not finished, they may have typed "Send it on
+Friday" where they first typed "Send it on Monday". The first agreement
+keeps those answers.
 
 Each applied update reports the person's decision in `proposal_outcome`:
 

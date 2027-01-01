@@ -561,7 +561,7 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 		"user": {ID: studioOwner, CallerID: "browser", Kind: CallerUser},
 	}))
 	agree := func(explicitChoice string) *httptest.ResponseRecorder {
-		body := fmt.Sprintf(`{"change_id":%q,"request_revision":%q,"answers":{},"examples":[]%s}`,
+		body := fmt.Sprintf(`{"change_id":%q,"request_revision":%q,"reviewed_predecessors":[],"answers":{},"examples":[]%s}`,
 			proposed.ChangeID, proposed.RequestRevision, explicitChoice)
 		request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/changes/confirm", strings.NewReader(body))
 		request.Header.Set("Authorization", "Bearer user")

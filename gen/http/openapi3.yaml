@@ -15222,6 +15222,13 @@ paths:
                                   verification_kind: deterministic
                             keep_architecture: {}
                             request_revision: Et quod praesentium.
+                            reviewed_predecessors:
+                                - change_id: q
+                                  request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                - change_id: q
+                                  request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                - change_id: q
+                                  request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
                             waive_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
                             waive_skeptic: false
             responses:
@@ -16743,7 +16750,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "409":
-                    description: 'conflict: request_revision names neither the card''s revision nor a waiting proposal''s, or it names the confirmed revision while a proposal waits (adopt or decline the proposal first); read the change with get_change.'
+                    description: 'conflict: The selected revision or an earlier request changed after review, or a waiting proposal prevents refinement of the confirmed revision. Reopen the proposal to review its current earlier requests. Adopt or decline a waiting proposal before refining its confirmed revision.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -45899,7 +45906,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/ChangeRevision'
-                    description: Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.
+                    description: Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.
                     example:
                         - change_id: q
                           request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
@@ -48742,6 +48749,18 @@ components:
                     type: string
                     description: Reviewed CP1 request_revision digest being confirmed.
                     example: Et quod praesentium.
+                reviewed_predecessors:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ChangeRevision'
+                    description: The exact earlier agreements or waiting drafts the person reviewed, in the order of the proposal's earlier requests. Use the earlier request's agreed revision when Studio reports one, and the recorded revision while it still awaits agreement. When agreeing to several requests together, use the saved agreement returned for each earlier request. Send an empty list for a standalone change.
+                    example:
+                        - change_id: q
+                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        - change_id: q
+                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        - change_id: q
+                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
                 waive_review_id:
                     type: string
                     description: Required with waive_skeptic. The current review_id shown for the proposal whose Skeptic review the person chooses to waive.
@@ -48776,11 +48795,19 @@ components:
                       verification_kind: deterministic
                 keep_architecture: {}
                 request_revision: Et quod praesentium.
+                reviewed_predecessors:
+                    - change_id: q
+                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    - change_id: q
+                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    - change_id: q
+                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
                 waive_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
                 waive_skeptic: false
             required:
                 - change_id
                 - request_revision
+                - reviewed_predecessors
                 - answers
                 - examples
         ConfirmedAnswer:

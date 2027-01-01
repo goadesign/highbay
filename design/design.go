@@ -235,7 +235,7 @@ var ChangeCard = Type("ChangeCard", func() {
 	Attribute("examples", ArrayOf(AcceptanceExample), "Concrete examples mapped to evaluator checks.")
 	Attribute("preserved_behaviors", ArrayOf(String), "Existing contract invariants preserved by this change.")
 	Attribute("stories", ArrayOf(StorySummary), "Evaluated domain Stories adopted from refresh_story for this Change Card revision in declaration order; omitted when the card has no Stories. Included in request_revision.")
-	Attribute("based_on", ArrayOf(ChangeRevision), "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.")
+	Attribute("based_on", ArrayOf(ChangeRevision), "Earlier design revisions in design order. A proposal names the revisions used to prepare it. An agreement names the exact earlier agreements it used and any drafts that were still waiting when it was saved. A waiting draft supplies no authorized choice. Empty for a standalone change. Highbay checks the earlier commitments before adding this agreement to a build.")
 	Attribute("confirmed_by", String, "User who confirmed the Change Card.")
 	Attribute("request_revision", String, "SHA-256 digest of the canonical versioned Change Card.")
 	Attribute("skeptic_status", String, "Skeptic review state for this revision: pending, running, reviewed, same_model_family, waived_while_running, or did_not_run.", func() {
@@ -259,6 +259,7 @@ var ConfirmIntentPayload = Type("ConfirmIntentPayload", func() {
 	Description("The user's confirmation of Checkpoint 1 ambiguity answers and concrete examples.")
 	Attribute("change_id", String, "Change identifier.")
 	Attribute("request_revision", String, "Reviewed CP1 request_revision digest being confirmed.")
+	Attribute("reviewed_predecessors", ArrayOf(ChangeRevision), "The exact earlier agreements or waiting drafts the person reviewed, in the order of the proposal's earlier requests. Use the earlier request's agreed revision when Studio reports one, and the recorded revision while it still awaits agreement. When agreeing to several requests together, use the saved agreement returned for each earlier request. Send an empty list for a standalone change.")
 	Attribute("answers", MapOf(String, String), "Selected resolution per ambiguity question ID. Answer every current question, and give each value exactly as one string from that question's options, character for character. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide first (send_team_message with a revise_answers context); the user confirms the revision that implements it.")
 	Attribute("examples", ArrayOf(AcceptanceExample), "The complete example table. For a Studio change, send the saved revision's exact table, which may be empty when its examples are on Story flows. To change it, request a design change and review the revised proposal before Agreement. For other changes, include any examples you edited or added. Keep an existing example's id and give a new example a unique, non-blank id.")
 	Attribute("waive_skeptic", Boolean, "When true, waives an unstarted or still-running Skeptic pass and records skeptic_status as waived_while_running. Findings that already need the person's decision still block Agreement.", func() {
@@ -266,7 +267,7 @@ var ConfirmIntentPayload = Type("ConfirmIntentPayload", func() {
 	})
 	Attribute("waive_review_id", ReviewID, "Required with waive_skeptic. The current review_id shown for the proposal whose Skeptic review the person chooses to waive.")
 	Attribute("keep_architecture", KeepProposalArchitecture, "The owner's explicit choice to keep the architecture with this proposal. Send only when the named proposal offers the choice.")
-	Required("change_id", "request_revision", "answers", "examples")
+	Required("change_id", "request_revision", "reviewed_predecessors", "answers", "examples")
 })
 
 // C4Container describes one architecture element in a Checkpoint 2 preview.
@@ -844,10 +845,10 @@ var _ = Service("highbay", func() {
 		Payload(ConfirmIntentPayload)
 		Result(ChangeCard)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
-		Error("conflict", ErrorResult, "request_revision names neither the card's revision nor a waiting proposal's, or it names the confirmed revision while a proposal waits (adopt or decline the proposal first); read the change with get_change.")
+		Error("conflict", ErrorResult, "The selected revision or an earlier request changed after review, or a waiting proposal prevents refinement of the confirmed revision. Reopen the proposal to review its current earlier requests. Adopt or decline a waiting proposal before refining its confirmed revision.")
 		Error("unprocessable", ErrorResult, "The submitted answers, examples, or System Studio Agreement gate checks did not pass (such as an unresolved Decision on a finished Flow, an unaddressed non-stale Skeptic needs_decision finding, a system design diagnostic or missing service specification, missing Flow or Example coverage, or an unwaived pending/running Skeptic review); the message states which check failed.")
 		Error("unavailable", ErrorResult, "Highbay temporarily could not read the saved dependency comparison. No agreement was saved. The current proposal shows how to retry the comparison.")
-		Tool("confirm_intent", "Confirm or refine Checkpoint 1 ambiguity answers and example checks for the card's current request_revision, or adopt a waiting proposed revision by naming its request_revision with answers to its questions. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide, which records it with revise_change; the user then confirms the resulting revision.")
+		Tool("confirm_intent", "Confirm or refine Checkpoint 1 ambiguity answers and example checks for the card's current request_revision, or adopt a waiting proposed revision by naming its request_revision with answers to its questions. Send the exact earlier revisions reviewed, in design order, or an empty list for a standalone change. If an earlier revision changed, reopen the proposal before confirming. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide, which records it with revise_change; the user then confirms the resulting revision.")
 		HTTP(func() {
 			POST("/changes/confirm")
 			Response(StatusOK)

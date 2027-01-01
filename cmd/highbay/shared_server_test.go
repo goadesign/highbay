@@ -251,8 +251,9 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 	require.Len(t, proposed.Ambiguities, 1)
 
 	confirmedRaw := s1.callTool("7", "confirm_intent", map[string]any{
-		"change_id":        vipBrief.ChangeID,
-		"request_revision": proposed.RequestRevision,
+		"change_id":             vipBrief.ChangeID,
+		"request_revision":      proposed.RequestRevision,
+		"reviewed_predecessors": []any{},
 		"answers": map[string]string{
 			proposed.Ambiguities[0].ID: "Include tax and shipping",
 		},
@@ -311,10 +312,11 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 	require.NotNil(t, revised.ProposedRevision, "the revision waits beside the agreed one")
 
 	reconfirmedRaw := s2.callTool("14", "confirm_intent", map[string]any{
-		"change_id":        vipBrief.ChangeID,
-		"request_revision": revised.ProposedRevision.RequestRevision,
-		"answers":          revised.ProposedRevision.DraftAnswers,
-		"examples":         marshalConfirmationExamples(revised.ProposedRevision.Examples),
+		"change_id":             vipBrief.ChangeID,
+		"request_revision":      revised.ProposedRevision.RequestRevision,
+		"reviewed_predecessors": []any{},
+		"answers":               revised.ProposedRevision.DraftAnswers,
+		"examples":              marshalConfirmationExamples(revised.ProposedRevision.Examples),
 	})
 	reconfirmed, err := genhighbay.DecodeChangeCard(reconfirmedRaw)
 	require.NoError(t, err)
@@ -368,7 +370,10 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 	assert.Nil(t, aliceCard.ConfirmedBy)
 	var wire map[string]json.RawMessage
 	require.NoError(t, json.Unmarshal(aliceCardRaw, &wire))
-	aliceConfirmedRaw := s3.callTool("22-confirm", "confirm_intent", map[string]any{"change_id": aliceCard.ChangeID, "request_revision": aliceCard.RequestRevision, "answers": map[string]string{}, "examples": wire["examples"]})
+	aliceConfirmedRaw := s3.callTool("22-confirm", "confirm_intent", map[string]any{
+		"change_id": aliceCard.ChangeID, "request_revision": aliceCard.RequestRevision,
+		"reviewed_predecessors": []any{}, "answers": map[string]string{}, "examples": wire["examples"],
+	})
 	aliceCard, err = genhighbay.DecodeChangeCard(aliceConfirmedRaw)
 	require.NoError(t, err)
 	require.NotNil(t, aliceCard.ConfirmedBy)
