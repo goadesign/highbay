@@ -2,7 +2,7 @@
 import { draftKey, saveStoredValue, storedKeys, storedValue } from "../../browser-storage";
 import { teamMessageRefKey } from "../../domain/conversation";
 import { isConfigurableAgentRole } from "../../domain/roles";
-import type { Outcome } from "../../transport";
+import { replyUnconfirmed, type Outcome } from "../../transport";
 import type { Operations, PersonQuestionRequest, TeamMessage, TeamMessageRef, TeamRoleState, TeamSnapshot } from "../../types";
 import type { WorkspaceRequest } from "../../workspace-route";
 
@@ -12,6 +12,7 @@ export interface AgentMessageDraft {
   readonly parent?: TeamMessageRef;
   readonly sending: boolean;
   readonly error?: string;
+  readonly unconfirmed?: boolean;
 }
 
 const personReplyPrefix = "person-question:";
@@ -155,7 +156,7 @@ export function createActivityDraftActions(state: ActivityDraftState, host: Acti
   function setAgentMessageWords(key: string, words: string) {
     const draft = state.agentMessageDrafts.get(key);
     if (draft === undefined || draft.sending) return;
-    const next = { ...draft, words, error: undefined };
+    const next = { ...draft, words, error: undefined, unconfirmed: words.trim() === "" ? undefined : draft.unconfirmed };
     state.agentMessageDrafts.set(key, next);
     saveStoredValue(next.storageKey, storedAgentReply(next));
     host.render();
@@ -196,7 +197,8 @@ export function createActivityDraftActions(state: ActivityDraftState, host: Acti
       host.acceptPosted(key, posted, result.ok ? undefined : result.message);
       return;
     } else if (!result.ok) {
-      state.agentMessageDrafts.set(key, { ...draft, error: result.message });
+      const unconfirmed = replyUnconfirmed(result);
+      state.agentMessageDrafts.set(key, { ...draft, unconfirmed, error: unconfirmed ? undefined : result.message });
     }
     host.render();
   }

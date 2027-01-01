@@ -11,7 +11,7 @@ import {
 import type { AgentModels, AgentRestartFailure, ModelAction, ModelActionFailure, UnconfirmedAgentLaunch } from "./domain/launch-choices";
 import type { WorkspaceAddress } from "./domain/journey";
 import { hasProposalQuestions } from "./domain/proposal-feedback";
-import { createChannelDraft } from "./features/agents/channel-draft";
+import { createChannelDraft, type ChannelSendResult } from "./features/agents/channel-draft";
 import { createChannelReading } from "./features/agents/channel-reading";
 import { createActivityDraftActions, personReplyKey, postedFromSend, type AgentMessageDraft } from "./features/agents/message-draft";
 import { createModelActions, type PendingRestart } from "./features/agents/model-actions";
@@ -31,6 +31,7 @@ import {
 } from "./workspace-route";
 import { agentsWaiting, claimAgentsSlot, isNarrowEditableFocused, waitingDetailReturnFocus } from "./ui";
 import { saveStoredValue } from "./browser-storage";
+import { replyUnconfirmed } from "./transport";
 
 // ChannelReadingPosition restores the displayed window when the dock unmounts.
 export interface ChannelReadingPosition {
@@ -536,8 +537,14 @@ export function createAgentsController(host: AgentsControllerHost) {
     reveal("channel");
   }
 
-  // openActivity opens the Activity tab, with focus moving into the panel
-  // when the Agents box opened it.
+  // A draft’s recovery action opens the channel and moves focus to its tab.
+  function openChannelFrom(trigger: HTMLElement) {
+    const previousFocus = document.activeElement;
+    reveal("channel", trigger);
+    focusPanel(trigger, previousFocus, "channel");
+  }
+
+  // openActivity moves focus to the Activity tab when the Agents box opens it.
   function openActivity(trigger?: HTMLElement) {
     const previousFocus = document.activeElement;
     state.terminal = null;
@@ -773,7 +780,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     channel.startSend();
     state.channelError = null;
     host.render();
-    let wasPosted = false;
+    let delivery: ChannelSendResult | undefined;
     try {
       const attachments = await encodeAttachments(files);
       const recipient = draft.recipient;
@@ -790,17 +797,18 @@ export function createAgentsController(host: AgentsControllerHost) {
       });
       const posted = postedFromSend(result);
       if (posted !== undefined) {
-        wasPosted = true;
+        delivery = "posted";
         rememberAcceptedMessage(posted);
         resetChannelReadingToLatest();
-      }
-      if (!result.ok) state.channelError = result.message;
+      } else delivery = !result.ok && replyUnconfirmed(result) ? "unconfirmed" : "refused";
+      if (!result.ok && delivery !== "unconfirmed") state.channelError = result.message;
     } catch {
       state.channelError = "A selected file could not be read. Remove it and attach it again.";
     } finally {
-      channel.finishSend(wasPosted);
+      channel.finishSend(delivery);
       host.render();
-      if (wasPosted) void host.refresh();
+      if (delivery === "posted") void host.refresh();
+      else if (delivery === "unconfirmed") forceChannelRefresh();
     }
   }
 
@@ -888,7 +896,9 @@ export function createAgentsController(host: AgentsControllerHost) {
       { role: role.role, agent_handle: role.handle, service_key: role.service_key },
       signal,
     );
-    return out.ok ? { ok: true as const, ticket: out.result.ticket } : { ok: false as const, message: out.message };
+    if (out.ok) return { ok: true as const, ticket: out.result.ticket };
+    const message = replyUnconfirmed(out) ? "Highbay didn’t get a reply while connecting to the terminal." : out.message;
+    return { ok: false as const, message };
   }
 
   const modelActions = createModelActions(state, host);
@@ -944,6 +954,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     openAgentActivity,
     showAllActivity,
     openChannel,
+    openChannelFrom,
     openModels,
     closeModels,
     toggleChannel,
