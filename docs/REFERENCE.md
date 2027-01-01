@@ -5573,7 +5573,7 @@ when several services register the same prompt.
 | `no_live_target` (`409`) | No live target runs; call `start_live_target` first. Nothing changed. |
 | `prompt_not_found` (`404`), `invalid_prompt` (`422`) | The target refused the text; its prompt is unchanged. On a multi-service target, also: no service registers the prompt, `service_key` names no running service or one without that prompt, or a single-service target received a `service_key` (`prompt_not_found`); or several services register the prompt and `service_key` is omitted (`invalid_prompt`: `prompt "<id>" is registered by multiple services (<services>); pass service_key to choose which service to update; nothing changed`). Nothing changed. |
 | `target_rejected_credential` (`502`) | The target refused the server's key; start it again. |
-| `live_target_ended` (`409`) | The target ended unexpectedly before this call, or stopped during the update. The former changes nothing and names the Builder's recovery step; during an update it may or may not have applied the text. |
+| `live_target_ended` (`409`) | The target ended unexpectedly before this call, or it was stopped or replaced while the text waited its turn or was being applied. The text isn't in force. After an unexpected end, the message names the Builder's recovery step. |
 | `update_not_confirmed` (`502`) | The target did not answer, so it may or may not have applied the text; send it again. |
 
 #### `configure_model`
