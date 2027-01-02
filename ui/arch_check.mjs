@@ -33,8 +33,6 @@ const discardsWithoutUndo = new Map([
   ["features/project/migration-panel.tsx", "Work keeps the discarded cleanup and can reopen it"],
   ["features/project/test-repair-panel.tsx", "Work keeps the discarded repair and can reopen it"],
   ["features/proposal/proposal-decline.tsx", "its dialog asks first, and Highbay keeps the proposal"],
-  // Remove each of these when its discard gets Undo.
-  ["features/agents/activity-reply-recovery.tsx", "Activity has no Undo yet"],
 ]);
 
 // checkWorkspaceArchitecture checks source imports and styles against the browser guide.

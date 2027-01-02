@@ -5,7 +5,7 @@ import {
   describeActivitySubject, questionActivitySubject, selectActivityRows,
 } from "./domain/activity";
 import { checkObservation, observedCheckOperationIDs, slotCheckOperation, type CheckContactState } from "./domain/check-progress";
-import { teamMessageRefID, teamMessageRefMatches } from "./domain/conversation";
+import { teamMessageRefID, teamMessageRefKey, teamMessageRefMatches } from "./domain/conversation";
 import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import { agentStartResolved, matchesStart, unconfirmedLaunchMessage } from "./domain/launch-choices";
 import {
@@ -18,15 +18,15 @@ import type {
   WorkspaceActivity as ObservedActivity, WorkspaceAgentActivity, WorkspaceActivityWork, WorkspaceOverview,
 } from "./types";
 import {
-  ActivityDetails, Button, Dock, isNarrowEditableFocused, isVisibleTarget, LinkButton,
-  renderMessageMarkdown, useAgentsWaiting, useOpenListOrder, WorkspaceLink, WorkspaceReloadContext,
+  ActivityDetails, Button, DiscardedNotice, Dock, isNarrowEditableFocused, isVisibleTarget, LinkButton,
+  renderMessageMarkdown, useAgentsWaiting, useDiscardUndo, useOpenListOrder, WorkspaceLink, WorkspaceReloadContext,
   type ActivityPanelAction, type ActivityPanelCard, type ActivityPanelRole, type ActivityReadingPosition,
 } from "./ui";
 import { saveStoredValue, storedValue } from "./browser-storage";
 import { useCheckContactState } from "./server-contact";
 import { UnsentActivityReply } from "./features/agents/activity-reply-recovery";
 import { ActivityMessageComposer } from "./workspace-message-composer";
-import { hasSavedQuestionDraft, personReplyKey, unavailablePersonReplies } from "./features/agents/message-draft";
+import { draftHasContent, hasSavedQuestionDraft, personReplyKey, unavailablePersonReplies } from "./features/agents/message-draft";
 import type { AgentActivitySelection, AgentsController } from "./workspace-agents-controller";
 import { activityPreferenceKey, showsOpenBuild, type AgentsTab, type WorkspaceStageName } from "./workspace-route";
 
@@ -321,6 +321,13 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   const selectedReading = useMemo(() => ({ top: 0, left: 0 }), [agents.state.open, selection]);
   const showingSelection = selection !== undefined && !terminalSelected;
   const selectedReply = selection?.question === undefined ? undefined : personReplyKey(selection.question);
+  const undo = useDiscardUndo(JSON.stringify([
+    workspace.team.team, workspace.team.channel, url, expanded, terminalSelected, selection?.role.handle,
+    selection === undefined ? undefined : describeActivitySubject(selection.subject, props.changes).id,
+    selectedReply, selection?.question && teamMessageRefKey(selection.question.message),
+  ]));
+  const restoredReply = useRef<HTMLElement>(null);
+  const discardNotice = undo.slot === undefined ? undefined : <DiscardedNotice undo={undo} />;
   const composingIndex = activityRows.findIndex(({ item }) => item.role.composer !== undefined);
   const emphasizedIndex = composingIndex >= 0 ? -1 : activityRows.findIndex(({ item: { role } }) =>
     role.actions?.some((action) => action.id === role.primaryAction && !action.disabled));
@@ -332,10 +339,17 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   const messages = drafts.length === 0 ? [] : agents.mergedMessages(workspace.team);
   const replies = drafts.map(({ key, draft, parent }) => ({
     key,
-    view: <UnsentActivityReply key={key} words={draft.words} files={draft.files}
+    view: <UnsentActivityReply key={key} words={draft.words} files={draft.files} error={draft.error} undo={undo}
       original={messages.find((message) => teamMessageRefMatches(message, parent))}
       active={activityActive} focusOnArrival={showingSelection && agents.state.agentComposerKey === key}
-      onRead={agents.focusChannelMessage} onDiscard={() => agents.discardAgentMessage(key)} />,
+      restoredReply={undo.slot === key ? (node) => { restoredReply.current = node; } : undefined}
+      onRead={agents.focusChannelMessage} onDiscard={() => {
+        const restore = agents.discardAgentMessage(key);
+        if (restore !== undefined) return {
+          slot: key, name: "Draft", words: draft.words, files: draft.files, restore,
+          control: () => restoredReply.current,
+        };
+      }} />,
   }));
   // Open an active terminal here when its agent has no Activity row, such
   // as a Builder answering a question outside its build assignment.
@@ -426,7 +440,10 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
             <ActivityDetails hidden={terminalSelected || showingSelection}
               active={activityActive && !showingSelection}
               reading={listReading}
-              intro={replies.length === 0 || showingSelection ? undefined : <div>{replies.map(({ view }) => view)}</div>}
+              intro={terminalSelected || showingSelection || replies.length === 0 && discardNotice === undefined ? undefined : <>
+                {discardNotice}
+                {replies.length === 0 ? null : <div>{replies.map(({ view }) => view)}</div>}
+              </>}
               cards={details} stageWorkMessage={stageWorkMessage} focusHandle={focusHandle}
               focusSubjectID={focusSubject === undefined ? undefined : describeActivitySubject(focusSubject, props.changes).id}
               onFocusHandled={agents.consumeActivityFocus}
@@ -439,8 +456,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
               })} />
             {showingSelection ? <SelectedAgentActivity selection={selection} props={props}
               questions={questions} active={activityActive} reading={selectedReading}
-              unsent={selectedReply !== agents.state.agentComposerKey ? undefined :
-                replies.find(({ key }) => key === selectedReply)?.view} /> : null}
+              discardNotice={discardNotice} unsent={replies.find(({ key }) => key === selectedReply)?.view} /> : null}
             {terminalSelected ? props.terminals : null}
           </>,
         },
@@ -487,12 +503,13 @@ function questionActionLabel(count: number): string {
 
 // SelectedAgentActivity shows one role's work and the questions it has kept
 // open on this subject. A Build can include questions on its saved requests.
-function SelectedAgentActivity({ selection, props, questions, active, reading, unsent }: {
+function SelectedAgentActivity({ selection, props, questions, active, reading, discardNotice, unsent }: {
   selection: AgentActivitySelection;
   props: WorkspaceActivityProps;
   questions: readonly PersonQuestionRequest[];
   active: boolean;
   reading: ActivityReadingPosition;
+  discardNotice?: React.ReactNode;
   unsent?: React.ReactNode;
 }) {
   const { workspace, agents, disabled, serviceTitles, singleServiceKey, changes } = props;
@@ -624,7 +641,8 @@ function SelectedAgentActivity({ selection, props, questions, active, reading, u
   }, [selection, reading]);
 
   return <section className="activity-panel-selected" aria-label={`${name} activity`} ref={panel}>
-    <ActivityDetails active={active} hidden={false} cards={[card]} reading={reading} focusHandle={null} onFocusHandled={agents.consumeActivityFocus} />
+    <ActivityDetails active={active} hidden={false} cards={[card]} intro={discardNotice}
+      reading={reading} focusHandle={null} onFocusHandled={agents.consumeActivityFocus} />
   </section>;
 }
 
@@ -664,7 +682,7 @@ function AgentQuestion({ name, question, subjectTitle, primary, props, onRead, o
               const button = exact?.querySelector<HTMLButtonElement>("[data-activity-compose]:not(:disabled)") ?? null;
               return isVisibleTarget(button) ? button : document.getElementById("highbay-team-toggle");
             });
-          }}>{hasSavedQuestionDraft(agents.state.agentMessageDrafts, question) ? "Continue" : "Respond"}</Button>}
+          }}>{hasSavedQuestionDraft(agents.state.agentMessageDrafts, question) ? "Continue reply" : "Respond"}</Button>}
         <LinkButton variant="text" onClick={(event) => onRead(event, teamMessageRefID(question.message))}>
           Open in Project channel
         </LinkButton>
@@ -747,7 +765,7 @@ function describeAgent(
     : state.type === "reported" ? agentReportHeading(state.value.last_report, subject, true, props.changes, serviceTitles)
     : state.type === "current" && state.value.status === "between_steps" ? detail : undefined;
   const compose: ActivityPanelAction & { id: string } = {
-    id: "message", label: "Message", disabled,
+    id: "message", label: draftHasContent(agents.state.agentMessageDrafts.get(role.handle)) ? "Continue message" : "Message", disabled,
     onClick: () => agents.openAgentMessage(workspace.team, role),
   };
   const draft = agents.state.agentComposerKey === role.handle ? agents.state.agentMessageDrafts.get(role.handle) : undefined;

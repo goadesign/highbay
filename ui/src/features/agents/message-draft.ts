@@ -1,5 +1,5 @@
 // An agent card keeps unsent words and their original channel reply together.
-import { draftKey, saveStoredValue, storedKeys, storedValue } from "../../browser-storage";
+import { draftKey, restoreStoredValue, saveStoredValue, storedKeys, storedValue, type StoredValueRestore } from "../../browser-storage";
 import { encodeAttachments } from "../../domain/attachments";
 import { teamMessageRefKey } from "../../domain/conversation";
 import { isConfigurableAgentRole } from "../../domain/roles";
@@ -46,12 +46,12 @@ export function personReplyKey(question: Pick<PersonQuestionRequest, "question_i
 }
 
 export function hasSavedQuestionDraft(drafts: ReadonlyMap<string, AgentMessageDraft>, question: PersonQuestionRequest): boolean {
-  const draft = drafts.get(personReplyKey(question));
-  return draft !== undefined && draftHasContent(draft);
+  return draftHasContent(drafts.get(personReplyKey(question)));
 }
 
-function draftHasContent(draft: AgentMessageDraft): boolean {
-  return draft.words !== "" || (draft.files?.length ?? 0) > 0;
+// draftHasContent covers drafts whose only content is an attachment.
+export function draftHasContent(draft: AgentMessageDraft | undefined): boolean {
+  return draft !== undefined && (draft.words !== "" || (draft.files?.length ?? 0) > 0);
 }
 
 // unavailablePersonReplies returns drafts whose exact question is absent from
@@ -140,16 +140,56 @@ export function createActivityDraftActions(state: ActivityDraftState, host: Acti
   }
 
   function closeAgentMessage() {
-    if (state.agentComposerKey !== null) discardAgentMessage(state.agentComposerKey);
+    const key = state.agentComposerKey;
+    if (key === null || state.agentMessageDrafts.get(key)?.sending) return;
+    state.agentComposerKey = null;
+    host.render();
   }
 
-  // Discard only the chosen draft, including a reply whose question closed.
-  function discardAgentMessage(key: string) {
+  // Discard the chosen draft and return a way to restore it without replacing
+  // words saved under the same key in this tab or another one.
+  function discardAgentMessage(key: string): (() => StoredValueRestore) | undefined {
     const draft = state.agentMessageDrafts.get(key);
-    if (draft === undefined || draft.sending) return;
-    clearAgentMessage(key, draft);
-    if (state.agentComposerKey === key) state.agentComposerKey = null;
+    if (draft === undefined || draft.sending || !draftHasContent(draft)) return;
+    const saved = storedAgentReply(draft);
+    let error: string | undefined;
+    try {
+      const storage = window.localStorage;
+      const current = storage.getItem(draft.storageKey);
+      if (current !== null && current !== saved) {
+        error = "Another tab saved a newer draft. Your draft is still here.";
+      } else if (current !== null) storage.removeItem(draft.storageKey);
+    } catch {
+      error = "This browser couldn’t discard your draft. Your draft is still here.";
+    }
+    if (error !== undefined) {
+      state.agentMessageDrafts.set(key, { ...draft, error });
+      host.render();
+      return;
+    }
+    if (state.agentComposerKey === key) {
+      state.agentMessageDrafts.set(key, { storageKey: draft.storageKey, parent: draft.parent, words: "", sending: false });
+    } else state.agentMessageDrafts.delete(key);
     host.render();
+    return () => {
+      const current = state.agentMessageDrafts.get(key);
+      if (current !== undefined && (current.storageKey !== draft.storageKey || current.sending || draftHasContent(current) ||
+          (current.parent && teamMessageRefKey(current.parent)) !== (draft.parent && teamMessageRefKey(draft.parent)))) return "newer";
+      if (saved === null) {
+        // Files are held in this tab, but another tab can save words here.
+        try {
+          if (window.localStorage.getItem(draft.storageKey) !== null) return "newer";
+        } catch {
+          return "blocked";
+        }
+      } else {
+        const result = restoreStoredValue(draft.storageKey, saved);
+        if (result !== "restored") return result;
+      }
+      state.agentMessageDrafts.set(key, { ...draft, error: undefined });
+      host.render();
+      return "restored";
+    };
   }
 
   // Store and compare both the words and the exact message being answered.
@@ -166,7 +206,7 @@ export function createActivityDraftActions(state: ActivityDraftState, host: Acti
     });
   }
 
-  // Closing or sending this message cannot remove another tab's next reply.
+  // Sending this message cannot remove another tab's next reply.
   function clearAgentMessage(key: string, draft: AgentMessageDraft) {
     if (storedValue(draft.storageKey) === storedAgentReply(draft)) {
       saveStoredValue(draft.storageKey, null);

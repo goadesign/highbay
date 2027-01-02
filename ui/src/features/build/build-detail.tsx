@@ -8,7 +8,7 @@ import { displayFilePath } from "../../domain/file-paths";
 import type { WorkspaceAddress } from "../../domain/journey";
 import { unconfirmedLaunchMessage, type UnconfirmedAgentLaunch } from "../../domain/launch-choices";
 import {
-  formatRelativeTime, formatSenderName, humanizeSlug,
+  agentChecklistMark, formatRelativeTime, formatSenderName, humanizeSlug,
 } from "../../domain/roles";
 import { currentStartupFailure, type StartupChanges } from "../../domain/service-startup";
 import { attemptMissingTestsOnly, missingTestsNoun } from "../../domain/verification";
@@ -516,7 +516,7 @@ export function BuildDetailPane({
           title: step.label,
           status: step.status === "active" ? "in_progress" : step.status,
         }))}
-        animate={!offline && !paused && !setupStopped}
+        currentMark={!offline && !paused && !setupStopped ? "working" : "held"}
       />
     </>;
   }
@@ -960,7 +960,7 @@ function describeWorkerReport(
   serviceTitles?: ReadonlyMap<string, string>,
 ) {
   const { state } = activity;
-  const working = role?.agent_state.type === "working";
+  const agentState = role?.agent_state;
   const scope: WorkspaceActivity["subject"] = targetID === undefined ? { type: "project", value: {} } : { type: "build", value: targetID };
   // A dated report keeps its checklist under the line that dates it.
   const steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : undefined;
@@ -971,7 +971,7 @@ function describeWorkerReport(
   const hasContent = lastReport !== undefined ||
     (steps !== undefined && steps.length > 0) ||
     (milestones !== undefined && milestones.length > 0);
-  return { state, working, steps, lastReport, milestones, hasContent };
+  return { state, agentState, steps, lastReport, milestones, hasContent };
 }
 
 // BuildWorkerReport shows the worker's latest report: the line that dates it
@@ -981,12 +981,12 @@ function BuildWorkerReport({ report, label, offline }: {
   label: string;
   offline: boolean;
 }) {
-  const { state, working, steps, lastReport, milestones } = report;
+  const { state, agentState, steps, lastReport, milestones } = report;
   return <>
     {lastReport === undefined ? null : (
       <p className="build-detail-note">{state.type === "stopped" ? "Stopped · " : null}{lastReport}</p>
     )}
-    {steps === undefined ? null : <ProgressChecklist label={label} steps={steps} milestones={milestones} animate={!offline && working} />}
-    {steps !== undefined || milestones === undefined || milestones.length === 0 ? null : <ProgressChecklist label={label} steps={[]} milestones={milestones} animate={!offline && working} />}
+    <ProgressChecklist label={label} steps={steps ?? []} milestones={milestones}
+      currentMark={agentChecklistMark(offline ? undefined : agentState)} />
   </>;
 }

@@ -1,21 +1,24 @@
 // Activity keeps a reply readable after its question leaves the workspace list.
 import React, { useEffect, useId, useRef, useState } from "react";
 import type { TeamMessage } from "../../types";
-import { Button, LinkButton, renderMessageMarkdown } from "../../ui";
+import { Button, DiscardButton, LinkButton, renderMessageMarkdown, type DiscardedDraft, type DiscardUndo } from "../../ui";
 
 interface UnsentActivityReplyProps {
   words: string;
   files?: readonly File[];
+  error?: string;
   original?: TeamMessage;
   active: boolean;
   focusOnArrival: boolean;
+  restoredReply?: (node: HTMLElement | null) => void;
+  undo: DiscardUndo;
   onRead: (messageID: string) => void;
-  onDiscard: () => void;
+  onDiscard: () => DiscardedDraft | undefined;
 }
 
 // UnsentActivityReply keeps the words and selected file names visible without sending a reply.
 export function UnsentActivityReply({
-  words, files, original, active, focusOnArrival, onRead, onDiscard,
+  words, files, error, original, active, focusOnArrival, restoredReply, undo, onRead, onDiscard,
 }: UnsentActivityReplyProps) {
   const section = useRef<HTMLElement>(null);
   const heading = useId();
@@ -33,18 +36,12 @@ export function UnsentActivityReply({
     }
   }
 
-  function discard() {
-    const viewport = section.current?.closest<HTMLElement>(".activity-panel-details");
-    onDiscard();
-    window.requestAnimationFrame(() => {
-      if (document.activeElement !== document.body || !viewport?.isConnected || viewport.closest("[hidden]")) return;
-      (viewport.querySelector<HTMLElement>("[data-activity-unsent], [data-activity-role]") ?? viewport).focus();
-    });
-  }
-
   return (
     <section className="activity-panel-question activity-panel-unsent" data-activity-unsent=""
-      ref={section} aria-labelledby={heading} tabIndex={-1}>
+      ref={(node) => {
+        section.current = node;
+        restoredReply?.(node);
+      }} aria-labelledby={heading} tabIndex={-1}>
       <div>
         <h3 id={heading}>Unsent reply</h3>
         {words === "" ? null : <div className="activity-panel-unsent-words">{words}</div>}
@@ -53,8 +50,9 @@ export function UnsentActivityReply({
         </ul>}
         <div className="activity-panel-question-actions">
           {words === "" ? null : <Button variant="secondary" onClick={() => void copy()}>Copy draft</Button>}
-          <Button variant="ghost" onClick={discard}>Discard draft</Button>
+          <DiscardButton undo={undo} discard={onDiscard} />
         </div>
+        {error === undefined ? null : <p className="workspace-error" role="alert">{error}</p>}
         {copyStatus === "" ? null : <p role="status">{copyStatus}</p>}
       </div>
       <div>

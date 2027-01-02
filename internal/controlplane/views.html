@@ -2121,11 +2121,20 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     border-color: var(--success);
     background: var(--success-soft);
   }
-  .progress-checklist > li[data-status=in_progress] .progress-step-mark {
+  .progress-checklist > li:is([data-current-mark=working], [data-current-mark=held]) .progress-step-mark {
     border: 2px solid var(--accent-soft);
     border-top-color: var(--accent);
     border-right-color: var(--accent);
     background: transparent;
+  }
+  .progress-checklist > li[data-current-mark=waiting] .progress-step-mark {
+    border-style: solid;
+    border-color: var(--warning);
+    background: var(--warning-soft);
+    color: var(--warning);
+  }
+  .progress-checklist > li[data-current-mark=neutral] .progress-step-mark {
+    border-style: solid;
   }
   .progress-checklist > li[data-status=failed] .progress-step-mark {
     border-style: solid;
@@ -2133,7 +2142,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     background: var(--danger-soft);
     color: var(--danger);
   }
-  .progress-checklist > li[data-status=in_progress][data-animated=true] .progress-step-mark {
+  .progress-checklist > li[data-current-mark=working] .progress-step-mark {
     animation: highbay-spin 1.1s linear infinite;
   }
   .progress-step-copy {
@@ -2148,7 +2157,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font-weight: 400;
   }
   @media (prefers-reduced-motion: reduce) {
-    .progress-checklist > li[data-status=in_progress][data-animated=true] .progress-step-mark {
+    .progress-checklist > li[data-current-mark=working] .progress-step-mark {
       animation: none;
     }
   }
@@ -4005,6 +4014,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     padding-block: 4px 6px;
     overscroll-behavior: contain;
   }
+  .activity-panel-details > .discarded-notice {
+    margin-inline: var(--s3);
+    max-inline-size: calc(100% - 2 * var(--s3));
+  }
   .activity-panel-overflow {
     display: flex;
     flex: none;
@@ -4160,6 +4173,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .activity-panel-composer {
     margin-block-start: 8px;
   }
+  .activity-panel-composer > .discarded-notice {
+    margin-block-start: 8px;
+  }
   .activity-panel-composer > p:first-child {
     margin: 0 0 4px;
     color: var(--muted);
@@ -4235,11 +4251,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
   }
   @container agents-panel (max-width: 600px) {
-    .activity-panel-question .activity-panel-reply-row {
+    .activity-panel-reply-row {
       flex-wrap: wrap;
       justify-content: flex-end;
     }
-    .activity-panel-question .activity-panel-reply-row > .ui-textarea {
+    .activity-panel-reply-row > .ui-textarea {
       flex-basis: 100%;
     }
   }
@@ -40159,6 +40175,17 @@ return agentIsRunning(role) || role?.agent_state.type === "starting";
 }
 
 var needsYouLabel = "Needs you";
+function agentChecklistMark(state) {
+switch (state?.type) {
+case "working":
+case "starting":
+return "working";
+case "needs_terminal_input":
+return "waiting";
+default:
+return "neutral";
+}
+}
 function isConfigurableAgentRole(role) {
 return role !== "test_repair" && role !== "legacy_cleanup";
 }
@@ -130103,17 +130130,17 @@ key.name
 }
 
 var import_jsx_runtime62 = __toESM(require_jsx_runtime(), 1);
-function ProgressChecklist({ steps, milestones, animate, label }) {
+function ProgressChecklist({ steps, milestones, currentMark, label }) {
 return steps.length === 0 && (milestones === void 0 || milestones.length === 0) ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)("ol", { className: "progress-checklist", "aria-label": label, children: [
 steps.map((step, index2) => /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)(
 "li",
 {
 "data-work-step": "",
 "data-status": step.status,
-"data-animated": step.status === "in_progress" && animate || void 0,
+"data-current-mark": step.status === "in_progress" ? currentMark : void 0,
 "aria-current": step.status === "in_progress" ? "step" : void 0,
 children: [
-/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("span", { className: "progress-step-mark", "aria-hidden": "true", children: step.status === "done" ? /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Icon, { name: "check" }) : null }),
+/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("span", { className: "progress-step-mark", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(StepIcon, { status: step.status, waiting: currentMark === "waiting" }) }),
 /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)("span", { className: "progress-step-copy", children: [
 /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("span", { children: step.title }),
 step.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("span", { className: "progress-step-detail", children: step.detail })
@@ -130128,10 +130155,10 @@ step.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("s
 "data-work-step": "",
 "data-milestone": milestone.kind,
 "data-status": milestone.status,
-"data-animated": milestone.status === "in_progress" && animate || void 0,
+"data-current-mark": milestone.status === "in_progress" ? currentMark : void 0,
 "aria-current": milestone.status === "in_progress" ? "step" : void 0,
 children: [
-/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("span", { className: "progress-step-mark", "aria-hidden": "true", children: milestone.status === "done" ? /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Icon, { name: "check" }) : milestone.status === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Icon, { name: "close" }) : null }),
+/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("span", { className: "progress-step-mark", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(StepIcon, { status: milestone.status, waiting: currentMark === "waiting" }) }),
 /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)("span", { className: "progress-step-copy", children: [
 /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("span", { children: milestone.title }),
 milestone.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("span", { className: "progress-step-detail", children: milestone.detail })
@@ -130141,6 +130168,9 @@ milestone.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.js
 "milestone-".concat(index2, "-").concat(milestone.title)
 ))
 ] });
+}
+function StepIcon({ status, waiting }) {
+return status === "done" ? /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Icon, { name: "check" }) : status === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Icon, { name: "close" }) : status === "in_progress" && waiting ? /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Icon, { name: "warn" }) : null;
 }
 
 var import_jsx_runtime63 = __toESM(require_jsx_runtime(), 1);
@@ -133366,11 +133396,10 @@ function personReplyKey(question) {
 return personReplyPrefix + question.question_id;
 }
 function hasSavedQuestionDraft(drafts, question) {
-let draft = drafts.get(personReplyKey(question));
-return draft !== void 0 && draftHasContent(draft);
+return draftHasContent(drafts.get(personReplyKey(question)));
 }
 function draftHasContent(draft) {
-return draft.words !== "" || (draft.files?.length ?? 0) > 0;
+return draft !== void 0 && (draft.words !== "" || (draft.files?.length ?? 0) > 0);
 }
 function unavailablePersonReplies(drafts, questions) {
 let open2 = new Map(questions.map((question) => [personReplyKey(question), teamMessageRefKey(question.message)]));
@@ -133412,11 +133441,38 @@ let storageKey = prefix + JSON.stringify([team.team, key]), saved = state.agentM
 state.agentMessageDrafts.set(key, draft), host.render();
 }
 function closeAgentMessage() {
-state.agentComposerKey !== null && discardAgentMessage(state.agentComposerKey);
+let key = state.agentComposerKey;
+key === null || state.agentMessageDrafts.get(key)?.sending || (state.agentComposerKey = null, host.render());
 }
 function discardAgentMessage(key) {
 let draft = state.agentMessageDrafts.get(key);
-draft === void 0 || draft.sending || (clearAgentMessage(key, draft), state.agentComposerKey === key && (state.agentComposerKey = null), host.render());
+if (draft === void 0 || draft.sending || !draftHasContent(draft)) return;
+let saved = storedAgentReply(draft), error62;
+try {
+let storage = window.localStorage, current = storage.getItem(draft.storageKey);
+current !== null && current !== saved ? error62 = "Another tab saved a newer draft. Your draft is still here." : current !== null && storage.removeItem(draft.storageKey);
+} catch {
+error62 = "This browser couldn\u2019t discard your draft. Your draft is still here.";
+}
+if (error62 !== void 0) {
+state.agentMessageDrafts.set(key, { ...draft, error: error62 }), host.render();
+return;
+}
+return state.agentComposerKey === key ? state.agentMessageDrafts.set(key, { storageKey: draft.storageKey, parent: draft.parent, words: "", sending: !1 }) : state.agentMessageDrafts.delete(key), host.render(), () => {
+let current = state.agentMessageDrafts.get(key);
+if (current !== void 0 && (current.storageKey !== draft.storageKey || current.sending || draftHasContent(current) || (current.parent && teamMessageRefKey(current.parent)) !== (draft.parent && teamMessageRefKey(draft.parent)))) return "newer";
+if (saved === null)
+try {
+if (window.localStorage.getItem(draft.storageKey) !== null) return "newer";
+} catch {
+return "blocked";
+}
+else {
+let result = restoreStoredValue(draft.storageKey, saved);
+if (result !== "restored") return result;
+}
+return state.agentMessageDrafts.set(key, { ...draft, error: void 0 }), host.render(), "restored";
+};
 }
 function storedAgentReply({ words, parent }) {
 return words === "" ? null : JSON.stringify([words, parent?.seq, parent?.sent_at_ms]);
@@ -133520,7 +133576,7 @@ onReplySubmit,
 send: send2,
 response = !1
 }) {
-let audienceID = (0, import_react49.useId)(), field = (0, import_react49.useRef)(null), form = (0, import_react49.useRef)(null), picker = (0, import_react49.useRef)(null), [fileError, setFileError] = (0, import_react49.useState)(null), files = draft.files ?? [], shortcut = typeof navigator < "u" && /Mac|iPhone|iPad/.test(navigator.platform) ? "\u2318" : "Ctrl", requiresReload = (0, import_react49.useContext)(WorkspaceReloadContext) !== void 0, fieldReadOnly = readOnly || draft.sending, canSend = !disabled && !fieldReadOnly && !requiresReload && draft.words.trim() !== "", parent = draft.parent;
+let audienceID = (0, import_react49.useId)(), field = (0, import_react49.useRef)(null), form = (0, import_react49.useRef)(null), picker = (0, import_react49.useRef)(null), [fileError, setFileError] = (0, import_react49.useState)(null), files = draft.files ?? [], shortcut = typeof navigator < "u" && /Mac|iPhone|iPad/.test(navigator.platform) ? "\u2318" : "Ctrl", requiresReload = (0, import_react49.useContext)(WorkspaceReloadContext) !== void 0, fieldReadOnly = readOnly || draft.sending, canSend = !disabled && !fieldReadOnly && !requiresReload && draft.words.trim() !== "", parent = draft.parent, undo = useDiscardUndo(JSON.stringify([draft.storageKey, parent && teamMessageRefKey(parent)]));
 (0, import_react49.useEffect)(() => {
 focusOnOpen && field.current?.focus();
 }, [focusOnOpen]);
@@ -133553,7 +133609,9 @@ placeholder: fieldReadOnly ? void 0 : response ? "Write your reply to ".concat(n
 rows: 2,
 maxLength,
 readOnly: fieldReadOnly,
-onChange: (event) => agents.setAgentMessageWords(draftKey3, event.currentTarget.value),
+onChange: (event) => {
+undo.slot !== void 0 && undo.withdraw(), agents.setAgentMessageWords(draftKey3, event.currentTarget.value);
+},
 onKeyDown: (event) => {
 event.nativeEvent.isComposing || event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || (event.preventDefault(), !(event.repeat || event.shiftKey || event.altKey || event.metaKey && event.ctrlKey) && (draft.unconfirmed || submit()));
 }
@@ -133585,10 +133643,23 @@ setFileError(error62), error62 === null && agents.setAgentMessageFiles(draftKey3
 " Attach"
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { id: audienceID, className: "response-audience", children: "Posts to Project channel" })
-] }) : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(Button, { variant: "secondary", disabled: draft.sending, onClick: () => {
+] }) : /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)(import_jsx_runtime74.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime74.jsx)(Button, { variant: "secondary", disabled: draft.sending, onClick: () => {
 let restoreFocus = afterClose();
 agents.closeAgentMessage(), restoreFocus();
-}, children: "Cancel" }),
+}, children: "Close" }),
+draft.words === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(DiscardButton, { undo, disabled: fieldReadOnly, discard: () => {
+let restore = agents.discardAgentMessage(draftKey3);
+if (restore !== void 0) return {
+slot: draftKey3,
+name: "Draft",
+words: draft.words,
+files: draft.files,
+restore,
+control: () => field.current
+};
+} })
+] }),
 /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)(Button, { type: "submit", variant: draft.unconfirmed ? "secondary" : "primary", disabled: !canSend, children: [
 draft.sending ? "Sending\u2026" : draft.unconfirmed ? "Send again" : "Send",
 response && !draft.sending && !draft.unconfirmed ? /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)("span", { className: "channel-send-hint", "aria-hidden": "true", children: [
@@ -133597,6 +133668,7 @@ response && !draft.sending && !draft.unconfirmed ? /* @__PURE__ */ (0, import_js
 ] }) : null
 ] })
 ] }),
+response ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(DiscardedNotice, { undo }),
 fileError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "workspace-error", role: "alert", children: fileError }),
 draft.unconfirmed && !draft.sending ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(MessageReplyUnconfirmed, { action: "open-channel", onAction: agents.openChannelFrom }) : null,
 draft.error === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "workspace-error", role: "alert", children: draft.error })
@@ -141968,7 +142040,7 @@ steps: preparationSteps.map((step) => ({
 title: step.label,
 status: step.status === "active" ? "in_progress" : step.status
 })),
-animate: !offline && !paused && !setupStopped
+currentMark: !offline && !paused && !setupStopped ? "working" : "held"
 }
 )
 ] });
@@ -142306,18 +142378,25 @@ wait === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("span", {
 ] });
 }
 function describeWorkerReport(role, activity, targetID, serviceTitles) {
-let { state } = activity, working = role?.agent_state.type === "working", scope = targetID === void 0 ? { type: "project", value: {} } : { type: "build", value: targetID }, steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : void 0, lastReport = state.type === "reported" ? agentReportHeading(state.value.last_report, scope, !0, [], serviceTitles) : agentReportHistoryLine(state, scope, [], serviceTitles), milestones = role?.milestones, hasContent = lastReport !== void 0 || steps !== void 0 && steps.length > 0 || milestones !== void 0 && milestones.length > 0;
-return { state, working, steps, lastReport, milestones, hasContent };
+let { state } = activity, agentState = role?.agent_state, scope = targetID === void 0 ? { type: "project", value: {} } : { type: "build", value: targetID }, steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : void 0, lastReport = state.type === "reported" ? agentReportHeading(state.value.last_report, scope, !0, [], serviceTitles) : agentReportHistoryLine(state, scope, [], serviceTitles), milestones = role?.milestones, hasContent = lastReport !== void 0 || steps !== void 0 && steps.length > 0 || milestones !== void 0 && milestones.length > 0;
+return { state, agentState, steps, lastReport, milestones, hasContent };
 }
 function BuildWorkerReport({ report, label, offline }) {
-let { state, working, steps, lastReport, milestones } = report;
+let { state, agentState, steps, lastReport, milestones } = report;
 return /* @__PURE__ */ (0, import_jsx_runtime91.jsxs)(import_jsx_runtime91.Fragment, { children: [
 lastReport === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime91.jsxs)("p", { className: "build-detail-note", children: [
 state.type === "stopped" ? "Stopped \xB7 " : null,
 lastReport
 ] }),
-steps === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(ProgressChecklist, { label, steps, milestones, animate: !offline && working }),
-steps !== void 0 || milestones === void 0 || milestones.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(ProgressChecklist, { label, steps: [], milestones, animate: !offline && working })
+/* @__PURE__ */ (0, import_jsx_runtime91.jsx)(
+ProgressChecklist,
+{
+label,
+steps: steps ?? [],
+milestones,
+currentMark: agentChecklistMark(offline ? void 0 : agentState)
+}
+)
 ] });
 }
 
@@ -146789,9 +146868,12 @@ var import_jsx_runtime110 = __toESM(require_jsx_runtime(), 1);
 function UnsentActivityReply({
 words,
 files,
+error: error62,
 original,
 active,
 focusOnArrival,
+restoredReply,
+undo,
 onRead,
 onDiscard
 }) {
@@ -146806,18 +146888,14 @@ await navigator.clipboard.writeText(words), setCopyStatus("Draft copied.");
 setCopyStatus("Clipboard unavailable. Select and copy your reply.");
 }
 }
-function discard() {
-let viewport = section2.current?.closest(".activity-panel-details");
-onDiscard(), window.requestAnimationFrame(() => {
-document.activeElement !== document.body || !viewport?.isConnected || viewport.closest("[hidden]") || (viewport.querySelector("[data-activity-unsent], [data-activity-role]") ?? viewport).focus();
-});
-}
 return /* @__PURE__ */ (0, import_jsx_runtime110.jsxs)(
 "section",
 {
 className: "activity-panel-question activity-panel-unsent",
 "data-activity-unsent": "",
-ref: section2,
+ref: (node2) => {
+section2.current = node2, restoredReply?.(node2);
+},
 "aria-labelledby": heading,
 tabIndex: -1,
 children: [
@@ -146827,8 +146905,9 @@ words === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime110.jsx)("div", { cl
 files === void 0 || files.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime110.jsx)("ul", { className: "brief-files", "aria-label": "Attached files", children: files.map((file2, index2) => /* @__PURE__ */ (0, import_jsx_runtime110.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime110.jsx)("span", { children: file2.name }) }, "".concat(index2, "-").concat(file2.name))) }),
 /* @__PURE__ */ (0, import_jsx_runtime110.jsxs)("div", { className: "activity-panel-question-actions", children: [
 words === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime110.jsx)(Button, { variant: "secondary", onClick: () => void copy(), children: "Copy draft" }),
-/* @__PURE__ */ (0, import_jsx_runtime110.jsx)(Button, { variant: "ghost", onClick: discard, children: "Discard draft" })
+/* @__PURE__ */ (0, import_jsx_runtime110.jsx)(DiscardButton, { undo, discard: onDiscard })
 ] }),
+error62 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime110.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }),
 copyStatus === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime110.jsx)("p", { role: "status", children: copyStatus })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime110.jsx)("div", { children: original === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime110.jsx)("p", { children: "Original post is unavailable." }) : /* @__PURE__ */ (0, import_jsx_runtime110.jsxs)(import_jsx_runtime110.Fragment, { children: [
@@ -146998,7 +147077,17 @@ blockedAgents.size,
 ] }) },
 { kind: "questions", label: questions.length === 0 ? "" : questionCountLabel(questions.length) },
 { kind: "terminal", label: terminalRequests === 0 ? "" : "".concat(terminalRequests, " in terminal") }
-].filter(({ label }) => label !== ""), hasAttention = attention.length > 0, selection = agents.state.selectedAgentActivity, listReading = (0, import_react84.useMemo)(() => ({ top: 0, left: 0 }), [agents.state.open]), selectedReading = (0, import_react84.useMemo)(() => ({ top: 0, left: 0 }), [agents.state.open, selection]), showingSelection = selection !== void 0 && !terminalSelected, selectedReply = selection?.question === void 0 ? void 0 : personReplyKey(selection.question), composingIndex = activityRows.findIndex(({ item }) => item.role.composer !== void 0), emphasizedIndex = composingIndex >= 0 ? -1 : activityRows.findIndex(({ item: { role } }) => role.actions?.some((action) => action.id === role.primaryAction && !action.disabled)), details2 = activityRows.map(({ id, title, item }, index2) => ({
+].filter(({ label }) => label !== ""), hasAttention = attention.length > 0, selection = agents.state.selectedAgentActivity, listReading = (0, import_react84.useMemo)(() => ({ top: 0, left: 0 }), [agents.state.open]), selectedReading = (0, import_react84.useMemo)(() => ({ top: 0, left: 0 }), [agents.state.open, selection]), showingSelection = selection !== void 0 && !terminalSelected, selectedReply = selection?.question === void 0 ? void 0 : personReplyKey(selection.question), undo = useDiscardUndo(JSON.stringify([
+workspace.team.team,
+workspace.team.channel,
+url2,
+expanded,
+terminalSelected,
+selection?.role.handle,
+selection === void 0 ? void 0 : describeActivitySubject(selection.subject, props.changes).id,
+selectedReply,
+selection?.question && teamMessageRefKey(selection.question.message)
+])), restoredReply = (0, import_react84.useRef)(null), discardNotice = undo.slot === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime111.jsx)(DiscardedNotice, { undo }), composingIndex = activityRows.findIndex(({ item }) => item.role.composer !== void 0), emphasizedIndex = composingIndex >= 0 ? -1 : activityRows.findIndex(({ item: { role } }) => role.actions?.some((action) => action.id === role.primaryAction && !action.disabled)), details2 = activityRows.map(({ id, title, item }, index2) => ({
 subjectID: id,
 title,
 emphasize: index2 === emphasizedIndex,
@@ -147010,11 +147099,26 @@ UnsentActivityReply,
 {
 words: draft.words,
 files: draft.files,
+error: draft.error,
+undo,
 original: messages.find((message) => teamMessageRefMatches(message, parent)),
 active: activityActive,
 focusOnArrival: showingSelection && agents.state.agentComposerKey === key,
+restoredReply: undo.slot === key ? (node2) => {
+restoredReply.current = node2;
+} : void 0,
 onRead: agents.focusChannelMessage,
-onDiscard: () => agents.discardAgentMessage(key)
+onDiscard: () => {
+let restore = agents.discardAgentMessage(key);
+if (restore !== void 0) return {
+slot: key,
+name: "Draft",
+words: draft.words,
+files: draft.files,
+restore,
+control: () => restoredReply.current
+};
+}
 },
 key
 )
@@ -147078,7 +147182,10 @@ ActivityDetails,
 hidden: terminalSelected || showingSelection,
 active: activityActive && !showingSelection,
 reading: listReading,
-intro: replies.length === 0 || showingSelection ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime111.jsx)("div", { children: replies.map(({ view }) => view) }),
+intro: terminalSelected || showingSelection || replies.length === 0 && discardNotice === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime111.jsxs)(import_jsx_runtime111.Fragment, { children: [
+discardNotice,
+replies.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime111.jsx)("div", { children: replies.map(({ view }) => view) })
+] }),
 cards: details2,
 stageWorkMessage,
 focusHandle,
@@ -147098,7 +147205,8 @@ props,
 questions,
 active: activityActive,
 reading: selectedReading,
-unsent: selectedReply !== agents.state.agentComposerKey ? void 0 : replies.find(({ key }) => key === selectedReply)?.view
+discardNotice,
+unsent: replies.find(({ key }) => key === selectedReply)?.view
 }
 ) : null,
 terminalSelected ? props.terminals : null
@@ -147129,7 +147237,7 @@ return count3 === 1 ? "1 question" : "".concat(count3, " questions");
 function questionActionLabel(count3) {
 return count3 === 1 ? "Open question" : "Open ".concat(questionCountLabel(count3));
 }
-function SelectedAgentActivity({ selection, props, questions, active, reading, unsent }) {
+function SelectedAgentActivity({ selection, props, questions, active, reading, discardNotice, unsent }) {
 let { workspace, agents, disabled, serviceTitles, singleServiceKey, changes } = props, requiresReload = (0, import_react84.useContext)(WorkspaceReloadContext) !== void 0, { subject, role: identity } = selection, { id, title } = describeActivitySubject(subject, changes), panel = (0, import_react84.useRef)(null), channelOpener = (0, import_react84.useRef)(null), replyReceipt = (0, import_react84.useRef)(null), replyFocus = (0, import_react84.useRef)(null), role = workspace.team.roles.find(({ handle }) => handle === identity.handle), name = formatSenderName(identity.role, identity.service_key, serviceTitles, singleServiceKey), work = workspace.activity.find((entry) => describeActivitySubject(entry.subject, changes).id === id)?.work.find(({ actor }) => actor.type === "agent" && actor.value.handle === identity.handle)?.actor, target = workspace.open_build?.target_progress?.target, includes = subject.type === "build" && subject.value === target?.id ? target.agreements : [], openedQuestion = selection.question, openedQuestionID = openedQuestion?.question_id, postedReplyID = openedQuestion?.postedReplyID, sendingReply = openedQuestion !== void 0 && agents.state.agentMessageDrafts.get(personReplyKey(openedQuestion))?.sending === !0, scopedQuestions = questions.filter((question) => {
 if (question.handle !== identity.handle || postedReplyID !== void 0 && question.question_id === openedQuestion?.question_id) return !1;
 let saved = questionActivitySubject(question);
@@ -147214,7 +147322,18 @@ let top = exact.getBoundingClientRect().top, frame = viewport.getBoundingClientR
 (top < frame.top || top >= frame.bottom) && (viewport.scrollTop += top - frame.top);
 }
 (exact ?? card2)?.focus({ preventScroll: !0 });
-}, [selection, reading]), /* @__PURE__ */ (0, import_jsx_runtime111.jsx)("section", { className: "activity-panel-selected", "aria-label": "".concat(name, " activity"), ref: panel, children: /* @__PURE__ */ (0, import_jsx_runtime111.jsx)(ActivityDetails, { active, hidden: !1, cards: [card], reading, focusHandle: null, onFocusHandled: agents.consumeActivityFocus }) });
+}, [selection, reading]), /* @__PURE__ */ (0, import_jsx_runtime111.jsx)("section", { className: "activity-panel-selected", "aria-label": "".concat(name, " activity"), ref: panel, children: /* @__PURE__ */ (0, import_jsx_runtime111.jsx)(
+ActivityDetails,
+{
+active,
+hidden: !1,
+cards: [card],
+intro: discardNotice,
+reading,
+focusHandle: null,
+onFocusHandled: agents.consumeActivityFocus
+}
+) });
 }
 function AgentQuestion({ name, question, subjectTitle, primary, props, onRead, onReplySubmit }) {
 let { agents, workspace, disabled } = props, key = personReplyKey(question), titleID = (0, import_react84.useId)(), replyOpenedHere = (0, import_react84.useRef)(!1), draft = agents.state.agentComposerKey === key ? agents.state.agentMessageDrafts.get(key) : void 0, unavailable = disabled || workspace.team.chorus_status === "unavailable";
@@ -147257,7 +147376,7 @@ let questions = document.querySelectorAll("#highbay-agents [data-activity-panel-
 return isVisibleTarget(button) ? button : document.getElementById("highbay-team-toggle");
 });
 },
-children: hasSavedQuestionDraft(agents.state.agentMessageDrafts, question) ? "Continue" : "Respond"
+children: hasSavedQuestionDraft(agents.state.agentMessageDrafts, question) ? "Continue reply" : "Respond"
 }
 ),
 /* @__PURE__ */ (0, import_jsx_runtime111.jsx)(LinkButton, { variant: "text", onClick: (event) => onRead(event, teamMessageRefID(question.message)), children: "Open in Project channel" })
@@ -147299,7 +147418,7 @@ paused: "Paused",
 queued: "Queued"
 }[state.value.status], tone = agentActivityTone(role, state), action = tone === "you" && role.agent_state.type === "needs_terminal_input" ? terminal : void 0, recovery = restart ?? (role.agent_state.type === "recovery" ? start : void 0), step = state.type === "current" ? agentReportStep(state.value) : void 0, pendingStep = tone === "working" || step?.title === void 0 ? void 0 : step.count === void 0 ? step.title : "Step ".concat(step.count, " \xB7 ").concat(step.title), steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : [], checklistStatus = steps.length === 0 ? void 0 : state.type === "reported" ? agentReportHeading(state.value.last_report, subject, !0, props.changes, serviceTitles) : state.type === "current" && state.value.status === "between_steps" ? detail : void 0, compose = {
 id: "message",
-label: "Message",
+label: draftHasContent(agents.state.agentMessageDrafts.get(role.handle)) ? "Continue message" : "Message",
 disabled,
 onClick: () => agents.openAgentMessage(workspace.team, role)
 }, draft = agents.state.agentComposerKey === role.handle ? agents.state.agentMessageDrafts.get(role.handle) : void 0, roleView = {
@@ -149554,7 +149673,7 @@ var import_react95 = __toESM(require_react(), 1);
 
 var import_jsx_runtime121 = __toESM(require_jsx_runtime(), 1);
 function ArchitectWork({ work, showChecklist = !1, onMessage, onTerminal }) {
-let working = work.role.agent_state.type === "working", steps = work.state.type === "reported" ? work.state.value.last_report.steps : work.state.value.steps;
+let steps = work.state.type === "reported" ? work.state.value.last_report.steps : work.state.value.steps;
 return /* @__PURE__ */ (0, import_jsx_runtime121.jsxs)("section", { className: "architect-work", "aria-label": "Architect activity", children: [
 /* @__PURE__ */ (0, import_jsx_runtime121.jsxs)("div", { className: "architect-work-heading", children: [
 /* @__PURE__ */ (0, import_jsx_runtime121.jsx)(RoleAvatar, { role: "guide" }),
@@ -149562,7 +149681,15 @@ return /* @__PURE__ */ (0, import_jsx_runtime121.jsxs)("section", { className: "
 onMessage === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime121.jsx)(Button, { variant: "secondary", disabled: onMessage.disabled, onClick: onMessage.open, children: "Message" })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime121.jsx)("p", { children: architectStep(work, showChecklist) }),
-showChecklist ? /* @__PURE__ */ (0, import_jsx_runtime121.jsx)(ProgressChecklist, { steps, milestones: work.role.milestones, label: "Architect checklist", animate: working }) : null,
+showChecklist ? /* @__PURE__ */ (0, import_jsx_runtime121.jsx)(
+ProgressChecklist,
+{
+steps,
+milestones: work.role.milestones,
+label: "Architect checklist",
+currentMark: agentChecklistMark(work.role.agent_state)
+}
+) : null,
 onTerminal === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime121.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime121.jsx)(Button, { variant: "secondary", disabled: onTerminal.disabled, onClick: (event) => onTerminal.toggle(event.currentTarget), children: onTerminal.open ? "Close terminal" : "Open terminal" }) })
 ] });
 }
@@ -157570,7 +157697,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime149.jsxs)(WorkspaceStage, { layout:
 /* @__PURE__ */ (0, import_jsx_runtime149.jsxs)(StageLead, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime149.jsxs)("section", { className: "verification-progress-card surface-card", "aria-label": "Current check", children: [
 /* @__PURE__ */ (0, import_jsx_runtime149.jsx)("span", { className: "highbay-visually-hidden", role: "status", children: checklist.currentLabel }),
-/* @__PURE__ */ (0, import_jsx_runtime149.jsx)(ProgressChecklist, { steps: checklist.steps, animate: !offline })
+/* @__PURE__ */ (0, import_jsx_runtime149.jsx)(ProgressChecklist, { steps: checklist.steps, currentMark: offline ? "held" : "working" })
 ] }),
 earlier === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime149.jsxs)("section", { className: "verification-record", "aria-label": "Previous run", children: [
 /* @__PURE__ */ (0, import_jsx_runtime149.jsx)("h2", { className: "stage-eyebrow", children: "Previous run" }),

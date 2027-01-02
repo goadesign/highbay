@@ -18056,6 +18056,21 @@ test("Build Activity reads and replies to the exact Architect question across tw
   agents.replyToPersonQuestion(team, returnsQuestion);
   assert.equal(agents.state.agentMessageDrafts.get(agents.state.agentComposerKey).words, "Unsent returns reply.");
   agents.closeAgentMessage();
+  assert.match(render(agents), /Continue reply/, "Close leaves the reply available");
+  agents.replyToPersonQuestion(team, returnsQuestion);
+  const returnsKey = agents.state.agentComposerKey;
+  assert.equal(agents.state.agentMessageDrafts.get(returnsKey).words, "Unsent returns reply.");
+  const undoOpenReply = agents.discardAgentMessage(returnsKey);
+  assert.equal(agents.state.agentComposerKey, returnsKey, "Discard leaves the composer open");
+  assert.equal(agents.state.agentMessageDrafts.get(returnsKey).words, "");
+  assert.equal(undoOpenReply(), "restored");
+  assert.equal(agents.state.agentMessageDrafts.get(returnsKey).words, "Unsent returns reply.");
+  const superseded = agents.discardAgentMessage(returnsKey);
+  agents.setAgentMessageWords(returnsKey, "A new reply in this tab.");
+  assert.equal(superseded(), "newer");
+  assert.equal(agents.state.agentMessageDrafts.get(returnsKey).words, "A new reply in this tab.");
+  agents.closeAgentMessage();
+  agents.discardAgentMessage(returnsKey);
   workspace.waiting = [];
 
   storage.set(storageKey.replace("combined-build", "another-project"), storage.get(storageKey));
@@ -18072,14 +18087,24 @@ test("Build Activity reads and replies to the exact Architect question across tw
   team.recent_messages[0] = { ...team.recent_messages[0], sent_at_ms: ordersQuestion.message.sent_at_ms + 1 };
   assert.match(render(reload), /Original post is unavailable\./);
   assert.doesNotMatch(render(reload), /Open original in Project channel/, "reused channel sequence must not link to a different post");
-  reload.discardAgentMessage("person-question:q-orders");
+  const undoOrders = reload.discardAgentMessage("person-question:q-orders");
   assert.equal(storage.has(storageKey), false);
   assert.equal(reload.state.channelDraft.words, "Unsent team message");
+  assert.doesNotMatch(render(reload), /data-activity-unsent/);
+  assert.equal(undoOrders(), "restored");
+  assert.equal(JSON.parse(storage.get(storageKey))[0], draft);
+  assert.match(render(reload), /data-activity-unsent.*Unsent reply/s);
+  const recoverOrders = reload.discardAgentMessage("person-question:q-orders");
+  const newer = JSON.stringify(["A newer draft from the other tab.", ordersQuestion.message.seq, ordersQuestion.message.sent_at_ms]);
+  storage.set(storageKey, newer);
+  assert.equal(recoverOrders(), "newer");
+  assert.equal(storage.get(storageKey), newer);
   assert.doesNotMatch(render(reload), /data-activity-unsent/);
   workspace.waiting = [{ request: { type: "person_question", value: returnsQuestion } }];
   reload.replyToPersonQuestion(team, returnsQuestion);
   const fileReply = reload.state.agentComposerKey;
-  reload.setAgentMessageFiles(fileReply, [new File(["Approve after inspection."], "approval-notes.txt")]);
+  const approval = new File(["Approve after inspection."], "approval-notes.txt");
+  reload.setAgentMessageFiles(fileReply, [approval]);
   assert.deepEqual(Array.from(reload.activityAttachmentNames()), ["approval-notes.txt"]);
   const { createWorkspaceDraftRecovery } = bundleChannelModule("src/workspace-draft-recovery.ts", storage);
   const recovery = createWorkspaceDraftRecovery({
@@ -18099,9 +18124,12 @@ test("Build Activity reads and replies to the exact Architect question across tw
   reload.openActivity();
   assert.match(render(reload), /data-activity-unsent.*approval-notes\.txt.*Discard draft/s);
   assert.doesNotMatch(render(reload), /Copy draft/, "there are no words to copy");
-  reload.discardAgentMessage(fileReply);
+  const undoFile = reload.discardAgentMessage(fileReply);
   assert.deepEqual(Array.from(reload.activityAttachmentNames()), []);
   assert.doesNotMatch(render(reload), /data-activity-unsent/);
+  assert.equal(undoFile(), "restored");
+  assert.equal(reload.state.agentMessageDrafts.get(fileReply).files[0], approval);
+  assert.match(render(reload), /data-activity-unsent.*approval-notes\.txt/s);
   assert.equal(sent.length, 2, "reopening or discarding an unsent reply never posts to Chorus");
 });
 
@@ -32801,7 +32829,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       "initial auto-follow selects blocked service row");
     assert.equal(detail().textContent.includes("Add loan validation"), false,
       "the activity panel owns the Builder's live checklist");
-    assert.ok(detail().querySelector('[data-animated="true"]') === null,
+    assert.ok(detail().querySelector('[data-current-mark="working"]') === null,
       "needs_you Builder checklist stays motionless");
 
     // 2. Clicking Catalog switches detail pane and sticks even when phase changes to verifying on same targetID.
@@ -32809,7 +32837,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     React.act(() => { catalogTab.click(); });
     assert.equal(detail().getAttribute("data-build-row"), "service:catalog");
     assert.equal(catalogTab.getAttribute("aria-selected"), "true");
-    assert.ok(detail().querySelector('[data-animated="true"]') === null,
+    assert.ok(detail().querySelector('[data-current-mark="working"]') === null,
       "the Build task list stays motionless");
 
     React.act(() => { root.render(React.createElement(BuildView, { ...baseProps, phase: "verifying" })); });
@@ -33052,6 +33080,19 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     renderLoans(undefined);
     React.act(() => { host.querySelector('[id="build-tab-service:loans"]').click(); });
     assert.ok(detail().querySelector('[aria-label="Builder checklist"]'), "the Loans row shows its checklist");
+    const currentStep = () => detail().querySelector('[aria-label="Builder checklist"] [aria-current="step"]');
+    assert.equal(currentStep().dataset.currentMark, "waiting", "waiting state comes from the agent, even without a blocker");
+    assert.ok(currentStep().querySelector('.progress-step-mark [data-icon="warn"]'));
+    renderLoans(undefined, { ...loansRole, agent_state: { type: "starting", value: {} } });
+    assert.equal(currentStep().dataset.currentMark, "working");
+    renderLoans(undefined, { ...loansRole, agent_state: { type: "working", value: {} } });
+    assert.equal(currentStep().dataset.currentMark, "working");
+    for (const type of ["paused", "idle", "status_unavailable"]) {
+      renderLoans(undefined, { ...loansRole, agent_state: { type, value: {} } });
+      assert.equal(currentStep().dataset.currentMark, "neutral", type);
+      assert.equal(currentStep().querySelector(".progress-step-mark svg"), null);
+    }
+    renderLoans(undefined);
     const settled = aboveTerminal();
     renderLoans(waitingLoans.blocker);
     assert.ok(terminalRow().textContent.includes("Waiting for your input."),

@@ -1,8 +1,11 @@
 import React, { useContext, useEffect, useId, useRef, useState } from "react";
 import { attachmentError } from "./domain/attachments";
-import { teamMessageRefID } from "./domain/conversation";
+import { teamMessageRefID, teamMessageRefKey } from "./domain/conversation";
 import type { AgentMessageDraft } from "./features/agents/message-draft";
-import { Button, FileInput, Icon, LinkButton, MessageReplyUnconfirmed, ProjectChannelAudience, Textarea, WorkspaceReloadContext } from "./ui";
+import {
+  Button, DiscardButton, DiscardedNotice, FileInput, Icon, LinkButton, MessageReplyUnconfirmed, ProjectChannelAudience,
+  Textarea, useDiscardUndo, WorkspaceReloadContext,
+} from "./ui";
 import type { AgentsController } from "./workspace-agents-controller";
 
 // ActivityMessageComposer keeps a reply connected to the message it opened on.
@@ -33,6 +36,7 @@ export function ActivityMessageComposer({ name, draftKey, agents, showParentLink
   const fieldReadOnly = readOnly || draft.sending;
   const canSend = !disabled && !fieldReadOnly && !requiresReload && draft.words.trim() !== "";
   const parent = draft.parent;
+  const undo = useDiscardUndo(JSON.stringify([draft.storageKey, parent && teamMessageRefKey(parent)]));
   useEffect(() => { if (focusOnOpen) field.current?.focus(); }, [focusOnOpen]);
 
   function afterClose() {
@@ -71,7 +75,10 @@ export function ActivityMessageComposer({ name, draftKey, agents, showParentLink
           placeholder={fieldReadOnly ? undefined : response ? `Write your reply to ${name}…`
             : parent === undefined ? "Write a message" : "Write a reply"}
           rows={2} maxLength={maxLength}
-          readOnly={fieldReadOnly} onChange={(event) => agents.setAgentMessageWords(draftKey, event.currentTarget.value)}
+          readOnly={fieldReadOnly} onChange={(event) => {
+            if (undo.slot !== undefined) undo.withdraw();
+            agents.setAgentMessageWords(draftKey, event.currentTarget.value);
+          }}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing || event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return;
             event.preventDefault();
@@ -101,18 +108,25 @@ export function ActivityMessageComposer({ name, draftKey, agents, showParentLink
             <Icon name="paperclip" /> Attach
           </Button>
           <p id={audienceID} className="response-audience">Posts to Project channel</p>
-        </> : (
+        </> : <>
           <Button variant="secondary" disabled={draft.sending} onClick={() => {
             const restoreFocus = afterClose();
             agents.closeAgentMessage();
             restoreFocus();
-          }}>Cancel</Button>
-        )}
+          }}>Close</Button>
+          {draft.words === "" ? null : <DiscardButton undo={undo} disabled={fieldReadOnly} discard={() => {
+            const restore = agents.discardAgentMessage(draftKey);
+            if (restore !== undefined) return {
+              slot: draftKey, name: "Draft", words: draft.words, files: draft.files, restore, control: () => field.current,
+            };
+          }} />}
+        </>}
         <Button type="submit" variant={draft.unconfirmed ? "secondary" : "primary"} disabled={!canSend}>
           {draft.sending ? "Sending…" : draft.unconfirmed ? "Send again" : "Send"}
           {response && !draft.sending && !draft.unconfirmed ? <span className="channel-send-hint" aria-hidden="true"><kbd>{shortcut}</kbd><kbd>↵</kbd></span> : null}
         </Button>
       </div>
+      {response ? null : <DiscardedNotice undo={undo} />}
       {fileError === null ? null : <p className="workspace-error" role="alert">{fileError}</p>}
       {draft.unconfirmed && !draft.sending ? <MessageReplyUnconfirmed action="open-channel" onAction={agents.openChannelFrom} /> : null}
       {draft.error === undefined ? null : <p className="workspace-error" role="alert">{draft.error}</p>}

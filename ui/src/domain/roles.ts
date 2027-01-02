@@ -19,6 +19,17 @@ export type ConfigurableAgentRole = Exclude<AgentRole, "test_repair" | "legacy_c
 // needsYouLabel names work that requires the person to act.
 export const needsYouLabel = "Needs you";
 
+// agentChecklistMark says how to mark an unfinished reported step from the
+// agent's current state. The report itself can outlast the agent's work.
+export function agentChecklistMark(state: TeamRoleState["agent_state"] | undefined) {
+  switch (state?.type) {
+    case "working":
+    case "starting": return "working";
+    case "needs_terminal_input": return "waiting";
+    default: return "neutral";
+  }
+}
+
 // isConfigurableAgentRole reports whether role supports Models choices and restart.
 export function isConfigurableAgentRole(role: AgentRole): role is ConfigurableAgentRole {
   return role !== "test_repair" && role !== "legacy_cleanup";
