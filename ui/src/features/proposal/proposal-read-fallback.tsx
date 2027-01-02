@@ -1,7 +1,7 @@
 // A proposal recovery view keeps the exact question and its unsent answer available.
 import { useId, type ReactNode } from "react";
 import type { StudioSnapshot } from "../../types";
-import { Button, FlowTimeline, StageLead, StageRail, TechnicalDetails, WorkspaceStage } from "../../ui";
+import { Button, FlowTimeline, RetryReadButton, StageLead, StageRail, TechnicalDetails, UnreadableState, WorkspaceStage } from "../../ui";
 import type { EarlierRequestStates } from "../../domain/earlier-requests";
 import type { WorkspaceAddress } from "../../domain/journey";
 import { subjectReadNotice, type designReloadNotice, type SubjectReadError } from "../../domain/subject-read";
@@ -21,10 +21,11 @@ export function ProposalVersionNotice({ onReview }: { onReview: () => void }) {
 // ProposalReadFallback keeps a saved answer accessible when its original form is unavailable.
 export function ProposalReadFallback({
   error, designReload, answers, notice, receipt, earlierDesign, decisionKey, earlierRequests, onNavigate, onRetry, openCurrent, onAsk,
+  onNewRequest,
 }: {
-  // error is the failed read: an unreadable request is named by its words
-  // alone, and a server fault keeps its output behind Technical details,
-  // after the earlier requests and the recovery actions.
+  // error is the failed read: an unreadable request shows its own notice with
+  // the one step that helps, and a server fault keeps its output behind
+  // Technical details, after the earlier requests and the recovery actions.
   error: SubjectReadError | null;
   designReload?: ReturnType<typeof designReloadNotice>;
   answers: readonly UnsentProposalAnswer[];
@@ -37,9 +38,10 @@ export function ProposalReadFallback({
   // without saying they caused the failure.
   earlierRequests?: Pick<EarlierRequestStates, "unreadable" | "missing">;
   onNavigate: (address: WorkspaceAddress) => void;
-  onRetry?: () => void;
+  onRetry?: () => Promise<unknown>;
   openCurrent?: { label: string; open: () => void };
   onAsk?: () => void;
+  onNewRequest: () => void;
 }) {
   const headingID = useId();
   const unreadableID = useId();
@@ -62,7 +64,9 @@ export function ProposalReadFallback({
       <StageLead>
         {notice !== undefined ? (
           <h1 id={draftHeading === undefined ? undefined : headingID}>{noticeHeading}</h1>
-        ) : error === null ? <p>Opening request…</p> : error.failure?.kind === "unreadable" ? <div role="alert"><h1>{error.message}</h1></div> : (
+        ) : error === null ? <p>Opening request…</p> : error.failure?.kind === "unreadable" ? (
+          <UnreadableState state={error.failure.state} page onRetry={onRetry} onNewRequest={onNewRequest} />
+        ) : (
           <>
             {/* A refusal announces its own words; otherwise the heading is the announced summary. */}
             {details === undefined ? (
@@ -94,9 +98,9 @@ export function ProposalReadFallback({
           );
         })}
         {notice}
-        {onRetry === undefined ? null : (
+        {onRetry === undefined || error?.failure?.kind === "unreadable" ? null : (
           <div className="workspace-actions">
-            {designReload === undefined ? <Button variant="primary" onClick={onRetry}>Retry</Button> : null}
+            {designReload === undefined ? <RetryReadButton variant="primary" label="Retry" onRetry={onRetry} /> : null}
             {openCurrent === undefined ? null : <Button variant="secondary" onClick={openCurrent.open}>{openCurrent.label}</Button>}
             {onAsk === undefined ? null : <Button variant="ghost" onClick={onAsk}>Ask the Architect</Button>}
           </div>

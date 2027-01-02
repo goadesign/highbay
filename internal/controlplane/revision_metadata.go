@@ -30,8 +30,9 @@ type savedArchitecture struct {
 }
 
 // validateRevisionMetadata accepts an intent saved before design evaluation
-// or a complete saved design. It checks metadata independently of today's
-// guide draft, so a later Drop cannot invalidate an earlier revision.
+// or a complete saved design, which names its saved evaluation. It checks
+// metadata independently of today's guide draft, so a later Drop cannot
+// invalidate an earlier revision.
 func validateRevisionMetadata(
 	architecture *savedArchitecture, architectureDigest, designCommit string,
 	madeFrom *madeFromSnapshot, evaluation *evaluationReference,
@@ -42,8 +43,11 @@ func validateRevisionMetadata(
 	if (architecture == nil && architectureDigest == "") || designCommit == "" || madeFrom == nil {
 		return errors.New("architecture, design_commit and made_from must be present together")
 	}
-	if architectureDigest != "" && (architecture != nil || evaluation == nil) {
-		return errors.New("a referenced architecture must come from its saved design evaluation")
+	if evaluation == nil {
+		return errors.New("the saved design does not name its evaluation")
+	}
+	if architecture != nil && architectureDigest != "" {
+		return errors.New("an architecture is saved either in full or in its design evaluation")
 	}
 	digest := architectureDigest
 	if architecture != nil {

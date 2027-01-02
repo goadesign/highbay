@@ -1954,6 +1954,13 @@ func ValidateListChangesResultTransport(body *ListChangesResultTransport) (err e
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	for _, e := range body.UnreadableChanges {
+		if e != nil {
+			if err2 := ValidateUnreadableWorkspaceChangeTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	if body.DraftState != nil {
 		if !(*body.DraftState == "initialized" || *body.DraftState == "editing" || *body.DraftState == "evaluating_story" || *body.DraftState == "story_ready" || *body.DraftState == "story_failed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.draft_state", *body.DraftState, []any{"initialized", "editing", "evaluating_story", "story_ready", "story_failed"}))
@@ -11522,6 +11529,43 @@ func ValidateUnopenedDesignTransport(body *UnopenedDesignTransport) (err error) 
 	if body.GetStudioSnapshot != nil {
 		if err2 := ValidateChangeRevisionTransport(body.GetStudioSnapshot); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateUnreadableRecoveryTransport runs the validations defined on UnreadableRecoveryTransport.
+func ValidateUnreadableRecoveryTransport(body UnreadableRecoveryTransport) (err error) {
+	if !(string(body) == "retry" || string(body) == "reset_project" || string(body) == "new_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"retry", "reset_project", "new_request"}))
+	}
+	return
+}
+
+// ValidateUnreadableSubjectTransport runs the validations defined on UnreadableSubjectTransport.
+func ValidateUnreadableSubjectTransport(body UnreadableSubjectTransport) (err error) {
+	if !(string(body) == "request" || string(body) == "build_history") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"request", "build_history"}))
+	}
+	return
+}
+
+// ValidateUnreadableWorkspaceChangeTransport runs the validations defined on UnreadableWorkspaceChangeTransport.
+func ValidateUnreadableWorkspaceChangeTransport(body *UnreadableWorkspaceChangeTransport) (err error) {
+	if body.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+	}
+	if body.Recovery == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("recovery", "body"))
+	}
+	if body.Subject != nil {
+		if !(string(*body.Subject) == "request" || string(*body.Subject) == "build_history") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.subject", string(*body.Subject), []any{"request", "build_history"}))
+		}
+	}
+	if body.Recovery != nil {
+		if !(string(*body.Recovery) == "retry" || string(*body.Recovery) == "reset_project" || string(*body.Recovery) == "new_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.recovery", string(*body.Recovery), []any{"retry", "reset_project", "new_request"}))
 		}
 	}
 	return

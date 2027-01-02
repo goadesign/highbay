@@ -807,6 +807,7 @@ func (c *Client) BuildGetChangeRequest(ctx context.Context, v any) (*http.Reques
 // DecodeGetChangeResponse may return the following errors:
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - "saved_state_unreadable" (type *highbay.UnreadableSavedState): http.StatusInternalServerError
 //   - error: internal error
 func DecodeGetChangeResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
 	return decodeGetChangeResponse(decoder, restoreBody, nil)
@@ -880,6 +881,20 @@ func decodeGetChangeResponse(decoder func(*http.Response) goahttp.Decoder, resto
 				return nil, goahttp.ErrValidationError("highbay", "get_change", err)
 			}
 			return nil, NewGetChangeForbidden(&body)
+		case http.StatusInternalServerError:
+			var (
+				body GetChangeSavedStateUnreadableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_change", err)
+			}
+			err = ValidateGetChangeSavedStateUnreadableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_change", err)
+			}
+			return nil, NewGetChangeSavedStateUnreadable(&body)
 		default:
 			body, err := io.ReadAll(resp.Body)
 			if err != nil {
@@ -13924,6 +13939,7 @@ func EncodeReadSubmittedBriefRequest(encoder func(*http.Request) goahttp.Encoder
 // DecodeReadSubmittedBriefResponse may return the following errors:
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - "saved_state_unreadable" (type *highbay.UnreadableSavedState): http.StatusInternalServerError
 //   - error: internal error
 func DecodeReadSubmittedBriefResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
 	return decodeReadSubmittedBriefResponse(decoder, restoreBody, nil)
@@ -13997,6 +14013,20 @@ func decodeReadSubmittedBriefResponse(decoder func(*http.Response) goahttp.Decod
 				return nil, goahttp.ErrValidationError("highbay", "read_submitted_brief", err)
 			}
 			return nil, NewReadSubmittedBriefForbidden(&body)
+		case http.StatusInternalServerError:
+			var (
+				body ReadSubmittedBriefSavedStateUnreadableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "read_submitted_brief", err)
+			}
+			err = ValidateReadSubmittedBriefSavedStateUnreadableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "read_submitted_brief", err)
+			}
+			return nil, NewReadSubmittedBriefSavedStateUnreadable(&body)
 		default:
 			body, err := io.ReadAll(resp.Body)
 			if err != nil {
@@ -32004,6 +32034,20 @@ func unmarshalVerificationScenariosResponseBodyToHighbayVerificationScenarios(v 
 	return res
 }
 
+// unmarshalUnreadableWorkspaceChangeResponseBodyToHighbayUnreadableWorkspaceChange
+// builds a value of type *highbay.UnreadableWorkspaceChange from a value of
+// type *UnreadableWorkspaceChangeResponseBody.
+func unmarshalUnreadableWorkspaceChangeResponseBodyToHighbayUnreadableWorkspaceChange(v *UnreadableWorkspaceChangeResponseBody) *highbay.UnreadableWorkspaceChange {
+	res := &highbay.UnreadableWorkspaceChange{
+		Subject:  highbay.UnreadableSubject(*v.Subject),
+		Recovery: highbay.UnreadableRecovery(*v.Recovery),
+		ChangeID: v.ChangeID,
+		Summary:  v.Summary,
+	}
+
+	return res
+}
+
 // unmarshalC4ContainerResponseBodyToHighbayC4Container builds a value of type
 // *highbay.C4Container from a value of type *C4ContainerResponseBody.
 func unmarshalC4ContainerResponseBodyToHighbayC4Container(v *C4ContainerResponseBody) *highbay.C4Container {
@@ -35656,18 +35700,6 @@ func unmarshalWorkspaceVerdictResponseBodyToHighbayWorkspaceVerdict(v *Workspace
 	}
 	if v.BlockingDefectProposal != nil {
 		res.BlockingDefectProposal = unmarshalWorkspaceProposalResponseBodyToHighbayWorkspaceProposal(v.BlockingDefectProposal)
-	}
-
-	return res
-}
-
-// unmarshalUnreadableWorkspaceChangeResponseBodyToHighbayUnreadableWorkspaceChange
-// builds a value of type *highbay.UnreadableWorkspaceChange from a value of
-// type *UnreadableWorkspaceChangeResponseBody.
-func unmarshalUnreadableWorkspaceChangeResponseBodyToHighbayUnreadableWorkspaceChange(v *UnreadableWorkspaceChangeResponseBody) *highbay.UnreadableWorkspaceChange {
-	res := &highbay.UnreadableWorkspaceChange{
-		ChangeID: v.ChangeID,
-		Summary:  v.Summary,
 	}
 
 	return res

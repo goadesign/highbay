@@ -126,15 +126,7 @@ func TestListChangesKeepsEarlierRevisionRuns(t *testing.T) {
 	require.NotNil(t, initial.Changes[0].LatestVerification)
 	assert.True(t, initial.Changes[0].LatestVerification.InputsCurrent)
 
-	second, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
-		ChangeID: first.ChangeID, RequestRevision: first.RequestRevision, Answers: map[string]string{},
-		Examples: append(first.Examples, &genhighbay.AcceptanceExample{
-			ID: "check_02", Scenario: "Refund over the limit", InputSummary: "Order total $50.01",
-			ExpectedOutcome: "Waits for a manager", VerificationKind: "deterministic",
-		}),
-	})
-	require.NoError(t, err)
-	require.NotEqual(t, first.RequestRevision, second.RequestRevision)
+	second := agreeToExample(t, cp, first, "Waits for a manager")
 	list, err := cp.ListChanges(user)
 	require.NoError(t, err)
 	assert.Equal(t, second.RequestRevision, list.Changes[0].RequestRevision)

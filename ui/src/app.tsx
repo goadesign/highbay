@@ -30,7 +30,7 @@ import { replyUnconfirmed } from "./transport";
 import { createAdoptionController, workspaceAfterDiscard } from "./workspace-adoption-controller";
 import { createAgentSurfaces } from "./workspace-agent-surfaces";
 import { createSetAsideController } from "./workspace-set-aside-controller";
-import { createBriefController } from "./workspace-brief-controller";
+import { createBriefController, openRequestForm } from "./workspace-brief-controller";
 import { createProposalAgreement } from "./workspace-agreement-review";
 import { createProposalReplyChecks } from "./workspace-proposal-replies";
 import { admissionNotice, buildErrorNotice, designBuildRecovery, visibleAddition, type BuildAdmissionNotice, type BuildErrorNotice, type ProposalActionNotice } from "./workspace-build-admission";
@@ -374,6 +374,8 @@ function openWorkspace(
         announceProposalUpdate(selected, read.selected);
         if (read.selected !== undefined) { selected = read.selected; refreshedCard = read.selected.card !== undefined; }
         subjectError = read.subjectError;
+        // Unreadable saved state shows its notice even if the design was open.
+        if (subjectError?.failure?.kind === "unreadable") selected = null;
         if (read.followAddress !== undefined) {
           address = read.followAddress;
           if (refreshRequest?.controller === controller) refreshRequest.address = address;
@@ -775,13 +777,7 @@ function openWorkspace(
           pausedBuild={targetProgress?.paused && !showBuild ? buildAddress : undefined}
           onNavigate={navigate} onSupport={companion.openSupport}
           onReference={() => { adoption.closeEvidence(); companion.state.referenceOpen = true; render(); }}
-          onNewChange={() => {
-            navigate({ kind: "project" });
-            window.requestAnimationFrame(() => {
-              const field = document.querySelector("textarea[name=brief]");
-              if (field instanceof HTMLTextAreaElement) field.focus();
-            });
-          }}
+          onNewChange={() => openRequestForm(navigate)}
         />
         {!showChangeHeader || stage === undefined ? null : (
           <ChangeHeader

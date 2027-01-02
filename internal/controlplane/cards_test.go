@@ -61,7 +61,6 @@ func TestCardsSurviveANewControlPlane(t *testing.T) {
 	first, err := newControlPlaneFixture(opts)
 	require.NoError(t, err)
 	proposed := saveProposedCardFixture(t, first, "alice@example.com", "chg", "Refunds up to $50 are instant.", analysis)
-	proposed = attachBuildSnapshot(t, first, proposed.ChangeID)
 	require.Equal(t, StatusNeedsConfirmation, proposed.Status)
 	confirmed, err := first.ConfirmIntent(alice, &genhighbay.ConfirmIntentPayload{
 		ChangeID: "chg", RequestRevision: proposed.RequestRevision,
@@ -70,6 +69,8 @@ func TestCardsSurviveANewControlPlane(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Equal(t, StatusConfirmed, confirmed.Status)
+	// An answered question and a design can't be agreed together.
+	confirmed = attachBuildSnapshot(t, first, confirmed.ChangeID)
 	saveStoredBuildFixture(t, first, confirmed)
 	candidate := commitBuilderCandidateFixture(t, first, confirmed)
 	beforeCard := mustGetChange(t, first, alice, confirmed.ChangeID)
@@ -106,7 +107,7 @@ func TestCardsSurviveANewControlPlane(t *testing.T) {
 	saved := loadMetadataRecord(t, restarted, confirmed.ChangeID)
 	opID := seedStoryRefreshForTest(t, restarted, "alice@example.com", storyRefreshStateSucceeded, saved.stories, "")
 	_, err = proposeWithBriefFixture(t, restarted, alice, "Again.", &genhighbay.ProposeChangePayload{
-		ChangeID: "chg", Analysis: analysis, StoryRefreshOpID: &opID,
+		ChangeID: "chg", Analysis: refundAnalysis("Refunds up to $50 are instant."), StoryRefreshOpID: &opID,
 	})
 	assert.ErrorContains(t, err, "already exists")
 	unchanged := mustGetChange(t, restarted, alice, confirmed.ChangeID)
@@ -297,6 +298,7 @@ func TestUnreadableCardsAreErrors(t *testing.T) {
 		want    string
 	}{
 		{"not JSON", "{", "decode change card"},
+		{"null", "null", "does not hold that card"},
 		{"another card's content", `{"card":{"ChangeID":"other"},"owner":"alice@example.com"}`, "does not hold that card"},
 		{"trailing data", saved + "}", "trailing data"},
 		{"content changed after saving", strings.Replace(saved, "Refunds up to $50 are instant.", "Refunds up to $500 are instant.", 1), "does not match its request_revision"},
@@ -316,8 +318,12 @@ func TestUnreadableCardsAreErrors(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			cp := newControlPlane(t, Options{})
 			require.NoError(t, os.WriteFile(cp.cards.path("chg"), []byte(c.content), 0o600))
-			_, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
+			_, _, err := cp.cards.loadWorkflow("chg")
 			assert.ErrorContains(t, err, c.want)
+			_, err = cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
+			var unreadable *genhighbay.UnreadableSavedState
+			require.ErrorAs(t, err, &unreadable)
+			assert.Equal(t, genhighbay.UnreadableRecovery("reset_project"), unreadable.State.Recovery)
 		})
 	}
 }
@@ -388,6 +394,10 @@ func TestWorkspaceRecordIgnoresRemovedFields(t *testing.T) {
 	_, found, err := cp.readWorkspaceRecord()
 	require.NoError(t, err)
 	assert.True(t, found)
+
+	require.NoError(t, os.WriteFile(filepath.Join(cp.cards.dir, workspaceRecordFile), []byte("null"), 0o600))
+	_, _, err = cp.readWorkspaceRecord()
+	assert.ErrorContains(t, err, "the record is null", "a null record is not an initialized project")
 }
 
 // TestAdoptionIgnoresRemovedFields proves the saved adoption record carrying
@@ -600,9 +610,10 @@ func TestASavedApprovalNeedsAPromotionTarget(t *testing.T) {
 	assert.Equal(t, approved, got, "the rest of the card is served with unverified_approval")
 }
 
-// TestSavedApprovalReadsItsRunWithoutAnOpenBuild checks that saved approval
-// evidence remains readable after the build that produced it is closed.
-func TestSavedApprovalReadsItsRunWithoutAnOpenBuild(t *testing.T) {
+// TestASavedApprovalNeedsItsReadableRun checks that get_change returns a saved
+// approval while its run can be read, and returns it as unverified with the
+// reason once the run's request is gone.
+func TestASavedApprovalNeedsItsReadableRun(t *testing.T) {
 	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	artifactDigest := strings.Repeat("e", 64)
@@ -613,7 +624,6 @@ func TestSavedApprovalReadsItsRunWithoutAnOpenBuild(t *testing.T) {
 		ApprovedBy: "alice@example.com", CandidateCommit: strings.Repeat("c", 40),
 		SuiteID: "orders", SuiteCommit: cfg.Plan.SuiteCommit, Environment: "sim", Artifacts: target.artifacts,
 	})
-	require.NoError(t, os.Remove(filepath.Join(cp.cards.dir, openBuildRecordFile)))
 	got := mustGetChange(t, cp, alice, "chg")
 	assert.Equal(t, approved.Approval, got.Approval)
 	require.NoError(t, os.Remove(filepath.Join(cp.runsDir, approved.Approval.RunID, "request.json")))

@@ -522,7 +522,10 @@ func (c *ControlPlane) newestDraftDesign(
 	ctx context.Context, start madeFromStart, entries map[string][]madeFromVersion,
 ) (map[string]string, *madeFromSnapshot, string, error) {
 	c.mu.RLock()
-	records, err := c.cards.all()
+	records, unreadable, err := c.cards.scan()
+	if err == nil && len(unreadable) != 0 {
+		err = c.refuseUnreadableDesign(ctx, unreadable)
+	}
 	c.mu.RUnlock()
 	if err != nil {
 		return nil, nil, "", err

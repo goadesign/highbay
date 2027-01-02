@@ -600,7 +600,7 @@ func readProjectBuildsFile(cardsDir string) (projectBuilds, error) {
 	if err := errors.Join(readErr, f.Close()); err != nil {
 		return projectBuilds{}, fmt.Errorf("read project builds: %w", err)
 	}
-	var state projectBuilds
+	var state *projectBuilds
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	if err := decoder.Decode(&state); err != nil {
 		return projectBuilds{}, fmt.Errorf("decode project builds: %w", err)
@@ -608,34 +608,13 @@ func readProjectBuildsFile(cardsDir string) (projectBuilds, error) {
 	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		return projectBuilds{}, errors.New("decode project builds: trailing data")
 	}
-	if err := validateProjectBuilds(state); err != nil {
+	if state == nil {
+		return projectBuilds{}, errors.New("decode project builds: the record is null")
+	}
+	if err := validateProjectBuilds(*state); err != nil {
 		return projectBuilds{}, err
 	}
-	return state, nil
-}
-
-// setAsideUnreadableBuildFile renames the project build record next to
-// itself (build.json.unreadable-<UTC time>) after a failed load, keeping the
-// bytes for inspection, so the next build starts empty instead of the
-// project being unable to start any build again. Only a build start calls
-// it: reads never rename, and saving progress over an unreadable history
-// still refuses in loadProjectBuilds. A missing record is not an error.
-func (s *cardStore) setAsideUnreadableBuildFile() error {
-	if s.lock == nil {
-		return errCardsClosed
-	}
-	name := openBuildRecordFile + ".unreadable-" + time.Now().UTC().Format("20060102T150405.999999999Z")
-	err := os.Rename(filepath.Join(s.dir, openBuildRecordFile), filepath.Join(s.dir, name))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("set aside unreadable project builds: %w", err)
-	}
-	if err := syncDir(s.dir); err != nil {
-		return fmt.Errorf("set aside unreadable project builds: %w", err)
-	}
-	return nil
+	return *state, nil
 }
 
 // saveOpenBuild saves worker progress while preserving the other project build

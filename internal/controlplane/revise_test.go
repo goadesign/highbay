@@ -203,12 +203,13 @@ func TestReviseChangeSavesARevisionThatOnlyItsContentDetermines(t *testing.T) {
 	assert.Empty(t, stored.proposed.card.Answers)
 	assert.Nil(t, stored.proposed.card.Approval, "the proposed revision carries no approval")
 
-	// R1 -> R2 -> R3, where R3 repeats R1's content exactly.
+	// R1 -> R2 -> R3, where R3 repeats R1's content exactly. Only a request
+	// without a design asks questions, so these have no project folder.
+	cp = newControlPlane(t, Options{})
 	question := func(q string) *genhighbay.CP1AnalysisAmbiguity {
 		return &genhighbay.CP1AnalysisAmbiguity{Question: q, Options: []string{"item_subtotal", "order_total"}}
 	}
 	r1 := saveProposedCardFixture(t, cp, "alice@example.com", "rev", "Refunds up to $50 are instant.", refundAnalysis("Refunds up to $50 are instant.", question("Is the limit the item subtotal or the order total?")))
-	r1 = attachBuildSnapshot(t, cp, "rev")
 	require.Equal(t, StatusNeedsConfirmation, r1.Status)
 	check01 := "check_01"
 	r2, err := testchange.OpenedDesignCard(cp.ReviseChange(alice, &genhighbay.ReviseChangePayload{
@@ -327,11 +328,8 @@ func TestSavedStoriesStayPairedWithTheirSourceAcrossConfirmAndRevise(t *testing.
 		ChangeID:         "chg-story-saved",
 		StoryRefreshOpID: &opID,
 		Analysis: &genhighbay.CP1Analysis{
-			Summary: "Refunds up to $50 are instant; larger refunds wait for a manager.",
-			Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{{
-				Question: "Is the limit the item subtotal or the order total?",
-				Options:  []string{"item_subtotal", "order_total"},
-			}},
+			Summary:     "Refunds up to $50 are instant; larger refunds wait for a manager.",
+			Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
 			Examples: []*genhighbay.CP1AnalysisExample{{
 				Scenario:         "Refund at the limit",
 				InputSummary:     "Order total $50.00",
@@ -342,6 +340,7 @@ func TestSavedStoriesStayPairedWithTheirSourceAcrossConfirmAndRevise(t *testing.
 		},
 	})
 	require.NoError(t, err)
+	makeAgreeable(t, seedCP, "chg-story-saved", "instant-refund")
 	savedBytes, err := os.ReadFile(seedCP.cards.path("chg-story-saved"))
 	require.NoError(t, err)
 	require.NoError(t, seedCP.Close())
@@ -364,7 +363,7 @@ func TestSavedStoriesStayPairedWithTheirSourceAcrossConfirmAndRevise(t *testing.
 	confirmed, err := cp.ConfirmIntent(alice, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        "chg-story-saved",
 		RequestRevision: proposed.RequestRevision,
-		Answers:         map[string]string{"chg-story-saved-ambiguity-01": "item_subtotal"},
+		Answers:         map[string]string{},
 		Examples:        loaded.Examples,
 	})
 	require.NoError(t, err)
@@ -406,7 +405,7 @@ func TestSavedStoriesStayPairedWithTheirSourceAcrossConfirmAndRevise(t *testing.
 	// Modifying any Story field on disk invalidates the saved request_revision.
 	tampered := strings.Replace(string(savedBytes), "Store credit is issued immediately", "Cash refund is issued immediately", 1)
 	require.NoError(t, os.WriteFile(cp.cards.path("chg-story-saved"), []byte(tampered), 0o600))
-	_, err = cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg-story-saved"})
+	_, _, err = cp.cards.loadWorkflow("chg-story-saved")
 	assert.ErrorContains(t, err, "does not match its request_revision")
 
 }
@@ -421,9 +420,7 @@ func TestStoryWithActorsAndNoFlowsSurvivesReloadAndIdenticalRevision(t *testing.
 	cardsDir := t.TempDir()
 	stories := sampleAdoptedStories()
 	stories[0].Flows = nil
-	analysis := refundAnalysis("Define the refund participants.", &genhighbay.CP1AnalysisAmbiguity{
-		Question: "Who reviews a refund?", Options: []string{"manager", "support"},
-	})
+	analysis := refundAnalysis("Define the refund participants.")
 	first := newControlPlane(t, Options{CardsDir: cardsDir, WorkspaceDir: workspace})
 	opID := seedStoryRefreshForTest(t, first, "alice@example.com", storyRefreshStateSucceeded, stories, "")
 	card, err := proposeWithBriefFixture(t, first, alice, "Define the refund participants.", &genhighbay.ProposeChangePayload{
@@ -876,6 +873,7 @@ func seedStoryRefreshForTest(
 		files:          files,
 		entryDir:       snapshot.entryDir,
 		architecture:   &savedArchitecture{DesignDigest: digest},
+		systemEval:     evaluationFixture(),
 		madeFrom:       &madeFromSnapshot{Start: madeFrom.Start, Entries: madeFrom.Entries},
 		listWrite:      madeFrom.Write,
 	}
@@ -993,6 +991,7 @@ func TestReviseChangeRecordsTheRevisionNote(t *testing.T) {
 	require.NotNil(t, reloaded.ProposedRevision.RevisionNote, "the note survives a reload")
 	assert.Equal(t, note, *reloaded.ProposedRevision.RevisionNote)
 
+	makeAgreeable(t, reopened, "chg", "refund-approval")
 	adopted, err := reopened.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: "chg", RequestRevision: reloaded.ProposedRevision.RequestRevision,
 		Answers: map[string]string{}, Examples: reloaded.ProposedRevision.Examples,

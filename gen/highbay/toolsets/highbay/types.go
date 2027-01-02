@@ -976,11 +976,12 @@ type (
 		// starting commit. Absent before its checks pass or after the Architect frames
 		// it.
 		MigrationToFrame *MigrationAssignment
-		// Saved Change Cards and pending briefs that could not be read and are omitted
-		// from changes and designing. Each entry carries the change_id established
-		// from its matching brief or, when the card itself read but its original brief
-		// did not, from the card; an entry without one still means this list is short.
-		// Empty when every saved record read.
+		// Saved requests that could not be read and are omitted from changes and
+		// designing, and the project's build history when it could not be read. Each
+		// entry names the way to go on. A request entry carries the change_id
+		// established from its matching brief or, when the card itself read but its
+		// original brief did not, from the card; a request entry without one still
+		// means this list is short. Empty when every saved record read.
 		UnreadableChanges []*UnreadableWorkspaceChange
 		// Opaque value for change detection. It changes when briefs, Change Cards,
 		// build targets, verification, agreement placement, the project branch, the
@@ -4986,13 +4987,20 @@ type (
 		// Arguments to call get_studio_snapshot for the saved proposal's overview.
 		GetStudioSnapshot *ChangeRevision
 	}
+	// UnreadableRecovery is a nested type used by the generated JSON contract.
+	UnreadableRecovery = string
+	// UnreadableSubject is a nested type used by the generated JSON contract.
+	UnreadableSubject = string
 	// UnreadableWorkspaceChange is a nested type used by the generated JSON contract.
 	UnreadableWorkspaceChange = struct {
-		// Identifier of the owner's matching brief, when it can be established.
+		// What could not be read.
+		Subject UnreadableSubject
+		// What the project owner can do about it.
+		Recovery UnreadableRecovery
+		// Identifier of the unreadable request, when its brief or Change Card
+		// establishes it.
 		ChangeID *string
-		// The matching owner's brief's first line, when it can be established; for the
-		// build-history row, the sentence describing what could not be read and what
-		// starting the next build does with it.
+		// First line of the request's submitted text, when that text can be read.
 		Summary *string
 	}
 	// UnsavedEarlierRepositoryCheck is a nested type used by the generated JSON contract.

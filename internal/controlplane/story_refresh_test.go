@@ -1197,8 +1197,6 @@ func TestStoryRefreshAdoptsStoryOnlyAndNonStorySnapshotsWhilePreviewRejectsStory
 	require.NoError(t, err)
 	assert.NotEqual(t, withoutStoryRevision, cardWithStory.RequestRevision)
 
-	cardWithStory, err = cp.ConfirmIntent(alice, &genhighbay.ConfirmIntentPayload{ChangeID: cardWithStory.ChangeID, RequestRevision: cardWithStory.RequestRevision, Answers: map[string]string{}, Examples: cardWithStory.Examples})
-	require.NoError(t, err)
 	_, err = cp.PreviewArchitecture(alice, &genhighbay.PreviewArchitecturePayload{
 		ChangeID:        cardWithStory.ChangeID,
 		RequestRevision: cardWithStory.RequestRevision,
@@ -1227,6 +1225,14 @@ var _ = Service("orders", func() {
 	wantNonStoryDigest := designeval.SnapshotDigest(nonStorySnapshot)
 
 	nonStoryOp := seedStoryRefreshForTest(t, cp, "alice@example.com", storyRefreshStateSucceeded, nil, "")
+	// A finished refresh records the designs saved before it, here the Story
+	// change's, and is reused only while they stay the same.
+	require.Len(t, cp.storyRefreshes, 1)
+	for _, op := range cp.storyRefreshes {
+		op.revisions, err = cp.draftRevisionOrder(t.Context(), "alice@example.com",
+			madeFromRecord{Write: op.listWrite, Start: op.madeFrom.Start, Entries: op.madeFrom.Entries})
+		require.NoError(t, err)
+	}
 	nonStoryStarted := callMCP("refresh_story")
 	require.NotNil(t, nonStoryStarted.OpID)
 	assert.Equal(t, nonStoryOp, *nonStoryStarted.OpID, "MCP refresh reuses the saved no-Story result")
@@ -1251,7 +1257,10 @@ var _ = Service("orders", func() {
 	emptyStories := *adoptedZero
 	emptyStories.Stories = []*genhighbay.StorySummary{}
 	savedZero := loadMetadataRecord(t, cp, adoptedZero.ChangeID)
-	emptyRevision, err := computeCanonicalRevision(&emptyStories, savedZero.owner, savedZero.designCommit)
+	emptyRevision, err := computeCanonicalRevisionWithEvidence(
+		&emptyStories, savedZero.owner, savedZero.designCommit, nil,
+		canonicalStorySummariesFromItems(emptyStories.Stories), nil, nil, savedZero.dependencyReview, nil, nil,
+	)
 	require.NoError(t, err)
 	assert.Equal(t, emptyRevision, adoptedZero.RequestRevision)
 }

@@ -76,4 +76,6 @@ func TestMCPRefusalMappingKeepsIndependentFailureOwnership(t *testing.T) {
 	}
 	open := &genhighbay.OpenBuildRefusal{Name: "build_changed", Message: "Merge exports or drop it."}
 	assert.EqualError(t, mapMCPRefusal(open), "build_changed: Merge exports or drop it.")
+	unreadable := &genhighbay.UnreadableSavedState{Name: "saved_state_unreadable", Message: "Repeat this call once."}
+	assert.EqualError(t, mapMCPRefusal(unreadable), "saved_state_unreadable: Repeat this call once.")
 }

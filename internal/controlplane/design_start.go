@@ -59,8 +59,12 @@ func (c *ControlPlane) requireDraftCheckout(
 	ctx context.Context,
 ) (checkout adoptionTarget, firstUse bool, err error) {
 	defer func() {
-		if errors.Is(err, errCardsClosed) {
+		var history *buildHistoryReadError
+		switch {
+		case errors.Is(err, errCardsClosed):
 			err = genhighbay.MakeUnavailable(errors.New("the control plane is shutting down"))
+		case errors.As(err, &history):
+			err = refuseDesignWithoutHistory(ctx, history.cause)
 		}
 	}()
 	c.workspaceMu.RLock()

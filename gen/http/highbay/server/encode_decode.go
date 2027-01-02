@@ -569,6 +569,21 @@ func EncodeGetChangeError(encoder func(context.Context, http.ResponseWriter) goa
 			w.Header().Set("goa-error", "forbidden")
 			w.WriteHeader(http.StatusForbidden)
 			return enc.Encode(body)
+		case "saved_state_unreadable":
+			var res *highbay.UnreadableSavedState
+			if !errors.As(v, &res) {
+				break
+			}
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetChangeSavedStateUnreadableResponseBody(res)
+			}
+			w.Header().Set("goa-error", "saved_state_unreadable")
+			w.WriteHeader(http.StatusInternalServerError)
+			return enc.Encode(body)
 		}
 		return encodeError(ctx, w, v)
 	}
@@ -9925,6 +9940,21 @@ func EncodeReadSubmittedBriefError(encoder func(context.Context, http.ResponseWr
 			}
 			w.Header().Set("goa-error", "forbidden")
 			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		case "saved_state_unreadable":
+			var res *highbay.UnreadableSavedState
+			if !errors.As(v, &res) {
+				break
+			}
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewReadSubmittedBriefSavedStateUnreadableResponseBody(res)
+			}
+			w.Header().Set("goa-error", "saved_state_unreadable")
+			w.WriteHeader(http.StatusInternalServerError)
 			return enc.Encode(body)
 		}
 		return encodeError(ctx, w, v)
@@ -23358,6 +23388,20 @@ func marshalHighbayVerificationScenariosToVerificationScenariosResponseBody(v *h
 	return res
 }
 
+// marshalHighbayUnreadableWorkspaceChangeToUnreadableWorkspaceChangeResponseBody
+// builds a value of type *UnreadableWorkspaceChangeResponseBody from a value
+// of type *highbay.UnreadableWorkspaceChange.
+func marshalHighbayUnreadableWorkspaceChangeToUnreadableWorkspaceChangeResponseBody(v *highbay.UnreadableWorkspaceChange) *UnreadableWorkspaceChangeResponseBody {
+	res := &UnreadableWorkspaceChangeResponseBody{
+		Subject:  string(v.Subject),
+		Recovery: string(v.Recovery),
+		ChangeID: v.ChangeID,
+		Summary:  v.Summary,
+	}
+
+	return res
+}
+
 // marshalHighbayC4ContainerToC4ContainerResponseBody builds a value of type
 // *C4ContainerResponseBody from a value of type *highbay.C4Container.
 func marshalHighbayC4ContainerToC4ContainerResponseBody(v *highbay.C4Container) *C4ContainerResponseBody {
@@ -26953,18 +26997,6 @@ func marshalHighbayWorkspaceVerdictToWorkspaceVerdictResponseBody(v *highbay.Wor
 	}
 	if v.BlockingDefectProposal != nil {
 		res.BlockingDefectProposal = marshalHighbayWorkspaceProposalToWorkspaceProposalResponseBody(v.BlockingDefectProposal)
-	}
-
-	return res
-}
-
-// marshalHighbayUnreadableWorkspaceChangeToUnreadableWorkspaceChangeResponseBody
-// builds a value of type *UnreadableWorkspaceChangeResponseBody from a value
-// of type *highbay.UnreadableWorkspaceChange.
-func marshalHighbayUnreadableWorkspaceChangeToUnreadableWorkspaceChangeResponseBody(v *highbay.UnreadableWorkspaceChange) *UnreadableWorkspaceChangeResponseBody {
-	res := &UnreadableWorkspaceChangeResponseBody{
-		ChangeID: v.ChangeID,
-		Summary:  v.Summary,
 	}
 
 	return res

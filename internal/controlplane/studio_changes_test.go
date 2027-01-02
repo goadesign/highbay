@@ -646,8 +646,8 @@ func TestStudioSnapshotChangesAcrossLifecycle(t *testing.T) {
 	assert.Equal(t, "docs/design/alpha.md", snapProposed.Changes[0].Key)
 	assert.Equal(t, "changed", snapProposed.Changes[0].Change)
 
-	// 6. Unconfirmed card proposed with systemEval == nil acquires Day-2 baseline
-	// on its first 4-layer ReviseChange, and re-evaluates baseline when
+	// 6. A card proposed with an empty design outside a Git commit gets its
+	// baseline with the first design made from one, and a new baseline when
 	// madeFrom.Start.ProjectCommit advances to a newer commit C2.
 	emptyOpID := strings.Repeat("e", 32)
 	seedEmptyStoryRefreshOp(t, cp1, emptyOpID)
@@ -731,7 +731,8 @@ func writeAndCommitStudioTree(t *testing.T, repo string, authored map[string]str
 	productionBuildGit(t, repo, "commit", "-m", msg)
 }
 
-// seedEmptyStoryRefreshOp registers a StoryRefreshOp with systemEval == nil.
+// seedEmptyStoryRefreshOp registers a StoryRefreshOp whose evaluation found no
+// flows, services or Decisions.
 func seedEmptyStoryRefreshOp(t *testing.T, cp *ControlPlane, opID string) {
 	t.Helper()
 	files := map[string]string{
@@ -756,6 +757,7 @@ func seedEmptyStoryRefreshOp(t *testing.T, cp *ControlPlane, opID string) {
 		evalOutcome:  designeval.OutcomeSucceeded,
 		files:        files,
 		architecture: &savedArchitecture{DesignDigest: designeval.SnapshotDigest(files)},
+		systemEval:   evaluationFixture(),
 		madeFrom:     provenance,
 	}
 	cp.storyRefreshMu.Unlock()

@@ -68,7 +68,11 @@ func (c *ControlPlane) RecoverBriefSubmission(
 func (c *ControlPlane) ReadSubmittedBrief(ctx context.Context, p *genhighbay.ReadSubmittedBriefPayload) (
 	*genhighbay.SubmittedBrief, error,
 ) {
-	brief, err := c.readOwnedBrief(ctx, p.ChangeID)
+	principal, ok := PrincipalFromContext(ctx)
+	if !ok {
+		return nil, genhighbay.MakeForbidden(errors.New("an authenticated principal is required"))
+	}
+	brief, err := c.readSubmittedText(ctx, principal.ID, p.ChangeID)
 	if err != nil {
 		return nil, err
 	}

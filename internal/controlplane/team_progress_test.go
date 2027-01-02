@@ -281,7 +281,6 @@ func TestRetireSettledDesignWorkThroughWorkspaceAndTeam(t *testing.T) {
 	//    and a saved brief (chg-brief).
 	pendingCard := saveProposedCardFixture(t, cp, owner, "chg-main",
 		"Add tool checkout", refundAnalysis("Add tool checkout"))
-	pendingCard = attachBuildSnapshot(t, cp, pendingCard.ChangeID)
 	otherCard := saveProposedCardFixture(t, cp, owner, "chg-other",
 		"Add overdue reminders", refundAnalysis("Add overdue reminders"))
 	saveBriefFixture(t, cp, owner, "chg-brief", "Add inventory export")
@@ -340,6 +339,12 @@ func TestRetireSettledDesignWorkThroughWorkspaceAndTeam(t *testing.T) {
 		Examples:        pendingCard.Examples,
 	})
 	require.NoError(t, err)
+	// The build needs a design. This one has no saved Skeptic review, because
+	// a finished review clears the Skeptic's checklist even before Agreement.
+	agreedCard = attachBuildSnapshot(t, cp, agreedCard.ChangeID)
+	unreviewed := loadMetadataRecord(t, cp, agreedCard.ChangeID)
+	unreviewed.setProposalReview(skepticStatusDidNotRun, savedSkepticPass{})
+	saveMetadataRecord(t, cp, unreviewed)
 	savedBuild := fixtureOpenBuild(t, cp, agreedCard, buildRolesBuilderAndTestWriter)
 	require.NoError(t, cp.cards.saveOpenBuild(savedBuild))
 	finishVerify := cp.beginOperationActivity(t.Context(), builderPrincipal, "verify_change", &genhighbay.VerifyChangePayload{

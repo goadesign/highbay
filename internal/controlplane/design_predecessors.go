@@ -36,16 +36,18 @@ type matchingEarlierDesigns map[earlierDesignComparison]struct{}
 func (c *ControlPlane) draftRevisionOrder(
 	ctx context.Context, owner string, provenance madeFromRecord,
 ) ([]draftDesignRevision, error) {
-	state, err := c.cards.loadProjectBuilds()
-	if err != nil {
-		return nil, err
-	}
+	// The scan also reports a store the server already closed, so a history
+	// that fails after it is unreadable and not merely shut.
 	records, unreadable, err := c.cards.scan()
 	if err != nil {
 		return nil, err
 	}
+	state, err := c.cards.loadProjectBuilds()
+	if err != nil {
+		return nil, refuseDesignWithoutHistory(ctx, err)
+	}
 	if len(unreadable) != 0 {
-		return nil, errors.New("Highbay could not read every saved design before refreshing this draft.")
+		return nil, c.refuseUnreadableDesign(ctx, unreadable)
 	}
 	var order []draftDesignRevision
 	byID := make(map[string]storedChangeCard, len(records))
@@ -449,7 +451,7 @@ func (record storedChangeCard) revisionMetadataAt(revision string) (storedRevisi
 	if file == nil {
 		return storedRevision{}, false, errors.New("saved design history lacks its revision")
 	}
-	if err := validateEvaluationFields(file.SystemEval, file.Evaluation, file.BaselineEval, file.BaselineEvaluation); err != nil {
+	if err := validateEvaluationReferences(file.Evaluation, file.BaselineEvaluation); err != nil {
 		return storedRevision{}, false, fmt.Errorf("read earlier revision: %w", err)
 	}
 	if err := validateRevisionMetadata(
@@ -472,9 +474,9 @@ func (record storedChangeCard) revisionMetadataAt(revision string) (storedRevisi
 		card: card, stories: stories, designCommit: file.DesignCommit, designDeps: file.DesignDeps,
 		dependencyReview: file.DependencyReview,
 		architecture:     file.Architecture, architectureDigest: file.ArchitectureDigest,
-		madeFrom: file.MadeFrom, systemEval: file.SystemEval,
+		madeFrom:       file.MadeFrom,
 		evaluation:     evaluationBinding{ref: file.Evaluation},
-		baselineCommit: file.BaselineCommit, baselineDesignCommit: file.BaselineDesignCommit, baselineEval: file.BaselineEval,
+		baselineCommit: file.BaselineCommit, baselineDesignCommit: file.BaselineDesignCommit,
 		baselineEvaluation: evaluationBinding{ref: file.BaselineEvaluation},
 		architectureReview: file.ArchitectureReview,
 		agreedLayoutJSON:   string(archived.AgreedLayout),

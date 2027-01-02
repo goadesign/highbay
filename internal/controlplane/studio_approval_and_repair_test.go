@@ -313,9 +313,10 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 
 	// Case 1: Mixed public failure where Scenario 1 matches services/triage/ and
 	// Scenario 2 fails with unattributed "expected HTTP 201, received HTTP 500"
-	// (no systemEval / custom scenario ID). Must wake and reopen ALL slices so
-	// intake is never stranded in "checked".
-	saveState(baseSaved, nil)
+	// (a design without flows / custom scenario ID). Must wake and reopen ALL
+	// slices so intake is never stranded in "checked".
+	withoutFlows := evaluationFixture()
+	saveState(baseSaved, withoutFlows)
 	mixedUnattributed := makeMixedRun(strings.Repeat("1", 32), startedAt.Add(4*time.Minute), []eval.ScenarioReport{
 		{
 			ID: "triage_panic", StartedAt: startedAt.Add(4 * time.Minute), Passed: false,
@@ -328,7 +329,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 	})
 	writeStudioRunOnDisk(t, runsDir, reportDir, mixedUnattributed)
 
-	unread, err := studioVerificationRepairUnread(baseSaved, rec.systemEval, mixedUnattributed)
+	unread, err := studioVerificationRepairUnread(baseSaved, withoutFlows, mixedUnattributed)
 	require.NoError(t, err)
 	require.Len(t, unread, 3, "any unattributed failed public scenario must wake every Builder slot")
 
@@ -596,7 +597,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 	// Case 5 (#659): ONE unmapped public scenario with TWO independently failing
 	// checks — Check 1 naming services/triage/service.go and Check 2 reporting
 	// only HTTP 500 — must NOT drop intake; generic repair scope reopens ALL slices.
-	saveState(baseSaved, nil)
+	saveState(baseSaved, withoutFlows)
 	sameFlowTwoChecks := makeMixedRun(strings.Repeat("5", 32), startedAt.Add(8*time.Minute), []eval.ScenarioReport{
 		{
 			ID: "end_to_end_http", StartedAt: startedAt.Add(8 * time.Minute), Passed: false,
@@ -607,7 +608,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 		},
 	})
 	writeStudioRunOnDisk(t, runsDir, reportDir, sameFlowTwoChecks)
-	twoCheckUnread, err := studioVerificationRepairUnread(baseSaved, rec.systemEval, sameFlowTwoChecks)
+	twoCheckUnread, err := studioVerificationRepairUnread(baseSaved, withoutFlows, sameFlowTwoChecks)
 	require.NoError(t, err)
 	require.Len(t, twoCheckUnread, 3, "an unattributed failed check in the same scenario must keep generic all-slice repair scope")
 	require.NoError(t, reopenBuilderRepairForTest(cp, t.Context(), ownerPrincipal, card.ChangeID, cp.activeWorkspaceDir))

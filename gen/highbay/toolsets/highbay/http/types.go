@@ -1156,11 +1156,12 @@ type (
 		// starting commit. Absent before its checks pass or after the Architect frames
 		// it.
 		MigrationToFrame *MigrationAssignmentTransport `json:"migration_to_frame,omitempty"`
-		// Saved Change Cards and pending briefs that could not be read and are omitted
-		// from changes and designing. Each entry carries the change_id established
-		// from its matching brief or, when the card itself read but its original brief
-		// did not, from the card; an entry without one still means this list is short.
-		// Empty when every saved record read.
+		// Saved requests that could not be read and are omitted from changes and
+		// designing, and the project's build history when it could not be read. Each
+		// entry names the way to go on. A request entry carries the change_id
+		// established from its matching brief or, when the card itself read but its
+		// original brief did not, from the card; a request entry without one still
+		// means this list is short. Empty when every saved record read.
 		UnreadableChanges []*UnreadableWorkspaceChangeTransport `json:"unreadable_changes"`
 		// Opaque value for change detection. It changes when briefs, Change Cards,
 		// build targets, verification, agreement placement, the project branch, the
@@ -6409,16 +6410,29 @@ type (
 		// Arguments to call get_studio_snapshot for the saved proposal's overview.
 		GetStudioSnapshot *ChangeRevisionTransport `json:"get_studio_snapshot"`
 	}
+	// UnreadableRecoveryTransport is the internal JSON transport type for UnreadableRecoveryTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	UnreadableRecoveryTransport string
+	// UnreadableSubjectTransport is the internal JSON transport type for UnreadableSubjectTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	UnreadableSubjectTransport string
 	// UnreadableWorkspaceChangeTransport is the internal JSON transport type for UnreadableWorkspaceChangeTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	UnreadableWorkspaceChangeTransport struct {
-		// Identifier of the owner's matching brief, when it can be established.
+		// What could not be read.
+		Subject *UnreadableSubjectTransport `json:"subject"`
+		// What the project owner can do about it.
+		Recovery *UnreadableRecoveryTransport `json:"recovery"`
+		// Identifier of the unreadable request, when its brief or Change Card
+		// establishes it.
 		ChangeID *string `json:"change_id,omitempty"`
-		// The matching owner's brief's first line, when it can be established; for the
-		// build-history row, the sentence describing what could not be read and what
-		// starting the next build does with it.
+		// First line of the request's submitted text, when that text can be read.
 		Summary *string `json:"summary,omitempty"`
 	}
 	// UnsavedEarlierRepositoryCheckTransport is the internal JSON transport type for UnsavedEarlierRepositoryCheckTransport.

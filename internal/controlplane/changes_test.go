@@ -576,7 +576,7 @@ func TestSavedTimeIsOutsideTheRevision(t *testing.T) {
 	stripped, err := json.Marshal(file)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(cp.cards.path("chg"), stripped, 0o600))
-	_, err = cp.GetChange(WithPrincipal(context.Background(), Principal{ID: "alice@example.com"}), &genhighbay.GetChangePayload{ChangeID: "chg"})
+	_, _, err = cp.cards.loadWorkflow("chg")
 	assert.ErrorContains(t, err, "has no saved time")
 }
 

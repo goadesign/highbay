@@ -455,11 +455,8 @@ func TestListVerifications(t *testing.T) {
 			Prompt:          "Require a refund reason.",
 			RevisionNote:    "Revise the change.",
 			Analysis: &genhighbay.CP1RevisionAnalysis{
-				Summary: "Refunds up to $50 require a reason.",
-				QuestionEdits: []*genhighbay.AmbiguityEdit{addQuestionEdit(&genhighbay.CP1AnalysisAmbiguity{
-					Question: "Which reasons are allowed?",
-					Options:  []string{"damaged_item", "any_reason"},
-				})},
+				Summary:       "Refunds up to $50 require a reason.",
+				QuestionEdits: []*genhighbay.AmbiguityEdit{},
 				Examples: []*genhighbay.CP1RevisionAnalysisExample{{
 					PriorID:          &priorID,
 					Scenario:         "Refund at the limit",

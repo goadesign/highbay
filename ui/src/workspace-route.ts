@@ -3,9 +3,10 @@ import { saveStoredValue, storedValue } from "./browser-storage";
 import { openBuildIncludesChange } from "./features/build/build-model";
 import { proposalRefreshScope, type CorrectionTarget, type CorrectionVersion, type DiscoverCorrectionTarget } from "./domain/corrections";
 import type { DesignNoteStorageState, PendingDesignNoteAttempt } from "./domain/design-note-storage";
-import { designReadFailure, type SubjectReadError } from "./domain/subject-read";
+import { designReadFailure, unreadableSubject, type SubjectReadError } from "./domain/subject-read";
 import { changeRevisionKey, isProposalOverview, workspaceURL, type DesignPosition, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
 import { retryableRead, type Failure } from "./transport";
+import { isUnreadableSavedState } from "./types";
 import type { ActionAvailability } from "./ui";
 import type {
   BuildAgreement, BuildVerificationList, ChangeBuild, ChangeCard, ChangeRevision, DecisionSubmission, DesignUpdate,
@@ -763,15 +764,10 @@ export async function readSelectedChange(
     followAddress?: WorkspaceAddress;
   }
 > {
-  const unreadable = latest.unreadable.find((item) => item.change_id === current.id);
-  if (unreadable !== undefined) {
-    const message = unreadable.summary === undefined
-      ? `Highbay couldn’t read the saved request ${current.id}.`
-      : `Highbay couldn’t read the saved request “${unreadable.summary}”.`;
-    return { kind: "ok", subjectError: { message, failure: { kind: "unreadable" } } };
-  }
   const opened = current.proposal;
+  // The other lists leave out a request Highbay can't read, which may have a design.
   const hasProposal = opened !== undefined ||
+    latest.unreadable.some((item) => item.change_id === current.id) ||
     latest.designing.some((item) => item.change_id === current.id && item.state === "proposal") ||
     latest.merged.some((item) => item.change_id === current.id) ||
     latest.agreement_summaries.some((item) => item.change_id === current.id);
@@ -783,6 +779,8 @@ export async function readSelectedChange(
   const issue = !briefRead.ok ? briefRead : proposal !== null && !proposal.ok ? proposal : null;
   if (issue !== null && retryableRead(issue)) return { kind: "retry", message: issue.message };
   if (issue?.kind === "session") return { kind: "aborted" };
+  // Only the failed read knows which saved file it needed.
+  if (issue !== null && isUnreadableSavedState(issue.body)) return { kind: "ok", subjectError: unreadableSubject(issue.body.state) };
   if (!briefRead.ok) {
     const message = briefRead.body?.name === "not_found"
       ? "Highbay could not find a saved request at this link."

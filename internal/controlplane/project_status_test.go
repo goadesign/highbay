@@ -59,6 +59,8 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 	})
 
 	guideState, builderState := "needs_terminal_input", "idle"
+	// reviewers holds the Skeptic that starts when a changed design needs its review.
+	var reviewers []*genproject.RoleStatus
 	check := func(stage, attention string, card *genhighbay.ChangeCard) {
 		t.Helper()
 		status, err := cp.ProjectStatus(t.Context())
@@ -70,7 +72,7 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 		assert.Equal(t, workspace, status.Directory)
 		assert.Equal(t, "test-project", status.Team)
 		// Each role exposes its current state and whether the page can open its terminal.
-		assert.Equal(t, []*genproject.RoleStatus{
+		assert.Equal(t, append([]*genproject.RoleStatus{
 			{
 				Role: guide.Role, Handle: guide.Handle, HasTerminal: true, TerminalManaged: true, State: guideState,
 				Assignment: guide.Assignment,
@@ -85,7 +87,7 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 				TerminalManaged: builder.TerminalManaged, State: builderState,
 				Assignment: builder.Assignment,
 			},
-		}, status.Roles)
+		}, reviewers...), status.Roles)
 		if card == nil {
 			assert.Empty(t, status.ChangeID)
 			assert.Empty(t, status.ChangeTitle)
@@ -157,10 +159,11 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 	check("check", "Review the latest check.", confirmed)
 	writeListedRunAt(t, runsDir, owner, confirmed, strings.Repeat("3", 32), startedAt.Add(2*time.Second), true, candidate, story)
 	check("approve", "Review the passing check for approval.", confirmed)
-	// A revision of the built change asks its open question ahead of the
+	// A revision of the built change asks for its review ahead of the
 	// build's step, and postponing that review gives the build's step back.
 	revision := proposeRevision(t, cp, confirmed.ChangeID, confirmed.RequestRevision, "Add a receipt after the refund.")
-	check("approve", "Answer the proposal’s questions.", confirmed)
+	reviewers = []*genproject.RoleStatus{{Role: "skeptic", Handle: "skeptic-1", State: "working", Assignment: "unread"}}
+	check("approve", "Review the proposed revision.", confirmed)
 	err = cp.DeferProposal(user, &genhighbay.ChangeRevision{
 		ChangeID: confirmed.ChangeID, RequestRevision: revision.ProposedRevision.RequestRevision,
 	})

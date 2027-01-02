@@ -32431,11 +32431,12 @@ type ListChangesResultTransport struct {
 	// starting commit. Absent before its checks pass or after the Architect frames
 	// it.
 	MigrationToFrame *ListChangesResultMigrationAssignmentTransport `json:"migration_to_frame,omitempty"`
-	// Saved Change Cards and pending briefs that could not be read and are omitted
-	// from changes and designing. Each entry carries the change_id established
-	// from its matching brief or, when the card itself read but its original brief
-	// did not, from the card; an entry without one still means this list is short.
-	// Empty when every saved record read.
+	// Saved requests that could not be read and are omitted from changes and
+	// designing, and the project's build history when it could not be read. Each
+	// entry names the way to go on. A request entry carries the change_id
+	// established from its matching brief or, when the card itself read but its
+	// original brief did not, from the card; a request entry without one still
+	// means this list is short. Empty when every saved record read.
 	UnreadableChanges []*ListChangesResultUnreadableWorkspaceChangeTransport `json:"unreadable_changes"`
 	// Opaque value for change detection. It changes when briefs, Change Cards,
 	// build targets, verification, agreement placement, the project branch, the
@@ -32513,6 +32514,13 @@ func ValidateListChangesResultTransport(value *ListChangesResultTransport) (err 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	for _, e := range value.UnreadableChanges {
+		if e != nil {
+			if err2 := ValidateListChangesResultUnreadableWorkspaceChangeTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	if value.DraftState != nil {
 		if !(*value.DraftState == "initialized" || *value.DraftState == "editing" || *value.DraftState == "evaluating_story" || *value.DraftState == "story_ready" || *value.DraftState == "story_failed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.draft_state", *value.DraftState, []any{"initialized", "editing", "evaluating_story", "story_ready", "story_failed"}))
@@ -32526,13 +32534,38 @@ func ValidateListChangesResultTransport(value *ListChangesResultTransport) (err 
 	return err
 }
 
+// ListChangesResultUnreadableRecoveryTransport stores JSON fields until they have been validated.
+type ListChangesResultUnreadableRecoveryTransport string
+
+// ValidateListChangesResultUnreadableRecoveryTransport checks decoded JSON before it becomes a service value.
+func ValidateListChangesResultUnreadableRecoveryTransport(value ListChangesResultUnreadableRecoveryTransport) (err error) {
+	if !(string(value) == "retry" || string(value) == "reset_project" || string(value) == "new_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"retry", "reset_project", "new_request"}))
+	}
+	return err
+}
+
+// ListChangesResultUnreadableSubjectTransport stores JSON fields until they have been validated.
+type ListChangesResultUnreadableSubjectTransport string
+
+// ValidateListChangesResultUnreadableSubjectTransport checks decoded JSON before it becomes a service value.
+func ValidateListChangesResultUnreadableSubjectTransport(value ListChangesResultUnreadableSubjectTransport) (err error) {
+	if !(string(value) == "request" || string(value) == "build_history") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"request", "build_history"}))
+	}
+	return err
+}
+
 // ListChangesResultUnreadableWorkspaceChangeTransport stores JSON fields until they have been validated.
 type ListChangesResultUnreadableWorkspaceChangeTransport struct {
-	// Identifier of the owner's matching brief, when it can be established.
+	// What could not be read.
+	Subject *ListChangesResultUnreadableSubjectTransport `json:"subject"`
+	// What the project owner can do about it.
+	Recovery *ListChangesResultUnreadableRecoveryTransport `json:"recovery"`
+	// Identifier of the unreadable request, when its brief or Change Card
+	// establishes it.
 	ChangeID *string `json:"change_id,omitempty"`
-	// The matching owner's brief's first line, when it can be established; for the
-	// build-history row, the sentence describing what could not be read and what
-	// starting the next build does with it.
+	// First line of the request's submitted text, when that text can be read.
 	Summary *string `json:"summary,omitempty"`
 }
 
@@ -32541,7 +32574,22 @@ func ValidateListChangesResultUnreadableWorkspaceChangeTransport(value *ListChan
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-
+	if value.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+	}
+	if value.Recovery == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("recovery", "body"))
+	}
+	if value.Subject != nil {
+		if !(string(*value.Subject) == "request" || string(*value.Subject) == "build_history") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.subject", string(*value.Subject), []any{"request", "build_history"}))
+		}
+	}
+	if value.Recovery != nil {
+		if !(string(*value.Recovery) == "retry" || string(*value.Recovery) == "reset_project" || string(*value.Recovery) == "new_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.recovery", string(*value.Recovery), []any{"retry", "reset_project", "new_request"}))
+		}
+	}
 	return err
 }
 
@@ -113179,6 +113227,10 @@ func encodeUnreadableWorkspaceChangeToListChangesResultUnreadableWorkspaceChange
 		ChangeID: v.ChangeID,
 		Summary:  v.Summary,
 	}
+	subject := ListChangesResultUnreadableSubjectTransport(v.Subject)
+	res.Subject = &subject
+	recovery := ListChangesResultUnreadableRecoveryTransport(v.Recovery)
+	res.Recovery = &recovery
 
 	return res
 }

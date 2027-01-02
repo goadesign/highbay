@@ -388,9 +388,9 @@ func buildTargetMethods() {
 		Error("team_unavailable", ErrorResult, "Highbay could not check a selected worker client's launch options or save its preference before accepting the build.")
 		Error("not_found", ErrorResult, "An agreement named in the request could not be found.")
 		Error("target_changed", BuildTargetChanged, "Another action changed the newest accepted target. Review its agreements before adding to the build.")
-		Error("conflict", ErrorResult, "The requested agreements no longer match the current ready prefix, or the build cannot start from the current project.")
+		Error("conflict", ErrorResult, "The requested agreements no longer match the current ready prefix, the build cannot start from the current project, or the project's build history is damaged and the message names the reset.")
 		Error("unprocessable", ErrorResult, "The agreements require design reconciliation before Highbay can prepare their combined target.")
-		Error("unavailable", ErrorResult, "The server could not accept the target. Review the saved agreements before retrying.")
+		Error("unavailable", ErrorResult, "The server could not accept the target, or could not open the project's build history this time. Review the saved agreements before retrying.")
 		HTTP(func() {
 			POST("/build/target")
 			Response(StatusOK)

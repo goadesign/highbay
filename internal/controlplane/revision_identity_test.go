@@ -92,7 +92,14 @@ func TestPredecessorRequiresRefreshedProjectSource(t *testing.T) {
 	moduleCommit := strings.Repeat("a", 40)
 	architecture := &savedArchitecture{DesignDigest: strings.Repeat("a", 64)}
 	ordinary := &madeFromSnapshot{Start: madeFromStart{Write: 1, ProjectCommit: strings.Repeat("b", 40)}}
-	original := storedRevision{card: &card, designCommit: moduleCommit, architecture: architecture, madeFrom: ordinary}
+	// The comparison reads only the names of the saved evaluation files.
+	evaluation := evaluationBinding{ref: &evaluationReference{
+		Detail:   evidenceReference{Digest: strings.Repeat("d", 64), Size: 1},
+		Workflow: evidenceReference{Digest: strings.Repeat("e", 64), Size: 1},
+	}}
+	original := storedRevision{
+		card: &card, designCommit: moduleCommit, architecture: architecture, evaluation: evaluation, madeFrom: ordinary,
+	}
 	var err error
 	card.RequestRevision, err = record.confirmedRevisionIdentity(&card, &original, nil, nil, false)
 	require.NoError(t, err)
@@ -104,7 +111,7 @@ func TestPredecessorRequiresRefreshedProjectSource(t *testing.T) {
 	priorProposal.RequestRevision, err = computeCanonicalRevision(&priorProposal, record.owner, moduleCommit)
 	require.NoError(t, err)
 	record.designHistory[priorProposal.RequestRevision] = savedHistoricalDesign{Revision: revisionFileOf(storedRevision{
-		card: &priorProposal, designCommit: moduleCommit, architecture: architecture, madeFrom: ordinary,
+		card: &priorProposal, designCommit: moduleCommit, architecture: architecture, evaluation: evaluation, madeFrom: ordinary,
 	})}
 	ordinaryAgreement := record
 	ordinaryAgreement.card, ordinaryAgreement.designCommit = &card, moduleCommit

@@ -3076,11 +3076,12 @@ type ChangeList struct {
 	// starting commit. Absent before its checks pass or after the Architect frames
 	// it.
 	MigrationToFrame *MigrationAssignment
-	// Saved Change Cards and pending briefs that could not be read and are omitted
-	// from changes and designing. Each entry carries the change_id established
-	// from its matching brief or, when the card itself read but its original brief
-	// did not, from the card; an entry without one still means this list is short.
-	// Empty when every saved record read.
+	// Saved requests that could not be read and are omitted from changes and
+	// designing, and the project's build history when it could not be read. Each
+	// entry names the way to go on. A request entry carries the change_id
+	// established from its matching brief or, when the card itself read but its
+	// original brief did not, from the card; a request entry without one still
+	// means this list is short. Empty when every saved record read.
 	UnreadableChanges []*UnreadableWorkspaceChange
 	// Opaque value for change detection. It changes when briefs, Change Cards,
 	// build targets, verification, agreement placement, the project branch, the
@@ -10919,6 +10920,16 @@ type UnopenedDesign struct {
 	GetStudioSnapshot *ChangeRevision
 }
 
+// What the project owner can do about saved state Highbay could not read.
+// retry: a file could not be opened this time and may open later, so read it
+// again; nothing was removed. reset_project: a saved design, the text of a
+// request that has a design, or the build history is damaged, missing or saved
+// by another Highbay version, and it can stop later design checks and builds
+// until the owner runs highbay reset in the project folder. new_request: the
+// submitted text of a request without a design is damaged or missing, and only
+// that request is lost, so send it again as a new request.
+type UnreadableRecovery string
+
 // One saved verification run whose record could not be read and is therefore
 // missing from the readable runs beside it. Its acceptance time is present
 // when the damaged record's identity still names it.
@@ -10930,16 +10941,36 @@ type UnreadableRun struct {
 	AcceptedAt *string
 }
 
-// A saved Change Card, pending brief, or the project's saved build history
-// could not be read. A change's identity is included when the project owner's
-// readable brief proves it; the build-history row names no change and says
-// what starting the next build will do.
+// Highbay could not read a saved file that this read needs. Nothing was
+// changed.
+type UnreadableSavedState struct {
+	// Error name.
+	Name string
+	// What could not be read and what to do about it.
+	Message string
+	// The saved request or build history that could not be read, with the way to
+	// go on.
+	State *UnreadableWorkspaceChange
+}
+
+// The saved state Highbay could not read. request: one saved request, with its
+// text and its design. build_history: the project's one record of open, merged
+// and set aside builds.
+type UnreadableSubject string
+
+// A saved request or the project's build history that Highbay could not read,
+// with the way to go on. A request is named when the project owner's readable
+// brief or its Change Card proves which one it is; the build history names no
+// request.
 type UnreadableWorkspaceChange struct {
-	// Identifier of the owner's matching brief, when it can be established.
+	// What could not be read.
+	Subject UnreadableSubject
+	// What the project owner can do about it.
+	Recovery UnreadableRecovery
+	// Identifier of the unreadable request, when its brief or Change Card
+	// establishes it.
 	ChangeID *string
-	// The matching owner's brief's first line, when it can be established; for the
-	// build-history row, the sentence describing what could not be read and what
-	// starting the next build does with it.
+	// First line of the request's submitted text, when that text can be read.
 	Summary *string
 }
 
@@ -11958,7 +11989,9 @@ type WorkspaceOverview struct {
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state. Open person questions appear in the order they were asked.
 	Waiting []*WorkspaceAttention
-	// Saved Change Cards and pending briefs that could not be read.
+	// Saved requests, and the project's build history, that could not be read.
+	// While the build history is listed here, ready_agreements is empty: Highbay
+	// can't tell which agreements are already built.
 	Unreadable []*UnreadableWorkspaceChange
 	// The build that currently accepts work, including its newest target.
 	OpenBuild *WorkspaceOpenBuild
@@ -12118,6 +12151,23 @@ func (e *OpenBuildRefusal) ErrorName() string {
 
 // GoaErrorName returns the error name.
 func (e *OpenBuildRefusal) GoaErrorName() string {
+	return e.Name
+}
+
+// Error returns an error description.
+func (e *UnreadableSavedState) Error() string {
+	return "Highbay could not read a saved file that this read needs. Nothing was changed."
+}
+
+// ErrorName returns the error name.
+//
+// Deprecated: Use GoaErrorName - https://github.com/goadesign/goa/issues/3105
+func (e *UnreadableSavedState) ErrorName() string {
+	return e.GoaErrorName()
+}
+
+// GoaErrorName returns the error name.
+func (e *UnreadableSavedState) GoaErrorName() string {
 	return e.Name
 }
 
@@ -18178,11 +18228,12 @@ type jsonChangeListTransport struct {
 	// starting commit. Absent before its checks pass or after the Architect frames
 	// it.
 	MigrationToFrame *jsonMigrationAssignmentTransport `json:"migration_to_frame,omitempty"`
-	// Saved Change Cards and pending briefs that could not be read and are omitted
-	// from changes and designing. Each entry carries the change_id established
-	// from its matching brief or, when the card itself read but its original brief
-	// did not, from the card; an entry without one still means this list is short.
-	// Empty when every saved record read.
+	// Saved requests that could not be read and are omitted from changes and
+	// designing, and the project's build history when it could not be read. Each
+	// entry names the way to go on. A request entry carries the change_id
+	// established from its matching brief or, when the card itself read but its
+	// original brief did not, from the card; a request entry without one still
+	// means this list is short. Empty when every saved record read.
 	UnreadableChanges []*jsonUnreadableWorkspaceChangeTransport `json:"unreadable_changes"`
 	// Opaque value for change detection. It changes when briefs, Change Cards,
 	// build targets, verification, agreement placement, the project branch, the
@@ -18258,6 +18309,13 @@ func validatejsonChangeListTransport(value *jsonChangeListTransport) (err error)
 	if value.MigrationToFrame != nil {
 		if err2 := validatejsonMigrationAssignmentTransport(value.MigrationToFrame); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.UnreadableChanges {
+		if e != nil {
+			if err2 := validatejsonUnreadableWorkspaceChangeTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	if value.DraftState != nil {
@@ -39639,6 +39697,17 @@ func validatejsonUnopenedDesignTransport(value *jsonUnopenedDesignTransport) (er
 	return err
 }
 
+// jsonUnreadableRecoveryTransport stores JSON fields until they have been validated.
+type jsonUnreadableRecoveryTransport string
+
+// validatejsonUnreadableRecoveryTransport checks decoded JSON before it becomes a service value.
+func validatejsonUnreadableRecoveryTransport(value jsonUnreadableRecoveryTransport) (err error) {
+	if !(string(value) == "retry" || string(value) == "reset_project" || string(value) == "new_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"retry", "reset_project", "new_request"}))
+	}
+	return err
+}
+
 // jsonUnreadableRunTransport stores JSON fields until they have been validated.
 type jsonUnreadableRunTransport struct {
 	// Run ID of the unreadable saved run.
@@ -39662,13 +39731,60 @@ func validatejsonUnreadableRunTransport(value *jsonUnreadableRunTransport) (err 
 	return err
 }
 
+// jsonUnreadableSavedStateTransport stores JSON fields until they have been validated.
+type jsonUnreadableSavedStateTransport struct {
+	// Error name.
+	Name *string `json:"name"`
+	// What could not be read and what to do about it.
+	Message *string `json:"message"`
+	// The saved request or build history that could not be read, with the way to
+	// go on.
+	State *jsonUnreadableWorkspaceChangeTransport `json:"state"`
+}
+
+// validatejsonUnreadableSavedStateTransport checks decoded JSON before it becomes a service value.
+func validatejsonUnreadableSavedStateTransport(value *jsonUnreadableSavedStateTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.State != nil {
+		if err2 := validatejsonUnreadableWorkspaceChangeTransport(value.State); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// jsonUnreadableSubjectTransport stores JSON fields until they have been validated.
+type jsonUnreadableSubjectTransport string
+
+// validatejsonUnreadableSubjectTransport checks decoded JSON before it becomes a service value.
+func validatejsonUnreadableSubjectTransport(value jsonUnreadableSubjectTransport) (err error) {
+	if !(string(value) == "request" || string(value) == "build_history") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"request", "build_history"}))
+	}
+	return err
+}
+
 // jsonUnreadableWorkspaceChangeTransport stores JSON fields until they have been validated.
 type jsonUnreadableWorkspaceChangeTransport struct {
-	// Identifier of the owner's matching brief, when it can be established.
+	// What could not be read.
+	Subject *jsonUnreadableSubjectTransport `json:"subject"`
+	// What the project owner can do about it.
+	Recovery *jsonUnreadableRecoveryTransport `json:"recovery"`
+	// Identifier of the unreadable request, when its brief or Change Card
+	// establishes it.
 	ChangeID *string `json:"change_id,omitempty"`
-	// The matching owner's brief's first line, when it can be established; for the
-	// build-history row, the sentence describing what could not be read and what
-	// starting the next build does with it.
+	// First line of the request's submitted text, when that text can be read.
 	Summary *string `json:"summary,omitempty"`
 }
 
@@ -39677,7 +39793,22 @@ func validatejsonUnreadableWorkspaceChangeTransport(value *jsonUnreadableWorkspa
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-
+	if value.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+	}
+	if value.Recovery == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("recovery", "body"))
+	}
+	if value.Subject != nil {
+		if !(string(*value.Subject) == "request" || string(*value.Subject) == "build_history") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.subject", string(*value.Subject), []any{"request", "build_history"}))
+		}
+	}
+	if value.Recovery != nil {
+		if !(string(*value.Recovery) == "retry" || string(*value.Recovery) == "reset_project" || string(*value.Recovery) == "new_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.recovery", string(*value.Recovery), []any{"retry", "reset_project", "new_request"}))
+		}
+	}
 	return err
 }
 
@@ -42982,7 +43113,9 @@ type jsonWorkspaceOverviewTransport struct {
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state. Open person questions appear in the order they were asked.
 	Waiting []*jsonWorkspaceAttentionTransport `json:"waiting"`
-	// Saved Change Cards and pending briefs that could not be read.
+	// Saved requests, and the project's build history, that could not be read.
+	// While the build history is listed here, ready_agreements is empty: Highbay
+	// can't tell which agreements are already built.
 	Unreadable []*jsonUnreadableWorkspaceChangeTransport `json:"unreadable"`
 	// The build that currently accepts work, including its newest target.
 	OpenBuild *jsonWorkspaceOpenBuildTransport `json:"open_build,omitempty"`
@@ -43166,6 +43299,13 @@ func validatejsonWorkspaceOverviewTransport(value *jsonWorkspaceOverviewTranspor
 	for _, e := range value.Waiting {
 		if e != nil {
 			if err2 := validatejsonWorkspaceAttentionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Unreadable {
+		if e != nil {
+			if err2 := validatejsonUnreadableWorkspaceChangeTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -49434,6 +49574,13 @@ func validateChangeListOriginal(value *ChangeList) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	for _, e := range value.UnreadableChanges {
+		if e != nil {
+			if err2 := validateUnreadableWorkspaceChangeOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	if value.DraftState != nil {
 		if !(*value.DraftState == "initialized" || *value.DraftState == "editing" || *value.DraftState == "evaluating_story" || *value.DraftState == "story_ready" || *value.DraftState == "story_failed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.draft_state", *value.DraftState, []any{"initialized", "editing", "evaluating_story", "story_ready", "story_failed"}))
@@ -49497,6 +49644,17 @@ func validateMigrationAssignmentOriginal(value *MigrationAssignment) (err error)
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.change_id", value.ChangeID, utf8.RuneCountInString(value.ChangeID), 1, true))
 	}
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.starting_commit", string(value.StartingCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	return err
+}
+
+// validateUnreadableWorkspaceChangeOriginal checks the original typed value before JSON conversion.
+func validateUnreadableWorkspaceChangeOriginal(value *UnreadableWorkspaceChange) (err error) {
+	if !(string(value.Subject) == "request" || string(value.Subject) == "build_history") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.subject", string(value.Subject), []any{"request", "build_history"}))
+	}
+	if !(string(value.Recovery) == "retry" || string(value.Recovery) == "reset_project" || string(value.Recovery) == "new_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.recovery", string(value.Recovery), []any{"retry", "reset_project", "new_request"}))
+	}
 	return err
 }
 
@@ -55972,6 +56130,35 @@ func validateTraceSpanOriginal(value *TraceSpan) (err error) {
 	return err
 }
 
+// validateUnreadableRecoveryOriginal checks the original typed value before JSON conversion.
+func validateUnreadableRecoveryOriginal(value UnreadableRecovery) (err error) {
+	if !(string(value) == "retry" || string(value) == "reset_project" || string(value) == "new_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"retry", "reset_project", "new_request"}))
+	}
+	return err
+}
+
+// validateUnreadableSavedStateOriginal checks the original typed value before JSON conversion.
+func validateUnreadableSavedStateOriginal(value *UnreadableSavedState) (err error) {
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "value"))
+	}
+	if value.State != nil {
+		if err2 := validateUnreadableWorkspaceChangeOriginal(value.State); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// validateUnreadableSubjectOriginal checks the original typed value before JSON conversion.
+func validateUnreadableSubjectOriginal(value UnreadableSubject) (err error) {
+	if !(string(value) == "request" || string(value) == "build_history") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"request", "build_history"}))
+	}
+	return err
+}
+
 // validateUnrecordedPersonAnswerOriginal checks the original typed value before JSON conversion.
 func validateUnrecordedPersonAnswerOriginal(value *UnrecordedPersonAnswer) (err error) {
 	if value.PostedMessage == nil {
@@ -57128,6 +57315,13 @@ func validateWorkspaceOverviewOriginal(value *WorkspaceOverview) (err error) {
 	for _, e := range value.Waiting {
 		if e != nil {
 			if err2 := validateWorkspaceAttentionOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Unreadable {
+		if e != nil {
+			if err2 := validateUnreadableWorkspaceChangeOriginal(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -147287,6 +147481,79 @@ func DecodeUnopenedDesign(data []byte) (out *UnopenedDesign, err error) {
 	return out, nil
 }
 
+// EncodeUnreadableRecovery turns a service value into JSON using the field names in the Goa design.
+func EncodeUnreadableRecovery(in UnreadableRecovery) ([]byte, error) {
+	if err := checkUnreadableRecoveryValue(in); err != nil {
+		return nil, fmt.Errorf("encode UnreadableRecovery JSON: %w", err)
+	}
+	if err := validateUnreadableRecoveryOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate UnreadableRecovery value: %w", err)
+	}
+	var body jsonUnreadableRecoveryTransport
+	{
+		body = jsonUnreadableRecoveryTransport(in)
+	}
+	if err := validatejsonUnreadableRecoveryTransport(body); err != nil {
+		return nil, fmt.Errorf("validate UnreadableRecovery JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode UnreadableRecovery JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateUnreadableRecoveryValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateUnreadableRecoveryValue(in UnreadableRecovery) error {
+	if err := checkUnreadableRecoveryValue(in); err != nil {
+		return fmt.Errorf("validate UnreadableRecovery value: %w", err)
+	}
+	if err := validateUnreadableRecoveryOriginal(in); err != nil {
+		return fmt.Errorf("validate UnreadableRecovery value: %w", err)
+	}
+
+	var body jsonUnreadableRecoveryTransport
+	{
+		body = jsonUnreadableRecoveryTransport(in)
+	}
+	if err := validatejsonUnreadableRecoveryTransport(body); err != nil {
+		return fmt.Errorf("validate UnreadableRecovery value: %w", err)
+	}
+	return nil
+}
+
+// DecodeUnreadableRecovery checks JSON field names from the Goa design and returns a service value.
+func DecodeUnreadableRecovery(data []byte) (out UnreadableRecovery, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode UnreadableRecovery JSON: %w", err)
+	}
+	if err := validateAcceptanceExampleJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode UnreadableRecovery JSON: %w", err)
+	}
+	var body jsonUnreadableRecoveryTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode UnreadableRecovery JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode UnreadableRecovery JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode UnreadableRecovery JSON after first value: %w", err)
+	}
+	if err := validatejsonUnreadableRecoveryTransport(body); err != nil {
+		return out, fmt.Errorf("validate UnreadableRecovery JSON: %w", err)
+	}
+	{
+		out = UnreadableRecovery(body)
+	}
+	return out, nil
+}
+
 // EncodeUnreadableRun turns a service value into JSON using the field names in the Goa design.
 func EncodeUnreadableRun(in *UnreadableRun) ([]byte, error) {
 	if err := checkUnreadableRunValue(in); err != nil {
@@ -147373,10 +147640,175 @@ func DecodeUnreadableRun(data []byte) (out *UnreadableRun, err error) {
 	return out, nil
 }
 
+// EncodeUnreadableSavedState turns a service value into JSON using the field names in the Goa design.
+func EncodeUnreadableSavedState(in *UnreadableSavedState) ([]byte, error) {
+	if err := checkUnreadableSavedStateValue(in); err != nil {
+		return nil, fmt.Errorf("encode UnreadableSavedState JSON: %w", err)
+	}
+	if err := validateUnreadableSavedStateOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate UnreadableSavedState value: %w", err)
+	}
+	var body *jsonUnreadableSavedStateTransport
+	{
+		body = &jsonUnreadableSavedStateTransport{
+			Name:    &in.Name,
+			Message: &in.Message,
+		}
+		body.State = encodeUnreadableWorkspaceChangeToUnreadableWorkspaceChangeTransport2(in.State)
+	}
+	if err := validatejsonUnreadableSavedStateTransport(body); err != nil {
+		return nil, fmt.Errorf("validate UnreadableSavedState JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode UnreadableSavedState JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateUnreadableSavedStateValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateUnreadableSavedStateValue(in *UnreadableSavedState) error {
+	if err := checkUnreadableSavedStateValue(in); err != nil {
+		return fmt.Errorf("validate UnreadableSavedState value: %w", err)
+	}
+	if err := validateUnreadableSavedStateOriginal(in); err != nil {
+		return fmt.Errorf("validate UnreadableSavedState value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "UnreadableSavedState")
+	}
+
+	var body *jsonUnreadableSavedStateTransport
+	{
+		body = &jsonUnreadableSavedStateTransport{
+			Name:    &in.Name,
+			Message: &in.Message,
+		}
+		body.State = encodeUnreadableWorkspaceChangeToUnreadableWorkspaceChangeTransport2(in.State)
+	}
+	if err := validatejsonUnreadableSavedStateTransport(body); err != nil {
+		return fmt.Errorf("validate UnreadableSavedState value: %w", err)
+	}
+	return nil
+}
+
+// DecodeUnreadableSavedState checks JSON field names from the Goa design and returns a service value.
+func DecodeUnreadableSavedState(data []byte) (out *UnreadableSavedState, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode UnreadableSavedState JSON: %w", err)
+	}
+	if err := validateUnreadableSavedStateJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode UnreadableSavedState JSON: %w", err)
+	}
+	var body *jsonUnreadableSavedStateTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode UnreadableSavedState JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode UnreadableSavedState JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode UnreadableSavedState JSON after first value: %w", err)
+	}
+	if err := validatejsonUnreadableSavedStateTransport(body); err != nil {
+		return out, fmt.Errorf("validate UnreadableSavedState JSON: %w", err)
+	}
+	{
+		out = &UnreadableSavedState{
+			Name:    *body.Name,
+			Message: *body.Message,
+		}
+		out.State = decodeUnreadableWorkspaceChangeTransportToUnreadableWorkspaceChange(body.State)
+	}
+	return out, nil
+}
+
+// EncodeUnreadableSubject turns a service value into JSON using the field names in the Goa design.
+func EncodeUnreadableSubject(in UnreadableSubject) ([]byte, error) {
+	if err := checkUnreadableSubjectValue(in); err != nil {
+		return nil, fmt.Errorf("encode UnreadableSubject JSON: %w", err)
+	}
+	if err := validateUnreadableSubjectOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate UnreadableSubject value: %w", err)
+	}
+	var body jsonUnreadableSubjectTransport
+	{
+		body = jsonUnreadableSubjectTransport(in)
+	}
+	if err := validatejsonUnreadableSubjectTransport(body); err != nil {
+		return nil, fmt.Errorf("validate UnreadableSubject JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode UnreadableSubject JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateUnreadableSubjectValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateUnreadableSubjectValue(in UnreadableSubject) error {
+	if err := checkUnreadableSubjectValue(in); err != nil {
+		return fmt.Errorf("validate UnreadableSubject value: %w", err)
+	}
+	if err := validateUnreadableSubjectOriginal(in); err != nil {
+		return fmt.Errorf("validate UnreadableSubject value: %w", err)
+	}
+
+	var body jsonUnreadableSubjectTransport
+	{
+		body = jsonUnreadableSubjectTransport(in)
+	}
+	if err := validatejsonUnreadableSubjectTransport(body); err != nil {
+		return fmt.Errorf("validate UnreadableSubject value: %w", err)
+	}
+	return nil
+}
+
+// DecodeUnreadableSubject checks JSON field names from the Goa design and returns a service value.
+func DecodeUnreadableSubject(data []byte) (out UnreadableSubject, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode UnreadableSubject JSON: %w", err)
+	}
+	if err := validateAcceptanceExampleJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode UnreadableSubject JSON: %w", err)
+	}
+	var body jsonUnreadableSubjectTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode UnreadableSubject JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode UnreadableSubject JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode UnreadableSubject JSON after first value: %w", err)
+	}
+	if err := validatejsonUnreadableSubjectTransport(body); err != nil {
+		return out, fmt.Errorf("validate UnreadableSubject JSON: %w", err)
+	}
+	{
+		out = UnreadableSubject(body)
+	}
+	return out, nil
+}
+
 // EncodeUnreadableWorkspaceChange turns a service value into JSON using the field names in the Goa design.
 func EncodeUnreadableWorkspaceChange(in *UnreadableWorkspaceChange) ([]byte, error) {
 	if err := checkUnreadableWorkspaceChangeValue(in); err != nil {
 		return nil, fmt.Errorf("encode UnreadableWorkspaceChange JSON: %w", err)
+	}
+	if err := validateUnreadableWorkspaceChangeOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate UnreadableWorkspaceChange value: %w", err)
 	}
 	var body *jsonUnreadableWorkspaceChangeTransport
 	{
@@ -147384,6 +147816,10 @@ func EncodeUnreadableWorkspaceChange(in *UnreadableWorkspaceChange) ([]byte, err
 			ChangeID: in.ChangeID,
 			Summary:  in.Summary,
 		}
+		subject := jsonUnreadableSubjectTransport(in.Subject)
+		body.Subject = &subject
+		recovery := jsonUnreadableRecoveryTransport(in.Recovery)
+		body.Recovery = &recovery
 	}
 	if err := validatejsonUnreadableWorkspaceChangeTransport(body); err != nil {
 		return nil, fmt.Errorf("validate UnreadableWorkspaceChange JSON: %w", err)
@@ -147402,6 +147838,9 @@ func ValidateUnreadableWorkspaceChangeValue(in *UnreadableWorkspaceChange) error
 	if err := checkUnreadableWorkspaceChangeValue(in); err != nil {
 		return fmt.Errorf("validate UnreadableWorkspaceChange value: %w", err)
 	}
+	if err := validateUnreadableWorkspaceChangeOriginal(in); err != nil {
+		return fmt.Errorf("validate UnreadableWorkspaceChange value: %w", err)
+	}
 
 	if in == nil {
 		return goa.MissingFieldError("result", "UnreadableWorkspaceChange")
@@ -147413,6 +147852,10 @@ func ValidateUnreadableWorkspaceChangeValue(in *UnreadableWorkspaceChange) error
 			ChangeID: in.ChangeID,
 			Summary:  in.Summary,
 		}
+		subject := jsonUnreadableSubjectTransport(in.Subject)
+		body.Subject = &subject
+		recovery := jsonUnreadableRecoveryTransport(in.Recovery)
+		body.Recovery = &recovery
 	}
 	if err := validatejsonUnreadableWorkspaceChangeTransport(body); err != nil {
 		return fmt.Errorf("validate UnreadableWorkspaceChange value: %w", err)
@@ -147446,6 +147889,8 @@ func DecodeUnreadableWorkspaceChange(data []byte) (out *UnreadableWorkspaceChang
 	}
 	{
 		out = &UnreadableWorkspaceChange{
+			Subject:  UnreadableSubject(*body.Subject),
+			Recovery: UnreadableRecovery(*body.Recovery),
 			ChangeID: body.ChangeID,
 			Summary:  body.Summary,
 		}
@@ -165414,6 +165859,8 @@ func decodeUnreadableRunTransportToUnreadableRun(v *jsonUnreadableRunTransport) 
 
 func decodeUnreadableWorkspaceChangeTransportToUnreadableWorkspaceChange(v *jsonUnreadableWorkspaceChangeTransport) *UnreadableWorkspaceChange {
 	res := &UnreadableWorkspaceChange{
+		Subject:  UnreadableSubject(*v.Subject),
+		Recovery: UnreadableRecovery(*v.Recovery),
 		ChangeID: v.ChangeID,
 		Summary:  v.Summary,
 	}
@@ -179028,6 +179475,23 @@ func encodeUnreadableWorkspaceChangeToUnreadableWorkspaceChangeTransport(v *Unre
 		ChangeID: v.ChangeID,
 		Summary:  v.Summary,
 	}
+	subject := jsonUnreadableSubjectTransport(v.Subject)
+	res.Subject = &subject
+	recovery := jsonUnreadableRecoveryTransport(v.Recovery)
+	res.Recovery = &recovery
+
+	return res
+}
+
+func encodeUnreadableWorkspaceChangeToUnreadableWorkspaceChangeTransport2(v *UnreadableWorkspaceChange) *jsonUnreadableWorkspaceChangeTransport {
+	res := &jsonUnreadableWorkspaceChangeTransport{
+		ChangeID: v.ChangeID,
+		Summary:  v.Summary,
+	}
+	subject := jsonUnreadableSubjectTransport(v.Subject)
+	res.Subject = &subject
+	recovery := jsonUnreadableRecoveryTransport(v.Recovery)
+	res.Recovery = &recovery
 
 	return res
 }
@@ -201709,7 +202173,7 @@ func validateChangeListJSONValue(path string, value any, description string) err
 		case "unreadable_changes":
 			if err := validateChangeListJSONValue9(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Saved Change Cards and pending briefs that could not be read and are omitted from changes and designing. Each entry carries the change_id established from its matching brief or, when the card itself read but its original brief did not, from the card; an entry without one still means this list is short. Empty when every saved record read.",
+				typed[key], "Saved requests that could not be read and are omitted from changes and designing, and the project's build history when it could not be read. Each entry names the way to go on. A request entry carries the change_id established from its matching brief or, when the card itself read but its original brief did not, from the card; a request entry without one still means this list is short. Empty when every saved record read.",
 			); err != nil {
 				return err
 			}
@@ -202150,20 +202614,36 @@ func validateChangeListJSONValue10(path string, value any, description string) e
 		case "change_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Identifier of the owner's matching brief, when it can be established.",
+				typed[key], "Identifier of the unreadable request, when its brief or Change Card establishes it.",
+			); err != nil {
+				return err
+			}
+		case "recovery":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What the project owner can do about it.",
+			); err != nil {
+				return err
+			}
+		case "subject":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What could not be read.",
 			); err != nil {
 				return err
 			}
 		case "summary":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The matching owner's brief's first line, when it can be established; for the build-history row, the sentence describing what could not be read and what starting the next build does with it.",
+				typed[key], "First line of the request's submitted text, when that text can be read.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"change_id",
+				"recovery",
+				"subject",
 				"summary",
 			})
 		}
@@ -226751,6 +227231,58 @@ func validateTraceListJSONValue4(path string, value any, description string) err
 	return nil
 }
 
+// validateUnreadableSavedStateJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateUnreadableSavedStateJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "message":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What could not be read and what to do about it.",
+			); err != nil {
+				return err
+			}
+		case "name":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Error name.",
+			); err != nil {
+				return err
+			}
+		case "state":
+			if err := validateChangeListJSONValue10(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The saved request or build history that could not be read, with the way to go on.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"message",
+				"name",
+				"state",
+			})
+		}
+	}
+	return nil
+}
+
 // validateUnrecordedPersonAnswerJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateUnrecordedPersonAnswerJSONValue(path string, value any, description string) error {
 	field := path
@@ -229769,7 +230301,7 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 		case "unreadable":
 			if err := validateWorkspaceOverviewJSONValue4(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Saved Change Cards and pending briefs that could not be read.",
+				typed[key], "Saved requests, and the project's build history, that could not be read. While the build history is listed here, ready_agreements is empty: Highbay can't tell which agreements are already built.",
 			); err != nil {
 				return err
 			}
@@ -241199,6 +241731,12 @@ func checkChangeListUnreadableWorkspaceChangeValue(in *UnreadableWorkspaceChange
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
+		if suffix, err := checkChangeListUnreadableSubjectValue(in.Subject, active); err != nil {
+			return generatedJSONChildPath("", "subject", false) + suffix, err
+		}
+		if suffix, err := checkChangeListUnreadableRecoveryValue(in.Recovery, active); err != nil {
+			return generatedJSONChildPath("", "recovery", false) + suffix, err
+		}
 		if in.ChangeID != nil {
 			if !utf8.ValidString(string(*in.ChangeID)) {
 				return generatedJSONChildPath("", "change_id", false), fmt.Errorf("invalid UTF-8")
@@ -241209,6 +241747,22 @@ func checkChangeListUnreadableWorkspaceChangeValue(in *UnreadableWorkspaceChange
 				return generatedJSONChildPath("", "summary", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
+	}
+	return "", nil
+}
+
+// checkChangeListUnreadableSubjectValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkChangeListUnreadableSubjectValue(in UnreadableSubject, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
+// checkChangeListUnreadableRecoveryValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkChangeListUnreadableRecoveryValue(in UnreadableRecovery, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
 	}
 	return "", nil
 }
@@ -257278,6 +257832,15 @@ func checkUnopenedDesignValue(in *UnopenedDesign) error {
 	return nil
 }
 
+// checkUnreadableRecoveryValue checks text and cycles before conversion.
+func checkUnreadableRecoveryValue(in UnreadableRecovery) error {
+	active := make(map[any]bool)
+	if suffix, err := checkChangeListUnreadableRecoveryValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
 // checkUnreadableRunValue checks text and cycles before conversion.
 func checkUnreadableRunValue(in *UnreadableRun) error {
 	if in == nil {
@@ -257285,6 +257848,51 @@ func checkUnreadableRunValue(in *UnreadableRun) error {
 	}
 	active := make(map[any]bool)
 	if suffix, err := checkBuildVerificationListUnreadableRunValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkUnreadableSavedStateValue checks text and cycles before conversion.
+func checkUnreadableSavedStateValue(in *UnreadableSavedState) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkUnreadableSavedStateUnreadableSavedStateValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkUnreadableSavedStateUnreadableSavedStateValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkUnreadableSavedStateUnreadableSavedStateValue(in *UnreadableSavedState, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Name)) {
+			return generatedJSONChildPath("", "name", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Message)) {
+			return generatedJSONChildPath("", "message", false), fmt.Errorf("invalid UTF-8")
+		}
+		if suffix, err := checkChangeListUnreadableWorkspaceChangeValue(in.State, active); err != nil {
+			return generatedJSONChildPath("", "state", false) + suffix, err
+		}
+	}
+	return "", nil
+}
+
+// checkUnreadableSubjectValue checks text and cycles before conversion.
+func checkUnreadableSubjectValue(in UnreadableSubject) error {
+	active := make(map[any]bool)
+	if suffix, err := checkChangeListUnreadableSubjectValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil

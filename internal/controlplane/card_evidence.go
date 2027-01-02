@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -278,7 +279,7 @@ func (s *cardStore) openEvidenceDirectory() (int, error) {
 	var info unix.Stat_t
 	err = unix.Fstat(fd, &info)
 	if err == nil && (info.Uid != uint32(os.Geteuid()) || info.Mode&0o777 != 0o700) {
-		err = errors.New("design evaluation directory must be private to this account")
+		err = fmt.Errorf("design evaluation directory must be private to this account: %w", fs.ErrPermission)
 	}
 	if err != nil {
 		return -1, errors.Join(err, unix.Close(fd))
@@ -363,26 +364,11 @@ func (b evaluationBinding) referenceFor(eval *designeval.SystemEvaluation) *eval
 	return nil
 }
 
-// validateEvaluationFields accepts the current references and the previous
-// format's inline evaluations. Each slot may use only one representation.
-func validateEvaluationFields(
-	eval *designeval.SystemEvaluation, ref *evaluationReference,
-	baseline *designeval.SystemEvaluation, baselineRef *evaluationReference,
-) error {
-	for _, entry := range []struct {
-		value *designeval.SystemEvaluation
-		ref   *evaluationReference
-	}{
-		{value: eval, ref: ref},
-		{value: baseline, ref: baselineRef},
-	} {
-		if entry.ref == nil {
-			continue
-		}
-		if entry.value != nil {
-			return errors.New("a saved design evaluation has both an inline body and a reference")
-		}
-		if !entry.ref.Detail.valid() || !entry.ref.Workflow.valid() {
+// validateEvaluationReferences checks the names of a revision's own evaluation
+// and of its baseline's. Either is nil when the revision has none.
+func validateEvaluationReferences(refs ...*evaluationReference) error {
+	for _, ref := range refs {
+		if ref != nil && (!ref.Detail.valid() || !ref.Workflow.valid()) {
 			return errors.New("invalid saved design evaluation reference")
 		}
 	}
@@ -485,8 +471,8 @@ func sameEvaluation(a, b *evaluationReference) bool {
 	return a != nil && b != nil && *a == *b
 }
 
-// persistCardEvaluations replaces inline bodies with references before the
-// card file is encoded. It leaves the caller's historical records intact.
+// persistCardEvaluations saves each new evaluation and names it in the card
+// before the file is encoded. It leaves the caller's historical records intact.
 func (s *cardStore) persistCardEvaluations(file *cardFile) error {
 	useEvaluatedArchitecture(&file.Architecture, &file.ArchitectureDigest, file.SystemEval)
 	if err := s.persistEvaluation(&file.SystemEval, &file.Evaluation); err != nil {
@@ -553,56 +539,4 @@ func (s *cardStore) persistEvaluation(value **designeval.SystemEvaluation, ref *
 	*ref = &saved
 	*value = nil
 	return nil
-}
-
-// convertInlineEvaluations migrates the previous disk format once per valid
-// card while holding the store's writer lock. The old card remains readable
-// until the new references are durable and its replacement is published.
-func (s *cardStore) convertInlineEvaluations() error {
-	entries, err := os.ReadDir(s.dir)
-	if err != nil {
-		return fmt.Errorf("read cards directory for evaluation conversion: %w", err)
-	}
-	for _, entry := range entries {
-		name := entry.Name()
-		if !isHexCardFilename(name) {
-			continue
-		}
-		input, err := openCardRegularFileNoFollow(filepath.Join(s.dir, name))
-		if err != nil {
-			// The regular scan reports pre-existing unreadable cards.
-			continue
-		}
-		file, decodeErr := decodeCardReader(name, input)
-		if err := errors.Join(decodeErr, input.Close()); err != nil || !file.hasInlineEvaluations() {
-			continue
-		}
-		record, err := cardFromFile(name, name, false, file)
-		if err != nil {
-			continue
-		}
-		if err := s.saveCardFile(record.card.ChangeID, file); err != nil {
-			return fmt.Errorf("convert previous Change Card format: %w", err)
-		}
-	}
-	return nil
-}
-
-// hasInlineEvaluations reports whether a record still embeds previous-format
-// evidence. Cards without an evaluation need no rewrite.
-func (file cardFile) hasInlineEvaluations() bool {
-	if file.SystemEval != nil || file.BaselineEval != nil || hasInlineProposalEvaluations(file.Proposed) {
-		return true
-	}
-	for _, item := range file.DesignHistory {
-		if hasInlineProposalEvaluations(item.Revision) {
-			return true
-		}
-	}
-	return false
-}
-
-// hasInlineProposalEvaluations applies the same check to a waiting or archived revision.
-func hasInlineProposalEvaluations(file *proposedFile) bool {
-	return file != nil && (file.SystemEval != nil || file.BaselineEval != nil)
 }
