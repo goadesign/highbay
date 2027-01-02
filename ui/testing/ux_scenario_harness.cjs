@@ -31,10 +31,9 @@ const DESIGN_CHECK_STAGES = [
   "Reading the draft", "Compiling the design", "Generating code from the design",
   "Finding each service’s code", "Finishing the check",
 ];
-// runningDesignCheck reports whether Activity names Highbay and the current
-// step of its design check.
-const runningDesignCheck = (text) => `(${JSON.stringify(DESIGN_CHECK_STAGES)}
-  .some((stage) => (${text} ?? "").replace(/[\\s·]+/g, " ").includes("Highbay " + stage)))`;
+// designCheckAnnouncement reads the current step from the page's live status.
+const designCheckAnnouncement = `Array.from(document.querySelectorAll('#highbay-workspace-view [role="status"]'), node => node.textContent)
+  .find(text => ${JSON.stringify(DESIGN_CHECK_STAGES)}.some(stage => text.includes("Highbay is checking the design. " + stage + ".")))`;
 
 // BOOTSTRAP_COLLECTORS records CSP violations and real browser LayoutShift
 // entries from document start so every live transition has objective CLS data.
@@ -5124,32 +5123,48 @@ async function checkMobileBuildHeader(tab, themes) {
 }
 
 // checkDesignCheckOffStage adds a question while no Architect card is on the
-// stage. Activity shows the check step while it runs and clears it on completion.
+// stage. The live region speaks the step with Activity closed, then clears it.
 async function checkDesignCheckOffStage(tab, origin, captureDir) {
-  await setQuestionActivity(tab, true);
-  const summary = 'document.querySelector("#highbay-agents [data-activity-role=design_check]")?.textContent';
-  // Read the row and capture it while the check is still running.
-  const seen = async () => {
-    const checking = await until(tab, `document.querySelector("main .architect-work") === null && ${runningDesignCheck(summary)}`, 15000);
-    const label = await evaluate(tab, summary);
-    if (!checking.timed_out && captureDir) {
-      await capturePNG(tab, path.join(captureDir, "answer-receipt", "design-check-off-stage-desktop.png"));
+  await setQuestionActivity(tab, false);
+  const announcement = await evaluate(tab, `(() => {
+    window.__offStageCheck = undefined;
+    const view = document.getElementById("highbay-workspace-view");
+    const reader = () => {
+      const text = ${designCheckAnnouncement};
+      if (!text) return;
+      const activityOpen = document.querySelector("#highbay-agents[data-state=open]") !== null;
+      const architectVisible = document.querySelector("main .architect-work") !== null;
+      window.__offStageCheckSeen = { text, activityOpen, architectVisible };
+      if (activityOpen || architectVisible) return;
+      window.__offStageCheck = text;
+      observer.disconnect();
+    };
+    const observer = new MutationObserver(reader);
+    observer.observe(view, { childList: true, subtree: true, characterData: true });
+    window.__stopOffStageCheck = () => observer.disconnect();
+    return ${designCheckAnnouncement};
+  })()`);
+  if (announcement !== undefined) throw new Error("answer-receipt: the earlier design check was still announced");
+  let stepped;
+  try {
+    const [published, checking] = await Promise.all([
+      advanceStep(origin, "answer-receipt/after-answers-applied"), until(tab, "window.__offStageCheck", 15000),
+    ]);
+    if (checking.timed_out) {
+      const seen = await evaluate(tab, "window.__offStageCheckSeen ?? null");
+      throw new Error("answer-receipt: the live region did not name Highbay's design check with Activity closed and the Architect off the stage: " + JSON.stringify(seen));
     }
-    return { timedOut: checking.timed_out, label };
-  };
-  const [stepped, checking] = await Promise.all([advanceStep(origin, "answer-receipt/after-answers-applied"), seen()]);
-  if (checking.timedOut) {
-    throw new Error("answer-receipt: Activity did not name Highbay's design check while the Architect was off the stage: " +
-      JSON.stringify(checking.label));
-  }
-  if (/·\s*Project\b/.test(checking.label)) {
-    throw new Error(`answer-receipt: the design check row repeated the project: ${checking.label}`);
+    if (/·\s*Project\b/.test(checking.value)) {
+      throw new Error(`answer-receipt: the design check announcement repeated the project: ${checking.value}`);
+    }
+    stepped = published;
+  } finally {
+    await evaluate(tab, "window.__stopOffStageCheck(); delete window.__stopOffStageCheck; delete window.__offStageCheck; delete window.__offStageCheckSeen;");
   }
   const next = await waitForRenderedVersion(tab, origin, `answer-receipt/${stepped.step_name}`);
-  const ended = await until(tab, `!${runningDesignCheck(summary)}`, 5000);
-  if (ended.timed_out) throw new Error("answer-receipt: the design check stayed in Activity after it ended");
+  const ended = await until(tab, `!(${designCheckAnnouncement})`, 5000);
+  if (ended.timed_out) throw new Error("answer-receipt: the design check stayed in the live region after it ended");
   if (captureDir) await capturePNG(tab, path.join(captureDir, "answer-receipt", "design-check-ended-desktop.png"));
-  await closeAgentsDock(tab);
   return next;
 }
 
