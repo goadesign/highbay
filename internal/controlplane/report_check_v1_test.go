@@ -220,7 +220,8 @@ func TestReportV1RetainsADeletedDroppedBranch(t *testing.T) {
 		ChangeID: "next", Analysis: refundAnalysis("Keep refunds bounded"), StoryRefreshOpID: &op,
 	})
 	require.NoError(t, err)
-	card = mustConfirmNoop(t, cp, user, card)
+	makeAgreeable(t, cp, card.ChangeID, "refund")
+	card = mustConfirmNoop(t, cp, user, mustGetChange(t, cp, user, card.ChangeID))
 	saveStudioWorkerBuildFixture(t, cp, card)
 	_, err = getTestWriterOutcome(cp, asCaller("alice@example.com", CallerTestWriter))
 	require.NoError(t, err)

@@ -168,7 +168,7 @@ func setAgreeableDesign(t *testing.T, cp *ControlPlane, record *storedChangeCard
 	design := record.latest()
 	eval := evaluationFixture()
 	eval.Flows = []*genhighbay.StudioFlow{{Key: flowKey, Title: "Refund an order", Complete: true}}
-	eval.ServiceContracts = []*genhighbay.StudioServiceContract{{ServiceKey: "shop"}}
+	eval.ServiceContracts = []*genhighbay.StudioServiceContract{{ServiceKey: "shop", Title: "shop"}}
 	dependencies, err := cp.readDependencyChangesAt(t.Context(), cp.currentWorkspaceDir(), design.designCommit, design.madeFrom)
 	require.NoError(t, err)
 	if record.proposed != nil {

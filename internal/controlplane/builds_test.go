@@ -287,14 +287,7 @@ func TestAssignmentsSayWhetherTheirBuildIsInForce(t *testing.T) {
 		}
 	}
 	check(true)
-	_, err = cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
-		ChangeID: "chg", RequestRevision: first.RequestRevision, Answers: map[string]string{},
-		Examples: append(first.Examples, &genhighbay.AcceptanceExample{
-			ID: "check_02", Scenario: "Refund over the limit", InputSummary: "Order total $50.01",
-			ExpectedOutcome: "Waits for a manager", VerificationKind: "deterministic",
-		}),
-	})
-	require.NoError(t, err)
+	agreeToExample(t, cp, first, "Waits for a manager")
 	check(false)
 }
 
@@ -682,9 +675,12 @@ func TestBuildOperationsFollowTheRoleTable(t *testing.T) {
 		assert.Equal(t, http.StatusForbidden, status, token)
 	}
 	assertNoBuildSaved(t, cp, "chg")
-	status, body := httpCall(t, srv.URL, "user", http.MethodPost, "/build/target", add)
-	require.Equal(t, http.StatusUnprocessableEntity, status, body)
-	assert.Contains(t, body, "The agreed revision has no evaluated system services")
+	// The user's call gets past the role check: the build's own check refuses
+	// a revision the user didn't agree to.
+	other := strings.Replace(add, card.RequestRevision, strings.Repeat("0", 64), 1)
+	status, body := httpCall(t, srv.URL, "user", http.MethodPost, "/build/target", other)
+	require.Equal(t, http.StatusConflict, status, body)
+	assert.Contains(t, body, "is not the agreed revision")
 	assertNoBuildSaved(t, cp, "chg")
 
 	saveAssignedBuildFixture(t, cp, card)
@@ -751,11 +747,8 @@ func asCaller(owner string, kind CallerKind) context.Context {
 	return WithPrincipal(context.Background(), Principal{ID: owner, CallerID: string(kind), Kind: kind})
 }
 
-// confirmedChange proposes changeID as alice's guide, confirms it as alice's
-// user session, and returns the confirmed card.
-// confirmedChange constructs an explicit legacy saved-card fixture without
-// evaluation metadata, then confirms it through the real owner. It does not
-// exercise the public proposal producer; workspace/API tests refresh explicitly.
+// confirmedChange saves alice's proposal changeID without a design, confirms it
+// as alice's user session, and returns the confirmed card.
 func confirmedChange(t *testing.T, cp *ControlPlane, changeID string) *genhighbay.ChangeCard {
 	t.Helper()
 	proposed := saveProposedCardFixture(t, cp, "alice@example.com", changeID, "Refunds up to $50 are instant.", refundAnalysis("Refunds up to $50 are instant."))

@@ -180,11 +180,9 @@ func TestApproveMergeRecordsApprovalForTheCheckedTarget(t *testing.T) {
 	approve := func(ctx context.Context, cp *ControlPlane, card *genhighbay.ChangeCard, digest string) (*genhighbay.ChangeCard, error) {
 		return approveAt(ctx, cp, card.RequestRevision, commit, digest)
 	}
-	reconfirm := func(cp *ControlPlane, card *genhighbay.ChangeCard, outcome string) (*genhighbay.ChangeCard, error) {
-		ex := *card.Examples[0]
-		ex.ExpectedOutcome = outcome
+	reconfirm := func(cp *ControlPlane, card *genhighbay.ChangeCard) (*genhighbay.ChangeCard, error) {
 		return cp.ConfirmIntent(aliceCtx, &genhighbay.ConfirmIntentPayload{
-			ChangeID: "chg", RequestRevision: card.RequestRevision, Answers: map[string]string{}, Examples: []*genhighbay.AcceptanceExample{&ex},
+			ChangeID: "chg", RequestRevision: card.RequestRevision, Answers: map[string]string{}, Examples: card.Examples,
 		})
 	}
 
@@ -208,14 +206,12 @@ func TestApproveMergeRecordsApprovalForTheCheckedTarget(t *testing.T) {
 		assert.Equal(t, approved.Approval, read.Approval)
 		assert.Nil(t, read.UnverifiedApproval)
 
-		same, err := reconfirm(cp, card, card.Examples[0].ExpectedOutcome)
+		same, err := reconfirm(cp, card)
 		require.NoError(t, err)
 		assert.Equal(t, approved.Approval, same.Approval)
 		assert.Nil(t, same.UnverifiedApproval)
 
-		changed, err := reconfirm(cp, card, "Manager approval")
-		require.NoError(t, err)
-		assert.NotEqual(t, card.RequestRevision, changed.RequestRevision)
+		changed := agreeToExample(t, cp, card, "Manager approval")
 		assert.Nil(t, changed.Approval, "a new revision drops the approval")
 		assert.Nil(t, changed.UnverifiedApproval)
 	})
@@ -298,7 +294,7 @@ func TestApproveMergeRecordsApprovalForTheCheckedTarget(t *testing.T) {
 				assert.Nil(t, read.Approval, "get_change does not present a stale approval")
 				assert.Nil(t, read.UnverifiedApproval, "changed inputs are stale, not unverified")
 				assert.Equal(t, card.RequestRevision, read.RequestRevision)
-				same, err := reconfirm(cp, card, card.Examples[0].ExpectedOutcome)
+				same, err := reconfirm(cp, card)
 				require.NoError(t, err)
 				assert.Nil(t, same.Approval, "an unchanged confirm_intent does not either")
 				assert.Nil(t, same.UnverifiedApproval)
@@ -331,7 +327,7 @@ func TestApproveMergeRecordsApprovalForTheCheckedTarget(t *testing.T) {
 		assert.NotContains(t, read.UnverifiedApproval.Reason, "get_change")
 		assert.NotContains(t, read.UnverifiedApproval.Reason, "approve_merge")
 
-		same, err := reconfirm(cp, card, card.Examples[0].ExpectedOutcome)
+		same, err := reconfirm(cp, card)
 		require.NoError(t, err)
 		assert.Nil(t, same.Approval)
 		require.NotNil(t, same.UnverifiedApproval)
@@ -363,10 +359,9 @@ func TestApproveMergeRecordsApprovalForTheCheckedTarget(t *testing.T) {
 			got <- detail.Card
 		}()
 		<-reading
-		// While get_change waits on the target, a confirmation that takes
-		// the lock completes.
-		changed, err := reconfirm(cp, card, "Manager approval")
-		require.NoError(t, err)
+		// While get_change waits on the target, agreeing to a later revision
+		// takes the lock and completes.
+		changed := agreeToExample(t, cp, card, "Manager approval")
 		assert.Nil(t, changed.Approval)
 		close(release)
 		read := <-got
@@ -381,14 +376,14 @@ func TestApproveMergeRecordsApprovalForTheCheckedTarget(t *testing.T) {
 		target.artifactsReading, target.artifactsRelease = reading, release
 		got := make(chan *genhighbay.ChangeCard, 1)
 		go func() {
-			same, err := reconfirm(cp, card, card.Examples[0].ExpectedOutcome)
+			same, err := reconfirm(cp, card)
 			assert.NoError(t, err)
 			got <- same
 		}()
 		<-reading
-		changed, err := reconfirm(cp, card, "Manager approval")
-		require.NoError(t, err, "a second confirmation takes the lock while the first waits on the target")
-		assert.NotEqual(t, card.RequestRevision, changed.RequestRevision)
+		// Agreeing to a later revision takes the lock while the unchanged
+		// confirmation waits on the target.
+		agreeToExample(t, cp, card, "Manager approval")
 		close(release)
 		same := <-got
 		assert.Equal(t, card.RequestRevision, same.RequestRevision)
@@ -456,9 +451,7 @@ func TestApproveMergeRecordsApprovalForTheCheckedTarget(t *testing.T) {
 
 	t.Run("an earlier revision can be approved while its accepted target stays open", func(t *testing.T) {
 		cp, target, card := setup(t)
-		current, err := reconfirm(cp, card, "Manager approval")
-		require.NoError(t, err)
-		require.NotEqual(t, card.RequestRevision, current.RequestRevision)
+		current := agreeToExample(t, cp, card, "Manager approval")
 		approved, err := approve(aliceCtx, cp, card, target.report.Digest)
 		require.NoError(t, err)
 		require.NotNil(t, approved.Approval)

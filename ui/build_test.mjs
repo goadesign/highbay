@@ -2108,17 +2108,19 @@ test("workspace reads explain known recovery failures and preserve other errors"
       assert.deepEqual(unreadable.subjectError.failure.state, state, "the page gets the step the server names");
     }
   });
-  await t.test("a request the unreadable build history keeps closed names that history", async () => {
-    const history = { subject: "build_history", recovery: "reset_project" };
-    const designRead = (name, unreadable) => readSelectedChange(change, { unreadable, designing: [] }, null, signal,
-      async (op) => op === "get_change"
+  await t.test("a request another unreadable file keeps closed names that file", async () => {
+    const history = { subject: "build_history", recovery: "reset_project" }, lostText = { subject: "request", recovery: "new_request" };
+    const designRead = (name, unreadable, failing = "get_change") => readSelectedChange(change, { unreadable, designing: [] }, null, signal,
+      async (op) => op === failing
         ? { ok: false, kind: "server", status: 500, message: diagnostics, body: { name, id: "a1", message: diagnostics,
           fault: name === "fault", temporary: false, timeout: false } }
         : { ok: true, result: result[op] },
       { editingProposal: () => false, observeUpdates: () => {} });
-    const closed = await designRead("fault", [history]);
+    const closed = await designRead("fault", [lostText, history]);
     assert.equal(closed.subjectError.message, "Highbay can’t read this project’s build history.");
     assert.deepEqual(closed.subjectError.failure.state, history);
+    const lost = await designRead("fault", [history, lostText], "read_submitted_brief");
+    assert.deepEqual(lost.subjectError.failure.state, lostText, "the list can't say whose text is lost, but this page's read failed");
     assert.equal((await designRead("fault", [])).subjectError.message, diagnostics, "another fault keeps its words");
     assert.equal((await designRead("not_found", [history])).subjectError.message,
       "Highbay could not find a saved design for this request.", "a missing design is not the history's fault");

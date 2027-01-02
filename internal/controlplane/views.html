@@ -136003,9 +136003,10 @@ if (signal.aborted) return { kind: "aborted" };
 let issue2 = briefRead.ok ? proposal !== null && !proposal.ok ? proposal : null : briefRead;
 if (issue2 !== null && retryableRead(issue2)) return { kind: "retry", message: issue2.message };
 if (issue2?.kind === "session") return { kind: "aborted" };
-let history = latest.unreadable.find((item) => item.subject === "build_history");
-if (history !== void 0 && issue2?.body !== void 0 && "fault" in issue2.body && issue2.body.fault)
-return { kind: "ok", subjectError: unreadableSubject(history) };
+if (issue2?.body !== void 0 && "fault" in issue2.body && issue2.body.fault) {
+let closed = (briefRead.ok ? void 0 : latest.unreadable.find((item) => item.subject === "request" && item.change_id === void 0)) ?? latest.unreadable.find((item) => item.subject === "build_history");
+if (closed !== void 0) return { kind: "ok", subjectError: unreadableSubject(closed) };
+}
 if (!briefRead.ok)
 return { kind: "ok", subjectError: { message: briefRead.body?.name === "not_found" ? "Highbay could not find a saved request at this link." : briefRead.message } };
 let missingDesign = "Highbay could not find a saved design for this request.";

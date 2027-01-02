@@ -778,11 +778,13 @@ export async function readSelectedChange(
   const issue = !briefRead.ok ? briefRead : proposal !== null && !proposal.ok ? proposal : null;
   if (issue !== null && retryableRead(issue)) return { kind: "retry", message: issue.message };
   if (issue?.kind === "session") return { kind: "aborted" };
-  // A request's read also needs the build history. When that is the file
+  // The workspace lists a lost submitted text without its request, and a
+  // request's read also needs the build history. When one of these is the file
   // Highbay can't read, name it and its step instead of the server's fault.
-  const history = latest.unreadable.find((item) => item.subject === "build_history");
-  if (history !== undefined && issue?.body !== undefined && "fault" in issue.body && issue.body.fault) {
-    return { kind: "ok", subjectError: unreadableSubject(history) };
+  if (issue?.body !== undefined && "fault" in issue.body && issue.body.fault) {
+    const closed = (briefRead.ok ? undefined : latest.unreadable.find((item) => item.subject === "request" && item.change_id === undefined)) ??
+      latest.unreadable.find((item) => item.subject === "build_history");
+    if (closed !== undefined) return { kind: "ok", subjectError: unreadableSubject(closed) };
   }
   if (!briefRead.ok) {
     const message = briefRead.body?.name === "not_found"

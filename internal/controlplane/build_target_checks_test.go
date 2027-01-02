@@ -391,6 +391,9 @@ func TestChecksAgainNeedsEveryLandedAgreement(t *testing.T) {
 	requestPath := filepath.Join(opts.RunsDir, run.RunID, "request.json")
 	require.NoError(t, os.Rename(requestPath, requestPath+".held"))
 	record := loadMetadataRecord(t, cp, a.ChangeID)
+	// The landed revision of A gets a workflow of its own. Its replacement
+	// keeps the one B names too, so a missing file affects only that revision.
+	current := record.systemEval
 	record.systemEval = &designeval.SystemEvaluation{Outcome: designeval.OutcomeSucceeded}
 	saveMetadataRecord(t, cp, record)
 	record = loadMetadataRecord(t, cp, a.ChangeID)
@@ -408,7 +411,7 @@ func TestChecksAgainNeedsEveryLandedAgreement(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEqual(t, a.RequestRevision, replacement.RequestRevision)
 	record.card = &replacement
-	record.systemEval, record.evaluation = nil, evaluationBinding{}
+	record.systemEval, record.evaluation = current, evaluationBinding{}
 	record.designHistory = map[string]savedHistoricalDesign{a.RequestRevision: original}
 	saveMetadataRecord(t, cp, record)
 

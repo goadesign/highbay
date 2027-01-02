@@ -898,9 +898,24 @@ func revisionPayload(changeID, rev, summary, kept string) *genhighbay.ReviseChan
 	}
 }
 
-// adoptProposal accepts the earlier examples and preserved behaviors the
-// proposal changes, then confirms it with each saved answer. It chooses the
-// first option for questions that do not have a saved answer.
+// agreeToExample agrees to a later revision of card that changes what its
+// first example expects. It returns the change with that revision in force.
+func agreeToExample(t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCard, outcome string) *genhighbay.ChangeCard {
+	t.Helper()
+	payload := revisionPayload(card.ChangeID, card.RequestRevision, card.Summary, card.Examples[0].ID)
+	payload.Analysis.Examples[0].ExpectedOutcome = outcome
+	payload.Analysis.PreservedBehaviors = card.PreservedBehaviors
+	_, err := cp.ReviseChange(agreedGuide, payload)
+	require.NoError(t, err)
+	makeAgreeable(t, cp, card.ChangeID, "refund-"+card.RequestRevision[:8])
+	adopted := adoptProposal(t, cp, card.ChangeID, mustGetChange(t, cp, agreedUser, card.ChangeID).ProposedRevision)
+	require.NotEqual(t, card.RequestRevision, adopted.RequestRevision)
+	return adopted
+}
+
+// adoptProposal accepts the earlier answers, examples and preserved behaviors
+// the proposal drops or changes, then confirms it with each saved answer. It
+// chooses the first option for questions that do not have a saved answer.
 func adoptProposal(t *testing.T, cp *ControlPlane, changeID string, proposal *genhighbay.ProposedRevision) *genhighbay.ChangeCard {
 	t.Helper()
 	current := acceptAllObligations(t, cp, agreedUser, changeID).ProposedRevision

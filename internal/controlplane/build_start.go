@@ -213,11 +213,6 @@ func (c *ControlPlane) startNumberedBuild(
 	if err := identity(work, workspace); err != nil {
 		return nil, recordBuildError(span, buildStartError(work, workspace, err), "check Git identity")
 	}
-	if !isStudioBuildCard(record) {
-		return nil, genhighbay.MakeUnprocessable(errors.New(
-			"The agreed revision has no evaluated system services. Ask your coding agent to refresh the system design and propose a revision, then agree to it before building.",
-		))
-	}
 	finishPreparation := func() {
 		if heldTurn {
 			<-c.workingCopyTurn
