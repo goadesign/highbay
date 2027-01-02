@@ -266,19 +266,19 @@ func workspaceTerminalRequests(state *projectChanges) []*genhighbay.WorkspaceAge
 // agentWorkContext binds workspace agent activity to the same saved Build and
 // requests that the owner's workspace read shows.
 func (state *projectChanges) agentWorkContext() roleAttentionContext {
-	var activeTargetID genhighbay.BuildTargetID
-	if state.target != nil {
-		activeTargetID = state.target.Target.ID
-	}
-	return roleAttentionContext{
+	work := roleAttentionContext{
 		build:             state.agentBuild,
-		buildPaused:       state.target != nil && state.target.Paused,
 		targetPreparing:   state.agentBuild != nil && state.agentBuild.TargetSetup.State == "preparing",
-		activeTargetID:    activeTargetID,
 		restartingWorkers: state.workspaceTeam.RestartingWorkers,
 		architectOwesWork: state.architectOwesWork,
 		pendingBriefs:     state.pendingBriefs,
 	}
+	if state.target != nil {
+		work.activeTargetID = state.target.Target.ID
+		work.buildPaused = state.target.Paused
+		work.assignedWorkers = state.target.AssignedWorkers
+	}
+	return work
 }
 
 // workspaceHasCurrentDesign reports whether the project has an evaluated design

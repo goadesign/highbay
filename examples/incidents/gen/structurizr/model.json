@@ -13,12 +13,30 @@
                 "tags": "Element,Person",
                 "relationships": [
                     {
+                        "id": "1d04jzs",
+                        "description": "Approves or rejects a pending rollback",
+                        "tags": "Relationship",
+                        "sourceId": "62s1k8",
+                        "destinationId": "1rmz35e",
+                        "technology": "gRPC",
+                        "interactionStyle": "Undefined"
+                    },
+                    {
                         "id": "1dwmk46",
                         "description": "Streams live timeline and receives alerts",
                         "tags": "Relationship",
                         "sourceId": "62s1k8",
                         "destinationId": "1rmz35e",
                         "technology": "HTTPS / SSE",
+                        "interactionStyle": "Undefined"
+                    },
+                    {
+                        "id": "a9rkcb",
+                        "description": "Approves or rejects a pending rollback",
+                        "tags": "Relationship",
+                        "sourceId": "62s1k8",
+                        "destinationId": "1m3fd6a",
+                        "technology": "gRPC",
                         "interactionStyle": "Undefined"
                     },
                     {
@@ -208,6 +226,10 @@
                         "description": "Posts an alert webhook"
                     },
                     {
+                        "id": "1d04jzs",
+                        "description": "Approves or rejects a pending rollback"
+                    },
+                    {
                         "id": "1dwmk46",
                         "description": "Streams live timeline and receives alerts"
                     },
@@ -267,6 +289,10 @@
                     {
                         "id": "7mbfge",
                         "description": "Publishes incident.opened events and streams correlation updates"
+                    },
+                    {
+                        "id": "a9rkcb",
+                        "description": "Approves or rejects a pending rollback"
                     },
                     {
                         "id": "kblsb",

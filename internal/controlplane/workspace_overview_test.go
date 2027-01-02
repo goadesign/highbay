@@ -63,7 +63,7 @@ func TestWorkspaceReadIdentifiesReplacedDirectory(t *testing.T) {
 func TestWorkspaceDeliversDistinctRequests(t *testing.T) {
 	t.Parallel()
 	const handle = "repair-0123456789abcdef01234567"
-	prompt := &genhighbay.TerminalInput{
+	prompt := &genhighbay.TerminalPrompt{
 		Reason: "permission", Terminal: "attached", Title: new("Run the check?"),
 		Message: new("The check uses <test>."), Since: new("2026-01-01T00:00:02Z"),
 	}

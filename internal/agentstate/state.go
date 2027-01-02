@@ -10,7 +10,7 @@ type Observation struct {
 	// Phase is the observed terminal phase, or the confirmed lack of a session.
 	Phase string
 	// Prompt identifies the observed block on one live terminal, when present.
-	Prompt *genhighbay.TerminalInput
+	Prompt *genhighbay.TerminalPrompt
 	// Terminal is managed or attached when one live terminal is identified.
 	Terminal string
 	// CompetingTerminals prevents attributing a program's phase to this agent.
@@ -109,12 +109,17 @@ func unavailableReason(observed Observation) string {
 	}
 }
 
-// idleSession distinguishes a confirmed stop from a live wait or a role not yet started.
+// idleSession describes the last observation of a session without owed work.
 func idleSession(observed Observation) string {
 	switch observed.Phase {
 	case "not_started":
 		return "not_started"
-	case "ended", "error":
+	case "error":
+		if observed.Terminal != "" && !observed.CompetingTerminals {
+			return "failed"
+		}
+		return "stopped"
+	case "ended":
 		return "stopped"
 	case "waiting":
 		return "waiting"

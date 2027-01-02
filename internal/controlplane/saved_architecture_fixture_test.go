@@ -100,6 +100,7 @@ func architectureSnapshotForTest(digest, systemName string) *savedArchitecture {
 		Tools: []*genhighbay.ToolContract{{
 			ID: systemName + ".refund_agent/refund_tools.issue_refund", Toolset: systemName + ".refund_tools",
 			Name: "issue_refund", Description: "Issue a payment refund",
+			Work:           genhighbay.NewToolWorkUnspecified(&genhighbay.UnspecifiedToolWork{}),
 			ArgsSchema:     "{\n          \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n          \"additionalProperties\": false,\n          \"properties\": {\n            \"order_id\": {\n              \"type\": \"string\"\n            }\n          },\n          \"required\": [\n            \"order_id\"\n          ],\n          \"type\": \"object\"\n        }",
 			ReturnSchema:   "{\n          \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n          \"additionalProperties\": false,\n          \"properties\": {\n            \"status\": {\n              \"type\": \"string\"\n            }\n          },\n          \"required\": [\n            \"status\"\n          ],\n          \"type\": \"object\"\n        }",
 			InjectedFields: []string{"tenant_id"}, RequiresConfirmation: true,

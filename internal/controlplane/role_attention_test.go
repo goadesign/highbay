@@ -38,6 +38,12 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 		cp := newBuildControlPlane(t, Options{Team: &TeamBinding{Owner: owner, Service: fixture}})
 		card := buildableChange(t, cp, "refunds")
 		build := numberedTargetFixture(t, cp, card, 1)
+		for _, role := range team.Snapshot.Roles {
+			if role.Role == "builder" {
+				build.WorkerSlots[0].Handle, build.Slices[0].WorkerHandle = role.Handle, role.Handle
+				break
+			}
+		}
 		base := writeAssignmentInventoryFixture(t, cp, build.Base, shopInventoryFixture)
 		build.BaseCommits[0], build.Targets[0].BaseCommit = base, base
 		build.Paused = paused
@@ -359,7 +365,7 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 	t.Run("unknown blocked worker during failed verification surfaces across all endpoints", func(t *testing.T) {
 		t.Parallel()
 		role := &genhighbay.TeamRoleState{
-			Role: "builder", Handle: "builder-loans", ServiceKey: new("loans"),
+			Role: "builder", Handle: "builder-shop", ServiceKey: new("shop"),
 			HasTerminal: true, TerminalManaged: true,
 			State: "needs_you", Attention: "unknown", Assignment: "unread",
 		}
@@ -376,6 +382,7 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 		}}
 		card := buildableChange(t, cp, "loans")
 		build := numberedTargetFixture(t, cp, card, 1)
+		build.WorkerSlots[0].Handle, build.Slices[0].WorkerHandle = role.Handle, role.Handle
 		build.Roles = buildRolesBuilderOnly
 		build.TargetSetup = buildTargetSetup{State: "ready"}
 		build.AssembledCommit = strings.Repeat("a", 40)
@@ -412,7 +419,7 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 		}
 		require.Len(t, agentReqs, 1)
 		assert.Equal(t, "unknown", agentReqs[0].Kind)
-		assert.Equal(t, "builder-loans", agentReqs[0].Handle)
+		assert.Equal(t, role.Handle, agentReqs[0].Handle)
 
 		status, err := cp.ProjectStatus(t.Context())
 		require.NoError(t, err)
@@ -737,8 +744,8 @@ func TestTesterAbsenceWorkerBlockersFollowActionableWork(t *testing.T) {
 				},
 			},
 			{
-				name: "builder absence stays blocked during could_not_run", wantKind: "unavailable", wantHandle: "b1",
-				roles: []*genhighbay.TeamRoleState{stoppedRole("test_writer", "t1", "ended"), stoppedRole("builder", "b1", "ended")},
+				name: "builder absence stays blocked during could_not_run", wantKind: "unavailable", wantHandle: "builder",
+				roles: []*genhighbay.TeamRoleState{stoppedRole("test_writer", "t1", "ended"), stoppedRole("builder", "builder", "ended")},
 				mutate: func(_ *ControlPlane, _ *genhighbay.ChangeCard, s *projectBuilds) {
 					setStopped(s, testsCouldNotRun, stepAskTesterReportAgain)
 				},

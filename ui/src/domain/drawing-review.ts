@@ -1,7 +1,7 @@
 // Shared drawing-review target identity, pending Work titles, and status copy
 // across Proposal, Work, and Needs you so every surface reflects one server decision.
 import { agentActivityRestartLabel } from "./activity";
-import { ROLE_TITLES, canStartRoleInModels } from "./roles";
+import { ROLE_TITLES, canStartRoleSession } from "./roles";
 import type {
   DrawingReviewPrerequisiteBlocker, ProposalArchitecture, SeparateArchitectureRepairAvailable, TeamRoleState,
   WorkspaceActivity, WorkspaceChange,
@@ -130,7 +130,7 @@ export function architectRefreshRecovery(
       }
     }
   }
-  if (canStartRoleInModels(guide)) {
+  if (canStartRoleSession(guide)) {
     return { kind: "start" };
   }
   return undefined;

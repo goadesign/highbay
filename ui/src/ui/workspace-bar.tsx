@@ -274,7 +274,7 @@ export function ChangeHeader({ stage, stageAddresses, build, merged = false, onN
   );
 }
 
-export function WorkspaceLink({ ref, address, current, muted, attention, label, title, variant, children, onNavigate, documentLink, proposalLink }: {
+export function WorkspaceLink({ ref, address, current, muted, attention, label, title, variant, children, onNavigate, documentLink, proposalLink, flowLink }: {
   ref?: React.Ref<HTMLAnchorElement>;
   address: WorkspaceAddress;
   current?: boolean | "step";
@@ -287,19 +287,21 @@ export function WorkspaceLink({ ref, address, current, muted, attention, label, 
   onNavigate: (address: WorkspaceAddress) => void;
   documentLink?: boolean;
   proposalLink?: boolean;
+  flowLink?: boolean;
 }) {
   const waitingLink = address.kind === "build" && address.focus === "waiting-requests";
   return (
     <a ref={ref} className="workspace-link" href={workspaceURL(address)} data-variant={variant}
       data-document-link={documentLink || undefined}
       data-proposal-link={proposalLink || undefined}
+      data-flow-link={flowLink || undefined}
       data-waiting-build-link={waitingLink || undefined}
       data-muted={muted || undefined} data-attention={attention || undefined} title={title}
       aria-current={current === true ? "page" : current || undefined} aria-label={label}
       onClick={(event) => {
         if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
-        if (documentLink || proposalLink || waitingLink) event.currentTarget.focus({ preventScroll: true });
+        if (documentLink || proposalLink || flowLink || waitingLink) event.currentTarget.focus({ preventScroll: true });
         onNavigate(address);
       }}>
       {children}

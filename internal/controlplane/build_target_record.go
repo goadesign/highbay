@@ -326,18 +326,22 @@ func (build buildFile) targetProgress(
 		}
 		worker := &genhighbay.BuildWorker{Role: role.Role, Handle: role.Handle, ServiceKey: role.ServiceKey}
 		observed := team.ObservedWork[role.Handle]
-		owed := roleHasAssignment(role) && workerBelongsToTarget(role, observed, attentionCtx)
+		assigned := roleHasAssignment(role)
+		owed := assigned && workerBelongsToTarget(role, observed, attentionCtx)
+		canBlock := assigned && (observed.AssignedTarget == "" || observed.AssignedTarget == progress.Target.ID)
 		if role.Role == "builder" {
 			// The latest saved slice can pass before terminal observation picks
 			// up the change. Only a saved task or a current repair reopens it.
 			slot, registered := resolveBuilderSlot(build, role.Handle)
 			owed = owed && (registered && activeSliceIndexForSlot(build, slot) >= 0 ||
 				slices.ContainsFunc(repairs, func(repair AssignmentGeneration) bool { return repair.Handle == role.Handle }))
+			canBlock = owed
 		} else {
 			owed = owed && testerOwesWork
 		}
 		if owed {
 			progress.AssignedWorkers = append(progress.AssignedWorkers, worker)
+			attentionCtx.assignedWorkers = progress.AssignedWorkers
 		}
 		if build.Paused && role.Availability == "connected" {
 			progress.RunningAttachedWorkers = append(progress.RunningAttachedWorkers, worker)
@@ -349,10 +353,7 @@ func (build buildFile) targetProgress(
 			})
 			continue
 		}
-		if build.Paused || build.TargetSetup.State != "ready" || !roleHasAssignment(role) {
-			continue
-		}
-		if assigned := team.ObservedWork[role.Handle].AssignedTarget; assigned != "" && assigned != progress.Target.ID {
+		if build.Paused || build.TargetSetup.State != "ready" || !canBlock {
 			continue
 		}
 		if slices.ContainsFunc(progress.WorkerBlockers, func(item *genhighbay.BuildWorkerBlocker) bool {

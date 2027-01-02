@@ -18,6 +18,11 @@ generated with Highbay Studio:
   injects `responder_id` via `Inject`, and pauses at Goa-AI `Confirmation`
   before invoking the external Deploy Controller (`services/commander/clients/deployctrl`).
 
+In the rollback flow, the Incident Commander reads error spans and asks the
+on-call engineer before executing the rollback. The engineer's own step calls
+`confirm_mitigation` to approve or reject the pending action. Open either of
+the Commander's actions in **Contracts** from its step in **Flows**.
+
 ## Repository Layout
 
 - `diagram/model/model.go`: C4 architecture model declaring containers,

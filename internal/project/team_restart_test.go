@@ -769,7 +769,9 @@ func TestRestartRole(t *testing.T) {
 		observeCore(t, server, fakes)
 		shown := roleOf(t, server, "builder")
 		require.Equal(t, []string{before.Address}, shown.ManagedTerminalIDs)
-		restart := &genhighbay.RestartTeamRolePayload{Role: "builder", ManagedTerminalIDs: shown.ManagedTerminalIDs}
+		restart := &genhighbay.RestartTeamRolePayload{
+			Role: "builder", AgentHandle: shown.Handle, ManagedTerminalIDs: shown.ManagedTerminalIDs,
+		}
 		// Two requests may arrive before either gets its reply. Both name the
 		// same observed terminal, so only one replaces it.
 		replies := make(chan error, 2)

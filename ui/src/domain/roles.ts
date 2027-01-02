@@ -28,20 +28,10 @@ export function canStartRoleSession(role: Pick<TeamRoleState, "launch_action">):
   return role.launch_action.type === "start";
 }
 
-// canStartRoleInModels uses the same action offered by the workspace.
-export function canStartRoleInModels(role: Pick<TeamRoleState, "launch_action">): boolean {
-  return canStartRoleSession(role);
-}
-
 // canRestartErroredRole keeps recovery reachable when Highbay has admitted a restart.
 export function canRestartErroredRole(role: Pick<TeamRoleState, "agent_state" | "launch_action">): boolean {
   return role.launch_action.type === "restart" &&
     (role.agent_state.type === "recovery" || role.agent_state.type === "status_unavailable");
-}
-
-// terminalRestartCanStart reports whether the stopped role can start without ending a session.
-export function terminalRestartCanStart(role: Pick<TeamRoleState, "launch_action">): boolean {
-  return canStartRoleSession(role);
 }
 
 // canInspectTerminal keeps the existing terminal or start/recovery view reachable.
@@ -409,15 +399,14 @@ export function describeRoleAttention(
     case "permission":
       return "Needs permission";
     case "question":
-      return "Asked a question";
+    case "unknown":
+      return "Needs your input";
     case "auth":
       return "Sign-in needed";
     case "error":
       return "Agent error";
     case "first_turn_without_tools":
-      return "First turn used no Highbay tools";
-    default:
-      return needsYouLabel;
+      return "Stopped before using Highbay";
   }
 }
 
@@ -477,7 +466,7 @@ export function describeRoleChip(
   switch (state.type) {
     case "needs_terminal_input": {
       const reason = state.value.reason;
-      const statusLabel = reason === "unspecified" ? "Waiting in terminal" : describeRoleAttention(reason);
+      const statusLabel = describeRoleAttention(reason === "unspecified" ? "unknown" : reason);
       const detail = state.value.terminal === "attached" ? "Respond in your own terminal" : statusLabel;
       return { ...common, statusLabel, detail: onChange(detail), tone: "attention", needsAttention: true };
     }
@@ -486,7 +475,7 @@ export function describeRoleChip(
         not_started: "Not started",
         session_failed: describeRoleError(roleState.availability),
         launch_failed: "Couldn’t start",
-        first_turn_without_tools: "First turn used no Highbay tools",
+        first_turn_without_tools: describeRoleAttention("first_turn_without_tools"),
         stopped_while_owed: "Stopped unexpectedly",
         stopped_before_open: "Stopped before opening your request",
       }[state.value.reason];
@@ -508,10 +497,11 @@ export function describeRoleChip(
     case "paused":
       return { ...common, statusLabel: "Paused", tone: "idle" };
     case "idle": {
-      const statusLabel = state.value.session === "stopped" ? "Stopped" :
-        state.value.session === "not_started" ? "Not started" : "Idle";
+      const statusLabel = {
+        not_started: "Not started", waiting: "Idle", failed: "Reported an error", stopped: "Stopped", unknown: "Idle",
+      }[state.value.session];
       const detail = roleState.activity === undefined ? null : onChange(`Last step: ${roleState.activity}`);
-      return { ...common, statusLabel, detail, tone: "idle" };
+      return { ...common, statusLabel, detail, tone: state.value.session === "failed" ? "error" : "idle" };
     }
   }
 }

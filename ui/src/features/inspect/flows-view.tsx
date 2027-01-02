@@ -7,12 +7,15 @@ import { flowTitleQualifiers } from "../../domain/flow-titles";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import { formatBranchLabel } from "../../domain/roles";
 import type { StudioFlow, StudioSnapshot, RevisionDecision } from "../../types";
-import { Badge, DesignDiagram, FlowStepLane, Icon, Select, SplitPane, TextInput, WorkspaceLink } from "../../ui";
+import { Badge, DesignDiagram, FlowActions, FlowStepLane, Icon, Select, SplitPane, TextInput, WorkspaceLink } from "../../ui";
 import { multiParticipantSequenceViews } from "./design-document";
+import { UnusedFlowActions } from "./flow-tool-usage";
 
 export interface FlowsViewProps {
   snapshot: StudioSnapshot;
   selectedFlowKey?: string;
+  focusedAction?: { stepKey: string; tool: string };
+  focusedUnusedTool?: string;
   subject?: { title: string; changeID: string; revision: string; saved?: true };
   openDecisionKeys?: ReadonlySet<string>;
   saved?: true;
@@ -24,6 +27,8 @@ export interface FlowsViewProps {
 export function FlowsView({
   snapshot,
   selectedFlowKey,
+  focusedAction,
+  focusedUnusedTool,
   subject,
   openDecisionKeys,
   saved,
@@ -202,6 +207,7 @@ export function FlowsView({
         <p className="fl-none">{!designChecked(snapshot)
           ? uncheckedDesignText(snapshot, "Flows appear once Highbay has checked this design.")
           : "Flows describe how a request moves through your services. The Architect adds them when a change needs one."}</p>
+        <UnusedFlowActions snapshot={snapshot} address={address} onNavigate={onNavigate} focusedTool={focusedUnusedTool} />
       </div>
     );
   }
@@ -380,6 +386,8 @@ export function FlowsView({
                     showSummary={false}
                     openDecisionKeys={openDecisionKeys}
                     contractAddress={contractAddress}
+                    designAddress={address}
+                    focusedAction={focusedAction}
                     questionAddress={questionAddress}
                     onNavigate={onNavigate}
                   />
@@ -425,6 +433,8 @@ export function FlowsView({
                                   return (
                                     <li key={step.key}>
                                       <span>{step.summary}</span>
+                                      <FlowActions snapshot={snapshot} flow={activeFlow} step={step} address={address} onNavigate={onNavigate}
+                                        focusedTool={focusedAction?.stepKey === step.key ? focusedAction.tool : undefined} />
                                       {svc === undefined ? null : (
                                         <span className="overview-tag">
                                           <WorkspaceLink address={contractAddress(svc.service_key)} onNavigate={onNavigate}>
@@ -476,6 +486,8 @@ export function FlowsView({
                 ) : null}
               </div>
             )}
+            <UnusedFlowActions snapshot={snapshot} address={address} onNavigate={onNavigate}
+              flowKey={activeFlow?.key} focusedTool={focusedUnusedTool} />
           </section>
         }
       />

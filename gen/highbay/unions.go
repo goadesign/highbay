@@ -1482,7 +1482,7 @@ func (u *AgentReportSubject) UnmarshalJSON(data []byte) error {
 // AgentState holds exactly one of its branch values.
 type AgentState struct {
 	kind               AgentStateKind
-	needsTerminalInput *TerminalInput
+	needsTerminalInput *TerminalPrompt
 	recovery           *AgentRecovery
 	starting           *AgentStarting
 	working            *AgentWorking
@@ -1520,7 +1520,7 @@ func (u AgentState) Kind() AgentStateKind {
 }
 
 // NewAgentStateNeedsTerminalInput constructs AgentState with the needs_terminal_input branch set.
-func NewAgentStateNeedsTerminalInput(v *TerminalInput) AgentState {
+func NewAgentStateNeedsTerminalInput(v *TerminalPrompt) AgentState {
 	return AgentState{
 		kind:               AgentStateKindNeedsTerminalInput,
 		needsTerminalInput: v,
@@ -1528,7 +1528,7 @@ func NewAgentStateNeedsTerminalInput(v *TerminalInput) AgentState {
 }
 
 // AsNeedsTerminalInput returns the value when the needs_terminal_input branch is selected.
-func (u AgentState) AsNeedsTerminalInput() (_ *TerminalInput, ok bool) {
+func (u AgentState) AsNeedsTerminalInput() (_ *TerminalPrompt, ok bool) {
 	if u.kind != AgentStateKindNeedsTerminalInput {
 		return
 	}
@@ -1536,7 +1536,7 @@ func (u AgentState) AsNeedsTerminalInput() (_ *TerminalInput, ok bool) {
 }
 
 // SetNeedsTerminalInput selects the needs_terminal_input branch and stores v.
-func (u *AgentState) SetNeedsTerminalInput(v *TerminalInput) {
+func (u *AgentState) SetNeedsTerminalInput(v *TerminalPrompt) {
 	*u = AgentState{
 		kind:               AgentStateKindNeedsTerminalInput,
 		needsTerminalInput: v,
@@ -1818,7 +1818,7 @@ func (u *AgentState) UnmarshalJSON(data []byte) error {
 	}
 	switch raw.Type {
 	case string(AgentStateKindNeedsTerminalInput):
-		var v *TerminalInput
+		var v *TerminalPrompt
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
@@ -18512,6 +18512,158 @@ func (u *StudioSourceTarget) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// StudioToolReference holds exactly one of its branch values.
+type StudioToolReference struct {
+	kind  StudioToolReferenceKind
+	agent StudioToolReferenceBranchAgent
+	mcp   StudioToolReferenceBranchMcp
+}
+
+// StudioToolReferenceKind records which StudioToolReference branch is selected.
+type StudioToolReferenceKind string
+
+const (
+	// StudioToolReferenceKindAgent identifies the agent branch.
+	StudioToolReferenceKindAgent StudioToolReferenceKind = "agent"
+	// StudioToolReferenceKindMcp identifies the mcp branch.
+	StudioToolReferenceKindMcp StudioToolReferenceKind = "mcp"
+)
+
+// Kind returns the selected branch.
+func (u StudioToolReference) Kind() StudioToolReferenceKind {
+	return u.kind
+}
+
+// NewStudioToolReferenceAgent constructs StudioToolReference with the agent branch set.
+func NewStudioToolReferenceAgent(v StudioToolReferenceBranchAgent) StudioToolReference {
+	return StudioToolReference{
+		kind:  StudioToolReferenceKindAgent,
+		agent: v,
+	}
+}
+
+// AsAgent returns the value when the agent branch is selected.
+func (u StudioToolReference) AsAgent() (_ StudioToolReferenceBranchAgent, ok bool) {
+	if u.kind != StudioToolReferenceKindAgent {
+		return
+	}
+	return u.agent, true
+}
+
+// SetAgent selects the agent branch and stores v.
+func (u *StudioToolReference) SetAgent(v StudioToolReferenceBranchAgent) {
+	*u = StudioToolReference{
+		kind:  StudioToolReferenceKindAgent,
+		agent: v,
+	}
+}
+
+// NewStudioToolReferenceMcp constructs StudioToolReference with the mcp branch set.
+func NewStudioToolReferenceMcp(v StudioToolReferenceBranchMcp) StudioToolReference {
+	return StudioToolReference{
+		kind: StudioToolReferenceKindMcp,
+		mcp:  v,
+	}
+}
+
+// AsMcp returns the value when the mcp branch is selected.
+func (u StudioToolReference) AsMcp() (_ StudioToolReferenceBranchMcp, ok bool) {
+	if u.kind != StudioToolReferenceKindMcp {
+		return
+	}
+	return u.mcp, true
+}
+
+// SetMcp selects the mcp branch and stores v.
+func (u *StudioToolReference) SetMcp(v StudioToolReferenceBranchMcp) {
+	*u = StudioToolReference{
+		kind: StudioToolReferenceKindMcp,
+		mcp:  v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u StudioToolReference) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u StudioToolReference) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(StudioToolReferenceKindAgent),
+			string(StudioToolReferenceKindMcp),
+		})
+	case StudioToolReferenceKindAgent:
+		return u.agent, nil
+	case StudioToolReferenceKindMcp:
+		return u.mcp, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(StudioToolReferenceKindAgent),
+			string(StudioToolReferenceKindMcp),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u StudioToolReference) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *StudioToolReference) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "StudioToolReference")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(StudioToolReferenceKindAgent):
+		var v StudioToolReferenceBranchAgent
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAgent(v)
+	case string(StudioToolReferenceKindMcp):
+		var v StudioToolReferenceBranchMcp
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetMcp(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "StudioToolReference")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(StudioToolReferenceKindAgent),
+			string(StudioToolReferenceKindMcp),
+		})
+	}
+	return nil
+}
+
 // TeamMessageSubject holds exactly one of its branch values.
 type TeamMessageSubject struct {
 	kind                TeamMessageSubjectKind
@@ -20313,6 +20465,287 @@ func (u *TestWriterWork) UnmarshalJSON(data []byte) error {
 			string(TestWriterWorkKindReplaced),
 			string(TestWriterWorkKindWaiting),
 			string(TestWriterWorkKindNoWork),
+		})
+	}
+	return nil
+}
+
+// ToolWork holds exactly one of its branch values.
+type ToolWork struct {
+	kind          ToolWorkKind
+	agent         *AgentToolWork
+	method        *MethodToolWork
+	mcp           *MCPToolWork
+	outsideDesign *ExternalToolWork
+	unspecified   *UnspecifiedToolWork
+}
+
+// ToolWorkKind records which ToolWork branch is selected.
+type ToolWorkKind string
+
+const (
+	// ToolWorkKindAgent identifies the agent branch.
+	ToolWorkKindAgent ToolWorkKind = "agent"
+	// ToolWorkKindMethod identifies the method branch.
+	ToolWorkKindMethod ToolWorkKind = "method"
+	// ToolWorkKindMcp identifies the mcp branch.
+	ToolWorkKindMcp ToolWorkKind = "mcp"
+	// ToolWorkKindOutsideDesign identifies the outside_design branch.
+	ToolWorkKindOutsideDesign ToolWorkKind = "outside_design"
+	// ToolWorkKindUnspecified identifies the unspecified branch.
+	ToolWorkKindUnspecified ToolWorkKind = "unspecified"
+)
+
+// Kind returns the selected branch.
+func (u ToolWork) Kind() ToolWorkKind {
+	return u.kind
+}
+
+// NewToolWorkAgent constructs ToolWork with the agent branch set.
+func NewToolWorkAgent(v *AgentToolWork) ToolWork {
+	return ToolWork{
+		kind:  ToolWorkKindAgent,
+		agent: v,
+	}
+}
+
+// AsAgent returns the value when the agent branch is selected.
+func (u ToolWork) AsAgent() (_ *AgentToolWork, ok bool) {
+	if u.kind != ToolWorkKindAgent {
+		return
+	}
+	return u.agent, true
+}
+
+// SetAgent selects the agent branch and stores v.
+func (u *ToolWork) SetAgent(v *AgentToolWork) {
+	*u = ToolWork{
+		kind:  ToolWorkKindAgent,
+		agent: v,
+	}
+}
+
+// NewToolWorkMethod constructs ToolWork with the method branch set.
+func NewToolWorkMethod(v *MethodToolWork) ToolWork {
+	return ToolWork{
+		kind:   ToolWorkKindMethod,
+		method: v,
+	}
+}
+
+// AsMethod returns the value when the method branch is selected.
+func (u ToolWork) AsMethod() (_ *MethodToolWork, ok bool) {
+	if u.kind != ToolWorkKindMethod {
+		return
+	}
+	return u.method, true
+}
+
+// SetMethod selects the method branch and stores v.
+func (u *ToolWork) SetMethod(v *MethodToolWork) {
+	*u = ToolWork{
+		kind:   ToolWorkKindMethod,
+		method: v,
+	}
+}
+
+// NewToolWorkMcp constructs ToolWork with the mcp branch set.
+func NewToolWorkMcp(v *MCPToolWork) ToolWork {
+	return ToolWork{
+		kind: ToolWorkKindMcp,
+		mcp:  v,
+	}
+}
+
+// AsMcp returns the value when the mcp branch is selected.
+func (u ToolWork) AsMcp() (_ *MCPToolWork, ok bool) {
+	if u.kind != ToolWorkKindMcp {
+		return
+	}
+	return u.mcp, true
+}
+
+// SetMcp selects the mcp branch and stores v.
+func (u *ToolWork) SetMcp(v *MCPToolWork) {
+	*u = ToolWork{
+		kind: ToolWorkKindMcp,
+		mcp:  v,
+	}
+}
+
+// NewToolWorkOutsideDesign constructs ToolWork with the outside_design branch set.
+func NewToolWorkOutsideDesign(v *ExternalToolWork) ToolWork {
+	return ToolWork{
+		kind:          ToolWorkKindOutsideDesign,
+		outsideDesign: v,
+	}
+}
+
+// AsOutsideDesign returns the value when the outside_design branch is selected.
+func (u ToolWork) AsOutsideDesign() (_ *ExternalToolWork, ok bool) {
+	if u.kind != ToolWorkKindOutsideDesign {
+		return
+	}
+	return u.outsideDesign, true
+}
+
+// SetOutsideDesign selects the outside_design branch and stores v.
+func (u *ToolWork) SetOutsideDesign(v *ExternalToolWork) {
+	*u = ToolWork{
+		kind:          ToolWorkKindOutsideDesign,
+		outsideDesign: v,
+	}
+}
+
+// NewToolWorkUnspecified constructs ToolWork with the unspecified branch set.
+func NewToolWorkUnspecified(v *UnspecifiedToolWork) ToolWork {
+	return ToolWork{
+		kind:        ToolWorkKindUnspecified,
+		unspecified: v,
+	}
+}
+
+// AsUnspecified returns the value when the unspecified branch is selected.
+func (u ToolWork) AsUnspecified() (_ *UnspecifiedToolWork, ok bool) {
+	if u.kind != ToolWorkKindUnspecified {
+		return
+	}
+	return u.unspecified, true
+}
+
+// SetUnspecified selects the unspecified branch and stores v.
+func (u *ToolWork) SetUnspecified(v *UnspecifiedToolWork) {
+	*u = ToolWork{
+		kind:        ToolWorkKindUnspecified,
+		unspecified: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u ToolWork) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u ToolWork) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(ToolWorkKindAgent),
+			string(ToolWorkKindMethod),
+			string(ToolWorkKindMcp),
+			string(ToolWorkKindOutsideDesign),
+			string(ToolWorkKindUnspecified),
+		})
+	case ToolWorkKindAgent:
+		if u.agent == nil {
+			return nil, goa.MissingFieldError("value", "ToolWork")
+		}
+		return u.agent, nil
+	case ToolWorkKindMethod:
+		if u.method == nil {
+			return nil, goa.MissingFieldError("value", "ToolWork")
+		}
+		return u.method, nil
+	case ToolWorkKindMcp:
+		if u.mcp == nil {
+			return nil, goa.MissingFieldError("value", "ToolWork")
+		}
+		return u.mcp, nil
+	case ToolWorkKindOutsideDesign:
+		if u.outsideDesign == nil {
+			return nil, goa.MissingFieldError("value", "ToolWork")
+		}
+		return u.outsideDesign, nil
+	case ToolWorkKindUnspecified:
+		if u.unspecified == nil {
+			return nil, goa.MissingFieldError("value", "ToolWork")
+		}
+		return u.unspecified, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(ToolWorkKindAgent),
+			string(ToolWorkKindMethod),
+			string(ToolWorkKindMcp),
+			string(ToolWorkKindOutsideDesign),
+			string(ToolWorkKindUnspecified),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u ToolWork) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *ToolWork) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "ToolWork")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(ToolWorkKindAgent):
+		var v *AgentToolWork
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAgent(v)
+	case string(ToolWorkKindMethod):
+		var v *MethodToolWork
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetMethod(v)
+	case string(ToolWorkKindMcp):
+		var v *MCPToolWork
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetMcp(v)
+	case string(ToolWorkKindOutsideDesign):
+		var v *ExternalToolWork
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOutsideDesign(v)
+	case string(ToolWorkKindUnspecified):
+		var v *UnspecifiedToolWork
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnspecified(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "ToolWork")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(ToolWorkKindAgent),
+			string(ToolWorkKindMethod),
+			string(ToolWorkKindMcp),
+			string(ToolWorkKindOutsideDesign),
+			string(ToolWorkKindUnspecified),
 		})
 	}
 	return nil

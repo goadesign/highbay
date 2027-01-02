@@ -11,10 +11,10 @@ import (
 // TestDecide covers each state and the transitions that compete for it.
 func TestDecide(t *testing.T) {
 	t.Parallel()
-	attachedPrompt := &genhighbay.TerminalInput{
+	attachedPrompt := &genhighbay.TerminalPrompt{
 		Reason: "permission", Terminal: "attached",
 	}
-	managedPrompt := &genhighbay.TerminalInput{
+	managedPrompt := &genhighbay.TerminalPrompt{
 		Reason: "unspecified", Terminal: "managed",
 	}
 	queued := &genhighbay.QueuedServiceWork{
@@ -142,6 +142,16 @@ func TestDecide(t *testing.T) {
 			name:     "quiet terminal without owed work stays idle",
 			observed: Observation{Phase: "unknown", Terminal: "managed"},
 			want:     genhighbay.NewAgentStateIdle(&genhighbay.AgentIdle{Session: "unknown"}),
+		},
+		{
+			name:     "a live terminal reports an error after work is complete",
+			observed: Observation{Phase: "error", Terminal: "managed"},
+			want:     genhighbay.NewAgentStateIdle(&genhighbay.AgentIdle{Session: "failed"}),
+		},
+		{
+			name:     "a stopped terminal has no live error to show",
+			observed: Observation{Phase: "error"},
+			want:     genhighbay.NewAgentStateIdle(&genhighbay.AgentIdle{Session: "stopped"}),
 		},
 		{
 			name:     "submitted review is idle even while the terminal winds down",

@@ -111,6 +111,7 @@ func TestComputeStudioChangesBeforeAfterDetailsAndMarkdownExcerpts(t *testing.T)
 					ID:          "alpha.agent/tools.spans",
 					Toolset:     "tools",
 					Name:        "spans",
+					Work:        genhighbay.NewToolWorkUnspecified(&genhighbay.UnspecifiedToolWork{}),
 					Description: "Read spans",
 					ArgsSchema:  `{"type":"object","properties":{"tenant":{"type":"string"},"q":{"type":"string"}}}`,
 					InputBinding: &genhighbay.ToolInputBinding{
@@ -281,6 +282,7 @@ func TestComputeStudioChangesBeforeAfterAdversarialSchemasTrustAndWindowing(t *t
 				ID:          "alpha.agent/tools.lookup_incident",
 				Toolset:     "tools",
 				Name:        "lookup_incident",
+				Work:        genhighbay.NewToolWorkUnspecified(&genhighbay.UnspecifiedToolWork{}),
 				Description: "Lookup incident",
 				ArgsSchema:  `{"type":"object","properties":{"incident_id":{"type":"string"}}}`,
 				InputBinding: &genhighbay.ToolInputBinding{
@@ -355,6 +357,7 @@ func TestComputeStudioChangesBeforeAfterAdversarialSchemasTrustAndWindowing(t *t
 				ID:          "alpha.agent/tools.lookup_incident",
 				Toolset:     "tools",
 				Name:        "lookup_incident",
+				Work:        genhighbay.NewToolWorkUnspecified(&genhighbay.UnspecifiedToolWork{}),
 				Description: "Lookup incident",
 				ArgsSchema:  `{"type":"object","properties":{"incident_id":{"type":"string"}}}`,
 				InputBinding: &genhighbay.ToolInputBinding{

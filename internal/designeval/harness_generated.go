@@ -76,7 +76,7 @@ type (
 // recordGeneratedSources compares every generated source file, including HTTP,
 // gRPC proto definitions, MCP dispatch, and plugin output. It reads tool cards
 // from the existing compiler catalog rather than deriving their schemas.
-func recordGeneratedSources(out *output, sources map[string][]byte) error {
+func recordGeneratedSources(out *output, sources map[string][]byte, agentTools *agentToolPlan) error {
 	paths := make([]string, 0, len(sources))
 	for path := range sources {
 		paths = append(paths, path)
@@ -105,6 +105,10 @@ func recordGeneratedSources(out *output, sources map[string][]byte) error {
 				return fmt.Errorf("generated catalogs repeat tool %s", id)
 			}
 			seenTools[id] = true
+			work, err := agentTools.workFor(catalog.AgentID, entry.Toolset, entry.Name)
+			if err != nil {
+				return err
+			}
 			card := toolContract{
 				ID: id,
 				Toolset: entry.Toolset,
@@ -115,6 +119,7 @@ func recordGeneratedSources(out *output, sources map[string][]byte) error {
 				RequiresUI: entry.RequiresUI,
 				RequiresConfirmation: len(entry.Confirmation) > 0 && string(entry.Confirmation) != "null",
 				BoundedResult: entry.BoundedResult,
+				Work: work,
 			}
 			if entry.Result != nil {
 				card.ReturnSchema = string(entry.Result.Schema)

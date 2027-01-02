@@ -232,7 +232,7 @@ func TestViewsPageRetriesAnInterruptedReview(t *testing.T) {
 
 	// A real needs_you prompt on the first turn is never hidden behind a
 	// connection warning in Needs you or ProjectStatus.
-	setSkeptic("running", "needs_you", "permission", "joining")
+	setSkepticWithTerminal("running", "needs_you", "permission", "joining", true, true)
 	promptWorkspace, err := cp.GetWorkspace(owner)
 	require.NoError(t, err)
 	require.Nil(t, promptWorkspace.Designing[0].ReviewRecovery)

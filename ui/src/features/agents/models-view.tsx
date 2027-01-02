@@ -21,7 +21,7 @@ import {
   type UnconfirmedAgentLaunch,
 } from "../../domain/launch-choices";
 import {
-  ROLE_TITLES, canStartRoleInModels, describeRoleChip, formatRoleModelBadge, formatSenderName, hasCompetingManagedTerminals,
+  ROLE_TITLES, canStartRoleSession, describeRoleChip, formatRoleModelBadge, formatSenderName, hasCompetingManagedTerminals,
   type ConfigurableAgentRole,
 } from "../../domain/roles";
 import { AgentChoiceFields, Alert, Button, CheckInstalledAgentsButton, LaunchOptionsNotice, ModalDialog,
@@ -214,7 +214,7 @@ export function ModelsView({
                     skipsPermissionPrompts(team.saved_choices[role], options?.suggested_choices[role], selected);
                   const nextSkipsPrompts = unattended && !keepsPromptsAnyway(agent);
                   const instances = team.roles.filter((item) => item.role === role);
-                  const startableInstances = instances.filter((item) => canStartRoleInModels(item) &&
+                  const startableInstances = instances.filter((item) => canStartRoleSession(item) &&
                     unconfirmedLaunch?.(role, item.service_key)?.kind !== "restart");
                   const startTargets = role === "guide" && instances.length === 0
                     ? [{ handle: undefined, service_key: undefined }]

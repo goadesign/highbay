@@ -6,7 +6,7 @@ import { flowTitleQualifiers } from "../../domain/flow-titles";
 import { workspaceURL, type DesignPosition, type WalkPosition, type WorkspaceAddress } from "../../domain/journey";
 import { formatBranchLabel } from "../../domain/roles";
 import {
-  Button, DesignDiagram, DesignMarkdown, Ledger, LedgerRow, LinkButton, PillSwitch, Popover, SplitPane, useDesignNoteReveal, WorkspaceLink, WorkspaceStage,
+  Button, DesignDiagram, DesignMarkdown, FlowActions, Ledger, LedgerRow, LinkButton, PillSwitch, Popover, SplitPane, useDesignNoteReveal, WorkspaceLink, WorkspaceStage,
 } from "../../ui";
 import type { StudioFlow, StudioSnapshot } from "../../types";
 
@@ -256,8 +256,8 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
   const setOriginalStep = (element: HTMLElement | null) => { originalStep.current = element; };
   const restoreDiagramFocus = useRef(false);
   useEffect(() => {
-    originalStep.current?.focus();
-  }, [flow.key, position.stepKey]);
+    if (position.focusTool === undefined) originalStep.current?.focus();
+  }, [flow.key, position.stepKey, position.focusTool]);
   useEffect(() => {
     if (!restoreDiagramFocus.current) return;
     restoreDiagramFocus.current = false;
@@ -342,6 +342,8 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
       {original === undefined || original.tick !== undefined ? null : (
         <div className="walk-status" ref={setOriginalStep} tabIndex={-1} data-requested-step={original.step.key}>
           <strong>{original.step.summary || original.step.key}</strong>
+          <FlowActions snapshot={snapshot} flow={flow} step={original.step} address={designAddress} onNavigate={onNavigate}
+            walk={position} focusedTool={position.focusTool} />
           {original.step.assumptions.map((assumption) => <p key={assumption} className="walk-assumed"><strong>Assumed:</strong> {assumption}</p>)}
           {feedback?.(row, feedbackPosition)}
         </div>
@@ -364,6 +366,9 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
                     aria-current={exact ? "step" : undefined} data-requested-step={exact ? cue.step_key : undefined}>
                     <strong>{step?.summary || cue.step_key}</strong>
                     <div className="walk-step-meta">
+                      {step === undefined ? null : <FlowActions snapshot={snapshot} flow={flow} step={step}
+                        address={designAddress} onNavigate={onNavigate} walk={position}
+                        focusedTool={position.stepKey === step.key ? position.focusTool : undefined} />}
                       {area === undefined ? null : <span className="walk-tag">{area.title}</span>}
                       {step === undefined || step.after.length < 2 ? null : (
                         <span>{joinDescription(flow, step.after, path.ticks[index - 1])}</span>

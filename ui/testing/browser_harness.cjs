@@ -2430,6 +2430,7 @@ async function main() {
       },
     };
     if (input.goa_source) await runGoaSourceScenario(dt, input, facts);
+    else if (input.flow_actions) await runFlowActionsScenario(dt, input);
     else if (input.milestones) await runMilestonesScenario(dt, input, facts);
     else if (input.service_placement) await runServicePlacementScenario(dt, input);
     else if (input.working_copy_review) await runWorkingCopyReviewScenario(dt, input);
@@ -2499,6 +2500,137 @@ async function runRespondScenario(dt, input) {
     await ready(`(${pane}) === null && document.activeElement?.matches('main h1')`, "Closing Respond did not restore the page heading");
     await enter();
     await ready(`(${pane}) === null && document.activeElement?.matches('main h1')`, "Late Enter acted after the last prompt closed");
+
+    const posted = await fetch(`${input.origin}/__test/response-question`, { method: "POST" });
+    if (!posted.ok) throw new Error("Could not post the fixture question: " + posted.status);
+    await ready(`document.querySelector('#highbay-needs-you-toggle') !== null`, "The saved question did not appear");
+    await enter(10);
+    const question = `(${pane})?.querySelector('[data-response-kind="question"]')`;
+    const words = `(${question})?.querySelector('textarea')`;
+    await ready(`(${question})?.textContent.includes('Which amount is allowed?') && document.activeElement === (${words})`,
+      "Respond did not open the saved question and focus its reply");
+    await evaluate(tab, `(() => {
+      const field = ${words};
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(field, 'Use the amount in these notes.');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      const files = new DataTransfer();
+      files.items.add(new File(['Threshold: 40'], 'approval-notes.txt', { type: 'text/plain' }));
+      const picker = (${question}).querySelector('input[type="file"]');
+      picker.files = files.files;
+      picker.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await ready(`(${question})?.textContent.includes('approval-notes.txt')`, "The reply did not keep its selected file");
+    await ready(`(async () => {
+      if (!(await indexedDB.databases()).some(db => db.name === 'highbay-response-files')) return false;
+      return new Promise(resolve => {
+        const request = indexedDB.open('highbay-response-files');
+        request.onerror = () => resolve(false);
+        request.onsuccess = () => {
+          const db = request.result;
+          const keys = db.transaction('files').objectStore('files').getAllKeys();
+          keys.onsuccess = () => { db.close(); resolve(keys.result.length === 1); };
+          keys.onerror = () => { db.close(); resolve(false); };
+        };
+      });
+    })()`, "The reply file was not saved before reopening the page");
+    await dt.send("Page.reload", {}, tab.sessionId);
+    await ready(`(${pane}) === null && document.querySelector('#highbay-needs-you-toggle') !== null`, "The question did not survive reloading");
+    await enter(10);
+    await ready(`(${words})?.value === 'Use the amount in these notes.' &&
+      (${question})?.textContent.includes('approval-notes.txt')`, "The exact draft did not reopen with its words and file");
+    await enter(2);
+    await ready(`(${pane})?.querySelector('.response-confirmation')?.textContent.includes('Sent to Architect')`,
+      "The reply did not show a recorded answer");
+  } finally {
+    await dt.send("Target.closeTarget", { targetId: tab.targetId });
+  }
+}
+
+// runFlowActionsScenario follows one approval action to its contract, checks
+// the saved usage, and returns to the focused link with both navigation paths.
+async function runFlowActionsScenario(dt, input) {
+  const tab = await openTab(dt);
+  try {
+    await setViewport(tab, 1280, 820);
+    const query = new URLSearchParams({ change: input.change, revision: input.revision, view: "overview", flow: input.flow });
+    await navigate(tab, `${input.origin}/views?${query}#link=${input.link}`);
+    const link = `Array.from(document.querySelectorAll("a[data-flow-link]")).find((el) => el.textContent.trim() === "Approve rollback")`;
+    const focused = `document.activeElement === (${link})`;
+    const ready = async (condition, message) => {
+      if (!(await until(tab, condition)).timed_out) return;
+      if (input.capture_directory) {
+        fs.mkdirSync(input.capture_directory, { recursive: true });
+        await captureScreenshot(tab, path.join(input.capture_directory, "flow-actions-debug.png"));
+      }
+      throw new Error(`${message}: ${await evaluate(tab, "document.body.innerText.slice(0, 1400)")}`);
+    };
+    const approval = `(${link})?.closest(".flow-actions")`;
+    await ready(`(${approval})?.innerText.includes("Asks a person first") &&
+      (${approval})?.innerText.includes("Handled by Research · steps not shown in this flow")`,
+    "The saved step did not name its action, approval, and destination");
+    const diagnostic = 'document.querySelector(".overview-step .flow-action-diagnostic")';
+    await ready(`(${diagnostic})?.innerText.includes("does not ask for it")`, "The flow did not show the approval mismatch");
+    const viewports = [[1920, 1080, "1920"], [1440, 900, "1440"], [1280, 820, "1280"], [390, 844, "390"]];
+    const fits = async () => {
+      assert.equal(await evaluate(tab, `Array.from(document.querySelectorAll(".flow-action")).every((row) => row.scrollWidth <= row.clientWidth + 1)`), true);
+      assert.equal(await evaluate(tab, `(() => {
+        const note = ${diagnostic};
+        const right = note.closest(".overview-step").getBoundingClientRect().right + 1;
+        const text = document.createRange();
+        text.selectNodeContents(note);
+        return note.getBoundingClientRect().right <= right && Array.from(text.getClientRects()).every(line => line.right <= right);
+      })()`), true, "The approval diagnostic extends past its flow card");
+    };
+    for (const [width, height] of viewports) {
+      await setViewport(tab, width, height, width <= 390);
+      await fits();
+    }
+    await captureBriefScreens(tab, input.capture_directory, "flow-actions", undefined, viewports);
+    await captureBriefScreens(tab, input.capture_directory, "flow-action-mismatch", async () => {
+      await evaluate(tab, `(${diagnostic}).closest(".overview-step").scrollIntoView({ block: "center", inline: "center" }), true`);
+      await fits();
+    }, viewports);
+    await setViewport(tab, 1280, 820);
+    await evaluate(tab, `(${link}).click(), true`);
+    const contract = `document.querySelector('section[aria-label="Approve rollback"]')`;
+    await ready(`(${contract})?.innerText.includes("Ask the responder for permission to roll back the release.") &&
+      (${contract})?.innerText.includes("Used in 1 flow")`, "The link did not open its exact contract and usage");
+    await captureBriefScreens(tab, input.capture_directory, "flow-action-contract", undefined, viewports);
+    await evaluate(tab, "history.back(), true");
+    await ready(focused, "Browser Back did not restore the action link");
+    await evaluate(tab, `(${link}).click(), true`);
+    const back = `Array.from(document.querySelectorAll("a")).find((el) => el.textContent.trim() === "Back to flow")`;
+    await ready(`Boolean(${back})`, "The contract did not offer a return to its flow");
+    await evaluate(tab, `(${back}).click(), true`);
+    await ready(focused, "Back to flow did not focus its step action");
+    const unused = `document.querySelector(".flow-other-actions button")`;
+    await evaluate(tab, `(${unused}).click(), true`);
+    await ready(`document.querySelector(".flow-other-actions").innerText.includes("Publish summary")`,
+      "The unused action did not open from its group");
+    const unusedLink = `document.querySelector(".flow-other-actions a[data-flow-link]")`;
+    await evaluate(tab, `(${unusedLink}).click(), true`);
+    await ready(`document.querySelector('section[aria-label="Publish summary"]')?.innerText.includes("Not listed in a finished flow yet")`,
+      "The unused action link did not open its contract");
+    await evaluate(tab, "history.back(), true");
+    await ready(`document.activeElement === (${unusedLink})`, "Browser Back did not reopen the unused action");
+    await evaluate(tab, `(${unusedLink}).click(), true`);
+    await ready(`Boolean(${back})`, "An unused action's contract did not offer Back to flow");
+    await evaluate(tab, `(${back}).click(), true`);
+    await ready(`document.activeElement === (${unusedLink})`, "Back to flow did not reopen the unused action");
+
+    await setViewport(tab, 1280, 820);
+    const walk = new URLSearchParams({ change: input.change, revision: input.revision, walk: "flow", flow: input.flow, step: input.step });
+    await navigate(tab, `${input.origin}/views?${walk}`);
+    const system = `Array.from(document.querySelectorAll('.walk-view-toggle button')).find((el) => el.textContent.trim() === 'System diagram')`;
+    const systemSelected = `(${system})?.getAttribute('aria-pressed') === 'true'`;
+    await ready(`Boolean(${link}) && (${system})?.getAttribute('aria-pressed') === 'false'`, "Walk did not offer a System diagram beside Sequence");
+    await evaluate(tab, `(${system}).click(), true`);
+    await ready(systemSelected, "Walk did not open the selected System diagram");
+    await evaluate(tab, `(${link}).click(), true`);
+    await ready(`Boolean(${contract}) && Boolean(${back})`, "Walk did not open the action contract with a return link");
+    await evaluate(tab, `(${back}).click(), true`);
+    await ready(`(${systemSelected}) && (${focused})`, "Back to flow did not restore the chosen Walk diagram and focus");
+    await captureBriefScreens(tab, input.capture_directory, "flow-action-walk-return", undefined, viewports);
   } finally {
     await dt.send("Target.closeTarget", { targetId: tab.targetId });
   }
@@ -8957,7 +9089,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     });
     opened = openResp.ok;
   }
-  if (opened) await reportBriefActivity(input.origin, input.adoption_guide, id);
+  if (opened) await reportBriefActivity(input.origin, input.adoption_guide, id, "working");
   const read = await until(tab, `document.querySelector('main .architect-work')?.innerText.includes('Check the requested behavior')`);
 
   // Check responsive widths on the adoption view.
@@ -12033,8 +12165,8 @@ async function briefReadingMarks(tab, scrollToAttachment) {
 
 // Publish progress as the managed Architect, using the terminal and program
 // ID from the launch the fixture observed.
-async function reportBriefActivity(origin, credential, id) {
-  const launch = await fetch(origin + "/__test/architect-terminal");
+async function reportBriefActivity(origin, credential, id, state) {
+  const launch = await fetch(origin + "/__test/architect-terminal" + (state === undefined ? "" : "?state=" + state));
   if (!launch.ok) throw new Error("The browser fixture could not find the managed Architect's launch: " + launch.status);
   const { terminal, program } = await launch.json();
   const headers = {

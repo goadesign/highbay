@@ -909,10 +909,11 @@ function BuildWorkerControls({ role, activity, actions, wait, availability, serv
   children?: React.ReactNode;
 }) {
   const { state } = activity;
-  const launch = role === undefined ? undefined : actions?.unconfirmedLaunch?.(role.role, role.service_key);
+  const unconfirmed = role === undefined ? undefined : actions?.unconfirmedLaunch?.(role.role, role.service_key);
+  const launch = unconfirmed?.kind === role?.launch_action.type ? unconfirmed : undefined;
   const name = role === undefined ? undefined : formatSenderName(role.role, role.service_key, serviceTitles);
   const restart = role === undefined || name === undefined ? undefined
-    : launch?.kind === "restart" && role.availability !== "connected" ? "Restart" : agentActivityRestartLabel(role, name);
+    : launch?.kind === "restart" ? "Restart" : agentActivityRestartLabel(role, name);
   const needsTerminal = restart === undefined && role?.agent_state.type === "needs_terminal_input" && role.agent_state.value.terminal === "managed";
   const messageable = role !== undefined && actions !== undefined;
   return <>

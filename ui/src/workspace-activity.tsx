@@ -9,7 +9,7 @@ import { teamMessageRefID, teamMessageRefMatches, type MessageDeliveryTracker } 
 import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import { agentStartResolved, matchesStart, unconfirmedLaunchMessage } from "./domain/launch-choices";
 import {
-  canStartRoleSession, describeRoleChip, describeRoleError, firstTurnWithoutTools, formatSenderName,
+  canStartRoleSession, describeRoleAttention, describeRoleChip, describeRoleError, firstTurnWithoutTools, formatSenderName,
   isConfigurableAgentRole, terminalActivityNotice,
 } from "./domain/roles";
 import { isRunningOriginalTestProof } from "./domain/test-repair";
@@ -724,7 +724,8 @@ function describeAgent(
   const name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
   const { state } = work;
   const roleKind = role.role;
-  const launch = agents.unconfirmedLaunch(roleKind, role.service_key);
+  const unconfirmed = agents.unconfirmedLaunch(roleKind, role.service_key);
+  const launch = unconfirmed?.kind === role.launch_action.type ? unconfirmed : undefined;
   const terminal = role.has_terminal ? terminalAction(props, role, "Open terminal") : undefined;
   const start = canStartRoleSession(role) && isConfigurableAgentRole(roleKind) ? {
     id: "recovery", label: "Start", disabled: disabled || requiresReload || agents.state.pendingModelAction !== null,
@@ -740,7 +741,7 @@ function describeAgent(
     : restartFailure.source === "workspace" ? restartFailure.message
     : showStart ? `Couldn't restart ${name}. ${restartFailure.message}` : undefined;
   const firstTurnRecovery = role.agent_state.type === "recovery" && role.agent_state.value.reason === "first_turn_without_tools";
-  const restartLabel = launch?.kind === "restart" && role.availability !== "connected"
+  const restartLabel = launch?.kind === "restart"
     ? "Restart" : agentActivityRestartLabel(role, name);
   const restart = restartLabel !== undefined ? {
     id: "recovery", label: agents.state.restartingHandle === role.handle ? "Restarting…" : restartLabel,
@@ -761,19 +762,18 @@ function describeAgent(
     reading: "Reading your request",
     working: state.value.headline ?? "Working",
     between_steps: "Between steps",
-    auth: "Waiting for sign-in",
-    permission: "Waiting for your permission",
-    question: "Waiting for you in terminal",
+    auth: describeRoleAttention("auth"),
+    permission: describeRoleAttention("permission"),
+    question: describeRoleAttention("question"),
     error: describeRoleError(role.availability),
     first_turn_without_tools: firstTurnWithoutTools(name),
-    input: "Waiting in terminal",
+    input: describeRoleAttention("unknown"),
     status_unavailable: "Status unavailable",
     paused: "Paused",
     queued: "Queued",
   }[state.value.status];
   const tone = agentActivityTone(role, state);
-  const action = tone === "you" && role.agent_state.type === "needs_terminal_input" &&
-    role.agent_state.value.terminal === "managed" ? terminal : undefined;
+  const action = tone === "you" && role.agent_state.type === "needs_terminal_input" ? terminal : undefined;
   const recovery = restart ?? (role.agent_state.type === "recovery" ? start : undefined);
   const shelfAction = firstTurnRecovery && recovery !== undefined && agents.state.restartingHandle !== role.handle
     ? { ...recovery, compact: { verb: "Restart", subject: name } }

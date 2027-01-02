@@ -66,6 +66,7 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 		return nil, err
 	}
 	team := wt.Snapshot
+	c.retireSettledDesignWorkForRoles(ctx, team, wt.PendingActivities)
 	if err := c.composeStatusAgentStates(ctx, selected, wt); err != nil {
 		return nil, err
 	}
@@ -114,12 +115,11 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 }
 
 // composeStatusAgentStates enriches a team read with the work already selected
-// for the project. A saved drawing refresh may still be owed by an Architect
-// whose current terminal failed.
+// for the project. A failed verification can give a checked Builder new work,
+// and a saved drawing refresh can still be owed by an Architect.
 func (c *ControlPlane) composeStatusAgentStates(
 	ctx context.Context, selected projectStatusSelection, team WorkspaceTeam,
 ) error {
-	c.retireSettledDesignWorkForRoles(ctx, team.Snapshot, team.PendingActivities)
 	if !selected.work.architectOwesWork && architectRecoveryNeedsWork(team) {
 		c.mu.RLock()
 		refreshes, err := c.pendingDrawingRefreshes(ctx, selected.readable)
@@ -128,6 +128,18 @@ func (c *ControlPlane) composeStatusAgentStates(
 			return err
 		}
 		selected.work.architectOwesWork = slices.ContainsFunc(refreshes, drawingRefreshOwesArchitect)
+	}
+	if build := selected.work.build; build != nil {
+		var repairs []AssignmentGeneration
+		if build.TargetSetup.State == "ready" && !build.Paused && !selected.historyUnknown {
+			var err error
+			repairs, err = c.builderRepairAssignments(selected.builds,
+				heldBuild{file: *build, record: selected.record}, selected.history)
+			if err != nil {
+				return err
+			}
+		}
+		selected.work.assignedWorkers = build.targetProgress(team, false, repairs).AssignedWorkers
 	}
 	selected.work.restartingWorkers = team.RestartingWorkers
 	composeAgentStates(team, selected.work)

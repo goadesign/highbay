@@ -434,7 +434,8 @@ func (c *ControlPlane) GetTeam(ctx context.Context) (*genhighbay.TeamSnapshot, e
 	if err := c.observeProjectStatusBuild(ctx, &selected); err != nil {
 		return nil, err
 	}
-	c.composeProgressMilestonesForSnapshot(ctx, wt.Snapshot, wt.PendingActivities)
+	c.retireSettledDesignWorkForRoles(ctx, wt.Snapshot, wt.PendingActivities)
+	c.composeProgressMilestonesForSnapshot(ctx, wt)
 	if err := c.composeStatusAgentStates(ctx, selected, wt); err != nil {
 		return nil, err
 	}

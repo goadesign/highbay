@@ -56,6 +56,18 @@ func TestRespondInARealBrowser(t *testing.T) {
 
 	upstream := *vp.handler.Load()
 	var routed http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == "/__test/response-question" {
+			record, roles := server.currentTeam()
+			guide := server.guide(record, roles)
+			_, err := server.AskPersonQuestion(r.Context(), guide.Role, guide.Handle,
+				"Which amount is allowed?", "Refunds need an approval threshold.", projectSubject())
+			if err != nil {
+				http.Error(w, "the fixture could not post its question", http.StatusInternalServerError)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		if r.Method != http.MethodPost || r.URL.Path != "/__test/response-ready" {
 			upstream.ServeHTTP(w, r)
 			return
@@ -77,6 +89,7 @@ func TestRespondInARealBrowser(t *testing.T) {
 		DevTools: browser.DevTools(), Origin: vp.state.Origin(), Link: link, Respond: true,
 	})
 	browser.StopAndCheck(t)
+	assert.Empty(t, server.openPersonQuestions(), "the browser's answer closes the exact saved question")
 	core.mu.Lock()
 	attached := slices.Clone(core.attaches)
 	core.mu.Unlock()

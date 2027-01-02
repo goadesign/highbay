@@ -609,8 +609,7 @@ func (c *ControlPlane) readProjectChanges(
 	if team != nil {
 		facts := milestoneContext{
 			build: saved, buildFound: activeFound, runs: heldRuns,
-			records:           make(map[string]storedChangeCard, len(records)),
-			pendingActivities: workspaceTeam.PendingActivities,
+			records: make(map[string]storedChangeCard, len(records)),
 		}
 		for _, record := range records {
 			if record.card != nil {
@@ -618,7 +617,7 @@ func (c *ControlPlane) readProjectChanges(
 			}
 		}
 		facts.skepticRecords = facts.records
-		c.composeProgressMilestoneEntries(team, facts)
+		c.composeProgressMilestoneEntries(workspaceTeam, facts)
 	}
 	var agreements agreementPlacements
 	var checkable []*genhighbay.BuildTarget

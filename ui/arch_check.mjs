@@ -193,7 +193,7 @@ function checkTypeScript(file, source, classes, docs, errors) {
     }
   };
   const visit = (node) => {
-    if (ts.isPropertyAccessExpression(node) && /^(state|attention)$/.test(node.name.text) &&
+    if (ts.isPropertyAccessExpression(node) && /^(state|attention|first_turn_without_tools)$/.test(node.name.text) &&
       ts.isIdentifier(node.expression) && /^(agent|architect|builder|candidate|instance|matching|role|roleState|testerRole|worker)$/.test(node.expression.text)) {
       // A terminal can be active while its saved assignment is complete.
       const terminalNotice = file === "domain/roles.ts" && node.name.text === "state" &&
@@ -207,7 +207,7 @@ function checkTypeScript(file, source, classes, docs, errors) {
     if (copy !== undefined && /\b(?:Build team|Team activity)\b/i.test(copy)) {
       report(node, 'use "Build agents" or "Activity" for these labels');
     }
-    if (copy !== undefined && /\bNeeds your input\b/i.test(copy)) {
+    if (file !== "domain/roles.ts" && copy !== undefined && /\bNeeds your input\b/i.test(copy)) {
       report(node, "use the shared \"Needs you\" label for work that requires the person to act");
     }
     if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&

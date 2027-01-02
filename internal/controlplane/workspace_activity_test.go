@@ -900,7 +900,7 @@ func activityForObservedRole(
 	}
 	team := WorkspaceTeam{ObservedWork: map[string]ObservedWorkspaceWork{role.Handle: withFixturePrompt(role, observed)}}
 	copy.AgentState = teamAgentState(team, &copy, work)
-	return selectAgentActivity(&copy, observed, briefs, updates)
+	return selectAgentActivity(&copy, observed, briefs, updates, false)
 }
 
 // activityForProjectChanges uses the same composed team state as GetWorkspace.

@@ -747,6 +747,13 @@ or **Design doc** to read more about the design. Back returns to the link you
 opened and its place on the same revision. On the last flow of the current
 proposal, use the Agreement controls to decide what to build.
 
+When a step names an agent action, open it in **Contracts** to read its
+description. **Asks a person first** marks the action that waits for approval.
+The step can also show that the design sends the work to another agent, to a
+service, or outside the system. **Back to flow** returns to the step. At the
+bottom of **Flows**, open **Other actions** to see what agents can call that
+no finished flow lists yet.
+
 When a proposal changes `go.mod` or adds checksums to `go.sum`, choose the link
 beside Agreement that names the changed files, such as **View go.mod changes**.
 The comparison shows the versions in the project commit the Architect worked

@@ -2,10 +2,11 @@
 // owning service contract badges, assumption markers, open decision links, and an optional request icon.
 import React, { useMemo } from "react";
 import { designPath } from "../domain/design-path";
-import type { WorkspaceAddress } from "../domain/journey";
+import type { DesignPosition, WorkspaceAddress } from "../domain/journey";
 import { formatBranchLabel } from "../domain/roles";
 import type { StudioFlow, StudioFlowStep, StudioSnapshot } from "../types";
 import { Icon } from "./icon";
+import { FlowActions } from "./flow-actions";
 import { Button } from "./primitives";
 import { WorkspaceLink } from "./workspace-bar";
 
@@ -16,6 +17,8 @@ export interface FlowStepLaneProps {
   showSummary?: boolean;
   openDecisionKeys?: ReadonlySet<string>;
   contractAddress: (serviceKey: string) => WorkspaceAddress;
+  designAddress?: (position: DesignPosition) => WorkspaceAddress;
+  focusedAction?: { stepKey: string; tool: string };
   questionAddress?: (decisionKey: string) => WorkspaceAddress;
   correction?: { label: string; expanded?: boolean; disabled: boolean; onClick: () => void };
   request?: React.ReactNode;
@@ -52,7 +55,7 @@ function modelActorNames(modelJSON: string | undefined): ReadonlyMap<string, str
 
 // FlowStepLane shares one flow-card layout across Proposal preview and Inspect overview.
 export function FlowStepLane({
-  flow, snapshot, heading, showSummary = true, openDecisionKeys, contractAddress, questionAddress, correction, request, onNavigate,
+  flow, snapshot, heading, showSummary = true, openDecisionKeys, contractAddress, designAddress, focusedAction, questionAddress, correction, request, onNavigate,
 }: FlowStepLaneProps) {
   const actorNames = useMemo(() => modelActorNames(snapshot.model_json), [snapshot.model_json]);
   const questions = snapshot.decisions.filter((item) => item.flow_key === flow.key && openDecisionKeys?.has(item.key));
@@ -112,7 +115,12 @@ export function FlowStepLane({
         {eyebrowParts.length === 0 ? null : (
           <span className="overview-step-eyebrow">{eyebrowParts.join(" · ")}</span>
         )}
-        <strong>{step.summary || step.key}</strong>
+        <div className="overview-step-content">
+          <strong>{step.summary || step.key}</strong>
+          {designAddress === undefined ? null : <FlowActions
+            snapshot={snapshot} flow={flow} step={step} address={designAddress} onNavigate={onNavigate}
+            focusedTool={focusedAction?.stepKey === step.key ? focusedAction.tool : undefined} />}
+        </div>
         <div className="overview-step-meta">
           {service === undefined ? null : (
             <span className="overview-tag">
@@ -179,8 +187,10 @@ export function FlowStepLane({
         {groups.map((steps, index) => {
           const previous = groups[index - 1];
           const previousBranch = previous?.length === 1 ? previous[0].branch_label : undefined;
+          const predecessors = new Set(steps[0].after);
+          if (steps[0].when !== undefined) predecessors.add(steps[0].when);
           const directlyAfter = previous?.length === 1 && steps.length === 1 &&
-            steps[0].after.length === 1 && steps[0].after[0] === previous[0].key;
+            predecessors.size === 1 && predecessors.has(previous[0].key);
           return <li key={steps[0].key} className="flow-lane-tick">
             {directlyAfter ? <span className="overview-next" aria-hidden="true"><Icon name="chevron" /></span> : null}
             <div className="flow-lane-group">
