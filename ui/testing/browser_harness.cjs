@@ -2439,6 +2439,7 @@ async function main() {
     else if (input.legacy_copy_update) await runLegacyCopyUpdateScenario(dt, input);
     else if (input.setup_copy_restore) await runSetupCopyRestoreScenario(dt, input);
     else if (input.diagram_export) await runDiagramExportScenario(dt, input, facts);
+    else if (input.respond) await runRespondScenario(dt, input);
     else if (input.migration) await runMigrationScenario(dt, input, facts);
     else if (input.migration_plan_action) await runMigrationPlanActionScenario(dt, input);
     else if (input.test_repair) await runTestRepairScenario(dt, input, facts);
@@ -2454,6 +2455,284 @@ async function main() {
     process.stdout.write(JSON.stringify(facts));
   } finally {
     dt.close();
+  }
+}
+
+// runRespondScenario verifies the real keystrokes at the terminal stream's
+// other end. Once the last prompt is answered, the same key returns to a heading.
+async function runRespondScenario(dt, input) {
+  const tab = await openTab(dt);
+  let step = "opening the workspace";
+  try {
+    await setViewport(tab, 390, 844, true);
+    await navigate(tab, `${input.origin}/views#link=${input.link}`);
+    const pane = `document.querySelector('[data-detail-pane]:has([data-response-pane])')`;
+    const title = `(${pane})?.querySelector('h2')?.textContent`;
+    const terminal = `(${pane})?.querySelector('[data-input-armed]')`;
+    const ready = async (condition, message) => {
+      step = message;
+      if ((await until(tab, condition)).timed_out) {
+        const page = await evaluate(tab, "document.body.innerText.slice(-1800)").catch(() => "Page text unavailable");
+        throw new Error(message + ": " + page);
+      }
+    };
+    const sendKeyEvent = (type, key, windowsVirtualKeyCode, modifiers = 0, autoRepeat = false) => {
+      const text = type === "keyDown" && key === "Enter" && modifiers === 0 ? "\r" : undefined;
+      return dt.send("Input.dispatchKeyEvent", {
+        type, key, code: key, windowsVirtualKeyCode, modifiers, autoRepeat, text, unmodifiedText: text,
+      }, tab.sessionId);
+    };
+    const sendKey = async (key, windowsVirtualKeyCode, modifiers = 0) => {
+      await sendKeyEvent("keyDown", key, windowsVirtualKeyCode, modifiers);
+      await sendKeyEvent("keyUp", key, windowsVirtualKeyCode, modifiers);
+    };
+    const enter = (modifiers = 0) => sendKey("Enter", 13, modifiers);
+    const report = async (role, state) => {
+      const response = await fetch(`${input.origin}/__test/response-ready?role=${role}&state=${state}`, { method: "POST" });
+      if (!response.ok) throw new Error("Could not report the fixture's next turn: " + response.status);
+    };
+    const traffic = async () => {
+      const response = await fetch(`${input.origin}/__test/response-traffic`);
+      if (!response.ok) throw new Error("Could not read the fixture's terminal traffic: " + response.status);
+      return response.json();
+    };
+    const expectInput = async (expected, message) => {
+      const deadline = Date.now() + 3000;
+      let observed = await traffic();
+      while (observed.input.length < expected.length && Date.now() < deadline) {
+        await sleep(25);
+        observed = await traffic();
+      }
+      assert.equal(observed.input, expected, message);
+    };
+    const capture = async (name) => {
+      if (!input.capture_directory) return;
+      const viewports = [[1920, 1080, "wide"], [1440, 900, "desktop"], [1280, 820, "laptop"], [390, 844, "phone"]];
+      await captureBriefScreens(tab, input.capture_directory, name,
+        () => evaluate(tab, 'new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))'), viewports);
+      await setViewport(tab, 390, 844, true);
+    };
+    await ready(`document.querySelector('#highbay-needs-you-toggle') !== null`, "The workspace did not list the prompts");
+    await enter(10);
+    const reconnect = `(${pane})?.querySelector('#highbay-terminal-reconnect-guide')`;
+    await ready(`${title} === 'Architect' && (${terminal})?.dataset.status === 'error' &&
+      (${pane})?.textContent.includes('The terminal changed while Respond was opening.') && (${reconnect})?.disabled === false`,
+      "Respond did not offer a retry for the stale terminal");
+    assert.deepEqual(await traffic(), { upgrades: 0, attached: 0, input: "" },
+      "Respond attempted to open the replacement terminal from a stale prompt");
+    await capture("respond-terminal-retry");
+    const restored = await fetch(`${input.origin}/__test/response-restore`, { method: "POST" });
+    if (!restored.ok) throw new Error("Could not restore the displayed terminal: " + restored.status);
+    await evaluate(tab, `(${reconnect}).click()`);
+    await ready(`${title} === 'Architect' && (${terminal})?.dataset.inputArmed === 'true' &&
+      (${terminal})?.dataset.status === 'connected' &&
+      Boolean(document.activeElement?.closest('.xterm'))`, "Respond did not focus the Architect terminal");
+    await ready(`(${pane})?.textContent.includes('Needs permission') && (${pane})?.textContent.includes('Read the working copy') &&
+      (${pane})?.querySelector('.response-prompt-meta')?.textContent.startsWith('Codex · Waiting since ') &&
+      (${terminal})?.querySelector('.xterm-rows')?.textContent.includes('Allow once')`,
+      "Respond did not show the terminal's permission prompt");
+    await capture("respond-permission");
+    if (input.capture_directory) {
+      const options = `(${pane}).querySelector('[aria-label="Respond options"]')`;
+      await evaluate(tab, `(${options}).focus()`);
+      await enter();
+      await ready(`Boolean(document.querySelector('[role="menu"]'))`, "Respond did not open its options");
+      await capture("respond-options");
+      await sendKey("Escape", 27);
+    }
+    await setViewport(tab, 1280, 820);
+    const resizeGrip = `(${pane})?.querySelector('[aria-label="Resize Respond pane"]')`;
+    await ready(`(${resizeGrip})?.getBoundingClientRect().width > 0 && (${pane}).getBoundingClientRect().width === 560`,
+      "Respond did not dock at its default desktop width");
+    const xtermInput = `(${terminal})?.querySelector('.xterm-helper-textarea')`;
+    await evaluate(tab, `(${xtermInput}).focus()`);
+    await sendKey("Escape", 27, 10);
+    await ready(`document.activeElement?.matches('.dp-close')`, "Control Shift Escape did not leave terminal focus");
+    const gripPoint = await evaluate(tab, `(() => {
+      const rect = (${resizeGrip}).getBoundingClientRect();
+      return {x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + 52)};
+    })()`);
+    await dt.send("Input.dispatchMouseEvent", { type: "mousePressed", ...gripPoint, button: "left", buttons: 1, clickCount: 1 }, tab.sessionId);
+    const widerPoint = { ...gripPoint, x: gripPoint.x - 44 };
+    await dt.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...widerPoint, button: "left", buttons: 1 }, tab.sessionId);
+    await dt.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...widerPoint, button: "left", clickCount: 1 }, tab.sessionId);
+    const savedWidth = await evaluate(tab, "Number(localStorage.getItem('highbay.respond.width'))");
+    if (savedWidth <= 580 || savedWidth >= 630) throw new Error("Dragging the Respond separator did not save a wider pane");
+    await setViewport(tab, 390, 844, true);
+    await evaluate(tab, `(${pane}).querySelector('button[aria-label="Next agent"]').focus()`);
+    await sendKeyEvent("keyDown", "Enter", 13);
+    await ready(`${title} === 'Skeptic' && (${terminal})?.dataset.inputArmed === 'true' &&
+      (${terminal})?.dataset.status === 'connected' && Boolean(document.activeElement?.closest('.xterm'))`,
+      "Next did not arm the Skeptic's terminal");
+    await sendKeyEvent("keyDown", "Enter", 13, 0, true);
+    await sendKeyEvent("keyUp", "Enter", 13);
+    await sendKey("ArrowUp", 38);
+    await expectInput("\x1b[A", "the explicit Next sent a held Enter into the Skeptic terminal");
+    await evaluate(tab, `(${pane}).querySelector('button[aria-label="Previous agent"]').click()`);
+    await ready(`${title} === 'Architect' && (${terminal})?.dataset.inputArmed === 'true' &&
+      (${terminal})?.dataset.status === 'connected' && Boolean(document.activeElement?.closest('.xterm'))`,
+      "Previous did not arm the Architect's terminal");
+    await sendKeyEvent("keyDown", "ArrowDown", 40);
+    await sendKeyEvent("keyDown", "ArrowDown", 40, 0, true);
+    await sendKeyEvent("keyUp", "ArrowDown", 40);
+    await report("guide", "idle");
+    await ready(`(${pane})?.querySelector('.response-confirmation')?.textContent.includes('Architect no longer needs input') &&
+      (${pane})?.querySelector('.dp-head .ui-badge')?.textContent === 'Idle' &&
+      (${pane})?.querySelector('.dp-head-meta')?.textContent.includes('Codex') &&
+      !/Waiting since|Read the working copy/.test((${pane})?.querySelector('.dp-head-meta')?.textContent ?? '') &&
+      !(${pane})?.querySelector('[data-response-advancing]') && (${terminal})?.dataset.status === 'connected'`,
+      "An idle terminal did not keep its client and manual controls while removing the old prompt");
+    await capture("respond-idle");
+    await report("guide", "blocked");
+    await ready(`(${pane})?.querySelector('.dp-head .ui-badge')?.textContent === 'Needs permission'`,
+      "The same Architect terminal did not show its renewed prompt");
+
+    await setViewport(tab, 1280, 820);
+    await evaluate(tab, `(${xtermInput}).focus()`);
+    await report("guide", "working");
+    await ready(`Boolean((${pane})?.querySelector('[data-response-advancing]'))`,
+      "The Architect's confirmed return to work did not start advancing");
+    await sendKey("Escape", 27, 10);
+    const stoppedOnClose = `${title} === 'Architect' && document.activeElement?.matches('.dp-close') &&
+      !(${pane})?.querySelector('[data-response-advancing]')`;
+    await ready(stoppedOnClose, "Control Shift Escape did not stop the move and focus Close");
+    await sleep(1750);
+    assert.equal(await evaluate(tab, stoppedOnClose), true, "Respond moved the focus after the terminal shortcut stopped advance");
+
+    await setViewport(tab, 390, 844, true);
+    await report("guide", "blocked");
+    await ready(`(${pane})?.querySelector('.dp-head .ui-badge')?.textContent === 'Needs permission'`,
+      "The Architect did not show the next prompt after staying");
+    await evaluate(tab, `(${xtermInput}).focus()`);
+    await sendKeyEvent("keyDown", "Enter", 13);
+    await expectInput("\x1b[A\x1b[B\x1b[B\r", "the Architect did not receive its own repeated key and Enter");
+    await report("guide", "working");
+    await ready(`${title} === 'Skeptic' && (${terminal})?.dataset.inputArmed === 'false' &&
+      Boolean(document.activeElement?.closest('.xterm'))`, "Respond did not protect the next prompt");
+    await sendKeyEvent("keyDown", "Enter", 13, 0, true);
+    const enterKey = `(${terminal})?.querySelector('button[aria-label="Enter"]')`;
+    await ready(`(${enterKey})?.disabled === true`, "The phone Enter key was active during automatic advance");
+    await ready(`(${enterKey})?.disabled === false && (${enterKey}).getBoundingClientRect().height >= 44 &&
+      (${enterKey}).getBoundingClientRect().bottom <= innerHeight &&
+      (${enterKey}).getBoundingClientRect().top - (${terminal}).querySelector('.highbay-terminal-viewport-wrap').getBoundingClientRect().bottom >= 6`,
+      "The phone Enter key did not arm below the terminal and inside the viewport");
+    await sendKeyEvent("keyDown", "Enter", 13, 0, true);
+    await sendKeyEvent("keyUp", "Enter", 13);
+    await evaluate(tab, `(${enterKey}).click()`);
+    await expectInput("\x1b[A\x1b[B\x1b[B\r\r", "the automatic advance carried Enter into the Skeptic terminal");
+    await report("skeptic", "working");
+    await ready(`(${pane}) === null && document.activeElement?.matches('main h1')`, "Closing Respond did not restore the page heading");
+    await enter();
+    await ready(`(${pane}) === null && document.activeElement?.matches('main h1')`, "Late Enter acted after the last prompt closed");
+
+    const posted = await fetch(`${input.origin}/__test/response-question`, { method: "POST" });
+    if (!posted.ok) throw new Error("Could not post the fixture question: " + posted.status);
+    await ready(`document.querySelector('#highbay-needs-you-toggle') !== null`, "The saved question did not appear");
+    await enter(10);
+    const question = `(${pane})?.querySelector('[data-response-kind="question"]')`;
+    const words = `(${question})?.querySelector('textarea')`;
+    const attachReplyFile = (name) => evaluate(tab, `(() => {
+      const files = new DataTransfer();
+      files.items.add(new File(['Threshold: 40'], ${JSON.stringify(name)}, { type: 'text/plain' }));
+      const picker = (${question}).querySelector('input[type="file"]');
+      picker.files = files.files;
+      picker.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await ready(`(${question})?.textContent.includes('Which amount is allowed?') && document.activeElement === (${words})`,
+      "Respond did not open the saved question and focus its reply");
+    await evaluate(tab, `(() => {
+      const field = ${words};
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(field, 'Use the amount in these notes.');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await attachReplyFile("approval-notes.txt");
+    await ready(`(${question})?.textContent.includes('approval-notes.txt')`, "The reply did not keep its selected file");
+    await ready(`!window.dispatchEvent(new Event('beforeunload', { cancelable: true }))`,
+      "The browser did not warn before reloading a reply with an attached file");
+    await reload(tab);
+    await ready(`(${pane}) === null && document.querySelector('#highbay-needs-you-toggle') !== null`, "The question did not survive reloading");
+    await sendKeyEvent("keyDown", "Enter", 13, 10);
+    await ready(`(${words})?.value === 'Use the amount in these notes.' &&
+      !(${question})?.textContent.includes('approval-notes.txt')`, "The exact draft did not reopen with its saved words");
+    await sendKeyEvent("keyDown", "Enter", 13, 10, true);
+    await sendKeyEvent("keyDown", "Enter", 13, 2, true);
+    await sendKeyEvent("keyUp", "Enter", 13, 10);
+    await ready(`(${words})?.value === 'Use the amount in these notes.' &&
+      (${pane})?.querySelector('.response-confirmation') === null &&
+      !(${question})?.querySelector('button[type="submit"]')?.disabled`, "Holding the opener submitted the saved reply");
+    await attachReplyFile("approval-notes.txt");
+    await ready(`(() => {
+      const panel = (${question});
+      const reading = panel?.querySelector('.response-question-reading');
+      const editor = (${words});
+      const files = panel?.querySelector('.brief-files');
+      const send = panel?.querySelector('button[type="submit"]');
+      const audience = panel?.querySelector('.response-audience');
+      return reading?.getBoundingClientRect().bottom < editor?.getBoundingClientRect().top &&
+        editor?.getBoundingClientRect().bottom < files?.getBoundingClientRect().top &&
+        files?.getBoundingClientRect().bottom < send?.getBoundingClientRect().top &&
+        audience?.parentElement === send?.parentElement;
+    })()`, "Respond did not keep the question and attachment above the send controls");
+    await setViewport(tab, 1280, 820);
+    await ready(`(${resizeGrip})?.getBoundingClientRect().width > 0 && (${pane}).getBoundingClientRect().width === ${savedWidth}`,
+      "Respond did not restore its width after reload");
+    await setViewport(tab, 390, 844, true);
+    await capture("respond-saved-reply");
+    await enter(2);
+    await ready(`(${pane})?.querySelector('.response-confirmation')?.textContent.includes('Sent to Architect') &&
+      (${pane})?.querySelector('.dp-head-meta time') !== null && !(${question})?.querySelector('.response-question-actions')`,
+      "The receipt did not keep the question date and remove the original-post action");
+    if (input.capture_directory) {
+      const receipt = `Array.from((${pane}).querySelectorAll('.response-confirmation button'))
+        .find(button => button.textContent.trim() === 'View reply in Project channel')`;
+      await evaluate(tab, `(${receipt}).focus()`);
+      await capture("respond-answer-receipt");
+      await evaluate(tab, `Array.from((${pane}).querySelectorAll('.response-confirmation button'))
+        .find(button => button.textContent.trim() === 'Done').click()`);
+    }
+    await ready(`(${pane}) === null`, "Respond did not return after the recorded answer");
+
+    await report("skeptic", "blocked");
+    await ready(`document.querySelector('#highbay-needs-you-toggle') !== null`, "The Skeptic's new prompt did not appear");
+    await enter(10);
+    await ready(`${title} === 'Skeptic' && (${terminal})?.dataset.status === 'connected'`,
+      "Respond did not connect to the Skeptic's new prompt");
+    await report("skeptic", "stopped");
+    await ready(`(${pane})?.querySelector('.response-confirmation')?.textContent.includes('Skeptic · Stopped') &&
+      (${terminal}) == null && !(${pane})?.querySelector('[data-response-advancing]')`,
+      "A stopped terminal did not show its end with manual controls");
+    await capture("respond-ended");
+    await evaluate(tab, `Array.from((${pane}).querySelectorAll('button')).find(button => button.textContent === 'Done').click()`);
+
+    const nextQuestion = await fetch(`${input.origin}/__test/response-question`, { method: "POST" });
+    if (!nextQuestion.ok) throw new Error("Could not post another fixture question: " + nextQuestion.status);
+    await ready(`(${pane}) === null && document.querySelector('#highbay-needs-you-toggle') !== null`,
+      "The workspace did not show the new question");
+    await enter(10);
+    await ready(`Boolean(${words}) && (${words}).value === ''`, "The new question reused an earlier answer");
+    await attachReplyFile("unsent-approval.txt");
+    await ready(`!window.dispatchEvent(new Event('beforeunload', { cancelable: true }))`,
+      "An attachment without words did not warn before reload");
+    const dismissed = await fetch(`${input.origin}/__test/response-dismiss`, { method: "POST" });
+    if (!dismissed.ok) throw new Error("Could not dismiss the fixture question: " + dismissed.status);
+    await ready(`(${pane})?.querySelector('.response-confirmation')?.textContent.includes('This question is no longer open') &&
+      (${words})?.readOnly && !(${words})?.hasAttribute('placeholder') &&
+      (${question})?.querySelector('.response-question-actions button')?.textContent.trim() === 'Project channel' &&
+      (${question})?.querySelector('button[type="submit"]')?.disabled`,
+      "Respond did not keep a readable, closed question and its unsent file");
+    await capture("respond-question-closed");
+    await evaluate(tab, `Array.from((${pane}).querySelectorAll('button')).find(button => button.textContent === 'Done').click()`);
+    await evaluate(tab, `document.querySelector('#highbay-agents-toggle').click()`);
+    await ready(`document.querySelector('[data-activity-unsent]')?.textContent.includes('unsent-approval.txt')`,
+      "Activity did not name the closed question's unsent file");
+    await evaluate(tab, `Array.from(document.querySelectorAll('[data-activity-unsent] button'))
+      .find(button => button.textContent === 'Discard draft').click()`);
+    await ready(`document.querySelector('[data-activity-unsent]') === null`,
+      "Discard did not remove the closed question's attachment draft");
+  } catch (error) {
+    throw new Error(`Respond journey stopped at ${step}: ${error.message}`, { cause: error });
+  } finally {
+    await dt.send("Target.closeTarget", { targetId: tab.targetId });
   }
 }
 

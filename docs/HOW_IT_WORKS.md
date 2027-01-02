@@ -1163,7 +1163,12 @@ shows its latest project message. Choose **Reply** to answer on the card, or
 terminal** to see the live session and use the switcher to open another agent's
 terminal. Copy selected text with `Cmd+C` on Mac or `Ctrl+Shift+C`. On Mac, hold
 Option while dragging to select text when the terminal app handles mouse input.
-An attached terminal opens read-only. Reply in the window where you started it.
+Choose **Respond** when an agent’s terminal needs permission, sign-in, or an
+answer. The pane opens the terminal beside your current page. You can also
+press `Ctrl+Shift+Enter` from the page to open the next request. An attached
+terminal opens read-only. Reply in the window where you started it. When
+Highbay sees the agent resume, the pane shows what happened and moves to the
+next request. Choose **Stay** to keep the current terminal open.
 Use **Models** to choose a managed agent’s model and permission setting for
 the next start, or to restart an eligible managed agent. To
 limit parallel work on a new build, set **Max parallel Builders** in Models.
@@ -1175,14 +1180,19 @@ if it still needs to be opened. A tool call from the current agent also
 clears the notice.
 
 **Needs you** shows each question with the agent and the request it concerns.
-Choose **Reply** to open the question, its background, and a reply field in
-Activity. You can open the original post in **Project channel** while writing.
-Highbay records your reply as the answer and wakes the asker. The question
+Choose **Respond** to open the question, its background, and a reply field.
+You can open the original post in **Project channel** while writing. **Continue**
+reopens your draft. Your words survive a reload. Selected files stay in
+the current tab, and the browser asks before you leave it. Attach the
+files again if you reload. When you send, Highbay posts to **Project channel**,
+records your reply as the answer, and wakes the asker. Choose **View reply in
+Project channel** on the confirmation to open the posted answer. The question
 clears when you reply, dismiss it, or the asker withdraws it. Choose **Dismiss**
 in **Needs you**, or **Remove from Needs you** on the notification or channel
 message. The message stays in Project channel.
 If the question closes while you are writing, find **Unsent reply** in
-**Activity** to copy or discard your draft. You can open the original post
+**Activity** to copy your words or discard the draft. The draft also lists any
+files still selected in this tab. You can open the original post
 in **Project channel** when that post is still available.
 
 ## Workspace reference

@@ -146,6 +146,7 @@ func TestAttachTerminal(t *testing.T) {
 		ticket, err := server.CreateTerminalTicket(ctx, terminalTestPayload(server.state, "builder"))
 		require.NoError(t, err)
 		assert.Len(t, ticket.Ticket, 64)
+		assert.Equal(t, "t1", ticket.TerminalID)
 		assert.Equal(t, server.now().Add(terminalTicketLifetime).UTC().Format(time.RFC3339Nano), ticket.ExpiresAt)
 
 		exit := int32(0)

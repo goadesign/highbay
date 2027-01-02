@@ -3,8 +3,9 @@
 import { useCallback, type RefObject } from "react";
 
 // isVisibleTarget reports whether target can take focus inside the active document.
-function isVisibleTarget(target: HTMLElement | null): target is HTMLElement {
+export function isVisibleTarget(target: HTMLElement | null): target is HTMLElement {
   if (target === null || !target.isConnected || target.closest("[hidden], [inert]") !== null) return false;
+  if (typeof target.checkVisibility === "function") return target.checkVisibility({ visibilityProperty: true });
   const style = target.ownerDocument.defaultView?.getComputedStyle(target);
   return style === undefined || (style.display !== "none" && style.visibility !== "hidden");
 }

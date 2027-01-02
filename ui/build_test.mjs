@@ -5453,7 +5453,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   const agentsCtrl = createAgentsController({
     request: async (op, payload) => {
       ticketCalls.push({ op, payload });
-      return { ok: true, result: { ticket: "ticket-1234567890abcdef", expires_at: "2026-12-08T23:00:00Z" } };
+      return { ok: true, result: { ticket: "ticket-1234567890abcdef", terminal_id: "fixture-terminal", expires_at: "2026-12-08T23:00:00Z" } };
     },
     refresh: async () => true,
     render: () => {},
@@ -10074,7 +10074,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const agentsCtrl = createAgentsController({
     request: async (op, payload) => {
       cleanupTicketCalls.push({ op, payload });
-      return { ok: true, result: { ticket: "ticket-abcdef0123456789", expires_at: "2026-12-08T23:00:00Z" } };
+      return { ok: true, result: { ticket: "ticket-abcdef0123456789", terminal_id: "fixture-terminal", expires_at: "2026-12-08T23:00:00Z" } };
     },
     refresh: async () => true,
     render: () => {},
@@ -12052,6 +12052,125 @@ function bundleChannelModule(entry, stored = new Map(), runtime = {}) {
   });
   return module.exports;
 }
+
+test("Respond blocks late terminal input during both advances and restores a safe landmark on close", () => {
+  const { JSDOM } = requirePageTestDependency("jsdom");
+  const dom = new JSDOM(`<div id="stage"><main><h1>Design</h1><div class="ui-question-card">
+    <h2 tabindex="-1">Where should refunds go?</h2><button>Store credit only</button></div></main></div>
+    <aside data-detail-pane><div data-response-pane tabindex="0">Terminal</div></aside>`);
+  const { document } = dom.window;
+  let now = 0;
+  let sequence = 0;
+  const timers = new Map();
+  const window = {
+    performance: { now: () => now },
+    setTimeout: (run, delay) => {
+      timers.set(++sequence, { run, at: now + delay });
+      return sequence;
+    },
+    clearTimeout: (timer) => timers.delete(timer),
+    requestAnimationFrame: (run) => { window.setTimeout(run, 16); },
+  };
+  function advance(delay) {
+    const until = now + delay;
+    for (;;) {
+      const first = [...timers.entries()].sort((a, b) => a[1].at - b[1].at)[0];
+      if (first === undefined || first[1].at > until) break;
+      const [timer, task] = first;
+      timers.delete(timer);
+      now = task.at;
+      task.run();
+    }
+    now = until;
+  }
+  const { createResponseController } = bundleChannelModule("src/features/respond/response.ts", new Map(), { document, window });
+  const stage = document.getElementById("stage");
+  const choice = stage.querySelector("button");
+  let selected = 0;
+  choice.addEventListener("click", () => { selected++; });
+  const controller = createResponseController({ workspace: stage, canAct: () => true, openDraft() {}, render() {} });
+  const prompt = (handle) => ({
+    handle, has_terminal: true, terminal_managed: true, managed_terminal_ids: [`session-${handle}`],
+    agent_state: { type: "needs_terminal_input", value: { reason: "permission", terminal: "managed" } },
+  });
+  const a = prompt("architect");
+  const b = prompt("tester");
+  const working = (agent) => ({ ...agent, agent_state: { type: "working", value: {} } });
+  const sync = (roles) => controller.sync({ team: { roles }, waiting: roles
+    .filter((agent) => agent.agent_state.type === "needs_terminal_input")
+    .map(({ handle }) => ({ request: { type: "agent", value: { handle } } })) });
+  sync([a, b]);
+  const scroller = document.body;
+  scroller.style.overflowY = "auto";
+  scroller.scrollTop = 90;
+  assert.equal(controller.open({ kind: "terminal", handle: a.handle }, choice), true);
+  assert.equal(controller.allowInput(controller.current().turn), false, "an immediate Enter after Respond is discarded");
+  advance(320);
+  assert.equal(controller.allowInput(controller.current().turn), true);
+  controller.move(1);
+  assert.equal(controller.allowInput(controller.current().turn), false, "an immediate Enter after Next is discarded");
+  controller.move(-1);
+  const first = controller.current().turn;
+  document.querySelector("[data-response-pane]").focus();
+  sync([working(a), b]);
+  advance(1650);
+  const next = controller.current().turn;
+  assert.equal(controller.current().item.role.handle, b.handle);
+  assert.equal(controller.allowInput(first), false, "a superseded terminal cannot send");
+  assert.equal(controller.allowInput(next), false, "an automatic advance discards late Enter");
+  advance(999);
+  assert.equal(controller.allowInput(next), false);
+  advance(1);
+  assert.equal(controller.allowInput(next), true, "the confirmed terminal accepts input after it arms");
+  sync([working(a), working(b)]);
+  scroller.scrollTop = 10;
+  advance(1650);
+  assert.equal(controller.current(), undefined);
+  assert.equal(controller.restoreFocus(), true);
+  assert.equal(scroller.scrollTop, 90);
+  assert.equal(document.activeElement, stage.querySelector("h2"));
+  document.activeElement.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  assert.equal(controller.allowInput(next), false);
+  assert.equal(selected, 0, "returning to Design leaves focus away from the option");
+
+  sync([a]);
+  controller.openFirst();
+  const oldTerminal = controller.current().turn;
+  advance(320);
+  assert.equal(controller.allowInput(oldTerminal), true);
+  sync([{ ...a, managed_terminal_ids: ["other"] }]);
+  assert.equal(controller.allowInput(oldTerminal), false, "the displaced terminal cannot receive input");
+  advance(1650);
+  assert.equal(controller.current().turn, oldTerminal, "a replacement never opens automatically");
+  assert.equal(controller.nextItem()?.role.managed_terminal_ids[0], "other", "the replacement is a new waiting item");
+  controller.move(1);
+  const newTerminal = controller.current().turn;
+  assert.notEqual(newTerminal, oldTerminal);
+  assert.equal(controller.current().item.role.managed_terminal_ids[0], "other");
+  assert.equal(controller.allowInput(newTerminal), false, "selecting a replacement starts a fresh guard");
+  advance(320);
+  assert.equal(controller.allowInput(newTerminal), true);
+  controller.close();
+  assert.equal(controller.restoreFocus(), true);
+
+  const question = { question_id: "saved-question" };
+  controller.sync({ team: { roles: [] }, waiting: [{ request: { type: "person_question", value: question } }] });
+  const dockedStage = stage.querySelector("main");
+  dockedStage.style.overflowY = "auto";
+  dockedStage.scrollTop = 160;
+  let opener = choice;
+  assert.equal(controller.open({ kind: "question", questionID: question.question_id }, () => opener), true);
+  const replacement = choice.cloneNode(true);
+  choice.replaceWith(replacement);
+  opener = replacement;
+  dockedStage.scrollTop = 40;
+  controller.close();
+  assert.equal(controller.restoreFocus(), true);
+  advance(16);
+  assert.equal(dockedStage.scrollTop, 160, "closing restores the scroll container above the dock");
+  assert.equal(document.activeElement, replacement, "closing focuses the question's remounted button");
+  dom.window.close();
+});
 
 test("a check Highbay lost track of names its start time and confirms only the check the page still shows", async () => {
   const bundle = (entry) => {
@@ -17967,7 +18086,7 @@ test("Build Activity reads and replies to the exact Architect question across tw
   workspace.waiting.pop();
   workspace.waiting.pop();
   assert.match(orderCard, /data-variant="ghost"[^>]*>Open terminal<\/button>/);
-  assert.match(terminalCard, /data-primary-action="true"[^>]*>Open terminal<\/button>/);
+  assert.match(terminalCard, /data-primary-action="true"[^>]*>Respond<\/button>/);
   agents.replyToPersonQuestion(team, ordersQuestion);
   const ordersView = render(agents);
   assert.match(ordersView, /activity-panel-selected/);
@@ -17980,7 +18099,7 @@ test("Build Activity reads and replies to the exact Architect question across tw
   assert.match(ordersView, /Checking order eligibility/);
   assert.doesNotMatch(ordersView, /Returns context\./);
   agents.setAgentMessageWords(agents.state.agentComposerKey, "Use one day for orders.");
-  await agents.sendPersonReply(ordersQuestion);
+  assert.equal(await agents.sendPersonReply(ordersQuestion), undefined, "a refused answer produces no receipt");
   assert.match(render(agents), /Try again/);
 
   const reopened = createAgentsController(host);
@@ -17990,7 +18109,7 @@ test("Build Activity reads and replies to the exact Architect question across tw
   assert.equal(reopened.state.agentMessageDrafts.get(reopened.state.agentComposerKey).words, "");
   reopened.replyToPersonQuestion(team, ordersQuestion);
   assert.equal(reopened.state.agentMessageDrafts.get(reopened.state.agentComposerKey).words, "Use one day for orders.");
-  await reopened.sendPersonReply(ordersQuestion);
+  assert.equal(await reopened.sendPersonReply(ordersQuestion), "#demo:10", "the receipt can link to the exact posted answer");
   assert.deepEqual(sent, [1, 1].map((reply_to) => ({ to: "team", reply_to, text: "Use one day for orders." })));
   assert.match(render(reopened), /Reply sent.*View reply in Project channel/);
   assert.match(render(reopened), /Second orders question background/);
@@ -18047,6 +18166,32 @@ test("Build Activity reads and replies to the exact Architect question across tw
   assert.equal(storage.has(storageKey), false);
   assert.equal(reload.state.channelDraft.words, "Unsent team message");
   assert.doesNotMatch(render(reload), /data-activity-unsent/);
+  workspace.waiting = [{ request: { type: "person_question", value: returnsQuestion } }];
+  reload.replyToPersonQuestion(team, returnsQuestion);
+  const fileReply = reload.state.agentComposerKey;
+  reload.setAgentMessageFiles(fileReply, [new File(["Approve after inspection."], "approval-notes.txt")]);
+  assert.deepEqual(Array.from(reload.activityAttachmentNames()), ["approval-notes.txt"]);
+  const { createWorkspaceDraftRecovery } = bundleChannelModule("src/workspace-draft-recovery.ts", storage);
+  const recovery = createWorkspaceDraftRecovery({
+    draftScope: "combined-build",
+    brief: { briefDraftAtRisk: () => ({ words: "", checkRequest: false }), state: { files: [] } },
+    agents: reload,
+    companion: { designNoteTextAtRisk: () => "", hasTabOnlyEmptyPendingRequest: () => false, hasTabOnlyDiagramDraft: () => false },
+    documents: { documentTextAtRisk: () => [] },
+    proposal: () => ({ address: { kind: "project-design" }, revision: undefined, focused: null }),
+    reload: () => assert.fail("Reload needed to warn about the attached file"),
+    render() {},
+  });
+  recovery.offerReload();
+  assert.deepEqual(Array.from(recovery.state.dialog?.files ?? []), ["approval-notes.txt"]);
+  assert.doesNotMatch(render(reload), /data-activity-unsent/, "a file-only draft belongs to its open question");
+  workspace.waiting = [];
+  reload.openActivity();
+  assert.match(render(reload), /data-activity-unsent.*approval-notes\.txt.*Discard draft/s);
+  assert.doesNotMatch(render(reload), /Copy draft/, "there are no words to copy");
+  reload.discardAgentMessage(fileReply);
+  assert.deepEqual(Array.from(reload.activityAttachmentNames()), []);
+  assert.doesNotMatch(render(reload), /data-activity-unsent/);
   assert.equal(sent.length, 2, "reopening or discarding an unsent reply never posts to Chorus");
 });
 
@@ -18089,6 +18234,27 @@ test("the Agents box hands its focus to Activity's tab and leaves an editor's fo
       scenario.movedTo?.focus();
       frames.splice(0).forEach((frame) => frame());
       assert.equal(document.activeElement, scenario.expected);
+    });
+    await t.test("the Architect shortcut closes a waiting terminal and the tray opens its prompt", () => {
+      const responses = [];
+      const agents = createAgentsController({
+        draftScope: "terminal-focus", canAct: () => true, isSessionActive: () => true, render() {},
+        refresh: async () => true, request: async () => ({ ok: true, result: {} }),
+        openResponse: ({ handle }) => { responses.push(handle); return true; },
+      });
+      const architect = {
+        role: "guide", handle: "guide-1", has_terminal: true, terminal_managed: true,
+        agent_state: { type: "needs_terminal_input", value: { reason: "permission", terminal: "managed" } },
+      };
+      agents.openTerminal(architect, box);
+      assert.equal(agents.state.visibleTerminalHandle, architect.handle);
+      agents.toggleTerminal(architect, box);
+      assert.equal(agents.state.visibleTerminalHandle, undefined);
+      assert.deepEqual(responses, [], "Close terminal must close the dock without reopening Respond");
+      agents.openTerminal(architect, box);
+      agents.respondToTerminal(architect);
+      assert.deepEqual(responses, [architect.handle], "the tray still opens Respond when the dock shows that terminal");
+      frames.splice(0).forEach((frame) => frame());
     });
   } finally {
     Object.assign(globalThis, previous);
@@ -18930,7 +19096,7 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
   const wrapRecovery = (companion) => createWorkspaceDraftRecovery({
     draftScope: "original",
     brief: { hasUnsavedDraft: () => false, briefDraftAtRisk: () => ({ words: "", checkRequest: false }), state: { files: [] } },
-    agents: { hasUnsavedDraft: () => false, channelTextAtRisk: () => "", activityTextAtRisk: () => [], state: { channelFiles: [] } },
+    agents: { hasUnsavedDraft: () => false, channelTextAtRisk: () => "", activityTextAtRisk: () => [], activityAttachmentNames: () => [], state: { channelFiles: [] } },
     companion,
     documents: { unsent: () => [], documentTextAtRisk: () => [] },
     proposal: () => ({ address: { kind: "project-design" }, revision: undefined, focused: null }),
@@ -29450,7 +29616,9 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     const trayTerminalBtn = Array.from(trayEl.querySelectorAll(".needs-you-tray-row .ui-link-button"))[0];
     assert.ok(trayTerminalBtn !== undefined, "terminal question row renders clickable link button");
     ReactDOM.flushSync(() => trayTerminalBtn.click());
-    ReactDOM.flushSync(() => findTrayButton("Reply")?.click());
+    const respond = findTrayButton("Respond");
+    assert.ok(respond, "the saved question opens Respond");
+    ReactDOM.flushSync(() => respond.click());
     ReactDOM.flushSync(() => findTrayButton("Dismiss")?.click());
     assert.deepEqual(clicks, [
       "activity:builder-billing",
@@ -29916,6 +30084,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     "highbay-check-indeterminate",
     "highbay-check-settle",
     "highbay-pane-in",
+    "response-advance",
     // The rail pane's top travels on the window scroll timeline between
     // its measured resting position and the app bar (detail-pane.tsx
     // records the resting top; no scroll listener runs). top is the one
@@ -30092,8 +30261,8 @@ test("Project channel and live workspace rows preserve reading and focus", async
     onOpenTray: () => {},
   }));
   assert.ok(toastHtml.includes("Should reservations expire at closing time or after 24 hours?"));
-  assert.ok(toastHtml.includes(">Reply<") && toastHtml.includes(">Remove from Needs you<"),
-    "ArrivalToast exposes Reply and silent removal from Needs you");
+  assert.ok(toastHtml.includes(">Respond<") && toastHtml.includes(">Remove from Needs you<"),
+    "ArrivalToast exposes Respond and silent removal from Needs you");
   assert.equal(toastHtml.includes("Got it"), false,
     "ArrivalToast never uses ambiguous Got it wording");
   assert.ok(toastHtml.includes("+2 more in Needs you"),
@@ -30239,7 +30408,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
     assert.deepEqual(Array.from(host.querySelectorAll("[data-activity-role]"), (card) => card.dataset.activityRole),
       roster.map(({ handle }) => handle), "a warning from an arriving agent appends without moving the visible cards");
     assert.ok(dom.window.document.activeElement === message, "adding a card keeps the reader's focused action");
-    assert.equal(host.querySelector('[data-activity-role="builder-15"] [data-activity-recovery]').textContent, "Open terminal");
+    assert.equal(host.querySelector('[data-activity-role="builder-15"] [data-activity-recovery]').textContent, "Respond");
 
     await t.test("a new phone question takes precedence over the saved open Activity panel", () => {
       const { createAgentsController } = bundleModule("src/workspace-agents-controller.ts", domGlobals);
@@ -31319,6 +31488,24 @@ test("Project channel and live workspace rows preserve reading and focus", async
         assert.ok(dom.window.document.activeElement === opener,
           `${place} pane closing returns focus to the opener`);
       }
+
+      // A closing dock has already disabled its controls while it still paints.
+      // Agents owns the focus return, while the independent review stays open.
+      React.act(() => root.render(React.createElement("div", { id: "highbay-workspace-view" },
+        React.createElement("aside", { id: "highbay-agents" },
+          React.createElement("button", { id: "agents-grip" }, "Resize Agents")),
+        React.createElement(DetailPane, { place: "overlay", title: "Independent review",
+          returnTo: "Architecture", onClose() {} }, React.createElement("p", null, "Saved review")),
+      )));
+      const grip = host.querySelector("#agents-grip");
+      grip.checkVisibility = () => true;
+      React.act(() => {
+        grip.focus();
+        grip.closest("#highbay-agents").setAttribute("inert", "");
+        grip.blur();
+      });
+      assert.ok(dom.window.document.activeElement === dom.window.document.body,
+        "the review cannot take focus from the visible dock while Agents closes it");
 
       // DetailPane fallbackFocusTo respects priority: connected opener > underlying pane > fallbackFocusTo,
       // and never steals focus moved outside the closing pane.
@@ -32923,7 +33110,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     assert.ok(detail().textContent.includes("Waiting for your input in its terminal."),
       "the recovery banner for a stopped worker leaves a waiting worker's reason in place");
 
-    // 6c. A waiting Builder says why beside Open terminal, in the last row of
+    // 6c. A waiting Builder says why beside Respond, in the last row of
     //     its detail: the reason appearing adds nothing above that row, so the
     //     checklist does not move. A reported reason reads as reported, and
     //     without a terminal button the sentence names the terminal.
@@ -32937,7 +33124,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       }));
     });
     const terminalRow = () => [...detail().children].find((child) =>
-      [...child.querySelectorAll("button")].some((button) => button.textContent === "Open terminal"));
+      [...child.querySelectorAll("button")].some((button) => button.textContent === "Respond"));
     const aboveTerminal = () => {
       const children = [...detail().children];
       return children.slice(0, children.indexOf(terminalRow())).map((child) => child.outerHTML);
@@ -32948,7 +33135,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     const settled = aboveTerminal();
     renderLoans(waitingLoans.blocker);
     assert.ok(terminalRow().textContent.includes("Waiting for your input."),
-      "the reason sits beside Open terminal, which already says where to answer");
+      "the reason sits beside Respond, which already says where to answer");
     assert.deepEqual(aboveTerminal(), settled, "the reason adds nothing above the terminal row");
     const permission = { ...waitingLoans.blocker, blocker: { kind: "needs_attention", reason: "permission" } };
     renderLoans(permission);
@@ -34517,7 +34704,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     React.act(() => { button("Open Loans").click(); });
     assert.equal(detail().getAttribute("data-build-row"), "service:loans");
     assert.ok(terminalRow()?.textContent.includes("Waiting for your input."), "the loans row holds the Builder's terminal and reason");
-    React.act(() => { button("Open terminal").click(); });
+    React.act(() => { button("Respond").click(); });
     React.act(() => { button("Message").click(); });
     React.act(() => { host.querySelector('[id="build-tab-service:catalog"]').click(); });
     assert.ok(detail().textContent.includes("Checked by Builder · Catalog."), "the checked row keeps who checked it");
@@ -34531,7 +34718,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       "the submitted tests replace the Tester's checklist");
     assert.ok(terminalRow()?.textContent.includes("Needs permission."),
       "the Tester's terminal and reason stay in its row after it submits");
-    React.act(() => { button("Open terminal").click(); });
+    React.act(() => { button("Respond").click(); });
     React.act(() => { button("Message").click(); });
     assert.deepEqual(actions, [
       ["terminal", "builder-1"], ["message", "builder", "loans"], ["terminal", "tester-1"], ["message", "test_writer", undefined],
@@ -34582,13 +34769,13 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     assert.ok(terminalRow()?.textContent.includes("Waiting for your input."),
       "the Builder's terminal and reason are in its row before it reads the repair");
     assert.ok(detail().querySelector('[aria-label="Builder checklist"]') === null, "no checklist from outside the Build");
-    React.act(() => { button("Open terminal").click(); });
+    React.act(() => { button("Respond").click(); });
     React.act(() => { button("Message").click(); });
     React.act(() => { host.querySelector('[id="build-tab-verify"]').click(); });
     React.act(() => { button("Open Acceptance tests").click(); });
     assert.ok(terminalRow()?.textContent.includes("Needs permission."),
       "the Tester's terminal and reason are in its row before it reads its assignment");
-    React.act(() => { button("Open terminal").click(); });
+    React.act(() => { button("Respond").click(); });
     assert.deepEqual(actions, [["terminal", "builder-1"], ["message", "builder", "loans"], ["terminal", "tester-1"]],
       "each action reaches the worker the blocker names");
   } finally {
@@ -36685,8 +36872,8 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       row.querySelector(".needs-you-tray-meta")?.textContent?.match(/Orders|Returns/)?.[0]), ["Orders", "Returns"],
       "the subject distinguishes identical prompts from one Architect");
     const trayReplyBtn = trayEl.querySelector('.needs-you-tray-item[data-kind="person_question"] button[data-variant="secondary"]');
-    assert.equal(trayReplyBtn?.textContent?.trim(), "Reply",
-      "NeedsYouTray per-row Reply button uses calm secondary emphasis rather than stacked primary buttons");
+    assert.equal(trayReplyBtn?.textContent?.trim(), "Respond",
+      "NeedsYouTray uses a secondary Respond button in each row");
     const readMsgBtn = Array.from(trayEl.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Read message");
     assert.ok(readMsgBtn !== undefined, "long 3-paragraph message in NeedsYouTray offers labeled Read message control");
     await React.act(async () => readMsgBtn.click());
@@ -38382,7 +38569,7 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
       draftScope: "proj",
       brief: { hasUnsavedDraft: () => false, briefDraftAtRisk: () => ({ words: "", checkRequest: false }), state: { files: [] } },
       agents: {
-        hasUnsavedDraft: () => false, channelTextAtRisk: () => "", activityTextAtRisk: () => [], state: { channelFiles: [] },
+        hasUnsavedDraft: () => false, channelTextAtRisk: () => "", activityTextAtRisk: () => [], activityAttachmentNames: () => [], state: { channelFiles: [] },
       },
       companion: controller,
       documents: { unsent: () => [], documentTextAtRisk: () => [] },

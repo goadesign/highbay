@@ -1959,6 +1959,9 @@ type RestartTeamRoleResponseBody struct {
 type CreateTerminalTicketResponseBody struct {
 	// Opaque single-use ticket valid for at most 30 seconds.
 	Ticket *string `form:"ticket,omitempty" json:"ticket,omitempty" xml:"ticket,omitempty"`
+	// Address of the terminal the ticket opens, so the workspace can verify the
+	// observed session.
+	TerminalID *string `form:"terminal_id,omitempty" json:"terminal_id,omitempty" xml:"terminal_id,omitempty"`
 	// UTC expiration timestamp of the ticket.
 	ExpiresAt *string `form:"expires_at,omitempty" json:"expires_at,omitempty" xml:"expires_at,omitempty"`
 }
@@ -56283,8 +56286,9 @@ func NewRestartTeamRoleForbidden(body *RestartTeamRoleForbiddenResponseBody) *go
 // "create_terminal_ticket" endpoint result from a HTTP "Created" response.
 func NewCreateTerminalTicketResultCreated(body *CreateTerminalTicketResponseBody) *highbay.TerminalTicketResult {
 	v := &highbay.TerminalTicketResult{
-		Ticket:    *body.Ticket,
-		ExpiresAt: *body.ExpiresAt,
+		Ticket:     *body.Ticket,
+		TerminalID: *body.TerminalID,
+		ExpiresAt:  *body.ExpiresAt,
 	}
 
 	return v
@@ -71590,12 +71594,20 @@ func ValidateCreateTerminalTicketResponseBody(body *CreateTerminalTicketResponse
 	if body.Ticket == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("ticket", "body"))
 	}
+	if body.TerminalID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("terminal_id", "body"))
+	}
 	if body.ExpiresAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("expires_at", "body"))
 	}
 	if body.Ticket != nil {
 		if utf8.RuneCountInString(*body.Ticket) < 16 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.ticket", *body.Ticket, utf8.RuneCountInString(*body.Ticket), 16, true))
+		}
+	}
+	if body.TerminalID != nil {
+		if utf8.RuneCountInString(*body.TerminalID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.terminal_id", *body.TerminalID, utf8.RuneCountInString(*body.TerminalID), 1, true))
 		}
 	}
 	if body.ExpiresAt != nil {

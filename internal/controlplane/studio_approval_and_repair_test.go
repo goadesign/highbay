@@ -828,7 +828,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 				WorkspaceTeam{Snapshot: &genhighbay.TeamSnapshot{
 					Roles: []*genhighbay.TeamRoleState{{Role: "builder", Handle: "builder-1"}},
 				}},
-				[]verifyrun.Run{failed}, genhighbay.BuildDispositionKindBuilding,
+				buildVerificationEvidence{runs: []verifyrun.Run{failed}}, genhighbay.BuildDispositionKindBuilding,
 			)
 			require.NoError(t, err)
 			reasons := progress.Verification.LatestAttempt.FailureReasons

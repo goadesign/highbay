@@ -126,6 +126,7 @@
      docked pane or --dp-overlay-width when insetting the design canvas. */
   --dp-rest-top: var(--topbar-h);
   --dp-side-width: 480px;
+  --response-pane-width: 560px;
   /* The space a docked side pane keeps between itself and the stage;
      detail-pane.tsx reads both to decide whether the pane fits. */
   --dp-side-gutter: 24px;

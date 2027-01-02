@@ -260,6 +260,11 @@
   border-bottom: 1px solid var(--border);
 }
 
+.dp-head-meta {
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+}
+
 .dp-back {
   display: inline-flex;
   align-items: center;
@@ -347,6 +352,11 @@
 
 .dp-body :where(h3, p) {
   margin: 0;
+}
+
+.dp:has(.response-pane) .dp-body {
+  display: flex;
+  padding: 12px 16px 16px;
 }
 
 /* Compact pinned decision footer kept concise so short screens retain reading room. */
@@ -551,6 +561,11 @@
   padding: 4px 16px 4px 4px;
 }
 
+.dp[data-place="sheet"]:not([data-reading-header]) .dp-head-meta {
+  padding-inline-start: 12px;
+  padding-block-end: 8px;
+}
+
 .dp[data-place="sheet"] .dp-back {
   justify-content: center;
   width: 48px;
@@ -614,6 +629,11 @@
     gap: 4px;
     min-height: 56px;
     padding: 4px 16px 4px 4px;
+  }
+
+  .dp .dp-head-meta {
+    padding-inline-start: 12px;
+    padding-block-end: 8px;
   }
 
   .dp .dp-back {

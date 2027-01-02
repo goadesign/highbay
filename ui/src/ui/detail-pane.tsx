@@ -26,7 +26,7 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { restoreDialogReturnFocus } from "./dialog";
-import { resolveFocusFallback } from "./focus-on-removal";
+import { isVisibleTarget, resolveFocusFallback } from "./focus-on-removal";
 import { Icon } from "./icon";
 import { preservePaneSource } from "./pane-text-reading";
 import { Button, LinkButton } from "./primitives";
@@ -53,6 +53,7 @@ const narrowestStage = 320;
 //   - returnTo: what sits behind the pane, required for every place
 //     because the phone sheet's back button is named from it.
 //   - sub: one muted line under the heading.
+//   - headerMeta: details about the current item, inside the fixed header.
 //   - onExpand: when present, an Expand control renders for long logs or
 //     diffs at desktop widths; the host owns the expanded layout and omits the callback
 //     while expanded so the control disappears until Collapse.
@@ -83,6 +84,10 @@ export interface DetailPaneProps {
   onExpand?: () => void;
   onCollapse?: () => void;
   onClose: () => void;
+  focusHeadingOnOpen?: boolean;
+  onRestoreFocus?: () => void;
+  headerActions?: React.ReactNode;
+  headerMeta?: React.ReactNode;
   returnFocusTo?: HTMLElement | React.RefObject<HTMLElement | null>;
   fallbackFocusTo?: React.RefObject<HTMLElement | null>;
   fallbackFocusSelectors?: readonly string[];
@@ -104,6 +109,7 @@ export interface DetailPaneProps {
 export function DetailPane({
   place, title, returnTo, sub, onExpand, onCollapse, onClose, returnFocusTo, fallbackFocusTo, fallbackFocusSelectors, back,
   headingRef: hostHeading, bodyRef, sourcePositionKey, readingHeader, footer, children,
+  focusHeadingOnOpen = true, onRestoreFocus, headerActions, headerMeta,
 }: DetailPaneProps) {
   const asideRef = useRef<HTMLElement | null>(null);
   const ownHeading = useRef<HTMLHeadingElement | null>(null);
@@ -114,6 +120,8 @@ export function DetailPane({
   fallbackFocusRef.current = fallbackFocusTo;
   const fallbackSelectorsRef = useRef(fallbackFocusSelectors);
   fallbackSelectorsRef.current = fallbackFocusSelectors;
+  const restoreFocusRef = useRef(onRestoreFocus);
+  restoreFocusRef.current = onRestoreFocus;
   const slotRef = useRef<number | null>(null);
   const remainingHeading = useRef<(() => HTMLElement | null) | undefined>(undefined);
   const headingID = "dp-h-" + React.useId().replace(/[^a-zA-Z0-9]/g, "");
@@ -176,11 +184,13 @@ export function DetailPane({
     const returnToReading = (event: FocusEvent) => {
       const previous = event.target;
       if (event.relatedTarget !== null || document.activeElement !== document.body ||
-          !(previous instanceof HTMLElement) || previous.checkVisibility({ visibilityProperty: true })) return;
+          !(previous instanceof HTMLElement)) return;
       const previousPane = previous.closest("[data-detail-pane]");
-      if (previousPane !== null && previousPane !== pane) return;
+      // A closing dock still paints after becoming inert. Its close action returns focus.
+      const stillPainted = previous.checkVisibility?.({ visibilityProperty: true }) ?? isVisibleTarget(previous);
+      if (stillPainted || (previousPane !== null && previousPane !== pane)) return;
       const heading = headingRef.current;
-      if (heading?.checkVisibility({ visibilityProperty: true })) heading.focus({ preventScroll: true });
+      if (isVisibleTarget(heading)) heading.focus({ preventScroll: true });
     };
     workspace.addEventListener("focusout", returnToReading);
     return () => workspace.removeEventListener("focusout", returnToReading);
@@ -189,9 +199,13 @@ export function DetailPane({
   // Opening moves focus to the heading, and closing (by any control, or by
   // unmounting) returns focus to the control that opened the pane.
   useEffect(() => {
-    headingRef.current?.focus({ preventScroll: true });
+    if (focusHeadingOnOpen) headingRef.current?.focus({ preventScroll: true });
     return () => {
       if (typeof document === "undefined") return;
+      if (restoreFocusRef.current !== undefined) {
+        restoreFocusRef.current();
+        return;
+      }
       const opener = openerRef.current;
       const underlying = remainingHeading.current;
       const fallbackRef = fallbackFocusRef.current;
@@ -290,10 +304,10 @@ export function DetailPane({
       data-reading-header={readingHeader === undefined ? undefined : true}
       data-has-parent={back === undefined ? undefined : true} aria-labelledby={headingID}
       onKeyDown={(event) => {
-        // Only the focused pane dismisses itself. A native dialog or an open
-        // menu still owns Escape and the focus it returns to.
+        // A terminal, native dialog, or open menu owns its own Escape key.
         if (event.key !== "Escape" || event.defaultPrevented ||
             !(event.target instanceof Node) || !event.currentTarget.contains(event.target) ||
+            (event.target instanceof window.Element && event.target.closest(".xterm") !== null) ||
             document.querySelector("dialog[open], [role=menu][data-state=open]") !== null) return;
         event.preventDefault();
         event.stopPropagation();
@@ -315,6 +329,7 @@ export function DetailPane({
         )}
         <div className="dp-titlerow">
           <h2 id={headingID} ref={headingRef} tabIndex={-1}>{title}</h2>
+          {headerActions}
           {readingHeader === undefined ? onExpand === undefined ? null : (
             <button type="button" className="dp-expand" hidden={expand === undefined} onClick={expand}>Expand</button>
           ) : (onExpand ?? onCollapse) === undefined ? null : (
@@ -337,6 +352,7 @@ export function DetailPane({
         {sub === undefined && readingHeader?.action === undefined ? null : (
           <p className="dp-sub">{sub}{readingHeader?.action}</p>
         )}
+        {headerMeta == null ? null : <div className="dp-head-meta">{headerMeta}</div>}
       </header>
       <div className="dp-body" ref={bodyRef}>{children}</div>
       {footer === undefined ? null : <footer className="dp-foot">{footer}</footer>}

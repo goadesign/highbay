@@ -78,8 +78,10 @@ func TestAutomaticWorkerResume(t *testing.T) {
 	server.team.observed.assignmentsRead(current, true)
 	observed, err := server.ReadWorkspaceTeam(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, current.Target.ID, observed.RestartingWorkers[first])
-	assert.NotContains(t, observed.RestartingWorkers, second)
+	attempt, ended := observed.EndedManagedWorkers[first]
+	require.True(t, ended)
+	assert.Empty(t, attempt, "the terminal ended before any automatic start")
+	assert.NotContains(t, observed.EndedManagedWorkers, second)
 	latest.Paused = true
 	server.resumeManagedWorkers(t.Context(), read, current)
 	assert.Empty(t, server.team.observed.resumes, "a pause saved after the observation wins")
@@ -91,7 +93,8 @@ func TestAutomaticWorkerResume(t *testing.T) {
 	assert.Equal(t, map[string]workerResume{first: {generation: "repair-a"}}, server.team.observed.resumes)
 	observed, err = server.ReadWorkspaceTeam(t.Context())
 	require.NoError(t, err)
-	assert.NotContains(t, observed.RestartingWorkers, first, "a failed launch needs manual recovery")
+	assert.Equal(t, controlplane.WorkerRestartAttempt{TargetID: current.Target.ID, Generation: "repair-a"},
+		observed.EndedManagedWorkers[first], "a failed launch reports the exact attempted assignment")
 	_, found = fakes.core.record("ended-builder")
 	assert.True(t, found, "a failed launch leaves the ended managed session visible")
 
@@ -124,11 +127,13 @@ func TestAutomaticWorkerResume(t *testing.T) {
 	assert.Equal(t, tester, fakes.core.runs[1].Labels["chorus.handle"])
 	observed, err = server.ReadWorkspaceTeam(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, current.Target.ID, observed.RestartingWorkers[first], "do not show recovery while the stream still shows the old terminal")
+	assert.Equal(t, controlplane.WorkerRestartAttempt{
+		TargetID: current.Target.ID, Generation: "repair-b", AwaitingTerminal: true,
+	}, observed.EndedManagedWorkers[first], "the observation still shows the terminal the successful launch replaced")
 	observeCore(t, server, fakes)
 	observed, err = server.ReadWorkspaceTeam(t.Context())
 	require.NoError(t, err)
-	assert.NotContains(t, observed.RestartingWorkers, first)
+	assert.NotContains(t, observed.EndedManagedWorkers, first)
 	_, found = fakes.core.record("ended-builder")
 	assert.False(t, found, "successful recovery removes the finished managed terminal")
 	attached, found := fakes.core.record("user-session")

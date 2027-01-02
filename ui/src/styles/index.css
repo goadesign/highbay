@@ -19,6 +19,7 @@
 @import "./flow-actions.css" layer(layouts);
 @import "./stepper.css" layer(layouts);
 @import "./detail-pane.css" layer(layouts);
+@import "./respond.css" layer(layouts);
 @import "./design-doc.css" layer(layouts);
 @import "./design-updates.css" layer(layouts);
 @import "./contracts.css" layer(layouts);

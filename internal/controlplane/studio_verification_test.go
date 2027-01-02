@@ -612,7 +612,7 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	}
 	checked, checkedWork, err := cp.targetProgress(
 		t.Context(), cp.currentWorkspaceDir(), projectBuilds{Current: &saved}, testerCheckReading{},
-		rec, observed, nil, genhighbay.BuildDispositionKindBuilding,
+		rec, observed, buildVerificationEvidence{}, genhighbay.BuildDispositionKindBuilding,
 	)
 	require.NoError(t, err)
 	assert.Empty(t, checked.AssignedWorkers, "the checked slices have no new work without a failed run")
@@ -637,7 +637,7 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 
 	beforeRepair, repairWorkFacts, err := cp.targetProgress(
 		t.Context(), cp.currentWorkspaceDir(), projectBuilds{Current: &saved}, testerCheckReading{},
-		rec, observed, history, genhighbay.BuildDispositionKindBuilding,
+		rec, observed, buildVerificationEvidence{runs: history}, genhighbay.BuildDispositionKindBuilding,
 	)
 	require.NoError(t, err)
 	assert.Equal(t, "verification_failed", beforeRepair.Phase)
@@ -654,34 +654,55 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	require.Len(t, requests, 1, "a failed run routed to the stopped Builder needs recovery")
 	assert.Equal(t, endedBuilder.Handle, requests[0].Handle)
 	assert.Equal(t, "error", requests[0].Kind)
-	selected.history = history
+	selected.evidence.runs = history
 	require.NoError(t, cp.composeStatusAgentStates(t.Context(), selected, ended))
 	assert.Equal(t, "The Builder needs your attention.", projectStatusRoleAttention(endedBuilder.Role, endedBuilder.AgentState))
 
 	restartingTeam := WorkspaceTeam{
 		Snapshot: &genhighbay.TeamSnapshot{Roles: []*genhighbay.TeamRoleState{
-			{Role: "builder", Handle: "builder-1-abc", State: "ended", Assignment: "unread"},
+			{Role: "builder", Handle: "builder-1-abc", State: "ended", Assignment: "no_work"},
 		}},
-		EndedManagedWorkers: map[string]bool{"builder-1-abc": true},
-		RestartingWorkers:   map[string]genhighbay.BuildTargetID{"builder-1-abc": beforeRepair.Target.ID},
+		EndedManagedWorkers: map[string]WorkerRestartAttempt{"builder-1-abc": {}},
 	}
-	whileRestarting, _, err := cp.targetProgress(
+	whileRestarting, restartingWork, err := cp.targetProgress(
 		t.Context(), cp.currentWorkspaceDir(), projectBuilds{Current: &saved}, testerCheckReading{},
-		rec, restartingTeam, history, genhighbay.BuildDispositionKindBuilding,
+		rec, restartingTeam, buildVerificationEvidence{runs: history}, genhighbay.BuildDispositionKindBuilding,
 	)
 	require.NoError(t, err)
 	assert.Empty(t, whileRestarting.WorkerBlockers,
-		"an ended managed worker with an automatic restart due or underway must not report a blocker")
-	restartingTeam.RestartingWorkers = nil
-	afterRestartClears, _, err := cp.targetProgress(
+		"a saved repair starts the ended managed Builder before its observed assignment refreshes")
+	assert.Empty(t, workspaceTerminalRequests(&projectChanges{workspaceTeam: restartingTeam, agentWork: restartingWork}))
+	assert.Equal(t, genhighbay.AgentStateKindStarting, restartingTeam.Snapshot.Roles[0].AgentState.Kind())
+
+	restartingTeam.EndedManagedWorkers["builder-1-abc"] = WorkerRestartAttempt{
+		TargetID: beforeRepair.Target.ID, Generation: holdoutUnread[0].Generation,
+	}
+	afterRestartFails, failedRestartWork, err := cp.targetProgress(
 		t.Context(), cp.currentWorkspaceDir(), projectBuilds{Current: &saved}, testerCheckReading{},
-		rec, restartingTeam, history, genhighbay.BuildDispositionKindBuilding,
+		rec, restartingTeam, buildVerificationEvidence{runs: history}, genhighbay.BuildDispositionKindBuilding,
 	)
 	require.NoError(t, err)
-	require.Len(t, afterRestartClears.WorkerBlockers, 1)
-	_, isEndedManaged := afterRestartClears.WorkerBlockers[0].Blocker.AsEndedManaged()
-	assert.True(t, isEndedManaged,
-		"removing a worker from RestartingWorkers must report an ended_managed blocker")
+	require.Len(t, afterRestartFails.WorkerBlockers, 1)
+	_, isEndedManaged := afterRestartFails.WorkerBlockers[0].Blocker.AsEndedManaged()
+	assert.True(t, isEndedManaged, "a failed automatic start still needs manual recovery")
+	requests = workspaceTerminalRequests(&projectChanges{workspaceTeam: restartingTeam, agentWork: failedRestartWork})
+	require.Len(t, requests, 1)
+	assert.Equal(t, "builder-1-abc", requests[0].Handle)
+
+	restartingTeam.EndedManagedWorkers["builder-1-abc"] = WorkerRestartAttempt{}
+	withClosure := projectBuilds{Current: &saved, Finished: []finishedBuild{{
+		ChangeID: saved.ChangeID, StartedAt: saved.StartedAt.Add(-time.Hour),
+		Builders: &closedBuilderWork{Revision: saved.RequestRevision, Handles: []string{"builder-1-abc"}},
+	}}}
+	_, closureWork, err := cp.targetProgress(
+		t.Context(), cp.currentWorkspaceDir(), withClosure, testerCheckReading{},
+		rec, restartingTeam, buildVerificationEvidence{runs: history}, genhighbay.BuildDispositionKindBuilding,
+	)
+	require.NoError(t, err)
+	requests = workspaceTerminalRequests(&projectChanges{workspaceTeam: restartingTeam, agentWork: closureWork})
+	require.Len(t, requests, 1, "an unread closure takes precedence over the repair and does not start a Builder")
+	assert.Equal(t, "builder-1-abc", requests[0].Handle)
+
 	assignments, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	assert.True(t, assignments.BuilderHasWork)
@@ -727,7 +748,7 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	reopenedHoldout.Paused = true
 	duringRepair, _, err := cp.targetProgress(
 		t.Context(), cp.currentWorkspaceDir(), projectBuilds{Current: &reopenedHoldout}, testerCheckReading{},
-		rec, WorkspaceTeam{}, history, genhighbay.BuildDispositionKindBuilding,
+		rec, WorkspaceTeam{}, buildVerificationEvidence{runs: history}, genhighbay.BuildDispositionKindBuilding,
 	)
 	require.NoError(t, err)
 	assert.Equal(t, "repairing", duringRepair.Phase)
@@ -755,6 +776,35 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	require.Len(t, afterEarlyReopen.Unread, 1)
 	assert.Equal(t, "builder-2-abc", afterEarlyReopen.Unread[0].Handle)
 	assert.Equal(t, NoticeVerificationHoldout, afterEarlyReopen.Unread[0].NoticeKind)
+	t.Run("unreadable result leaves saved repair actionable", func(t *testing.T) {
+		resultPath := filepath.Join(runsDir, holdoutRun.Request.RunID, "result.json")
+		result, err := os.ReadFile(resultPath)
+		require.NoError(t, err)
+		t.Cleanup(func() { assert.NoError(t, os.WriteFile(resultPath, result, 0o600)) })
+		require.NoError(t, os.WriteFile(resultPath, []byte("{"), 0o600))
+
+		assigned, err := cp.assignmentGenerations(t.Context())
+		require.NoError(t, err)
+		assert.Equal(t, afterEarlyReopen.Unread, assigned.Unread)
+		team := WorkspaceTeam{
+			Snapshot: &genhighbay.TeamSnapshot{Roles: []*genhighbay.TeamRoleState{
+				{Role: "builder", Handle: "builder-2-abc", State: "ended", Assignment: "no_work"},
+			}},
+			EndedManagedWorkers: map[string]WorkerRestartAttempt{"builder-2-abc": {}},
+		}
+		held := heldBuild{file: reopenedHoldout, record: rec}
+		started, evidence, err := cp.readStartedBuildAt(t.Context(), rec.owner, held, "")
+		require.NoError(t, err)
+		require.Equal(t, genhighbay.BuildDispositionKindVerificationUnreadable, started.Taking.Kind())
+		progress, work, err := cp.targetProgress(
+			t.Context(), cp.currentWorkspaceDir(), projectBuilds{Current: &reopenedHoldout}, testerCheckReading{},
+			rec, team, evidence, started.Taking.Kind(),
+		)
+		require.NoError(t, err)
+		assert.Empty(t, progress.WorkerBlockers)
+		assert.Empty(t, workspaceTerminalRequests(&projectChanges{workspaceTeam: team, agentWork: work}))
+		assert.Equal(t, genhighbay.AgentStateKindStarting, team.Snapshot.Roles[0].AgentState.Kind())
+	})
 
 	holdoutAssignment, err := getBuilderMaterial(cp, slot2Ctx)
 	require.NoError(t, err)
@@ -880,7 +930,7 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	assert.Equal(t, passedRun.Request.RunID, reviewReady.Request.RunID)
 	ready, _, err := cp.targetProgress(
 		t.Context(), cp.currentWorkspaceDir(), projectBuilds{Current: &saved}, testerCheckReading{},
-		rec, WorkspaceTeam{}, history, genhighbay.BuildDispositionKindPassed,
+		rec, WorkspaceTeam{}, buildVerificationEvidence{runs: history}, genhighbay.BuildDispositionKindPassed,
 	)
 	require.NoError(t, err)
 	assert.Equal(t, "review_ready", ready.Phase)

@@ -16,7 +16,8 @@ type roleAttentionContext struct {
 	targetPreparing   bool
 	activeTargetID    genhighbay.BuildTargetID
 	builderRepairs    []AssignmentGeneration
-	restartingWorkers map[string]genhighbay.BuildTargetID
+	restartAllowed    bool
+	workerNotices     []AssignmentGeneration
 	architectOwesWork bool
 	pendingBriefs     []briefRecord
 	testerOwesWork    bool
@@ -64,11 +65,11 @@ func buildWorkerBlocker(
 	if !needs {
 		return genhighbay.BuildWorkerBlock{}, false
 	}
-	if role.Role != "test_writer" || ctx.testerOwesWork {
-		if team.EndedManagedWorkers[role.Handle] {
+	if recovery, needed := state.AsRecovery(); needed && (role.Role != "test_writer" || ctx.testerOwesWork) {
+		if _, ended := team.EndedManagedWorkers[role.Handle]; ended {
 			return genhighbay.NewBuildWorkerBlockEndedManaged(&genhighbay.EndedManagedWorker{}), true
 		}
-		if recovery, ok := state.AsRecovery(); ok && !role.HasTerminal && recovery.Reason != "first_turn_without_tools" {
+		if !role.HasTerminal && recovery.Reason != "first_turn_without_tools" {
 			return genhighbay.NewBuildWorkerBlockUnavailable(&genhighbay.UnavailableBuildWorker{}), true
 		}
 	}

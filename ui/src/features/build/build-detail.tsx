@@ -941,7 +941,7 @@ function BuildWorkerControls({ role, activity, actions, wait, availability, serv
       <div className="workspace-actions">
         <Button variant="secondary" availability={availability} data-activity-recovery={needsTerminal ? "" : undefined}
           onClick={(event) => actions.terminal(role, event.currentTarget)}>
-          {actions.visibleTerminal === role.handle ? "Close terminal" : "Open terminal"}
+          {actions.visibleTerminal === role.handle ? "Close terminal" : role.agent_state.type === "needs_terminal_input" ? "Respond" : "Open terminal"}
         </Button>
         {wait === undefined ? null : <span className="build-detail-note">{describeWorkerWait(wait, true, serviceTitles)}</span>}
       </div>
