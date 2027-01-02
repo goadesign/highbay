@@ -144,6 +144,14 @@ func TestRespondInARealBrowser(t *testing.T) {
 			return
 		}
 		switch r.URL.Query().Get("state") {
+		case "attached":
+			attached, labelErr := core.Label(r.Context(), terminal.Address, map[string]string{labelManaged: ""})
+			if labelErr != nil {
+				http.Error(w, "the fixture could not attach its terminal", http.StatusInternalServerError)
+				return
+			}
+			attached.Status = original[role].Status
+			core.change(attached, hc.StatusChanged{Status: attached.Status, Reported: true})
 		case "stopped":
 			terminal.State = hc.StateFinished
 			core.change(terminal, hc.Finished{})
@@ -172,12 +180,16 @@ func TestRespondInARealBrowser(t *testing.T) {
 	core.mu.Lock()
 	attached := slices.Clone(core.attaches)
 	core.mu.Unlock()
-	require.Len(t, attached, 5)
+	require.Len(t, attached, 8)
 	assert.Equal(t, addresses["guide"], attached[0].Terminal)
 	assert.Equal(t, addresses["skeptic"], attached[1].Terminal)
 	assert.Equal(t, addresses["guide"], attached[2].Terminal)
 	assert.Equal(t, addresses["skeptic"], attached[3].Terminal)
 	assert.Equal(t, addresses["skeptic"], attached[4].Terminal)
+	for _, viewer := range attached[5:] {
+		assert.Equal(t, addresses["guide"], viewer.Terminal)
+		assert.True(t, viewer.Observe, "the attached terminal opens as a read-only viewer")
+	}
 	core.stream.mu.Lock()
 	defer core.stream.mu.Unlock()
 	assert.Equal(t, "\x1b[A\x1b[B\x1b[B\r\r", string(core.stream.input),

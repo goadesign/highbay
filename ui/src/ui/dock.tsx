@@ -170,7 +170,7 @@ interface DockProps<T extends string> {
   // its changing length never moves a tab or a header control.
   status?: React.ReactNode;
   headerExtra?: React.ReactNode;
-  onVisibleTab?: (tab: HTMLElement) => void;
+  onVisiblePanel?: (tab: HTMLElement) => void;
   onChange: (tab: T) => void;
   onClose: () => void;
 }
@@ -275,7 +275,7 @@ function useStageScroll(docked: boolean) {
 
 // DockPanel owns the current panel's dimensions and tab interactions.
 function DockPanel<T extends string>({
-  open, expanded, terminal, hidden, label, value, tabs, status, headerExtra, onVisibleTab, onChange, onClose, pane, state, preferred,
+  open, expanded, terminal, hidden, label, value, tabs, status, headerExtra, onVisiblePanel, onChange, onClose, pane, state, preferred,
   onSizeChange,
 }: DockProps<T> & {
   pane: React.RefObject<HTMLElement | null>;
@@ -287,10 +287,10 @@ function DockPanel<T extends string>({
   const [dragTarget, setDragTarget] = useState<number>();
   const [size, setSize] = useState<DockSize>();
   const selectedTab = useRef<HTMLButtonElement>(null);
-  // Deliver focus requests after the selected tab has committed in a usable dock.
+  // A phone terminal hides the tab strip, but its toolbar can receive focus.
   useIsomorphicLayoutEffect(() => {
     const tab = selectedTab.current;
-    if (state === "open" && !hidden && isVisibleTarget(tab)) onVisibleTab?.(tab);
+    if (state === "open" && isVisibleTarget(pane.current) && tab !== null) onVisiblePanel?.(tab);
   });
   const canResize = open && !expanded && !hidden && size !== undefined;
   const right = size?.axis === "width";

@@ -18269,10 +18269,10 @@ test("the Activity shortcut hands its focus to Activity's tab and leaves an edit
       frames.splice(0).forEach((frame) => frame());
       assert.equal(document.activeElement, scenario.movedTo ?? scenario.focused ?? document.body);
       document.body.append(dock);
-      agents.focusVisibleActivityTab(tab);
+      agents.focusVisibleActivity(tab);
       assert.equal(document.activeElement, scenario.expected);
       editor.focus();
-      agents.focusVisibleActivityTab(tab);
+      agents.focusVisibleActivity(tab);
       assert.equal(document.activeElement, editor, "a later refresh must not take focus again");
     });
     await t.test("All activity opens the list after an agent was selected", () => {
@@ -18289,7 +18289,7 @@ test("the Activity shortcut hands its focus to Activity's tab and leaves an edit
       link.remove();
       assert.equal(agents.state.tab, "activity");
       assert.equal(agents.state.selectedAgentActivity, undefined);
-      agents.focusVisibleActivityTab(tab);
+      agents.focusVisibleActivity(tab);
       assert.equal(document.activeElement, tab);
     });
     await t.test("the Architect shortcut closes a waiting terminal and Team opens its prompt", () => {

@@ -2839,6 +2839,31 @@ async function runRespondScenario(dt, input) {
       .find(button => button.textContent === 'Discard draft').click()`);
     await ready(`document.querySelector('[data-activity-unsent]') === null`,
       "Discard did not remove the closed question's attachment draft");
+
+    await clickControl(tab, until, "document.getElementById('highbay-dock-close')", "Close Activity");
+    await report("guide", "attached");
+    await ready(`(${teamButton})?.textContent.includes('Needs you 1')`, "The attached Architect's prompt did not appear");
+    await clickControl(tab, until, teamButton, "Needs you");
+    const architectOptions = `(${teamPanel})?.querySelector('[aria-label="Options for Architect"]')`;
+    const viewTerminal = option("View terminal");
+    const terminalBack = "document.getElementById('highbay-terminal-back')";
+    const viewer = `document.querySelector('#highbay-agents[data-state="open"]:not([inert], [hidden]) .highbay-terminal-pane[data-role="guide"]')`;
+    const focusedViewer = `Boolean(${terminalBack}) && document.activeElement === (${terminalBack}) &&
+      (${viewer})?.dataset.status === 'connected' && (${viewer})?.querySelector('#highbay-terminal-readonly-guide') !== null`;
+    await ready(`Boolean(${architectOptions})`, "Team did not offer the attached Architect's options");
+    await clickControl(tab, until, architectOptions, "Options for Architect");
+    await clickControl(tab, until, viewTerminal, "View terminal from Team");
+    await ready(`(${teamPanel}) === null && ${focusedViewer}`, "View terminal from Team did not focus the read-only viewer");
+    await clickControl(tab, until, terminalBack, "All agents");
+    await clickControl(tab, until, "document.getElementById('highbay-dock-close')", "Close Activity");
+    await ready(`!document.getElementById('highbay-agents')`, "The terminal dock did not close");
+
+    await enter(10);
+    await ready(`${title} === 'Architect' && (${terminal})?.dataset.status === 'connected' &&
+      (${terminal})?.querySelector('#highbay-terminal-readonly-guide') !== null`, "Respond did not show the attached terminal");
+    await clickControl(tab, until, `(${pane})?.querySelector('[aria-label="Respond options"]')`, "Respond options");
+    await clickControl(tab, until, viewTerminal, "View terminal from Respond");
+    await ready(`(${pane}) === null && ${focusedViewer}`, "View terminal from Respond did not focus the read-only viewer");
   } catch (error) {
     throw new Error(`Respond journey stopped at ${step}: ${error.message}`, { cause: error });
   } finally {

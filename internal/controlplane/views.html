@@ -48568,7 +48568,7 @@ value,
 tabs,
 status,
 headerExtra,
-onVisibleTab,
+onVisiblePanel,
 onChange,
 onClose,
 pane,
@@ -48579,7 +48579,7 @@ onSizeChange
 let [drag, setDrag] = (0, import_react12.useState)(), [dragTarget, setDragTarget] = (0, import_react12.useState)(), [size4, setSize2] = (0, import_react12.useState)(), selectedTab = (0, import_react12.useRef)(null);
 useIsomorphicLayoutEffect2(() => {
 let tab = selectedTab.current;
-state === "open" && !hidden && isVisibleTarget(tab) && onVisibleTab?.(tab);
+state === "open" && isVisibleTarget(pane.current) && tab !== null && onVisiblePanel?.(tab);
 });
 let canResize = open2 && !expanded && !hidden && size4 !== void 0, right = size4?.axis === "width", dragPixels = canResize && drag?.axis === size4.axis && dragTarget !== void 0 ? boundedDockSize(dragTarget, size4) : void 0, setAside2 = useSetAsideDetail(), statusID = "ui-dock-status-" + import_react12.default.useId().replace(/[^a-zA-Z0-9]/g, ""), width = (right ? dragPixels : void 0) ?? preferred.width;
 useIsomorphicLayoutEffect2(() => {
@@ -133745,7 +133745,7 @@ event.key !== "Enter" || controller.size() === 0 || target?.closest("input, text
 return document.addEventListener("keydown", handleShortcut), () => document.removeEventListener("keydown", handleShortcut);
 }, [controller, agents]);
 function openFullTerminal(role) {
-controller.close(), agents.openTerminal(role), role.terminal_managed && (fullTerminal.current = role.handle, agents.state.terminalExpanded || agents.toggleTerminalSize());
+agents.openTerminal(role), role.terminal_managed && (fullTerminal.current = role.handle, agents.state.terminalExpanded || agents.toggleTerminalSize());
 }
 function focusPaneClose() {
 let controls = surface.current?.closest("[data-detail-pane]")?.querySelectorAll(".dp-back, .dp-close");
@@ -136364,7 +136364,7 @@ unconfirmedLaunches: []
 function reconcileRoles(roles, waiting = []) {
 if (state.terminal !== null && !roles.some((item) => item.handle === state.terminal?.handle)) {
 let previousFocus = typeof document > "u" ? null : document.activeElement, trigger = terminalOpener;
-state.terminal = null, state.terminalExpanded = !1, state.focusTerminalHandle = null, terminalOpener = void 0, previousFocus?.closest(".workspace-terminal") != null && state.open && state.tab === "activity" && (activityTabFocus = { previous: previousFocus, preferred: trigger });
+state.terminal = null, state.terminalExpanded = !1, state.focusTerminalHandle = null, terminalOpener = void 0, activityTabFocus = null, previousFocus?.closest(".workspace-terminal") != null && state.open && state.tab === "activity" && (activityTabFocus = { previous: previousFocus, preferred: trigger });
 }
 modelActions.reconcileStartFailure(roles);
 let failure2 = state.restartFailure;
@@ -136477,7 +136477,7 @@ let trigger = opener ?? (typeof document < "u" && document.activeElement instanc
 show(tab, host.beforeReveal?.(trigger) ?? trigger);
 }
 function show(tab, opener) {
-(!state.open || state.tab !== tab) && (tab === "channel" && (state.terminal = null), state.opener = opener ?? (typeof document < "u" && document.activeElement instanceof HTMLElement ? document.activeElement : null)), tab !== "channel" && reading.release(), (tab !== "activity" || state.terminal !== null) && (activityTabFocus = null), state.open = !0, state.tab = tab, host.render(), host.refresh();
+(!state.open || state.tab !== tab) && (tab === "channel" && (state.terminal = null), state.opener = opener ?? (typeof document < "u" && document.activeElement instanceof HTMLElement ? document.activeElement : null)), tab !== "channel" && reading.release(), tab !== "activity" && (activityTabFocus = null), state.open = !0, state.tab = tab, host.render(), host.refresh();
 }
 function openChannel() {
 reveal("channel");
@@ -136495,12 +136495,17 @@ activityTabFocus = focus2, state.terminal = null, state.terminalExpanded = !1, r
 function openAllActivity(trigger) {
 clearActivitySelection(), openActivity(trigger);
 }
-function focusVisibleActivityTab(tab) {
+function focusVisibleActivity(tab) {
 if (activityTabFocus === null) return;
-let { previous, preferred } = activityTabFocus;
-if (activityTabFocus = null, !stillOwnsFocus(previous)) return;
-let target = preferred ?? null;
-(isVisibleTarget(target) && target.closest("#highbay-agents") === tab.closest("#highbay-agents") ? target : tab).focus({ preventScroll: !0 });
+let { previous, preferred, terminalHandle } = activityTabFocus;
+if (!stillOwnsFocus(previous)) {
+activityTabFocus = null;
+return;
+}
+let dock = tab.closest("#highbay-agents"), target = terminalHandle === void 0 ? preferred ?? null : dock?.querySelector("#highbay-terminal-back") ?? null, usable = isVisibleTarget(target) && !target.matches(":disabled") && dock?.contains(target);
+if (terminalHandle !== void 0 && (!usable || state.visibleTerminalHandle !== terminalHandle)) return;
+let destination = usable ? target : tab;
+isVisibleTarget(destination) && (activityTabFocus = null, destination.focus({ preventScroll: !0 }));
 }
 function offerActivity() {
 activityTabFocus = null, state.terminal = null, state.terminalExpanded = !1, show("activity");
@@ -136610,9 +136615,7 @@ channel.finishSend(delivery), host.render(), delivery === "posted" ? host.refres
 }
 function openTerminal(role, opener) {
 let previousFocus = typeof document > "u" ? null : document.activeElement, trigger = opener ?? (previousFocus !== null && previousFocus instanceof HTMLElement ? previousFocus : void 0), switching = trigger?.closest(".workspace-terminal") != null;
-switching || (terminalOpener = trigger, state.open && trigger !== void 0 && trigger.closest("#highbay-agents") === null && (state.opener = trigger)), (!state.open || state.terminal === null) && (state.terminalExpanded = !1), state.terminal = role, state.focusTerminalHandle = !switching && role.has_terminal && role.terminal_managed ? role.handle : null, reveal("activity", trigger), !switching && state.focusTerminalHandle === null && typeof window < "u" && window.requestAnimationFrame(() => {
-state.visibleTerminalHandle === role.handle && stillOwnsFocus(previousFocus) && document.getElementById("highbay-terminal-back")?.focus({ preventScroll: !0 });
-});
+switching || (terminalOpener = trigger, state.open && trigger !== void 0 && trigger.closest("#highbay-agents") === null && (state.opener = trigger)), (!state.open || state.terminal === null) && (state.terminalExpanded = !1), state.terminal = role, state.focusTerminalHandle = !switching && role.has_terminal && role.terminal_managed ? role.handle : null, activityTabFocus = !switching && state.focusTerminalHandle === null ? { previous: previousFocus, terminalHandle: role.handle } : null, reveal("activity", trigger);
 }
 function toggleTerminalSize() {
 state.terminalExpanded = !state.terminalExpanded, host.render();
@@ -136682,7 +136685,7 @@ unreadIn: reading.unreadIn,
 storageChanged,
 replyToPersonQuestion,
 openActivity,
-focusVisibleActivityTab,
+focusVisibleActivity,
 openAllActivity,
 offerActivity,
 openAgentActivity,
@@ -147176,7 +147179,7 @@ terminal: tab === "activity" && terminalSelected,
 hidden: keyboard,
 label: "Activity",
 value: "activity",
-onVisibleTab: agents.focusVisibleActivityTab,
+onVisiblePanel: agents.focusVisibleActivity,
 onChange: () => {
 },
 onClose: () => {

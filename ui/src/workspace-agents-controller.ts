@@ -72,8 +72,8 @@ export function createAgentsController(host: AgentsControllerHost) {
   };
   let agentActivityOpener: HTMLButtonElement | undefined;
   let terminalOpener: HTMLElement | undefined;
-  // A user action may request focus before React has committed the Activity tab.
-  let activityTabFocus: { previous: Element | null; preferred?: HTMLElement } | null = null;
+  // Wait for the visible dock before focusing its tab, a return control, or a terminal.
+  let activityTabFocus: { previous: Element | null; preferred?: HTMLElement; terminalHandle?: string } | null = null;
   const initialAgentActions: {
     pendingModelAction: ModelAction | null;
     modelActionFailure: ModelActionFailure | null;
@@ -152,6 +152,7 @@ export function createAgentsController(host: AgentsControllerHost) {
       state.terminalExpanded = false;
       state.focusTerminalHandle = null;
       terminalOpener = undefined;
+      activityTabFocus = null;
       if (previousFocus?.closest(".workspace-terminal") != null && state.open && state.tab === "activity") {
         activityTabFocus = { previous: previousFocus, preferred: trigger };
       }
@@ -394,7 +395,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     // Leaving Project channel ends a "New messages" landing still waiting
     // for its transcript, so coming back cannot revive it.
     if (tab !== "channel") reading.release();
-    if (tab !== "activity" || state.terminal !== null) activityTabFocus = null;
+    if (tab !== "activity") activityTabFocus = null;
     state.open = true;
     state.tab = tab;
     host.render();
@@ -431,17 +432,24 @@ export function createAgentsController(host: AgentsControllerHost) {
     openActivity(trigger);
   }
 
-  // The dock calls this after rendering its visible tab. A person who moved
-  // focus while it was opening keeps their new place.
-  function focusVisibleActivityTab(tab: HTMLElement) {
+  // Apply the pending focus once its destination is visible and the opening
+  // control still owns focus. Managed terminal input has its own handoff.
+  function focusVisibleActivity(tab: HTMLElement) {
     if (activityTabFocus === null) return;
-    const { previous, preferred } = activityTabFocus;
+    const { previous, preferred, terminalHandle } = activityTabFocus;
+    if (!stillOwnsFocus(previous)) {
+      activityTabFocus = null;
+      return;
+    }
+    const dock = tab.closest("#highbay-agents");
+    const target = terminalHandle === undefined ? preferred ?? null
+      : dock?.querySelector<HTMLElement>("#highbay-terminal-back") ?? null;
+    const usable = isVisibleTarget(target) && !target.matches(":disabled") && dock?.contains(target);
+    if (terminalHandle !== undefined && (!usable || state.visibleTerminalHandle !== terminalHandle)) return;
+    const destination = usable ? target : tab;
+    if (!isVisibleTarget(destination)) return;
     activityTabFocus = null;
-    if (!stillOwnsFocus(previous)) return;
-    const target = preferred ?? null;
-    const back = isVisibleTarget(target) && target.closest("#highbay-agents") === tab.closest("#highbay-agents")
-      ? target : tab;
-    back.focus({ preventScroll: true });
+    destination.focus({ preventScroll: true });
   }
 
   // offerActivity opens Activity on Highbay's own initiative, such as a
@@ -673,14 +681,9 @@ export function createAgentsController(host: AgentsControllerHost) {
     if (!state.open || state.terminal === null) state.terminalExpanded = false;
     state.terminal = role;
     state.focusTerminalHandle = !switching && role.has_terminal && role.terminal_managed ? role.handle : null;
+    activityTabFocus = !switching && state.focusTerminalHandle === null
+      ? { previous: previousFocus, terminalHandle: role.handle } : null;
     reveal("activity", trigger);
-    if (!switching && state.focusTerminalHandle === null && typeof window !== "undefined") {
-      window.requestAnimationFrame(() => {
-        if (state.visibleTerminalHandle === role.handle && stillOwnsFocus(previousFocus)) {
-          document.getElementById("highbay-terminal-back")?.focus({ preventScroll: true });
-        }
-      });
-    }
   }
 
   function toggleTerminalSize() {
@@ -784,7 +787,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     storageChanged,
     replyToPersonQuestion,
     openActivity,
-    focusVisibleActivityTab,
+    focusVisibleActivity,
     openAllActivity,
     offerActivity,
     openAgentActivity,
