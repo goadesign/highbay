@@ -788,18 +788,21 @@ func TestWorkspaceServiceStartupRequests(t *testing.T) {
 	}
 	tests := []struct {
 		name         string
+		phase        string
 		paused       bool
 		startup      *genhighbay.ServiceStartupStatus
 		verification *genhighbay.BuildVerificationProgress
 		action       string
 	}{
-		{name: "update review takes precedence", startup: update, verification: currentFailure, action: "review"},
-		{name: "review on a paused build", startup: update, paused: true},
-		{name: "current startup failure", verification: currentFailure, action: "retry"},
-		{name: "startup failure on a paused build", verification: currentFailure, paused: true},
-		{name: "stale startup failure", verification: staleFailure},
+		{name: "update review takes precedence", phase: "verification_blocked", startup: update, verification: currentFailure, action: "review"},
+		{name: "review on a paused build", phase: "verification_blocked", startup: update, paused: true},
+		{name: "current startup failure", phase: "verification_blocked", verification: currentFailure, action: "retry"},
+		{name: "startup failure on a paused build", phase: "verification_blocked", verification: currentFailure, paused: true},
+		{name: "stale startup failure", phase: "verification_blocked", verification: staleFailure},
+		{name: "current startup failure while verifying", phase: "verifying", verification: currentFailure},
 		{
-			name: "verification blocked for a different reason",
+			name:  "verification blocked for a different reason",
+			phase: "verification_blocked",
 			verification: &genhighbay.BuildVerificationProgress{
 				LatestAttempt: &genhighbay.VerificationAttempt{InputsCurrent: true},
 			},
@@ -812,7 +815,7 @@ func TestWorkspaceServiceStartupRequests(t *testing.T) {
 				held: &genhighbay.StartedBuild{},
 				target: &genhighbay.BuildTargetProgress{
 					Target:         &genhighbay.BuildTarget{ID: id},
-					Phase:          "verification_blocked",
+					Phase:          tc.phase,
 					Paused:         tc.paused,
 					ServiceStartup: tc.startup,
 					Verification:   tc.verification,
