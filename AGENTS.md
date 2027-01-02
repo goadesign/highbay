@@ -90,6 +90,22 @@ evidence.
   surviving field, record, dependency, or limit to the exact physical resource
   or decision it protects at its narrowest invariant lifetime, and test a valid
   counterexample at the next wider lifetime.
+- **Prove the need before building on a part:** Before adding, improving,
+  showing, or protecting a capability, link the moment a person needed it (a
+  stated goal, a report, or a trial) and check that the reason still holds.
+  Documentation, settings, and existing code show who is affected, not that
+  the capability is needed. Preventing harm to people, data, or access needs no
+  past incident: name the harm and use the fewest parts. When no need is
+  proven, propose removal. When a change alters an assumption, list the parts
+  and promises that rely on it. Show that each still holds, replace it, remove
+  it, or name who decides. For example, once agents run outside a sandbox, no
+  test file is hidden from them.
+- **Agents do the work an agent can do:** Before a screen or message asks the
+  person to do something, check whether Highbay or an agent can do it. When a
+  check fails, a required test is missing, or a service doesn't start, Highbay
+  wakes the responsible agent and shows who is working on it. The person
+  decides about the product and agreements, and does only what lies outside
+  Highbay, such as opening Docker.
 - **Proportionate pre-edit gate (`MECHANICAL` vs. `DESIGN-TOUCHING`):** Fix
   mechanical corrections (formatting, ordering, tests of established behavior,
   factual doc drift) directly. For bounded local changes, state before/after
