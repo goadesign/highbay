@@ -6,6 +6,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { clickControl } = require("./browser_pointer.cjs");
 
 const STEP_TIMEOUT_MS = 15000;
 const POLL_MS = 25;
@@ -469,7 +470,7 @@ async function openWorkspaceOption(tab, label) {
   const menuItem = `Array.from(document.querySelectorAll('[role="menuitem"]')).find(item =>
     item.textContent.trim() === ${JSON.stringify(label)})`;
   if ((await until(tab, `Boolean(${menuItem})`)).timed_out) throw new Error("Project options did not offer " + label);
-  await evaluate(tab, `(${menuItem}).click(), true`);
+  await clickControl(tab, until, menuItem, label);
 }
 
 function fetchOutcome(url, init) {
@@ -603,14 +604,14 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
   };
 
   const needsYou = await evaluate(views, 'document.querySelector("#highbay-team-toggle")?.textContent.match(/Needs you (\\d+)/)?.[1]');
-  await evaluate(views, "document.querySelector('#highbay-team-toggle').click(), true");
+  await clickControl(views, until, "document.getElementById('highbay-team-toggle')", "Needs you");
   const waiting = await until(views, `document.querySelectorAll('#highbay-workspace-team-panel .workspace-team-entry a').length === ${Number(needsYou)}`);
   if (waiting.timed_out || Number(needsYou) !== input.change_ids.length) {
     throw new Error("Needs you did not show the same requests as the workspace count");
   }
   await captureSessionScreens("needs-you");
-  await evaluate(views, "document.querySelector('#highbay-workspace-team-panel button[aria-label=\"Close Team\"]').click(), true");
-  await until(views, "document.querySelector('#highbay-workspace-team-panel') === null");
+  await clickControl(views, until, `document.querySelector('#highbay-workspace-team-panel button[aria-label="Close Team"]')`, "Close Team");
+  await waitOrFail(views, "document.querySelector('#highbay-workspace-team-panel') === null", "Team did not close");
 
   // The project options menu must open and dismiss using a real keyboard.
   const vBeforeMenu = await evaluate(views, "window.__highbayViolations.length");
@@ -2546,7 +2547,7 @@ async function runRespondScenario(dt, input) {
       await evaluate(tab, `document.querySelector('button[aria-label="Project options"]').focus()`);
       await enter();
       await ready(`Boolean(${option(label)})`, "Project options did not offer " + label);
-      await evaluate(tab, `(${option(label)}).click()`);
+      await clickControl(tab, until, option(label), label);
     };
     const addWaitingQuestion = await fetch(input.origin + "/__test/response-question", { method: "POST" });
     if (!addWaitingQuestion.ok) throw new Error("Could not seed a saved question beside the terminal prompts");
@@ -2560,7 +2561,7 @@ async function runRespondScenario(dt, input) {
       await capture("team-project-options");
       await sendKey("Escape", 27);
     }
-    await evaluate(tab, `(${teamButton}).click()`);
+    await clickControl(tab, until, teamButton, "Needs you");
     await ready(`(${teamPanel})?.textContent.includes('Needs you (3)') &&
       (${teamPanel})?.querySelectorAll('[data-tone="waiting"] li').length === 3 &&
       getComputedStyle(document.querySelector('.workspace-team-bar')).display === 'none'`,
@@ -2575,8 +2576,8 @@ async function runRespondScenario(dt, input) {
       await capture("team-question-options");
       await sendKey("Escape", 27);
     }
-    await evaluate(tab, `Array.from((${teamPanel}).querySelectorAll('button'))
-      .find(button => button.textContent.trim() === 'All activity').click()`);
+    await clickControl(tab, until, `Array.from((${teamPanel}).querySelectorAll('button'))
+      .find(button => button.textContent.trim() === 'All activity')`, "All activity");
     await ready(`(${teamPanel}) === null &&
       document.querySelector('#highbay-agents')?.dataset.state === 'open' &&
       !document.querySelector('#highbay-agents [role="tab"][data-state="active"]')?.textContent.includes('Project channel')`,
@@ -2593,7 +2594,7 @@ async function runRespondScenario(dt, input) {
         team.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
     })()`, "Desktop Activity covered the waiting count or left a gap above the bar");
     await setViewport(tab, 390, 844, true);
-    await evaluate(tab, `document.querySelector('#highbay-dock-close').click()`);
+    await clickControl(tab, until, `document.getElementById('highbay-dock-close')`, "Close Activity");
     await ready(`document.activeElement === (${teamButton})`, "Closing Activity did not return to Team");
     await sendKey("j", 74, 2);
     await ready(`document.querySelector('[data-detail-pane] .workspace-channel-compose') !== null &&
@@ -2731,12 +2732,12 @@ async function runRespondScenario(dt, input) {
     if (!posted.ok) throw new Error("Could not post the fixture question: " + posted.status);
     await ready(`document.querySelector('#highbay-team-toggle')?.textContent.includes('Needs you')`, "The saved question did not appear");
     await capture("team-saved-question-bar");
-    await evaluate(tab, `(${teamButton}).click()`);
+    await clickControl(tab, until, teamButton, "Needs you");
     await ready(`(${teamPanel})?.textContent.includes('Which amount is allowed?')`,
       "Team did not show the saved question");
     await capture("team-saved-question-panel");
-    await evaluate(tab, `Array.from((${teamPanel}).querySelectorAll('button'))
-      .find(button => button.textContent.trim() === 'Respond').click()`);
+    await clickControl(tab, until, `Array.from((${teamPanel}).querySelectorAll('button'))
+      .find(button => button.textContent.trim() === 'Respond')`, "Respond to the saved question");
     const question = `(${pane})?.querySelector('[data-response-kind="question"]')`;
     const words = `(${question})?.querySelector('textarea')`;
     const attachReplyFile = (name) => evaluate(tab, `(() => {
@@ -5972,7 +5973,7 @@ async function runDiagramExportScenario(dt, input, facts) {
     throw new Error("Second Escape at 390px did not restore Maximize and return focus");
   }
   await checkArchitectRecoveryAndDiagramShelf(tab);
-  await evaluate(tab, 'document.getElementById("highbay-dock-close")?.click()');
+  await clickControl(tab, until, 'document.getElementById("highbay-dock-close")', "Close Activity");
   if ((await until(tab, 'document.querySelector(\'#highbay-agents[data-state="open"]\') === null')).timed_out) {
     throw new Error("Closing Agents did not return to the diagram");
   }
@@ -6287,9 +6288,9 @@ async function checkArchitectRecoveryAndDiagramShelf(tab) {
   })()`)).timed_out) {
     throw new Error("The activity panel did not keep the working Skeptic above the stopped Architect");
   }
-  await evaluate(tab, `document.getElementById("highbay-dock-close").click(), true`);
+  await clickControl(tab, until, 'document.getElementById("highbay-dock-close")', "Close Activity");
   if ((await until(tab, `(${panel}) === null`)).timed_out) throw new Error("Activity did not close before opening Team");
-  await evaluate(tab, `document.getElementById("highbay-team-toggle")?.click(), true`);
+  await clickControl(tab, until, 'document.getElementById("highbay-team-toggle")', "Needs you");
   const recoveryRow = `Array.from(document.querySelectorAll('#highbay-workspace-team-panel [data-tone=waiting] .workspace-team-entry'))
     .find(row => row.querySelector(".workspace-team-entry-title")?.textContent.trim() === "Architect")`;
   if ((await until(tab, `(${recoveryRow}) !== undefined`)).timed_out) {
@@ -6302,13 +6303,14 @@ async function checkArchitectRecoveryAndDiagramShelf(tab) {
   if (buttonCount !== 1 || !rowOwnsRecovery) {
     throw new Error(`Expected one enabled Architect recovery action in Team, found ${buttonCount}, row-owned=${rowOwnsRecovery}`);
   }
-  await evaluate(tab, `document.querySelector('#highbay-workspace-team-panel .dp-back').click(), true`);
+  await clickControl(tab, until, `document.querySelector('#highbay-workspace-team-panel .dp-back')`, "Close Team");
+  await waitOrFail(tab, "document.getElementById('highbay-workspace-team-panel') === null", "Team did not close before opening Activity");
   await openWorkspaceOption(tab, "Activity");
 
   await openDetailsAbove(panel, "the activity panel at 390px");
   // When Agents opens over the details on a shorter phone, they still show two
   // lines of text and Close.
-  await evaluate(tab, `document.getElementById("highbay-dock-close")?.click(), true`);
+  await clickControl(tab, until, 'document.getElementById("highbay-dock-close")', "Close Activity");
   if ((await until(tab, `(${panel}) === null`)).timed_out) throw new Error("The activity panel did not close at 390px");
   await setViewport(tab, 390, 667, true);
   await openWorkspaceOption(tab, "Activity");
@@ -6350,7 +6352,7 @@ async function checkArchitectRecoveryAndDiagramShelf(tab) {
   if (read === null) throw new Error("The diagram details had no scrolled text to read at 390x667");
   for (const open of [false, true]) {
     if (open) await openWorkspaceOption(tab, "Activity");
-    else await evaluate(tab, `document.getElementById("highbay-dock-close")?.click(), true`);
+    else await clickControl(tab, until, 'document.getElementById("highbay-dock-close")', "Close Activity");
     // The details take the diagram's place only while Agents is open.
     if ((await until(tab, `((${panel}) !== null) === ${open} && (${details}).scrollHeight > (${details}).clientHeight + 1 &&
       ((${details}).closest("figure").dataset.detailsLayout === "instead") === ${open} &&
@@ -6777,7 +6779,8 @@ async function runFirstBriefScenario(dt, input, facts) {
   if ((await until(tab, `${activityOpen} && document.activeElement === (${designAgentsButton})`)).timed_out) {
     throw new Error("Closing Models did not return to launch settings when Agents was already open");
   }
-  await evaluate(tab, "document.getElementById('highbay-dock-close').click(), true");
+  await clickControl(tab, until, "document.getElementById('highbay-dock-close')", "Close Activity");
+  await waitOrFail(tab, "document.getElementById('highbay-agents') === null", "Activity did not close before resizing the window");
   await setViewport(tab, 1440, 520);
   // Focus the request editor after opening Activity in a short window.
   await openWorkspaceOption(tab, "Activity");
@@ -6891,7 +6894,7 @@ async function runFirstBriefScenario(dt, input, facts) {
   if (!read.timed_out) {
 
     if (await evaluate(tab, `document.querySelector("#highbay-team-toggle") !== null`)) {
-      await evaluate(tab, `document.querySelector("#highbay-team-toggle")?.click(), true`);
+      await clickControl(tab, until, 'document.getElementById("highbay-team-toggle")', "Open Team");
       const trayReady = await until(tab, `document.querySelector("#highbay-workspace-team-panel") !== null`, 3000);
       if (!trayReady.timed_out) {
         const skepticInTray = await evaluate(tab, `(() => {
@@ -6900,8 +6903,8 @@ async function runFirstBriefScenario(dt, input, facts) {
           return Array.from(tray.querySelectorAll('[data-tone=waiting] .workspace-team-entry'))
             .some(row => /without a scan|skeptic/i.test(row.textContent));
         })()`);
-        await evaluate(tab, `document.querySelector('#highbay-workspace-team-panel button[aria-label="Close Team"]')?.click(), true`);
-        await until(tab, `document.querySelector("#highbay-workspace-team-panel") === null`, 3000);
+        await clickControl(tab, until, `document.querySelector('#highbay-workspace-team-panel button[aria-label="Close Team"]')`, "Close Team");
+        await waitOrFail(tab, `document.querySelector("#highbay-workspace-team-panel") === null`, "Team did not close before opening Project channel");
         if (skepticInTray) {
           throw new Error("The Skeptic's routine review note appeared as a request for the user");
         }
@@ -6978,7 +6981,7 @@ async function runFirstBriefScenario(dt, input, facts) {
     const draft = "Can we show the carrier next to each parcel? That would help staff route exceptions.\n\nThe tracking number should still be visible in the same row.";
     await evaluate(tab, `(${channelDraft}).focus({ preventScroll: true }), true`);
     await tab.dt.send("Input.insertText", { text: draft }, tab.sessionId);
-    await evaluate(tab, `(${channelClose}).click(), true`);
+    await clickControl(tab, until, channelClose, "Close Project channel");
     const options = `document.querySelector('button[aria-label="Project options"]')`;
     if ((await until(tab, `!(${channelPane}) && document.activeElement === (${options})`)).timed_out) {
       throw new Error("Closing Project channel did not return focus to Project options");
@@ -10624,7 +10627,8 @@ async function checkAgentsEscapeKeepsRepairFile(tab) {
   for (const [width, sharesSide] of [[1440, true], [1280, false]]) {
     await setViewport(tab, width, 900);
     if (await evaluate(tab, `document.querySelector(${JSON.stringify(dock)}) !== null`)) {
-      await evaluate(tab, "document.querySelector('#highbay-dock-close').click(), true");
+      await clickControl(tab, until, `document.getElementById('highbay-dock-close')`, "Close Activity");
+      await waitOrFail(tab, `document.getElementById('highbay-agents') === null`, "Activity did not close before reading the file");
     }
     const ready = await until(tab, `document.querySelector('button[aria-label="Project options"]')?.checkVisibility()`);
     if (ready.timed_out) throw new Error(`The Agents opener did not return at ${width}px.`);
