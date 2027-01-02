@@ -571,8 +571,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 		},
 	})
 	writeStudioRunOnDisk(t, runsDir, reportDir, pulseRun)
-	noticeKind, targetSvcs, targetSlots := studioFailedRepairTargets(baseSaved, sysEval, pulseRun)
-	assert.Equal(t, NoticeVerificationRepair, noticeKind)
+	targetSvcs, targetSlots := studioFailedRepairTargets(baseSaved, sysEval, pulseRun)
 	assert.Equal(t, []string{"intake", "triage"}, targetSvcs)
 	assert.Len(t, targetSlots, 2)
 
@@ -590,11 +589,11 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 		},
 	})
 	writeStudioRunOnDisk(t, runsDir, reportDir, unboundRun)
-	_, unboundSvcs, unboundSlots := studioFailedRepairTargets(baseSaved, sysEval, unboundRun)
+	unboundSvcs, unboundSlots := studioFailedRepairTargets(baseSaved, sysEval, unboundRun)
 	assert.Equal(t, []string{"intake", "triage", "audit"}, unboundSvcs)
 	assert.Len(t, unboundSlots, 3)
 
-	// Case 5 (#659): ONE unmapped public scenario with TWO independently failing
+	// Case 5 (#659): ONE unmapped scenario with TWO independently failing
 	// checks — Check 1 naming services/triage/service.go and Check 2 reporting
 	// only HTTP 500 — must NOT drop intake; generic repair scope reopens ALL slices.
 	saveState(baseSaved, withoutFlows)
@@ -632,7 +631,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 			}},
 		},
 	})
-	_, callerSvcs, callerSlots := studioFailedRepairTargets(baseSaved, sysEval, callerPathRun)
+	callerSvcs, callerSlots := studioFailedRepairTargets(baseSaved, sysEval, callerPathRun)
 	assert.Equal(t, []string{"intake", "triage"}, callerSvcs, "caller path must not mask downstream Story participant triage")
 	assert.Len(t, callerSlots, 2)
 
@@ -682,11 +681,11 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 			Result: &eval.Result{Checks: []eval.Check{{Name: "http", Passed: false, Diagnostic: "expected HTTP 201, received HTTP 500"}}},
 		},
 	})
-	_, transSvcs, transSlots := studioFailedRepairTargets(fourSaved, transitiveEval, transRun)
+	transSvcs, transSlots := studioFailedRepairTargets(fourSaved, transitiveEval, transRun)
 	assert.Equal(t, []string{"intake", "triage", "audit"}, transSvcs, "transitive C4 client + Pulse chain must be included while isolated billing stays checked")
 	assert.Len(t, transSlots, 3)
 
-	// Case 7b (M1): Unmapped non-Story public scenario naming only caller path
+	// Case 7b (M1): Unmapped non-Story scenario naming only caller path
 	// services/intake/client.go expands transitively across C4/Pulse serviceDeps
 	// to {intake, triage, audit} while isolated billing stays checked.
 	unmappedCallerRun := makeMixedRun(strings.Repeat("8", 32), startedAt.Add(11*time.Minute), []eval.ScenarioReport{
@@ -695,7 +694,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 			Result: &eval.Result{Checks: []eval.Check{{Name: "caller", Passed: false, Diagnostic: "services/intake/client.go: downstream call returned HTTP 500"}}},
 		},
 	})
-	_, unmappedTransSvcs, unmappedTransSlots := studioFailedRepairTargets(fourSaved, transitiveEval, unmappedCallerRun)
+	unmappedTransSvcs, unmappedTransSlots := studioFailedRepairTargets(fourSaved, transitiveEval, unmappedCallerRun)
 	assert.Equal(t, []string{"intake", "triage", "audit"}, unmappedTransSvcs, "unmapped caller path expands through C4/Pulse deps while isolated billing stays checked")
 	assert.Len(t, unmappedTransSlots, 3)
 
@@ -734,7 +733,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 			},
 		},
 	}
-	_, ctrCallSvcs, _ := studioFailedRepairTargets(baseSaved, containerCallEval, transRun)
+	ctrCallSvcs, _ := studioFailedRepairTargets(baseSaved, containerCallEval, transRun)
 	assert.Equal(t, []string{"intake", "triage"}, ctrCallSvcs, "ContainerKey-addressed step.Calls must include triage while keeping audit checked")
 	badCallRun := makeMixedRun(strings.Repeat("9", 32), startedAt.Add(12*time.Minute), []eval.ScenarioReport{
 		{
@@ -742,7 +741,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 			Result: &eval.Result{Checks: []eval.Check{{Name: "call", Passed: false, Diagnostic: "expected 200, got 500"}}},
 		},
 	})
-	_, badCallSvcs, _ := studioFailedRepairTargets(baseSaved, containerCallEval, badCallRun)
+	badCallSvcs, _ := studioFailedRepairTargets(baseSaved, containerCallEval, badCallRun)
 	assert.Equal(t, []string{"intake", "triage", "audit"}, badCallSvcs, "unresolved step.Calls on a bound-Area step must fall back to all slices")
 
 	// Case 8 (H2): OutcomeNotRun / OutcomeHarnessError on a known Story scenario
@@ -762,7 +761,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 		Request: transRun.Request,
 		State:   verifyrun.State{Kind: verifyrun.StateCompleted, Report: notRunRep},
 	}
-	_, notRunSvcs, notRunSlots := studioFailedRepairTargets(baseSaved, sysEval, notRunVerify)
+	notRunSvcs, notRunSlots := studioFailedRepairTargets(baseSaved, sysEval, notRunVerify)
 	assert.Equal(t, []string{"intake", "triage", "audit"}, notRunSvcs, "OutcomeNotRun must reopen every slice")
 	assert.Len(t, notRunSlots, 3)
 

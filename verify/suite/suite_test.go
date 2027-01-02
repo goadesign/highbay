@@ -31,17 +31,17 @@ func TestRunFollowsTheSuiteCommandContract(t *testing.T) {
 		wantRan    []string
 		wantStderr string
 	}{
-		{name: "all scenarios pass", args: []string{artifact}, wantCode: ExitPassed, wantRan: []string{"smoke", "hidden"}},
-		{name: "a scenario fails", args: []string{artifact}, failing: true, wantCode: ExitFailed, wantRan: []string{"smoke", "hidden"}},
+		{name: "all scenarios pass", args: []string{artifact}, wantCode: ExitPassed, wantRan: []string{"smoke", "soak"}},
+		{name: "a scenario fails", args: []string{artifact}, failing: true, wantCode: ExitFailed, wantRan: []string{"smoke", "soak"}},
 		{name: "one scenario", args: []string{artifact, "--scenario", "smoke"}, wantCode: ExitPassed, wantRan: []string{"smoke"}},
-		{name: "one tag", args: []string{artifact, "--tag", "holdout"}, wantCode: ExitPassed, wantRan: []string{"hidden"}},
-		{name: "serial", args: []string{artifact, "--max-concurrency", "1"}, wantCode: ExitPassed, wantRan: []string{"smoke", "hidden"}},
+		{name: "one tag", args: []string{artifact, "--tag", "slow"}, wantCode: ExitPassed, wantRan: []string{"soak"}},
+		{name: "serial", args: []string{artifact, "--max-concurrency", "1"}, wantCode: ExitPassed, wantRan: []string{"smoke", "soak"}},
 		{name: "help", args: []string{"-h"}, wantCode: ExitPassed},
 		{name: "missing artifact", args: nil, wantCode: ExitError, wantStderr: "--artifact app=<path> is required"},
 		{name: "unknown artifact", args: []string{artifact, "--artifact", "other=" + bin}, wantCode: ExitError, wantStderr: "--artifact other is not a binary this suite runs (expected app)"},
 		{name: "repeated artifact", args: []string{artifact, artifact}, wantCode: ExitError, wantStderr: "--artifact app given twice"},
 		{name: "malformed artifact", args: []string{"--artifact", "app"}, wantCode: ExitError, wantStderr: `--artifact "app" must be name=path`},
-		{name: "scenario and tag", args: []string{artifact, "--scenario", "smoke", "--tag", "holdout"}, wantCode: ExitError, wantStderr: "--scenario and --tag cannot be combined"},
+		{name: "scenario and tag", args: []string{artifact, "--scenario", "smoke", "--tag", "slow"}, wantCode: ExitError, wantStderr: "--scenario and --tag cannot be combined"},
 		{name: "zero concurrency", args: []string{artifact, "--max-concurrency", "0"}, wantCode: ExitError, wantStderr: "concurrency must be greater than zero"},
 		{name: "missing binary file", args: []string{"--artifact", "app=" + filepath.Join(t.TempDir(), "nope")}, wantCode: ExitError, wantStderr: "open "},
 		{name: "positional argument", args: []string{artifact, "extra"}, wantCode: ExitError, wantStderr: `unexpected arguments ["extra"]`},
@@ -209,14 +209,14 @@ func TestRunDescribesTheSuiteWithoutBinaries(t *testing.T) {
 	assert.Equal(t, Declaration{
 		ID:             "starter",
 		Environment:    "sim",
-		Scenarios:      []DeclaredScenario{{ID: "smoke", Tags: []string{"smoke"}}, {ID: "hidden", Tags: []string{"holdout"}}},
+		Scenarios:      []DeclaredScenario{{ID: "smoke", Tags: []string{"smoke"}}, {ID: "soak", Tags: []string{"slow"}}},
 		HighbayVersion: new(buildversion.Current()),
 	}, d)
 }
 
 // testCommand returns a suite running one binary named app with a smoke
-// scenario and a holdout scenario, each recording the binary's evidence. With
-// failing set, the holdout scenario fails.
+// scenario and a soak scenario, each recording the binary's evidence. With
+// failing set, the soak scenario fails.
 func testCommand(failing bool) Command {
 	return Command{
 		Environment:    "sim",
@@ -225,7 +225,7 @@ func testCommand(failing bool) Command {
 		Declare: func() (eval.Suite, error) {
 			return eval.Suite{ID: "starter", Scenarios: []eval.Scenario{
 				{ID: "smoke", Tags: []string{"smoke"}},
-				{ID: "hidden", Tags: []string{"holdout"}},
+				{ID: "soak", Tags: []string{"slow"}},
 			}}, nil
 		},
 		Suite: func(pinned map[string]candidate.Artifact) (eval.Suite, error) {
@@ -239,7 +239,7 @@ func testCommand(failing bool) Command {
 			}
 			return eval.Suite{ID: "starter", Scenarios: []eval.Scenario{
 				scenario("smoke", "smoke", true),
-				scenario("hidden", "holdout", !failing),
+				scenario("soak", "slow", !failing),
 			}}, nil
 		},
 	}

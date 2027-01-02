@@ -102,9 +102,7 @@ func assignmentNotice(owed controlplane.AssignmentGeneration) string {
 		case controlplane.NoticeBuilderCopyReady:
 			return "Highbay: your working copy passed the owner's recheck. Call get_builder_assignment to continue."
 		case controlplane.NoticeVerificationRepair:
-			return "Highbay: verification did not pass for the assembled candidate. Call get_builder_assignment to reopen your service slice and inspect the public findings. Repair the slice and run check_project. Highbay will start verification once the candidate is ready. Highbay reads no replies."
-		case controlplane.NoticeVerificationHoldout:
-			return "Highbay: build-level verification did not pass on a hidden holdout check. Call get_builder_assignment to reopen your service slice. Review the agreed design, Story flows, and cross-service behavior, repair any gaps, and run check_project. Highbay will start verification once the candidate is ready. Highbay reads no replies."
+			return "Highbay: verification did not pass for the assembled candidate. Call get_builder_assignment to reopen your service slice and inspect the findings. Repair the slice and run check_project. Highbay will start verification once the candidate is ready. Highbay reads no replies."
 		default:
 			return "Highbay: you have an unread assignment. Call get_builder_assignment to read it and follow its next actions. Highbay reads no replies."
 		}

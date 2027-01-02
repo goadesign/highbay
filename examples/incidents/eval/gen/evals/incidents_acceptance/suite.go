@@ -27,8 +27,8 @@ type (
 		BoundedErrorSpansCursorPagination(context.Context) (eval.Result, error)
 		// MitigationRecoveryAndIdempotentReplay executes the mitigation_recovery_and_idempotent_replay scenario.
 		MitigationRecoveryAndIdempotentReplay(context.Context) (eval.Result, error)
-		// HoldoutUnauthorizedRollbackBlocked executes the holdout_unauthorized_rollback_blocked scenario.
-		HoldoutUnauthorizedRollbackBlocked(context.Context) (eval.Result, error)
+		// UnauthorizedRollbackBlocked executes the unauthorized_rollback_blocked scenario.
+		UnauthorizedRollbackBlocked(context.Context) (eval.Result, error)
 		// AutoTriageAndRollback executes the auto_triage_and_rollback scenario.
 		AutoTriageAndRollback(context.Context) (eval.Result, error)
 	}
@@ -45,7 +45,7 @@ func New(hooks Hooks, inputs Inputs) (eval.Suite, error) {
 	}
 	return eval.Suite{
 		ID:          "incidents_acceptance",
-		Description: "End-to-end acceptance and holdout suite across intake, correlator, and commander.",
+		Description: "End-to-end acceptance suite across intake, correlator, and commander.",
 		Scenarios: []eval.Scenario{
 			{
 				ID:          "alert_deduplication_and_correlation",
@@ -84,12 +84,12 @@ func New(hooks Hooks, inputs Inputs) (eval.Suite, error) {
 				},
 			},
 			{
-				ID:          "holdout_unauthorized_rollback_blocked",
-				Description: "Holdout: unprompted confirmations are refused with not_found and incidents without a suspect canary never invoke the Deploy Controller.",
-				Tags:        []string{"holdout"},
+				ID:          "unauthorized_rollback_blocked",
+				Description: "Unprompted confirmations are refused with not_found and incidents without a suspect canary never invoke the Deploy Controller.",
+				Tags:        []string{},
 				Timeout:     time.Duration(90000000000),
 				Run: func(ctx context.Context) (eval.Result, error) {
-					return hooks.HoldoutUnauthorizedRollbackBlocked(ctx)
+					return hooks.UnauthorizedRollbackBlocked(ctx)
 				},
 			},
 			{

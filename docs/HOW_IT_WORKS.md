@@ -1067,7 +1067,7 @@ accepted tests. **Validate** organizes the result into **Overview**, **Try it
 live**, and **Evidence & runs**. Open **Evidence & runs** to see the checked
 requests, the candidate and tests, and the scenarios that passed or failed.
 When the run recorded a mapping to the design, the evidence names the flows and
-the requests that affected them. Holdout results appear without scenario names.
+the requests that affected them.
 
 If your project supplies its own service commands, the Tester prepares how to
 start them. Open **Build**, select **Verify**, and review the proposed service

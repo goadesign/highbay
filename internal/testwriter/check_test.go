@@ -138,13 +138,12 @@ func TestPrepareGivesTheAuthorItsGenerationFailure(t *testing.T) {
 // wrong:
 //   - a missing hook method;
 //   - an edit of the generated folder that drops a requirement;
-//   - a hand-written program that only prints the required names;
-//   - a scenario tagged holdout.
+//   - a hand-written program that only prints the required names.
 //
 // A complete copy whose package prints noise, including a JSON object, on
 // standard error and starts a child process while starting is accepted, and
-// no child a listing started still runs afterwards: each listing's process
-// group was stopped. Recording makes one unsigned commit holding the files
+// the child its listing started no longer runs afterwards: the listing's
+// process group was stopped. Recording makes one unsigned commit holding the files
 // as checked, with the generated folder written from the Story, even when
 // the repository asks for signed commits. Each check writes the generated
 // folder into the copy again, so the copy holds what was recorded.
@@ -163,7 +162,6 @@ func TestCheckJudgesTheWorkingCopy(t *testing.T) {
 	require.NoError(t, err)
 	pidFile := filepath.Join(t.TempDir(), "children")
 	quiet := childInit(pidFile, false)
-	design := project["eval/design/design.go"]
 
 	steps := []struct {
 		name string
@@ -193,18 +191,8 @@ func TestCheckJudgesTheWorkingCopy(t *testing.T) {
 			wantMessage: []string{"RefundOverLimit"},
 		},
 		{
-			name: "a scenario tagged holdout",
-			files: map[string]string{
-				"acceptance/acceptance.go": fixtureAcceptance(quiet, "RefundOverLimit", "StoreCreditWithinLimit"),
-				"design/design.go": strings.Replace(design,
-					`Description("Tea costs 350 cents.")`, `Description("Tea costs 350 cents.")`+"\n\t\tTags(\"holdout\")", 1),
-			},
-			wantKind:    FindingHiddenTag,
-			wantMessage: []string{`Scenario "prices_tea" is tagged holdout`},
-		},
-		{
 			name:  "a complete copy that prints noise on standard error",
-			files: map[string]string{"design/design.go": design},
+			files: map[string]string{"acceptance/acceptance.go": fixtureAcceptance(quiet, "RefundOverLimit", "StoreCreditWithinLimit")},
 		},
 	}
 	var accepted Verdict
@@ -230,7 +218,7 @@ func TestCheckJudgesTheWorkingCopy(t *testing.T) {
 		assert.LessOrEqual(t, len(v.Findings[0].Message), maxFindingBytes, step.name)
 	}
 	pids := readPIDs(t, pidFile)
-	require.Len(t, pids, 2, "both successfully built listings started a child")
+	require.Len(t, pids, 1, "the successfully built listing started a child")
 	for _, pid := range pids {
 		assert.ErrorIs(t, syscall.Kill(pid, 0), syscall.ESRCH, "the listing's child %d was stopped with its group", pid)
 	}

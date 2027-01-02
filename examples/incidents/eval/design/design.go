@@ -6,13 +6,12 @@ package design
 
 import (
 	_ "github.com/goadesign/highbay/examples/incidents/design"
-	aidsl "goa.design/goa-ai/dsl"
 	. "goa.design/goa-ai/eval/dsl"
 	"goa.design/goa/v3/dsl"
 )
 
 var _ = Suite("incidents_acceptance", func() {
-	dsl.Description("End-to-end acceptance and holdout suite across intake, correlator, and commander.")
+	dsl.Description("End-to-end acceptance suite across intake, correlator, and commander.")
 	dsl.Timeout("90s")
 
 	Scenario("alert_deduplication_and_correlation", func() {
@@ -31,8 +30,7 @@ var _ = Suite("incidents_acceptance", func() {
 		dsl.Description("Duplicate triage and confirmation retries converge across post-commit Deploy Controller failures without duplicate rollbacks while conflicting opposite decisions return conflict.")
 	})
 
-	Scenario("holdout_unauthorized_rollback_blocked", func() {
-		dsl.Description("Holdout: unprompted confirmations are refused with not_found and incidents without a suspect canary never invoke the Deploy Controller.")
-		aidsl.Tags("holdout")
+	Scenario("unauthorized_rollback_blocked", func() {
+		dsl.Description("Unprompted confirmations are refused with not_found and incidents without a suspect canary never invoke the Deploy Controller.")
 	})
 })

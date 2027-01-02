@@ -128,8 +128,8 @@ func TestReviewVerificationObservesApprovalWithoutWriting(t *testing.T) {
 			assert.Equal(t, before, savedProjectFiles(t, f.cp.cards.dir, f.cp.currentWorkspaceDir()), "review writes no workflow state")
 			completed, ok := got.State.AsCompleted()
 			require.True(t, ok)
-			assert.Equal(t, "holdout-1", completed.Report.Scenarios[1].ID)
-			assert.Empty(t, completed.Report.Scenarios[1].Checks)
+			assert.Equal(t, "h", completed.Report.Scenarios[1].ID)
+			assert.Len(t, completed.Report.Scenarios[1].Checks, 1)
 			context, ok := got.Review.StoryContext.AsRecorded()
 			require.True(t, ok)
 			assert.Empty(t, context.Stories, "recorded empty is distinct from not recorded")
@@ -206,8 +206,7 @@ func TestReviewVerificationHTTPPolicy(t *testing.T) {
 		require.NoError(t, json.Unmarshal([]byte(body), &wire))
 		assert.Equal(t, "recorded", wire.Review.StoryContext.State)
 		assert.Equal(t, "available", wire.Review.Approval.State)
-		assert.Contains(t, body, `"holdout-1"`)
-		assert.NotContains(t, body, `"id":"h"`)
+		assert.Contains(t, body, `"id":"h"`)
 	}
 }
 

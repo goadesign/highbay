@@ -224,18 +224,7 @@ func renderMergedDesign(
 ) ([]byte, error) {
 	report := evidence.run.State.Report
 	req := evidence.run.Request
-	holdouts := []string{}
-	for _, scenario := range report.Scenarios {
-		if scenario.Holdout {
-			holdouts = append(holdouts, scenario.ID)
-		}
-	}
 	safe := func(text string) string {
-		for _, identifier := range holdouts {
-			if identifier != "" && strings.Contains(text, identifier) {
-				return ""
-			}
-		}
 		text = evidence.localPaths.ReplaceAllString(text, "${1}[local path omitted]")
 		return strings.Join(strings.Fields(strings.ReplaceAll(text, "<", "&lt;")), " ")
 	}
@@ -265,16 +254,10 @@ func renderMergedDesign(
 			evidence.projectBase, integrationBase)
 	}
 	if coverage := req.StoryContext.TestCoverage; coverage != nil {
-		public := make(map[string]bool)
-		for _, scenario := range report.ForBuilders().Scenarios {
-			public[scenario.ID] = !scenario.Holdout
-		}
 		var descriptions []string
 		for _, statement := range coverage.CoverageStatements {
-			if public[string(statement.Scenario)] {
-				if explanation := safe(statement.Explanation); explanation != "" {
-					descriptions = append(descriptions, explanation)
-				}
+			if explanation := safe(statement.Explanation); explanation != "" {
+				descriptions = append(descriptions, explanation)
 			}
 		}
 		writeDesignEvidenceList(&review, "### What verification proved", descriptions)

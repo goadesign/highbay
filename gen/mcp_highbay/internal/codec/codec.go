@@ -22695,9 +22695,8 @@ type GetBuildResultVerificationAttemptTransport struct {
 	// A bounded summary for a failed or unfinished attempt. Open the result for
 	// the full report.
 	FailureReasons []*GetBuildResultVerificationFailureTransport `json:"failure_reasons"`
-	// Number of required public Story scenarios the suite did not declare.
-	// Returned only when the completed report omitted one or more known
-	// requirements.
+	// Number of required Story scenarios the suite did not declare. Returned only
+	// when the completed report omitted one or more known requirements.
 	MissingRequiredTestCount *int `json:"missing_required_test_count,omitempty"`
 	// The approved service or local dependency the person needs to address before
 	// retrying startup.
@@ -22821,7 +22820,7 @@ func ValidateGetBuildResultVerificationAttemptTransport(value *GetBuildResultVer
 
 // GetBuildResultVerificationCheckLocationTransport stores JSON fields until they have been validated.
 type GetBuildResultVerificationCheckLocationTransport struct {
-	// Identifier of the public scenario that ran the check.
+	// Identifier of the scenario that ran the check.
 	ScenarioID *string `json:"scenario_id"`
 	// Zero-based position in the saved scenario's complete, unfiltered check list.
 	CheckIndex *int `json:"check_index"`
@@ -22860,8 +22859,7 @@ type GetBuildResultVerificationFailureTransport struct {
 	FlowKey *string `json:"flow_key,omitempty"`
 	// Agreed service checked by the failure, when the run records an exact match.
 	ServiceKey *string `json:"service_key,omitempty"`
-	// Check represented by this row, when the reason comes from one public
-	// assertion.
+	// Check represented by this row, when the reason comes from one assertion.
 	Check *GetBuildResultVerificationCheckLocationTransport `json:"check,omitempty"`
 	// Builder who can receive a reply about this check. Omitted when there is no
 	// single current repair assignment.
@@ -22961,8 +22959,7 @@ func ValidateGetBuildResultVerificationRepairBuilderTransport(value *GetBuildRes
 type GetBuildResultVerificationScenariosTransport struct {
 	// Current work after reading the scenario declaration.
 	Stage *GetBuildResultVerificationStageTransport `json:"stage"`
-	// Number of declared scenarios, including hidden scenarios. This count does
-	// not identify any scenario.
+	// Number of declared scenarios.
 	ScenarioTotal *int `json:"scenario_total"`
 }
 
@@ -23644,7 +23641,7 @@ func ValidateGetBuilderAssignmentResultBuilderNoWorkTransport(value *GetBuilderA
 
 // GetBuilderAssignmentResultBuilderRepairTransport stores JSON fields until they have been validated.
 type GetBuilderAssignmentResultBuilderRepairTransport struct {
-	// Material for the repair, including the Builder-safe verification findings.
+	// Material for the repair, including the verification findings.
 	Assignment *GetBuilderAssignmentResultBuilderAssignmentTransport `json:"assignment"`
 }
 
@@ -27188,8 +27185,7 @@ func ValidateGetChangeResultVerificationRunSummaryTransport(value *GetChangeResu
 type GetChangeResultVerificationScenariosTransport struct {
 	// Current work after reading the scenario declaration.
 	Stage *GetChangeResultVerificationStageTransport `json:"stage"`
-	// Number of declared scenarios, including hidden scenarios. This count does
-	// not identify any scenario.
+	// Number of declared scenarios.
 	ScenarioTotal *int `json:"scenario_total"`
 }
 
@@ -31302,57 +31298,6 @@ func ValidateGetVerificationResultBuildTargetIDTransport(value GetVerificationRe
 	return err
 }
 
-// GetVerificationResultBuilderVerificationReportTransport stores JSON fields until they have been validated.
-type GetVerificationResultBuilderVerificationReportTransport struct {
-	// SHA-256 digest of the full report the evaluator saved; approve_merge and
-	// highbay approve take this digest.
-	ReportDigest *string `json:"report_digest"`
-	// Every declared scenario, counted by outcome.
-	Counts *GetVerificationResultVerificationCountsTransport `json:"counts"`
-	// The verdict: true only when every declared scenario passed and the suite ran
-	// cleanly.
-	Passed *bool `json:"passed"`
-	// Whether the evaluator suite itself failed or ended abnormally.
-	SuiteFailed *bool `json:"suite_failed"`
-	// Every declared scenario in declaration order.
-	Scenarios []*GetVerificationResultVerificationScenarioTransport `json:"scenarios"`
-}
-
-// ValidateGetVerificationResultBuilderVerificationReportTransport checks decoded JSON before it becomes a service value.
-func ValidateGetVerificationResultBuilderVerificationReportTransport(value *GetVerificationResultBuilderVerificationReportTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.ReportDigest == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("report_digest", "body"))
-	}
-	if value.Counts == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("counts", "body"))
-	}
-	if value.Passed == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("passed", "body"))
-	}
-	if value.SuiteFailed == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("suite_failed", "body"))
-	}
-	if value.Scenarios == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("scenarios", "body"))
-	}
-	if value.Counts != nil {
-		if err2 := ValidateGetVerificationResultVerificationCountsTransport(value.Counts); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	for _, e := range value.Scenarios {
-		if e != nil {
-			if err2 := ValidateGetVerificationResultVerificationScenarioTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return err
-}
-
 // GetVerificationResultMissingStoryTestTransport stores JSON fields until they have been validated.
 type GetVerificationResultMissingStoryTestTransport struct {
 	// Story that contains the finished flow.
@@ -31565,10 +31510,10 @@ type GetVerificationResultVerificationCompletedTransport struct {
 	SuiteID *string `json:"suite_id"`
 	// Dependency profile the suite ran the candidate with, such as sim.
 	Environment *string `json:"environment"`
-	// The builder view of the report.
-	Report *GetVerificationResultBuilderVerificationReportTransport `json:"report"`
-	// Finished Story flows whose required public scenarios the suite did not
-	// declare. Empty when no known requirement is missing.
+	// The verdict, the counts and every declared scenario.
+	Report *GetVerificationResultVerificationReportTransport `json:"report"`
+	// Finished Story flows whose required scenarios the suite did not declare.
+	// Empty when no known requirement is missing.
 	MissingRequiredTests []*GetVerificationResultMissingStoryTestTransport `json:"missing_required_tests"`
 }
 
@@ -31590,7 +31535,7 @@ func ValidateGetVerificationResultVerificationCompletedTransport(value *GetVerif
 		err = goa.MergeErrors(err, goa.MissingFieldError("missing_required_tests", "body"))
 	}
 	if value.Report != nil {
-		if err2 := ValidateGetVerificationResultBuilderVerificationReportTransport(value.Report); err2 != nil {
+		if err2 := ValidateGetVerificationResultVerificationReportTransport(value.Report); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -31708,6 +31653,57 @@ func ValidateGetVerificationResultVerificationPreparationTransport(value *GetVer
 	return err
 }
 
+// GetVerificationResultVerificationReportTransport stores JSON fields until they have been validated.
+type GetVerificationResultVerificationReportTransport struct {
+	// SHA-256 digest of the full report the evaluator saved; approve_merge and
+	// highbay approve take this digest.
+	ReportDigest *string `json:"report_digest"`
+	// Every declared scenario, counted by outcome.
+	Counts *GetVerificationResultVerificationCountsTransport `json:"counts"`
+	// The verdict: true only when every declared scenario passed and the suite ran
+	// cleanly.
+	Passed *bool `json:"passed"`
+	// Whether the evaluator suite itself failed or ended abnormally.
+	SuiteFailed *bool `json:"suite_failed"`
+	// Every declared scenario in declaration order.
+	Scenarios []*GetVerificationResultVerificationScenarioTransport `json:"scenarios"`
+}
+
+// ValidateGetVerificationResultVerificationReportTransport checks decoded JSON before it becomes a service value.
+func ValidateGetVerificationResultVerificationReportTransport(value *GetVerificationResultVerificationReportTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ReportDigest == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("report_digest", "body"))
+	}
+	if value.Counts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("counts", "body"))
+	}
+	if value.Passed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("passed", "body"))
+	}
+	if value.SuiteFailed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("suite_failed", "body"))
+	}
+	if value.Scenarios == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenarios", "body"))
+	}
+	if value.Counts != nil {
+		if err2 := ValidateGetVerificationResultVerificationCountsTransport(value.Counts); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.Scenarios {
+		if e != nil {
+			if err2 := ValidateGetVerificationResultVerificationScenarioTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // GetVerificationResultVerificationRunningTransport stores JSON fields until they have been validated.
 type GetVerificationResultVerificationRunningTransport struct {
 	// When the run was accepted.
@@ -31761,13 +31757,14 @@ func ValidateGetVerificationResultVerificationRunningTransport(value *GetVerific
 
 // GetVerificationResultVerificationScenarioTransport stores JSON fields until they have been validated.
 type GetVerificationResultVerificationScenarioTransport struct {
-	// Scenario name for a repair scenario, or holdout-<n> for a holdout.
+	// Name the suite declares the scenario with.
 	ID *string `json:"id"`
 	// How the scenario ended.
 	Outcome *string `json:"outcome"`
-	// The repair scenario's checks; empty for holdouts.
+	// The scenario's checks in the order it ran them; empty when it ran none.
 	Checks []*GetVerificationResultVerificationCheckTransport `json:"checks,omitempty"`
-	// The repair scenario's environment error; empty for holdouts.
+	// Why the scenario could not be evaluated. Omitted when its checks alone
+	// explain the outcome.
 	Error *string `json:"error,omitempty"`
 }
 
@@ -31801,8 +31798,7 @@ func ValidateGetVerificationResultVerificationScenarioTransport(value *GetVerifi
 type GetVerificationResultVerificationScenariosTransport struct {
 	// Current work after reading the scenario declaration.
 	Stage *GetVerificationResultVerificationStageTransport `json:"stage"`
-	// Number of declared scenarios, including hidden scenarios. This count does
-	// not identify any scenario.
+	// Number of declared scenarios.
 	ScenarioTotal *int `json:"scenario_total"`
 }
 
@@ -32701,8 +32697,7 @@ func ValidateListChangesResultVerificationRunSummaryTransport(value *ListChanges
 type ListChangesResultVerificationScenariosTransport struct {
 	// Current work after reading the scenario declaration.
 	Stage *ListChangesResultVerificationStageTransport `json:"stage"`
-	// Number of declared scenarios, including hidden scenarios. This count does
-	// not identify any scenario.
+	// Number of declared scenarios.
 	ScenarioTotal *int `json:"scenario_total"`
 }
 
@@ -33004,57 +32999,6 @@ func ValidateListVerificationsResultBuildTargetIDTransport(value ListVerificatio
 	return err
 }
 
-// ListVerificationsResultBuilderVerificationReportTransport stores JSON fields until they have been validated.
-type ListVerificationsResultBuilderVerificationReportTransport struct {
-	// SHA-256 digest of the full report the evaluator saved; approve_merge and
-	// highbay approve take this digest.
-	ReportDigest *string `json:"report_digest"`
-	// Every declared scenario, counted by outcome.
-	Counts *ListVerificationsResultVerificationCountsTransport `json:"counts"`
-	// The verdict: true only when every declared scenario passed and the suite ran
-	// cleanly.
-	Passed *bool `json:"passed"`
-	// Whether the evaluator suite itself failed or ended abnormally.
-	SuiteFailed *bool `json:"suite_failed"`
-	// Every declared scenario in declaration order.
-	Scenarios []*ListVerificationsResultVerificationScenarioTransport `json:"scenarios"`
-}
-
-// ValidateListVerificationsResultBuilderVerificationReportTransport checks decoded JSON before it becomes a service value.
-func ValidateListVerificationsResultBuilderVerificationReportTransport(value *ListVerificationsResultBuilderVerificationReportTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.ReportDigest == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("report_digest", "body"))
-	}
-	if value.Counts == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("counts", "body"))
-	}
-	if value.Passed == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("passed", "body"))
-	}
-	if value.SuiteFailed == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("suite_failed", "body"))
-	}
-	if value.Scenarios == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("scenarios", "body"))
-	}
-	if value.Counts != nil {
-		if err2 := ValidateListVerificationsResultVerificationCountsTransport(value.Counts); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	for _, e := range value.Scenarios {
-		if e != nil {
-			if err2 := ValidateListVerificationsResultVerificationScenarioTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return err
-}
-
 // ListVerificationsResultMissingStoryTestTransport stores JSON fields until they have been validated.
 type ListVerificationsResultMissingStoryTestTransport struct {
 	// Story that contains the finished flow.
@@ -33155,10 +33099,10 @@ type ListVerificationsResultVerificationCompletedTransport struct {
 	SuiteID *string `json:"suite_id"`
 	// Dependency profile the suite ran the candidate with, such as sim.
 	Environment *string `json:"environment"`
-	// The builder view of the report.
-	Report *ListVerificationsResultBuilderVerificationReportTransport `json:"report"`
-	// Finished Story flows whose required public scenarios the suite did not
-	// declare. Empty when no known requirement is missing.
+	// The verdict, the counts and every declared scenario.
+	Report *ListVerificationsResultVerificationReportTransport `json:"report"`
+	// Finished Story flows whose required scenarios the suite did not declare.
+	// Empty when no known requirement is missing.
 	MissingRequiredTests []*ListVerificationsResultMissingStoryTestTransport `json:"missing_required_tests"`
 }
 
@@ -33180,7 +33124,7 @@ func ValidateListVerificationsResultVerificationCompletedTransport(value *ListVe
 		err = goa.MergeErrors(err, goa.MissingFieldError("missing_required_tests", "body"))
 	}
 	if value.Report != nil {
-		if err2 := ValidateListVerificationsResultBuilderVerificationReportTransport(value.Report); err2 != nil {
+		if err2 := ValidateListVerificationsResultVerificationReportTransport(value.Report); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -33293,6 +33237,57 @@ func ValidateListVerificationsResultVerificationPreparationTransport(value *List
 	if value.Stage != nil {
 		if !(string(*value.Stage) == "checkout" || string(*value.Stage) == "build" || string(*value.Stage) == "compile" || string(*value.Stage) == "describe") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"checkout", "build", "compile", "describe"}))
+		}
+	}
+	return err
+}
+
+// ListVerificationsResultVerificationReportTransport stores JSON fields until they have been validated.
+type ListVerificationsResultVerificationReportTransport struct {
+	// SHA-256 digest of the full report the evaluator saved; approve_merge and
+	// highbay approve take this digest.
+	ReportDigest *string `json:"report_digest"`
+	// Every declared scenario, counted by outcome.
+	Counts *ListVerificationsResultVerificationCountsTransport `json:"counts"`
+	// The verdict: true only when every declared scenario passed and the suite ran
+	// cleanly.
+	Passed *bool `json:"passed"`
+	// Whether the evaluator suite itself failed or ended abnormally.
+	SuiteFailed *bool `json:"suite_failed"`
+	// Every declared scenario in declaration order.
+	Scenarios []*ListVerificationsResultVerificationScenarioTransport `json:"scenarios"`
+}
+
+// ValidateListVerificationsResultVerificationReportTransport checks decoded JSON before it becomes a service value.
+func ValidateListVerificationsResultVerificationReportTransport(value *ListVerificationsResultVerificationReportTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ReportDigest == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("report_digest", "body"))
+	}
+	if value.Counts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("counts", "body"))
+	}
+	if value.Passed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("passed", "body"))
+	}
+	if value.SuiteFailed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("suite_failed", "body"))
+	}
+	if value.Scenarios == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenarios", "body"))
+	}
+	if value.Counts != nil {
+		if err2 := ValidateListVerificationsResultVerificationCountsTransport(value.Counts); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.Scenarios {
+		if e != nil {
+			if err2 := ValidateListVerificationsResultVerificationScenarioTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -33499,13 +33494,14 @@ func ValidateListVerificationsResultVerificationRunningTransport(value *ListVeri
 
 // ListVerificationsResultVerificationScenarioTransport stores JSON fields until they have been validated.
 type ListVerificationsResultVerificationScenarioTransport struct {
-	// Scenario name for a repair scenario, or holdout-<n> for a holdout.
+	// Name the suite declares the scenario with.
 	ID *string `json:"id"`
 	// How the scenario ended.
 	Outcome *string `json:"outcome"`
-	// The repair scenario's checks; empty for holdouts.
+	// The scenario's checks in the order it ran them; empty when it ran none.
 	Checks []*ListVerificationsResultVerificationCheckTransport `json:"checks,omitempty"`
-	// The repair scenario's environment error; empty for holdouts.
+	// Why the scenario could not be evaluated. Omitted when its checks alone
+	// explain the outcome.
 	Error *string `json:"error,omitempty"`
 }
 
@@ -33539,8 +33535,7 @@ func ValidateListVerificationsResultVerificationScenarioTransport(value *ListVer
 type ListVerificationsResultVerificationScenariosTransport struct {
 	// Current work after reading the scenario declaration.
 	Stage *ListVerificationsResultVerificationStageTransport `json:"stage"`
-	// Number of declared scenarios, including hidden scenarios. This count does
-	// not identify any scenario.
+	// Number of declared scenarios.
 	ScenarioTotal *int `json:"scenario_total"`
 }
 
@@ -44370,57 +44365,6 @@ func ValidateReviewVerificationResultBuildTargetIDTransport(value ReviewVerifica
 	return err
 }
 
-// ReviewVerificationResultBuilderVerificationReportTransport stores JSON fields until they have been validated.
-type ReviewVerificationResultBuilderVerificationReportTransport struct {
-	// SHA-256 digest of the full report the evaluator saved; approve_merge and
-	// highbay approve take this digest.
-	ReportDigest *string `json:"report_digest"`
-	// Every declared scenario, counted by outcome.
-	Counts *ReviewVerificationResultVerificationCountsTransport `json:"counts"`
-	// The verdict: true only when every declared scenario passed and the suite ran
-	// cleanly.
-	Passed *bool `json:"passed"`
-	// Whether the evaluator suite itself failed or ended abnormally.
-	SuiteFailed *bool `json:"suite_failed"`
-	// Every declared scenario in declaration order.
-	Scenarios []*ReviewVerificationResultVerificationScenarioTransport `json:"scenarios"`
-}
-
-// ValidateReviewVerificationResultBuilderVerificationReportTransport checks decoded JSON before it becomes a service value.
-func ValidateReviewVerificationResultBuilderVerificationReportTransport(value *ReviewVerificationResultBuilderVerificationReportTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.ReportDigest == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("report_digest", "body"))
-	}
-	if value.Counts == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("counts", "body"))
-	}
-	if value.Passed == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("passed", "body"))
-	}
-	if value.SuiteFailed == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("suite_failed", "body"))
-	}
-	if value.Scenarios == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("scenarios", "body"))
-	}
-	if value.Counts != nil {
-		if err2 := ValidateReviewVerificationResultVerificationCountsTransport(value.Counts); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	for _, e := range value.Scenarios {
-		if e != nil {
-			if err2 := ValidateReviewVerificationResultVerificationScenarioTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return err
-}
-
 // ReviewVerificationResultConfirmedAnswerTransport stores JSON fields until they have been validated.
 type ReviewVerificationResultConfirmedAnswerTransport struct {
 	// Question identifier on the Change Card.
@@ -45642,10 +45586,10 @@ type ReviewVerificationResultVerificationCompletedTransport struct {
 	SuiteID *string `json:"suite_id"`
 	// Dependency profile the suite ran the candidate with, such as sim.
 	Environment *string `json:"environment"`
-	// The builder view of the report.
-	Report *ReviewVerificationResultBuilderVerificationReportTransport `json:"report"`
-	// Finished Story flows whose required public scenarios the suite did not
-	// declare. Empty when no known requirement is missing.
+	// The verdict, the counts and every declared scenario.
+	Report *ReviewVerificationResultVerificationReportTransport `json:"report"`
+	// Finished Story flows whose required scenarios the suite did not declare.
+	// Empty when no known requirement is missing.
 	MissingRequiredTests []*ReviewVerificationResultMissingStoryTestTransport `json:"missing_required_tests"`
 }
 
@@ -45667,7 +45611,7 @@ func ValidateReviewVerificationResultVerificationCompletedTransport(value *Revie
 		err = goa.MergeErrors(err, goa.MissingFieldError("missing_required_tests", "body"))
 	}
 	if value.Report != nil {
-		if err2 := ValidateReviewVerificationResultBuilderVerificationReportTransport(value.Report); err2 != nil {
+		if err2 := ValidateReviewVerificationResultVerificationReportTransport(value.Report); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -45780,6 +45724,57 @@ func ValidateReviewVerificationResultVerificationPreparationTransport(value *Rev
 	if value.Stage != nil {
 		if !(string(*value.Stage) == "checkout" || string(*value.Stage) == "build" || string(*value.Stage) == "compile" || string(*value.Stage) == "describe") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"checkout", "build", "compile", "describe"}))
+		}
+	}
+	return err
+}
+
+// ReviewVerificationResultVerificationReportTransport stores JSON fields until they have been validated.
+type ReviewVerificationResultVerificationReportTransport struct {
+	// SHA-256 digest of the full report the evaluator saved; approve_merge and
+	// highbay approve take this digest.
+	ReportDigest *string `json:"report_digest"`
+	// Every declared scenario, counted by outcome.
+	Counts *ReviewVerificationResultVerificationCountsTransport `json:"counts"`
+	// The verdict: true only when every declared scenario passed and the suite ran
+	// cleanly.
+	Passed *bool `json:"passed"`
+	// Whether the evaluator suite itself failed or ended abnormally.
+	SuiteFailed *bool `json:"suite_failed"`
+	// Every declared scenario in declaration order.
+	Scenarios []*ReviewVerificationResultVerificationScenarioTransport `json:"scenarios"`
+}
+
+// ValidateReviewVerificationResultVerificationReportTransport checks decoded JSON before it becomes a service value.
+func ValidateReviewVerificationResultVerificationReportTransport(value *ReviewVerificationResultVerificationReportTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ReportDigest == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("report_digest", "body"))
+	}
+	if value.Counts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("counts", "body"))
+	}
+	if value.Passed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("passed", "body"))
+	}
+	if value.SuiteFailed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("suite_failed", "body"))
+	}
+	if value.Scenarios == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenarios", "body"))
+	}
+	if value.Counts != nil {
+		if err2 := ValidateReviewVerificationResultVerificationCountsTransport(value.Counts); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.Scenarios {
+		if e != nil {
+			if err2 := ValidateReviewVerificationResultVerificationScenarioTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -45928,13 +45923,14 @@ func ValidateReviewVerificationResultVerificationRunningTransport(value *ReviewV
 
 // ReviewVerificationResultVerificationScenarioTransport stores JSON fields until they have been validated.
 type ReviewVerificationResultVerificationScenarioTransport struct {
-	// Scenario name for a repair scenario, or holdout-<n> for a holdout.
+	// Name the suite declares the scenario with.
 	ID *string `json:"id"`
 	// How the scenario ended.
 	Outcome *string `json:"outcome"`
-	// The repair scenario's checks; empty for holdouts.
+	// The scenario's checks in the order it ran them; empty when it ran none.
 	Checks []*ReviewVerificationResultVerificationCheckTransport `json:"checks,omitempty"`
-	// The repair scenario's environment error; empty for holdouts.
+	// Why the scenario could not be evaluated. Omitted when its checks alone
+	// explain the outcome.
 	Error *string `json:"error,omitempty"`
 }
 
@@ -45968,8 +45964,7 @@ func ValidateReviewVerificationResultVerificationScenarioTransport(value *Review
 type ReviewVerificationResultVerificationScenariosTransport struct {
 	// Current work after reading the scenario declaration.
 	Stage *ReviewVerificationResultVerificationStageTransport `json:"stage"`
-	// Number of declared scenarios, including hidden scenarios. This count does
-	// not identify any scenario.
+	// Number of declared scenarios.
 	ScenarioTotal *int `json:"scenario_total"`
 }
 
@@ -51078,57 +51073,6 @@ func ValidateVerifyChangeResultBuildTargetIDTransport(value VerifyChangeResultBu
 	return err
 }
 
-// VerifyChangeResultBuilderVerificationReportTransport stores JSON fields until they have been validated.
-type VerifyChangeResultBuilderVerificationReportTransport struct {
-	// SHA-256 digest of the full report the evaluator saved; approve_merge and
-	// highbay approve take this digest.
-	ReportDigest *string `json:"report_digest"`
-	// Every declared scenario, counted by outcome.
-	Counts *VerifyChangeResultVerificationCountsTransport `json:"counts"`
-	// The verdict: true only when every declared scenario passed and the suite ran
-	// cleanly.
-	Passed *bool `json:"passed"`
-	// Whether the evaluator suite itself failed or ended abnormally.
-	SuiteFailed *bool `json:"suite_failed"`
-	// Every declared scenario in declaration order.
-	Scenarios []*VerifyChangeResultVerificationScenarioTransport `json:"scenarios"`
-}
-
-// ValidateVerifyChangeResultBuilderVerificationReportTransport checks decoded JSON before it becomes a service value.
-func ValidateVerifyChangeResultBuilderVerificationReportTransport(value *VerifyChangeResultBuilderVerificationReportTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.ReportDigest == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("report_digest", "body"))
-	}
-	if value.Counts == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("counts", "body"))
-	}
-	if value.Passed == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("passed", "body"))
-	}
-	if value.SuiteFailed == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("suite_failed", "body"))
-	}
-	if value.Scenarios == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("scenarios", "body"))
-	}
-	if value.Counts != nil {
-		if err2 := ValidateVerifyChangeResultVerificationCountsTransport(value.Counts); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	for _, e := range value.Scenarios {
-		if e != nil {
-			if err2 := ValidateVerifyChangeResultVerificationScenarioTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return err
-}
-
 // VerifyChangeResultMissingStoryTestTransport stores JSON fields until they have been validated.
 type VerifyChangeResultMissingStoryTestTransport struct {
 	// Story that contains the finished flow.
@@ -51341,10 +51285,10 @@ type VerifyChangeResultVerificationCompletedTransport struct {
 	SuiteID *string `json:"suite_id"`
 	// Dependency profile the suite ran the candidate with, such as sim.
 	Environment *string `json:"environment"`
-	// The builder view of the report.
-	Report *VerifyChangeResultBuilderVerificationReportTransport `json:"report"`
-	// Finished Story flows whose required public scenarios the suite did not
-	// declare. Empty when no known requirement is missing.
+	// The verdict, the counts and every declared scenario.
+	Report *VerifyChangeResultVerificationReportTransport `json:"report"`
+	// Finished Story flows whose required scenarios the suite did not declare.
+	// Empty when no known requirement is missing.
 	MissingRequiredTests []*VerifyChangeResultMissingStoryTestTransport `json:"missing_required_tests"`
 }
 
@@ -51366,7 +51310,7 @@ func ValidateVerifyChangeResultVerificationCompletedTransport(value *VerifyChang
 		err = goa.MergeErrors(err, goa.MissingFieldError("missing_required_tests", "body"))
 	}
 	if value.Report != nil {
-		if err2 := ValidateVerifyChangeResultBuilderVerificationReportTransport(value.Report); err2 != nil {
+		if err2 := ValidateVerifyChangeResultVerificationReportTransport(value.Report); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -51484,6 +51428,57 @@ func ValidateVerifyChangeResultVerificationPreparationTransport(value *VerifyCha
 	return err
 }
 
+// VerifyChangeResultVerificationReportTransport stores JSON fields until they have been validated.
+type VerifyChangeResultVerificationReportTransport struct {
+	// SHA-256 digest of the full report the evaluator saved; approve_merge and
+	// highbay approve take this digest.
+	ReportDigest *string `json:"report_digest"`
+	// Every declared scenario, counted by outcome.
+	Counts *VerifyChangeResultVerificationCountsTransport `json:"counts"`
+	// The verdict: true only when every declared scenario passed and the suite ran
+	// cleanly.
+	Passed *bool `json:"passed"`
+	// Whether the evaluator suite itself failed or ended abnormally.
+	SuiteFailed *bool `json:"suite_failed"`
+	// Every declared scenario in declaration order.
+	Scenarios []*VerifyChangeResultVerificationScenarioTransport `json:"scenarios"`
+}
+
+// ValidateVerifyChangeResultVerificationReportTransport checks decoded JSON before it becomes a service value.
+func ValidateVerifyChangeResultVerificationReportTransport(value *VerifyChangeResultVerificationReportTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ReportDigest == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("report_digest", "body"))
+	}
+	if value.Counts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("counts", "body"))
+	}
+	if value.Passed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("passed", "body"))
+	}
+	if value.SuiteFailed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("suite_failed", "body"))
+	}
+	if value.Scenarios == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenarios", "body"))
+	}
+	if value.Counts != nil {
+		if err2 := ValidateVerifyChangeResultVerificationCountsTransport(value.Counts); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.Scenarios {
+		if e != nil {
+			if err2 := ValidateVerifyChangeResultVerificationScenarioTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // VerifyChangeResultVerificationRunningTransport stores JSON fields until they have been validated.
 type VerifyChangeResultVerificationRunningTransport struct {
 	// When the run was accepted.
@@ -51537,13 +51532,14 @@ func ValidateVerifyChangeResultVerificationRunningTransport(value *VerifyChangeR
 
 // VerifyChangeResultVerificationScenarioTransport stores JSON fields until they have been validated.
 type VerifyChangeResultVerificationScenarioTransport struct {
-	// Scenario name for a repair scenario, or holdout-<n> for a holdout.
+	// Name the suite declares the scenario with.
 	ID *string `json:"id"`
 	// How the scenario ended.
 	Outcome *string `json:"outcome"`
-	// The repair scenario's checks; empty for holdouts.
+	// The scenario's checks in the order it ran them; empty when it ran none.
 	Checks []*VerifyChangeResultVerificationCheckTransport `json:"checks,omitempty"`
-	// The repair scenario's environment error; empty for holdouts.
+	// Why the scenario could not be evaluated. Omitted when its checks alone
+	// explain the outcome.
 	Error *string `json:"error,omitempty"`
 }
 
@@ -51577,8 +51573,7 @@ func ValidateVerifyChangeResultVerificationScenarioTransport(value *VerifyChange
 type VerifyChangeResultVerificationScenariosTransport struct {
 	// Current work after reading the scenario declaration.
 	Stage *VerifyChangeResultVerificationStageTransport `json:"stage"`
-	// Number of declared scenarios, including hidden scenarios. This count does
-	// not identify any scenario.
+	// Number of declared scenarios.
 	ScenarioTotal *int `json:"scenario_total"`
 }
 
@@ -87974,82 +87969,6 @@ func encodeBuilderSliceProgressToGetBuildResultBuilderSliceProgressTransport(v *
 	return res
 }
 
-func encodeBuilderVerificationReportToGetVerificationResultBuilderVerificationReportTransport(v *highbay.BuilderVerificationReport) *GetVerificationResultBuilderVerificationReportTransport {
-	res := &GetVerificationResultBuilderVerificationReportTransport{
-		ReportDigest: &v.ReportDigest,
-		Passed:       &v.Passed,
-		SuiteFailed:  &v.SuiteFailed,
-	}
-	res.Counts = encodeVerificationCountsToGetVerificationResultVerificationCountsTransport(v.Counts)
-	res.Scenarios = make([]*GetVerificationResultVerificationScenarioTransport, len(v.Scenarios))
-	for i, val := range v.Scenarios {
-		if val == nil {
-			res.Scenarios[i] = nil
-			continue
-		}
-		res.Scenarios[i] = encodeVerificationScenarioToGetVerificationResultVerificationScenarioTransport(val)
-	}
-
-	return res
-}
-
-func encodeBuilderVerificationReportToListVerificationsResultBuilderVerificationReportTransport(v *highbay.BuilderVerificationReport) *ListVerificationsResultBuilderVerificationReportTransport {
-	res := &ListVerificationsResultBuilderVerificationReportTransport{
-		ReportDigest: &v.ReportDigest,
-		Passed:       &v.Passed,
-		SuiteFailed:  &v.SuiteFailed,
-	}
-	res.Counts = encodeVerificationCountsToListVerificationsResultVerificationCountsTransport(v.Counts)
-	res.Scenarios = make([]*ListVerificationsResultVerificationScenarioTransport, len(v.Scenarios))
-	for i, val := range v.Scenarios {
-		if val == nil {
-			res.Scenarios[i] = nil
-			continue
-		}
-		res.Scenarios[i] = encodeVerificationScenarioToListVerificationsResultVerificationScenarioTransport(val)
-	}
-
-	return res
-}
-
-func encodeBuilderVerificationReportToReviewVerificationResultBuilderVerificationReportTransport(v *highbay.BuilderVerificationReport) *ReviewVerificationResultBuilderVerificationReportTransport {
-	res := &ReviewVerificationResultBuilderVerificationReportTransport{
-		ReportDigest: &v.ReportDigest,
-		Passed:       &v.Passed,
-		SuiteFailed:  &v.SuiteFailed,
-	}
-	res.Counts = encodeVerificationCountsToReviewVerificationResultVerificationCountsTransport(v.Counts)
-	res.Scenarios = make([]*ReviewVerificationResultVerificationScenarioTransport, len(v.Scenarios))
-	for i, val := range v.Scenarios {
-		if val == nil {
-			res.Scenarios[i] = nil
-			continue
-		}
-		res.Scenarios[i] = encodeVerificationScenarioToReviewVerificationResultVerificationScenarioTransport(val)
-	}
-
-	return res
-}
-
-func encodeBuilderVerificationReportToVerifyChangeResultBuilderVerificationReportTransport(v *highbay.BuilderVerificationReport) *VerifyChangeResultBuilderVerificationReportTransport {
-	res := &VerifyChangeResultBuilderVerificationReportTransport{
-		ReportDigest: &v.ReportDigest,
-		Passed:       &v.Passed,
-		SuiteFailed:  &v.SuiteFailed,
-	}
-	res.Counts = encodeVerificationCountsToVerifyChangeResultVerificationCountsTransport(v.Counts)
-	res.Scenarios = make([]*VerifyChangeResultVerificationScenarioTransport, len(v.Scenarios))
-	for i, val := range v.Scenarios {
-		if val == nil {
-			res.Scenarios[i] = nil
-			continue
-		}
-		res.Scenarios[i] = encodeVerificationScenarioToVerifyChangeResultVerificationScenarioTransport(val)
-	}
-
-	return res
-}
-
 func encodeBuilderWaitingToGetBuilderAssignmentResultBuilderWaitingTransport(v *highbay.BuilderWaiting) *GetBuilderAssignmentResultBuilderWaitingTransport {
 	res := &GetBuilderAssignmentResultBuilderWaitingTransport{
 		ChangeID:        &v.ChangeID,
@@ -113548,7 +113467,7 @@ func encodeVerificationCompletedToGetVerificationResultVerificationCompletedTran
 		SuiteID:     &v.SuiteID,
 		Environment: &v.Environment,
 	}
-	res.Report = encodeBuilderVerificationReportToGetVerificationResultBuilderVerificationReportTransport(v.Report)
+	res.Report = encodeVerificationReportToGetVerificationResultVerificationReportTransport(v.Report)
 	res.MissingRequiredTests = make([]*GetVerificationResultMissingStoryTestTransport, len(v.MissingRequiredTests))
 	for i, val := range v.MissingRequiredTests {
 		if val == nil {
@@ -113566,7 +113485,7 @@ func encodeVerificationCompletedToListVerificationsResultVerificationCompletedTr
 		SuiteID:     &v.SuiteID,
 		Environment: &v.Environment,
 	}
-	res.Report = encodeBuilderVerificationReportToListVerificationsResultBuilderVerificationReportTransport(v.Report)
+	res.Report = encodeVerificationReportToListVerificationsResultVerificationReportTransport(v.Report)
 	res.MissingRequiredTests = make([]*ListVerificationsResultMissingStoryTestTransport, len(v.MissingRequiredTests))
 	for i, val := range v.MissingRequiredTests {
 		if val == nil {
@@ -113584,7 +113503,7 @@ func encodeVerificationCompletedToReviewVerificationResultVerificationCompletedT
 		SuiteID:     &v.SuiteID,
 		Environment: &v.Environment,
 	}
-	res.Report = encodeBuilderVerificationReportToReviewVerificationResultBuilderVerificationReportTransport(v.Report)
+	res.Report = encodeVerificationReportToReviewVerificationResultVerificationReportTransport(v.Report)
 	res.MissingRequiredTests = make([]*ReviewVerificationResultMissingStoryTestTransport, len(v.MissingRequiredTests))
 	for i, val := range v.MissingRequiredTests {
 		if val == nil {
@@ -113602,7 +113521,7 @@ func encodeVerificationCompletedToVerifyChangeResultVerificationCompletedTranspo
 		SuiteID:     &v.SuiteID,
 		Environment: &v.Environment,
 	}
-	res.Report = encodeBuilderVerificationReportToVerifyChangeResultBuilderVerificationReportTransport(v.Report)
+	res.Report = encodeVerificationReportToVerifyChangeResultVerificationReportTransport(v.Report)
 	res.MissingRequiredTests = make([]*VerifyChangeResultMissingStoryTestTransport, len(v.MissingRequiredTests))
 	for i, val := range v.MissingRequiredTests {
 		if val == nil {
@@ -113830,6 +113749,82 @@ func encodeVerificationRepairBuilderToGetBuildResultVerificationRepairBuilderTra
 		Handle:     &v.Handle,
 		ServiceKey: &v.ServiceKey,
 		Generation: &v.Generation,
+	}
+
+	return res
+}
+
+func encodeVerificationReportToGetVerificationResultVerificationReportTransport(v *highbay.VerificationReport) *GetVerificationResultVerificationReportTransport {
+	res := &GetVerificationResultVerificationReportTransport{
+		ReportDigest: &v.ReportDigest,
+		Passed:       &v.Passed,
+		SuiteFailed:  &v.SuiteFailed,
+	}
+	res.Counts = encodeVerificationCountsToGetVerificationResultVerificationCountsTransport(v.Counts)
+	res.Scenarios = make([]*GetVerificationResultVerificationScenarioTransport, len(v.Scenarios))
+	for i, val := range v.Scenarios {
+		if val == nil {
+			res.Scenarios[i] = nil
+			continue
+		}
+		res.Scenarios[i] = encodeVerificationScenarioToGetVerificationResultVerificationScenarioTransport(val)
+	}
+
+	return res
+}
+
+func encodeVerificationReportToListVerificationsResultVerificationReportTransport(v *highbay.VerificationReport) *ListVerificationsResultVerificationReportTransport {
+	res := &ListVerificationsResultVerificationReportTransport{
+		ReportDigest: &v.ReportDigest,
+		Passed:       &v.Passed,
+		SuiteFailed:  &v.SuiteFailed,
+	}
+	res.Counts = encodeVerificationCountsToListVerificationsResultVerificationCountsTransport(v.Counts)
+	res.Scenarios = make([]*ListVerificationsResultVerificationScenarioTransport, len(v.Scenarios))
+	for i, val := range v.Scenarios {
+		if val == nil {
+			res.Scenarios[i] = nil
+			continue
+		}
+		res.Scenarios[i] = encodeVerificationScenarioToListVerificationsResultVerificationScenarioTransport(val)
+	}
+
+	return res
+}
+
+func encodeVerificationReportToReviewVerificationResultVerificationReportTransport(v *highbay.VerificationReport) *ReviewVerificationResultVerificationReportTransport {
+	res := &ReviewVerificationResultVerificationReportTransport{
+		ReportDigest: &v.ReportDigest,
+		Passed:       &v.Passed,
+		SuiteFailed:  &v.SuiteFailed,
+	}
+	res.Counts = encodeVerificationCountsToReviewVerificationResultVerificationCountsTransport(v.Counts)
+	res.Scenarios = make([]*ReviewVerificationResultVerificationScenarioTransport, len(v.Scenarios))
+	for i, val := range v.Scenarios {
+		if val == nil {
+			res.Scenarios[i] = nil
+			continue
+		}
+		res.Scenarios[i] = encodeVerificationScenarioToReviewVerificationResultVerificationScenarioTransport(val)
+	}
+
+	return res
+}
+
+func encodeVerificationReportToVerifyChangeResultVerificationReportTransport(v *highbay.VerificationReport) *VerifyChangeResultVerificationReportTransport {
+	res := &VerifyChangeResultVerificationReportTransport{
+		ReportDigest: &v.ReportDigest,
+		Passed:       &v.Passed,
+		SuiteFailed:  &v.SuiteFailed,
+	}
+	res.Counts = encodeVerificationCountsToVerifyChangeResultVerificationCountsTransport(v.Counts)
+	res.Scenarios = make([]*VerifyChangeResultVerificationScenarioTransport, len(v.Scenarios))
+	for i, val := range v.Scenarios {
+		if val == nil {
+			res.Scenarios[i] = nil
+			continue
+		}
+		res.Scenarios[i] = encodeVerificationScenarioToVerifyChangeResultVerificationScenarioTransport(val)
 	}
 
 	return res

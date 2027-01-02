@@ -4919,7 +4919,7 @@ paths:
             tags:
                 - highbay
             summary: verify_change highbay
-            description: 'Start Checkpoint 4 verification of a candidate commit for the change''s open build and return its run_id at once. The run is for the request_revision that build was started from, also after the user agrees to a newer one. The change''s build must be the project''s open build, not dropped, and the builder''s working copy must have joined it. Every service slice must be checked at the current base_generation and candidate_commit must equal assembled_commit on highbay/build-<n>. Before any run Highbay checks, with git in the project''s repository: the candidate is on highbay/build-<n>, descends from the build''s base and is not that base (except Tester-only Flow/Example builds), and holds no commit of another build''s branch that the base lacks; its authored design files across design/, services/*/design/, diagram/, and docs/design/ match the build''s agreed design source version for version; and every design version at its merge base with the project''s commit is one the revision was made from. With verification settings stored with highbay verification set, the run uses the operator''s evaluator. Otherwise Highbay must have accepted the build''s tests: the run builds the candidate''s service binaries from the candidate commit and runs the generated entry point of the tests at the accepted commit. The server builds the commit and runs the tests in a separate process that keeps running when the caller disconnects or the server restarts; the builds, the tests and the programs they start run as ordinary processes with the user''s file and network access. get_verification reads its state. Only the builder view of the report is ever returned, with where its tests came from. A candidate the user already merged still verifies.'
+            description: 'Start Checkpoint 4 verification of a candidate commit for the change''s open build and return its run_id at once. The run is for the request_revision that build was started from, also after the user agrees to a newer one. The change''s build must be the project''s open build, not dropped, and the builder''s working copy must have joined it. Every service slice must be checked at the current base_generation and candidate_commit must equal assembled_commit on highbay/build-<n>. Before any run Highbay checks, with git in the project''s repository: the candidate is on highbay/build-<n>, descends from the build''s base and is not that base (except Tester-only Flow/Example builds), and holds no commit of another build''s branch that the base lacks; its authored design files across design/, services/*/design/, diagram/, and docs/design/ match the build''s agreed design source version for version; and every design version at its merge base with the project''s commit is one the revision was made from. With verification settings stored with highbay verification set, the run uses the operator''s evaluator. Otherwise Highbay must have accepted the build''s tests: the run builds the candidate''s service binaries from the candidate commit and runs the generated entry point of the tests at the accepted commit. The server builds the commit and runs the tests in a separate process that keeps running when the caller disconnects or the server restarts; the builds, the tests and the programs they start run as ordinary processes with the user''s file and network access. get_verification reads its state, its result and where its tests came from. A candidate the user already merged still verifies.'
             operationId: highbay#verify_change
             parameters:
                 - name: change_id
@@ -8375,7 +8375,7 @@ paths:
             tags:
                 - highbay
             summary: send_team_message highbay
-            description: Post a message from the user in the browser workspace to the project's Chorus channel. Highbay resolves role mentions to registered handles and addresses a plain team message to the Architect when it does not reply to a present agent. Highbay starts a missing Architect when addressed or when the user writes @all. It starts a missing Skeptic when directly addressed, or when a registered Skeptic is included in @all. Attached files and screenshots are saved in the project's isolated attachment folder for coding agents to read. A verification_failure context addresses only the Builder who still owns the repair assignment and quotes the public failed check from the named run. A revise_answers context has its answers checked against the change's latest revision, and once the message is posted Highbay records them on that revision, each replacing the answer recorded earlier for its question, so get_change reports them as draft_answers and pending_answers and revise_change is held to them; on an agreed revision an answer equal to the confirmed one is recorded only when it replaces a recorded answer. A message that cannot be posted records nothing. Such messages are handled one at a time.
+            description: Post a message from the user in the browser workspace to the project's Chorus channel. Highbay resolves role mentions to registered handles and addresses a plain team message to the Architect when it does not reply to a present agent. Highbay starts a missing Architect when addressed or when the user writes @all. It starts a missing Skeptic when directly addressed, or when a registered Skeptic is included in @all. Attached files and screenshots are saved in the project's isolated attachment folder for coding agents to read. A verification_failure context addresses only the Builder who still owns the repair assignment and quotes the failed check from the named run. A revise_answers context has its answers checked against the change's latest revision, and once the message is posted Highbay records them on that revision, each replacing the answer recorded earlier for its question, so get_change reports them as draft_answers and pending_answers and revise_change is held to them; on an agreed revision an answer equal to the confirmed one is recorded only when it replaces a recorded answer. A message that cannot be posted records nothing. Such messages are handled one at a time.
             operationId: highbay#send_team_message
             parameters:
                 - name: send_team_message_request_body
@@ -9386,7 +9386,7 @@ paths:
             tags:
                 - highbay
             summary: get_verification highbay
-            description: 'Return the current state of a verification run to the owner who started it: running, completed with the builder view of its report, or not completed with where it stopped, and where its tests came from. A run keeps the Change Card revision it was started for. The test writer reads only the runs of a change it has an assignment for.'
+            description: 'Return the current state of a verification run to the owner who started it: running, completed with its verdict and every scenario, or not completed with where it stopped, and where its tests came from. A run keeps the Change Card revision it was started for. The test writer reads only the runs of a change it has an assignment for.'
             operationId: highbay#get_verification
             parameters:
                 - name: run_id
@@ -9722,7 +9722,7 @@ paths:
             tags:
                 - highbay
             summary: review_verification highbay
-            description: 'Read one saved run for the authenticated user before approval: its builder-safe result, the Story and required-test mapping when known, the independent reviews of the exact Agreements checked, and the owner''s current approval observation. This read records no approval and changes no workflow state. Agents use get_verification instead.'
+            description: 'Read one saved run for the authenticated user before approval: its result, the Story and required-test mapping when known, the independent reviews of the exact Agreements checked, and the owner''s current approval observation. This read records no approval and changes no workflow state. Agents use get_verification instead.'
             operationId: highbay#review_verification
             parameters:
                 - name: run_id
@@ -19246,112 +19246,6 @@ definitions:
             - base_generation
             - finding_count
             - conflict_paths
-    BuilderVerificationReport:
-        title: BuilderVerificationReport
-        type: object
-        properties:
-            counts:
-                $ref: '#/definitions/VerificationCounts'
-            passed:
-                type: boolean
-                description: 'The verdict: true only when every declared scenario passed and the suite ran cleanly.'
-                example: true
-            report_digest:
-                type: string
-                description: SHA-256 digest of the full report the evaluator saved; approve_merge and highbay approve take this digest.
-                example: Numquam odit sit dolore officia rerum.
-            scenarios:
-                type: array
-                items:
-                    $ref: '#/definitions/VerificationScenario'
-                description: Every declared scenario in declaration order.
-                example:
-                    - checks:
-                        - diagnostic: Omnis tempore vel et animi fuga voluptate.
-                          name: Perferendis qui quia dolor.
-                          passed: true
-                        - diagnostic: Omnis tempore vel et animi fuga voluptate.
-                          name: Perferendis qui quia dolor.
-                          passed: true
-                        - diagnostic: Omnis tempore vel et animi fuga voluptate.
-                          name: Perferendis qui quia dolor.
-                          passed: true
-                        - diagnostic: Omnis tempore vel et animi fuga voluptate.
-                          name: Perferendis qui quia dolor.
-                          passed: true
-                      error: Esse hic ducimus corporis a.
-                      id: Ut possimus libero.
-                      outcome: passed
-                    - checks:
-                        - diagnostic: Omnis tempore vel et animi fuga voluptate.
-                          name: Perferendis qui quia dolor.
-                          passed: true
-                        - diagnostic: Omnis tempore vel et animi fuga voluptate.
-                          name: Perferendis qui quia dolor.
-                          passed: true
-                        - diagnostic: Omnis tempore vel et animi fuga voluptate.
-                          name: Perferendis qui quia dolor.
-                          passed: true
-                        - diagnostic: Omnis tempore vel et animi fuga voluptate.
-                          name: Perferendis qui quia dolor.
-                          passed: true
-                      error: Esse hic ducimus corporis a.
-                      id: Ut possimus libero.
-                      outcome: passed
-            suite_failed:
-                type: boolean
-                description: Whether the evaluator suite itself failed or ended abnormally.
-                example: false
-        description: 'The builder view of a Checkpoint 4 verification report: counts, verdict and repair scenario checks. Holdout details, evidence and logs stay with the evaluator.'
-        example:
-            counts:
-                failed: 3785648152054830717
-                harness_error: 6969116546046488801
-                not_run: 5034225407343298229
-                passed: 5171612869896020248
-                required: 25256721766401945
-            passed: true
-            report_digest: Numquam odit sit dolore officia rerum.
-            scenarios:
-                - checks:
-                    - diagnostic: Omnis tempore vel et animi fuga voluptate.
-                      name: Perferendis qui quia dolor.
-                      passed: true
-                    - diagnostic: Omnis tempore vel et animi fuga voluptate.
-                      name: Perferendis qui quia dolor.
-                      passed: true
-                    - diagnostic: Omnis tempore vel et animi fuga voluptate.
-                      name: Perferendis qui quia dolor.
-                      passed: true
-                    - diagnostic: Omnis tempore vel et animi fuga voluptate.
-                      name: Perferendis qui quia dolor.
-                      passed: true
-                  error: Esse hic ducimus corporis a.
-                  id: Ut possimus libero.
-                  outcome: passed
-                - checks:
-                    - diagnostic: Omnis tempore vel et animi fuga voluptate.
-                      name: Perferendis qui quia dolor.
-                      passed: true
-                    - diagnostic: Omnis tempore vel et animi fuga voluptate.
-                      name: Perferendis qui quia dolor.
-                      passed: true
-                    - diagnostic: Omnis tempore vel et animi fuga voluptate.
-                      name: Perferendis qui quia dolor.
-                      passed: true
-                    - diagnostic: Omnis tempore vel et animi fuga voluptate.
-                      name: Perferendis qui quia dolor.
-                      passed: true
-                  error: Esse hic ducimus corporis a.
-                  id: Ut possimus libero.
-                  outcome: passed
-            suite_failed: false
-        required:
-            - report_digest
-            - counts
-            - passed
-            - suite_failed
-            - scenarios
     C4Container:
         title: C4Container
         type: object
@@ -64964,7 +64858,7 @@ definitions:
                 type: string
                 description: Story that contains the finished flow.
                 example: Magni repudiandae.
-        description: A finished flow from the accepted Story and the public scenario its project suite did not declare.
+        description: A finished flow from the accepted Story whose required scenario the project's suite did not declare.
         example:
             flow_key: Expedita corporis esse delectus officia.
             story: Magni repudiandae.
@@ -101791,7 +101685,7 @@ definitions:
                 example: false
             missing_required_test_count:
                 type: integer
-                description: Number of required public Story scenarios the suite did not declare. Returned only when the completed report omitted one or more known requirements.
+                description: Number of required Story scenarios the suite did not declare. Returned only when the completed report omitted one or more known requirements.
                 example: 7801230860813051091
                 format: int64
                 minimum: 1
@@ -101926,7 +101820,7 @@ definitions:
                 type: boolean
                 description: Whether the check passed.
                 example: true
-        description: One deterministic check of a repair scenario.
+        description: One deterministic check of a scenario.
         example:
             diagnostic: Omnis tempore vel et animi fuga voluptate.
             name: Perferendis qui quia dolor.
@@ -101946,10 +101840,10 @@ definitions:
                 minimum: 0
             scenario_id:
                 type: string
-                description: Identifier of the public scenario that ran the check.
+                description: Identifier of the scenario that ran the check.
                 example: "76"
                 minLength: 1
-        description: Identifies one check in a saved report by its public scenario and position in that scenario's original check order.
+        description: Identifies one check in a saved report by its scenario and position in that scenario's original check order.
         example:
             check_index: 7608521113380483
             scenario_id: "76"
@@ -101968,7 +101862,7 @@ definitions:
                 type: array
                 items:
                     $ref: '#/definitions/MissingStoryTest'
-                description: Finished Story flows whose required public scenarios the suite did not declare. Empty when no known requirement is missing.
+                description: Finished Story flows whose required scenarios the suite did not declare. Empty when no known requirement is missing.
                 example:
                     - flow_key: Expedita corporis esse delectus officia.
                       story: Magni repudiandae.
@@ -101977,7 +101871,7 @@ definitions:
                     - flow_key: Expedita corporis esse delectus officia.
                       story: Magni repudiandae.
             report:
-                $ref: '#/definitions/BuilderVerificationReport'
+                $ref: '#/definitions/VerificationReport'
             suite_id:
                 type: string
                 description: Evaluator suite the report was produced by.
@@ -101999,8 +101893,8 @@ definitions:
                     not_run: 5034225407343298229
                     passed: 5171612869896020248
                     required: 25256721766401945
-                passed: true
-                report_digest: Numquam odit sit dolore officia rerum.
+                passed: false
+                report_digest: Nemo quo nulla quae porro animi dignissimos.
                 scenarios:
                     - checks:
                         - diagnostic: Omnis tempore vel et animi fuga voluptate.
@@ -102034,7 +101928,23 @@ definitions:
                       error: Esse hic ducimus corporis a.
                       id: Ut possimus libero.
                       outcome: passed
-                suite_failed: false
+                    - checks:
+                        - diagnostic: Omnis tempore vel et animi fuga voluptate.
+                          name: Perferendis qui quia dolor.
+                          passed: true
+                        - diagnostic: Omnis tempore vel et animi fuga voluptate.
+                          name: Perferendis qui quia dolor.
+                          passed: true
+                        - diagnostic: Omnis tempore vel et animi fuga voluptate.
+                          name: Perferendis qui quia dolor.
+                          passed: true
+                        - diagnostic: Omnis tempore vel et animi fuga voluptate.
+                          name: Perferendis qui quia dolor.
+                          passed: true
+                      error: Esse hic ducimus corporis a.
+                      id: Ut possimus libero.
+                      outcome: passed
+                suite_failed: true
             suite_id: Illum voluptatem autem vel.
         required:
             - suite_id
@@ -102105,7 +102015,7 @@ definitions:
                 type: string
                 description: Agreed service checked by the failure, when the run records an exact match.
                 example: Delectus quod sint unde.
-        description: A concise explanation safe to share with the team. Hidden test names and diagnostics never appear.
+        description: A concise explanation of one failure, for the user and the team.
         example:
             builder:
                 generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
@@ -102132,7 +102042,7 @@ definitions:
                 description: Identifier of the saved verification attempt.
                 example: j
                 minLength: 1
-        description: Addresses a Project channel post to the Builder repairing a particular public failed check. Highbay verifies the current assignment and derives the quoted text from the saved result.
+        description: Addresses a Project channel post to the Builder repairing a particular failed check. Highbay verifies the current assignment and derives the quoted text from the saved result.
         example:
             builder:
                 generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
@@ -102426,6 +102336,144 @@ definitions:
             - handle
             - service_key
             - generation
+    VerificationReport:
+        title: VerificationReport
+        type: object
+        properties:
+            counts:
+                $ref: '#/definitions/VerificationCounts'
+            passed:
+                type: boolean
+                description: 'The verdict: true only when every declared scenario passed and the suite ran cleanly.'
+                example: false
+            report_digest:
+                type: string
+                description: SHA-256 digest of the full report the evaluator saved; approve_merge and highbay approve take this digest.
+                example: Nemo quo nulla quae porro animi dignissimos.
+            scenarios:
+                type: array
+                items:
+                    $ref: '#/definitions/VerificationScenario'
+                description: Every declared scenario in declaration order.
+                example:
+                    - checks:
+                        - diagnostic: Omnis tempore vel et animi fuga voluptate.
+                          name: Perferendis qui quia dolor.
+                          passed: true
+                        - diagnostic: Omnis tempore vel et animi fuga voluptate.
+                          name: Perferendis qui quia dolor.
+                          passed: true
+                        - diagnostic: Omnis tempore vel et animi fuga voluptate.
+                          name: Perferendis qui quia dolor.
+                          passed: true
+                        - diagnostic: Omnis tempore vel et animi fuga voluptate.
+                          name: Perferendis qui quia dolor.
+                          passed: true
+                      error: Esse hic ducimus corporis a.
+                      id: Ut possimus libero.
+                      outcome: passed
+                    - checks:
+                        - diagnostic: Omnis tempore vel et animi fuga voluptate.
+                          name: Perferendis qui quia dolor.
+                          passed: true
+                        - diagnostic: Omnis tempore vel et animi fuga voluptate.
+                          name: Perferendis qui quia dolor.
+                          passed: true
+                        - diagnostic: Omnis tempore vel et animi fuga voluptate.
+                          name: Perferendis qui quia dolor.
+                          passed: true
+                        - diagnostic: Omnis tempore vel et animi fuga voluptate.
+                          name: Perferendis qui quia dolor.
+                          passed: true
+                      error: Esse hic ducimus corporis a.
+                      id: Ut possimus libero.
+                      outcome: passed
+                    - checks:
+                        - diagnostic: Omnis tempore vel et animi fuga voluptate.
+                          name: Perferendis qui quia dolor.
+                          passed: true
+                        - diagnostic: Omnis tempore vel et animi fuga voluptate.
+                          name: Perferendis qui quia dolor.
+                          passed: true
+                        - diagnostic: Omnis tempore vel et animi fuga voluptate.
+                          name: Perferendis qui quia dolor.
+                          passed: true
+                        - diagnostic: Omnis tempore vel et animi fuga voluptate.
+                          name: Perferendis qui quia dolor.
+                          passed: true
+                      error: Esse hic ducimus corporis a.
+                      id: Ut possimus libero.
+                      outcome: passed
+            suite_failed:
+                type: boolean
+                description: Whether the evaluator suite itself failed or ended abnormally.
+                example: true
+        description: 'The result of a Checkpoint 4 verification: the verdict, the counts and every declared scenario with its checks. The raw evidence and logs stay in the saved report and the run directory.'
+        example:
+            counts:
+                failed: 3785648152054830717
+                harness_error: 6969116546046488801
+                not_run: 5034225407343298229
+                passed: 5171612869896020248
+                required: 25256721766401945
+            passed: false
+            report_digest: Nemo quo nulla quae porro animi dignissimos.
+            scenarios:
+                - checks:
+                    - diagnostic: Omnis tempore vel et animi fuga voluptate.
+                      name: Perferendis qui quia dolor.
+                      passed: true
+                    - diagnostic: Omnis tempore vel et animi fuga voluptate.
+                      name: Perferendis qui quia dolor.
+                      passed: true
+                    - diagnostic: Omnis tempore vel et animi fuga voluptate.
+                      name: Perferendis qui quia dolor.
+                      passed: true
+                    - diagnostic: Omnis tempore vel et animi fuga voluptate.
+                      name: Perferendis qui quia dolor.
+                      passed: true
+                  error: Esse hic ducimus corporis a.
+                  id: Ut possimus libero.
+                  outcome: passed
+                - checks:
+                    - diagnostic: Omnis tempore vel et animi fuga voluptate.
+                      name: Perferendis qui quia dolor.
+                      passed: true
+                    - diagnostic: Omnis tempore vel et animi fuga voluptate.
+                      name: Perferendis qui quia dolor.
+                      passed: true
+                    - diagnostic: Omnis tempore vel et animi fuga voluptate.
+                      name: Perferendis qui quia dolor.
+                      passed: true
+                    - diagnostic: Omnis tempore vel et animi fuga voluptate.
+                      name: Perferendis qui quia dolor.
+                      passed: true
+                  error: Esse hic ducimus corporis a.
+                  id: Ut possimus libero.
+                  outcome: passed
+                - checks:
+                    - diagnostic: Omnis tempore vel et animi fuga voluptate.
+                      name: Perferendis qui quia dolor.
+                      passed: true
+                    - diagnostic: Omnis tempore vel et animi fuga voluptate.
+                      name: Perferendis qui quia dolor.
+                      passed: true
+                    - diagnostic: Omnis tempore vel et animi fuga voluptate.
+                      name: Perferendis qui quia dolor.
+                      passed: true
+                    - diagnostic: Omnis tempore vel et animi fuga voluptate.
+                      name: Perferendis qui quia dolor.
+                      passed: true
+                  error: Esse hic ducimus corporis a.
+                  id: Ut possimus libero.
+                  outcome: passed
+            suite_failed: true
+        required:
+            - report_digest
+            - counts
+            - passed
+            - suite_failed
+            - scenarios
     VerificationReview:
         title: VerificationReview
         type: object
@@ -103778,7 +103826,7 @@ definitions:
                                 - not_recorded
                       required:
                         - state
-        description: The user's review of one selected run; no hidden scenario names, checks or logs are exposed.
+        description: The user's review of one selected run, without its raw evidence or logs.
         example:
             approval:
                 approval:
@@ -105378,7 +105426,7 @@ definitions:
                 type: array
                 items:
                     $ref: '#/definitions/VerificationCheck'
-                description: The repair scenario's checks; empty for holdouts.
+                description: The scenario's checks in the order it ran them; empty when it ran none.
                 example:
                     - diagnostic: Omnis tempore vel et animi fuga voluptate.
                       name: Perferendis qui quia dolor.
@@ -105394,11 +105442,11 @@ definitions:
                       passed: true
             error:
                 type: string
-                description: The repair scenario's environment error; empty for holdouts.
+                description: Why the scenario could not be evaluated. Omitted when its checks alone explain the outcome.
                 example: Esse hic ducimus corporis a.
             id:
                 type: string
-                description: Scenario name for a repair scenario, or holdout-<n> for a holdout.
+                description: Name the suite declares the scenario with.
                 example: Ut possimus libero.
             outcome:
                 type: string
@@ -105409,7 +105457,7 @@ definitions:
                     - failed
                     - not_run
                     - harness_error
-        description: One declared scenario as builders see it. Repair scenarios carry their name, checks and environment error; holdout scenarios appear only as holdout-<n> with their outcome.
+        description: One declared scenario with its name, its outcome, its checks and the reason it could not be evaluated.
         example:
             checks:
                 - diagnostic: Omnis tempore vel et animi fuga voluptate.
@@ -105436,7 +105484,7 @@ definitions:
         properties:
             scenario_total:
                 type: integer
-                description: Number of declared scenarios, including hidden scenarios. This count does not identify any scenario.
+                description: Number of declared scenarios.
                 example: 8504854934353518879
                 format: int64
                 minimum: 0

@@ -141,9 +141,6 @@ func TestProcessDiagnosticsStayPrivateInSavedRuns(t *testing.T) {
 				}
 				return err
 			}))
-			public, err := json.Marshal(state.Report.ForBuilders())
-			require.NoError(t, err)
-			assertProcessDiagnosticText(t, string(public))
 			assertProcessDiagnosticFiles(t, plan, tc)
 		})
 	}

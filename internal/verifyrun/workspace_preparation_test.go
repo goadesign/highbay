@@ -105,10 +105,6 @@ func TestModulePreparationKeepsDownloadSettingsOutOfWrittenTests(t *testing.T) {
 			return err
 		}))
 	}
-	public, err := json.Marshal(state.Report.ForBuilders())
-	require.NoError(t, err)
-	assert.NotContains(t, string(public), proxyMarker)
-	assert.NotContains(t, string(public), flagsMarker)
 }
 
 // TestModuleDownloadKeepsSavedFailuresPrivate exercises real saved-result and
@@ -203,11 +199,6 @@ func TestModuleDownloadKeepsSavedFailuresPrivate(t *testing.T) {
 						}
 						return nil
 					}))
-				}
-				public, err := json.Marshal(state.Report.ForBuilders())
-				require.NoError(t, err)
-				for _, marker := range []string{user, path, flag} {
-					assert.NotContains(t, string(public), marker)
 				}
 			})
 		}

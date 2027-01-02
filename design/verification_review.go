@@ -72,7 +72,7 @@ var AgreementIndependentReview = Type("AgreementIndependentReview", func() {
 
 // VerificationReview contains the user's evidence and owner admission observation.
 var VerificationReview = Type("VerificationReview", func() {
-	Description("The user's review of one selected run; no hidden scenario names, checks or logs are exposed.")
+	Description("The user's review of one selected run, without its raw evidence or logs.")
 	OneOf("story_context", "The run's immutable Story context, or the explicit fact it was not recorded.", func() {
 		TypeName("RunStoryEvidence")
 		Meta("oneof:json:flatten")
@@ -106,7 +106,7 @@ var VerificationReviewResult = Type("VerificationReviewResult", func() {
 // verificationReviewMethod registers the user-only read in the Highbay service.
 func verificationReviewMethod() {
 	Method("review_verification", func() {
-		Description("Read one saved run for the authenticated user before approval: its builder-safe result, the Story and required-test mapping when known, the independent reviews of the exact Agreements checked, and the owner's current approval observation. This read records no approval and changes no workflow state. Agents use get_verification instead.")
+		Description("Read one saved run for the authenticated user before approval: its result, the Story and required-test mapping when known, the independent reviews of the exact Agreements checked, and the owner's current approval observation. This read records no approval and changes no workflow state. Agents use get_verification instead.")
 		Payload(func() {
 			Attribute("run_id", String, "Verification run identifier returned by verify_change.")
 			Required("run_id")

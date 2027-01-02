@@ -84,8 +84,8 @@ type savedReport struct {
 	digest string
 }
 
-// saveReport assembles a two-scenario report (one holdout) bound to binding,
-// whose holdout passed when passed is true, and writes it as indented JSON.
+// saveReport assembles a two-scenario report bound to binding, whose second
+// scenario passed when passed is true, and writes it as indented JSON.
 func saveReport(t *testing.T, binding verify.Binding, passed bool) savedReport {
 	t.Helper()
 	var artifacts []eval.Artifact
@@ -97,7 +97,7 @@ func saveReport(t *testing.T, binding verify.Binding, passed bool) savedReport {
 			Result: &eval.Result{Checks: []eval.Check{{Name: "check", Passed: ok}}, Artifacts: artifacts}}
 	}
 	suite := verify.Suite{ID: binding.SuiteID, Environment: binding.Environment,
-		Scenarios: []verify.Scenario{{ID: "a"}, {ID: "h", Holdout: true}}}
+		Scenarios: []verify.Scenario{{ID: "a"}, {ID: "h"}}}
 	r, err := verify.Assemble(binding, suite, eval.Report{SuiteID: binding.SuiteID,
 		Scenarios: []eval.ScenarioReport{ran("a", true), ran("h", passed)}}, 0)
 	require.NoError(t, err)

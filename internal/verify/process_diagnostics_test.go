@@ -130,9 +130,9 @@ func TestProcessDiagnosticsStayPrivate(t *testing.T) {
 					assert.ErrorContains(t, err, "malformed")
 				}
 			}
-			public, encodeErr := json.Marshal(report.ForBuilders())
+			returned, encodeErr := json.Marshal(report)
 			require.NoError(t, encodeErr)
-			assertProcessDiagnosticText(t, string(public))
+			assertProcessDiagnosticText(t, string(returned))
 			assertProcessDiagnosticFiles(t, plan, tc)
 		})
 	}

@@ -24,7 +24,7 @@ var VerificationScenarios = Type("VerificationScenarios", func() {
 	Attribute("stage", VerificationStage, "Current work after reading the scenario declaration.", func() {
 		Enum("startup", "suite", "report")
 	})
-	Attribute("scenario_total", Int, "Number of declared scenarios, including hidden scenarios. This count does not identify any scenario.", func() {
+	Attribute("scenario_total", Int, "Number of declared scenarios.", func() {
 		Minimum(0)
 	})
 	Required("stage", "scenario_total")

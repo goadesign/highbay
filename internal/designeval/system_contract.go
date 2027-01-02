@@ -171,12 +171,10 @@ type (
 	// SystemStepCompiling report no step.
 	SystemStep string
 
-	// SuiteScenario describes one repair or holdout scenario declared in eval/.
+	// SuiteScenario describes one scenario declared in eval/.
 	SuiteScenario struct {
 		// ID is the scenario identifier.
 		ID string `json:"id"`
-		// Holdout is true when the scenario has the Suite DSL tag "holdout".
-		Holdout bool `json:"holdout"`
 		// FlowKey is the linked finished Story Flow key when derived from Story.
 		FlowKey string `json:"flow_key,omitempty"`
 		// CoveredExampleIDs lists the Flow's Examples assigned to the scenario by the generated Story table.
@@ -188,7 +186,7 @@ type (
 	SuiteEvaluation struct {
 		// SuiteID is the evaluated Goa-AI Suite name.
 		SuiteID string `json:"suite_id"`
-		// Scenarios lists every declared repair and holdout scenario in order.
+		// Scenarios lists every declared scenario in order.
 		Scenarios []SuiteScenario `json:"scenarios,omitempty"`
 		// DesignDeps maps the effective design dependency graph resolved when
 		// loading eval/, verified equal to the agreed base's DesignDeps.

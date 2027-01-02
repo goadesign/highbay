@@ -406,9 +406,10 @@ func (c *ControlPlane) confirmedCard(principal Principal, changeID string) (stor
 // GetVerification returns the state of a verification run to the principal
 // that started it. The run is read from its directory, not from the Change
 // Card, so it keeps the revision it was started for and stays readable after
-// the card changes or this server restarts. A completed run returns only the
-// builder view of its report. A test writer reads only the runs of a change it
-// holds an assignment for (testWriterHolds); any other is forbidden.
+// the card changes or this server restarts. A completed run returns every
+// scenario of its report with its checks, without the raw evidence or logs. A
+// test writer reads only the runs of a change it holds an assignment for
+// (testWriterHolds); any other is forbidden.
 func (c *ControlPlane) GetVerification(ctx context.Context, p *genhighbay.GetVerificationPayload) (*genhighbay.VerificationRun, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
@@ -514,7 +515,7 @@ func (c *ControlPlane) readOwnedVerificationRun(
 // caller for the named Change Card, ordered newest first by accepted_at
 // (tie-broken by run_id). The caller must own the card; listing works whether
 // the card is currently confirmed or in needs_confirmation after a later
-// revision. Each completed run returns only the builder view of its report. A
+// revision. Each completed run returns its report as GetVerification does. A
 // test writer lists only the runs of a change it holds an assignment for
 // (testWriterHolds); any other is forbidden.
 func (c *ControlPlane) ListVerifications(ctx context.Context, p *genhighbay.ListVerificationsPayload) (*genhighbay.VerificationListResult, error) {
@@ -706,8 +707,8 @@ func (c *ControlPlane) testWriterHolds(principal Principal, changeID string) (bo
 }
 
 // statusResult returns the wire form of a run: its request and its state,
-// with a completed run's report reduced to the builder view and the caller's
-// separately observed current-input match.
+// with the scenarios of a completed run's report and the caller's separately
+// observed current-input match.
 func statusResult(
 	req verifyrun.Request,
 	state verifyrun.State,
@@ -738,7 +739,7 @@ func statusResult(
 		res.State = genhighbay.NewVerificationRunStateCompleted(&genhighbay.VerificationCompleted{
 			SuiteID:              state.Report.Binding.SuiteID,
 			Environment:          state.Report.Binding.Environment,
-			Report:               builderReport(state.Report.ForBuilders()),
+			Report:               verificationReportResult(state.Report),
 			MissingRequiredTests: missingStoryTestResults(verifyrun.Run{Request: req, State: state}),
 		})
 	case verifyrun.StateNotCompleted:
@@ -782,24 +783,25 @@ func verificationProgress(state verifyrun.State) genhighbay.VerificationProgress
 	})
 }
 
-// builderReport converts the builder view of a report to its wire form.
-func builderReport(b verify.BuilderReport) *genhighbay.BuilderVerificationReport {
-	out := &genhighbay.BuilderVerificationReport{
-		ReportDigest: b.ReportDigest,
+// verificationReportResult returns the wire form of a saved report: every
+// scenario with its checks, without the raw evidence and logs.
+func verificationReportResult(r verify.Report) *genhighbay.VerificationReport {
+	out := &genhighbay.VerificationReport{
+		ReportDigest: r.Digest,
 		Counts: &genhighbay.VerificationCounts{
-			Required: b.Counts.Required, Passed: b.Counts.Passed, Failed: b.Counts.Failed,
-			NotRun: b.Counts.NotRun, HarnessError: b.Counts.HarnessError,
+			Required: r.Counts.Required, Passed: r.Counts.Passed, Failed: r.Counts.Failed,
+			NotRun: r.Counts.NotRun, HarnessError: r.Counts.HarnessError,
 		},
-		Passed:      b.Passed,
-		SuiteFailed: b.SuiteFailed,
-		Scenarios:   make([]*genhighbay.VerificationScenario, 0, len(b.Scenarios)),
+		Passed:      r.Passed,
+		SuiteFailed: r.SuiteFailed(),
+		Scenarios:   make([]*genhighbay.VerificationScenario, 0, len(r.Scenarios)),
 	}
-	for _, s := range b.Scenarios {
+	for _, s := range r.Scenarios {
 		scenario := &genhighbay.VerificationScenario{ID: s.ID, Outcome: string(s.Outcome)}
-		if s.Error != "" {
-			scenario.Error = &s.Error
+		if reason := s.Reason(); reason != "" {
+			scenario.Error = &reason
 		}
-		for _, check := range s.Checks {
+		for _, check := range s.Checks() {
 			wire := &genhighbay.VerificationCheck{Name: check.Name, Passed: check.Passed}
 			if check.Diagnostic != "" {
 				wire.Diagnostic = &check.Diagnostic

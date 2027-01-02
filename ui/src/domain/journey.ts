@@ -53,7 +53,7 @@ export function isProposalOverview(proposal: ProposalAddress): boolean {
 // VerdictTab names the three inline sections inside Validate.
 export type VerdictTab = "overview" | "try" | "evidence";
 
-// VerificationCheckLink names one public check in the project that posted it.
+// VerificationCheckLink names one check in the project that posted it.
 // Invalid links keep their destination long enough to explain why it cannot open.
 export type VerificationCheckLink =
   | { kind: "check"; project: string; location: VerificationCheckLocation }

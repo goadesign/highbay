@@ -155,12 +155,12 @@ func TestStudioRepairPreservesLatePassAndRunningRunAcrossLockWindow(t *testing.T
 					},
 					verify.Suite{
 						ID: "race_suite", Environment: "sim",
-						Scenarios: []verify.Scenario{{ID: "public_check", Holdout: false}},
+						Scenarios: []verify.Scenario{{ID: "intake_check"}},
 					},
 					eval.Report{
 						SuiteID: "race_suite", Passed: passed,
 						Scenarios: []eval.ScenarioReport{{
-							ID: "public_check", StartedAt: acceptedAt, Passed: passed,
+							ID: "intake_check", StartedAt: acceptedAt, Passed: passed,
 							Result: &eval.Result{
 								Artifacts: art,
 								Checks:    []eval.Check{{Name: "services/intake/handler.go", Passed: passed}},
@@ -293,12 +293,12 @@ func TestStudioRepairNeverMutatesDroppedBuild(t *testing.T) {
 		},
 		verify.Suite{
 			ID: "drop_suite", Environment: "sim",
-			Scenarios: []verify.Scenario{{ID: "public_check", Holdout: false}},
+			Scenarios: []verify.Scenario{{ID: "intake_check"}},
 		},
 		eval.Report{
 			SuiteID: "drop_suite", Passed: false,
 			Scenarios: []eval.ScenarioReport{{
-				ID: "public_check", StartedAt: startedAt.Add(2 * time.Minute), Passed: false,
+				ID: "intake_check", StartedAt: startedAt.Add(2 * time.Minute), Passed: false,
 				Result: &eval.Result{
 					Artifacts: []eval.Artifact{{Name: "candidate:intake", URI: "sha256:aaa"}},
 					Checks:    []eval.Check{{Name: "services/intake/handler.go", Passed: false}},
@@ -524,12 +524,12 @@ func TestStudioRepairDoesNotDeadlockWorkspaceMuWithQueuedWriter(t *testing.T) {
 		},
 		verify.Suite{
 			ID: "lock_suite", Environment: "sim",
-			Scenarios: []verify.Scenario{{ID: "public_check", Holdout: false}},
+			Scenarios: []verify.Scenario{{ID: "intake_check"}},
 		},
 		eval.Report{
 			SuiteID: "lock_suite", Passed: false,
 			Scenarios: []eval.ScenarioReport{{
-				ID: "public_check", StartedAt: startedAt.Add(2 * time.Minute), Passed: false,
+				ID: "intake_check", StartedAt: startedAt.Add(2 * time.Minute), Passed: false,
 				Result: &eval.Result{
 					Artifacts: []eval.Artifact{{Name: "candidate:intake", URI: "sha256:aaa"}},
 					Checks:    []eval.Check{{Name: "services/intake/handler.go", Passed: false}},
@@ -608,8 +608,7 @@ func TestStudioRepairDoesNotDeadlockWorkspaceMuWithQueuedWriter(t *testing.T) {
 
 // TestStudioRepairRoutingSuiteErrorPathBoundaryAndStepFailClosed verifies:
 //   - SuiteError != "" or abnormal SuiteExit (e.g. 2) refuses narrowing and wakes
-//     all slices with NoticeVerificationRepair (even when only holdout or one
-//     public slice failed);
+//     all slices, even when the one failed scenario names its service;
 //   - scanSliceServicePaths rejects identifier-prefixed names such as
 //     external_services/intake/ while still matching /repo/services/intake/;
 //   - studioScenarioServices fails closed on unknown Area container keys,
@@ -722,7 +721,7 @@ func TestStudioRepairRoutingSuiteErrorPathBoundaryAndStepFailClosed(t *testing.T
 	targetID := addVerificationTargetFixture(t, &saved)
 
 	// 1. SuiteError != "" or abnormal SuiteExit (2) disables narrowing and
-	// uses NoticeVerificationRepair across every slice and slot.
+	// targets every slice and slot.
 	makeSuiteRun := func(suiteErr string, suiteExit int, scenarios []verify.Scenario, reports []eval.ScenarioReport) verifyrun.Run {
 		rep, rErr := verify.Assemble(
 			verify.Binding{
@@ -741,33 +740,22 @@ func TestStudioRepairRoutingSuiteErrorPathBoundaryAndStepFailClosed(t *testing.T
 		{Name: "candidate:intake", URI: "sha256:aaa"},
 		{Name: "candidate:triage", URI: "sha256:bbb"},
 	}
-	pubScenario := []verify.Scenario{{ID: "unmapped_pub", Holdout: false}}
-	pubReport := []eval.ScenarioReport{{
-		ID: "unmapped_pub", StartedAt: startedAt, Passed: false,
+	unmappedScenario := []verify.Scenario{{ID: "unmapped"}}
+	unmappedReport := []eval.ScenarioReport{{
+		ID: "unmapped", StartedAt: startedAt, Passed: false,
 		Result: &eval.Result{
 			Artifacts: art,
 			Checks:    []eval.Check{{Name: "services/intake/handler.go", Passed: false}},
 		},
 	}}
 
-	kindErr, svcsErr, slotsErr := studioFailedRepairTargets(saved, rec.systemEval, makeSuiteRun("judge calibration error", suitecmd.ExitFailed, pubScenario, pubReport))
-	assert.Equal(t, NoticeVerificationRepair, kindErr)
+	svcsErr, slotsErr := studioFailedRepairTargets(saved, rec.systemEval, makeSuiteRun("judge calibration error", suitecmd.ExitFailed, unmappedScenario, unmappedReport))
 	assert.ElementsMatch(t, []string{"intake", "triage"}, svcsErr, "SuiteError must disable narrowing")
 	assert.Len(t, slotsErr, 2)
 
-	kindExit2, svcsExit2, slotsExit2 := studioFailedRepairTargets(saved, rec.systemEval, makeSuiteRun("", 2, pubScenario, pubReport))
-	assert.Equal(t, NoticeVerificationRepair, kindExit2)
+	svcsExit2, slotsExit2 := studioFailedRepairTargets(saved, rec.systemEval, makeSuiteRun("", 2, unmappedScenario, unmappedReport))
 	assert.ElementsMatch(t, []string{"intake", "triage"}, svcsExit2, "abnormal SuiteExit must disable narrowing")
 	assert.Len(t, slotsExit2, 2)
-
-	holdScenario := []verify.Scenario{{ID: "secret_holdout", Holdout: true}}
-	holdReport := []eval.ScenarioReport{{
-		ID: "secret_holdout", StartedAt: startedAt, Passed: false,
-		Result: &eval.Result{Artifacts: art, Checks: []eval.Check{{Name: "hold", Passed: false}}},
-	}}
-	kindHoldErr, svcsHoldErr, _ := studioFailedRepairTargets(saved, rec.systemEval, makeSuiteRun("teardown crashed", 2, holdScenario, holdReport))
-	assert.Equal(t, NoticeVerificationRepair, kindHoldErr, "SuiteError with holdout failure uses general repair notice")
-	assert.ElementsMatch(t, []string{"intake", "triage"}, svcsHoldErr)
 
 	// 2. scanSliceServicePaths non-identifier prefix boundary check (including
 	// overlapping self-prefix when serviceKey itself is "services").
@@ -788,13 +776,13 @@ func TestStudioRepairRoutingSuiteErrorPathBoundaryAndStepFailClosed(t *testing.T
 	require.Len(t, scList, 3)
 	for _, sc := range scList {
 		run := makeSuiteRun("", suitecmd.ExitFailed,
-			[]verify.Scenario{{ID: sc.Scenario, Holdout: false}},
+			[]verify.Scenario{{ID: sc.Scenario}},
 			[]eval.ScenarioReport{{
 				ID: sc.Scenario, StartedAt: startedAt, Passed: false,
 				Result: &eval.Result{Artifacts: art, Checks: []eval.Check{{Name: "failed", Passed: false}}},
 			}},
 		)
-		_, svcs, slots := studioFailedRepairTargets(saved, rec.systemEval, run)
+		svcs, slots := studioFailedRepairTargets(saved, rec.systemEval, run)
 		assert.ElementsMatch(t, []string{"intake", "triage"}, svcs, "flow %s must fail closed to all slices", sc.Key)
 		assert.Len(t, slots, 2)
 	}

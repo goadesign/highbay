@@ -3,7 +3,7 @@
 // full candidate-vs-base contract verification gate (go.work, docs/design,
 // ContractFilesClosure, DesignDeps, importguard) enforced by both VerifyChange
 // and StartLiveTarget, verificationInputsCurrent Studio attempt/base_generation
-// binding, and holdout-safe Report.ForBuilders() Builder wakeup routing.
+// binding, and which Builders a failed report wakes.
 package controlplane
 
 import (
@@ -358,12 +358,10 @@ var reply string
 // TestStudioVerificationInputsCurrentAndRepairWakeupRouting verifies:
 //   - verificationInputsCurrent requires matching Studio AttemptID, BaseGeneration,
 //     and Plan.BaseCommit;
-//   - holdout-only verification failures wake ALL registered Builder slots
-//     identically with NoticeVerificationHoldout and zero holdout detail;
-//   - public verification failures naming services/<svc>/ wake only the owning
-//     Builder slot with NoticeVerificationRepair;
-//   - non-completed runs and public failures without a specific service path
-//     wake all registered Builder slots with NoticeVerificationRepair.
+//   - a failed scenario naming services/<svc>/ wakes only the owning Builder
+//     slot; and
+//   - a non-completed run, and a failed scenario that names no service path,
+//     wake every registered Builder slot.
 func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	t.Parallel()
 	runsDir := t.TempDir()
@@ -494,13 +492,14 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	missingBase.Plan.BaseCommit = ""
 	assert.False(t, cp.verificationInputsCurrent(rec, saved, true, missingBase), "missing BaseCommit must fail closed on Studio written-test run")
 
-	// Helper to assemble a real verify.Report with public and holdout scenarios.
-	makeReport := func(publicPassed, holdoutPassed bool, publicDiag, holdoutDiag string) verify.Report {
+	// Helper to assemble a real verify.Report with two scenarios outside the
+	// Story, so only the service paths in their diagnostics attribute a failure.
+	makeReport := func(triagePassed, escalationPassed bool, triageDiag, escalationDiag string) verify.Report {
 		t.Helper()
 		now := startedAt.Add(2 * time.Minute)
 		art := []eval.Artifact{{Name: "candidate:intake", URI: "sha256:aaa"}, {Name: "candidate:triage", URI: "sha256:bbb"}}
 		exitCode := 1
-		if publicPassed && holdoutPassed {
+		if triagePassed && escalationPassed {
 			exitCode = 0
 		}
 		rep, rErr := verify.Assemble(
@@ -516,30 +515,30 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 				ID:          "incident_suite",
 				Environment: "sim",
 				Scenarios: []verify.Scenario{
-					{ID: "public_flow", Holdout: false},
-					{ID: "secret_escalation_holdout", Holdout: true},
+					{ID: "triage_answers"},
+					{ID: "incident_escalates"},
 				},
 			},
 			eval.Report{
 				SuiteID: "incident_suite",
-				Passed:  publicPassed && holdoutPassed,
+				Passed:  triagePassed && escalationPassed,
 				Scenarios: []eval.ScenarioReport{
 					{
-						ID:        "public_flow",
+						ID:        "triage_answers",
 						StartedAt: now,
-						Passed:    publicPassed,
+						Passed:    triagePassed,
 						Result: &eval.Result{
 							Artifacts: art,
-							Checks:    []eval.Check{{Name: "public check", Passed: publicPassed, Diagnostic: publicDiag}},
+							Checks:    []eval.Check{{Name: "triage answered", Passed: triagePassed, Diagnostic: triageDiag}},
 						},
 					},
 					{
-						ID:        "secret_escalation_holdout",
+						ID:        "incident_escalates",
 						StartedAt: now,
-						Passed:    holdoutPassed,
+						Passed:    escalationPassed,
 						Result: &eval.Result{
 							Artifacts: art,
-							Checks:    []eval.Check{{Name: "holdout check", Passed: holdoutPassed, Diagnostic: holdoutDiag}},
+							Checks:    []eval.Check{{Name: "escalated", Passed: escalationPassed, Diagnostic: escalationDiag}},
 						},
 					},
 				},
@@ -547,41 +546,40 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 			exitCode,
 		)
 		require.NoError(t, rErr)
-		require.Equal(t, publicPassed && holdoutPassed, rep.Passed)
+		require.Equal(t, triagePassed && escalationPassed, rep.Passed)
 		return rep
 	}
 
-	// 1. Holdout-only failure MUST wake ALL Builder slots identically with
-	// NoticeVerificationHoldout, even though the raw holdout detail names services/triage/.
-	holdoutRun := verifyrun.Run{
+	// 1. A failure that names no service wakes every Builder slot.
+	const unattributedFinding = "the incident was not escalated"
+	unattributedRun := verifyrun.Run{
 		Request: currentReq,
 		State: verifyrun.State{
 			Kind:   verifyrun.StateCompleted,
-			Report: makeReport(true, false, "", "services/triage/handler.go missed escalation"),
+			Report: makeReport(true, false, "", unattributedFinding),
 		},
 	}
-	holdoutUnread, err := studioVerificationRepairUnread(saved, rec.systemEval, holdoutRun)
+	unattributedUnread, err := studioVerificationRepairUnread(saved, rec.systemEval, unattributedRun)
 	require.NoError(t, err)
-	require.Len(t, holdoutUnread, 2, "holdout-only failure must wake every Builder slot")
-	assert.Equal(t, "builder-1-abc", holdoutUnread[0].Handle)
-	assert.Equal(t, NoticeVerificationHoldout, holdoutUnread[0].NoticeKind)
-	assert.Equal(t, "builder-2-abc", holdoutUnread[1].Handle)
-	assert.Equal(t, NoticeVerificationHoldout, holdoutUnread[1].NoticeKind)
+	require.Len(t, unattributedUnread, 2, "a failure without an owner must wake every Builder slot")
+	assert.Equal(t, "builder-1-abc", unattributedUnread[0].Handle)
+	assert.Equal(t, NoticeVerificationRepair, unattributedUnread[0].NoticeKind)
+	assert.Equal(t, "builder-2-abc", unattributedUnread[1].Handle)
+	assert.Equal(t, NoticeVerificationRepair, unattributedUnread[1].NoticeKind)
 
-	// 2. Public failure naming services/triage/ wakes ONLY triage's Builder slot.
-	publicTriageRun := verifyrun.Run{
+	// 2. A failure naming services/triage/ wakes ONLY triage's Builder slot.
+	triageRun := verifyrun.Run{
 		Request: currentReq,
 		State: verifyrun.State{
 			Kind:   verifyrun.StateCompleted,
 			Report: makeReport(false, true, "services/triage/service.go returned 500", ""),
 		},
 	}
-	publicUnread, err := studioVerificationRepairUnread(saved, rec.systemEval, publicTriageRun)
+	triageUnread, err := studioVerificationRepairUnread(saved, rec.systemEval, triageRun)
 	require.NoError(t, err)
-	require.Len(t, publicUnread, 1, "public failure referencing services/triage/ wakes only triage's Builder")
-	assert.Equal(t, "builder-2-abc", publicUnread[0].Handle)
-	assert.Equal(t, NoticeVerificationRepair, publicUnread[0].NoticeKind)
-	assert.NotEqual(t, holdoutUnread[1].Generation, publicUnread[0].Generation)
+	require.Len(t, triageUnread, 1, "a failure referencing services/triage/ wakes only triage's Builder")
+	assert.Equal(t, "builder-2-abc", triageUnread[0].Handle)
+	assert.Equal(t, NoticeVerificationRepair, triageUnread[0].NoticeKind)
 
 	// 3. Not-completed run wakes all Builder slots with NoticeVerificationRepair.
 	notDoneRun := verifyrun.Run{
@@ -595,10 +593,10 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	assert.Equal(t, NoticeVerificationRepair, notDoneUnread[1].NoticeKind)
 
 	// 4. End-to-end through assignmentGenerations + reopenStudioSlicesForRepair:
-	// write the holdout-only run to runsDir, verify WorkerHasWork is true for ALL
-	// slots + Unread emits holdout notices, then verify reopenStudioSlicesForRepair
+	// write the unattributed run to runsDir, verify WorkerHasWork is true for ALL
+	// slots + Unread emits repair notices, then verify reopenStudioSlicesForRepair
 	// reopens BOTH slices identically, clears AssembledCommit, and is idempotent.
-	writeStudioRunOnDisk(t, runsDir, reportDir, holdoutRun)
+	writeStudioRunOnDisk(t, runsDir, reportDir, unattributedRun)
 	history, err := cp.readBuildRuns(t.Context(), rec.owner, saved)
 	require.NoError(t, err)
 	observed := WorkspaceTeam{Snapshot: &genhighbay.TeamSnapshot{Roles: []*genhighbay.TeamRoleState{
@@ -647,8 +645,10 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	require.True(t, ok, "a managed session needing attention has the same recovery as an attached one")
 	assert.Equal(t, "auth", attention.Reason)
 	require.NotNil(t, beforeRepair.Verification)
-	assert.Equal(t, []*genhighbay.VerificationFailure{{Reason: "A private acceptance test did not pass."}},
-		beforeRepair.Verification.LatestAttempt.FailureReasons)
+	assert.Equal(t, []*genhighbay.VerificationFailure{{
+		Reason: unattributedFinding,
+		Check:  &genhighbay.VerificationCheckLocation{ScenarioID: "incident_escalates", CheckIndex: 0},
+	}}, beforeRepair.Verification.LatestAttempt.FailureReasons)
 	endedState.agentWork = repairWorkFacts
 	requests = workspaceTerminalRequests(endedState)
 	require.Len(t, requests, 1, "a failed run routed to the stopped Builder needs recovery")
@@ -675,7 +675,7 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	assert.Equal(t, genhighbay.AgentStateKindStarting, restartingTeam.Snapshot.Roles[0].AgentState.Kind())
 
 	restartingTeam.EndedManagedWorkers["builder-1-abc"] = WorkerRestartAttempt{
-		TargetID: beforeRepair.Target.ID, Generation: holdoutUnread[0].Generation,
+		TargetID: beforeRepair.Target.ID, Generation: unattributedUnread[0].Generation,
 	}
 	afterRestartFails, failedRestartWork, err := cp.targetProgress(
 		t.Context(), cp.currentWorkspaceDir(), projectBuilds{Current: &saved}, testerCheckReading{},
@@ -709,8 +709,8 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	assert.True(t, assignments.WorkerHasWork["builder-1-abc"])
 	assert.True(t, assignments.WorkerHasWork["builder-2-abc"])
 	require.Len(t, assignments.Unread, 2)
-	assert.Equal(t, NoticeVerificationHoldout, assignments.Unread[0].NoticeKind)
-	assert.Equal(t, NoticeVerificationHoldout, assignments.Unread[1].NoticeKind)
+	assert.Equal(t, NoticeVerificationRepair, assignments.Unread[0].NoticeKind)
+	assert.Equal(t, NoticeVerificationRepair, assignments.Unread[1].NoticeKind)
 
 	ownerPrincipal := Principal{ID: "alice@example.com", CallerID: "builder-1-abc", Kind: CallerBuilder}
 	needsRepair1, err := cp.slotHasUnrepairedStudioFailure(t.Context(), saved, rec, ownerPrincipal.ID, 1)
@@ -732,52 +732,52 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 
 	require.NoError(t, reopenBuilderRepairForTest(cp, t.Context(), ownerPrincipal, card.ChangeID, cp.activeWorkspaceDir))
 	cp.mu.RLock()
-	reopenedHoldout, found, err := cp.cards.loadOpenBuild()
+	reopenedAll, found, err := cp.cards.loadOpenBuild()
 	cp.mu.RUnlock()
 	require.NoError(t, err)
 	require.True(t, found)
-	assert.Empty(t, reopenedHoldout.AssembledCommit, "holdout repair reopen must clear AssembledCommit")
-	assert.Equal(t, holdoutRun.Request.RunID, reopenedHoldout.LastRepairedRunID)
-	repairWork := reopenedHoldout.builderWork(1)
+	assert.Empty(t, reopenedAll.AssembledCommit, "reopening for repair must clear AssembledCommit")
+	assert.Equal(t, unattributedRun.Request.RunID, reopenedAll.LastRepairedRunID)
+	repairWork := reopenedAll.builderWork(1)
 	require.NotNil(t, repairWork)
-	assert.Equal(t, holdoutRun.Request.RunID, repairWork.RepairRunID)
-	afterRead := reopenedHoldout
-	afterRead.Slices = slices.Clone(reopenedHoldout.Slices)
+	assert.Equal(t, unattributedRun.Request.RunID, repairWork.RepairRunID)
+	afterRead := reopenedAll
+	afterRead.Slices = slices.Clone(reopenedAll.Slices)
 	afterRead.Slices[0].Read, afterRead.Slices[0].RepairNoticeKind = true, ""
 	assert.Equal(t, repairWork, afterRead.builderWork(1), "reading a repair keeps its checklist identity")
-	reopenedHoldout.Paused = true
+	reopenedAll.Paused = true
 	duringRepair, _, err := cp.targetProgress(
-		t.Context(), cp.currentWorkspaceDir(), projectBuilds{Current: &reopenedHoldout}, testerCheckReading{},
+		t.Context(), cp.currentWorkspaceDir(), projectBuilds{Current: &reopenedAll}, testerCheckReading{},
 		rec, WorkspaceTeam{}, buildVerificationEvidence{runs: history}, genhighbay.BuildDispositionKindBuilding,
 	)
 	require.NoError(t, err)
 	assert.Equal(t, "repairing", duringRepair.Phase)
 	assert.True(t, duringRepair.Paused)
 	require.NotNil(t, duringRepair.Verification)
-	assert.Equal(t, holdoutRun.Request.RunID, duringRepair.Verification.LatestAttempt.RunID)
+	assert.Equal(t, unattributedRun.Request.RunID, duringRepair.Verification.LatestAttempt.RunID)
 	assert.False(t, duringRepair.Verification.LatestAttempt.InputsCurrent)
-	reopenedHoldout.Paused = false
-	require.Len(t, reopenedHoldout.Slices, 2)
-	for _, sl := range reopenedHoldout.Slices {
-		assert.Equal(t, "active", sl.State, "holdout-only failure must reopen every slice identically")
+	reopenedAll.Paused = false
+	require.Len(t, reopenedAll.Slices, 2)
+	for _, sl := range reopenedAll.Slices {
+		assert.Equal(t, "active", sl.State, "a failure without an owner must reopen every slice")
 		assert.Empty(t, sl.SliceCommit)
 		assert.False(t, sl.Read)
-		assert.Equal(t, NoticeVerificationHoldout, sl.RepairNoticeKind)
+		assert.Equal(t, NoticeVerificationRepair, sl.RepairNoticeKind)
 	}
 	// Even after Slot 1 marks its reopened slice read before Supervise polls,
-	// sibling Slot 2 still receives NoticeVerificationHoldout in assignmentGenerations.
-	reopenedHoldout.Slices[0].Read = true
+	// sibling Slot 2 still receives the repair notice in assignmentGenerations.
+	reopenedAll.Slices[0].Read = true
 	cp.mu.Lock()
-	saveErr = cp.cards.saveOpenBuild(reopenedHoldout)
+	saveErr = cp.cards.saveOpenBuild(reopenedAll)
 	cp.mu.Unlock()
 	require.NoError(t, saveErr)
 	afterEarlyReopen, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	require.Len(t, afterEarlyReopen.Unread, 1)
 	assert.Equal(t, "builder-2-abc", afterEarlyReopen.Unread[0].Handle)
-	assert.Equal(t, NoticeVerificationHoldout, afterEarlyReopen.Unread[0].NoticeKind)
+	assert.Equal(t, NoticeVerificationRepair, afterEarlyReopen.Unread[0].NoticeKind)
 	t.Run("unreadable result leaves saved repair actionable", func(t *testing.T) {
-		resultPath := filepath.Join(runsDir, holdoutRun.Request.RunID, "result.json")
+		resultPath := filepath.Join(runsDir, unattributedRun.Request.RunID, "result.json")
 		result, err := os.ReadFile(resultPath)
 		require.NoError(t, err)
 		t.Cleanup(func() { assert.NoError(t, os.WriteFile(resultPath, result, 0o600)) })
@@ -792,12 +792,12 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 			}},
 			EndedManagedWorkers: map[string]WorkerRestartAttempt{"builder-2-abc": {}},
 		}
-		held := heldBuild{file: reopenedHoldout, record: rec}
+		held := heldBuild{file: reopenedAll, record: rec}
 		started, evidence, err := cp.readStartedBuildAt(t.Context(), rec.owner, held, "")
 		require.NoError(t, err)
 		require.Equal(t, genhighbay.BuildDispositionKindVerificationUnreadable, started.Taking.Kind())
 		progress, work, err := cp.targetProgress(
-			t.Context(), cp.currentWorkspaceDir(), projectBuilds{Current: &reopenedHoldout}, testerCheckReading{},
+			t.Context(), cp.currentWorkspaceDir(), projectBuilds{Current: &reopenedAll}, testerCheckReading{},
 			rec, team, evidence, started.Taking.Kind(),
 		)
 		require.NoError(t, err)
@@ -806,62 +806,62 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 		assert.Equal(t, genhighbay.AgentStateKindStarting, team.Snapshot.Roles[0].AgentState.Kind())
 	})
 
-	holdoutAssignment, err := getBuilderMaterial(cp, slot2Ctx)
+	unattributedWork, err := getBuilderMaterial(cp, slot2Ctx)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"A private acceptance test did not pass."}, holdoutAssignment.Findings)
+	assert.Equal(t, []string{unattributedFinding}, unattributedWork.Findings)
 
-	// 5. Targeted public failure referencing services/triage/ wakes & reopens ONLY
+	// 5. Targeted failure referencing services/triage/ wakes & reopens ONLY
 	// triage (slot 2), preserving intake (slot 1) as "checked".
 	saved.LastRepairedRunID = ""
 	cp.mu.Lock()
 	saveErr = cp.cards.saveOpenBuild(saved)
 	cp.mu.Unlock()
 	require.NoError(t, saveErr)
-	publicTriageRun.Request.RunID = strings.Repeat("b", 32)
-	publicTriageRun.Request.AcceptedAt = startedAt.Add(3 * time.Minute)
-	writeStudioRunOnDisk(t, runsDir, reportDir, publicTriageRun)
+	triageRun.Request.RunID = strings.Repeat("b", 32)
+	triageRun.Request.AcceptedAt = startedAt.Add(3 * time.Minute)
+	writeStudioRunOnDisk(t, runsDir, reportDir, triageRun)
 
-	slot1NeedsPublic, err := cp.slotHasUnrepairedStudioFailure(t.Context(), saved, rec, ownerPrincipal.ID, 1)
+	slot1NeedsTriage, err := cp.slotHasUnrepairedStudioFailure(t.Context(), saved, rec, ownerPrincipal.ID, 1)
 	require.NoError(t, err)
-	assert.False(t, slot1NeedsPublic, "clean intake slot 1 must not be marked for triage public failure")
-	slot2NeedsPublic, err := cp.slotHasUnrepairedStudioFailure(t.Context(), saved, rec, ownerPrincipal.ID, 2)
+	assert.False(t, slot1NeedsTriage, "clean intake slot 1 must not be marked for a triage failure")
+	slot2NeedsTriage, err := cp.slotHasUnrepairedStudioFailure(t.Context(), saved, rec, ownerPrincipal.ID, 2)
 	require.NoError(t, err)
-	assert.True(t, slot2NeedsPublic)
+	assert.True(t, slot2NeedsTriage)
 
 	require.NoError(t, reopenBuilderRepairForTest(cp, t.Context(), ownerPrincipal, card.ChangeID, cp.activeWorkspaceDir))
 	cp.mu.RLock()
-	reopenedPublic, found, err := cp.cards.loadOpenBuild()
+	reopenedTriage, found, err := cp.cards.loadOpenBuild()
 	cp.mu.RUnlock()
 	require.NoError(t, err)
 	require.True(t, found)
-	assert.Empty(t, reopenedPublic.AssembledCommit)
-	assert.Equal(t, publicTriageRun.Request.RunID, reopenedPublic.LastRepairedRunID)
-	assert.Equal(t, "checked", reopenedPublic.Slices[0].State, "clean sibling intake must remain checked")
-	assert.NotEmpty(t, reopenedPublic.Slices[0].SliceCommit)
-	assert.Equal(t, "active", reopenedPublic.Slices[1].State, "failing triage slice must reopen to active")
-	assert.Equal(t, 2, reopenedPublic.Slices[1].WorkerSlot)
-	assert.Equal(t, NoticeVerificationRepair, reopenedPublic.Slices[1].RepairNoticeKind)
-	assert.Empty(t, reopenedPublic.Slices[1].SliceCommit)
+	assert.Empty(t, reopenedTriage.AssembledCommit)
+	assert.Equal(t, triageRun.Request.RunID, reopenedTriage.LastRepairedRunID)
+	assert.Equal(t, "checked", reopenedTriage.Slices[0].State, "clean sibling intake must remain checked")
+	assert.NotEmpty(t, reopenedTriage.Slices[0].SliceCommit)
+	assert.Equal(t, "active", reopenedTriage.Slices[1].State, "failing triage slice must reopen to active")
+	assert.Equal(t, 2, reopenedTriage.Slices[1].WorkerSlot)
+	assert.Equal(t, NoticeVerificationRepair, reopenedTriage.Slices[1].RepairNoticeKind)
+	assert.Empty(t, reopenedTriage.Slices[1].SliceCommit)
 
-	// A local check can fail during the repair without resolving the public
+	// A local check can fail during the repair without resolving the
 	// verification finding that reopened the slice.
-	const publicFinding = "services/triage/service.go returned 500"
+	const triageFinding = "services/triage/service.go returned 500"
 	intakeWaiting, err := builderStateForTest(cp, WithPrincipal(t.Context(), ownerPrincipal))
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.BuilderWorkKindWaiting, intakeWaiting.kind, "intake has no triage repair")
 	assert.Equal(t, "sibling_slices", intakeWaiting.reason)
 	triage, err := getBuilderMaterial(cp, slot2Ctx)
 	require.NoError(t, err)
-	assert.Equal(t, []string{publicFinding}, triage.Findings)
+	assert.Equal(t, []string{triageFinding}, triage.Findings)
 	const localFinding = "The triage package did not compile."
-	require.NoError(t, cp.saveFailedSliceCheck(reopenedPublic.AttemptID, 2, "triage", 1, localFinding))
+	require.NoError(t, cp.saveFailedSliceCheck(reopenedTriage.AttemptID, 2, "triage", 1, localFinding))
 	triage, err = getBuilderMaterial(cp, slot2Ctx)
 	require.NoError(t, err)
-	assert.ElementsMatch(t, []string{publicFinding, localFinding}, triage.Findings)
-	require.NoError(t, cp.recordUnsealedPassingSliceCheck(reopenedPublic.AttemptID, 2, "triage"))
+	assert.ElementsMatch(t, []string{triageFinding, localFinding}, triage.Findings)
+	require.NoError(t, cp.recordUnsealedPassingSliceCheck(reopenedTriage.AttemptID, 2, "triage"))
 	triage, err = getBuilderMaterial(cp, slot2Ctx)
 	require.NoError(t, err)
-	assert.Equal(t, []string{publicFinding}, triage.Findings)
+	assert.Equal(t, []string{triageFinding}, triage.Findings)
 
 	// Updating dependencies advances the target of this same repair. The
 	// failed run still explains the assignment while the base is prepared
@@ -894,7 +894,7 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	saveProjectTargetFixture(t, cp, projectBuilds{Current: &withDependencies})
 	triage, err = getBuilderMaterial(cp, slot2Ctx)
 	require.NoError(t, err)
-	assert.Equal(t, []string{publicFinding}, triage.Findings)
+	assert.Equal(t, []string{triageFinding}, triage.Findings)
 	require.NotNil(t, triage.BaseGeneration)
 	assert.Equal(t, generation, *triage.BaseGeneration)
 	// Intake now has active work on the new base. Only triage can see the
@@ -935,11 +935,11 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "review_ready", ready.Phase)
 	require.NotNil(t, ready.Verification)
-	assert.Equal(t, publicTriageRun.Request.RunID, ready.Verification.LatestAttempt.RunID)
+	assert.Equal(t, triageRun.Request.RunID, ready.Verification.LatestAttempt.RunID)
 	assert.Equal(t, 3, ready.Verification.LatestAttempt.Number)
 	assert.Equal(t, []*genhighbay.VerificationFailure{{
 		Reason: "services/triage/service.go returned 500", ServiceKey: new("triage"),
-		Check: &genhighbay.VerificationCheckLocation{ScenarioID: "public_flow", CheckIndex: 0},
+		Check: &genhighbay.VerificationCheckLocation{ScenarioID: "triage_answers", CheckIndex: 0},
 	}},
 		ready.Verification.LatestAttempt.FailureReasons)
 
@@ -955,12 +955,12 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	assert.Equal(t, assembled, preservedPassed.AssembledCommit, "passed build must keep its AssembledCommit intact")
 
 	// An assignment cannot consume a repair read for a run from an older target.
-	staleRun := publicTriageRun
+	staleRun := triageRun
 	staleRun.Request.RunID = strings.Repeat("e", 32)
 	staleRun.Request.StoryContext.TargetID = strings.Repeat("f", 32)
 	writeStudioRunOnDisk(t, runsDir, reportDir, staleRun)
-	reopenedPublic.LastRepairedRunID = staleRun.Request.RunID
-	saveProjectTargetFixture(t, cp, projectBuilds{Current: &reopenedPublic})
+	reopenedTriage.LastRepairedRunID = staleRun.Request.RunID
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &reopenedTriage})
 	triage, err = getBuilderMaterial(cp, slot2Ctx)
 	assert.ErrorContains(t, err, "the saved verification run does not belong to this Builder repair")
 	assert.Nil(t, triage)
@@ -970,8 +970,8 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 // TestStudioRepairReopenAvoidsWorktreeBranchCollisionAndClosureSymlinks verifies:
 //   - reopenStudioSlicesForRepair keeps each Builder slot's most recently
 //     checked slice (the branch currently checked out in .highbay-build-<slot>)
-//     pinned to that exact slot on both 2-of-3 public failures and holdout-only
-//     reopens so no sibling worktree collides on git switch;
+//     pinned to that exact slot, whether a failure reopens two of three slices
+//     or every slice, so no sibling worktree collides on git switch;
 //   - sibling Builder unread repair generation stays identical before and after
 //     reopen so Supervise does not send duplicate pings; and
 //   - diffContractClosureEntries rejects symlinked closure roots and *_gen.go
@@ -1105,12 +1105,8 @@ func TestStudioRepairReopenAvoidsWorktreeBranchCollisionAndClosureSymlinks(t *te
 	targetID := addVerificationTargetFixture(t, &baseSaved)
 	gen1 := 1
 	ownerPrincipal := Principal{ID: "alice@example.com", CallerID: "builder-1", Kind: CallerBuilder}
-	makeRun := func(runID string, accepted time.Time, publicPassed, holdoutPassed bool, publicDiag string) verifyrun.Run {
+	makeFailedRun := func(runID string, accepted time.Time, diagnostic string) verifyrun.Run {
 		t.Helper()
-		exitCode := 1
-		if publicPassed && holdoutPassed {
-			exitCode = 0
-		}
 		art := []eval.Artifact{
 			{Name: "candidate:intake", URI: "sha256:a"},
 			{Name: "candidate:triage", URI: "sha256:b"},
@@ -1124,16 +1120,15 @@ func TestStudioRepairReopenAvoidsWorktreeBranchCollisionAndClosureSymlinks(t *te
 			},
 			verify.Suite{
 				ID: "suite", Environment: "sim",
-				Scenarios: []verify.Scenario{{ID: "pub", Holdout: false}, {ID: "hold", Holdout: true}},
+				Scenarios: []verify.Scenario{{ID: "smoke"}},
 			},
 			eval.Report{
-				SuiteID: "suite", Passed: publicPassed && holdoutPassed,
+				SuiteID: "suite",
 				Scenarios: []eval.ScenarioReport{
-					{ID: "pub", StartedAt: accepted, Passed: publicPassed, Result: &eval.Result{Artifacts: art, Checks: []eval.Check{{Name: "c", Passed: publicPassed, Diagnostic: publicDiag}}}},
-					{ID: "hold", StartedAt: accepted, Passed: holdoutPassed, Result: &eval.Result{Artifacts: art, Checks: []eval.Check{{Name: "h", Passed: holdoutPassed, Diagnostic: "holdout"}}}},
+					{ID: "smoke", StartedAt: accepted, Result: &eval.Result{Artifacts: art, Checks: []eval.Check{{Name: "c", Diagnostic: diagnostic}}}},
 				},
 			},
-			exitCode,
+			1,
 		)
 		require.NoError(t, rErr)
 		return verifyrun.Run{
@@ -1166,30 +1161,30 @@ func TestStudioRepairReopenAvoidsWorktreeBranchCollisionAndClosureSymlinks(t *te
 		require.NoError(t, sErr)
 	}
 
-	// Case A: 2-of-3 public failure (services/intake/ + services/audit/, NOT triage).
+	// Case A: 2-of-3 failure (services/intake/ + services/audit/, NOT triage).
 	// Slot 1 MUST keep audit (currently checked out in .highbay-build-1); Slot 2 gets intake!
 	saveOpen(baseSaved)
-	pubRun := makeRun(strings.Repeat("d", 32), startedAt.Add(4*time.Minute), false, true, "services/intake/a.go and services/audit/b.go failed")
-	writeStudioRunOnDisk(t, runsDir, reportDir, pubRun)
+	twoRun := makeFailedRun(strings.Repeat("d", 32), startedAt.Add(4*time.Minute), "services/intake/a.go and services/audit/b.go failed")
+	writeStudioRunOnDisk(t, runsDir, reportDir, twoRun)
 
 	require.NoError(t, reopenBuilderRepairForTest(cp, t.Context(), ownerPrincipal, card.ChangeID, cp.activeWorkspaceDir))
 	cp.mu.RLock()
-	reopenedPub, found, err := cp.cards.loadOpenBuild()
+	reopenedTwo, found, err := cp.cards.loadOpenBuild()
 	cp.mu.RUnlock()
 	require.NoError(t, err)
 	require.True(t, found)
-	assert.Equal(t, "active", reopenedPub.Slices[2].State)
-	assert.Equal(t, 1, reopenedPub.Slices[2].WorkerSlot, "Slot 1 must keep currently checked-out audit branch")
-	assert.Equal(t, "checked", reopenedPub.Slices[1].State, "clean triage stays checked")
-	assert.Equal(t, "active", reopenedPub.Slices[0].State)
-	assert.Equal(t, 2, reopenedPub.Slices[0].WorkerSlot, "idle Slot 2 takes intake (not audit)")
+	assert.Equal(t, "active", reopenedTwo.Slices[2].State)
+	assert.Equal(t, 1, reopenedTwo.Slices[2].WorkerSlot, "Slot 1 must keep currently checked-out audit branch")
+	assert.Equal(t, "checked", reopenedTwo.Slices[1].State, "clean triage stays checked")
+	assert.Equal(t, "active", reopenedTwo.Slices[0].State)
+	assert.Equal(t, 2, reopenedTwo.Slices[0].WorkerSlot, "idle Slot 2 takes intake (not audit)")
 
-	// Case B: Holdout-only failure reopening all 3 slices.
+	// Case B: A failure naming no service reopens all 3 slices.
 	// Slot 1 MUST keep audit, Slot 2 MUST keep triage, and intake enters queued.
 	// Also verify Slot 2's unread generation matches before and after reopen (no duplicate ping).
 	saveOpen(baseSaved)
-	holdRun := makeRun(strings.Repeat("e", 32), startedAt.Add(5*time.Minute), true, false, "")
-	writeStudioRunOnDisk(t, runsDir, reportDir, holdRun)
+	everyRun := makeFailedRun(strings.Repeat("e", 32), startedAt.Add(5*time.Minute), "the incident was not escalated")
+	writeStudioRunOnDisk(t, runsDir, reportDir, everyRun)
 
 	beforeReopen, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
@@ -1203,16 +1198,16 @@ func TestStudioRepairReopenAvoidsWorktreeBranchCollisionAndClosureSymlinks(t *te
 
 	require.NoError(t, reopenBuilderRepairForTest(cp, t.Context(), ownerPrincipal, card.ChangeID, cp.activeWorkspaceDir))
 	cp.mu.RLock()
-	reopenedHold, found, err := cp.cards.loadOpenBuild()
+	reopenedEvery, found, err := cp.cards.loadOpenBuild()
 	cp.mu.RUnlock()
 	require.NoError(t, err)
 	require.True(t, found)
-	assert.Equal(t, "active", reopenedHold.Slices[2].State)
-	assert.Equal(t, 1, reopenedHold.Slices[2].WorkerSlot, "Slot 1 keeps audit on holdout reopen")
-	assert.Equal(t, "active", reopenedHold.Slices[1].State)
-	assert.Equal(t, 2, reopenedHold.Slices[1].WorkerSlot, "Slot 2 keeps triage on holdout reopen")
-	assert.Equal(t, "queued", reopenedHold.Slices[0].State, "earlier intake slice enters queued rather than colliding with Slot 1's worktree")
-	assert.Empty(t, reopenedHold.Slices[0].RepairNoticeKind, "queued slice must leave RepairNoticeKind empty so claiming it generates a fresh per-service wakeup")
+	assert.Equal(t, "active", reopenedEvery.Slices[2].State)
+	assert.Equal(t, 1, reopenedEvery.Slices[2].WorkerSlot, "Slot 1 keeps audit when every slice reopens")
+	assert.Equal(t, "active", reopenedEvery.Slices[1].State)
+	assert.Equal(t, 2, reopenedEvery.Slices[1].WorkerSlot, "Slot 2 keeps triage when every slice reopens")
+	assert.Equal(t, "queued", reopenedEvery.Slices[0].State, "earlier intake slice enters queued rather than colliding with Slot 1's worktree")
+	assert.Empty(t, reopenedEvery.Slices[0].RepairNoticeKind, "queued slice must leave RepairNoticeKind empty so claiming it generates a fresh per-service wakeup")
 
 	afterReopen, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
@@ -1225,7 +1220,7 @@ func TestStudioRepairReopenAvoidsWorktreeBranchCollisionAndClosureSymlinks(t *te
 	assert.Equal(t, slot2BeforeGen, slot2AfterGen, "pre-reopen and post-reopen repair generation must match to prevent duplicate sibling pings")
 
 	// When Slot 1 finishes audit and claims queued intake, intake MUST generate a
-	// fresh unread generation distinct from Slot 1's initial holdout wakeup.
+	// fresh unread generation distinct from Slot 1's initial wakeup.
 	var slot1InitialGen string
 	for _, u := range beforeReopen.Unread {
 		if u.Handle == "builder-1" {
@@ -1233,17 +1228,17 @@ func TestStudioRepairReopenAvoidsWorktreeBranchCollisionAndClosureSymlinks(t *te
 		}
 	}
 	require.NotEmpty(t, slot1InitialGen)
-	reopenedHold.Slices[2].State = "checked"
-	reopenedHold.Slices[2].SliceCommit = strings.Repeat("a", 40)
-	reopenedHold.Slices[2].TreeDigest = strings.Repeat("b", 40)
-	reopenedHold.Slices[2].ProofDigest = strings.Repeat("c", 64)
-	reopenedHold.Slices[2].Read = true
-	reopenedHold.Slices[2].RepairNoticeKind = ""
-	reopenedHold.Slices[0].State = "active"
-	reopenedHold.Slices[0].WorkerSlot = 1
-	reopenedHold.Slices[0].WorkerHandle = "builder-1"
-	reopenedHold.Slices[0].Read = false
-	saveOpen(reopenedHold)
+	reopenedEvery.Slices[2].State = "checked"
+	reopenedEvery.Slices[2].SliceCommit = strings.Repeat("a", 40)
+	reopenedEvery.Slices[2].TreeDigest = strings.Repeat("b", 40)
+	reopenedEvery.Slices[2].ProofDigest = strings.Repeat("c", 64)
+	reopenedEvery.Slices[2].Read = true
+	reopenedEvery.Slices[2].RepairNoticeKind = ""
+	reopenedEvery.Slices[0].State = "active"
+	reopenedEvery.Slices[0].WorkerSlot = 1
+	reopenedEvery.Slices[0].WorkerHandle = "builder-1"
+	reopenedEvery.Slices[0].Read = false
+	saveOpen(reopenedEvery)
 	afterClaimQueued, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	var slot1QueuedGen string
@@ -1272,8 +1267,8 @@ func TestStudioRepairReopenAvoidsWorktreeBranchCollisionAndClosureSymlinks(t *te
 	equalized.Slices[0].LastCheckAt = &t3
 	equalized.Slices[2].LastCheckAt = &t3
 	saveOpen(equalized)
-	pubEqRun := makeRun(strings.Repeat("f", 32), startedAt.Add(6*time.Minute), false, true, "services/intake/a.go and services/audit/b.go failed")
-	writeStudioRunOnDisk(t, runsDir, reportDir, pubEqRun)
+	equalizedRun := makeFailedRun(strings.Repeat("f", 32), startedAt.Add(6*time.Minute), "services/intake/a.go and services/audit/b.go failed")
+	writeStudioRunOnDisk(t, runsDir, reportDir, equalizedRun)
 
 	require.NoError(t, reopenBuilderRepairForTest(cp, t.Context(), ownerPrincipal, card.ChangeID, cp.activeWorkspaceDir))
 	cp.mu.RLock()

@@ -216,10 +216,10 @@ var BuildWorkerBlocker = Type("BuildWorkerBlocker", func() {
 	Required("worker", "blocker")
 })
 
-// VerificationCheckLocation locates a public check within one saved report.
+// VerificationCheckLocation locates a check within one saved report.
 var VerificationCheckLocation = Type("VerificationCheckLocation", func() {
-	Description("Identifies one check in a saved report by its public scenario and position in that scenario's original check order.")
-	Attribute("scenario_id", String, "Identifier of the public scenario that ran the check.", func() { MinLength(1) })
+	Description("Identifies one check in a saved report by its scenario and position in that scenario's original check order.")
+	Attribute("scenario_id", String, "Identifier of the scenario that ran the check.", func() { MinLength(1) })
 	Attribute("check_index", Int, "Zero-based position in the saved scenario's complete, unfiltered check list.", func() { Minimum(0) })
 	Required("scenario_id", "check_index")
 })
@@ -239,14 +239,14 @@ var VerificationRepairBuilder = Type("VerificationRepairBuilder", func() {
 
 // VerificationFailure summarizes a check failure in the build's repair view.
 var VerificationFailure = Type("VerificationFailure", func() {
-	Description("A concise explanation safe to share with the team. Hidden test names and diagnostics never appear.")
+	Description("A concise explanation of one failure, for the user and the team.")
 	Attribute("reason", String, "The reason this attempt could not pass or finish.", func() {
 		MinLength(1)
 		MaxLength(240)
 	})
 	Attribute("flow_key", String, "Agreed flow checked by the failed scenario, when the run records an exact match.")
 	Attribute("service_key", String, "Agreed service checked by the failure, when the run records an exact match.")
-	Attribute("check", VerificationCheckLocation, "Check represented by this row, when the reason comes from one public assertion.")
+	Attribute("check", VerificationCheckLocation, "Check represented by this row, when the reason comes from one assertion.")
 	Attribute("builder", VerificationRepairBuilder, "Builder who can receive a reply about this check. Omitted when there is no single current repair assignment.")
 	Required("reason")
 })
@@ -259,7 +259,7 @@ var VerificationAttempt = Type("VerificationAttempt", func() {
 	Attribute("target_id", BuildTargetID, "The accepted target checked by this attempt.")
 	Attribute("failure_reasons", ArrayOf(VerificationFailure), "A bounded summary for a failed or unfinished attempt. Open the result for the full report.", func() { MaxLength(3) })
 	Attribute("missing_required_test_count", Int,
-		"Number of required public Story scenarios the suite did not declare. Returned only when the completed report omitted one or more known requirements.",
+		"Number of required Story scenarios the suite did not declare. Returned only when the completed report omitted one or more known requirements.",
 		func() { Minimum(1) })
 	Attribute("startup_failure", VerificationStartupFailure, "The approved service or local dependency the person needs to address before retrying startup.")
 	Required("number", "target_id", "failure_reasons")

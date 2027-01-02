@@ -77,9 +77,6 @@ func TestGeneratedProgramRunsTheStarterSuite(t *testing.T) {
 	declared := describeEvalSuite(t, bin)
 	assert.Equal(t, []string{"prices_tea", "unknown_item", "prices_cookie"}, scenarioIDs(declared))
 	assert.Equal(t, "scripted-model", declared.Environment)
-	for _, sc := range declared.Scenarios {
-		assert.NotContains(t, sc.Tags, "holdout", "the starter hides no scenario")
-	}
 
 	artifact := filepath.Join(t.TempDir(), "shop")
 	require.NoError(t, os.WriteFile(artifact, []byte("stand-in program under test"), 0o700))
