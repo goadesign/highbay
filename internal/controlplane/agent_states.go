@@ -13,23 +13,29 @@ import (
 // registered agent before a reader presents that agent's state or actions.
 func composeAgentStates(team WorkspaceTeam, work roleAttentionContext) {
 	for _, role := range team.Snapshot.Roles {
-		role.AgentState = teamAgentState(team, role, work)
+		state, owesWork := teamAgentState(team, role, work)
+		role.AgentState = state
 		recovery, needed := role.AgentState.AsRecovery()
 		recovering := needed && recovery.Reason != "not_started" && recovery.Reason != "launch_failed"
+		hasAssignment := roleHasAssignment(role)
+		if role.Role == "builder" {
+			hasAssignment = owesWork
+		}
 		role.LaunchAction = agentstate.LaunchAction(agentstate.LaunchFacts{
 			Role:          role.Role,
 			Availability:  role.Availability,
-			HasAssignment: roleHasAssignment(role),
+			HasAssignment: hasAssignment,
 			Launching:     role.AgentState.Kind() == genhighbay.AgentStateKindStarting,
 			Recovering:    recovering,
 		})
 	}
 }
 
-// teamAgentState uses the same state decision in the workspace, Build and CLI.
+// teamAgentState returns the shared agent state and whether current work still
+// needs the agent. Builder launch admission uses the same saved work.
 func teamAgentState(
 	team WorkspaceTeam, role *genhighbay.TeamRoleState, work roleAttentionContext,
-) genhighbay.AgentState {
+) (genhighbay.AgentState, bool) {
 	activity := team.ObservedWork[role.Handle]
 	pending := team.PendingActivities[RoleActivityKey(role.Role, role.Handle)]
 	observation := activity.Observation
@@ -74,7 +80,7 @@ func teamAgentState(
 	case "test_repair", "legacy_cleanup":
 		saved.Owed = pending || observation.LaunchFailed || observation.Phase == "error"
 	}
-	return agentstate.Decide(observation, saved)
+	return agentstate.Decide(observation, saved), saved.Owed
 }
 
 // workerBelongsToTarget uses the current saved binding when a paused build has
@@ -108,7 +114,7 @@ func (work roleAttentionContext) builderOwesWork(
 ) bool {
 	build := work.builds.Current
 	if build == nil || work.activeTargetID == "" || build.TestWriterOnly || build.workerWaitReason() != "" ||
-		!roleHasAssignment(role) || !workerBelongsToTarget(role, observed, work) {
+		!workerBelongsToTarget(role, observed, work) {
 		return false
 	}
 	slot, registered := resolveBuilderSlot(*build, role.Handle)

@@ -908,7 +908,7 @@ func activityForObservedRole(
 		work.architectOwesWork = work.architectOwesWork || brief.architectActsNext()
 	}
 	team := WorkspaceTeam{ObservedWork: map[string]ObservedWorkspaceWork{role.Handle: withFixturePrompt(role, observed)}}
-	copy.AgentState = teamAgentState(team, &copy, work)
+	copy.AgentState, _ = teamAgentState(team, &copy, work)
 	return selectAgentActivity(&copy, observed, briefs, updates, false)
 }
 

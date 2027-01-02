@@ -59,7 +59,7 @@ func workspaceRoleAttention(state genhighbay.AgentState) (kind, summary string, 
 func buildWorkerBlocker(
 	role *genhighbay.TeamRoleState, team WorkspaceTeam, ctx roleAttentionContext,
 ) (genhighbay.BuildWorkerBlock, bool) {
-	state := teamAgentState(team, role, ctx)
+	state, _ := teamAgentState(team, role, ctx)
 	kind, _, needs := workspaceRoleAttention(state)
 	if !needs {
 		return genhighbay.BuildWorkerBlock{}, false
@@ -158,7 +158,7 @@ func architectRecoveryNeedsWork(team WorkspaceTeam) bool {
 		if role == nil || role.Role != "guide" {
 			continue
 		}
-		state := teamAgentState(team, role, roleAttentionContext{architectOwesWork: true})
+		state, _ := teamAgentState(team, role, roleAttentionContext{architectOwesWork: true})
 		recovery, failed := state.AsRecovery()
 		return failed && recovery.Reason == "session_failed"
 	}
