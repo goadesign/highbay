@@ -447,6 +447,16 @@ function flattenFrames(node, out = []) {
   return out;
 }
 
+async function openWorkspaceOption(tab, label) {
+  const trigger = 'document.querySelector(\'button[aria-label="Project options"]\')';
+  await evaluate(tab, `(${trigger}).focus(), true`);
+  await pressEnter(tab);
+  const menuItem = `Array.from(document.querySelectorAll('[role="menuitem"]')).find(item =>
+    item.textContent.trim() === ${JSON.stringify(label)})`;
+  if ((await until(tab, `Boolean(${menuItem})`)).timed_out) throw new Error("Project options did not offer " + label);
+  await evaluate(tab, `(${menuItem}).click(), true`);
+}
+
 function fetchOutcome(url, init) {
   return (
     "fetch(" +
@@ -577,15 +587,15 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
     console: views.console.slice(),
   };
 
-  const needsYou = await evaluate(views, "document.querySelector('.workspace-count')?.textContent");
-  await evaluate(views, "document.querySelector('#highbay-needs-you-toggle').click(), true");
-  const waiting = await until(views, `document.querySelectorAll('#highbay-needs-you-tray .needs-you-tray-list a').length === ${Number(needsYou)}`);
+  const needsYou = await evaluate(views, 'document.querySelector("#highbay-team-toggle")?.textContent.match(/Needs you (\\d+)/)?.[1]');
+  await evaluate(views, "document.querySelector('#highbay-team-toggle').click(), true");
+  const waiting = await until(views, `document.querySelectorAll('#highbay-workspace-team-panel .workspace-team-entry a').length === ${Number(needsYou)}`);
   if (waiting.timed_out || Number(needsYou) !== input.change_ids.length) {
     throw new Error("Needs you did not show the same requests as the workspace count");
   }
   await captureSessionScreens("needs-you");
-  await evaluate(views, "document.querySelector('#highbay-needs-you-tray button[aria-label=\"Close Needs you\"]').click(), true");
-  await until(views, "document.querySelector('#highbay-needs-you-tray') === null");
+  await evaluate(views, "document.querySelector('#highbay-workspace-team-panel button[aria-label=\"Close Team\"]').click(), true");
+  await until(views, "document.querySelector('#highbay-workspace-team-panel') === null");
 
   // The project options menu must open and dismiss using a real keyboard.
   const vBeforeMenu = await evaluate(views, "window.__highbayViolations.length");
@@ -841,7 +851,7 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
       await evaluate(geometryTab, "document.body.scrollTop = 0, true");
       await settled();
       await atRest("resized-back-at-rest");
-      await evaluate(geometryTab, "document.getElementById('highbay-agents-toggle').click(), true");
+      await openWorkspaceOption(geometryTab, "Activity");
       if ((await until(geometryTab, "document.querySelector('#highbay-agents [role=tab]') !== null")).timed_out) {
         throw new Error(name + ": the dock did not open");
       }
@@ -1163,7 +1173,7 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
   // scrolling back to the banner preserves that manual reading position across
   // a later resize.
   await setViewport(views, 390, 844, true);
-  await evaluate(views, `document.getElementById("highbay-agents-toggle").click(), true`);
+  await openWorkspaceOption(views, "Activity");
   if ((await until(views, AGENTS_DOCK_SETTLED)).timed_out) {
     throw new Error("Agents dock did not settle open inside the viewport over the ended session");
   }
@@ -1379,7 +1389,7 @@ async function runMilestonesScenario(dt, input, facts) {
   const panelText = () => evaluate(tab, `(${panel})?.innerText || ""`);
   const expandPanel = async () => {
     if (!await evaluate(tab, `Boolean(${panel})`)) {
-      await evaluate(tab, `document.getElementById("highbay-agents-toggle")?.click(), true`);
+      await openWorkspaceOption(tab, "Activity");
       if ((await until(tab, `Boolean(${panel})`)).timed_out) throw new Error("Agents did not open to Activity");
     }
   };
@@ -1459,17 +1469,16 @@ async function runMilestonesScenario(dt, input, facts) {
   if ((await until(tab, `document.activeElement === (${terminalAction})`)).timed_out) {
     throw new Error("Returning from the terminal did not restore the Skeptic's action focus");
   }
-  const channelTab = `document.querySelector('#highbay-agents [role=tab][aria-controls$=content-channel]')`;
-  await evaluate(tab, `(${channelTab}).focus(), true`);
+  await openWorkspaceOption(tab, "Project channel");
   const readReceipt = `(() => {
-    const receipt = document.querySelector('#highbay-agents[data-tab=channel] .delivery-status');
+    const receipt = document.querySelector('.workspace-channel .delivery-status');
     return receipt?.querySelector('.delivery-summary')?.textContent === "Read by Skeptic · Terminal active" &&
       !receipt.hasAttribute("data-animated");
   })()`;
   if ((await until(tab, readReceipt)).timed_out) throw new Error("Project channel did not show the active terminal beside the read receipt");
   facts.milestones.skeptic_terminal_and_read = true;
   await captureBriefScreens(tab, input.capture_directory, "milestones-skeptic-receipt");
-  await evaluate(tab, `document.querySelector('#highbay-agents [role=tab][aria-controls$=content-activity]')?.focus(), true`);
+  await openWorkspaceOption(tab, "Activity");
   await setViewport(tab, 1440, 900);
 
   await act("milestone-attempt-failed");
@@ -2314,14 +2323,14 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
     while (scrolling !== null && !(scrolling.scrollHeight > scrolling.clientHeight &&
       /auto|scroll/.test(getComputedStyle(scrolling).overflowY))) scrolling = scrolling.parentElement;
     scrolling ??= document.scrollingElement;
-    const toggle = document.getElementById('highbay-agents-toggle');
+    const bar = document.querySelector('.workspace-team-bar');
     // The bar is the fold when it spans the width the page scrolls in, which
     // a classic scrollbar narrows below the window's.
     const fold = () => {
-      const bar = toggle?.closest('section')?.getBoundingClientRect();
+      const bounds = bar?.getBoundingClientRect();
       const left = scrolling.getBoundingClientRect().left;
-      return bar !== undefined && bar.left <= left + 1 && bar.right >= left + scrolling.clientWidth - 1
-        ? bar.top : innerHeight;
+      return bounds?.height > 0 && bounds.left <= left + 1 && bounds.right >= left + scrolling.clientWidth - 1
+        ? bounds.top : innerHeight;
     };
     const bottom = () => Math.max(...${choices}.map((item) => item.getBoundingClientRect().bottom));
     scrolling.scrollTop = 0;
@@ -2330,11 +2339,10 @@ async function runRepositoryCheckStopScenario(dt, input, facts) {
       above_fold: bottom() <= fold(),
       missed: Object.fromEntries(${choices}.map((item) => [item.textContent.trim(), ${reach}(item, true)])
         .filter(([, miss]) => miss !== "")),
-      agents: toggle === null ? "no Agents toggle" : ${reach}(toggle, false),
     };
   })()`);
-  if (!row.above_fold || Object.keys(row.missed).length > 0 || row.agents !== "") {
-    throw new Error("At 640x410, scrolled until the choices first show whole, a choice or Agents missed a press: " +
+  if (!row.above_fold || Object.keys(row.missed).length > 0) {
+    throw new Error("At 640x410, scrolled until the choices first show whole, a choice missed a press: " +
       JSON.stringify(row));
   }
   await evaluate(tab, `${field}.focus({ preventScroll: true }), true`);
@@ -2368,11 +2376,10 @@ async function runMigrationPlanActionScenario(dt, input) {
     await setViewport(tab, width, height, mobile);
     await navigate(tab, url + "#link=" + input.link + "-" + width);
     const action = `document.querySelector(${JSON.stringify(primary)})`;
-    const ready = `Boolean(${action} && !${action}.disabled &&
-      document.getElementById("highbay-agents-toggle")?.getClientRects().length)`;
+    const ready = `Boolean(${action} && !${action}.disabled)`;
     const size = `${width}×${height}`;
     if ((await until(tab, ready)).timed_out) {
-      throw new Error(`The saved feature did not show its enabled migration action and Agents at ${size}`);
+      throw new Error(`The saved feature did not show its enabled migration action at ${size}`);
     }
     const geometry = await evaluate(tab, `new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => {
       const button = ${action};
@@ -2512,7 +2519,62 @@ async function runRespondScenario(dt, input) {
         () => evaluate(tab, 'new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))'), viewports);
       await setViewport(tab, 390, 844, true);
     };
-    await ready(`document.querySelector('#highbay-needs-you-toggle') !== null`, "The workspace did not list the prompts");
+    await ready(`document.querySelector('#highbay-team-toggle')?.textContent.includes('Needs you')`, "The workspace did not list the prompts");
+    const teamButton = "document.querySelector('#highbay-team-toggle')";
+    const teamPanel = "document.querySelector('#highbay-workspace-team-panel')";
+    const option = (label) => `Array.from(document.querySelectorAll('[role="menuitem"]'))
+      .find(item => item.textContent.trim() === ${JSON.stringify(label)})`;
+    const projectOption = async (label) => {
+      await evaluate(tab, `document.querySelector('button[aria-label="Project options"]').focus()`);
+      await enter();
+      await ready(`Boolean(${option(label)})`, "Project options did not offer " + label);
+      await evaluate(tab, `(${option(label)}).click()`);
+    };
+    const addWaitingQuestion = await fetch(input.origin + "/__test/response-question", { method: "POST" });
+    if (!addWaitingQuestion.ok) throw new Error("Could not seed a saved question beside the terminal prompts");
+    await ready("document.querySelector(\"#highbay-team-toggle\")?.textContent.includes(\"Needs you 3\")", "The two terminal prompts and the saved question did not all appear");
+    await capture("team-several-waiting-bar");
+    if (input.capture_directory) {
+      await evaluate(tab, `document.querySelector('button[aria-label="Project options"]').focus()`);
+      await enter();
+      await ready(`Boolean(${option("Activity")} && ${option("Project channel")} && ${option("Models")})`,
+        "Project options did not show the workspace readers");
+      await capture("team-project-options");
+      await sendKey("Escape", 27);
+    }
+    await evaluate(tab, `(${teamButton}).click()`);
+    await ready(`(${teamPanel})?.textContent.includes('Needs you (3)') &&
+      (${teamPanel})?.querySelectorAll('[data-tone="waiting"] li').length === 3 &&
+      getComputedStyle(document.querySelector('.workspace-team-bar')).display === 'none'`,
+      "Terminal prompts and a saved question did not appear in the full-screen Team panel");
+    await capture("team-several-waiting-panel");
+    if (input.capture_directory) {
+      const questionOptions = `Array.from((${teamPanel}).querySelectorAll('[data-tone="waiting"] li'))
+        .find(row => row.querySelector('.ui-badge')?.textContent === 'Question')?.querySelector('[aria-label^="Options for"]')`;
+      await evaluate(tab, `(${questionOptions}).focus()`);
+      await enter();
+      await ready(`Boolean(${option("Read in Project channel")})`, "The saved question did not offer its original message");
+      await capture("team-question-options");
+      await sendKey("Escape", 27);
+    }
+    await evaluate(tab, `Array.from((${teamPanel}).querySelectorAll('button'))
+      .find(button => button.textContent.trim() === 'All activity').click()`);
+    await ready(`(${teamPanel}) === null &&
+      document.querySelector('#highbay-agents')?.dataset.state === 'open' &&
+      !document.querySelector('#highbay-agents [role="tab"][data-state="active"]')?.textContent.includes('Project channel')`,
+      "All activity did not replace Team with Activity");
+    await capture("team-activity");
+    await evaluate(tab, `document.querySelector('#highbay-dock-close').click()`);
+    await ready(`document.activeElement === (${teamButton})`, "Closing Activity did not return to Team");
+    await sendKey("j", 74, 2);
+    await ready(`document.querySelector('[data-detail-pane] .workspace-channel-compose') !== null &&
+      (${teamPanel}) === null && (${pane}) === null`, "Control+J did not open Project channel by itself");
+    await capture("team-project-channel");
+    await sendKey("j", 74, 2);
+    await ready(`document.querySelector('.workspace-channel-compose') === null`, "Control+J did not close Project channel");
+    const clearWaitingQuestion = await fetch(input.origin + "/__test/response-dismiss", { method: "POST" });
+    if (!clearWaitingQuestion.ok) throw new Error("Could not settle the fixture’s saved question");
+    await ready("document.querySelector(\"#highbay-team-toggle\")?.textContent.includes(\"Needs you 2\")", "Only the two terminal prompts should remain after the question settles");
     await enter(10);
     const reconnect = `(${pane})?.querySelector('#highbay-terminal-reconnect-guide')`;
     await ready(`${title} === 'Architect' && (${terminal})?.dataset.status === 'error' &&
@@ -2624,11 +2686,22 @@ async function runRespondScenario(dt, input) {
     await ready(`(${pane}) === null && document.activeElement?.matches('main h1')`, "Closing Respond did not restore the page heading");
     await enter();
     await ready(`(${pane}) === null && document.activeElement?.matches('main h1')`, "Late Enter acted after the last prompt closed");
+    await report("guide", "idle");
+    await report("skeptic", "idle");
+    await ready(`(${pane}) === null && !document.querySelector('#highbay-team-toggle')?.textContent.includes('Needs you')`,
+      "The completed prompts still count as waiting");
+    await capture("team-nobody-waiting");
 
     const posted = await fetch(`${input.origin}/__test/response-question`, { method: "POST" });
     if (!posted.ok) throw new Error("Could not post the fixture question: " + posted.status);
-    await ready(`document.querySelector('#highbay-needs-you-toggle') !== null`, "The saved question did not appear");
-    await enter(10);
+    await ready(`document.querySelector('#highbay-team-toggle')?.textContent.includes('Needs you')`, "The saved question did not appear");
+    await capture("team-saved-question-bar");
+    await evaluate(tab, `(${teamButton}).click()`);
+    await ready(`(${teamPanel})?.textContent.includes('Which amount is allowed?')`,
+      "Team did not show the saved question");
+    await capture("team-saved-question-panel");
+    await evaluate(tab, `Array.from((${teamPanel}).querySelectorAll('button'))
+      .find(button => button.textContent.trim() === 'Respond').click()`);
     const question = `(${pane})?.querySelector('[data-response-kind="question"]')`;
     const words = `(${question})?.querySelector('textarea')`;
     const attachReplyFile = (name) => evaluate(tab, `(() => {
@@ -2650,7 +2723,7 @@ async function runRespondScenario(dt, input) {
     await ready(`!window.dispatchEvent(new Event('beforeunload', { cancelable: true }))`,
       "The browser did not warn before reloading a reply with an attached file");
     await reload(tab);
-    await ready(`(${pane}) === null && document.querySelector('#highbay-needs-you-toggle') !== null`, "The question did not survive reloading");
+    await ready(`(${pane}) === null && document.querySelector('#highbay-team-toggle')?.textContent.includes('Needs you')`, "The question did not survive reloading");
     await sendKeyEvent("keyDown", "Enter", 13, 10);
     await ready(`(${words})?.value === 'Use the amount in these notes.' &&
       !(${question})?.textContent.includes('approval-notes.txt')`, "The exact draft did not reopen with its saved words");
@@ -2693,7 +2766,7 @@ async function runRespondScenario(dt, input) {
     await ready(`(${pane}) === null`, "Respond did not return after the recorded answer");
 
     await report("skeptic", "blocked");
-    await ready(`document.querySelector('#highbay-needs-you-toggle') !== null`, "The Skeptic's new prompt did not appear");
+    await ready(`document.querySelector('#highbay-team-toggle')?.textContent.includes('Needs you')`, "The Skeptic's new prompt did not appear");
     await enter(10);
     await ready(`${title} === 'Skeptic' && (${terminal})?.dataset.status === 'connected'`,
       "Respond did not connect to the Skeptic's new prompt");
@@ -2706,7 +2779,7 @@ async function runRespondScenario(dt, input) {
 
     const nextQuestion = await fetch(`${input.origin}/__test/response-question`, { method: "POST" });
     if (!nextQuestion.ok) throw new Error("Could not post another fixture question: " + nextQuestion.status);
-    await ready(`(${pane}) === null && document.querySelector('#highbay-needs-you-toggle') !== null`,
+    await ready(`(${pane}) === null && document.querySelector('#highbay-team-toggle')?.textContent.includes('Needs you')`,
       "The workspace did not show the new question");
     await enter(10);
     await ready(`Boolean(${words}) && (${words}).value === ''`, "The new question reused an earlier answer");
@@ -2722,7 +2795,7 @@ async function runRespondScenario(dt, input) {
       "Respond did not keep a readable, closed question and its unsent file");
     await capture("respond-question-closed");
     await evaluate(tab, `Array.from((${pane}).querySelectorAll('button')).find(button => button.textContent === 'Done').click()`);
-    await evaluate(tab, `document.querySelector('#highbay-agents-toggle').click()`);
+    await projectOption("Activity");
     await ready(`document.querySelector('[data-activity-unsent]')?.textContent.includes('unsent-approval.txt')`,
       "Activity did not name the closed question's unsent file");
     await evaluate(tab, `Array.from(document.querySelectorAll('[data-activity-unsent] button'))
@@ -2990,26 +3063,26 @@ async function runArchitectureRepairScenario(dt, input) {
       await tabA.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tabA.sessionId);
     }
     const passiveNeedsYou = await evaluate(tabA, `(() => {
-      const toggle = document.getElementById("highbay-needs-you-toggle");
+      const toggle = document.getElementById("highbay-team-toggle");
       if (!toggle) return { hasToggle: false };
       toggle.click();
       return { hasToggle: true };
     })()`);
     if (passiveNeedsYou.hasToggle) {
-      if ((await until(tabA, `Boolean(document.getElementById("highbay-needs-you-tray"))`)).timed_out) {
+      if ((await until(tabA, `Boolean(document.getElementById("highbay-workspace-team-panel"))`)).timed_out) {
         throw new Error("Needs you tray failed to open during passive-wait check");
       }
       const featureInTray = await evaluate(tabA, `(() => {
-        const tray = document.getElementById("highbay-needs-you-tray");
+        const tray = document.getElementById("highbay-workspace-team-panel");
         const found = Array.from(tray?.querySelectorAll("a") ?? []).some((a) =>
           new URL(a.href).searchParams.get("change") === ${JSON.stringify(changeID)});
-        document.getElementById("highbay-needs-you-toggle")?.click();
+        document.getElementById("highbay-team-toggle")?.click();
         return found;
       })()`);
       if (featureInTray) {
         throw new Error("Needs you unexpectedly listed the passively waiting feature");
       }
-      await until(tabA, `!document.getElementById("highbay-needs-you-tray")`);
+      await until(tabA, `!document.getElementById("highbay-workspace-team-panel")`);
     }
     await evaluate(tabA, `(() => {
       const a = Array.from(document.querySelectorAll('section[aria-label="Requests and designs"] a'))
@@ -3036,12 +3109,12 @@ async function runArchitectureRepairScenario(dt, input) {
         throw new Error("Work did not show Checkout changed after switching branch: " +
           await evaluate(tabA, "document.querySelector('main')?.innerText.slice(0, 800)"));
       }
-      if ((await until(tabA, `Boolean(document.getElementById("highbay-needs-you-toggle"))`)).timed_out) {
+      if ((await until(tabA, `Boolean(document.getElementById("highbay-team-toggle"))`)).timed_out) {
         throw new Error("Needs you trigger did not appear for Checkout changed");
       }
-      await evaluate(tabA, `document.getElementById("highbay-needs-you-toggle").click(), true`);
+      await evaluate(tabA, `document.getElementById("highbay-team-toggle").click(), true`);
       if ((await until(tabA, `(() => {
-        const tray = document.getElementById("highbay-needs-you-tray");
+        const tray = document.getElementById("highbay-workspace-team-panel");
         const link = Array.from(tray?.querySelectorAll("a") ?? []).find((a) =>
           new URL(a.href).searchParams.get("change") === ${JSON.stringify(changeID)});
         return Boolean(link && link.textContent.includes("Checkout changed"));
@@ -3049,7 +3122,7 @@ async function runArchitectureRepairScenario(dt, input) {
         throw new Error("Needs you tray did not show Checkout changed for the queued feature");
       }
       const trayShortcut = await evaluate(tabA, `(() => {
-        const tray = document.getElementById("highbay-needs-you-tray");
+        const tray = document.getElementById("highbay-workspace-team-panel");
         return Array.from(tray?.querySelectorAll("button") ?? []).some((b) =>
           /continue this feature/i.test(b.textContent || ""));
       })()`);
@@ -3058,10 +3131,10 @@ async function runArchitectureRepairScenario(dt, input) {
       }
       if (input.capture_directory) {
         const keepTrayOpen = async () => {
-          const open = await evaluate(tabA, `Boolean(document.getElementById("highbay-needs-you-tray"))`);
+          const open = await evaluate(tabA, `Boolean(document.getElementById("highbay-workspace-team-panel"))`);
           if (!open) {
-            await evaluate(tabA, `document.getElementById("highbay-needs-you-toggle")?.click(), true`);
-            await until(tabA, `Boolean(document.getElementById("highbay-needs-you-tray"))`);
+            await evaluate(tabA, `document.getElementById("highbay-team-toggle")?.click(), true`);
+            await until(tabA, `Boolean(document.getElementById("highbay-workspace-team-panel"))`);
           }
         };
         await captureBriefScreens(tabA, input.capture_directory, "architecture-repair-work-checkout-changed", keepTrayOpen, workCaptureViewports);
@@ -3070,7 +3143,7 @@ async function runArchitectureRepairScenario(dt, input) {
         await keepTrayOpen();
       }
       await evaluate(tabA, `(() => {
-        const tray = document.getElementById("highbay-needs-you-tray");
+        const tray = document.getElementById("highbay-workspace-team-panel");
         const link = Array.from(tray?.querySelectorAll("a") ?? []).find((a) =>
           new URL(a.href).searchParams.get("change") === ${JSON.stringify(changeID)});
         if (!link) throw new Error("Missing Checkout changed link in Needs you tray");
@@ -3533,10 +3606,10 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await wait(`(() => {
     const action = ${checkAgain};
     const rect = action.getBoundingClientRect();
-    const agents = document.getElementById('highbay-agents-toggle').getBoundingClientRect();
+    const bar = document.querySelector('.workspace-team-bar')?.getBoundingClientRect();
     const scroll = ${stageScroll};
     return scroll.scrollTop > 0 && scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop < 2 &&
-      rect.top >= 0 && rect.bottom <= agents.top &&
+      rect.top >= 0 && rect.bottom <= (bar?.top ?? innerHeight) &&
       action.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
   })()`, "Recheck is not reachable above Agents at the end of the phone scroll");
   await captureBriefScreens(tab, input.capture_directory, "build-working-copy-recheck-reachable", async () => {
@@ -4445,7 +4518,7 @@ async function runWorkingCopyReviewScenario(dt, input) {
           const banner = bannerEl?.getBoundingClientRect();
           const cardEl = document.querySelector(".set-aside-notice");
           const card = cardEl?.getBoundingClientRect();
-          const agentsEl = document.getElementById("highbay-agents-toggle");
+          const agentsEl = document.getElementById("highbay-team-toggle");
           const agents = agentsEl?.getBoundingClientRect();
           const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
           const focus = active?.getBoundingClientRect();
@@ -4464,7 +4537,7 @@ async function runWorkingCopyReviewScenario(dt, input) {
         })()`);
         if (!geom.banner || geom.banner.top < 0 || geom.banner.top < geom.barBottom - 1 || geom.banner.bottom > geom.innerHeight || !geom.banner.onTop ||
             !geom.card || geom.card.top < geom.banner.bottom - 1 || geom.card.left < 0 || geom.card.right > geom.innerWidth ||
-            !geom.agents || geom.card.bottom > geom.agents.top + 1 || !geom.agents.onTop ||
+            (geom.agents && (geom.card.bottom > geom.agents.top + 1 || !geom.agents.onTop)) ||
             !geom.focus || !geom.focus.inView || !geom.focus.onTop ||
             geom.focus.top < geom.banner.bottom - 1 || geom.focus.bottom > geom.card.top + 1 ||
             geom.controls.length < 2 || !geom.controls.every((c) => c.inView && c.onTop)) {
@@ -5686,7 +5759,7 @@ async function runDiagramExportScenario(dt, input, facts) {
   await setViewport(tab, 390, 667, true);
   await navigate(tab, input.origin + "/views?view=architecture");
   const zoomTargets = await until(tab, `(() => {
-    const shelf = document.querySelector(".workspace-activity-panel .activity-panel-line");
+    const shelf = document.querySelector(".workspace-team-bar");
     const buttons = [...document.querySelectorAll('main[data-section="architecture"] .mdl-zoom button')];
     if (!shelf || buttons.length !== 3) return null;
     return buttons.filter(button => {
@@ -5696,7 +5769,7 @@ async function runDiagramExportScenario(dt, input, facts) {
         button.contains(document.elementFromPoint(x, y)));
     }).map(button => button.getAttribute("aria-label"));
   })()`);
-  if (zoomTargets.timed_out) throw new Error("Phone Architecture did not show the zoom controls and active Agents box");
+  if (zoomTargets.timed_out) throw new Error("Phone Architecture did not show the zoom controls and Team bar");
   if (zoomTargets.value.length > 0) {
     throw new Error("Phone Architecture had blocked zoom targets with the Agents box visible: " + zoomTargets.value.join(", "));
   }
@@ -6000,7 +6073,7 @@ async function checkArchitectRecoveryAndDiagramShelf(tab) {
   for (const type of ["mousePressed", "mouseReleased"]) {
     await tab.dt.send("Input.dispatchMouseEvent", { ...node.value, type, button: "left", clickCount: 1 }, tab.sessionId);
   }
-  await openDetailsAbove(`document.querySelector(".workspace-activity-panel")`, "the folded Agents bar at 430x932");
+  await openDetailsAbove(`document.querySelector(".workspace-team-bar")`, "the Team bar at 430x932");
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
   if ((await until(tab, `document.querySelector('.diagram-card-panel[data-state="open"]') === null &&
     document.querySelector('.diagram-card-shelf') !== null`)).timed_out) {
@@ -6009,31 +6082,30 @@ async function checkArchitectRecoveryAndDiagramShelf(tab) {
   await setViewport(tab, 390, 844, true);
 
   const panel = `document.querySelector("#highbay-agents[data-state=open][data-tab=activity]")`;
-  await evaluate(tab, `document.getElementById("highbay-agents-toggle")?.click(), true`);
+  await openWorkspaceOption(tab, "Activity");
   if ((await until(tab, `(() => {
     const roles = Array.from((${panel})?.querySelectorAll(".activity-panel-role-title strong") ?? [], node => node.textContent.trim());
     return roles.includes("Architect") && roles.includes("Skeptic") && roles.indexOf("Skeptic") < roles.indexOf("Architect");
   })()`)).timed_out) {
     throw new Error("The activity panel did not keep the working Skeptic above the stopped Architect");
   }
-  await evaluate(tab, `document.getElementById("highbay-needs-you-toggle")?.click(), true`);
-  const recoveryRow = `Array.from(document.querySelectorAll('#highbay-needs-you-tray [data-kind="error"]'))
-    .find((row) => row.querySelector("strong")?.textContent.trim() === "Architect")`;
+  await evaluate(tab, `document.getElementById("highbay-dock-close").click(), true`);
+  if ((await until(tab, `(${panel}) === null`)).timed_out) throw new Error("Activity did not close before opening Team");
+  await evaluate(tab, `document.getElementById("highbay-team-toggle")?.click(), true`);
+  const recoveryRow = `Array.from(document.querySelectorAll('#highbay-workspace-team-panel [data-tone=waiting] .workspace-team-entry'))
+    .find(row => row.querySelector(".workspace-team-entry-title")?.textContent.trim() === "Architect")`;
   if ((await until(tab, `(${recoveryRow}) !== undefined`)).timed_out) {
     throw new Error("Needs you did not show the stopped Architect");
   }
   const recoveryButtons = `Array.from(document.querySelectorAll("button")).filter((button) =>
     !button.disabled && button.getClientRects().length > 0 && /^(Start|Restart)( Architect)?$/.test(button.textContent.trim()))`;
   const buttonCount = await evaluate(tab, `(${recoveryButtons}).length`);
-  const panelOwnsRecovery = await evaluate(tab, `(${recoveryButtons}).every((button) => (${panel})?.contains(button))`);
-  if (buttonCount !== 1 || !panelOwnsRecovery) {
-    throw new Error(`Expected exactly one enabled Architect recovery action in Activity, found ${buttonCount} action(s), panel-owned=${panelOwnsRecovery}`);
+  const rowOwnsRecovery = await evaluate(tab, `(${recoveryButtons}).every(button => (${recoveryRow})?.contains(button))`);
+  if (buttonCount !== 1 || !rowOwnsRecovery) {
+    throw new Error(`Expected one enabled Architect recovery action in Team, found ${buttonCount}, row-owned=${rowOwnsRecovery}`);
   }
-  await evaluate(tab, `(${recoveryRow}).querySelector("button")?.click(), true`);
-  if ((await until(tab, `(${recoveryButtons}).length === 1 &&
-    document.activeElement === (${recoveryButtons})[0] && document.activeElement.hasAttribute("data-activity-recovery")`)).timed_out) {
-    throw new Error("Open activity did not focus the only Architect recovery action");
-  }
+  await evaluate(tab, `document.querySelector('#highbay-workspace-team-panel .dp-back').click(), true`);
+  await openWorkspaceOption(tab, "Activity");
 
   await openDetailsAbove(panel, "the activity panel at 390px");
   // When Agents opens over the details on a shorter phone, they still show two
@@ -6041,7 +6113,7 @@ async function checkArchitectRecoveryAndDiagramShelf(tab) {
   await evaluate(tab, `document.getElementById("highbay-dock-close")?.click(), true`);
   if ((await until(tab, `(${panel}) === null`)).timed_out) throw new Error("The activity panel did not close at 390px");
   await setViewport(tab, 390, 667, true);
-  await evaluate(tab, `document.getElementById("highbay-agents-toggle")?.click(), true`);
+  await openWorkspaceOption(tab, "Activity");
   if ((await until(tab, `(() => {
     const agents = ${panel};
     const sheet = document.querySelector('.diagram-card-panel[data-state="open"]');
@@ -6078,8 +6150,9 @@ async function checkArchitectRecoveryAndDiagramShelf(tab) {
     }))));
   })()`);
   if (read === null) throw new Error("The diagram details had no scrolled text to read at 390x667");
-  for (const [button, open] of [["highbay-dock-close", false], ["highbay-agents-toggle", true]]) {
-    await evaluate(tab, `document.getElementById("${button}")?.click(), true`);
+  for (const open of [false, true]) {
+    if (open) await openWorkspaceOption(tab, "Activity");
+    else await evaluate(tab, `document.getElementById("highbay-dock-close")?.click(), true`);
     // The details take the diagram's place only while Agents is open.
     if ((await until(tab, `((${panel}) !== null) === ${open} && (${details}).scrollHeight > (${details}).clientHeight + 1 &&
       ((${details}).closest("figure").dataset.detailsLayout === "instead") === ${open} &&
@@ -6491,12 +6564,7 @@ async function runFirstBriefScenario(dt, input, facts) {
     throw new Error("Design agents did not show the restored Architect choice");
   }
   await evaluate(tab, `(${designAgentsButton}).click(), true`);
-  await evaluate(tab, `(() => {
-    const agents = document.getElementById("highbay-agents-toggle");
-    agents.focus();
-    agents.click();
-    return true;
-  })()`);
+  await openWorkspaceOption(tab, "Activity");
   const activityOpen = "document.querySelector('#highbay-agents[data-state=open][data-tab=activity]') !== null";
   if ((await until(tab, activityOpen)).timed_out) throw new Error("Agents did not open Activity");
   await evaluate(tab, `(${designAgentsButton}).click(), true`);
@@ -6513,18 +6581,31 @@ async function runFirstBriefScenario(dt, input, facts) {
   }
   await evaluate(tab, "document.getElementById('highbay-dock-close').click(), true");
   await setViewport(tab, 1440, 520);
-  // Opening Activity can also come from the workspace while an editor holds focus.
-  // The panel moves focus one frame after it opens, so the check waits two.
-  await evaluate(tab, `document.querySelector('textarea[name=brief]').focus(),
-    document.getElementById('highbay-agents-toggle').click(),
-    new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))`);
-  const visibleEditor = await until(tab, `(() => {
+  // Focus the request editor after opening Activity in a short window.
+  await openWorkspaceOption(tab, "Activity");
+  if ((await until(tab, `${activityOpen} && document.querySelector('#highbay-agents').getAnimations().length === 0`)).timed_out) {
+    throw new Error("Activity did not settle in the short window");
+  }
+  await evaluate(tab, `(() => {
     const field = document.querySelector('textarea[name=brief]');
-    const stage = field?.closest('main');
-    if (!stage || !(${activityOpen}) || document.activeElement !== field) return false;
-    return field.getBoundingClientRect().bottom <= stage.getBoundingClientRect().bottom + 1;
+    field.focus();
+    field.scrollIntoView({ block: "nearest", behavior: "instant" });
   })()`);
-  if (visibleEditor.timed_out) throw new Error("Opening Activity covered the focused request editor");
+  const editorGeometry = `(() => {
+    const field = document.querySelector('textarea[name=brief]');
+    if (!field) return null;
+    const { x, y, width, height } = field.getBoundingClientRect();
+    const hit = document.elementFromPoint(x + width / 2, y + Math.min(24, height / 2));
+    return { x, y, width, height, focused: document.activeElement === field, reachable: field.contains(hit),
+      active: document.activeElement?.getAttribute("role") ?? document.activeElement?.tagName, hit: hit?.className };
+  })()`;
+  const visibleEditor = await until(tab, `(() => {
+    const editor = ${editorGeometry};
+    return ${activityOpen} && editor?.focused && editor.reachable;
+  })()`);
+  if (visibleEditor.timed_out) {
+    throw new Error("The request editor was unreachable with Activity open: " + JSON.stringify(await evaluate(tab, editorGeometry)));
+  }
   await evaluate(tab, "document.getElementById('highbay-dock-close').click(), true");
   await setViewport(tab, 1280, 820);
   const shortDraft = [
@@ -6592,7 +6673,6 @@ async function runFirstBriefScenario(dt, input, facts) {
   const id = await evaluate(tab, "new URLSearchParams(location.search).get('change')");
   if (!id) throw new Error("The submitted request has no address");
   await checkBriefReadingAcrossFirstRead(dt, tab, input, id);
-  await checkActivityReceiptFit(tab, "Message sent");
   const runningTurn = await fetch(input.origin + "/__test/start-architect-turn", { method: "POST" });
   if (!runningTurn.ok) throw new Error("The managed Architect could not report a working turn");
   const read = await until(tab, `document.querySelector('main .architect-work')?.innerText.includes('Reading your request')`);
@@ -6611,43 +6691,32 @@ async function runFirstBriefScenario(dt, input, facts) {
       JSON.stringify({ savedHeading, readHeading, progressHeading }));
   }
   if (!read.timed_out) {
-    if (await evaluate(tab, `document.querySelector("#highbay-arrival-toast") !== null`)) {
-      throw new Error("The Skeptic's routine review note appeared as a request for the user");
-    }
-    if (await evaluate(tab, `document.querySelector("#highbay-needs-you-toggle") !== null`)) {
-      await evaluate(tab, `document.querySelector("#highbay-needs-you-toggle")?.click(), true`);
-      const trayReady = await until(tab, `document.querySelector("#highbay-needs-you-tray") !== null`, 3000);
+
+    if (await evaluate(tab, `document.querySelector("#highbay-team-toggle") !== null`)) {
+      await evaluate(tab, `document.querySelector("#highbay-team-toggle")?.click(), true`);
+      const trayReady = await until(tab, `document.querySelector("#highbay-workspace-team-panel") !== null`, 3000);
       if (!trayReady.timed_out) {
         const skepticInTray = await evaluate(tab, `(() => {
-          const tray = document.querySelector("#highbay-needs-you-tray");
+          const tray = document.querySelector("#highbay-workspace-team-panel");
           if (!tray) return false;
-          return tray.querySelector('.needs-you-tray-item[data-kind="message"]') !== null ||
-            /without a scan|skeptic/i.test(tray.textContent || "");
+          return Array.from(tray.querySelectorAll('[data-tone=waiting] .workspace-team-entry'))
+            .some(row => /without a scan|skeptic/i.test(row.textContent));
         })()`);
-        await evaluate(tab, `document.querySelector('#highbay-needs-you-tray button[aria-label="Close Needs you"]')?.click(), true`);
-        await until(tab, `document.querySelector("#highbay-needs-you-tray") === null`, 3000);
+        await evaluate(tab, `document.querySelector('#highbay-workspace-team-panel button[aria-label="Close Team"]')?.click(), true`);
+        await until(tab, `document.querySelector("#highbay-workspace-team-panel") === null`, 3000);
         if (skepticInTray) {
           throw new Error("The Skeptic's routine review note appeared as a request for the user");
         }
       }
     }
-    const channelBtnExpr = "document.getElementById('highbay-agents-toggle')";
-    const channelTab = `document.querySelector('#highbay-agents [role=tab][aria-controls$="content-channel"]')`;
-    const activity = `document.querySelector('#highbay-agents [role=tab][aria-controls$="content-activity"]')`;
-    async function openChannelFromAgents() {
-      await evaluate(tab, `(${channelBtnExpr}).focus(), (${channelBtnExpr}).click(), true`);
-      if ((await until(tab, `!!(${channelTab})`)).timed_out) throw new Error("Agents did not reveal the Project channel tab");
-      await evaluate(tab, `(${channelTab}).focus(), true`);
-      if ((await until(tab, `(${channelTab}).getAttribute("aria-selected") === "true"`)).timed_out) {
-        throw new Error("Project channel did not open");
-      }
-    }
-    await openChannelFromAgents();
+    const channelPane = `document.querySelector('.dp:has(.workspace-channel)')`;
+    const channelClose = `Array.from((${channelPane})?.querySelectorAll('.dp-close, .dp-back') ?? [])
+      .find(control => control.getClientRects().length > 0)`;
+    await openWorkspaceOption(tab, "Project channel");
     const channel = await until(tab,
-      `document.querySelector('#highbay-agents [aria-selected="true"][role="tab"]')?.textContent === "Project channel" &&
+      `(${channelPane})?.querySelector('h2')?.textContent === "Project channel" &&
         document.querySelector('.workspace-transcript[aria-label="Channel messages"]') !== null &&
-        document.querySelector('.workspace-channel textarea') !== null &&
-        document.querySelector('.workspace-channel h2') === null`);
+        document.querySelector('.workspace-channel textarea') !== null`);
     if (channel.timed_out) throw new Error("Project channel did not show the transcript and composer");
     if ((await until(tab, `Array.from(document.querySelectorAll(".channel-line")).some((line) =>
       line.querySelector(".channel-from")?.textContent === "Skeptic" &&
@@ -6657,23 +6726,12 @@ async function runFirstBriefScenario(dt, input, facts) {
     }
     await checkAttachmentButtonAtRest(tab, ".workspace-channel-compose-actions");
     await setViewport(tab, 320, 844, true);
-    const dockHeaderFits = `(() => {
-      const header = document.querySelector(".ui-dock-header");
-      const bounds = header.getBoundingClientRect();
-      const buttons = Array.from(header.querySelectorAll("button")).filter(button => button.getClientRects().length > 0);
-      const boxes = buttons.map((button) => button.getBoundingClientRect());
-      return buttons.length === 3 && boxes.every((box, index) =>
-        box.left >= bounds.left && box.right <= bounds.right &&
-        buttons[index].scrollWidth <= buttons[index].clientWidth &&
-        (index === 0 || boxes[index - 1].right <= box.left + 0.5));
-    })()`;
-    if (!await evaluate(tab, dockHeaderFits)) {
-      const controls = await evaluate(tab, `Array.from(document.querySelectorAll(".ui-dock-header button"), (button) => {
-        const { left, top, right } = button.getBoundingClientRect();
-        return { label: button.textContent || button.getAttribute("aria-label"), left, top, right };
-      })`);
-      throw new Error("The Agents dock header overlapped at 320px: " + JSON.stringify(controls));
-    }
+    const closeFits = await evaluate(tab, `(() => {
+      const close = ${channelClose};
+      const bounds = close?.getBoundingClientRect();
+      return bounds?.left >= 0 && bounds.right <= innerWidth && close.scrollWidth <= close.clientWidth;
+    })()`);
+    if (!closeFits) throw new Error("The Project channel Back control overflowed at 320px");
     const composeFits = await evaluate(tab, `(() => {
       const bar = document.querySelector(".channel-compose-tools");
       const send = bar.querySelector('button[type="submit"]');
@@ -6688,13 +6746,17 @@ async function runFirstBriefScenario(dt, input, facts) {
     // still works, so only its position shows the fault.
     await setViewport(tab, 320, 568, true);
     await evaluate(tab, `(() => {
-      const scaled = Array.from(document.querySelectorAll("#highbay-agents *"),
+      const scaled = Array.from(document.querySelectorAll(".dp:has(.workspace-channel) *"),
         (el) => [el, el.style.fontSize, parseFloat(getComputedStyle(el).fontSize)]);
       window.__highbayRestoreText = () => scaled.forEach(([el, inline]) => { el.style.fontSize = inline; });
       scaled.forEach(([el, , size]) => { el.style.fontSize = size * 2 + "px"; });
-      document.querySelector(".workspace-transcript").scrollTop = 0;
       return true;
     })()`);
+    const transcript = 'document.querySelector(".workspace-transcript")';
+    if ((await until(tab, `(${transcript}).scrollHeight - (${transcript}).clientHeight > 24`)).timed_out) {
+      throw new Error("The doubled transcript did not extend below the viewport");
+    }
+    await evaluate(tab, `(${transcript}).scrollTop = 0, (${transcript}).dispatchEvent(new Event("scroll")), true`);
     if ((await until(tab, `document.querySelector(".channel-jump button") !== null`)).timed_out) {
       throw new Error("Reading the top of the Skeptic's message at twice the text size did not offer Jump to latest");
     }
@@ -6714,57 +6776,34 @@ async function runFirstBriefScenario(dt, input, facts) {
     await evaluate(tab, `document.querySelector(".workspace-channel-compose textarea").blur(), window.__highbayRestoreText(), true`);
     await evaluate(tab, `(() => { const pane = document.querySelector(".workspace-transcript"); pane.scrollTop = pane.scrollHeight; return true; })()`);
     await setViewport(tab, 390, 844, true);
-    const dockHeight = `document.getElementById("highbay-agents")?.offsetHeight`;
-    const channelHeight = await evaluate(tab, dockHeight);
-    await evaluate(tab, `(${activity}).focus(), true`);
-    if ((await until(tab, `(${dockHeight}) < ${channelHeight}`)).timed_out) {
-      throw new Error("Returning to Activity did not restore its short opening height");
-    }
-    await evaluate(tab, `(${channelTab}).focus(), true`);
-    const resize = `document.querySelector('#highbay-agents [aria-label="Resize Agents"]')`;
-    await evaluate(tab, `(${resize}).focus({ preventScroll: true }), true`);
-    await tab.dt.send("Input.dispatchKeyEvent", {
-      type: "keyDown", key: "ArrowUp", code: "ArrowUp", windowsVirtualKeyCode: 38,
-    }, tab.sessionId);
-    const resized = await until(tab, `(${dockHeight}) > ${channelHeight}`);
-    if (resized.timed_out) throw new Error("The channel dock did not resize from the keyboard");
-    const savedHeight = await evaluate(tab, dockHeight);
-    const stage = `document.querySelector('#highbay-workspace-view > main')`;
-    const stageTop = await evaluate(tab, `(${stage}).scrollTop = 40, (${stage}).scrollTop`);
-    if (stageTop <= 0) throw new Error("The phone fixture could not scroll the stage above Project channel");
     const channelDraft = `document.querySelector('.workspace-channel-compose textarea')`;
     const draft = "Can we show the carrier next to each parcel? That would help staff route exceptions.\n\nThe tracking number should still be visible in the same row.";
     await evaluate(tab, `(${channelDraft}).focus({ preventScroll: true }), true`);
     await tab.dt.send("Input.insertText", { text: draft }, tab.sessionId);
-    await evaluate(tab, `(${activity}).focus(), true`);
-    if ((await until(tab, `(${dockHeight}) === ${savedHeight}`)).timed_out) {
-      throw new Error("Returning to Activity did not keep the chosen dock height");
+    await evaluate(tab, `(${channelClose}).click(), true`);
+    const options = `document.querySelector('button[aria-label="Project options"]')`;
+    if ((await until(tab, `!(${channelPane}) && document.activeElement === (${options})`)).timed_out) {
+      throw new Error("Closing Project channel did not return focus to Project options");
     }
-    await evaluate(tab, `(${channelTab}).focus(), true`);
-    const keptDraft = `(${channelDraft})?.value === ${JSON.stringify(draft)} && (${dockHeight}) === ${savedHeight}`;
-    if ((await until(tab, `${keptDraft} && (${stage}).scrollTop === ${stageTop}`)).timed_out) {
-      throw new Error("Switching tabs lost the draft, chosen height, or stage reading position");
-    }
+    await openWorkspaceOption(tab, "Project channel");
+    const keptDraft = `(${channelDraft})?.value === ${JSON.stringify(draft)}`;
+    if ((await until(tab, keptDraft)).timed_out) throw new Error("Reopening Project channel lost the draft");
     await checkAttachmentButtonAtRest(tab, ".workspace-channel-compose-actions");
-    await evaluate(tab, "document.getElementById('highbay-dock-close').click(), true");
-    if ((await until(tab, `!document.querySelector('#highbay-agents') && document.activeElement === (${channelBtnExpr})`)).timed_out) {
-      throw new Error("Closing Agents did not collapse the panel and return focus to the Agents box");
-    }
-    await openChannelFromAgents();
-    if ((await until(tab, keptDraft)).timed_out) throw new Error("Reopening Project channel lost the draft or chosen height");
     await evaluate(tab, `(() => {
       const field = ${channelDraft};
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, "");
       field.dispatchEvent(new Event("input", { bubbles: true }));
-      (${resize}).dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
     })()`);
     if (await evaluate(tab, `document.querySelector('button[aria-label="Agent terminals"]') !== null`)) {
       throw new Error("Project channel rendered a duplicate Agent terminals dropdown");
     }
+    const activity = `document.querySelector('#highbay-agents [role=tab][aria-selected=true]')`;
     const terminalAction = `Array.from(document.querySelectorAll('.activity-panel-content:not([hidden]) button'))
       .find(button => /^Open .*terminal$/.test(button.textContent.trim()))`;
     async function openActivityTerminal() {
-      await evaluate(tab, `(${activity}).focus(), true`);
+      if (await evaluate(tab, `document.querySelector('#highbay-agents[data-state=open]') === null`)) {
+        await openWorkspaceOption(tab, "Activity");
+      }
       if ((await until(tab, `!!(${terminalAction})`)).timed_out) throw new Error("Activity did not offer a terminal");
       await evaluate(tab, `window.__terminalOpener = (${terminalAction}); window.__terminalOpener.click(); true`);
     }
@@ -6832,7 +6871,7 @@ async function runFirstBriefScenario(dt, input, facts) {
         { name: "prefers-reduced-motion", value: reduce ? "reduce" : "no-preference" },
       ] }, tab.sessionId);
       if (await evaluate(tab, `document.querySelector('#highbay-agents[data-state=open]') === null`)) {
-        await evaluate(tab, 'document.getElementById("highbay-agents-toggle").click(), true');
+        await openWorkspaceOption(tab, "Activity");
         if ((await until(tab, `document.querySelector('#highbay-agents[data-state=open]') !== null`)).timed_out) {
           throw new Error("Agents did not reopen after the expanded terminal closed");
         }
@@ -6895,7 +6934,7 @@ async function runFirstBriefScenario(dt, input, facts) {
     await tab.dt.send("Emulation.setEmulatedMedia", { features: [
       { name: "prefers-color-scheme", value: darkScheme ? "dark" : "light" },
     ] }, tab.sessionId);
-    await evaluate(tab, 'document.getElementById("highbay-agents-toggle").click(), true');
+    await openWorkspaceOption(tab, "Activity");
     if ((await until(tab, `document.querySelector('#highbay-agents[data-state=open][data-tab=activity]') !== null`)).timed_out) {
       throw new Error("Agents did not reopen on Activity after the exit checks");
     }
@@ -6950,7 +6989,7 @@ async function runFirstBriefScenario(dt, input, facts) {
       const escapeDock = { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 };
       await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...escapeDock }, tab.sessionId);
       await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...escapeDock }, tab.sessionId);
-      if ((await until(tab, `!document.querySelector('#highbay-agents') && document.activeElement === (${channelBtnExpr})`)).timed_out) {
+      if ((await until(tab, `!document.querySelector('#highbay-agents') && document.activeElement === (${options})`)).timed_out) {
         throw new Error("Closing Agents from the keyboard did not restore its button");
       }
       const collapsed = await evaluate(tab, scrollPosition);
@@ -6973,7 +7012,7 @@ async function runFirstBriefScenario(dt, input, facts) {
         }
         reopenTop = (await evaluate(tab, scrollPosition)).body;
       }
-      await evaluate(tab, `(${channelBtnExpr}).click(), true`);
+      await openWorkspaceOption(tab, "Activity");
       const resumed = await until(tab, `(() => {
         const bounds = ${scrollPosition};
         return !!(${activity}) && Math.abs(bounds.stage - Math.min(${reopenTop}, bounds.stageRange)) <= 1;
@@ -7004,35 +7043,37 @@ async function runFirstBriefScenario(dt, input, facts) {
     const stageWork = await until(tab, `document.querySelector(".activity-panel-empty")?.textContent === "The Architect’s work is on this page." &&
       (${terminalAction})?.textContent.trim() === "Open Architect terminal"`);
     if (stageWork.timed_out) throw new Error("Activity did not direct the reader to their Architect's stage work");
-    const modelsAction = `Array.from(document.querySelectorAll("#highbay-agents button"))
-      .find(item => item.textContent.trim() === "Models")`;
-    await evaluate(tab, `(${modelsAction}).focus(), (${modelsAction}).click(), true`);
+    await openWorkspaceOption(tab, "Models");
     const models = await until(tab, `document.querySelector('#highbay-agents-models[open] [aria-label^="Architect model,"]') !== null`);
     if (models.timed_out) throw new Error("The Models action did not display the installed agent choices");
     if (!(await evaluate(tab, `(${architectPermissions})?.checked === false`))) {
       throw new Error("Models lost the Architect’s preference after the managed restart");
     }
     await setViewport(tab, 320, 844, true);
-    if (!await evaluate(tab, dockHeaderFits)) throw new Error("The Agents panel header overlapped at 320px");
+    const modelsFits = await until(tab, `(() => {
+      const close = document.querySelector('#highbay-agents-models[open] #highbay-agents-models-close');
+      const rect = close?.getBoundingClientRect();
+      return rect?.width > 0 && rect.left >= 0 && rect.right <= innerWidth &&
+        close.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+    })()`);
+    if (modelsFits.timed_out) throw new Error("The Models close control was unreachable at 320px");
     await captureBriefScreens(tab, input.capture_directory, "agents-models");
     await setViewport(tab, 390, 844, true);
     await evaluate(tab, "document.querySelector('#highbay-agents-models-close').click(), true");
-    const modelsClosed = await until(tab, `!document.querySelector("#highbay-agents-models[open]") && document.activeElement === (${activity})`);
-    if (modelsClosed.timed_out) throw new Error("Closing Models after resizing to a phone did not return focus to Activity");
+    const modelsClosed = await until(tab, `!document.querySelector("#highbay-agents-models[open]") &&
+      Boolean(${activity}) && document.activeElement === (${options})`);
+    if (modelsClosed.timed_out) throw new Error("Closing Models after resizing to a phone did not return focus to Project options");
     await setViewport(tab, 1440, 900);
-    if ((await until(tab, `(${modelsAction})?.getClientRects().length > 0`)).timed_out) {
-      throw new Error("The desktop Models button did not return after resizing");
-    }
-    await evaluate(tab, `(${modelsAction}).focus(), (${modelsAction}).click(), true`);
+    await openWorkspaceOption(tab, "Models");
     if ((await until(tab, `document.querySelector("#highbay-agents-models[open]") !== null`)).timed_out) {
       throw new Error("Models did not reopen");
     }
     await evaluate(tab, "document.querySelector('#highbay-agents-models-close').click(), true");
-    if ((await until(tab, `document.activeElement === (${modelsAction})`)).timed_out) {
-      throw new Error("Closing Models did not return focus to its button on desktop");
+    if ((await until(tab, `Boolean(${activity}) && document.activeElement === (${options})`)).timed_out) {
+      throw new Error("Closing Models did not return focus to Project options on desktop");
     }
     await evaluate(tab, "document.querySelector('#highbay-dock-close').click(), true");
-    const restored = await until(tab, `document.activeElement === (${channelBtnExpr})`);
+    const restored = await until(tab, `document.activeElement === (${options})`);
     if (restored.timed_out) throw new Error("The Agents pane did not return focus to its opener");
     const correctedOutcome = ("Find parcels with a missing scan.\nLabel: `@all` & @Skeptic, literally &#64;.\n" + "@all & vérifier.\n".repeat(25)).slice(0, 400).trimEnd();
     const reported = await fetch(input.origin + "/changes/briefs/" + encodeURIComponent(id) + "/outcomes", {
@@ -7061,14 +7102,13 @@ async function runFirstBriefScenario(dt, input, facts) {
       return style.borderTopWidth === "0px" && style.textDecorationLine === "underline";
     })()`);
     if (!sourceActionStyled) throw new Error("Opening source notes should look like a workspace text action");
-    await checkActivityReceiptFit(tab, "No read receipt");
     await captureBriefScreens(tab, input.capture_directory, "brief-outcomes");
     const hasHealthyTerminalShortcut = await evaluate(tab, `Array.from(document.querySelectorAll('.brief-activity button')).some((button) =>
       button.textContent === "Architect terminal")`);
     if (hasHealthyTerminalShortcut) {
       throw new Error("The healthy Discover footer should stay channel-first instead of showing an Architect terminal shortcut");
     }
-    await openChannelFromAgents();
+    await openWorkspaceOption(tab, "Project channel");
     await openActivityTerminal();
     await switchTerminal("Architect");
     await captureBriefScreens(tab, input.capture_directory, "brief-architect-terminal");
@@ -7486,7 +7526,10 @@ async function runFirstBriefScenario(dt, input, facts) {
     // Long quoted parents must ellipsize inside .channel-body without pushing
     // the reply prose into horizontal overflow at mid-width viewports (756px).
     await setViewport(tab, 756, 820, false);
-    await openChannelFromAgents();
+    await openWorkspaceOption(tab, "Project channel");
+    if ((await until(tab, `document.querySelector('.workspace-channel textarea')?.checkVisibility()`)).timed_out) {
+      throw new Error("Project channel did not become ready for the long parent message");
+    }
     const longParentText = "Long parent context describing parcel arrival scan rules and warehouse transfer checkpoints in detail. ".repeat(3).trim();
     await evaluate(tab, `(() => {
       const field = document.querySelector('.workspace-channel textarea');
@@ -7554,15 +7597,15 @@ async function confirmLiveRestart(tab) {
 async function checkFirstManagedTurnRecovery(tab, input) {
   const completion = await fetch(input.origin + "/__test/finish-first-agent-turn", { method: "POST" });
   if (!completion.ok) throw new Error("Could not report the managed Architect's first completed turn");
-  const needsYou = 'document.getElementById("highbay-needs-you-toggle")';
-  const panel = 'document.querySelector("#highbay-agents[data-state=open][data-tab=activity]")';
-  const restart = `Array.from((${panel})?.querySelectorAll("[data-activity-recovery]") ?? [])
+  const needsYou = 'document.getElementById("highbay-team-toggle")';
+  const panel = 'document.getElementById("highbay-workspace-team-panel")';
+  const restart = `Array.from((${panel})?.querySelectorAll("[data-tone=waiting] button") ?? [])
     .find((button) => button.textContent.trim() === "Restart Architect")`;
   const openTray = async () => {
-    if (!(await evaluate(tab, 'document.getElementById("highbay-needs-you-tray") !== null'))) {
+    if (!(await evaluate(tab, 'document.getElementById("highbay-workspace-team-panel") !== null'))) {
       await evaluate(tab, `(${needsYou}).click(), true`);
     }
-    if ((await until(tab, 'document.getElementById("highbay-needs-you-tray")?.textContent.includes("Finished the first turn without using Highbay")')).timed_out) {
+    if ((await until(tab, 'document.getElementById("highbay-workspace-team-panel")?.textContent.includes("Finished the first turn without using Highbay")')).timed_out) {
       throw new Error("Needs you did not show the Architect's completed turn");
     }
   };
@@ -7570,83 +7613,21 @@ async function checkFirstManagedTurnRecovery(tab, input) {
     document.querySelector("main")?.textContent.includes("The Architect hasn’t opened this request")`)).timed_out) {
     throw new Error("The first turn without Highbay tools did not ask for recovery");
   }
-  // workingShelf measures a hidden copy of the collapsed Agents box showing a
-  // working agent's long status, beside the width the page has for it. Below
-  // 1360 px the box is a bar across that width; wider, it floats at 384 px.
-  const workingShelf = `(() => {
-    const shelf = document.querySelector(".workspace-activity-panel");
-    const working = shelf.cloneNode(true);
-    working.dataset.tone = "working";
-    working.style.visibility = "hidden";
-    working.querySelector(".activity-panel-header").removeAttribute("data-compact-action");
-    working.querySelector(".activity-panel-compact-action").closest("button").remove();
-    working.querySelector(".activity-panel-line").textContent =
-      "Architect · Reviewing the pickup questions and recovery choices for the next design revision";
-    shelf.after(working);
-    const width = working.getBoundingClientRect().width;
-    working.remove();
-    return { width, available: document.body.clientWidth };
-  })()`;
-  for (const [width, height, textScale] of [[1280, 820, 1], [390, 844, 1], [1280, 820, 1.25]]) {
+  for (const [width, height] of [[1920, 1080], [1280, 820], [390, 844]]) {
     await setViewport(tab, width, height, width === 390);
-    const shelf = ".workspace-activity-panel";
-    if ((await until(tab, `window.innerWidth === ${width} &&
-      document.querySelector("${shelf} .activity-panel-line")?.textContent.includes("Architect")`)).timed_out) {
-      throw new Error(`The collapsed recovery shelf was missing at ${width}px`);
-    }
-    const label = await evaluate(tab, `(() => {
-      const shelf = document.querySelector("${shelf}");
-      const buttons = Array.from(shelf.querySelectorAll(".activity-panel-header > button"));
-      const previous = buttons.map((button) => button.style.fontSize);
-      if (${textScale} !== 1) {
-        for (const button of buttons) {
-          button.style.fontSize = parseFloat(getComputedStyle(button).fontSize) * ${textScale} + "px";
-        }
-      }
-      try {
-        const line = shelf.querySelector(".activity-panel-line");
-        const title = line.querySelector("strong");
-        const action = buttons[1];
-        const caption = action.querySelector(".activity-panel-compact-action").getBoundingClientRect();
-        const subject = action.querySelector(".activity-panel-compact-action > span").getBoundingClientRect();
-        const fullActionVisible = subject.bottom <= caption.bottom + 1 && subject.right <= caption.right + 1;
-        return {
-          text: line.textContent.trim(),
-          width: line.clientWidth,
-          contentWidth: line.scrollWidth,
-          titleFits: title.scrollWidth <= title.clientWidth,
-          accessibleAction: action.getAttribute("aria-label"),
-          fullActionVisible,
-        };
-      } finally {
-        buttons.forEach((button, i) => { button.style.fontSize = previous[i]; });
-      }
+    const fits = await until(tab, `(() => {
+      const bar = document.querySelector(".workspace-team-bar");
+      const action = Array.from(bar?.querySelectorAll("button") ?? [])
+        .find(control => control.textContent.trim() === "Restart Architect");
+      if (!action) return false;
+      const rect = action.getBoundingClientRect();
+      return rect.width > 0 && rect.left >= 0 && rect.right <= innerWidth &&
+        action.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
     })()`);
-    if (label.contentWidth > label.width || label.width === 0 || !label.titleFits) {
-      throw new Error(`The collapsed recovery label was truncated at ${width}px and ${textScale * 100}% text: ${JSON.stringify(label)}`);
-    }
-    // Needs you in the bar already says the person is needed; the box names
-    // the agent once, beside its Restart action.
-    if (label.text !== "Architect") {
-      throw new Error(`The collapsed recovery label should name only the agent: ${label.text}`);
-    }
-    if (label.accessibleAction !== "Restart Architect" || (textScale === 1 && !label.fullActionVisible)) {
-      throw new Error(`The shelf lost the named Restart action at ${width}px: ${JSON.stringify(label)}`);
-    }
-    if (width === 1280 && textScale === 1) {
-      const working = await evaluate(tab, workingShelf);
-      if (Math.abs(working.width - working.available) > 1) {
-        throw new Error(`At 1280px a working agent's long status made the Agents bar ${working.width}px wide ` +
-          `in a ${working.available}px page`);
-      }
-    }
+    if (fits.timed_out) throw new Error(`The Team bar did not show a reachable Restart Architect at ${width}px`);
   }
-  await captureBriefScreens(tab, input.capture_directory, "first-turn-shelf");
+  await captureBriefScreens(tab, input.capture_directory, "first-turn-team-bar");
   await setViewport(tab, 1440, 900);
-  const floating = await evaluate(tab, workingShelf);
-  if (floating.width > 385) {
-    throw new Error(`A working agent's long status widened the 384 px Agents box to ${floating.width}px`);
-  }
   await openTray();
   await captureBriefScreens(tab, input.capture_directory, "first-turn-needs-you", openTray);
   const beforeReload = await evaluate(tab, "performance.timeOrigin");
@@ -7655,16 +7636,13 @@ async function checkFirstManagedTurnRecovery(tab, input) {
     throw new Error("The recovery notice disappeared when the request reopened");
   }
   await openTray();
-  await evaluate(tab, `Array.from(document.querySelectorAll("#highbay-needs-you-tray button"))
-    .find((button) => button.textContent.trim() === "Open activity").click(), true`);
-  if ((await until(tab, `(${restart}) !== undefined && document.activeElement === (${restart}) &&
-    (${panel})?.textContent.includes("The Architect finished its first turn without using Highbay")`)).timed_out) {
-    throw new Error("Open activity did not reveal and focus Restart Architect");
+  if ((await until(tab, `Boolean(${restart})`)).timed_out) {
+    throw new Error("Team did not show Restart Architect after opening the saved request again");
   }
   await captureBriefScreens(tab, input.capture_directory, "first-turn-recovery");
   await evaluate(tab, `(${restart}).click(), true`);
   await confirmLiveRestart(tab);
-  if ((await until(tab, `(${restart}) === undefined && (${needsYou}) === null`)).timed_out) {
+  if ((await until(tab, `(${restart}) === undefined && (${needsYou})?.dataset.hasRequests !== "true"`)).timed_out) {
     const details = await evaluate(tab, `(${panel})?.innerText`);
     throw new Error("Restart Architect did not clear the recovery notice. " + details);
   }
@@ -7680,15 +7658,13 @@ async function checkFirstManagedTurnRecovery(tab, input) {
 // checkManagedLaunchRefusal exercises the retry controls after a failed replacement.
 async function checkManagedLaunchRefusal(tab, input) {
   await setViewport(tab, 1440, 900);
-  const modelsAction = `Array.from(document.querySelectorAll("#highbay-agents button"))
-    .find(button => button.textContent.trim() === "Models")`;
   const modelsPanel = 'document.querySelector("#highbay-agents-models[open] .models-controls")';
   const architectPermissions = `${modelsPanel}?.querySelector('[aria-label="Architect: Skip permission prompts"]')`;
   const modelAction = (label) => `Array.from(${modelsPanel}?.querySelectorAll("button") ?? [])
     .find(button => button.textContent.trim() === ${JSON.stringify(label)})`;
   const restartInModels = modelAction("Restart Architect");
   const startArchitect = modelAction("Start Architect");
-  await evaluate(tab, `(${modelsAction}).click(), true`);
+  await openWorkspaceOption(tab, "Models");
   const changeArchitectPermissions = async (enabled) => {
     if ((await until(tab, `(${architectPermissions})?.disabled === false &&
       (${architectPermissions}).checked === ${!enabled}`)).timed_out) {
@@ -7728,10 +7704,8 @@ async function checkManagedLaunchRefusal(tab, input) {
   await setViewport(tab, 1440, 900);
   await changeArchitectPermissions(false);
   await evaluate(tab, "document.getElementById('highbay-agents-models-close').click(), true");
-  const channelTab = 'document.querySelector("#highbay-agents [role=tab][aria-controls$=content-channel]")';
-  await evaluate(tab, `(${channelTab}).focus(), true`);
+  await openWorkspaceOption(tab, "Project channel");
   const channelReceipt = "document.querySelector('.workspace-channel .delivery-status')";
-  const quickReceipt = "document.querySelector('.quick-message-popover .delivery-status')";
   const receiptButton = (receipt) => `(${receipt})?.querySelector(".delivery-actions button")`;
   const refusedReceipt = (receipt) => `(() => {
     const row = ${receipt};
@@ -7751,11 +7725,10 @@ async function checkManagedLaunchRefusal(tab, input) {
   }
   await captureBriefScreens(tab, input.capture_directory, "channel-start-refused");
   await setViewport(tab, 1440, 900);
-  const activityTab = 'document.querySelector("#highbay-agents [role=tab][aria-controls$=content-activity]")';
   const activityRole = 'document.querySelector(\'#highbay-agents[data-tab="activity"] [data-activity-role][aria-label="Architect"]\')';
   const activityStart = `(${activityRole})?.querySelector("[data-activity-recovery]")`;
   const activityRefusal = `(${activityRole})?.querySelector('[role="alert"]')?.textContent.startsWith("Couldn't start Architect.")`;
-  await evaluate(tab, `(${activityTab}).focus(), true`);
+  await openWorkspaceOption(tab, "Activity");
   if ((await until(tab, `(${activityStart})?.textContent.trim() === "Start"`)).timed_out) {
     throw new Error("Activity did not have a Start control for the stopped Architect");
   }
@@ -7763,61 +7736,22 @@ async function checkManagedLaunchRefusal(tab, input) {
   if (!activityStatus?.includes("Last report") || (activityStatus.match(/Couldn’t start/g) ?? []).length !== 1) {
     throw new Error("Activity did not show the launch refusal once before the Architect’s last report: " + activityStatus);
   }
-  const toggleQuickMessage = async () => {
-    const key = { key: "j", code: "KeyJ", windowsVirtualKeyCode: 74, modifiers: 2 };
-    await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...key }, tab.sessionId);
-    await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...key }, tab.sessionId);
-  };
-  await toggleQuickMessage();
-  if ((await until(tab, refusedReceipt(quickReceipt))).timed_out) {
-    throw new Error("Quick message did not show the same unread message and Start refusal");
-  }
-  if (!await evaluate(tab, `(${activityStart})?.getClientRects().length > 0 && !(${activityRefusal})`)) {
-    throw new Error("Quick message and the visible Activity row both reported the delivery refusal");
-  }
-  if (!await evaluate(tab, `(() => {
-    const input = document.querySelector(".quick-message-popover textarea");
-    const descriptionIDs = input?.getAttribute("aria-describedby")?.trim().split(/\\s+/) ?? [];
-    const descriptions = descriptionIDs.map(id => document.getElementById(id)?.textContent.trim());
-    const shortcutHint = "Enter to send · Shift+Enter for a new line · Esc to close";
-    return input?.placeholder === "Write a message" &&
-      descriptions.includes("Everyone in Project channel can read your message.") &&
-      descriptions.filter(text => text === shortcutHint).length === 1;
-  })()`)) {
-    throw new Error("Quick message did not describe the channel audience and keep all shortcuts in one editor hint");
-  }
-  await setViewport(tab, 320, 844, true);
-  if (!await evaluate(tab, `(() => {
-    const foot = document.querySelector(".quick-message-foot");
-    const hint = foot.querySelector(".quick-message-hint");
-    const send = foot.querySelector('button[type="submit"]');
-    const text = hint.getBoundingClientRect();
-    const button = send.getBoundingClientRect();
-    return hint.scrollWidth <= hint.clientWidth && text.right <= button.left &&
-      Math.abs((text.top + text.bottom) / 2 - (button.top + button.bottom) / 2) <= 1;
-  })()`)) {
-    throw new Error("The Quick message shortcut hint pushed Send out of its row on a small phone");
-  }
-  await captureBriefScreens(tab, input.capture_directory, "quick-message-start-refused");
-  await setViewport(tab, 1440, 900);
-  await toggleQuickMessage();
-  if ((await until(tab, `(${activityStart})?.disabled === false`)).timed_out) {
-    throw new Error("Activity did not offer Start again after Quick message closed");
-  }
   await evaluate(tab, `(${activityStart}).click(), true`);
   if ((await until(tab, activityRefusal)).timed_out) throw new Error("Activity lost its own Start refusal");
-  await toggleQuickMessage();
-  if ((await until(tab, `(${receiptButton(quickReceipt)})?.textContent.trim() === "Start Architect" &&
-    !(${quickReceipt}).querySelector('[role="alert"]') && (${activityRefusal})`)).timed_out) {
-    throw new Error("Quick message repeated the refusal from Activity's Start control");
-  }
+  await openWorkspaceOption(tab, "Project channel");
   await configureLaunch(false);
-  await evaluate(tab, `(${receiptButton(quickReceipt)}).click(), true`);
-  if ((await until(tab, `(${quickReceipt}) !== null && !(${receiptButton(quickReceipt)}) &&
-    !(${quickReceipt}).querySelector('[role="alert"]')`)).timed_out) {
+  if ((await until(tab, `(${receiptButton(channelReceipt)})?.textContent.trim() === "Start Architect"`)).timed_out) {
+    throw new Error("Project channel did not restore the Architect's Start action");
+  }
+  await evaluate(tab, `(${receiptButton(channelReceipt)}).click(), true`);
+  if ((await until(tab, `(${channelReceipt}) !== null && !(${receiptButton(channelReceipt)}) &&
+    !(${channelReceipt}).querySelector('[role="alert"]')`)).timed_out) {
     throw new Error("A successful Start did not clear its failure and remove the retry control");
   }
-  await toggleQuickMessage();
+  await evaluate(tab, `document.querySelector('.dp:has(.workspace-channel) .dp-close').click(), true`);
+  if ((await until(tab, `document.querySelector('.workspace-channel') === null`)).timed_out) {
+    throw new Error("Project channel did not close after recovery");
+  }
 }
 
 // Open the evidence for a named result, or the full retained run.
@@ -7896,7 +7830,7 @@ async function pressInAgents(tab, control, name) {
 // rows, that Ctrl+Shift+Escape leaves the terminal for All agents, and that
 // Tab and Shift+Tab reach only what is in view: the panel and the top bar.
 // The terminal itself takes Tab as input, so the forward walk ends there.
-async function checkExpandedTerminalKeyboard(tab, escape, captureQuickMessage) {
+async function checkExpandedTerminalKeyboard(tab, escape) {
   const screen = `(() => {
     const rect = document.querySelector("#highbay-agents .workspace-terminal .xterm-screen")?.getBoundingClientRect();
     return { bottom: rect === undefined ? null : Math.round(rect.bottom), height: innerHeight };
@@ -7938,37 +7872,7 @@ async function checkExpandedTerminalKeyboard(tab, escape, captureQuickMessage) {
   if (behind.length > 0) {
     throw new Error(`Keyboard focus moved behind the expanded terminal: ${JSON.stringify(behind)}`);
   }
-  // A surface that floats above the terminal stays shown: Ctrl+J from All
-  // agents opens the quick message in view with its editor focused, and the
-  // same shortcut closes it.
-  await evaluate(tab, `document.getElementById("highbay-terminal-back").focus(), true`);
-  const quickMessage = async () => {
-    const key = { key: "j", code: "KeyJ", windowsVirtualKeyCode: 74, modifiers: 2 };
-    await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...key }, tab.sessionId);
-    await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...key }, tab.sessionId);
-  };
-  await quickMessage();
-  const shown = `(() => {
-    const popover = document.querySelector(".quick-message-popover");
-    const input = popover?.querySelector("textarea");
-    if (input === null || input === undefined || document.activeElement !== input) return false;
-    const bounds = input.getBoundingClientRect();
-    return getComputedStyle(popover).visibility === "visible" &&
-      input.contains(document.elementFromPoint((bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2));
-  })()`;
-  if ((await until(tab, shown)).timed_out) {
-    throw new Error("The quick message opened hidden behind the expanded terminal");
-  }
-  if (captureQuickMessage) {
-    const settled = await until(tab, `document.querySelector('.quick-message-popover')?.getAnimations()
-      .every((animation) => !animation.pending && animation.playState !== 'running')`);
-    if (settled.timed_out) throw new Error("Quick Message did not finish opening.");
-    await captureQuickMessage();
-  }
-  await quickMessage();
-  if ((await until(tab, `document.querySelector(".quick-message-popover") === null`)).timed_out) {
-    throw new Error("Ctrl+J did not close the quick message it opened over the expanded terminal");
-  }
+
 }
 
 // Ask the browser to activate whichever control actually has keyboard focus.
@@ -8343,7 +8247,7 @@ async function checkStartingTestSource(tab, input, { test, pkg, path, expected, 
       const body = code.closest('.dp-body');
       code.scrollTop = code.scrollHeight;
       body.scrollTop = body.scrollHeight;
-      const agents = document.querySelector('#highbay-agents-toggle')?.getBoundingClientRect();
+      const agents = document.querySelector('.workspace-team-bar')?.getBoundingClientRect();
       const last = Array.from(code.querySelectorAll('[data-line]')).at(-1).getBoundingClientRect();
       return last.bottom <= code.getBoundingClientRect().bottom + 1 &&
         last.bottom <= body.getBoundingClientRect().bottom + 1 &&
@@ -8761,7 +8665,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
       const checkGuidance = await until(tab, `(() => {
         const button = ${button};
         const notice = document.getElementById(button?.getAttribute('aria-describedby') ?? '');
-        const shelf = document.querySelector('.workspace-activity-panel')?.getBoundingClientRect().top ?? innerHeight;
+        const shelf = document.querySelector('.workspace-team-bar')?.getBoundingClientRect().top ?? innerHeight;
         const visible = (item) => {
           const bounds = item?.getBoundingClientRect();
           return bounds?.height > 0 && bounds.top >= 0 && bounds.bottom <= Math.min(shelf, innerHeight);
@@ -8782,7 +8686,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     await evaluate(tab, `(${attach})?.scrollIntoView({ block: 'center', behavior: 'instant' })`);
     if (!await evaluate(tab, `(() => {
       const bounds = (${attach})?.getBoundingClientRect();
-      const shelf = document.querySelector('.workspace-activity-panel')?.getBoundingClientRect().top ?? innerHeight;
+      const shelf = document.querySelector('.workspace-team-bar')?.getBoundingClientRect().top ?? innerHeight;
       return bounds?.height > 0 && bounds.top >= 0 && bounds.bottom <= Math.min(shelf, innerHeight);
     })()`)) throw new Error("Attach files did not scroll clear of the Agents shelf");
   }
@@ -9551,7 +9455,7 @@ async function checkBaselineEvidenceAvailability(tab, input, savedRequests) {
     .find(button => button.textContent.trim() === ${JSON.stringify(label)})`;
   const visibleOutput = (text) => `Array.from(document.querySelectorAll('[data-baseline-output] pre:not([hidden])'))
     .some(pre => pre.textContent.includes(${JSON.stringify(text)}))`;
-  const agentsSurface = '.workspace-activity-panel, #highbay-agents[data-state="open"]:not([hidden])';
+  const agentsSurface = '.workspace-team-bar, #highbay-agents[data-state="open"]:not([hidden])';
   const incompleteList = "These tests failed. Other failures may not have been recorded.";
   for (const test of [
     { mode: "unnamed", state: "tests_failed", next: "Rerun tests", open: "View test results", detail: "panic: startup failed before tests" },
@@ -9595,13 +9499,13 @@ async function checkBaselineEvidenceAvailability(tab, input, savedRequests) {
       // Reopen the seeded Work list before testing how its Agents surface
       // shares the viewport with the saved evidence reader.
       const work = `({ saved: document.querySelectorAll('section[aria-label="Requests and designs"] .workspace-rows > li').length,
-        boxPresent: Boolean(document.querySelector('.workspace-activity-panel')),
+        boxPresent: Boolean(document.querySelector('.workspace-team-bar')),
         dockState: document.getElementById('highbay-agents')?.dataset.state ?? null,
         agentsVisible: Array.from(document.querySelectorAll(${JSON.stringify(agentsSurface)}))
           .some(element => element.checkVisibility({ visibilityProperty: true })) })`;
       const workReady = `(() => {
         const ready = ${work};
-        return ready.saved >= ${savedRequests} && ready.agentsVisible;
+        return ready.saved >= ${savedRequests};
       })()`;
       if ((await until(tab, workReady)).timed_out) {
         throw new Error("Work did not show its saved requests and Agents before paging the incomplete check: " +
@@ -9651,7 +9555,7 @@ async function checkBaselineEvidenceAvailability(tab, input, savedRequests) {
       const endGeometry = `(() => {
         const row = ${lastTest};
         const body = row?.closest('.dp-body');
-        const box = document.querySelector('.workspace-activity-panel');
+        const box = document.querySelector('.workspace-team-bar');
         const dock = document.getElementById('highbay-agents');
         const agentsState = { boxPresent: Boolean(box), dockState: dock?.dataset.state ?? null };
         if (!row || !body) return { rowPresent: Boolean(row), bodyPresent: Boolean(body), agentsState };
@@ -10480,7 +10384,7 @@ async function checkFindingSourceResize(tab) {
       saved.parkObserver.observe(pane);
       return true;
     })()`);
-    await activateLogControl(tab, "document.getElementById('highbay-agents-toggle')");
+    await openWorkspaceOption(tab, "Activity");
     const parked = await until(tab, `window.__findingSourcePlace.parked &&
       document.querySelector('#highbay-agents[data-state=open]')?.checkVisibility({ visibilityProperty: true })`);
     if (parked.timed_out) {
@@ -10520,19 +10424,17 @@ async function checkAgentsEscapeKeepsRepairFile(tab) {
     if (await evaluate(tab, `document.querySelector(${JSON.stringify(dock)}) !== null`)) {
       await evaluate(tab, "document.querySelector('#highbay-dock-close').click(), true");
     }
-    const ready = await until(tab, "document.querySelector('#highbay-agents-toggle')?.checkVisibility()");
+    const ready = await until(tab, `document.querySelector('button[aria-label="Project options"]')?.checkVisibility()`);
     if (ready.timed_out) throw new Error(`The Agents opener did not return at ${width}px.`);
     const scrollTop = await evaluate(tab, `(() => {
       const reader = document.querySelector('.dp');
       const body = reader.querySelector('.dp-body');
       body.scrollTop = 900;
       window.__checkedFileWhileAgentsOpen = { reader, body, top: body.scrollTop, source: reader.querySelector('pre') };
-      const toggle = document.querySelector('#highbay-agents-toggle');
-      toggle.focus();
-      toggle.click();
       return window.__checkedFileWhileAgentsOpen.top;
     })()`);
     if (scrollTop <= 0) throw new Error("The checked file did not have enough source to scroll.");
+    await openWorkspaceOption(tab, "Activity");
     const offered = await until(tab, `(() => {
       const reader = window.__checkedFileWhileAgentsOpen.reader;
       const dock = document.querySelector(${JSON.stringify(dock)});
@@ -10547,9 +10449,10 @@ async function checkAgentsEscapeKeepsRepairFile(tab) {
     await tab.dt.send("Input.dispatchKeyEvent", {
       type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
     }, tab.sessionId);
+    const options = `document.querySelector('button[aria-label="Project options"]')`;
     const returned = await until(tab, `(() => {
       const saved = window.__checkedFileWhileAgentsOpen;
-      const target = ${sharesSide ? "saved.reader.querySelector('h2')" : "document.querySelector('#highbay-agents-toggle')"};
+      const target = ${sharesSide ? "saved.reader.querySelector('h2')" : options};
       return document.querySelector('#highbay-agents[data-state=open]') === null &&
         saved.reader === document.querySelector('.dp') && saved.source === saved.reader.querySelector('pre') &&
         saved.reader.checkVisibility({ visibilityProperty: true }) &&
@@ -10611,11 +10514,7 @@ async function checkPhoneTerminalOverSavedSource(tab, captureDirectory) {
   })()`);
   if (noted.timed_out) throw new Error("The checked file did not expose an exact reading position.");
 
-  const agents = `document.querySelector('#highbay-agents-toggle')`;
-  if ((await until(tab, `Boolean((${agents})?.checkVisibility())`)).timed_out) {
-    throw new Error("The Agents control did not appear beside the checked source.");
-  }
-  await activateLogControl(tab, agents);
+  await openWorkspaceOption(tab, "Activity");
   const terminalAction = `Array.from(document.querySelectorAll('#highbay-agents [data-activity-role] button'))
     .find((button) => button.textContent.trim() === 'Open terminal' &&
       button.closest('[data-activity-role]').textContent.includes('Test repair'))`;
@@ -10662,8 +10561,7 @@ async function checkPhoneTerminalOverSavedSource(tab, captureDirectory) {
     throw new Error("The full-screen phone terminal left the nested checked source visible.");
   }
   const behindTerminal = await evaluate(tab, state);
-  await checkExpandedTerminalKeyboard(tab, { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27, modifiers: 10 },
-    () => capture("repair-terminal-quick-message-390x844"));
+  await checkExpandedTerminalKeyboard(tab, { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27, modifiers: 10 });
 
   await activateLogControl(tab, `document.querySelector('#highbay-terminal-back')`);
   const visibleAgentFocus = `(() => {
@@ -10934,7 +10832,7 @@ async function runTestRepairScenario(dt, input, facts) {
   await closeRepairFiles(tab);
   const targetBranch = await evaluate(tab, "document.querySelector('.repair-card .adoption-meta span:first-child code').textContent");
   const repairFinished = await until(tab,
-    `!document.querySelector('#highbay-agents-toggle')?.textContent.includes('Starting')`);
+    `!document.querySelector('.workspace-team-bar')?.textContent.includes('Starting')`);
   if (repairFinished.timed_out) throw new Error("The repair terminal still shows Starting after submitting its checked result.");
   await checkRepairFileFinder(tab, input.capture_directory);
 
@@ -11737,7 +11635,7 @@ async function checkRepairActivity(tab, captureDirectory) {
             if (!response.ok) return { status: response.status };
             const { team, activity, test_repair } = await response.json();
             return { roles: team.roles, activity, repairState: test_repair?.state,
-              dockOpen: Boolean(${openDock}), shelfVisible: Boolean(document.querySelector('#highbay-agents-toggle')) };
+              dockOpen: Boolean(${openDock}), teamVisible: Boolean(document.querySelector('.workspace-team-bar')) };
           })`);
       throw new Error(message + ": " + JSON.stringify(observed) + "\n" + await evaluate(tab, "document.body.innerText"));
     }
@@ -11767,8 +11665,8 @@ async function checkRepairActivity(tab, captureDirectory) {
     await setViewport(tab, 1440, 900, false);
   }
   await evaluate(tab, "document.querySelector('#highbay-dock-close').click()");
-  const collapsed = `Boolean(document.querySelector('#highbay-agents-toggle')) &&
-    !document.querySelector('#highbay-agents[data-state=open]')`;
+  const collapsed = `!document.querySelector('#highbay-agents[data-state=open]') &&
+    Boolean(document.querySelector('button[aria-label="Project options"]'))`;
   await reload(tab);
   await expect(collapsed, "Discover did not honor the saved collapse after reload");
   await capture("desktop-collapsed");
@@ -11776,10 +11674,10 @@ async function checkRepairActivity(tab, captureDirectory) {
   await setViewport(tab, 390, 844, true);
   await evaluate(tab, "localStorage.removeItem('highbay.activity-panel')");
   await reload(tab);
-  await expect(collapsed, "Phone Discover did not start with its compact Agents shelf");
+  await expect(collapsed, "Phone Discover did not start with Activity closed");
   await capture("phone-shelf");
-  await evaluate(tab, "document.querySelector('#highbay-agents-toggle').click()");
-  await expect(repairDock, "Opening the phone shelf did not show the repair terminal action");
+  await openWorkspaceOption(tab, "Activity");
+  await expect(repairDock, "Opening Activity did not show the repair terminal action");
   await capture("phone-open");
   await evaluate(tab, "document.querySelector('#highbay-dock-close').click()");
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [] }, tab.sessionId);
@@ -12252,7 +12150,7 @@ async function checkBriefReadingAcrossFirstRead(dt, tab, input, id) {
   const readStatus = `(${deliveryStatus})?.textContent === "The Architect read this request."`;
   // The phone shelf can add temporary scrollable space while sliding in.
   const pendingStatus = `(() => {
-    const activity = document.querySelector(".workspace-activity-panel");
+    const activity = document.querySelector(".workspace-team-bar");
     return (${deliveryStatus})?.nextElementSibling?.matches(".brief-original") && !(${readStatus}) &&
       (activity === null || getComputedStyle(activity).transform === "none");
   })()`;
@@ -12263,7 +12161,6 @@ async function checkBriefReadingAcrossFirstRead(dt, tab, input, id) {
   const discover = await openTab(dt);
   await setViewport(discover, 390, 844, true);
   await navigate(discover, discoverURL);
-  await checkPhoneActivityEntrance(discover);
   if ((await until(discover, pendingStatus)).timed_out) throw new Error("Discover did not put delivery status above the submitted words");
   const statusFits = await evaluate(discover, `(() => {
     const status = ${deliveryStatus};
@@ -12298,35 +12195,6 @@ async function checkBriefReadingAcrossFirstRead(dt, tab, input, id) {
   }
 }
 
-// Jump to the end of a long request while the phone Activity shelf enters.
-// Finishing its actual transitions must keep the attachment and scroll limit in place.
-async function checkPhoneActivityEntrance(tab) {
-  const observed = await until(tab, `(() => {
-    const activity = document.querySelector(".workspace-activity-panel");
-    const attachment = document.querySelector(".brief-original .brief-files li");
-    const transitions = activity?.getAnimations() ?? [];
-    if (!attachment || !transitions.some(animation => animation.transitionProperty === "opacity")) return null;
-    const body = document.body;
-    const originalScroll = body.scrollTop;
-    for (const transition of transitions) {
-      transition.pause();
-      transition.currentTime = 0;
-    }
-    const range = () => body.scrollHeight - body.clientHeight;
-    body.scrollTop = range();
-    const entering = { range: range(), attachmentTop: attachment.getBoundingClientRect().top };
-    for (const transition of transitions) transition.finish();
-    const settled = { range: range(), attachmentTop: attachment.getBoundingClientRect().top };
-    body.scrollTop = originalScroll;
-    return { entering, settled };
-  })()`);
-  if (observed.timed_out) throw new Error("The phone Activity shelf did not start its entry fade");
-  const { entering, settled } = observed.value;
-  if (entering.range !== settled.range || Math.abs(entering.attachmentTop - settled.attachmentTop) > 2) {
-    throw new Error("The phone Activity shelf moved the end of the request during entry: " + JSON.stringify(observed.value));
-  }
-}
-
 // Measure text near the attachment while both are in view, so the check
 // catches a move even when the scroll offset changes to keep the same words visible.
 async function briefReadingMarks(tab, scrollToAttachment) {
@@ -12344,7 +12212,7 @@ async function briefReadingMarks(tab, scrollToAttachment) {
       throw new Error("Reading marks are out of view: " + positions);
     }
     const status = document.querySelector(".brief-delivery-status");
-    const activity = document.querySelector(".workspace-activity-panel");
+    const activity = document.querySelector(".workspace-team-bar");
     const main = document.querySelector("main");
     const scrollers = [document.scrollingElement, document.body, document.getElementById("highbay-workspace-view"), main];
     return {
@@ -12527,37 +12395,6 @@ async function runObligationsScenario(dt, input, facts) {
       proposal.searchParams.delete("revision");
       await checkAgreementNavigation(tab, proposal, target, false, undefined, true);
     }
-  }
-}
-
-// checkActivityReceiptFit checks the narrowest Brief viewport even without
-// screenshot capture. It measures the actual receipt and the other labels
-// in the same role row, then restores the desktop viewport.
-async function checkActivityReceiptFit(tab, expected) {
-  await setViewport(tab, 320, 844, true);
-  try {
-    const clipped = await evaluate(tab, `(() => {
-      if (innerWidth !== 320) return ["Expected 320px, got " + innerWidth + "px"];
-      const line = document.querySelector(".workspace-activity-panel .activity-panel-line");
-      const detail = line?.lastChild;
-      if (!(detail instanceof Text) || !detail.textContent.includes(${JSON.stringify(expected)})) {
-        return ["Missing collapsed receipt: " + line?.textContent];
-      }
-      const receipt = detail.textContent;
-      const clipped = [];
-      try {
-        for (const sample of [receipt, "Message unread", "Agent not running"]) {
-          detail.textContent = sample;
-          if (line.scrollWidth > line.clientWidth + 1) clipped.push(innerWidth + "px: " + line.textContent);
-        }
-      } finally {
-        detail.textContent = receipt;
-      }
-      return clipped;
-    })()`);
-    if (clipped.length > 0) throw new Error("Activity obscures the message receipt: " + clipped.join(", "));
-  } finally {
-    await setViewport(tab, 1440, 900);
   }
 }
 

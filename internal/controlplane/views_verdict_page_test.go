@@ -321,9 +321,9 @@ const review = () => page.$('section[aria-labelledby="independent-review-title"]
 const pending = "Waiting for the review.";
 const address = "/views?change=" + input.change + "&verdict=passed-build";
 await until(() => page.$('main a[href="' + address + '"]'), "the project did not link to the passing run");
-const requests = await until(() => page.$('#highbay-needs-you-toggle'), "the workspace did not open");
+const requests = await until(() => page.$('#highbay-team-toggle[data-has-requests]'), "the workspace did not open");
 requests.click();
-const verdict = await until(() => page.$('#highbay-needs-you-tray a[href="' + address + '"]'), "the verdict was not listed");
+const verdict = await until(() => page.$('#highbay-workspace-team-panel a[href="' + address + '"]'), "the verdict was not listed");
 expect(verdict.textContent.includes("Review result"), "Needs you did not name the action for the passing run");
 verdict.click();
 await until(() => review()?.textContent.includes(pending), "the verdict did not show the pending review");

@@ -707,7 +707,7 @@ const search = "?" + new URLSearchParams({ change: input.change, revision: input
 const page = await openPage(origin, { link: input.link, search });
 const history = () => page.$$("main button").find((button) => button.textContent.startsWith("History"));
 await until(() => history(), "the current design did not offer its edit history");
-page.$("#highbay-agents-toggle").click();
+await page.projectOption("Activity");
 const draft = await until(() => page.$(".workspace-channel textarea"), "the channel composer did not open");
 const words = "Notify only after the customer has opted in.";
 page.type(draft, words);
@@ -779,7 +779,7 @@ const showsFault = () => page.text("main [role=alert] h1") === summary &&
   page.text("main [role=alert]") === summary && page.text("main .technical-details pre") === message;
 await until(showsFault, "the design fault did not appear on the selected request");
 const announcement = page.$("main [role=alert]");
-const needsYouCount = () => Number(page.text("#highbay-needs-you-toggle .workspace-count"));
+const needsYouCount = () => Number((page.text("#highbay-team-toggle").match(/Needs you (\d+)/)?.[1] ?? ""));
 const previousCount = needsYouCount();
 await control(origin, "act", { key: "ask" });
 await until(() => needsYouCount() === previousCount + 1, "the design fault stopped a new question from reaching Needs you");

@@ -104,7 +104,6 @@ export function isNarrowEditableFocused(): boolean {
   }
   const active = document.activeElement;
   if (!(active instanceof HTMLElement)) return false;
-  if (active.closest("#highbay-arrival-toast") !== null) return false;
   return active.isContentEditable || active.matches(EDITABLE_FOCUS_SELECTOR);
 }
 

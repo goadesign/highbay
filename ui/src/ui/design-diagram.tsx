@@ -598,17 +598,17 @@ function FittedDiagram({
       if (page !== null) resizeObserver.observe(page);
     }
     const shell = stage.closest("#highbay-workspace-view");
-    let activityPanel: Element | null = null;
-    const observeActivity = () => {
-      const next = shell?.querySelector(".workspace-activity-panel") ?? null;
-      if (activityPanel === next) return;
-      if (activityPanel !== null) resizeObserver?.unobserve(activityPanel);
-      activityPanel = next;
-      if (activityPanel !== null) resizeObserver?.observe(activityPanel);
+    let teamBar: Element | null = null;
+    const observeTeamBar = () => {
+      const next = shell?.querySelector(".workspace-team-bar") ?? null;
+      if (teamBar === next) return;
+      if (teamBar !== null) resizeObserver?.unobserve(teamBar);
+      teamBar = next;
+      if (teamBar !== null) resizeObserver?.observe(teamBar);
       reposition();
     };
-    observeActivity();
-    const shellObserver = typeof MutationObserver === "undefined" ? undefined : new MutationObserver(observeActivity);
+    observeTeamBar();
+    const shellObserver = typeof MutationObserver === "undefined" ? undefined : new MutationObserver(observeTeamBar);
     if (shell !== null) shellObserver?.observe(shell, { childList: true });
     window.addEventListener("resize", reposition);
     window.addEventListener("scroll", reposition, { capture: true, passive: true });

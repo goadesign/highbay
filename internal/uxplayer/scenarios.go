@@ -98,8 +98,6 @@ var scenarios = map[string]scenarioDefinition{
 			{name: "queue-proposal-question", run: postQueueProposalQuestion},
 			{name: "roster-tester-present", run: showRosterTester},
 			{name: "roster-notify-builder-joins", run: showRosterBuilder},
-			{name: "roster-quick-message-tester-present", run: showRosterTester},
-			{name: "roster-quick-message-builder-joins", run: showRosterBuilder},
 			{name: "roster-terminals-tester-present", run: showRosterTester},
 			{name: "roster-terminals-builder-joins", run: showRosterBuilder},
 			{name: "roster-switcher-tester-present", run: showRosterTester},
@@ -281,7 +279,7 @@ func postPhoneDraftNotice(ctx context.Context, ws *workspace) error {
 	if err := ws.postAndObserveQuestion(ctx, ws.guideHandle, notice, true); err != nil {
 		return err
 	}
-	ws.run.summary = "Verify ArrivalToast stayed suppressed while typing on phone and Needs you incremented."
+	ws.run.summary = "Verify Team counts the question and leaves the person’s phone draft in focus."
 	return nil
 }
 

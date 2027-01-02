@@ -416,7 +416,7 @@ address that agent, `@Builder(billing-v2)` to address the Builder for that
 service, `@Test repair` or `@Legacy cleanup` to address a repository worker,
 or `@all` to address the whole channel. Clicking an agent's name
 focuses its latest message in **Project channel**. To see the live session,
-open **Activity** in **Agents** and choose **Open terminal** on the agent's
+open **Activity** from **Project options** and choose **Open terminal** on the agent's
 card. When you reply to an
 Architect or Skeptic that stopped, Highbay starts a replacement to read the
 reply. Builders and Testers with a current assignment can be started from
@@ -736,7 +736,7 @@ files from the reviewed commit to the current checkout. Review any additional
 exceptions in the fresh proposal. You can still open the earlier evidence at
 the commit it describes.
 
-Choose **Review proposal** in **Needs you** to open its Design overview.
+Choose **Review** for the proposal in **Team** to open its Design overview.
 It shows the proposal and what agreement means for the build above the
 cases. Use **Walk the design** or open a specific case to see its expected
 outcome, the steps that run together, and the steps that wait for them.
@@ -1143,15 +1143,15 @@ operator action.
 
 ## When an agent needs you
 
-Open **Needs you** to find proposals to review, unanswered questions even
-while the Architect is drafting their flows, agent requests (sign-in,
-permission, questions, blocked terminal input, failed active sessions, and
-questions agents asked you), and passing verifications. If Highbay cannot
-observe an agent that owes work, **Activity** shows **Status unavailable** and
-the last report if the agent sent one. **Open activity** takes you to
-the agent’s recovery control in **Build** or in **Activity**. Open **Agents**
-to see **Activity** and **Project channel**. Press `Command+J` (`Ctrl+J`)
-from any view to send a quick message. Everyone in **Project channel** can read
+The bottom bar shows the next request that needs you. Use the arrows to
+step through the list or open **Team** to see them together. This includes
+agent prompts, saved questions, design decisions, working-copy reviews,
+service startup, and verifications ready to review. Team also shows agents
+that are working and the last report from agents whose live status Highbay
+can't observe.
+
+Use **Project options → Project channel** or press `Command+J` (`Ctrl+J`)
+to open or close the channel. Everyone in **Project channel** can read
 the messages and attachments you send from Highbay. The notification picker
 shows **Notify automatically** or the agent you chose. **Notify automatically**
 uses the reply and `@` mentions, or notifies the Architect if neither addresses
@@ -1174,8 +1174,8 @@ the next start, or to restart an eligible managed agent. To
 limit parallel work on a new build, set **Max parallel Builders** in Models.
 
 If a managed agent finishes its first assigned turn without using Highbay's
-tools, **Needs you** links to its restart action. For example, choose **Open
-activity**, then **Restart Architect**. The replacement receives the request
+tools, Team offers the available recovery action, such as **Restart
+Architect**. The replacement receives the request
 if it still needs to be opened. A tool call from the current agent also
 clears the notice.
 
@@ -1187,9 +1187,8 @@ the current tab, and the browser asks before you leave it. Attach the
 files again if you reload. When you send, Highbay posts to **Project channel**,
 records your reply as the answer, and wakes the asker. Choose **View reply in
 Project channel** on the confirmation to open the posted answer. The question
-clears when you reply, dismiss it, or the asker withdraws it. Choose **Dismiss**
-in **Needs you**, or **Remove from Needs you** on the notification or channel
-message. The message stays in Project channel.
+clears when you reply, dismiss it, or the asker withdraws it. Choose **Dismiss** in **Respond**, or **Remove from Needs you** on the
+channel message. The message stays in Project channel.
 If the question closes while you are writing, find **Unsent reply** in
 **Activity** to copy your words or discard the draft. The draft also lists any
 files still selected in this tab. You can open the original post
@@ -1197,21 +1196,18 @@ in **Project channel** when that post is still available.
 
 ## Workspace reference
 
-Open **Agents** at the bottom right, or in the bar at the bottom of a phone,
-to see work happening outside the stage you are reading. While it is
-closed, it names the most urgent unfinished work, and **New messages**
-opens **Project channel** at the first post you haven't read in this
-browser. **Activity** and **Project channel** share the panel below the stage. Choose
-an agent's name to see its work and open questions for that request. In
-Build, choose a Builder or the Tester to see their work on that Build.
-Choose **All activity** to return to the activity list. Activity opens at
-the height its cards need, up to the height you last chose. It keeps
-that height as work changes. Project channel opens tall enough for the message
-composer. Returning to Activity restores its opening height. On desktop, drag
-the panel's top edge to choose more room, or choose **Expand** in a terminal.
-On a phone, **Open terminal** fills the screen. **All agents** returns to the
-Activity cards. For **Models**, use the desktop panel header or open **Design
-agents** while composing a request.
+Open **Activity** from **Project options** or **All activity** in Team.
+Choose an agent to see its work and open questions for the request. In Build,
+choose a Builder or the Tester to see their work on that build. The Activity
+panel keeps its height as work changes. On desktop, drag the panel’s edge to
+choose more room. In a terminal, **Expand** gives the terminal more room and
+**All agents** returns to Activity. **Models** is available from **Project
+options** and the Activity header.
+
+When the bar shows **New messages**, choose it to open Project channel at
+the first unread post. The channel opens beside the stage on desktop and
+fills the screen on a phone. When nobody is waiting or working, **Project
+options** still opens Activity and Project channel.
 
 Open **Reference** (`?`) in the top bar to see what the design terms mean. When
 you are reading a saved design, Reference includes examples from that revision.

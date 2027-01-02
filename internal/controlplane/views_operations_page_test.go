@@ -308,7 +308,7 @@ await until(() => testCommit() !== undefined && !testCommit().disabled, "the sav
 const savedAction = (label) => page.$$("button").find((entry) => entry.textContent === label);
 expect(savedAction("Start designing")?.disabled === false && savedAction("Plan change")?.disabled === false,
   "the saved request did not offer Start designing and Plan change before the build changed");
-page.$("#highbay-agents-toggle").click();
+await page.projectOption("Activity");
 const note = await until(() => page.$(".workspace-channel textarea"), "the Project channel composer did not open");
 const words = "Keep this channel draft.";
 page.type(note, words);

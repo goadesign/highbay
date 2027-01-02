@@ -18,7 +18,7 @@ import type {
   WorkspaceActivity as ObservedActivity, WorkspaceAgentActivity, WorkspaceActivityWork, WorkspaceOverview,
 } from "./types";
 import {
-  ActivityDetails, AgentsBox, Button, Dock, isNarrowEditableFocused, isVisibleTarget, LinkButton,
+  ActivityDetails, Button, Dock, isNarrowEditableFocused, isVisibleTarget, LinkButton,
   renderMessageMarkdown, useAgentsWaiting, useOpenListOrder, WorkspaceLink, WorkspaceReloadContext,
   type ActivityPanelAction, type ActivityPanelCard, type ActivityPanelRole, type ActivityPanelRow,
 } from "./ui";
@@ -57,19 +57,10 @@ interface WorkspaceActivityProps {
   serviceTitles: ReadonlyMap<string, string>;
   singleServiceKey?: string;
   agents: AgentsController;
-  // showAgents says whether the project has a change, a design, an agent or a
-  // channel post, so the closed panel shows the Agents box. A post in the
-  // person's inbox shows the box too.
-  showAgents: boolean;
-  // agentsAttention says an agent waits on the person; agentsWorking that a
-  // Highbay-managed agent does live work. The box's dot shows the first,
-  // else pulses for the second while the page is connected.
-  agentsAttention: boolean;
-  agentsWorking: boolean;
+  canOfferActivity: boolean;
   disabled: boolean;
   disconnected: boolean;
   answerHandoff?: AnswerHandoff;
-  channel: React.ReactNode;
   terminals: React.ReactNode;
   onNavigate: (address: WorkspaceAddress) => void;
 }
@@ -109,7 +100,8 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   const { repositoryCheckOpID, repairCheckOpID } = observedCheckOperationIDs(observed, workspace.test_repair?.running_check?.op_id);
   const repoCheckContact = useCheckContactState(repositoryCheckOpID);
   const repairCheckContact = useCheckContactState(repairCheckOpID);
-  const { open: expanded, tab } = agents.state;
+  const { tab } = agents.state;
+  const expanded = agents.state.open && tab === "activity";
   const terminalSelected = agents.state.terminal !== null;
   const url = workspaceURL(address);
   const target = workspace.open_build?.target_progress?.target;
@@ -123,7 +115,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     if (handoff === undefined) return;
     const inPanel = observed.some(({ work }) => work.some(({ actor }) =>
       actor.type === "design_update" && actor.value.update_id === handoff.updateID));
-    if (inPanel && !agents.state.open && !window.matchMedia(phoneQuery).matches) agents.openActivity();
+    if (inPanel && props.canOfferActivity && !agents.state.open && !window.matchMedia(phoneQuery).matches) agents.openActivity();
     let motion: Animation | undefined;
     const frame = window.requestAnimationFrame(() => {
       const source = document.querySelector<HTMLElement>(".answer-receipt");
@@ -320,18 +312,8 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     else group.push(row);
   }
   const activityRows = Array.from(groupedRows.values()).flat();
-  // The collapsed row shows the most urgent unfinished item on this page or in
-  // the project, which has no page of its own (see summaryRank). Other
-  // subjects follow in their order.
-  const unfinished = groups.flatMap(({ id, title, onPage, presented }) =>
-    presented.filter(({ role }) => !role.settled).map(item => ({ id, title, here: onPage || id === "project", item })));
-  const ranked = [
-    ...unfinished.filter(({ here }) => here).sort((a, b) => summaryRank(a.item) - summaryRank(b.item)),
-    ...unfinished.filter(({ here }) => !here),
-  ];
-  const summaryRows = expanded ? activityRows : ranked;
-  const first = summaryRows[0]?.item;
-  const workingAgents = new Set(summaryRows.filter(({ item }) => item.role.working).map(({ item }) => item.role.handle)).size;
+  const first = activityRows[0]?.item;
+  const workingAgents = new Set(activityRows.filter(({ item }) => item.role.working).map(({ item }) => item.role.handle)).size;
   const blockedAgents = new Set<string>();
   let terminalRequests = 0;
   for (const { request } of workspace.waiting) {
@@ -351,12 +333,6 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     { kind: "terminal", label: terminalRequests === 0 ? "" : `${terminalRequests} in terminal` },
   ].filter(({ label }) => label !== "");
   const hasAttention = attention.length > 0;
-  const unsentLabel = drafts.length === 1 ? "Unsent reply" : `${drafts.length} unsent replies`;
-  const row: ActivityPanelRow | undefined = first === undefined ? drafts.length === 0 ? undefined : {
-    title: unsentLabel, detail: "", tone: "idle", announcement: unsentLabel,
-  } : address.kind === "project" && workingAgents > 1 && first.role.working ? {
-    ...first.row, detail: `${workingAgents} agents working`,
-  } : first.row;
   const selection = agents.state.selectedAgentActivity;
   const showingSelection = selection !== undefined && !terminalSelected;
   const selectedReply = selection?.question === undefined ? undefined : personReplyKey(selection.question);
@@ -416,6 +392,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
       offeredRepair.current !== repair.repair_id && !window.matchMedia(phoneQuery).matches &&
       workspace.team.roles.some((agent) => agent.role === "test_repair" && agent.availability === "running" &&
         groups.some((group) => group.presented.some(({ role }) => role.handle === agent.handle && !role.settled)));
+    if (!props.canOfferActivity) return;
     if (offerRepair) {
       offeredRepair.current = repair.repair_id;
       if (!expanded && storedValue(activityPreferenceKey) !== "closed") {
@@ -424,7 +401,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
         return;
       }
     }
-    if (!restoreActivity.current || row === undefined) return;
+    if (!restoreActivity.current || groups.every(({ presented }) => presented.length === 0)) return;
     restoreActivity.current = false;
     if (!expanded && storedValue(activityPreferenceKey) === "open") agents.offerActivity();
   });
@@ -432,29 +409,17 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     setOpenedResult(runID);
     saveStoredValue(openedResultKey, runID);
   }
-  // "New messages" follows the box's most urgent item, or "Agents" alone.
-  const newMessages = agents.state.newMessages;
-  const announcement = [row?.announcement, newMessages ? "New messages in Project channel." : undefined]
-    .filter(Boolean).join(" ");
-
-  const activityDotTone: ActivityPanelRow["tone"] = props.disconnected ? "idle"
-    : hasAttention ? "you" : ranked[0]?.item.row.tone ?? "idle";
   return <>
-    <span className="highbay-visually-hidden" role="status">{announcement}</span>
+    {first === undefined ? null : <span className="highbay-visually-hidden" role="status">{first.row.announcement}</span>}
     <span className="answer-handoff-dot" ref={handoffDot} aria-hidden="true" />
-    {(!props.showAgents && !agents.state.inboxHasPost) || (expanded && !waitingForSlot) || keyboard ? null : (
-      <AgentsBox row={row} onOpen={agents.openPanel}
-        beacon={props.agentsAttention ? "attention" : !props.disconnected && props.agentsWorking ? "working" : "idle"}
-        onNewMessages={newMessages ? agents.openNewMessages : undefined} />
-    )}
     <Dock<AgentsTab>
       open={expanded}
       expanded={tab === "activity" && terminalSelected && agents.state.terminalExpanded}
       terminal={tab === "activity" && terminalSelected}
       hidden={keyboard}
-      label="Agents"
-      value={tab}
-      onChange={agents.selectTab}
+      label="Activity"
+      value="activity"
+      onChange={() => {}}
       onClose={() => {
         if (tab === "activity" && first?.row.tone === "done" && first.runID !== undefined) acknowledgeResult(first.runID);
         agents.close();
@@ -472,7 +437,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
         {
           id: "activity",
           label: <>
-            <span className="activity-panel-dot" data-tone={activityDotTone} aria-hidden="true" />
+            <span className="activity-panel-dot" data-tone={props.disconnected ? "idle" : hasAttention ? "you" : first?.row.tone ?? "idle"} aria-hidden="true" />
             Activity
           </>,
           content: <>
@@ -496,7 +461,6 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
             {terminalSelected ? props.terminals : null}
           </>,
         },
-        { id: "channel", label: "Project channel", content: props.channel },
       ]}
     />
   </>;
@@ -704,7 +668,7 @@ function AgentQuestion({ name, question, subjectTitle, primary, props, onRead, o
               const questions = document.querySelectorAll<HTMLElement>("#highbay-agents [data-activity-panel-question]");
               const exact = Array.from(questions).find((item) => item.dataset.activityPanelQuestion === question.question_id);
               const button = exact?.querySelector<HTMLButtonElement>("[data-activity-compose]:not(:disabled)") ?? null;
-              return isVisibleTarget(button) ? button : document.getElementById("highbay-agents-toggle");
+              return isVisibleTarget(button) ? button : document.getElementById("highbay-team-toggle");
             });
           }}>{hasSavedQuestionDraft(agents.state.agentMessageDrafts, question) ? "Continue" : "Respond"}</Button>}
         <LinkButton variant="text" onClick={(event) => onRead(event, teamMessageRefID(question.message))}>
@@ -857,16 +821,6 @@ function terminalAction(props: WorkspaceActivityProps, role: TeamRoleState, labe
     disabled: props.disabled,
     onClick: (event) => props.agents.respondToTerminal(role, event.currentTarget),
   };
-}
-
-// summaryRank orders the collapsed row's candidates: what needs the person,
-// then Highbay's design check, then agents' live work, then the rest. The check
-// comes before agents because the design waits on it and no agent's row
-// shows it.
-function summaryRank({ row, role }: ActivityPresentation): number {
-  if (row.tone === "you") return 0;
-  if (role.handle === designCheckHandle) return 1;
-  return row.tone === "working" || row.tone === "unconfirmed" ? 2 : 3;
 }
 
 // describeDesignCheck shows Highbay's check of the Architect's draft and only

@@ -830,7 +830,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         architectSummary={guideWork === undefined ? undefined : <ArchitectWorkSummary work={guideWork} />}
         architectWork={guideWork === undefined ? undefined : (
           <ArchitectWork work={guideWork} showChecklist
-            onMessage={{ disabled: proposalDisabled, open: () => agents.openQuickMessage({ to: "guide" }) }}
+            onMessage={{ disabled: proposalDisabled, open: () => agents.composeChannel({ to: "guide" }) }}
             onTerminal={guideWork.role.has_terminal ? {
               open: agentsState.visibleTerminalHandle === guideWork.role.handle,
               disabled: proposalDisabled,

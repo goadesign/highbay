@@ -10,7 +10,7 @@ export { useOpenListOrder } from "./open-list-order";
 export { isVisibleTarget, useFocusOnRemoval } from "./focus-on-removal";
 export { DropdownItem, DropdownMenu } from "./dropdown";
 export { Dock, DockTabActive } from "./dock";
-export { agentsWaiting, claimAgentsSlot, useAgentsWaiting, waitingDetailReturnFocus } from "./pane-slot";
+export { agentsWaiting, claimAgentsSlot, useAgentsWaiting, useDetailOpen, waitingDetailReturnFocus } from "./pane-slot";
 export { EditorSuggestions, Popover } from "./popover";
 export { preservePaneSource } from "./pane-text-reading";
 export { AgentChoiceFields, AgentDiscoveryNotice, CheckInstalledAgentsButton, LaunchChoicesBox, LaunchOptionsNotice } from "./launch-choices";
@@ -41,7 +41,7 @@ export { FlowActions } from "./flow-actions";
 export { FlowTimeline, PillSwitch } from "./flow-timeline";
 export { Icon } from "./icon";
 export { ModalDialog, isBehindDialog } from "./dialog";
-export { DetailPane, type DetailPanePlace, type DetailPaneProps } from "./detail-pane";
+export { DetailPane, DetailPaneActive, type DetailPanePlace, type DetailPaneProps } from "./detail-pane";
 export { SourceCode } from "./source-code";
 export { ServiceImportSource } from "./service-import-source";
 export { FileComparison, FileVersion } from "./file-text";
@@ -57,10 +57,6 @@ export {
   StageLead, StageRail, WorkspaceStage, resetWorkspaceScroll, useNarrowViewport, type StageLayout,
 } from "./stage";
 export {
-  ArrivalToast, NeedsYouTray,
-  type ArrivalToastProps, type NeedsYouTrayProps,
-} from "./attention";
-export {
   animateLiveLayout, finishLiveLayout, isNarrowEditableFocused, motionDuration,
   useCheckSettling, usePresence, type PresenceState,
 } from "./motion";
@@ -75,5 +71,5 @@ export { ChangeHeader, WorkspaceBar, WorkspaceLink } from "./workspace-bar";
 export type { BuildStatusTone } from "./workspace-bar";
 
 export {
-  ActivityDetails, AgentsBox, type ActivityPanelAction, type AgentsBeacon, type ActivityPanelCard, type ActivityPanelRole, type ActivityPanelRow,
+  ActivityDetails, type ActivityPanelAction, type ActivityPanelCard, type ActivityPanelRole, type ActivityPanelRow,
 } from "./activity-panel";

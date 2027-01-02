@@ -2,7 +2,7 @@
 // a phone every reader can cover Agents. On a wide window only readers at
 // the stage's right edge overlap it. Both panes stay mounted, so returning
 // restores their reading place, draft or terminal.
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type RefObject } from "react";
 
 // rightDockQuery is the window width at which the open Agents panel docks at
 // the right edge. dock.css and activity-panel.css apply the same width, and
@@ -37,6 +37,7 @@ let agentsDocked = false;
 // The most recently opened reader that overlaps Agents takes its place.
 let details: readonly PaneSlotDetail[] = [];
 let nextDetailID = 1;
+let foregroundDetail: number | undefined;
 let dockWidths: { phone: MediaQueryList; right: MediaQueryList } | undefined;
 // shown is the holder written on the document element, if any.
 let shown: PaneSlotHolder | undefined;
@@ -113,6 +114,17 @@ export function useAgentsWaiting(): boolean {
   return useSyncExternalStore(subscribe, agentsWaiting, () => false);
 }
 
+// useDetailOpen lets the workspace bar leave the request copy to the open reader.
+export function useDetailOpen(): boolean {
+  return useSyncExternalStore(subscribe, () => details.length > 0, () => false);
+}
+
+// useForegroundDetail says whether this reader is the newest one sharing
+// the workspace. A covered transcript must not mark messages as read.
+export function useForegroundDetail(id: RefObject<number | null>): boolean {
+  return useSyncExternalStore(subscribe, () => id.current === null || details.at(-1)?.id === id.current, () => true);
+}
+
 // useSetAsideDetail returns the detail pane waiting behind the docked Agents
 // panel, or undefined when none waits.
 export function useSetAsideDetail(): SetAsideDetail | undefined {
@@ -165,7 +177,9 @@ function publish() {
   const next = slot?.holder;
   const waiting = slot?.holder === "agents" ? slot.detail : undefined;
   const sameAside = waiting?.id === waitingDetail?.id && waiting?.title === waitingDetail?.title;
-  if (next === shown && sameAside) return;
+  const foreground = details.at(-1)?.id;
+  if (next === shown && sameAside && foreground === foregroundDetail) return;
+  foregroundDetail = foreground;
   if (next !== shown) {
     shown = next;
     const root = document.documentElement;

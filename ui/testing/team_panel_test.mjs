@@ -1,4 +1,4 @@
-// Exercise the Team surfaces with saved workspace rows before they are mounted in the page.
+// Exercise Team’s selection, page actions, and focus with saved workspace rows.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
@@ -12,6 +12,7 @@ import React, { act, createElement, useRef, useState } from "react";
 const source = buildSync({
   stdin: {
     contents: `
+      export { WorkspaceTeam } from "./src/workspace-team";
       export { TeamBar, TeamPanel } from "./src/features/agents/team-panel";
       export { orderTeamRequests, selectTeamAgents } from "./src/features/agents/team-selection";
       export { Button } from "./src/ui/primitives";
@@ -31,7 +32,7 @@ const teamModule = { exports: {} };
 vm.runInThisContext(`(function (module, exports, require) { ${source}\n})`)(
   teamModule, teamModule.exports, (id) => id === "@goadesign/model-viewer" ? {} : requireUI(id),
 );
-const { Button, DetailPane, TeamBar, TeamPanel, orderTeamRequests, selectTeamAgents } = teamModule.exports;
+const { Button, DetailPane, TeamBar, TeamPanel, WorkspaceTeam, orderTeamRequests, selectTeamAgents } = teamModule.exports;
 
 const tester = {
   key: "tester-prompt",
@@ -169,6 +170,101 @@ test("closing Team returns to the stage when the last request took the bar away"
   assert.equal(workspace.document.activeElement.textContent, "Design");
 });
 
+test("Team uses the server’s startup entry once and opens it in Build Verify", (t) => {
+  const { document, render } = mountWorkspace(t, WorkspaceTeam);
+  const opened = [];
+  const target = {
+    target_progress: {
+      target: { id: "build-1", agreements: [] },
+      phase: "verification_blocked", paused: false,
+    },
+  };
+  const setup = {
+    address: { kind: "project" }, serviceTitles: new Map(), changes: [], draftScope: "orders",
+    returnTo: "Work", onNavigate: (address) => opened.push(address),
+    surfaces: { teamOpen: () => false, closeTeam() {}, agents: { state: { open: false } }, response: { current() {} } },
+  };
+  const workspace = {
+    team: { roles: [] }, activity: [], unreadable: [], open_build: target,
+    waiting: [{ request: { type: "service_startup", value: { target_id: "build-1", action: "retry" } } }],
+  };
+  render({ ...setup, workspace });
+  assert.equal(document.querySelector("#highbay-team-toggle").textContent.trim(), "Needs you 1");
+  const retry = document.querySelector('footer a');
+  assert.equal(retry.getAttribute("href"), "/views?view=build&focus=service-startup");
+  assert.equal(retry.textContent.trim(), "Retry");
+  act(() => retry.click());
+  assert.deepEqual(opened, [{ kind: "build", focus: "service-startup" }]);
+  // Build still has the same failure after pause, but the server withdraws the action.
+  render({ ...setup, workspace: { ...workspace, waiting: [], open_build: {
+    target_progress: { ...target.target_progress, paused: true },
+  } } });
+  assert.equal(document.querySelector('footer'), null);
+});
+
+test("Team’s stopped-agent action follows the server’s launch permission", (t) => {
+  const { document, render, press } = mountWorkspace(t, WorkspaceTeam);
+  const handled = [];
+  const role = {
+    handle: "builder-loans", role: "builder", service_key: "loans", availability: "stopped",
+    agent_state: { type: "recovery", value: { reason: "stopped_while_owed" } },
+  };
+  const workspace = {
+    activity: [], unreadable: [],
+    waiting: [{
+      request: { type: "agent", value: {
+        handle: role.handle, role: role.role, service_key: role.service_key,
+        kind: "error", summary: "The agent stopped before reporting its checks.",
+      } },
+    }],
+  };
+  const setup = {
+    address: { kind: "project" }, changes: [], serviceTitles: new Map([["loans", "Loans"]]),
+    draftScope: "orders", returnTo: "Work", onNavigate() {},
+    surfaces: {
+      teamOpen: () => false, response: { current() {} },
+      agents: {
+        state: { open: false, pendingModelAction: null }, unconfirmedLaunch() {},
+        startModelRole: (role, service) => handled.push(["start", role, service]),
+        restartTerminal: (agent) => handled.push(["restart", agent.handle]),
+      },
+    },
+  };
+  const renderLaunch = (launch_action) => render({
+    ...setup, workspace: { ...workspace, team: { roles: [{ ...role, launch_action }] } },
+  });
+  renderLaunch({ type: "blocked", value: { reason: "attached_session" } });
+  assert.match(document.querySelector("footer").textContent, /Builder · Loans.*Stopped before finishing.*Restart it in your own terminal/);
+  assert.equal(document.querySelector(".workspace-team-bar-message button"), null);
+  renderLaunch({ type: "start", value: {} });
+  press("Start Builder");
+  renderLaunch({ type: "restart", value: {} });
+  press("Restart Builder");
+  assert.deepEqual(handled, [["start", "builder", "loans"], ["restart", "builder-loans"]]);
+});
+
+test("an open Build reader leaves the Team count visible and quiet", (t) => {
+  const { document, render } = mountWorkspace(t, ({ reader }) => createElement(React.Fragment, null,
+    createElement(WorkspaceTeam, {
+      workspace: {
+        team: { roles: [] }, activity: [], unreadable: [],
+        waiting: [{ request: { type: "service_startup", value: { target_id: "build-1", action: "review" } } }],
+      },
+      address: { kind: "build", focus: "service-startup" },
+      changes: [], serviceTitles: new Map(), draftScope: "orders", returnTo: "Build",
+      surfaces: { teamOpen: () => false, agents: { state: { open: false } }, response: { current() {} } },
+    }),
+    reader && createElement(DetailPane, { title: "Service startup details", place: "rail", returnTo: "Verify", onClose() {} }),
+  ));
+  render({ reader: false });
+  assert.match(document.querySelector(".workspace-team-bar-notice").textContent, /Review service startup/);
+  render({ reader: true });
+  assert.equal(document.querySelector(".workspace-team-bar-notice").textContent, "");
+  assert.equal(document.querySelector("#highbay-team-toggle").textContent.trim(), "Needs you 1");
+  render({ reader: false });
+  assert.match(document.querySelector(".workspace-team-bar-notice").textContent, /Review service startup/);
+});
+
 function rowTitle(row) {
   return row.querySelector(".workspace-team-entry-title").textContent;
 }
@@ -199,7 +295,7 @@ function Workspace({ waiting = [], agents = [], draftScope = "refunds", newMessa
   );
 }
 
-function mountWorkspace(t) {
+function mountWorkspace(t, Component = Workspace) {
   const page = new JSDOM("<!doctype html><div id='root'></div>", {
     url: "https://highbay.example.test", pretendToBeVisual: true,
   });
@@ -218,7 +314,7 @@ function mountWorkspace(t) {
       else Object.defineProperty(globalThis, name, descriptor);
     }
   });
-  const render = (props) => act(() => root.render(createElement(Workspace, props)));
+  const render = (props) => act(() => root.render(createElement(Component, props)));
   const button = (label) => {
     const found = [...container.querySelectorAll("button")].find((item) =>
       (item.getAttribute("aria-label") ?? item.textContent.trim()) === label);

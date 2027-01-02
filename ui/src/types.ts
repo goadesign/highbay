@@ -3007,7 +3007,7 @@ export interface WorkspaceAgentRequest {
 }
 
 export interface WorkspaceAttention {
-  request: ({ "type": "proposal"; "value": WorkspaceProposal } | { "type": "question"; "value": WorkspaceQuestion } | { "type": "design_update"; "value": WorkspaceDesignUpdate } | { "type": "agent"; "value": WorkspaceAgentRequest } | { "type": "working_copy_review"; "value": WorkspaceWorkingCopyReview } | { "type": "person_question"; "value": PersonQuestionRequest } | { "type": "verdict"; "value": WorkspaceVerdict } | { "type": "review_recovery"; "value": WorkspaceProposal });
+  request: ({ "type": "proposal"; "value": WorkspaceProposal } | { "type": "question"; "value": WorkspaceQuestion } | { "type": "design_update"; "value": WorkspaceDesignUpdate } | { "type": "agent"; "value": WorkspaceAgentRequest } | { "type": "working_copy_review"; "value": WorkspaceWorkingCopyReview } | { "type": "service_startup"; "value": WorkspaceServiceStartup } | { "type": "person_question"; "value": PersonQuestionRequest } | { "type": "verdict"; "value": WorkspaceVerdict } | { "type": "review_recovery"; "value": WorkspaceProposal });
 }
 
 export interface WorkspaceChange {
@@ -3089,6 +3089,11 @@ export interface WorkspaceQuestion {
   prompt: string;
   request_revision: string;
   summary: string;
+}
+
+export interface WorkspaceServiceStartup {
+  action: "review" | "retry";
+  target_id: string;
 }
 
 export interface WorkspaceVerdict {
@@ -23675,6 +23680,25 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               "type": {
                 "type": "string",
                 "enum": [
+                  "service_startup"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/WorkspaceServiceStartup"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
                   "person_question"
                 ]
               },
@@ -24335,6 +24359,26 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "summary": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "WorkspaceServiceStartup": {
+    "type": "object",
+    "required": [
+      "target_id",
+      "action"
+    ],
+    "properties": {
+      "action": {
+        "type": "string",
+        "enum": [
+          "review",
+          "retry"
+        ]
+      },
+      "target_id": {
         "type": "string"
       }
     },

@@ -50,13 +50,8 @@ func TestViewsPageRestoresChannelDraft(t *testing.T) {
 const composer = (page) => page.$(".workspace-channel textarea");
 const recipient = '.channel-recipient-select button[role="combobox"]';
 const openChannel = async (page) => {
-  const channel = () => page.$$("#highbay-agents [role=tab]").find(tab => tab.textContent.trim() === "Project channel");
-  // A reopened page can restore the open panel, which hides the Agents box.
-  const entry = await until(() => channel() || page.$("#highbay-agents-toggle"), "Agents did not appear");
-  if (entry.id === "highbay-agents-toggle") entry.click();
-  const tab = await until(channel, "Project channel did not appear in Agents");
-  tab.focus();
-  return await until(() => tab.getAttribute("aria-selected") === "true" && composer(page), "Project channel did not open");
+  await page.projectOption("Project channel");
+  return await until(() => composer(page), "Project channel did not open");
 };
 const reopen = async (page) => {
   const reopened = await openPage(origin, { storage: page.win.localStorage });
@@ -110,38 +105,26 @@ let draft = await openChannel(page);
 expect(draft.value === "Retry the receipt after an hour.", "reopening lost the channel reply's words");
 await until(() => page.text(".channel-reply-draft").includes("Replying to “Review the payment flow.”"),
   "reopening lost the channel reply's parent");
-page.$("#highbay-dock-close").click();
+page.$(".dp-close").click();
 page.win.document.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "j", metaKey: true, bubbles: true }));
 const quickParent = await until(() => {
-  const parent = page.$(".quick-message-popover .channel-reply-message button");
+  const parent = page.$(".workspace-channel .channel-reply-message button");
   return parent?.textContent.trim() === "“Review the payment flow.”" && parent;
-}, "Quick Message did not show the same parent");
-expect(page.text(".quick-message-popover .ui-channel-audience") === "Everyone in Project channel can read your message." &&
-  page.text('.quick-message-popover [role="combobox"]') === "Notify automatically", "Quick Message hid audience or default notification");
-const parentFrames = [];
-const requestFrame = page.win.requestAnimationFrame;
-page.win.requestAnimationFrame = callback => parentFrames.push(callback);
-let parentMessage;
-try {
-  quickParent.click();
-  parentMessage = await until(() => page.doc.activeElement?.id === "channel-message-channel-7" && page.doc.activeElement,
-    "Quick Message did not open the full parent in the channel");
-} finally {
-  page.win.requestAnimationFrame = requestFrame;
-}
-expect(parentFrames.length > 0, "opening the parent did not schedule a layout check");
+}, "Project channel did not show the same parent");
+expect(page.text(".workspace-channel .ui-channel-audience") === "Everyone in Project channel can read your message." &&
+  page.text('.workspace-channel [role="combobox"]') === "Notify automatically", "Project channel hid audience or default notification");
+quickParent.focus();
+quickParent.click();
+await until(() => page.doc.activeElement?.id === "channel-message-channel-7" && page.doc.activeElement,
+  "Project channel did not open the full parent in the channel");
 draft = composer(page);
 expect(draft.value === "Retry the receipt after an hour.", "reading the full parent replaced the draft");
 const transcript = page.$(".workspace-transcript");
 const readingPosition = transcript.scrollTop;
-const parentBounds = parentMessage.getBoundingClientRect;
-parentMessage.getBoundingClientRect = () => ({ ...parentBounds.call(parentMessage), top: 250 });
+quickParent.focus();
+quickParent.click();
 draft.focus();
-try {
-  for (const callback of parentFrames) callback(page.win.performance.now());
-} finally {
-  parentMessage.getBoundingClientRect = parentBounds;
-}
+await new Promise(resolve => page.win.requestAnimationFrame(() => page.win.requestAnimationFrame(resolve)));
 expect(page.doc.activeElement === draft && transcript.scrollTop === readingPosition,
   "the earlier parent took focus or scrolled after the person moved to the composer");
 
@@ -225,7 +208,7 @@ await new Promise(resolve => page.win.requestAnimationFrame(resolve));
 const focusedNext = page.doc.activeElement === composer(page);
 expect(composer(page).readOnly && sendButton().disabled && page.text(recipient).trim() === "Notify Tester",
   "selecting the next reply changed the draft while the send was pending");
-const dockClose = page.$("#highbay-dock-close");
+const dockClose = page.$(".dp-close");
 dockClose.focus();
 await control(origin, "release", send);
 await until(() => composer(page)?.readOnly === false, "sending did not finish");
@@ -256,11 +239,11 @@ page.close();
 `)
 }
 
-// TestViewsPageKeepsComposerFocusWhenSending exercises both Send buttons.
+// TestViewsPageKeepsComposerFocusWhenSending exercises sending after either channel shortcut.
 // The sender can write again after success or move focus during the request.
 func TestViewsPageKeepsComposerFocusWhenSending(t *testing.T) {
 	t.Parallel()
-	for _, editor := range []string{"Project channel", "Quick Message"} {
+	for _, editor := range []string{"keyboard shortcut", "Project options"} {
 		t.Run(editor, func(t *testing.T) {
 			t.Parallel()
 			earlier := fixtureTeamMessage("Earlier project note.")
@@ -277,22 +260,18 @@ func TestViewsPageKeepsComposerFocusWhenSending(t *testing.T) {
 			}
 			cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: team}})
 			ps := startPageServer(t, cp)
-			runPageScript(t, ps, map[string]any{"quick": editor == "Quick Message"}, `
+			runPageScript(t, ps, map[string]any{"shortcut": editor == "keyboard shortcut"}, `
 const page = await openPage(origin, { link: input.link });
-const agents = await until(() => page.$("#highbay-agents-toggle"), "Agents did not appear");
-if (input.quick) {
+await until(() => page.$(".workspace-bar"), "the workspace did not open");
+if (input.shortcut) {
   page.doc.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "j", metaKey: true, bubbles: true }));
 } else {
-  agents.click();
-  const channel = await until(() => page.$$("#highbay-agents [role=tab]").find(
-    tab => tab.textContent.trim() === "Project channel"), "Project channel did not appear");
-  channel.focus();
+  await page.projectOption("Project channel");
 }
-const form = input.quick ? ".quick-message-form" : ".workspace-channel-compose";
+const form = ".workspace-channel-compose";
 const composer = await until(() => page.$(form + " textarea"), "the composer did not appear");
 const send = () => page.$(form + ' button[type="submit"]');
-// The person moves away to the Agents box, or to Close while the panel hides the box.
-const away = input.quick ? agents : page.$("#highbay-dock-close");
+const away = page.$(".dp-close");
 const delivery = { key: "POST /team/messages" };
 for (const [text, moveFocus] of [["First message", false], ["Next message", true]]) {
   page.type(composer, text);

@@ -23,9 +23,6 @@ export interface ActivityPanelRow {
   action?: ActivityPanelAction & { compact?: { verb: string; subject: string } };
 }
 
-// AgentsBeacon is the Agents box's dot: attention while an agent waits on
-// the person, working while a Highbay-managed agent does live work.
-export type AgentsBeacon = "attention" | "working" | "idle";
 
 export interface ActivityPanelRole {
   handle: string;
@@ -127,99 +124,6 @@ function keepFocusedActionVisible(
   if (vertical) viewport.scrollTop = previousScroll + movement;
   else viewport.scrollLeft = previousScroll + movement;
   return addedAbove[0];
-}
-
-// AgentsBox is the one entry to the Agents panel while it is closed: a
-// permanent box at the bottom right, the bottom bar on a phone. Its main part
-// opens the panel; it reads "Agents" over the most urgent unfinished item, or
-// just "Agents" when nothing is unfinished. The item's action and "New messages"
-// (posts the person hasn't read in Project channel) follow it.
-// Its dot is the beacon: it pulses while managed agents work and turns to
-// attention while one waits on the person.
-// The box owns its height: it publishes the measured height as
-// --workspace-activity-h on the workspace root (updated on resize, removed
-// on unmount), the same way the Agents dock publishes --workspace-dock-h
-// (dock.tsx). Panes and the stage's end margin read the published value; the
-// stylesheet's rest height on body is their pre-measurement fallback and
-// sets body's scroll padding, since body scrolls while the box shows.
-export function AgentsBox({
-  row, beacon, onOpen, onNewMessages,
-}: {
-  row: ActivityPanelRow | undefined;
-  beacon: AgentsBeacon;
-  onOpen: (trigger: HTMLButtonElement) => void;
-  onNewMessages?: (trigger: HTMLButtonElement) => void;
-}) {
-  const panelRef = useRef<HTMLElement | null>(null);
-  useIsomorphicLayoutEffect(() => {
-    const panel = panelRef.current;
-    const host = panel?.parentElement;
-    if (panel === null || host === null || host === undefined) return () => {};
-    const publish = () => {
-      const height = panel.offsetHeight;
-      if (height > 0) host.style.setProperty("--workspace-activity-h", `${height}px`);
-      else host.style.removeProperty("--workspace-activity-h");
-    };
-    publish();
-    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(publish);
-    observer?.observe(panel);
-    return () => {
-      observer?.disconnect();
-      host.style.removeProperty("--workspace-activity-h");
-    };
-  }, []);
-  const compact = row?.action?.compact;
-  return (
-    <section ref={panelRef} className="workspace-activity-panel" aria-label="Agents" data-tone={row?.tone ?? "idle"}
-      data-quiet={row === undefined || undefined}>
-      <div className="activity-panel-header" data-activity-update={row?.updateID}
-        data-row-action={row?.action !== undefined || undefined}
-        data-compact-action={compact !== undefined || undefined}>
-        <Button id="highbay-agents-toggle" variant="ghost" aria-expanded={false}
-          aria-describedby={beacon === "idle" ? undefined : "highbay-agents-status"}
-          onClick={(event) => onOpen(event.currentTarget)}>
-          <span className="activity-panel-dot" aria-hidden="true" data-beacon={beacon === "idle" ? undefined : beacon}
-            data-tone={row?.tone ?? "idle"} />
-          {row === undefined ? <span className="activity-panel-name">Agents</span> : (
-            <span className="activity-panel-text">
-              <span className="activity-panel-name">Agents</span>
-              <span className="activity-panel-line">
-                <strong id="highbay-agents-subject">{row.title}</strong>
-                {row.detail === "" ? null : <>
-                  {" "}<span className="activity-panel-separator">·</span>{" "}
-                  {compact === undefined ? row.detail : <span>{row.detail}</span>}
-                </>}
-              </span>
-            </span>
-          )}
-          <Icon name="caret" />
-        </Button>
-        {row?.action === undefined ? null : (
-          <Button variant="secondary" disabled={row.action.disabled} onClick={row.action.onClick}
-            aria-label={compact === undefined ? undefined : row.action.label}
-            aria-describedby={compact === undefined ? "highbay-agents-subject" : undefined}>
-            {compact === undefined ? row.action.label : (
-              <span className="activity-panel-compact-action" aria-hidden="true">
-                {compact.verb} <span>{compact.subject}</span>
-              </span>
-            )}
-          </Button>
-        )}
-        {beacon === "idle" ? null : (
-          <span id="highbay-agents-status" className="highbay-visually-hidden">
-            {beacon === "attention" ? "Needs attention" : "Agents are working"}
-          </span>
-        )}
-        {onNewMessages === undefined ? null : (
-          <Button id="highbay-news-toggle" variant="secondary" data-news
-            onClick={(event) => onNewMessages(event.currentTarget)}>
-            <Icon name="message" />
-            <span className="activity-panel-news-label">New messages</span>
-          </Button>
-        )}
-      </div>
-    </section>
-  );
 }
 
 // ActivityDetails remains mounted across tab switches, preserving the reading

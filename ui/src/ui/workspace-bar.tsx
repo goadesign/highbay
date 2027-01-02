@@ -1,6 +1,5 @@
 // The workspace bar provides invariant global navigation (Project, location,
-// cross-scope build shortcut and Needs you; the Agents box at the bottom
-// right opens the team), while ChangeHeader anchors the four-stage
+// cross-scope build shortcut and Project options), while ChangeHeader anchors the four-stage
 // Discover → Validate stepper inside a change so global controls never drift
 // horizontally across live updates.
 import React, { useCallback, useContext, useLayoutEffect, useRef } from "react";
@@ -27,7 +26,6 @@ export interface WorkspaceBarProps {
   earlierProposalLatest?: WorkspaceAddress;
   agreed?: boolean;
   merged?: boolean;
-  needsYouTray?: React.ReactNode;
   disconnected: boolean;
   // reconnecting shows the sticky temporary reconnect status strip beneath the
   // bar while keeping other global notices in normal document flow.
@@ -42,25 +40,32 @@ export interface WorkspaceBarProps {
   pausedBuild?: WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
   onNewChange: () => void;
+  onActivity: (opener: HTMLElement) => void;
+  onProjectChannel: (opener: HTMLElement) => void;
+  onModels: (opener: HTMLElement) => void;
   onSupport: () => void;
   onReference: () => void;
 }
 
-// WorkspaceBar keeps Project name and Needs you at invariant horizontal
+// WorkspaceBar keeps Project name and Project options at invariant horizontal
 // positions across live updates: cross-scope build status lives in the left
 // context rail. When reconnecting, the sticky top region includes the temporary
 // reconnect strip and measures both together into --topbar-h.
 export function WorkspaceBar({
-  project, subject, earlierProposalLatest, agreed, merged = false, needsYouTray, disconnected, reconnecting = false, address,
+  project, subject, earlierProposalLatest, agreed, merged = false, disconnected, reconnecting = false, address,
   buildStatus, buildStatusTone = "progress", buildStatusPulse = false, buildAddress,
   pauseBuild, pausedBuild,
-  onNavigate, onNewChange, onSupport, onReference,
+  onNavigate, onNewChange, onSupport, onReference, onActivity, onProjectChannel, onModels,
 }: WorkspaceBarProps) {
   const topRef = useRef<HTMLDivElement>(null);
   const reload = useContext(WorkspaceReloadContext);
   const showsRecovery = reconnecting || reload !== undefined;
   const topHeight = useRef(0);
   const pendingOption = useRef<(() => void) | undefined>(undefined);
+  const choosePane = (open: (opener: HTMLElement) => void) => () => {
+    const opener = document.activeElement;
+    if (opener instanceof HTMLElement) open(opener);
+  };
   const pausedBuildLink = useRef<HTMLAnchorElement>(null);
   const recoverPauseFocus = useFocusOnRemoval(pausedBuildLink);
   const pausing = pauseBuild?.state === "pausing";
@@ -176,7 +181,6 @@ export function WorkspaceBar({
         </span>
       )}
       <nav className="workspace-nav" aria-label="Workspace">
-        {needsYouTray}
         <button className="workspace-link workspace-help" type="button" aria-label="Reference"
           title="Reference" onClick={onReference}>?</button>
         <DropdownMenu
@@ -189,6 +193,9 @@ export function WorkspaceBar({
           }}
         >
           <DropdownItem onSelect={() => { pendingOption.current = onNewChange; }}>New request</DropdownItem>
+          <DropdownItem onSelect={() => { pendingOption.current = choosePane(onActivity); }}>Activity</DropdownItem>
+          <DropdownItem onSelect={() => { pendingOption.current = choosePane(onProjectChannel); }}>Project channel</DropdownItem>
+          <DropdownItem onSelect={() => { pendingOption.current = choosePane(onModels); }}>Models</DropdownItem>
           <DropdownItem onSelect={() => { pendingOption.current = onReference; }}>Reference</DropdownItem>
           <DropdownItem onSelect={() => { pendingOption.current = onSupport; }}>Support info</DropdownItem>
         </DropdownMenu>

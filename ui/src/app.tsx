@@ -16,7 +16,7 @@ import {
 import { ProjectTabsHeader } from "./features/project/project-view";
 import { personReplyKey } from "./features/agents/message-draft";
 import { RespondPane } from "./features/respond/respond-pane";
-import { hasAgentAttentionWaiting, hasLiveManagedWork } from "./domain/roles";
+import { hasAgentAttentionWaiting } from "./domain/roles";
 import { selectStageActivity } from "./workspace-stage-activity";
 import { activeRepositoryChecks, isUnblockedNewWorkspace } from "./domain/adoption";
 import type { AgentModels } from "./domain/launch-choices";
@@ -39,7 +39,7 @@ import { buildWorkspaceAgreementLists, checksBuild, hasMissingAgreementTitle, se
 import { createCompanionController } from "./workspace-companion-controller";
 import { createCurrentDesignReader } from "./workspace-current-design";
 import { createWorkspaceDraftRecovery } from "./workspace-draft-recovery";
-import { announceProposalUpdate, WorkspaceNeedsYouTray, WorkspaceNotices, WorkspaceOverlays } from "./workspace-overlays";
+import { announceProposalUpdate, WorkspaceNotices, WorkspaceOverlays } from "./workspace-overlays";
 import { createReviewOpenState } from "./workspace-review";
 import { clearProposalAnswer, editProposalAnswer, hasUnsentProposalDraft, proposalAnswerEditTarget, readAddressedProposalAnswer,
   type StoredProposalAnswer, type SubmittedAnswerDraft } from "./domain/proposal-answer-storage";
@@ -56,6 +56,7 @@ import { bootstrapViewsPage, type WorkspacePageElements } from "./workspace-boot
 import type { SessionController, SessionControllerHost } from "./workspace-session-controller";
 import { addressFromReadingEntry, createWorkspaceNavigation, latestFromEarlierProposal, replaceFollowedProposalAddress } from "./workspace-navigation";
 import { listenForPageEvents } from "./workspace-page-events";
+import { WorkspaceTeam } from "./workspace-team";
 import { WorkspaceStageBody } from "./workspace-stage-body";
 import { CopyUpdateReviews, openBuildExit } from "./workspace-copy-updates";
 import { createVerdictActions, type MergeNotice } from "./workspace-verdict-actions";
@@ -132,8 +133,9 @@ function openWorkspace(
     getAdoption: () => activeRepositoryChecks(workspace),
     getTesterCheckRecovery: () => workspace?.tester_check_recovery,
   });
-  const { agents, response } = createAgentSurfaces({ draftScope, request, refresh, render,
+  const agentSurfaces = createAgentSurfaces({ draftScope, request, refresh, render,
     canAct: canSendChanges, isSessionActive: sessionCtrl.isActive }, view, () => workspace);
+  const { agents, response } = agentSurfaces;
   const brief = createBriefController({
     ...workspaceActions,
     draftScope,
@@ -633,7 +635,6 @@ function openWorkspace(
     });
     const changes = [...workspace.designing, ...activeTitles, ...workspace.merged, ...workspace.agreement_summaries];
     const projectHasChanges = changes.length > 0 || unreadable.length > 0;
-    const hasActiveAgent = team.roles.some((role) => role.has_terminal || role.active_change_id !== undefined);
     const readyAgreements = workspace.ready_agreements;
     const singleBuildAgreement = target?.agreements.length === 1 ? target.agreements[0]
       : target === undefined && openBuild !== undefined ? openBuild : undefined;
@@ -733,8 +734,6 @@ function openWorkspace(
       address.kind !== "project" && address.kind !== "project-design";
     const showProjectHeader = address.kind === "project-design" ||
       (address.kind === "project" && (projectHasChanges || hasCurrentDesign || mergeNotice !== undefined));
-    const showAgents = projectHasChanges || hasCurrentDesign || address.kind === "project-design" ||
-      hasActiveAgent || team.recent_messages.length > 0 || agents.state.open || agentsAttention;
     const pauseBuildHandler = targetProgress?.paused === false &&
       targetProgress.setup.progress.state !== "stopped" &&
       targetProgress.phase !== "review_ready" ? () => {
@@ -762,11 +761,6 @@ function openWorkspace(
           subject={subject} earlierProposalLatest={latestFromEarlierProposal(address, selected)}
           agreed={agreedSubject} merged={mergedSubject} address={address}
           disconnected={disconnected} reconnecting={showReconnectBanner}
-          needsYouTray={
-            <WorkspaceNeedsYouTray workspace={workspace} changes={changes} disconnected={disconnected} disabled={disabled}
-              showChannelLink={showAgents} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey}
-              agents={agents} onNavigate={navigate} onRefresh={() => refresh()} />
-          }
           buildStatus={!showBuild ? barBuild?.label : undefined}
           buildStatusTone={!showBuild ? barBuild?.tone : undefined}
           buildStatusPulse={!showBuild ? barBuild?.pulse : undefined}
@@ -774,6 +768,7 @@ function openWorkspace(
           pauseBuild={!showBuild && pauseBuildHandler !== undefined ? { state: buildRunAction, run: pauseBuildHandler } : undefined}
           pausedBuild={targetProgress?.paused && !showBuild ? buildAddress : undefined}
           onNavigate={navigate} onSupport={companion.openSupport}
+          onActivity={agents.openActivity} onProjectChannel={agents.openChannelFrom} onModels={agents.openModels}
           onReference={() => { adoption.closeEvidence(); companion.state.referenceOpen = true; render(); }}
           onNewChange={() => {
             navigate({ kind: "project" });
@@ -913,13 +908,15 @@ function openWorkspace(
           onUpdateBuild={(action) => void updateBuild(action)}
         />}
         </CopyUpdateReviews>
+        <WorkspaceTeam surfaces={agentSurfaces} workspace={workspace} address={address}
+          designRevision={stage === "Design" ? selected?.design?.revision.request_revision : undefined}
+          changes={changes} serviceTitles={serviceTitles} disabled={disabled || disconnected || sessionState.buildChanged}
+          draftScope={draftScope} returnTo={stage ?? "Work"} onNavigate={navigate} onRefresh={() => void refresh()} />
         <WorkspaceOverlays
           address={address}
           displayedChangeID={subject === undefined ? null : current}
           backgroundWork={backgroundWork}
           stageAgents={stageAgents}
-          showAgents={showAgents} agentsAttention={agentsAttention}
-          agentsWorking={hasLiveManagedWork(team.roles, working)}
           proposalArrival={proposalArrival}
           answerHandoff={answerHandoff?.changeID === current ? answerHandoff : undefined}
           stage={stage}
@@ -938,6 +935,7 @@ function openWorkspace(
           onDismissSetAsideNotice={setAsides.dismissNotice}
           home={hasCurrentDesign || address.kind === "project-design" ? "Work" : session.project_name}
           card={card} selected={selected} subjectLoadFailed={shownSubjectError !== null} mergedDesign={mergedDesign} session={session} workspace={workspace} working={working} changes={changes}
+          rightPaneOpen={agentSurfaces.teamOpen() || response.current() !== undefined}
           buildStatus={heading} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey}
           adoption={adoption} request={request} agents={agents} companion={companion} onNavigate={navigate} onRender={render}
         />
@@ -951,7 +949,7 @@ function openWorkspace(
 
   listenForPageEvents({
     view,
-    toggleQuickMessage: agents.toggleQuickMessage,
+    toggleProjectChannel: agents.toggleProjectChannel,
     hidden: () => { followRequest?.abort(); },
     shown: () => {
       render();

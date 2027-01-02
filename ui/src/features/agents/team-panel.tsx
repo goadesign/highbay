@@ -13,17 +13,18 @@ type TeamActionWeight = "primary" | "secondary";
 export interface TeamEntry {
   key: string;
   title: string;
-  detail?: string;
+  detail?: React.ReactNode;
   waitingSince?: string;
   shownOn?: TeamRequestLocation;
-  status?: { text: string; variant: React.ComponentProps<typeof Badge>["variant"] };
+  status?: { text: string; panelText?: string; variant: React.ComponentProps<typeof Badge>["variant"] };
   action?: (weight: TeamActionWeight) => React.ReactNode;
   menu?: React.ReactNode;
 }
 
 // TeamAgentEntry pairs an agent's observed state with its displayed name,
 // latest detail, and available actions.
-export interface TeamAgentEntry extends Pick<TeamEntry, "key" | "title" | "detail" | "menu"> {
+export interface TeamAgentEntry extends Pick<TeamEntry, "key" | "title" | "menu"> {
+  detail?: string;
   agentState: TeamAgentState;
 }
 
@@ -49,7 +50,7 @@ interface TeamPanelProps {
   returnFocusTo?: React.RefObject<HTMLElement | null>;
   fallbackFocusTo?: React.RefObject<HTMLElement | null>;
   onClose: () => void;
-  onOpenActivity: () => void;
+  onOpenActivity: (opener: HTMLElement) => void;
 }
 
 const teamPanelID = "highbay-workspace-team-panel";
@@ -66,7 +67,7 @@ export function TeamBar({ draftScope, waiting, agents, unreadable, newMessages, 
   const index = Math.max(0, ordered.findIndex((entry) => entry.key === selected));
   const entry = ordered[index];
   const { workingCount, resting } = selectTeamAgents(agents);
-  if (!paneOpen && count === 0 && workingCount === 0 && resting === undefined && unreadable == null && !newMessages) {
+  if (!teamOpen && count === 0 && workingCount === 0 && resting === undefined && unreadable == null && !newMessages) {
     return null;
   }
 
@@ -112,11 +113,11 @@ export function TeamBar({ draftScope, waiting, agents, unreadable, newMessages, 
       </>}
     </div>
     <div className="workspace-team-bar-actions">
-      {newMessages ? <Button onClick={onOpenMessages}>
+      {newMessages ? <Button id="highbay-news-toggle" onClick={onOpenMessages}>
         <span className="workspace-team-indicator" aria-hidden="true" data-unread />New messages
       </Button> : null}
       <div className="workspace-team-toggle" data-attention={count > 0 || undefined}>
-        <Button ref={teamButton} aria-controls={teamOpen ? teamPanelID : undefined} aria-expanded={teamOpen} onClick={onToggleTeam}>
+        <Button id="highbay-team-toggle" data-has-requests={count > 0 || undefined} ref={teamButton} aria-controls={teamOpen ? teamPanelID : undefined} aria-expanded={teamOpen} onClick={onToggleTeam}>
           {toggleLabel}<span className="workspace-team-caret" data-open={teamOpen || undefined}><Icon name="caret" /></span>
         </Button>
       </div>
@@ -137,7 +138,7 @@ export function TeamPanel({ waiting, agents, unreadable, returnTo, returnFocusTo
         {unreadable}
         {waitingRows.length > 0 ? <TeamEntries heading={`Needs you (${waiting.length})`} entries={waitingRows} tone="waiting" /> : null}
         {activeRows.length > 0 ? <TeamEntries heading="Active" entries={activeRows} tone="active" /> : null}
-        <LinkButton variant="text" onClick={onOpenActivity}>All activity</LinkButton>
+        <LinkButton variant="text" onClick={(event) => onOpenActivity(event.currentTarget)}>All activity</LinkButton>
       </div>
     </DetailPane>
   </div>;
@@ -157,7 +158,7 @@ function TeamEntries({ heading, entries, tone }: {
       {entries.map((entry) => <li className="workspace-team-entry" key={entry.key}>
         <div className="workspace-team-entry-heading">
           <TeamEntryTitle title={entry.title} agentState={entry.agentState} />
-          {entry.status === undefined ? null : <Badge variant={entry.status.variant}>{entry.status.text}</Badge>}
+          {entry.status === undefined ? null : <Badge variant={entry.status.variant}>{entry.status.panelText ?? entry.status.text}</Badge>}
           {waiting ? null : entry.menu}
         </div>
         {entry.detail === undefined && entry.waitingSince === undefined ? null : <p className="workspace-team-entry-detail">

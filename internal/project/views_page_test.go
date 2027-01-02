@@ -594,8 +594,8 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
   const visibleTab = await openPage(origin, { link: input.second });
   await until(() => visibleTab.$(".workspace-bar"), "visible tab did not finish initial load");
   expect(visibleTab.sent("POST", "/team/roles/builder/terminal-ticket").length === 0, "a terminal opened without an explicit user action");
-  (await until(() => visibleTab.$("#highbay-needs-you-toggle"), "Needs you did not list the Builder's request")).click();
-  const builder = await until(() => visibleTab.$$("#highbay-needs-you-tray button").find(item =>
+  (await until(() => visibleTab.$("#highbay-team-toggle[data-has-requests]"), "Needs you did not list the Builder's request")).click();
+  const builder = await until(() => visibleTab.$$("#highbay-workspace-team-panel button").find(item =>
     item.textContent.includes("Needs permission")), "the Builder's request did not offer its terminal");
   builder.click();
   const builderTickets = () => visibleTab.sent("POST", "/team/roles/builder/terminal-ticket");

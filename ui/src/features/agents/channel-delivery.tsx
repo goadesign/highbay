@@ -1,20 +1,16 @@
-// Always-reachable floating quick-message popover (Cmd/Ctrl+J) and compact
-// live Chorus delivery tracker pill so the user can message any agent without
-// covering diagrams, proposals, or build screens, and see truthful read/work
-// status while the agent finishes its current task.
+// Project channel presents delivery status and identifies the message being answered.
 import React, { useContext, useEffect, useId, useLayoutEffect, useRef } from "react";
 import {
-  channelMessageContent, contextualQuickPrompts, decodeRecipient, encodeRecipient, rewriteTeamMentions,
+  channelMessageContent, rewriteTeamMentions,
   teamMessageRefKey, teamMessageToRef,
-  type ChannelRecipientTarget, type MessageDeliveryTracker,
+  type MessageDeliveryTracker,
 } from "../../domain/conversation";
 import { matchesStart, type ModelAction, type ModelActionFailure } from "../../domain/launch-choices";
 import { canStartRoleSession, describeRoleError, formatSenderName } from "../../domain/roles";
 import type { TeamMessage, TeamRoleState } from "../../types";
-import type { WorkspaceActionAvailability } from "../../workspace-route";
 import {
-  Button, Icon, LinkButton, MessageReplyUnconfirmed, Popover, ProjectChannelAudience, RoleAvatar, Select, Textarea, WorkspaceReloadContext,
-  WorkspaceWriteButton, isBehindDialog, renderMessageMarkdown, type SelectOption,
+  Button, Icon, LinkButton, Popover, WorkspaceReloadContext,
+  WorkspaceWriteButton, renderMessageMarkdown, type SelectOption,
 } from "../../ui";
 
 // DeliveryStartAction starts the addressed role and keeps feedback with the sent message.
@@ -192,31 +188,6 @@ export function focusEditorFromSend(form: HTMLFormElement, editor: HTMLTextAreaE
   if (form.querySelector('button[type="submit"]:focus-visible') !== null) editor?.focus({ preventScroll: true });
 }
 
-export interface QuickMessagePopoverProps {
-  open: boolean;
-  stage: "project" | "discover" | "design" | "build" | "validate";
-  roles: readonly TeamRoleState[];
-  working: ReadonlySet<string>;
-  words: string;
-  recipient: ChannelRecipientTarget;
-  reply?: ReplyMessageProps & { cancel: () => void };
-  busy: boolean;
-  actionAvailability: WorkspaceActionAvailability;
-  error: string | null;
-  sendUnconfirmed?: boolean;
-  tracker?: MessageDeliveryTracker;
-  offline?: boolean;
-  serviceTitles?: ReadonlyMap<string, string>;
-  singleServiceKey?: string;
-  onClose: () => void;
-  onWords: (words: string, recipient?: ChannelRecipientTarget) => void;
-  onRecipient: (recipient: ChannelRecipientTarget) => void;
-  onSend: () => void;
-  onOpenChannel: () => void;
-  onRecoverInChannel?: (opener: HTMLButtonElement) => void;
-  startRole?: DeliveryStartAction;
-}
-
 interface ReplyMessageProps {
   message: TeamMessage | undefined;
   onRead: (message: TeamMessage) => void;
@@ -280,184 +251,4 @@ export function channelNotificationOptions(
     ...(tester === undefined ? [] : [{ value: "test_writer", label: "Notify Tester", detail: also }]),
     { value: "all", label: "Notify everyone", detail: "Notify every active agent." },
   ];
-}
-
-// QuickMessagePopover floats cleanly at the bottom-right corner without blocking
-// the active stage. Enter sends the shared Project channel draft with its
-// chosen notifications. Shift+Enter inserts a newline.
-export function QuickMessagePopover({
-  open,
-  stage,
-  roles,
-  working,
-  words,
-  recipient,
-  reply,
-  busy,
-  actionAvailability,
-  error,
-  sendUnconfirmed = false,
-  tracker,
-  offline = false,
-  serviceTitles,
-  singleServiceKey,
-  onClose,
-  onWords,
-  onRecipient,
-  onSend,
-  onOpenChannel,
-  onRecoverInChannel,
-  startRole,
-}: QuickMessagePopoverProps) {
-  const audienceID = useId();
-  const shortcutID = useId();
-  const inputRef = useRef<HTMLTextAreaElement>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-  const builders = roles.filter((role) => role.role === "builder");
-  const tester = roles.find((role) => role.role === "test_writer");
-  const suggestions = contextualQuickPrompts(stage, working.size > 0);
-  const disabled = actionAvailability !== "available";
-  const draftDisabled = busy || actionAvailability === "unavailable";
-  // A page from an earlier build keeps the draft and sends nothing until Reload.
-  const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
-  const canSend = !busy && !disabled && !requiresReload && words.trim() !== "";
-
-  useEffect(() => {
-    if (!open) return;
-    inputRef.current?.focus({ preventScroll: true });
-    const onEscape = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.key !== "Escape" || isBehindDialog(inputRef.current)) return;
-      if (document.querySelector("[data-radix-popper-content-wrapper]") !== null) return;
-      event.preventDefault();
-      onCloseRef.current();
-    };
-    document.addEventListener("keydown", onEscape);
-    return () => {
-      document.removeEventListener("keydown", onEscape);
-    };
-  }, [open]);
-
-  if (!open) return null;
-
-  const targetRole = recipient.to === "team" ? undefined : roles.find((role) =>
-    role.role === recipient.to &&
-    (recipient.to !== "builder" || recipient.serviceKey === undefined || role.service_key === recipient.serviceKey));
-
-  return (
-    <aside
-      className="quick-message-popover"
-      role="dialog"
-      aria-label="Quick Message"
-    >
-      <div className="quick-message-head">
-        <div className="quick-message-title">
-          {recipient.to === "team"
-            ? <RoleAvatar role="service" initial={recipient.broadcast ? "@" : "#"} />
-            : <RoleAvatar role={recipient.to} />}
-          <Select
-            size="sm"
-            aria-label="Notify agent"
-            value={encodeRecipient(recipient)}
-            options={channelNotificationOptions(builders, tester, serviceTitles, singleServiceKey)}
-            disabled={busy || disabled}
-            onValueChange={(next) => {
-              const parsed = decodeRecipient(next);
-              if (parsed !== undefined) onRecipient(parsed);
-            }}
-          />
-        </div>
-        <div className="quick-message-head-actions">
-          <LinkButton variant="text" onClick={onOpenChannel}>
-            Open channel
-          </LinkButton>
-          <Button variant="ghost" aria-label="Close quick message" onClick={onClose}>
-            <Icon name="close" />
-          </Button>
-        </div>
-      </div>
-      {targetRole !== undefined && working.has(targetRole.handle) ? (
-        <p className="quick-message-busy">
-          Busy right now · you can still leave a message
-        </p>
-      ) : null}
-
-      {reply === undefined && words.trim() === "" && suggestions.length > 0 ? (
-        <div className="quick-message-chips" aria-label="Suggested prompts">
-          {suggestions.map((chip) => (
-            <Button
-              key={chip.label}
-              variant="ghost"
-              disabled={draftDisabled}
-              onClick={() => {
-                onWords(chip.text);
-                window.requestAnimationFrame(() => {
-                  const el = inputRef.current;
-                  if (el !== null) {
-                    el.focus();
-                    el.setSelectionRange(chip.text.length, chip.text.length);
-                  }
-                });
-              }}
-            >
-              {chip.label}
-            </Button>
-          ))}
-        </div>
-      ) : null}
-
-      <form
-        className="quick-message-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!canSend) return;
-          focusEditorFromSend(event.currentTarget, inputRef.current);
-          onSend();
-        }}
-      >
-        {reply === undefined ? null : (
-          <ChannelReplyDraft message={reply.message} onRead={reply.onRead} serviceTitles={serviceTitles}
-            singleServiceKey={singleServiceKey} disabled={draftDisabled} onCancel={() => {
-              reply.cancel();
-              inputRef.current?.focus({ preventScroll: true });
-            }} />
-        )}
-        <ProjectChannelAudience id={audienceID} />
-        <Textarea
-          ref={inputRef}
-          aria-label="Quick message"
-          aria-describedby={`${audienceID} ${shortcutID}`}
-          rows={3}
-          value={words}
-          readOnly={busy}
-          disabled={actionAvailability === "unavailable"}
-          placeholder="Write a message"
-          onChange={(event) => onWords(event.currentTarget.value)}
-          onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing || event.key !== "Enter" || event.shiftKey) return;
-            event.preventDefault();
-            if (canSend && !sendUnconfirmed) onSend();
-          }}
-        />
-        {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
-        {sendUnconfirmed && !busy ? <MessageReplyUnconfirmed action="open-channel" onAction={onRecoverInChannel ?? onOpenChannel} /> : null}
-        <div className="quick-message-foot">
-          <span id={shortcutID} className="quick-message-hint">{sendUnconfirmed ? "Esc to close" : "Enter to send · Shift+Enter for a new line · Esc to close"}</span>
-          <Button variant={sendUnconfirmed ? "secondary" : "primary"} type="submit" disabled={!canSend}>
-            {busy ? "Sending…" : sendUnconfirmed ? "Send again" : "Send"}
-          </Button>
-        </div>
-      </form>
-
-      {tracker === undefined ? null : (
-        <DeliveryStatusLine
-          tracker={tracker}
-          offline={offline}
-          serviceTitles={serviceTitles}
-          singleServiceKey={singleServiceKey}
-          startRole={startRole}
-        />
-      )}
-    </aside>
-  );
 }

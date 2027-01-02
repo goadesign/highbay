@@ -1,10 +1,17 @@
 /* The bottom bar uses the workspace surface and the same palette as Team. */
-#highbay-workspace-view {
-  --workspace-team-bar-height: 52px;
-  --workspace-team-warning-border: light-dark(#f0d9ad, #5c4316);
+body:has(.workspace-team-bar) {
+  --workspace-team-clearance: var(--workspace-team-bar-height);
+  scroll-padding-block-end: var(--workspace-team-clearance);
 }
 
-#highbay-workspace-view > .workspace-team-bar {
+.workspace-team-unreadable {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.workspace-team-bar {
   margin-inline-end: calc(-1 * (var(--workspace-dock-w) + var(--workspace-pane-w)));
 }
 
@@ -231,6 +238,10 @@
     grid-template-columns: auto minmax(0, 1fr);
     gap: 8px 6px;
     padding: 3px 12px;
+  }
+
+  body:has(.workspace-team-bar[data-pane-open]) {
+    --workspace-team-clearance: 0px;
   }
 
   .workspace-team-bar[data-pane-open] {

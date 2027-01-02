@@ -288,49 +288,6 @@ export function messageDeliveryStatus(
   };
 }
 
-// QuickPromptSuggestion is a contextual starter chip shown in the quick-message
-// popover based on the current stage and live team state.
-export interface QuickPromptSuggestion {
-  readonly label: string;
-  readonly text: string;
-}
-
-// contextualQuickPrompts derives 2-3 helpful starting prompts from the active
-// stage without fabricating facts or sample-domain names.
-export function contextualQuickPrompts(
-  stage: "project" | "discover" | "design" | "build" | "validate",
-  hasWorkingAgent: boolean,
-): readonly QuickPromptSuggestion[] {
-  switch (stage) {
-    case "discover":
-      return [
-        { label: "Clarify scope", text: "Here is an extra constraint to keep in mind: " },
-        { label: "What are you checking?", text: "Quick status check — what are you investigating right now?" },
-      ];
-    case "design":
-      return [
-        { label: "Adjust a flow", text: "Can we adjust how this flow handles edge cases: " },
-        { label: "Explain a tradeoff", text: "Why did you choose this architecture boundary over the alternative?" },
-        ...(hasWorkingAgent ? [{ label: "Add a requirement", text: "Before you finish this draft, please also include: " }] : []),
-      ];
-    case "build":
-      return [
-        { label: "Status check", text: "Where are you in the implementation right now, and is anything blocking checks?" },
-        { label: "Implementation note", text: "Quick note: " },
-      ];
-    case "validate":
-      return [
-        { label: "Explain test result", text: "Can you walk me through what caused this verification result?" },
-        { label: "Add a test case", text: "Please make sure we also cover this scenario: " },
-      ];
-    default:
-      return [
-        { label: "Ask Architect", text: "Quick question about the project: " },
-        { label: "Plan a request", text: "Before I submit a request, how would this fit the current design? " },
-      ];
-  }
-}
-
 // replyRecipientForMessage selects who to notify when writing in Project channel.
 // A channel post can be threaded. A direct message has no channel parent, so
 // answering it requires an addressable sender to notify.

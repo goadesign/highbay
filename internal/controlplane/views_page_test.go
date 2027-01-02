@@ -180,7 +180,7 @@ func TestViewsPageKeepsProposalOpenDuringRepair(t *testing.T) {
 const page = await openPage(origin, { link: input.link });
 const proposal = await until(() => page.$('section[aria-label="Requests and designs"] a[href="/views?change=' + input.change + '&revision=' + input.revision + '"]'),
   "Work did not list the proposal under review");
-expect(!page.$('#highbay-needs-you-toggle'), "the pending review asked the owner to act");
+expect(!page.$('#highbay-team-toggle[data-has-requests]'), "the pending review asked the owner to act");
 proposal.click();
 await until(() => page.text("main h1") === input.summary, "the proposal did not open for review");
 const openedProposal = page.win.location.search;
@@ -190,7 +190,7 @@ await until(() => page.$('main[data-ready-walk="true"]') && page.text('.proposal
 await control(origin, "act", { key: "file-defect" });
 await until(() => page.text('.review-summary').includes("The Architect needs to address these findings"),
   "the pending request hid a defect that still needs action");
-expect(!page.$('#highbay-needs-you-toggle'), "the filed defect invited review from Needs you");
+expect(!page.$('#highbay-team-toggle[data-has-requests]'), "the filed defect invited review from Needs you");
 expect(!page.$('main[data-ready-walk="true"]'), "the request moved the active repair into the preview layout");
 const reviewFindings = await until(() => Array.from(page.$$("main button")).find((button) => button.textContent.trim() === "1 review finding"),
   "the open proposal did not count its recorded review finding");
@@ -222,7 +222,7 @@ await until(() => page.text("main h1") === "Cap refunds", "the selected proposal
 const historyLength = page.win.history.length;
 const previousRead = "GET /studio/snapshot";
 await control(origin, "answer-later", { key: previousRead });
-page.$("#highbay-agents-toggle").click();
+await page.projectOption("Activity");
 await control(origin, "wait-held", { key: previousRead });
 const note = await until(() => page.$(".workspace-channel textarea"), "the channel composer did not open");
 page.type(note, "Show how the refund limit applies.");
@@ -304,9 +304,9 @@ func TestViewsPageKeepsTheQuestionOnItsProposal(t *testing.T) {
 	})
 	runPageScript(t, ps, map[string]any{"revision": first.RequestRevision}, `
 const page = await openPage(origin, { link: input.link });
-const request = await until(() => page.$('#highbay-needs-you-toggle'), "Needs you did not open");
+const request = await until(() => page.$('#highbay-team-toggle[data-has-requests]'), "Needs you did not open");
 request.click();
-const question = await until(() => page.$('#highbay-needs-you-tray a[href*="decision="]'), "the question was not listed");
+const question = await until(() => page.$('#highbay-workspace-team-panel a[href*="decision="]'), "the question was not listed");
 expect(question.href.includes("revision=" + input.revision), "the question link omitted the displayed proposal revision");
 question.click();
 await until(() => page.text(".ui-question-card h2") === "How are large refunds handled?", "the named question did not open");
@@ -659,7 +659,7 @@ if (!input.keep) {
       sendDraft(uncertain)?.textContent === "Send again" && sendDraft(uncertain)?.dataset.variant === "secondary",
       "unknown delivery discarded the draft or sent it again");
     answerButton(uncertain, "Open Project channel").click();
-    await until(() => uncertain.text('#highbay-agents [role="tab"][aria-selected="true"]').includes("Project channel"),
+    await until(() => uncertain.$('.dp:has(.workspace-channel) .workspace-channel textarea'),
       "the notice did not open Project channel");
     expect(uncertain.win.localStorage.getItem(key) === saved && uncertain.sent("POST", postPath).length === 1,
       "opening Project channel discarded the draft or sent it again");
@@ -1023,7 +1023,7 @@ const page = await openPage(origin, { link: input.link });
 const workLink = () => page.$$('section[aria-label="Requests and designs"] a').find((row) =>
   new page.win.URL(row.href).searchParams.get("change") === input.change);
 const link = await until(workLink, "Work did not list the proposal under review");
-expect(!page.$('#highbay-needs-you-toggle'), "the optional waiver appeared in Needs you");
+expect(!page.$('#highbay-team-toggle[data-has-requests]'), "the optional waiver appeared in Needs you");
 expect(!link.textContent.includes("Ready to review"), "Work implied that the independent review was finished");
 link.click();
 const focusedProposal = () => page.doc.activeElement === page.$('main[data-view="proposal"] h1') &&
@@ -1201,22 +1201,8 @@ func TestViewsPageKeepsPlaceInProjectChannel(t *testing.T) {
 	})
 	runPageScript(t, ps, nil, `
 const page = await openPage(origin, { link: input.link });
-const agents = await until(() => page.$("#highbay-agents-toggle"),
-  "the project channel was unavailable");
 expect(page.sent("GET", "/team/conversation").length === 0, "the closed channel loaded its transcript");
-const dockTab = (name) => page.$('#highbay-agents [role=tab][aria-controls$="content-' + name + '"]');
-const focusedTab = (name) => {
-  const tab = dockTab(name);
-  return tab && tab === page.doc.activeElement && tab.getAttribute("aria-selected") === "true" && tab;
-};
-async function openChannel(opener) {
-  opener.focus();
-  opener.click();
-  const activity = await until(() => focusedTab("activity"), "opening Agents did not focus Activity");
-  activity.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
-  await until(() => focusedTab("channel"), "moving from Activity did not focus and select Project channel");
-}
-await openChannel(agents);
+await page.projectOption("Project channel");
 const messages = () => page.$$(".workspace-messages > li");
 await until(() => messages().length === 20, "opening a long channel did not start with the latest messages");
 expect(messages()[0].textContent.includes("221") && messages().at(-1).textContent.includes("240"), "the latest message window is wrong");
@@ -1231,11 +1217,9 @@ page.$(".workspace-transcript button").click();
 await until(() => messages().length === 40, "the earlier messages did not open");
 transcript.scrollTop = 160;
 transcript.dispatchEvent(new page.win.Event("scroll"));
-page.$("#highbay-dock-close").click();
-await until(() => !page.$("#highbay-agents"), "the Agents dock did not close");
-// The Agents box comes back as a new element when the panel closes.
-const reopenedAgents = await until(() => page.$("#highbay-agents-toggle"), "the Agents box did not return");
-await openChannel(reopenedAgents);
+page.$(".dp-close").click();
+await until(() => !page.$(".workspace-channel"), "Project channel did not close");
+await page.projectOption("Project channel");
 await until(() => page.$(".workspace-transcript"), "the Project channel did not reopen");
 transcript = page.$(".workspace-transcript");
 measureTranscript(transcript);
@@ -1245,14 +1229,14 @@ expect(!page.$('button[aria-label="Switch terminal"]'), "Project channel keeps t
 const conversationReads = () => page.sent("GET", "/team/conversation").length;
 const originalReadCount = conversationReads();
 await control(origin, "act", { key: "role-started" });
-dockTab("activity").focus();
-await until(() => dockTab("activity").getAttribute("aria-selected") === "true", "Activity did not open");
+await page.projectOption("Activity");
+await until(() => page.$('#highbay-agents[data-state="open"]'), "Activity did not open");
 const overviewReads = page.sent("GET", "/workspace/overview").length;
-dockTab("channel").focus();
-await until(() => dockTab("channel").getAttribute("aria-selected") === "true" &&
+await page.projectOption("Project channel");
+await until(() => page.$(".workspace-channel") &&
   page.sent("GET", "/workspace/overview").length > overviewReads &&
   page.sent("GET", "/workspace/overview").at(-1)?.status === 200,
-  "Project channel tab did not reopen and settle its refresh");
+  "Project channel did not reopen and settle its refresh");
 expect(conversationReads() === originalReadCount, "the unrelated workspace change reread the conversation");
 await control(origin, "act", { key: "new-message" });
 await until(() => page.$(".channel-jump button")?.textContent === "Jump to latest · 1 new",
@@ -1320,27 +1304,27 @@ func TestViewsPageReportsUnreadableWorkspace(t *testing.T) {
 		"readable": first.ChangeID, "revision": first.RequestRevision, "unreadable": second.ChangeID,
 	}, `
 const page = await openPage(origin, { link: input.link });
-const count = () => page.text(".workspace-count");
+const count = () => page.text("#highbay-team-toggle").match(/Needs you (\d+)/)?.[1];
 await until(() => count() === "2", "the bar did not show both proposals");
-page.$('#highbay-needs-you-toggle').click();
-await until(() => page.$$("#highbay-needs-you-tray .needs-you-tray-list li").length === 2,
+page.$('#highbay-team-toggle[data-has-requests]').click();
+await until(() => page.$$('#highbay-workspace-team-panel [data-tone="waiting"] li').length === 2,
   "the displayed requests disagreed with the bar");
 await control(origin, "act", { key: "damage-card" });
-await until(() => count() === "?" && page.$$("#highbay-needs-you-tray .needs-you-tray-list li").length === 1,
+await until(() => count() === "1" && page.$$('#highbay-workspace-team-panel [data-tone="waiting"] li').length === 1,
   "the warning replaced readable requests");
-expect(page.text("#highbay-needs-you-tray").includes("Cap refunds") &&
-  page.text("#highbay-needs-you-tray").includes("Could not read one request."),
+expect(page.text("#highbay-workspace-team-panel").includes("Cap refunds") &&
+  page.text("#highbay-workspace-team-panel").includes("Couldn’t read a request."),
   "the workspace omitted a readable proposal or the warning");
-page.$('#highbay-needs-you-tray a[href="/views?change=' + input.unreadable + '"]').click();
+page.$('#highbay-workspace-team-panel a[href="/views?change=' + input.unreadable + '"]').click();
 const damaged = "Highbay couldn’t read the saved request “Record credits”.";
 await until(() => page.text("main h1") === damaged && page.text("main [role=alert]") === damaged,
   "the damaged request did not open a recovery view that names and announces it");
 expect(page.$$("main button").some((button) => button.textContent === "Ask the Architect"), "no route to the Architect");
 await control(origin, "act", { key: "repair-card" });
 await until(() => count() === "2" && page.text("main h1") === "Record credits", "repair did not restore the selected change and both requests");
-page.$('#highbay-needs-you-toggle').click();
-await until(() => page.$('#highbay-needs-you-tray a[href="/views?change=' + input.readable + '&revision=' + input.revision + '"]') &&
-  page.$$("#highbay-needs-you-tray .needs-you-tray-list li").length === 2,
+page.$('#highbay-team-toggle[data-has-requests]').click();
+await until(() => page.$('#highbay-workspace-team-panel a[href="/views?change=' + input.readable + '&revision=' + input.revision + '"]') &&
+  page.$$('#highbay-workspace-team-panel [data-tone="waiting"] li').length === 2,
   "the workspace lost the other change after repair");
 page.close();
 `)
@@ -1986,30 +1970,32 @@ const page = await openPage(origin, {
   link: input.link,
   search: "?change=" + input.change + "&revision=" + input.revision,
 });
-const needsBtn = await until(() => page.$("#highbay-needs-you-toggle"), "Needs you toggle did not appear");
+const needsBtn = await until(() => page.$("#highbay-team-toggle[data-has-requests]"), "Needs you toggle did not appear");
 expect(page.$(".agent-you-callout") === null && page.$(".live-team-card") === null,
   "Proposal surface must not inject in-flow AgentMessageCallout or duplicate LiveTeamCard");
-expect(page.$("#highbay-agents-toggle .activity-panel-dot")?.dataset.beacon === "attention",
-  "the Agents box did not show its attention indicator");
+expect(needsBtn.textContent.includes("Needs you"), "the bar omits the waiting count");
 
 // Open anchored Needs you tray directly over the active Proposal.
 needsBtn.click();
-const tray = await until(() => page.$("#highbay-needs-you-tray"), "anchored Needs you tray did not open");
+const tray = await until(() => page.$("#highbay-workspace-team-panel"), "anchored Needs you tray did not open");
 expect(page.text("main h1").length > 0, "opening Needs you tray wiped out the active Proposal");
 expect(tray.textContent.includes("Skeptic") && tray.textContent.includes("Should Sev-1 canary"),
   "Needs you tray did not display the Skeptic's question");
-expect(tray.querySelector(".needs-you-tray-summary").textContent.includes("Sev-1 canary rollbacks require responder sign-off"),
+expect(tray.querySelector(".workspace-team-entry-detail").textContent.includes("Sev-1 canary rollbacks require responder sign-off"),
   "Needs you must preview the question");
 expect(!tray.textContent.includes("@You") && !tray.textContent.includes("Got it") && !tray.textContent.includes("Show full message"),
   "Needs you tray leaked @You, ambiguous Got it copy, or inline Show full message toggle");
-const readBtn = Array.from(tray.querySelectorAll("button")).find((btn) => btn.textContent.trim() === "Read message");
-expect(readBtn !== undefined, "multi-line Skeptic question had no labeled Read message action in Needs you tray");
+const options = tray.querySelector('[aria-label="Options for Skeptic"]');
+options.focus();
+options.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+const readBtn = await until(() => page.$$('[role="menuitem"]').find(item => item.textContent === "Read in Project channel"),
+  "the question did not offer its original post");
 readBtn.click();
-await until(() => page.$("#highbay-needs-you-tray") === null, "Read message did not close Needs you tray");
+await until(() => page.$("#highbay-workspace-team-panel") === null, "Read message did not close Needs you tray");
 await until(() => page.text(".workspace-messages").includes("Option A: always require on-call approval."),
   "Read message did not open Project channel to the full Skeptic question");
 expect(page.sent("POST", "/team/messages").length === 0, "Read message must not send a chat message");
-page.$("#highbay-dock-close").click();
+page.$(".dp-close").click();
 await until(() => page.$(".workspace-channel") === null, "closing Project channel dock did not return to unobstructed Proposal");
 
 const request = await until(() => page.$$("main button").find((button) => button.textContent.trim() === "Read your request"),
@@ -2062,10 +2048,7 @@ expect(page.sent("POST", "/team/messages").length === 0, "the inline request als
 
 // 1. Fresh composer first send: manual typed @Skeptic (without autocomplete) sends to:"team"
 //    so the server routes only to Skeptic without waking the Architect.
-page.$("#highbay-agents-toggle").click();
-const projectChannel = await until(() => page.$('#highbay-agents [role=tab][aria-controls$="content-channel"]'),
-  "Agents did not reveal the Project channel tab");
-projectChannel.focus();
+await page.projectOption("Project channel");
 const composer = await until(() => page.$(".workspace-channel textarea"),
   "Project channel did not open the composer");
 expect(page.text('.channel-recipient-select [role="combobox"]') === "Notify automatically",
@@ -2119,13 +2102,13 @@ expect(departedReq.body.to === "team" && departedReq.body.reply_to === 1 && depa
   "channel reply must keep the reply and all addressed workers without picking a different recipient");
 await until(() => composer.value === "", "composer did not clear after departed Builder reply");
 
-// 3. Close dock, open Needs you tray, and Respond to the exact question post.
+// 3. Close Project channel, open Team, and Respond to the exact question post.
 //    and verify silent Dismiss via the server-owned endpoint posts zero messages.
-page.$("#highbay-dock-close").click();
-await until(() => page.$(".workspace-channel textarea") === null, "Agents dock did not close");
-page.$("#highbay-needs-you-toggle").click();
-const trayForReply = await until(() => page.$("#highbay-needs-you-tray"), "Needs you tray did not reopen");
-expect(trayForReply.querySelector(".needs-you-tray-summary").textContent.includes("Option A: always require on-call approval."),
+page.$(".dp-close").click();
+await until(() => page.$(".workspace-channel textarea") === null, "Project channel did not close");
+page.$("#highbay-team-toggle[data-has-requests]").click();
+const trayForReply = await until(() => page.$("#highbay-workspace-team-panel"), "Needs you tray did not reopen");
+expect(trayForReply.querySelector(".workspace-team-entry-detail").textContent.includes("Option A: always require on-call approval."),
   "Needs you tray must show the typed question with its options, unchanged by loading Project channel");
 const replyBtn = Array.from(trayForReply.querySelectorAll("button")).find((btn) => btn.textContent.trim() === "Respond");
 expect(replyBtn !== undefined, "Needs you tray message item had no Respond button");
@@ -2152,35 +2135,27 @@ page.$("[data-detail-pane] .dp-close").click();
 
 // 4. Silent Dismiss preserves a draft when a question leaves the list.
 const messagesBeforeDismiss = page.sent("POST", "/team/messages").length;
-page.$("#highbay-needs-you-toggle").click();
-const nextReply = await until(() => page.$$('#highbay-needs-you-tray button').find(btn => btn.textContent.trim() === "Respond"),
+page.$("#highbay-team-toggle[data-has-requests]").click();
+const nextReply = await until(() => page.$$('#highbay-workspace-team-panel button').find(btn => btn.textContent.trim() === "Respond"),
   "the unchanged fixture question was unavailable for a second draft");
 nextReply.click();
 const nextDraft = await until(() => page.$(respondPane + " textarea"), "the reply field did not reopen");
 const unsentWords = "Keep the rollback window.\n\nNotify the responder before retrying.";
 page.type(nextDraft, unsentWords);
-page.$("#highbay-needs-you-toggle").click();
-const trayForDismiss = await until(() => page.$("#highbay-needs-you-tray"), "Needs you tray did not open for dismiss");
-const dismissBtn = trayForDismiss.querySelector('button[aria-label="Dismiss from Needs you"]');
+const dismissBtn = page.$$(respondPane + " button").find(button => button.textContent.trim() === "Dismiss");
 expect(dismissBtn !== null, "Needs you tray question item had no Dismiss button");
 dismissBtn.click();
 await until(() => page.sent("POST", "/team/questions/q-skeptic-1/dismiss")[0],
   "clicking Dismiss did not call POST /team/questions/q-skeptic-1/dismiss");
 expect(page.sent("POST", "/team/messages").length === messagesBeforeDismiss,
   "silent Dismiss must never post a message to Chorus");
-await until(() => page.text(".response-confirmation")?.includes("This question is no longer open"),
-  "Respond did not show that the question closed");
-expect(nextDraft.readOnly && page.$(respondPane + ' button[type="submit"]').disabled,
-  "Respond still accepted input for the closed question");
-page.$("[data-detail-pane] .dp-close").click();
-page.$("#highbay-agents-toggle").click();
+await until(() => page.$(respondPane) === null, "Respond stayed open after dismissing the question");
+await page.projectOption("Activity");
 const unsent = await until(() => page.$("[data-activity-unsent]"), "dismissing the question hid the unsent reply");
 expect(unsent.querySelector(".activity-panel-unsent-words")?.textContent === unsentWords,
   "the closed question did not keep the exact unsent words");
 const reload = await openPage(origin, { search: page.win.location.search, storage: page.win.localStorage });
-await until(() => reload.$("#highbay-agents-toggle") || reload.$('#highbay-agents[data-state="open"]'),
-  "the workspace did not reload");
-if (reload.$("#highbay-agents")?.dataset.state !== "open") reload.$("#highbay-agents-toggle").click();
+await reload.projectOption("Activity");
 const restored = await until(() => reload.$("[data-activity-unsent]"), "Activity lost the draft after reloading without a selected role");
 expect(!reload.$(".activity-panel-selected") &&
   restored.querySelector(".activity-panel-unsent-words")?.textContent === unsentWords,
@@ -2190,10 +2165,8 @@ await until(() => !reload.$("[data-activity-unsent]"), "the discarded reply stil
 expect(reload.sent("POST", "/team/messages").length === 0, "discarding an unsent reply posted to the team");
 reload.close();
 
-// Quick message restores the channel draft and lets the person cancel its reply.
-const channelTab = await until(() => page.$$('#highbay-agents [role="tab"]').find(el =>
-  el.textContent.trim() === "Project channel"), "Project channel tab was unavailable after answering");
-channelTab.dispatchEvent(new page.win.MouseEvent("mousedown", { button: 0, bubbles: true }));
+// Project channel restores the channel draft and lets the person cancel its reply.
+await page.projectOption("Project channel");
 const replyAgain = await until(() => page.$('[id="channel-message-' + input.channel + ':1"] button[aria-label="Reply to Builder"]'),
   "the departed Builder reply action did not reappear");
 replyAgain.click();
@@ -2208,19 +2181,19 @@ selectSkeptic.focus();
 selectSkeptic.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
 await until(() => recipientPicker.textContent === "Notify Skeptic", "the recipient picker did not select Skeptic");
 page.type(page.$(".workspace-channel textarea"), "Keep these words.");
-page.$("#highbay-dock-close").click();
-await until(() => page.$(".workspace-channel") === null, "the channel dock did not close");
+page.$(".dp-close").click();
+await until(() => page.$(".workspace-channel") === null, "Project channel did not close");
 page.win.document.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "j", metaKey: true, bubbles: true }));
-const quickReply = await until(() => page.$(".quick-message-popover .channel-reply-draft"), "Quick message lost the reply context");
+const quickReply = await until(() => page.$(".workspace-channel .channel-reply-draft"), "Project channel lost the reply context");
 expect(quickReply.querySelector(replyParentButton)?.textContent === builderReplyQuote,
-  "Quick message did not quote the same post");
-const quickComposer = page.$(".quick-message-popover textarea");
-expect(quickComposer.value === "Keep these words.", "Quick message did not restore the shared draft");
+  "Project channel did not quote the same post");
+const quickComposer = page.$(".workspace-channel textarea");
+expect(quickComposer.value === "Keep these words.", "Project channel did not restore the shared draft");
 const cancelReply = Array.from(quickReply.querySelectorAll("button")).find(button => button.textContent === "Cancel reply");
-expect(cancelReply, "Quick message did not offer Cancel reply");
+expect(cancelReply, "Project channel did not offer Cancel reply");
 cancelReply.click();
-await until(() => page.$(".quick-message-popover .channel-reply-draft") === null, "Quick message did not cancel the reply");
-expect(quickComposer.value === "Keep these words." && page.text('.quick-message-popover [role="combobox"]') === "Notify Skeptic" &&
+await until(() => page.$(".workspace-channel .channel-reply-draft") === null, "Project channel did not cancel the reply");
+expect(quickComposer.value === "Keep these words." && page.text('.workspace-channel [role="combobox"]') === "Notify Skeptic" &&
   page.sent("POST", "/team/messages").length === messagesBeforeDismiss,
   "canceling the reply changed the words or recipient, or sent the draft");
 page.close();

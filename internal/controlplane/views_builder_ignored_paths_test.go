@@ -87,10 +87,10 @@ oldPage.close();
 await until(() => heading()?.textContent === "Uncommitted and ignored files block the branch switch" &&
   !page.$("#highbay-update-reload"), "reopening with the current page lost the saved mixed review");
 
-page.$("#highbay-needs-you-toggle").click();
-await until(() => page.text("#highbay-needs-you-tray").includes("2 uncommitted files, 17 ignored files"),
+page.$("#highbay-team-toggle[data-has-requests]").click();
+await until(() => page.text("#highbay-workspace-team-panel").includes("2 uncommitted files, 17 ignored files"),
   "Needs you lost the separate counts");
-page.$$("#highbay-needs-you-tray a").find(item => item.textContent.includes("working copy")).click();
+page.$$("#highbay-workspace-team-panel a").find(item => item.textContent.includes("working copy")).click();
 await until(() => page.$(":focus") === heading(), "Needs you did not focus the saved review");
 
 const ignoredList = selector + ' [aria-label="Ignored paths"]';
@@ -145,10 +145,10 @@ page.$(".dp-close").click();
 await until(() => page.$(":focus") === ordinary, "closing the file lost the paused review's focus");
 
 const reopened = await openPage(origin, {storage: page.win.localStorage, search: "?view=build"});
-await until(() => reopened.$("#highbay-needs-you-toggle"), "reopening the paused build lost Needs you");
-reopened.$("#highbay-needs-you-toggle").click();
+await until(() => reopened.$("#highbay-team-toggle[data-has-requests]"), "reopening the paused build lost Needs you");
+reopened.$("#highbay-team-toggle[data-has-requests]").click();
 const links = await until(() => {
-  const items = reopened.$$("#highbay-needs-you-tray a").filter(item => item.textContent.includes("working copy"));
+  const items = reopened.$$("#highbay-workspace-team-panel a").filter(item => item.textContent.includes("working copy"));
   return items.length > 0 ? items : undefined;
 }, "the reopened tray lost the saved copy");
 expect(links.length === 1 && links[0].textContent.includes("2 uncommitted files, 17 ignored files"),

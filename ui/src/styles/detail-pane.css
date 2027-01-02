@@ -34,7 +34,7 @@
   position: fixed;
   top: var(--topbar-h);
   right: 0;
-  bottom: 0;
+  bottom: var(--workspace-team-clearance);
   z-index: 30;
   display: flex;
   flex-direction: column;
@@ -78,8 +78,8 @@
      away: --dp-rest-top is measured by the pane (detail-pane.tsx) and
      re-recorded on layout change only, while this scroll-timeline
      animation moves top between the two positions with no JavaScript
-     per scroll. bottom: 0 keeps the pane's bottom at the viewport
-     bottom in both positions. */
+     per scroll. The bottom bar bounds the pane's lower edge in
+     both positions. */
   top: var(--dp-rest-top, var(--topbar-h));
 }
 
@@ -146,16 +146,6 @@
   }
 }
 
-/* Below the right-dock width, the collapsed Agents bar shares the full-width
-   bottom lane with the open Agents panel (activity-panel.css), so it spans
-   under a docked side pane too. On wide windows (1360 px and wider) the box
-   floats fixed at the bottom right and must not take this negative end margin. */
-@media (min-width: 601px) and (width < 1360px) {
-  #highbay-workspace-view > .workspace-activity-panel {
-    margin-inline-end: calc(-1 * var(--workspace-pane-w));
-  }
-}
-
 /* Below a full desktop width the open baseline pane leaves room for one
    Discover column. Keep its supporting request below the lead, as on phones. */
 @media (min-width: 861px) and (max-width: 1599px) {
@@ -181,24 +171,15 @@
   }
 }
 
-/* Side and overlay panes end above the docks. Each dock owns its height
-   and publishes it on the workspace root — the Agents dock publishes
-   --workspace-dock-h (dock.tsx), the activity panel publishes
-   --workspace-activity-h (activity-panel.tsx) — and both pane places
-   read the sum here, plus --s6 on wide windows where the collapsed Agents
-   box floats by --s6. Below the right-dock width both the collapsed bar
-   and the open panel sit flush at the viewport bottom, so the panes end
-   flush on their top edge with no gap. The panes observe nothing; the
-   bounds live in these rules. The sheet ends above the docks too, and
-   beside the Agents panel docked at the right, so both stay in use. On a
-   phone every pane covers everything below the top bar instead (below). */
+/* Side, overlay, and sheet readers leave room for the bottom bar and
+   any dock beneath the stage. On phones the reader covers the stage. */
 .dp:is([data-place="side"], [data-place="overlay"], [data-place="sheet"]) {
-  bottom: calc(var(--workspace-activity-h) + var(--workspace-dock-h) + var(--s6));
+  bottom: calc(var(--workspace-team-clearance) + var(--workspace-dock-h) + var(--s6));
 }
 
 @media (width < 1360px) {
   .dp:is([data-place="side"], [data-place="overlay"], [data-place="sheet"]) {
-    bottom: calc(var(--workspace-activity-h) + var(--workspace-dock-h));
+    bottom: calc(var(--workspace-team-clearance) + var(--workspace-dock-h));
   }
 }
 
@@ -225,7 +206,7 @@
 
 @media (max-width: 600px) {
   :root:not([data-pane-slot="agents"]) #highbay-workspace-view:has(.dp)
-    > :is(main, .project-header-band, .recovery-banner, .change-header, .workspace-activity-panel) {
+    > :is(main, .project-header-band, .recovery-banner, .change-header, .workspace-team-bar) {
     visibility: hidden;
   }
 
@@ -682,3 +663,6 @@
 .dp[data-reading-header] .dp-body > :first-child {
   padding-block-start: var(--s2);
 }
+
+/* The channel preserves its mounted reading position while another detail holds the slot. */
+.dp[data-covered] { visibility: hidden; pointer-events: none; }

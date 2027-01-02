@@ -70,7 +70,7 @@ session and give the Architect your request there.
 3. **Build.** Highbay generates code from the agreement, gives each Builder a service assignment, and checks the commits before assembling them. Highbay can reuse the project's existing tests or have the Tester write scenario checks for the agreed flows.
 4. **Validate.** Review the scenario results for the assembled commits. Select **Approve and merge** to approve a passing result and merge the verified commits into the local project branch.
 
-Open **Agents** to see **Activity**, read **Project channel**, or open an agent's terminal in the panel below the stage. Choose **Models** in the panel header to set a model for an agent's next start. Highbay uses Herdr Core for terminals and [Chorus](https://github.com/goadesign/chorus) for messages. These coding agents work on your repository. A product agent, such as the incident commander in the example, runs inside the application and can use [Goa-AI](https://github.com/goadesign/goa-ai) for its tool calls and approvals.
+The bar at the bottom of the workspace shows who is waiting for you. Open **Team** to see the full list, or choose **Respond** to answer an agent. Open **Activity**, **Project channel**, or **Models** from **Project options**. Highbay uses Herdr Core for terminals and [Chorus](https://github.com/goadesign/chorus) for messages. These coding agents work on your repository. A product agent, such as the incident commander in the example, runs inside the application and can use [Goa-AI](https://github.com/goadesign/goa-ai) for its tool calls and approvals.
 
 [How Highbay works](docs/HOW_IT_WORKS.md) follows a request through design, build, and verification.
 
