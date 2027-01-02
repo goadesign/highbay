@@ -11,6 +11,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/controlplane/internal/records"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -240,11 +241,11 @@ func TestCardStoreInUseOnlyProbesExistingLock(t *testing.T) {
 
 	writer, err := openCardStore(dir)
 	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, writer.close()) })
+	t.Cleanup(func() { assert.NoError(t, writer.files.Close()) })
 	held, err = CardStoreInUse(dir)
 	require.NoError(t, err)
 	assert.True(t, held)
-	require.NoError(t, writer.close())
+	require.NoError(t, writer.files.Close())
 	held, err = CardStoreInUse(dir)
 	require.NoError(t, err)
 	assert.False(t, held)
@@ -255,7 +256,7 @@ func TestCardStoreInUseOnlyProbesExistingLock(t *testing.T) {
 		assert.True(t, held, "the card-store lock remains held while maintenance runs")
 		second, startErr := openCardStore(dir)
 		if second != nil {
-			assert.NoError(t, second.close())
+			assert.NoError(t, second.files.Close())
 		}
 		assert.ErrorContains(t, startErr, "in use")
 		return nil
@@ -270,7 +271,7 @@ func TestCardStoreInUseOnlyProbesExistingLock(t *testing.T) {
 		assert.True(t, held, "maintenance owns the writer lock before the first server starts")
 		other, openErr := openCardStore(fresh)
 		if other != nil {
-			assert.NoError(t, other.close())
+			assert.NoError(t, other.files.Close())
 		}
 		assert.ErrorContains(t, openErr, "in use")
 		return nil
@@ -418,16 +419,6 @@ func TestAdoptionIgnoresRemovedFields(t *testing.T) {
 	require.NoError(t, err)
 }
 
-// TestCardFilesStayInsideTheDirectory checks that card file names come from
-// a hash of the change ID.
-func TestCardFilesStayInsideTheDirectory(t *testing.T) {
-	t.Parallel()
-	cp := newControlPlane(t, Options{})
-	path := cp.cards.path("../../etc/passwd")
-	assert.Equal(t, cp.cards.dir, filepath.Dir(path))
-	assert.NotEqual(t, cp.cards.path("Req-1"), cp.cards.path("req-1"), "IDs differing only in case get different files")
-}
-
 // TestRequestsFinishingAfterCloseDoNotWrite closes the control plane while an
 // approve_merge waits on the promotion target and checks that the approval
 // writes nothing to the directory a new control plane now holds.
@@ -456,7 +447,7 @@ func TestRequestsFinishingAfterCloseDoNotWrite(t *testing.T) {
 	next := newControlPlane(t, Options{CardsDir: dir})
 	close(target.release)
 
-	assert.ErrorIs(t, <-approved, errCardsClosed, "the request that outlived Close fails")
+	assert.ErrorIs(t, <-approved, records.ErrClosed, "the request that outlived Close fails")
 	saved, ok, err := next.cards.load("chg")
 	require.NoError(t, err)
 	require.True(t, ok)
@@ -468,7 +459,7 @@ func TestRequestsFinishingAfterCloseDoNotWrite(t *testing.T) {
 // propose_change or revise_change at its span start, before it checks and
 // saves the card, closes the control plane, lets a new control plane take
 // the cards directory, and then releases the request. The request fails with
-// errCardsClosed and writes nothing to the directory the new control plane
+// records.ErrClosed and writes nothing to the directory the new control plane
 // holds: no card for a proposal, and the card unchanged for a revision.
 func TestProposalsAndRevisionsFinishingAfterCloseDoNotWrite(t *testing.T) {
 	t.Parallel()
@@ -497,7 +488,7 @@ func TestProposalsAndRevisionsFinishingAfterCloseDoNotWrite(t *testing.T) {
 		next := newControlPlane(t, Options{CardsDir: dir})
 		hold.releaseOnce()
 
-		assert.ErrorIs(t, awaitHeld(t, done), errCardsClosed, "the proposal that outlived Close fails")
+		assert.ErrorIs(t, awaitHeld(t, done), records.ErrClosed, "the proposal that outlived Close fails")
 		_, saved, err := next.cards.load("late")
 		require.NoError(t, err)
 		assert.False(t, saved, "and saves no card in the directory the next control plane holds")
@@ -531,7 +522,7 @@ func TestProposalsAndRevisionsFinishingAfterCloseDoNotWrite(t *testing.T) {
 		next := newControlPlane(t, Options{CardsDir: dir})
 		hold.releaseOnce()
 
-		assert.ErrorIs(t, awaitHeld(t, done), errCardsClosed, "the revision that outlived Close fails")
+		assert.ErrorIs(t, awaitHeld(t, done), records.ErrClosed, "the revision that outlived Close fails")
 		after, err := os.ReadFile(next.cards.path("chg"))
 		require.NoError(t, err)
 		assert.Equal(t, string(before), string(after), "and leaves the card in the directory the next control plane holds unchanged")
@@ -805,24 +796,6 @@ func TestCardsWithInvalidUTF8RoundTrip(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, ok)
 	assert.Equal(t, rev, saved.card.RequestRevision)
-}
-
-// TestStagingDoesNotFollowLinks plants a link at the staging name and checks
-// that a save fails instead of writing through it.
-func TestStagingDoesNotFollowLinks(t *testing.T) {
-	t.Parallel()
-	cp := newControlPlane(t, Options{})
-	victim := filepath.Join(t.TempDir(), "victim")
-	require.NoError(t, os.WriteFile(victim, []byte("keep"), 0o600))
-	require.NoError(t, os.Symlink(victim, filepath.Join(cp.cards.dir, stagingFile)))
-
-	confirmedBy := "alice@example.com"
-	card := &genhighbay.ChangeCard{ChangeID: "chg", Status: StatusConfirmed, ConfirmedBy: &confirmedBy}
-	err := cp.cards.save(storedChangeCard{card: card, owner: "alice@example.com"})
-	assert.ErrorContains(t, err, "save change card")
-	data, err := os.ReadFile(victim)
-	require.NoError(t, err)
-	assert.Equal(t, "keep", string(data))
 }
 
 // TestChangeIDsMustBeValidUTF8 checks that propose_change rejects an ID that

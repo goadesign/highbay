@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/controlplane/internal/records"
 	"github.com/goadesign/highbay/internal/designeval"
 	"go.opentelemetry.io/otel/codes"
 )
@@ -68,7 +69,7 @@ func (c *ControlPlane) OpenDesignDocument(
 	if newCopy {
 		copyID = newOperationID()
 	}
-	path := c.cards.editableDesignPath(p.ChangeID, copyID, p.Path)
+	path := editableDesignPath(p.ChangeID, copyID, p.Path)
 	root, err := os.OpenRoot(c.cards.dir)
 	if err != nil {
 		return nil, err
@@ -110,10 +111,10 @@ func (c *ControlPlane) OpenDesignDocument(
 	return &genhighbay.EditableDesignDocument{EditablePath: filepath.Join(c.cards.dir, path), Base: base}, nil
 }
 
-// editableDesignPath uses the store's hashed change filename to place each
-// document under its owner, keeping the original name for the local editor.
-func (s *cardStore) editableDesignPath(changeID, copyID, path string) string {
-	return filepath.Join(editableDesignDirectory, filepath.Base(s.path(changeID)), copyID, filepath.FromSlash(path))
+// editableDesignPath places each document in a folder with the name of its
+// change's card file, keeping the original name for the local editor.
+func editableDesignPath(changeID, copyID, path string) string {
+	return filepath.Join(editableDesignDirectory, records.CardFileName(changeID), copyID, filepath.FromSlash(path))
 }
 
 // editableDesignBase finds the newest accepted words for the document the
@@ -166,12 +167,12 @@ func (c *ControlPlane) scanEditableDesigns(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		if !owner.IsDir() || !isHexCardFilename(owner.Name()) {
+		name := owner.Name()
+		if _, isCard := records.CardFileKey(name); !isCard || !owner.IsDir() {
 			continue
 		}
-		name := owner.Name()
 		c.mu.RLock()
-		raw, err := readCardRegularFileNoFollow(filepath.Join(c.cards.dir, name))
+		raw, err := c.cards.files.ReadCardFile(name)
 		c.mu.RUnlock()
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
@@ -204,7 +205,7 @@ func (c *ControlPlane) captureEditableDesign(
 	}
 	defer func() { retErr = errors.Join(retErr, root.Close()) }()
 	changeID := record.card.ChangeID
-	data, err := designeval.ReadRegularFile(root, c.cards.editableDesignPath(changeID, copyID, copy.Path), maxLayoutFileBytes)
+	data, err := designeval.ReadRegularFile(root, editableDesignPath(changeID, copyID, copy.Path), maxLayoutFileBytes)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}

@@ -18,6 +18,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/controlplane/internal/records"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/repoclass"
 	"golang.org/x/sys/unix"
@@ -868,7 +869,7 @@ func adoptionPackages(insp repoclass.Inspection) []string {
 // not.
 func (s *cardStore) loadAdoption() (savedAdoption, error) {
 	path := filepath.Join(s.dir, adoptionFile)
-	raw, err := readCardRegularFileNoFollow(path)
+	raw, err := records.ReadRegularFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return savedAdoption{}, nil
 	}

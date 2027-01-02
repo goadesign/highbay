@@ -10,11 +10,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"path/filepath"
 	"slices"
 	"syscall"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/controlplane/internal/records"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 )
@@ -61,6 +61,12 @@ const (
 	buildStartNotOpened = "Highbay couldn’t open this project’s build history, so it didn’t start this build. " +
 		"Nothing was removed. If retrying keeps failing, check disk access and file permissions for Highbay’s saved project files."
 )
+
+// unreadableCard names the card file of changeID, whose card or submitted text
+// failed to load with err.
+func unreadableCard(changeID string, err error) unreadableChangeFile {
+	return unreadableChangeFile{name: records.CardFileName(changeID), changeID: changeID, err: err}
+}
 
 // recovery returns what the project owner can do about the record. A file the
 // system refused to open may open later. Otherwise its contents are lost: only
@@ -128,9 +134,8 @@ func (c *ControlPlane) openOwnedCard(ctx context.Context, principal Principal, c
 	if err == nil || expectedRequestRefusal(err) {
 		return record, err
 	}
-	name := filepath.Base(c.cards.path(changeID))
-	return storedChangeCard{}, unreadableChangeFile{name: name, err: err, changeID: changeID}.
-		readError(ctx, c.cards.cardBrief(principal.ID, name))
+	file := unreadableCard(changeID, err)
+	return storedChangeCard{}, file.readError(ctx, c.cards.cardBrief(principal.ID, file.name))
 }
 
 // readSubmittedText returns the text the owner submitted for changeID. When it
@@ -156,10 +161,10 @@ func (c *ControlPlane) readSubmittedText(ctx context.Context, owner, changeID st
 		}
 		cardErr = c.cards.checkCurrentEvidence(record)
 	}
-	file := unreadableChangeFile{name: filepath.Base(c.cards.path(changeID)), changeID: changeID}
+	file := unreadableCard(changeID, cardErr)
 	switch {
 	case cardErr != nil:
-		file.err = cardErr
+		// The card or its design failed to load too. That error decides the step.
 	case hasCard:
 		file.err, file.withoutDesign = cmp.Or(err, errNoOriginalBrief), record.withoutDesign()
 	default:
@@ -227,7 +232,7 @@ func savedStateName(state *genhighbay.UnreadableWorkspaceChange) string {
 // not a regular file is damaged state instead: reading it again returns the
 // same result.
 func couldNotOpen(err error) bool {
-	if errors.Is(err, fs.ErrPermission) || errors.Is(err, errCardsClosed) {
+	if errors.Is(err, fs.ErrPermission) || errors.Is(err, records.ErrClosed) {
 		return true
 	}
 	var refused syscall.Errno

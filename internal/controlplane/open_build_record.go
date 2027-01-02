@@ -16,6 +16,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/controlplane/internal/records"
 	"github.com/goadesign/highbay/internal/designeval"
 	"golang.org/x/sys/unix"
 )
@@ -567,8 +568,8 @@ func (s *cardStore) loadOpenBuild() (buildFile, bool, error) {
 // loadProjectBuilds reads the project's build record without following paths
 // supplied by an external editor or another process.
 func (s *cardStore) loadProjectBuilds() (projectBuilds, error) {
-	if s.lock == nil {
-		return projectBuilds{}, errCardsClosed
+	if s.files.Closed() {
+		return projectBuilds{}, records.ErrClosed
 	}
 	state, err := readProjectBuildsFile(s.dir)
 	if err != nil {
@@ -774,8 +775,8 @@ func (s *cardStore) saveProjectBuilds(state projectBuilds) error {
 // server start removes it (recoverClosedMergeReviews). Callers hold the card
 // lock.
 func (s *cardStore) commitProjectBuilds(ctx context.Context, state projectBuilds) error {
-	if s.lock == nil {
-		return errCardsClosed
+	if s.files.Closed() {
+		return records.ErrClosed
 	}
 	if err := validateProjectBuilds(state); err != nil {
 		return err

@@ -26,6 +26,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/abspath"
+	"github.com/goadesign/highbay/internal/controlplane/internal/records"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/verify"
 )
@@ -593,11 +594,11 @@ func (c *ControlPlane) restoreWorkspace() (err error) {
 
 // readWorkspaceRecord reads and decodes `<cards_dir>/workspace.json`.
 func (c *ControlPlane) readWorkspaceRecord() (workspaceFile, bool, error) {
-	if c.cards == nil || c.cards.lock == nil {
-		return workspaceFile{}, false, errCardsClosed
+	if c.cards == nil || c.cards.files.Closed() {
+		return workspaceFile{}, false, records.ErrClosed
 	}
 	recPath := filepath.Join(c.cards.dir, workspaceRecordFile)
-	raw, err := readCardRegularFileNoFollow(recPath)
+	raw, err := records.ReadRegularFile(recPath)
 	if errors.Is(err, fs.ErrNotExist) {
 		return workspaceFile{}, false, nil
 	}
@@ -620,8 +621,8 @@ func (c *ControlPlane) readWorkspaceRecord() (workspaceFile, bool, error) {
 
 // writeWorkspaceRecord atomically writes and syncs wf to `<cards_dir>/workspace.json`.
 func (c *ControlPlane) writeWorkspaceRecord(wf workspaceFile) error {
-	if c.cards == nil || c.cards.lock == nil {
-		return errCardsClosed
+	if c.cards == nil || c.cards.files.Closed() {
+		return records.ErrClosed
 	}
 	raw, err := json.Marshal(wf)
 	if err != nil {
@@ -652,8 +653,8 @@ func (c *ControlPlane) writeWorkspaceRecord(wf workspaceFile) error {
 // removeWorkspaceRecord removes `<cards_dir>/workspace.json` and any temporary
 // staging record file if present, then syncs the cards directory.
 func (c *ControlPlane) removeWorkspaceRecord() error {
-	if c.cards == nil || c.cards.lock == nil {
-		return errCardsClosed
+	if c.cards == nil || c.cards.files.Closed() {
+		return records.ErrClosed
 	}
 	var err error
 	for _, name := range []string{workspaceRecordFile, workspaceStagingWriteFile} {

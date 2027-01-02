@@ -24,7 +24,7 @@ func TestDrawingReviewPrerequisitesRefuseUnusableInputs(t *testing.T) {
 			},
 		},
 	}
-	ref, err := cp.cards.saveEvidence(&importguard.ServiceSourceLayout{EntryDir: "design", Inventory: inventory})
+	ref, err := cp.cards.files.SaveEvidence(&importguard.ServiceSourceLayout{EntryDir: "design", Inventory: inventory})
 	require.NoError(t, err)
 	other, err := importguard.EncodeInventory(importguard.Inventory{})
 	require.NoError(t, err)

@@ -19,6 +19,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/controlplane/internal/records"
 )
 
 // baselineSourceTree keeps the repository and module prefix used for the
@@ -199,7 +200,7 @@ func (c *ControlPlane) registeredBaselineSource(tree baselineSourceTree) bool {
 func (c *ControlPlane) readBaselineSource(
 	ctx context.Context, opID string, check baselineEvidenceTarget, failure baselineTestFailure,
 ) ([]*genhighbay.BaselineTestSourceFile, error) {
-	raw, err := readCardRegularFileNoFollow(filepath.Join(c.checkWorkDir, opID, baselineSourceFile))
+	raw, err := records.ReadRegularFile(filepath.Join(c.checkWorkDir, opID, baselineSourceFile))
 	if errors.Is(err, os.ErrNotExist) {
 		return []*genhighbay.BaselineTestSourceFile{}, nil
 	}

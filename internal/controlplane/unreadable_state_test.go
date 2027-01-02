@@ -251,6 +251,9 @@ func TestFailedReadNamesItsOwnRequest(t *testing.T) {
 			for _, id := range ids {
 				require.NoError(t, os.Remove(briefManifestPath(cp, id)))
 			}
+			workspace, err := cp.GetWorkspace(user)
+			require.NoError(t, err)
+			assert.Len(t, workspace.Unreadable, len(ids), "a request with two damaged files is listed once")
 			for id, recovery := range map[string]genhighbay.UnreadableRecovery{damaged: "reset_project", other: "new_request"} {
 				_, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: id})
 				assertUnreadable(t, err, &genhighbay.UnreadableWorkspaceChange{

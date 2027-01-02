@@ -3,14 +3,14 @@ package controlplane
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"maps"
 	"slices"
+
+	"github.com/goadesign/highbay/internal/controlplane/internal/records"
 )
 
 // decodeCardBytes decodes and validates a saved cardFile payload. When
@@ -46,8 +46,7 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 	if requireExactID && f.Card.ChangeID != label {
 		return storedChangeCard{}, fmt.Errorf("change card file for %q does not hold that card", label)
 	}
-	sum := sha256.Sum256([]byte(f.Card.ChangeID))
-	if hex.EncodeToString(sum[:])+".json" != fileName {
+	if records.CardFileName(f.Card.ChangeID) != fileName {
 		return storedChangeCard{}, fmt.Errorf("change card file for %q does not hold that card", label)
 	}
 	if err := validateEvaluationReferences(f.Evaluation, f.BaselineEvaluation); err != nil {

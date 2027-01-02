@@ -1,24 +1,19 @@
-// This file holds the control plane's Change Card store: one file per card
-// under a directory that one process at a time may use.
+// This file holds the control plane's Change Card store: what each card file
+// says and which saved cards are valid. The records package reads and writes
+// the files under a directory that one process at a time may use.
 
 package controlplane
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"io/fs"
 	"maps"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -45,23 +40,22 @@ type (
 	// cardStore keeps every CP1 Change Card in its own file under one
 	// directory, so cards outlive the process that wrote them. The files are
 	// the only copy: each read decodes the file and each change replaces it.
-	// One process at a time may use a directory; openCardStore holds an
-	// exclusive lock on it until close. Card and build calls hold
-	// ControlPlane.mu: its read lock for loads and write lock for saves and
-	// close. The open-build and made-from records document their own locks.
+	// Card and build calls hold ControlPlane.mu: its read lock for loads and
+	// write lock for saves and for closing files. The open-build and made-from
+	// records document their own locks.
 	cardStore struct {
-		// dir holds one <hex sha256(change_id)>.json file per card.
+		// files reads and writes the card files and the evaluations they name,
+		// and holds the lock that keeps other processes out. Every other record
+		// in the directory also refuses reads and writes once files is closed.
+		files *records.Store
+		// dir is the directory of files. The control plane keeps its other
+		// records there. Card and evaluation files go through files.
 		dir string
 		// assignmentsChanged coalesces notifications after design and build writes and verification
 		// process transitions. Readers reload facts from their owners.
 		assignmentsChanged chan struct{}
 		// designInitMu serializes the first creation of the design repository.
 		designInitMu sync.Mutex
-		// lock holds the open file that keeps other processes out.
-		// close sets it to nil; the store then refuses to read or write, so
-		// a request still running when the lock is released cannot write to
-		// a directory another process may now hold.
-		lock *CardsLock
 		// syncAdoptionDir flushes dir once saveAdoption has renamed a new
 		// repository setup record into it. It is syncDir; tests replace it to
 		// fail only that flush.
@@ -302,55 +296,41 @@ type (
 	}
 )
 
-const (
-	// stagingFile is the name, inside a cards directory, of the file each save
-	// writes before renaming it over the card's file. load opens only the hashed
-	// path of the card it is asked for, so this file is never read.
-	stagingFile = "pending"
-)
-
 var (
-	// errCardsClosed reports a request that reached the card store after the
-	// control plane was closed.
-	errCardsClosed = errors.New("control plane is closed")
 	// errNoOriginalBrief reports a saved request whose owner's submitted text
 	// is not there.
 	errNoOriginalBrief = errors.New("the Change Card has no original brief for its owner")
 	// errNoBriefManifest reports a request folder that lost its text file.
 	errNoBriefManifest = errors.New("a committed brief directory has no manifest")
-	// cardFileDigestPattern matches the 64-character lowercase hex digest of a
-	// saved Change Card filename.
+	// cardFileDigestPattern matches a lowercase hex SHA-256 digest, such as a
+	// request revision or the change ID hashed into a folder name.
 	cardFileDigestPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
-// openCardStore resolves dir to its physical path, creates dir (0700) when
-// missing, and takes its lock. It fails when another process already holds the
-// lock.
+// openCardStore opens the card store in dir, which it creates when missing. It
+// fails when another process already holds the directory's lock.
 func openCardStore(dir string) (*cardStore, error) {
-	physDir, lock, err := records.AcquireWriter(dir)
+	files, err := records.Open(dir)
 	if err != nil {
 		return nil, err
 	}
-	return startCardStore(physDir, lock), nil
+	return startCardStore(files), nil
 }
 
-// takeOverCardStore opens the card store in dir with held, the writer lock
-// the server this process replaced through exec held, once held proves to be
-// the current lock of dir. Every failure releases held, which is then of no
-// use to this process.
+// takeOverCardStore opens the card store in dir with held, the writer lock the
+// server this process replaced through exec held. Every failure releases held.
 func takeOverCardStore(dir string, held *CardsLock) (*cardStore, error) {
-	physDir, err := records.AdoptWriter(dir, held)
+	files, err := records.Adopt(dir, held)
 	if err != nil {
 		return nil, err
 	}
-	return startCardStore(physDir, held), nil
+	return startCardStore(files), nil
 }
 
-// startCardStore serves the cards in physDir under lock, its held writer
-// lock, which the store owns from here on.
-func startCardStore(physDir string, lock *CardsLock) *cardStore {
+// startCardStore serves the cards in files, which the store owns from here on.
+func startCardStore(files *records.Store) *cardStore {
 	return &cardStore{
-		dir: physDir, lock: lock, assignmentsChanged: make(chan struct{}, 1),
+		files: files, dir: files.Dir(), assignmentsChanged: make(chan struct{}, 1),
 		syncAdoptionDir: syncDir, syncBuildDir: (*os.File).Sync, buildsSaved: func(projectBuilds) {},
 	}
 }
@@ -363,30 +343,6 @@ func syncDir(dir string) error {
 	}
 	err = d.Sync()
 	return errors.Join(err, d.Close())
-}
-
-// close releases the directory lock. Closing a closed store does nothing.
-func (s *cardStore) close() error {
-	if s.lock == nil {
-		return nil
-	}
-	// A child between fork and exec can still hold a duplicate descriptor.
-	// The store owns the lock lifetime, so release it before closing our copy.
-	err := s.lock.Release()
-	s.lock = nil
-	return err
-}
-
-// handOver closes the store as close does but keeps its writer lock held,
-// and returns it for the server that replaces this process through exec.
-// It returns nil when the store is already closed.
-func (s *cardStore) handOver() *CardsLock {
-	if s.lock == nil {
-		return nil
-	}
-	lock := s.lock
-	s.lock = nil
-	return lock
 }
 
 // load returns the saved card and its current evidence for a design reader.
@@ -404,18 +360,11 @@ func (s *cardStore) load(changeID string) (storedChangeCard, bool, error) {
 // loadWorkflow reads the revision and assignment facts without loading
 // the design body. False means that the requested card does not exist.
 func (s *cardStore) loadWorkflow(changeID string) (storedChangeCard, bool, error) {
-	if s.lock == nil {
-		return storedChangeCard{}, false, errCardsClosed
+	data, found, err := s.files.ReadCard(changeID)
+	if err != nil || !found {
+		return storedChangeCard{}, false, err
 	}
-	path := s.path(changeID)
-	data, err := readCardRegularFileNoFollow(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return storedChangeCard{}, false, nil
-	}
-	if err != nil {
-		return storedChangeCard{}, false, fmt.Errorf("read change card %q: %w", changeID, err)
-	}
-	rec, err := s.decodeStoredCard(changeID, filepath.Base(path), true, data)
+	rec, err := s.decodeStoredCard(changeID, records.CardFileName(changeID), true, data)
 	if err != nil {
 		return storedChangeCard{}, false, err
 	}
@@ -496,14 +445,9 @@ func decodeRevision(
 
 // save replaces the saved change for record.card.ChangeID, its revision in
 // force and any proposal beside it, in one file, and records the current time
-// as its saved time, ignoring record.savedAt. It writes and syncs
-// the card to the directory's one staging file, then renames that over the
-// card's file. Only one save runs at a time in a directory (the directory
-// lock and ControlPlane.mu), so one staging file suffices; a save that
-// crashed leaves it behind, unread, and the next save overwrites it. An
-// error before the rename leaves the previous card in place. The rename
-// publishes the new card; an error syncing the directory after it means the
-// new card is in place but may not survive a crash, and the error says so.
+// as its saved time, ignoring record.savedAt. An error leaves the previous
+// card in place, except when it says that the new card is saved but may not
+// survive a crash.
 func (s *cardStore) save(record storedChangeCard) error {
 	return s.saveAt(record, time.Now().UTC())
 }
@@ -511,9 +455,6 @@ func (s *cardStore) save(record storedChangeCard) error {
 // saveAt publishes a card with the caller's edit time. Review startup retains
 // the proposal's saved time while it records which review is owed or could start.
 func (s *cardStore) saveAt(record storedChangeCard, savedAt time.Time) error {
-	if s.lock == nil {
-		return errCardsClosed
-	}
 	if !baselineCommitMatchesDraft(record.baselineCommit, record.madeFrom) {
 		return fmt.Errorf("change card %q baseline commit does not match its draft", record.card.ChangeID)
 	}
@@ -583,7 +524,7 @@ func (s *cardStore) saveAt(record storedChangeCard, savedAt time.Time) error {
 }
 
 // saveCardFile publishes workflow state only after every referenced evaluation
-// is durable. The existing atomic replacement is the point of publication.
+// is durable. Replacing the card file is the point of publication.
 func (s *cardStore) saveCardFile(changeID string, file cardFile) error {
 	if err := s.persistCardEvaluations(&file); err != nil {
 		return fmt.Errorf("save evidence for change card %q: %w", changeID, err)
@@ -606,27 +547,7 @@ func (s *cardStore) saveCardFile(changeID string, file cardFile) error {
 	if err != nil {
 		return fmt.Errorf("encode change card %q: %w", changeID, err)
 	}
-	staging := filepath.Join(s.dir, stagingFile)
-	// O_NOFOLLOW: a link planted at the staging name must not redirect the
-	// write to another file.
-	f, err := os.OpenFile(staging, os.O_WRONLY|os.O_CREATE|os.O_TRUNC|syscall.O_NOFOLLOW, 0o600)
-	if err == nil {
-		_, err = f.Write(data)
-		if err == nil {
-			err = f.Sync()
-		}
-		err = errors.Join(err, f.Close())
-	}
-	if err == nil {
-		err = os.Rename(staging, s.path(changeID))
-	}
-	if err != nil {
-		return fmt.Errorf("save change card %q: %w", changeID, err)
-	}
-	if err := syncDir(s.dir); err != nil {
-		return fmt.Errorf("change card %q is saved but may not survive a crash: %w", changeID, err)
-	}
-	return nil
+	return s.files.SaveCard(changeID, data)
 }
 
 // revisionFileOf stores the evaluated metadata beside a revision's commit.
@@ -656,13 +577,6 @@ func revisionFileOf(r storedRevision) *proposedFile {
 		VerifiedTransitions:  r.verifiedTransitions,
 		DraftSeq:             r.draftSeq,
 	}
-}
-
-// path names changeID's card file. Hashing the ID keeps any change_id inside
-// the directory.
-func (s *cardStore) path(changeID string) string {
-	sum := sha256.Sum256([]byte(changeID))
-	return filepath.Join(s.dir, hex.EncodeToString(sum[:])+".json")
 }
 
 // savedCardOf is card's saved form, without the response-only
@@ -765,21 +679,14 @@ func (s *cardStore) all() ([]storedChangeCard, error) {
 // scan reads workflow from each card without opening design bodies. It collects
 // each card's problems separately from a failure to read the store itself.
 func (s *cardStore) scan() ([]storedChangeCard, []unreadableChangeFile, error) {
-	if s.lock == nil {
-		return nil, nil, errCardsClosed
-	}
-	entries, err := os.ReadDir(s.dir)
+	names, err := s.files.CardFileNames()
 	if err != nil {
-		return nil, nil, fmt.Errorf("read cards directory: %w", err)
+		return nil, nil, err
 	}
 	var records []storedChangeCard
 	var unreadable []unreadableChangeFile
-	for _, entry := range entries {
-		name := entry.Name()
-		if !isHexCardFilename(name) {
-			continue
-		}
-		raw, err := readCardRegularFileNoFollow(filepath.Join(s.dir, name))
+	for _, name := range names {
+		raw, err := s.files.ReadCardFile(name)
 		if err != nil {
 			unreadable = append(unreadable, unreadableChangeFile{name: name, err: fmt.Errorf("read saved card %s: %w", name, err)})
 			continue
@@ -815,27 +722,4 @@ func (s *cardStore) hasWorkspaceCardsWithFiles() (bool, error) {
 		}
 	}
 	return false, nil
-}
-
-// isHexCardFilename reports whether name is <64 lowercase hex>.json.
-func isHexCardFilename(name string) bool {
-	return strings.HasSuffix(name, ".json") && cardFileDigestPattern.MatchString(strings.TrimSuffix(name, ".json"))
-}
-
-// readCardRegularFileNoFollow reads path without following symlinks and
-// requires a regular file.
-func readCardRegularFileNoFollow(path string) ([]byte, error) {
-	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
-	if err != nil {
-		return nil, err
-	}
-	info, err := f.Stat()
-	if err == nil && !info.Mode().IsRegular() {
-		err = fmt.Errorf("%s is not a regular file", path)
-	}
-	if err != nil {
-		return nil, errors.Join(err, f.Close())
-	}
-	raw, readErr := io.ReadAll(f)
-	return raw, errors.Join(readErr, f.Close())
 }

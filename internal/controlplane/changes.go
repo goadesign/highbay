@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"path/filepath"
 	"slices"
 	"strings"
 	"syscall"
@@ -267,12 +266,9 @@ func (c *ControlPlane) readProjectChanges(
 			if projectBuild.Current != nil && projectBuild.Current.ChangeID == id {
 				buildWithoutBrief = record
 			}
-			unreadable = append(unreadable, unreadableChangeFile{
-				name:          filepath.Base(c.cards.path(id)),
-				err:           fmt.Errorf("read original brief for change %q: %w", id, err),
-				changeID:      id,
-				withoutDesign: record.withoutDesign(),
-			})
+			file := unreadableCard(id, fmt.Errorf("read original brief for change %q: %w", id, err))
+			file.withoutDesign = record.withoutDesign()
+			unreadable = append(unreadable, file)
 			return true
 		}
 		submissions[id] = brief.SubmittedAt
@@ -586,7 +582,7 @@ func (c *ControlPlane) readProjectChanges(
 		}
 		for _, problem := range append(unreadable, briefs.unreadable...) {
 			unreadableNames = append(unreadableNames, problem.name)
-			unknown = append(unknown, problem.state(briefs.cardBriefs[problem.name]))
+			unknown = append(unknown, problem.state(briefs.ofCardFile(problem.name)))
 		}
 	}
 	var target *genhighbay.BuildTargetProgress

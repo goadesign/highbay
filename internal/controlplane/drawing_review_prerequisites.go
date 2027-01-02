@@ -13,6 +13,7 @@ import (
 	goa "goa.design/goa/v3/pkg"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/controlplane/internal/records"
 	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/scaffold"
 )
@@ -77,7 +78,7 @@ func (c *ControlPlane) drawingReviewRequirements(
 	if review.OriginalRules == nil {
 		return requirements, "prerequisites_unavailable", nil
 	}
-	layout, err := readEvidence[importguard.ServiceSourceLayout](c.cards, *review.OriginalRules)
+	layout, err := records.ReadEvidence[importguard.ServiceSourceLayout](c.cards.files, *review.OriginalRules)
 	if err != nil {
 		return requirements, "", err
 	}

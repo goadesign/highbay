@@ -377,7 +377,7 @@ func TestStudioBaseReplayAfterCanceledRefWrite(t *testing.T) {
 	}
 	cards, err := openCardStore(t.TempDir())
 	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, cards.close()) })
+	t.Cleanup(func() { assert.NoError(t, cards.files.Close()) })
 	require.NoError(t, cards.saveOpenBuild(saved))
 	cp := &ControlPlane{cards: cards, activeWorkspaceDir: repo}
 

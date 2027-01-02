@@ -50,6 +50,12 @@ import _ "github.com/goadesign/highbay/internal/uxplayer"
 `)
 		write(t, root, "internal/controlplane/internal/records/cards.go", `package records
 import _ "github.com/goadesign/highbay/internal/abspath"
+const evidenceDirectory = "evaluations"
+func cardFileName(key string) string { return key + ".json" }
+`)
+		write(t, root, "internal/controlplane/repairs_store.go", `package controlplane
+const statusPending = "pending"
+func repairFileName(id string) string { return repairPrefix + id + ".json" }
 `)
 		write(t, root, "internal/project/terminal_test.go", `//go:build !windows
 
@@ -77,6 +83,30 @@ func main() {}
 			rel:  "internal/controlplane/internal/records/cards.go",
 			src:  "package records\nimport _ \"github.com/goadesign/highbay/internal/controlplane/internal/agreements\"\n",
 			want: "saved records must not depend on control-plane operations",
+		},
+		{
+			name: "evaluations folder named outside the records package",
+			rel:  "internal/controlplane/card_evidence.go",
+			src:  "package controlplane\nconst folder = \"evaluations\"\n",
+			want: "only the records package may name the file of a saved card or evaluation",
+		},
+		{
+			name: "staging file opened outside the records package",
+			rel:  "internal/controlplane/cards.go",
+			src:  "package controlplane\nfunc staging(dir string) string { return filepath.Join(dir, \"pending\") }\n",
+			want: "only the records package may name the file of a saved card or evaluation",
+		},
+		{
+			name: "card file name built from a hash",
+			rel:  "internal/controlplane/brief_store.go",
+			src:  "package controlplane\nfunc card(sum []byte) string { return hex.EncodeToString(sum) + \".json\" }\n",
+			want: "only the records package may name the file of a saved card or evaluation",
+		},
+		{
+			name: "card file name formatted from a hash",
+			rel:  "internal/controlplane/brief_store.go",
+			src:  "package controlplane\nfunc card(sum []byte) string { return fmt.Sprintf(\"%x.json\", sum) }\n",
+			want: "only the records package may name the file of a saved card or evaluation",
 		},
 		{
 			name: "work read overwrites saved questions",

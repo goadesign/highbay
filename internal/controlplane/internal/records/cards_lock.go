@@ -1,6 +1,6 @@
-// Package records owns the writer lock for saved Change Cards. It passes the
-// lock between project server processes without opening a window for another
-// writer.
+// This file holds the writer lock of a cards directory and passes it between
+// project server processes without opening a window for another writer.
+
 package records
 
 import (
@@ -27,41 +27,10 @@ type CardsLock struct {
 	file *os.File
 }
 
-// AcquireWriter resolves and creates the cards directory and locks its writer
-// file. It returns the physical directory and the held lock. Another process
-// holding the lock prevents the store from opening.
-func AcquireWriter(dir string) (string, *CardsLock, error) {
-	physical, err := cardStoreDir(dir)
-	if err != nil {
-		return "", nil, err
-	}
-	lock, busy, err := tryCardStoreWriterLock(physical, os.O_CREATE)
-	if err != nil {
-		return "", nil, err
-	}
-	if busy {
-		return "", nil, fmt.Errorf("cards directory %s is in use by another process", physical)
-	}
-	return physical, &CardsLock{file: lock}, nil
-}
-
-// AdoptWriter resolves the cards directory and confirms that the inherited
-// lock still belongs to it. On failure it releases the inherited lock.
-func AdoptWriter(dir string, held *CardsLock) (string, error) {
-	physical, err := cardStoreDir(dir)
-	if err == nil {
-		err = held.confirm(physical)
-	}
-	if err != nil {
-		return "", errors.Join(err, held.Release())
-	}
-	return physical, nil
-}
-
 // InheritCardsLock takes over the card store's writer lock that the process
 // this one replaced through exec held at descriptor fd (CardsLock.Inherit),
-// and keeps programs this process starts from inheriting it. AdoptWriter
-// confirms that it is still the cards directory’s current lock.
+// and keeps programs this process starts from inheriting it. Adopt confirms
+// that it is still the cards directory’s current lock.
 func InheritCardsLock(fd uintptr) (*CardsLock, error) {
 	file := os.NewFile(fd, "cards lock")
 	if file == nil {

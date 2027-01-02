@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/goadesign/highbay/internal/controlplane/internal/records"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/designversion"
 	"github.com/goadesign/highbay/internal/repoclass"
@@ -352,8 +353,8 @@ func recordedDraftEntry(start madeFromStart) (string, error) {
 
 // loadMadeFrom reads the guide record, with absence as a value and corruption as an error.
 func (s *cardStore) loadMadeFrom() (madeFromRecord, bool, error) {
-	if s.lock == nil {
-		return madeFromRecord{}, false, errCardsClosed
+	if s.files.Closed() {
+		return madeFromRecord{}, false, records.ErrClosed
 	}
 	f, err := os.OpenFile(filepath.Join(s.dir, madeFromFileName), os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -378,8 +379,8 @@ func (s *cardStore) loadMadeFrom() (madeFromRecord, bool, error) {
 // version texts. Callers hold draftMu; Drop also holds c.mu. It never rereads
 // all historical blobs, which their individual consumers verify when loading.
 func (s *cardStore) saveMadeFrom(saved madeFromRecord) error {
-	if s.lock == nil {
-		return errCardsClosed
+	if s.files.Closed() {
+		return records.ErrClosed
 	}
 	if err := validateMadeFromRecord(saved); err != nil {
 		return err
@@ -419,8 +420,8 @@ func (s *cardStore) loadDesignVersion(version string) (text string, present bool
 // loadDesignVersionForPath loads the content-addressed text for file at version,
 // verifying canonical form (gofmt for .go, LF-normalized UTF-8 for .md) and digest.
 func (s *cardStore) loadDesignVersionForPath(file, version string) (text string, present bool, retErr error) {
-	if s.lock == nil {
-		return "", false, errCardsClosed
+	if s.files.Closed() {
+		return "", false, records.ErrClosed
 	}
 	if !validDesignVersion(version) {
 		return "", false, errors.New("invalid design version")
@@ -451,8 +452,8 @@ func (s *cardStore) saveDesignVersion(text string) (version string, retErr error
 // generated-block-stripped Markdown) for file before a provenance list names
 // its version digest.
 func (s *cardStore) saveDesignVersionForPath(file, text string) (version string, retErr error) {
-	if s.lock == nil {
-		return "", errCardsClosed
+	if s.files.Closed() {
+		return "", records.ErrClosed
 	}
 	canonical, err := designversion.Canonical(file, text)
 	if err != nil {

@@ -1213,7 +1213,7 @@ func TestCloseDrainsAndCancelsInFlightInitProjectBeforeReleasingLocks(t *testing
 				<-ctx.Done()
 				unexpectedStore, lockErr := openCardStore(cardsDir)
 				if unexpectedStore != nil {
-					assert.NoError(t, unexpectedStore.close())
+					assert.NoError(t, unexpectedStore.files.Close())
 				}
 				assert.ErrorContains(t, lockErr, "in use by another process")
 				runnerDone.Store(true)
@@ -1289,7 +1289,7 @@ func TestCloseDrainsAndCancelsInFlightInitProjectBeforeReleasingLocks(t *testing
 				// Shutdown has begun, but publication's WAL is not finalized yet.
 				unexpected, lockErr := openCardStore(cardsDir)
 				if unexpected != nil {
-					assert.NoError(t, unexpected.close())
+					assert.NoError(t, unexpected.files.Close())
 				}
 				assert.ErrorContains(t, lockErr, "in use by another process")
 			}
