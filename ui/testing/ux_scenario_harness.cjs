@@ -3062,7 +3062,7 @@ async function approveAndMergeInValidate(tab, origin, captureDir, scenarioName, 
       detail: link.closest("li").querySelector(".workspace-team-entry-detail")?.innerText.trim(),
     };
   })()`);
-  if (teamCopy.detail !== "Ready to merge") {
+  if (teamCopy.detail !== "Verification passed") {
     throw new Error(`verify-repair-recovery: Team must name the passed outcome, got ${JSON.stringify(teamCopy.detail)}`);
   }
   const { result: { objectId } } = await tab.dt.send("Runtime.evaluate", { expression: review }, tab.sessionId);
@@ -3071,7 +3071,7 @@ async function approveAndMergeInValidate(tab, origin, captureDir, scenarioName, 
   }, tab.sessionId);
   await tab.dt.send("Runtime.releaseObject", { objectId }, tab.sessionId);
   const name = accessibleLink?.name?.value;
-  if (!teamCopy.title || accessibleLink?.role?.value !== "link" || name !== `Review result for ${teamCopy.title} · Ready to merge`) {
+  if (!teamCopy.title || accessibleLink?.role?.value !== "link" || name !== `Review result for ${teamCopy.title} · Verification passed`) {
     throw new Error(`verify-repair-recovery: the Team link must name the action, request, and passed result, got ${JSON.stringify(name)}`);
   }
 
@@ -3813,7 +3813,15 @@ async function verifyDockPreference(tab, viewports, theme, captureDir) {
     throw new Error("Enter did not reset the right width");
   }
   await setViewportAndTheme(tab, laptop, theme);
-  if ((await until(tab, `${pixels} === ${preferred}`)).timed_out) throw new Error("changing right width overwrote the chosen bottom height");
+  // Reloaded Activity fits its cards. The terminal is where the saved height
+  // must take effect when it fits in this viewport.
+  await expectDock(`${orientation} === "horizontal" && ${heightPreference} === "${preferred}"`,
+    "changing right width overwrote the chosen bottom height");
+  await openActivityTerminal(tab);
+  await expectDock(`document.querySelector('#highbay-agents[data-terminal]') && ${heightIs(preferred)}`,
+    "the bottom terminal did not restore the saved height after resetting the right width");
+  await evaluate(tab, 'document.getElementById("highbay-terminal-back").click()');
+  await expectDock('!document.querySelector("#highbay-agents[data-terminal]")', "the terminal did not return to Activity");
 
   await evaluate(tab, `document.querySelector(${grip}).dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))`);
   const reset = await until(tab, heightIs(initial));
@@ -6859,19 +6867,36 @@ async function showTeamBuilderRecovery(tab) {
   if (shown.timed_out) throw new Error("Team did not offer a reachable Restart Builder action");
 }
 
-// armQuestionArrival samples Activity on the first frame with answer controls.
+// armQuestionArrival samples the first frame with answer controls, before any
+// test scroll or navigation can uncover them.
 async function armQuestionArrival(tab) {
   await evaluate(tab, `(() => {
     window.__questionArrival = null;
+    const teamCount = () => Number(document.querySelector("#highbay-team-toggle")?.innerText.match(/Needs you (\\d+)/)?.[1] ?? 0);
+    const previousCount = teamCount();
     const frame = new MutationObserver(() => {
       if (!document.querySelector(".ui-question-pick:not(:disabled)")) return;
       frame.disconnect();
       requestAnimationFrame(() => {
         const open = document.querySelector("#highbay-agents[data-state=open][data-tab=activity]");
+        const readable = element => {
+          const rect = element?.getBoundingClientRect();
+          return Boolean(rect && rect.width && rect.height && rect.top >= 0 && rect.bottom <= innerHeight &&
+            element.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)));
+        };
+        const question = document.querySelector("[data-activity-question]");
+        const bar = document.querySelector(".workspace-team-bar");
+        const team = bar?.querySelector("#highbay-team-toggle");
+        const notice = bar?.querySelector(".workspace-team-bar-notice");
         window.__questionArrival = {
           expanded: open ? "true" : "false",
           width: innerWidth,
-          question: document.querySelector("[data-activity-question]")?.dataset.activityQuestion,
+          question: question?.dataset.activityQuestion,
+          questionVisible: readable(question?.querySelector("h2")) || readable(question?.querySelector(".ui-question-pick:not(:disabled)")),
+          questionNotice: notice?.innerText.trim(),
+          noticeVisible: readable(notice),
+          teamCount: teamCount(), previousCount,
+          teamReachable: readable(team),
           preference: localStorage.getItem("highbay.activity-panel"),
         };
       });
@@ -7175,15 +7200,16 @@ async function checkBuildActivityControls(tab, origin, viewports, theme, capture
 }
 
 // checkQuestionArrival checks both the first frame and the reachable answer controls.
-async function checkQuestionArrival(tab, label, expanded) {
+async function checkQuestionArrival(tab, label, expanded, requireVisibleRequest = false) {
   const firstFrame = await until(tab, "window.__questionArrival !== null");
   if (firstFrame.timed_out) throw new Error(`answer-receipt: ${label} did not show a new question`);
   const first = await evaluate(tab, "window.__questionArrival");
-  const actual = first.expanded;
-  const saved = await evaluate(tab, 'localStorage.getItem("highbay.activity-panel")');
-  const inline = actual === "missing" && (!expanded || saved === "open");
-  if (actual !== String(expanded) && !inline) {
+  if (first.expanded !== String(expanded)) {
     throw new Error(`answer-receipt: ${label} first frame expected Activity expanded=${expanded}, got ${JSON.stringify(first)}`);
+  }
+  if (requireVisibleRequest && (!first.question || !first.teamReachable || first.teamCount <= first.previousCount ||
+      !first.questionVisible && !(first.noticeVisible && /\bDesign questions?\b/i.test(first.questionNotice ?? "")))) {
+    throw new Error(`answer-receipt: ${label} must show the question and its reachable Needs you count in the first frame: ${JSON.stringify(first)}`);
   }
   if (expanded) return;
   const obstruction = await evaluate(tab, `(() => {
@@ -7354,6 +7380,7 @@ async function checkStageBesideAgentsPanel(tab, viewports, themes, captureDir) {
     return {
       x: main.x, width: main.width, right: main.right, bottom: main.bottom,
       panelTop: agents?.top, panelLeft: agents?.left, panelBottom: agents?.bottom,
+      barTop: document.querySelector(".workspace-team-bar")?.getBoundingClientRect().top ?? innerHeight,
       panelWidth: agents?.width, panelHeight: agents?.height,
       atRight: panel !== null && getComputedStyle(panel).getPropertyValue("--dock-place").trim() === "right",
       workspaceLeft: document.getElementById("highbay-workspace-view").getBoundingClientRect().left,
@@ -7410,9 +7437,9 @@ async function checkStageBesideAgentsPanel(tab, viewports, themes, captureDir) {
           throw new Error(`Opening Agents did not leave the stage centered in the space beside it on ${label}: ${JSON.stringify({ closed, opened })}`);
         }
         if (opened.atRight) {
-          if (opened.right > opened.panelLeft + 1 || Math.abs(opened.panelBottom - viewport.height) > 1 ||
+          if (opened.right > opened.panelLeft + 1 || Math.abs(opened.panelBottom - opened.barTop) > 1 ||
               Math.abs(opened.panelWidth - 440) > 1) {
-            throw new Error(`Agents did not sit beside the stage for the window's height on ${label}: ${JSON.stringify(opened)}`);
+            throw new Error(`Activity did not sit beside the stage and above the bottom bar on ${label}: ${JSON.stringify(opened)}`);
           }
         } else if (opened.bottom > opened.panelTop + 1 || Math.abs(opened.panelWidth - opened.workspaceWidth) > 1 ||
             opened.panelHeight <= 0 || opened.panelHeight > 301) {
@@ -7509,7 +7536,7 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
     await waitForRenderedVersion(reader, origin, "the saved brief before the proposal");
     const ready = await until(reader, 'document.querySelector("main[data-view=brief]") !== null');
     if (ready.timed_out) throw new Error("answer-receipt: the saved brief did not open");
-    // The Agents box stays quiet: the stage already shows this Architect's work.
+    // The bottom bar stays quiet while the stage shows the Architect's work.
     const inline = await until(reader, `document.querySelector(".architect-work")?.textContent.includes("Trace how reservations expire") &&
       document.querySelector("#highbay-agents[data-state=open]") === null`);
     if (inline.timed_out) throw new Error("answer-receipt: the saved request must contain only its own Architect's progress");
@@ -7536,7 +7563,8 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
     })()`);
     if (!started) throw new Error("answer-receipt: the saved request did not offer to start design");
     await checkDesignCheckOnBrief(tab, origin, captureDir);
-    await checkQuestionArrival(tab, "live publication on desktop", true);
+    await checkQuestionArrival(tab, "live publication on desktop", false, true);
+    await setQuestionActivity(tab, true);
     let desktopFailure;
     try {
       await checkStageBesideAgentsPanel(tab, viewports, themes, captureDir);

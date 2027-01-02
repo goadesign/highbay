@@ -3969,17 +3969,17 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       margin-inline: max(var(--s6), calc((100cqi - var(--channel-column-w)) / 2));
     }
   }
-  .activity-panel-working {
+  .activity-panel-attention {
     display: contents;
     color: var(--muted);
     font-weight: 500;
   }
-  .activity-panel-working > :first-child {
+  .activity-panel-attention > :first-child {
     padding-inline-start: var(--s2);
     border-inline-start: 1px solid var(--border);
   }
   @media (max-width: 600px) {
-    .activity-panel-working :is([data-background-count], [data-activity-count="2"]) {
+    .activity-panel-attention [data-activity-count="2"] {
       position: absolute;
       inline-size: 1px;
       block-size: 1px;
@@ -3989,7 +3989,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
   }
   @media (max-width: 360px), (min-width: 1360px) {
-    .activity-panel-working > :not(:first-child) {
+    .activity-panel-attention > :not(:first-child) {
       position: absolute;
       inline-size: 1px;
       block-size: 1px;
@@ -7722,14 +7722,27 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     --workspace-team-clearance: var(--workspace-team-bar-height);
     scroll-padding-block-end: var(--workspace-team-clearance);
   }
-  .workspace-team-unreadable {
+  .workspace-team-unreadable,
+  .workspace-team-unreadable-summary,
+  .workspace-team-unreadable-actions {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
     gap: 8px;
   }
+  .workspace-team-unreadable {
+    flex-wrap: wrap;
+  }
+  .workspace-team-unreadable-summary > .icon {
+    flex: none;
+    color: var(--warning);
+  }
+  .workspace-team-content .workspace-team-unreadable {
+    display: grid;
+    justify-items: start;
+  }
   .workspace-team-unreadable-list {
-    flex-basis: 100%;
+    display: grid;
+    gap: 6px;
     list-style: none;
     margin: 0;
     padding: 0;
@@ -7844,13 +7857,17 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     padding: 0;
     list-style: none;
   }
-  .workspace-team-entry {
+  .workspace-team-entry,
+  .workspace-team-content .workspace-team-unreadable {
     padding: 13px 14px;
     border: 1px solid var(--border);
     border-radius: var(--r-lg);
+  }
+  .workspace-team-entry {
     background: var(--surface-2);
   }
-  .workspace-team-section[data-tone=waiting] .workspace-team-entry {
+  .workspace-team-section[data-tone=waiting] .workspace-team-entry,
+  .workspace-team-content .workspace-team-unreadable {
     border-color: var(--workspace-team-warning-border);
     background: var(--surface);
   }
@@ -7952,6 +7969,27 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       flex-wrap: wrap;
       justify-content: flex-end;
       gap: 2px 6px;
+    }
+    .workspace-team-bar-notice:has(.workspace-team-unreadable),
+    .workspace-team-bar .workspace-team-unreadable {
+      display: contents;
+    }
+    .workspace-team-bar .workspace-team-unreadable-summary {
+      grid-column: 1 / -1;
+      grid-row: 1;
+    }
+    .workspace-team-bar:has(.workspace-team-unreadable) .workspace-team-bar-pager {
+      grid-row: 1;
+    }
+    .workspace-team-bar:has(.workspace-team-bar-pager) .workspace-team-unreadable-summary {
+      grid-column: 2;
+    }
+    .workspace-team-bar .workspace-team-unreadable-actions {
+      grid-column: 1;
+      grid-row: 2;
+    }
+    .workspace-team-unreadable :is(.workspace-link, .ui-button) {
+      min-block-size: 44px;
     }
     .workspace-team-bar :is(.workspace-team-bar-pager, .workspace-team-bar-message, .workspace-team-bar-actions) .ui-button {
       min-block-size: 44px;
@@ -40496,12 +40534,12 @@ return { you: 0, working: 1, queued: 2, stopped: 2, done: 2 }[tone];
 return row.type === "design_check" || row.type === "repository_check" || row.type === "highbay" && row.value !== "verification_passed" ? 1 : 2;
 }
 
-function startupAttention(phase, paused, startup, latest) {
-let progress = startup?.progress;
-if (!paused && (progress?.state === "first_review" || progress?.state === "update_review"))
-return { kind: "review", review: progress };
-if (phase === "verification_blocked" && latest?.inputs_current === !0 && latest.startup_failure !== void 0)
-return { kind: "blocked", failure: latest.startup_failure, canRetry: !paused };
+function startupActionForTarget(waiting, targetID) {
+for (let { request } of waiting)
+if (request.type === "service_startup" && request.value.target_id === targetID) return request.value.action;
+}
+function currentStartupFailure(phase, latest) {
+return phase === "verification_blocked" && latest?.inputs_current === !0 ? latest.startup_failure : void 0;
 }
 function startupResources(review) {
 return [
@@ -40846,31 +40884,28 @@ let latestRun = target.verification?.latest_attempt;
 if (!(latestRun?.state === "running" || latestRun?.inputs_current === !0))
 return target.auto_verify_failure;
 }
-function buildHasStageAttention(targetProgress) {
-return targetProgress === void 0 || targetProgress.paused ? !1 : startupAttention(
-targetProgress.phase,
-targetProgress.paused,
-targetProgress.service_startup,
-targetProgress.verification?.latest_attempt
-)?.kind === "review" || targetProgress.phase === "verification_blocked" || targetProgress.phase === "verification_unreadable" || targetProgress.phase === "setup_blocked" || targetProgress.worker_blockers.length > 0 || activeAutoVerifyFailure(targetProgress) !== void 0;
+function buildHasStageAttention(targetProgress, startupAction) {
+if (targetProgress === void 0 || targetProgress.paused) return !1;
+let { phase } = targetProgress, blockedBeforeStartup = phase === "verification_blocked" && currentStartupFailure(phase, targetProgress.verification?.latest_attempt) === void 0;
+return startupAction !== void 0 || blockedBeforeStartup || phase === "verification_unreadable" || phase === "setup_blocked" || targetProgress.worker_blockers.length > 0 || activeAutoVerifyFailure(targetProgress) !== void 0;
 }
 function openBuildIncludesChange(openBuild, changeID) {
 let agreements = openBuild?.target_progress?.target.agreements;
 return agreements === void 0 ? openBuild?.change_id === changeID : agreements.some((item) => item.change_id === changeID);
 }
-function buildStageStatus(openBuild, changeID) {
+function buildStageStatus(openBuild, changeID, startupAction) {
 if (!openBuildIncludesChange(openBuild, changeID)) return;
 let progress = openBuild?.target_progress;
-return { complete: progress?.phase === "review_ready", attention: buildHasStageAttention(progress) };
+return { complete: progress?.phase === "review_ready", attention: buildHasStageAttention(progress, startupAction) };
 }
-function buildBarStatus(openBuild, targetProgress, saved, roles, working) {
+function buildBarStatus(openBuild, targetProgress, saved, roles, working, startupAction) {
 if (openBuild === void 0 || targetProgress === void 0) return;
 let { phase } = targetProgress;
 if (phase === "verifying")
 return { label: "Verifying", tone: "progress", pulse: !0 };
 if (targetProgress.paused || phase === "review_ready")
 return;
-if (buildHasStageAttention(targetProgress))
+if (buildHasStageAttention(targetProgress, startupAction))
 return { label: "Build needs attention", tone: "attention", pulse: !1 };
 let latestAttempt = targetProgress.verification?.latest_attempt;
 if (phase === "verification_failed" && latestAttempt !== void 0 && attemptMissingTestsOnly(latestAttempt))
@@ -40911,17 +40946,16 @@ displayed,
 working: workingAgentHandles(roles, subject === void 0 ? [] : [subject])
 };
 }
-function buildVerifySummary(phase, verification, autoVerifyFailure, allReady = !1, paused = !1, startup, startupChangeCount) {
+function buildVerifySummary(phase, verification, autoVerifyFailure, allReady = !1, paused = !1, startup, startupChangeCount, startupAction) {
 let latest = verification?.latest_attempt, repair = verification?.repair_attempt;
+if (startupAction === "review")
+return { status: "attention", summary: startupChangeCount === void 0 || startupChangeCount === 0 ? "Review service startup" : "Review service startup \xB7 " + startupChangeCount + (startupChangeCount === 1 ? " change" : " changes"), pulse: !1, settled: !1 };
+if (startupAction === "retry" || currentStartupFailure(phase, latest) !== void 0)
+return { status: startupAction === "retry" ? "attention" : "failed", summary: "Service startup stopped", pulse: !1, settled: !1 };
 if (phase === "review_ready")
 return { status: "done", summary: latest !== void 0 && latest.number > 1 ? "Passed \xB7 Run #".concat(latest.number) : "Passed", pulse: !1, settled: !0 };
 if (phase === "verifying" || latest?.state === "running")
 return latest?.progress?.value.stage === "startup" ? { status: "active", summary: "Starting services", pulse: !0, settled: !1 } : { status: "active", summary: latest !== void 0 ? "Running \xB7 Run #".concat(latest.number) : "Running", pulse: !0, settled: !1 };
-let attention = startupAttention(phase, paused, startup, latest);
-if (attention?.kind === "review")
-return { status: "attention", summary: startupChangeCount === void 0 || startupChangeCount === 0 ? "Review service startup" : "Review service startup \xB7 " + startupChangeCount + (startupChangeCount === 1 ? " change" : " changes"), pulse: !1, settled: !1 };
-if (attention?.kind === "blocked")
-return { status: attention.canRetry ? "attention" : "failed", summary: "Service startup stopped", pulse: !1, settled: !1 };
 if (!paused && startup?.progress.state === "preparing")
 return { status: "active", summary: "Preparing service startup", pulse: !1, settled: !1 };
 if (phase === "verification_unreadable")
@@ -130166,9 +130200,10 @@ stageWorkMessage,
 focusHandle,
 focusSubjectID,
 onFocusHandled,
-terminalEntry
+terminalEntry,
+reading
 }) {
-let details2 = (0, import_react39.useId)(), list2 = (0, import_react39.useRef)(null), recoverFocus = useFocusOnRemoval(list2), overflowFooter = (0, import_react39.useRef)(null), moreWorkingButton = (0, import_react39.useRef)(null), arrivalAboveButton = (0, import_react39.useRef)(null), arrivalAbove = (0, import_react39.useRef)(void 0), [aboveLabel, setAboveLabel] = (0, import_react39.useState)(), [moreWorking, setMoreWorking] = (0, import_react39.useState)(null), rowPositions = (0, import_react39.useRef)(/* @__PURE__ */ new Map()), scroll = (0, import_react39.useRef)({ top: 0, left: 0 }), measureWorkingRows = (0, import_react39.useCallback)((viewport) => {
+let details2 = (0, import_react39.useId)(), list2 = (0, import_react39.useRef)(null), recoverFocus = useFocusOnRemoval(list2), overflowFooter = (0, import_react39.useRef)(null), moreWorkingButton = (0, import_react39.useRef)(null), arrivalAboveButton = (0, import_react39.useRef)(null), arrivalAbove = (0, import_react39.useRef)(void 0), [aboveLabel, setAboveLabel] = (0, import_react39.useState)(), [moreWorking, setMoreWorking] = (0, import_react39.useState)(null), rowPositions = (0, import_react39.useRef)(/* @__PURE__ */ new Map()), measureWorkingRows = (0, import_react39.useCallback)((viewport) => {
 let rows = window.getComputedStyle(viewport).gridAutoFlow !== "column" ? workingRowsBelow(viewport, overflowFooter.current?.offsetHeight ?? 0) : [], name = rows[0]?.querySelector(".activity-panel-role-title > strong")?.textContent, label = rows.length === 0 ? null : rows.length === 1 && name ? "".concat(name, " below") : "".concat(rows.length, " agents below");
 label === null && document.activeElement === moreWorkingButton.current && viewport.focus({ preventScroll: !0 }), setMoreWorking(label);
 let arrival = arrivalAbove.current, title = arrival?.querySelector(".activity-panel-role-title"), nameAbove = title?.querySelector("strong")?.textContent;
@@ -130176,8 +130211,8 @@ arrival !== void 0 && viewport.contains(arrival) && title != null && activityTit
 }, []);
 useIsomorphicLayoutEffect4(() => {
 let viewport = list2.current;
-!active || viewport === null || (viewport.scrollTop = scroll.current.top, viewport.scrollLeft = scroll.current.left);
-}, [active]), useIsomorphicLayoutEffect4(() => {
+!active || viewport === null || (viewport.scrollTop = reading.top, viewport.scrollLeft = reading.left);
+}, [active, reading]), useIsomorphicLayoutEffect4(() => {
 let viewport = list2.current, focus2 = document.activeElement;
 if (!active || aboveLabel === void 0 || viewport === null || focus2 === null || !viewport.contains(focus2)) return;
 let clipped = focus2.getBoundingClientRect().bottom - viewport.getBoundingClientRect().bottom;
@@ -130187,9 +130222,9 @@ let viewport = list2.current;
 if (!active || viewport === null || viewport.getClientRects().length === 0) return;
 let before = rowPositions.current, vertical = window.getComputedStyle(viewport).gridAutoFlow !== "column", after = rowOffsets(viewport, vertical);
 rowPositions.current = after;
-let arrival = focusHandle ? void 0 : keepFocusedActionVisible(viewport, before, after, vertical ? scroll.current.top : scroll.current.left, vertical);
-vertical && arrival !== void 0 && (arrivalAbove.current = arrival), focusHandle || arrival !== void 0 ? finishLiveLayout(viewport) : animateLiveLayout(before, after, viewport, "--dur-short", "--ease-standard", vertical ? "y" : "x"), scroll.current = { top: viewport.scrollTop, left: viewport.scrollLeft };
-}, [active, cards, focusHandle]), useIsomorphicLayoutEffect4(() => {
+let arrival = focusHandle ? void 0 : keepFocusedActionVisible(viewport, before, after, vertical ? reading.top : reading.left, vertical);
+vertical && arrival !== void 0 && (arrivalAbove.current = arrival), focusHandle || arrival !== void 0 ? finishLiveLayout(viewport) : animateLiveLayout(before, after, viewport, "--dur-short", "--ease-standard", vertical ? "y" : "x"), reading.top = viewport.scrollTop, reading.left = viewport.scrollLeft;
+}, [active, cards, focusHandle, reading]), useIsomorphicLayoutEffect4(() => {
 let viewport = list2.current;
 if (!active || viewport === null) return;
 let measure = () => measureWorkingRows(viewport), observer = typeof ResizeObserver > "u" ? void 0 : new ResizeObserver(() => {
@@ -130227,7 +130262,7 @@ tabIndex: -1,
 onScroll: (event) => {
 if (!active) return;
 let viewport = event.currentTarget;
-scroll.current = { top: viewport.scrollTop, left: viewport.scrollLeft }, measureWorkingRows(viewport);
+reading.top = viewport.scrollTop, reading.left = viewport.scrollLeft, measureWorkingRows(viewport);
 },
 children: [
 intro,
@@ -136308,7 +136343,7 @@ landingFocus = document.activeElement, reading.hold(), reveal("channel", trigger
 }
 function landOnFirstUnread() {
 if (!reading.holding) return;
-let first = reading.release(stillOwnsFocus(landingFocus) || document.activeElement?.id === "highbay-project-channel-heading" ? state.conversation?.messages : void 0);
+let first = reading.release(stillOwnsFocus(landingFocus) || document.activeElement?.hasAttribute("data-project-channel-heading") ? state.conversation?.messages : void 0);
 first !== void 0 && (state.focusMessageID = first.id, state.focusMessageSeq++);
 }
 function storageChanged(key) {
@@ -141897,6 +141932,7 @@ onApproveStartup,
 onMessageTester,
 onOpenRow,
 serviceStartup,
+startupAction,
 startupChanges
 }) {
 if (selectedRow === void 0)
@@ -142037,7 +142073,7 @@ children: testerReportView === void 0 ? null : /* @__PURE__ */ (0, import_jsx_ru
 }
 );
 }
-let latest = verification?.latest_attempt, repair = verification?.repair_attempt, startup = paused ? void 0 : serviceStartup?.progress, attention = startupAttention(phase, paused, serviceStartup, latest), startupReview = attention?.kind === "review" ? attention.review : void 0, blocked = attention?.kind === "blocked" ? attention : void 0, startupNeedsYou = startupReview !== void 0 || blocked?.canRetry === !0, waits = [
+let latest = verification?.latest_attempt, repair = verification?.repair_attempt, startup = paused ? void 0 : serviceStartup?.progress, startupReview = startup?.state === "first_review" || startup?.state === "update_review" ? startup : void 0, blocked = startupReview === void 0 ? currentStartupFailure(phase, latest) : void 0, retryStartup = startupAction === "retry", approveStartup = startupAction === "review", waits = [
 ...services.flatMap(({ id, title, blocker }) => blocker?.blocker.kind === "needs_attention" ? [{ worker: blocker.worker, key: "service:".concat(id), title }] : []),
 ...testerBlocker?.blocker.kind === "needs_attention" ? [{ worker: testerBlocker.worker, key: "tests", title: "Acceptance tests" }] : []
 ], waitingNote = describeWorkersWaiting(waits.map(({ worker }) => worker), serviceTitles), failedAttempt = phase === "review_ready" ? void 0 : repair ?? (blocked === void 0 && latest?.state === "failed" ? latest : void 0), missingCount = failedAttempt?.missing_required_test_count, missingOnly = failedAttempt !== void 0 && attemptMissingTestsOnly(failedAttempt), missingLabel = missingCount === 1 ? "1 required test is missing" : "".concat(missingCount, " required tests are missing"), missingFact = missingCount === void 0 || missingOnly ? null : /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("p", { className: "build-detail-note", children: missingCount === 1 ? "1 required test is also missing." : "".concat(missingCount, " required tests are also missing.") }), missingNoun = missingCount === void 0 ? void 0 : missingTestsNoun(missingCount), missingAfterRepair = missingNoun === void 0 || missingOnly ? "" : " After these repairs, the ".concat(missingNoun, " must pass too."), acceptedTests = testerStatus?.state === "accepted", askTester = acceptedTests && testerTakesMessage(testerRole, testerStatus, paused, testerRecovery !== void 0) && onMessageTester !== void 0, missingOnlyNext = missingNoun === void 0 ? "" : "Every check that ran passed. ".concat(askTester ? "Ask the Tester to add the ".concat(missingNoun, " and submit again.") : acceptedTests && testerRole?.agent_state.type === "idle" && testerRole.agent_state.value.session === "stopped" ? "The Tester\u2019s session has ended. The ".concat(missingNoun, " must pass before approval.") : "The ".concat(missingNoun, " must pass before approval.")), waitingActions = onOpenRow === void 0 ? null : waits.map(({ key, title }) => /* @__PURE__ */ (0, import_jsx_runtime91.jsxs)(import_react65.default.Fragment, { children: [
@@ -142057,7 +142093,7 @@ phase !== "review_ready" && blocked === void 0 && verdict !== void 0 && (latest?
 "Review result ",
 /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(Icon, { name: "arrow" })
 ] }) : null,
-startupNeedsYou ? /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(Badge, { variant: "warning", children: "Needs you" }) : null
+startupAction === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(Badge, { variant: "warning", children: "Needs you" })
 ] }),
 startupReview === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(
 ServiceStartupReviewCard,
@@ -142066,20 +142102,20 @@ review: startupReview,
 changes: startupChanges,
 busy: busy || offline,
 serviceTitles,
-onApprove: onApproveStartup,
-onMessageTester
+onApprove: approveStartup ? onApproveStartup : void 0,
+onMessageTester: approveStartup ? onMessageTester : void 0
 }
 ),
 startup?.state === "preparing" ? /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("p", { className: "build-detail-note", children: "The Tester is preparing how to start your services." }) : null,
 blocked === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(
 StartupRecovery,
 {
-failure: blocked.failure,
+failure: blocked,
 approved: serviceStartup?.progress.state === "approved" ? serviceStartup.progress : void 0,
 serviceTitles,
 disabled: busy || offline,
-retry: blocked.canRetry ? onVerifyNow : void 0,
-messageTester: blocked.canRetry ? onMessageTester : void 0
+retry: retryStartup ? onVerifyNow : void 0,
+messageTester: retryStartup ? onMessageTester : void 0
 }
 ),
 phase === "review_ready" ? /* @__PURE__ */ (0, import_jsx_runtime91.jsxs)("section", { className: "build-hero", "aria-label": "Build verified", children: [
@@ -142553,6 +142589,7 @@ verification,
 verificationReplies,
 autoVerifyFailure,
 serviceStartup,
+startupAction,
 buildFocus,
 included,
 waiting,
@@ -142649,7 +142686,8 @@ autoVerifyFailure,
 allReady,
 paused,
 serviceStartup,
-startupChanges?.changed.length
+startupChanges?.changed.length,
+startupAction
 ), summary = verifyMeta.status !== "pending" ? verifyMeta.summary : paused ? "Paused" : servicesChecked ? "Waiting for the acceptance tests" : "Waiting for service checks";
 rows.push({
 key: "verify",
@@ -142891,6 +142929,7 @@ testerBlocker,
 verification,
 verificationReplies,
 serviceStartup,
+startupAction,
 startupChanges,
 autoVerifyFailure,
 hasRecovery: recovery !== void 0,
@@ -146801,7 +146840,7 @@ function onStorage(event) {
 }
 return window.addEventListener("storage", onStorage), () => window.removeEventListener("storage", onStorage);
 }, [props.agents]);
-let { address, displayedChangeID, workspace, observed, delivery, onNavigate, agents } = props, requiresReload = (0, import_react84.useContext)(WorkspaceReloadContext) !== void 0, { repositoryCheckOpID, repairCheckOpID } = observedCheckOperationIDs(observed, workspace.test_repair?.running_check?.op_id), repoCheckContact = useCheckContactState(repositoryCheckOpID), repairCheckContact = useCheckContactState(repairCheckOpID), { tab } = agents.state, expanded = agents.state.open && tab === "activity", terminalSelected = agents.state.terminal !== null, url2 = workspaceURL(address), target = workspace.open_build?.target_progress?.target, onBuild = target !== void 0 && showsOpenBuild(address, workspace.open_build), openRunID = address.kind === "verdict" ? address.evidenceRunID ?? address.runID : void 0, visible = openRunID !== void 0 ? "verification:" + openRunID : onBuild ? "build:" + target.id : address.kind === "change" ? "change:" + address.id : "project";
+let { address, displayedChangeID, workspace, observed, onNavigate, agents } = props, requiresReload = (0, import_react84.useContext)(WorkspaceReloadContext) !== void 0, { repositoryCheckOpID, repairCheckOpID } = observedCheckOperationIDs(observed, workspace.test_repair?.running_check?.op_id), repoCheckContact = useCheckContactState(repositoryCheckOpID), repairCheckContact = useCheckContactState(repairCheckOpID), { tab } = agents.state, expanded = agents.state.open && tab === "activity", terminalSelected = agents.state.terminal !== null, url2 = workspaceURL(address), target = workspace.open_build?.target_progress?.target, onBuild = target !== void 0 && showsOpenBuild(address, workspace.open_build), openRunID = address.kind === "verdict" ? address.evidenceRunID ?? address.runID : void 0, visible = openRunID !== void 0 ? "verification:" + openRunID : onBuild ? "build:" + target.id : address.kind === "change" ? "change:" + address.id : "project";
 (0, import_react84.useEffect)(() => {
 let handoff2 = props.answerHandoff;
 if (handoff2 === void 0) return;
@@ -146830,29 +146869,19 @@ let groups = selectActivityRows(observed, workspace.team.roles).flatMap(({ subje
 let { id, title } = describeActivitySubject(subject, props.changes), onPage = id === visible || !onBuild && subject.type === "change" && subject.value === displayedChangeID;
 if (subject.type === "verification" && openRunID === subject.value.run_id) return [];
 let presented = rows.flatMap((actor) => {
-let withSubject = (item) => {
-let suffix = address.kind === "project" || onPage || subject.type === "project" && actor.type !== "agent" ? void 0 : title;
-return suffix === void 0 ? item : { ...item, row: { ...item.row, detail: [item.row.detail, suffix].filter(Boolean).join(" \xB7 ") } };
-};
 if (actor.type === "agent") {
 let agent = describeAgent(props, requiresReload, subject, actor.role, actor.value), onOpen = (event) => agents.openAgentActivity({ role: actor.role, subject }, event.currentTarget);
 agent.role.onOpen = onOpen;
 let count3 = questionsByWork.get(workKey(actor.role.handle, subject))?.length ?? 0;
 if (count3 > 0) {
 let label = questionActionLabel(count3);
-agent.role.actions = [{ id: "questions", label, onClick: onOpen }, ...agent.role.actions ?? []], agent.role.primaryAction === void 0 && (agent.row = {
-...agent.row,
-detail: questionCountLabel(count3),
-tone: "you",
-announcement: "".concat(agent.role.title, ". ").concat(questionCountLabel(count3)),
-action: { label, onClick: onOpen }
-}), agent.role.settled = !1;
+agent.role.actions = [{ id: "questions", label, onClick: onOpen }, ...agent.role.actions ?? []], agent.role.primaryAction === void 0 && (agent.tone = "you", agent.announcement = "".concat(agent.role.title, ". ").concat(questionCountLabel(count3))), agent.role.settled = !1;
 }
 if (title !== void 0 && subject.type !== "project" && !onPage) {
 let destination = subject.type === "change" ? { kind: "change", id: subject.value } : subject.type === "build" ? { kind: "build" } : { kind: "verdict", id: subject.value.change_id, runID: subject.value.run_id };
 agent.role.subject = /* @__PURE__ */ (0, import_jsx_runtime111.jsx)(WorkspaceLink, { address: destination, title, variant: "quiet", onNavigate, children: title });
 }
-return [withSubject(agent)];
+return [agent];
 }
 if (actor.type === "design_update" && subject.type === "change") {
 let { update_id, request_revision, kind, phase, has_answers } = actor.value, receipt = address.kind === "change" && address.id === subject.value ? address.proposal?.receipt : void 0, title2 = {
@@ -146875,15 +146904,9 @@ receipt: { kind: "update", updateID: update_id }
 } });
 }
 } : void 0;
-return [withSubject({
-row: {
-title: title2,
-updateID: update_id,
-detail: summary,
+return [{
 tone: "queued",
 announcement: "".concat(title2, ". ").concat(summary),
-action: review
-},
 role: {
 handle: "design-update:" + update_id,
 updateID: update_id,
@@ -146891,10 +146914,10 @@ title: title2,
 summary,
 actions: review === void 0 ? void 0 : [{ ...review, id: "open" }]
 }
-})];
+}];
 }
-if (actor.type === "design_check") return [withSubject(describeDesignCheck(actor.value))];
-if (actor.type === "repository_check") return [withSubject(describeRepositoryCheck(actor.value, repoCheckContact))];
+if (actor.type === "design_check") return [describeDesignCheck(actor.value)];
+if (actor.type === "repository_check") return [describeRepositoryCheck(actor.value, repoCheckContact)];
 if (actor.type !== "highbay") return [];
 let run = subject.type === "verification" ? subject.value : void 0, finished = actor.value === "verification_passed";
 if (finished && (run === void 0 || openedResult === run.run_id)) return [];
@@ -146902,20 +146925,21 @@ let open2 = finished && run !== void 0 ? {
 label: "Open",
 onClick: () => onNavigate({ kind: "verdict", id: run.change_id, runID: run.run_id })
 } : void 0;
-return [withSubject(describeOperation(actor.value, open2, run?.run_id, workspace, repairCheckContact))];
+return [describeOperation(actor.value, open2, run?.run_id, workspace, repairCheckContact)];
 });
-return presented.length === 0 ? [] : [{ id, title: onPage ? void 0 : title, onPage, presented }];
+return presented.length === 0 ? [] : [{ id, title: onPage ? void 0 : title, presented }];
 });
 for (let question of questions) {
 let subject = questionActivitySubject(question), { id, title } = describeActivitySubject(subject, props.changes), group = groups.find((item) => item.id === id);
 if (group?.presented.some((item) => item.role.handle === question.handle)) continue;
 if (group === void 0) {
 let onPage = id === visible || !onBuild && subject.type === "change" && subject.value === displayedChangeID;
-group = { id, title: onPage ? void 0 : title, onPage, presented: [] }, groups.push(group);
+group = { id, title: onPage ? void 0 : title, presented: [] }, groups.push(group);
 }
-let name = formatSenderName(question.role, question.service_key, props.serviceTitles, props.singleServiceKey), count3 = questionsByWork.get(workKey(question.handle, subject))?.length ?? 0, detail = questionCountLabel(count3), onOpen = (event) => agents.openAgentActivity({ role: question, subject }, event.currentTarget), rowDetail = [detail, address.kind === "project" || group.onPage ? void 0 : group.title].filter(Boolean).join(" \xB7 ");
+let name = formatSenderName(question.role, question.service_key, props.serviceTitles, props.singleServiceKey), count3 = questionsByWork.get(workKey(question.handle, subject))?.length ?? 0, detail = questionCountLabel(count3), onOpen = (event) => agents.openAgentActivity({ role: question, subject }, event.currentTarget);
 group.presented.push({
-row: { title: name, detail: rowDetail, tone: "you", announcement: "".concat(name, ". ").concat(detail), action: { label: questionActionLabel(count3), onClick: onOpen } },
+tone: "you",
+announcement: "".concat(name, ". ").concat(detail),
 role: {
 handle: question.handle,
 title: name,
@@ -146927,11 +146951,6 @@ actions: [{ id: "questions", label: questionActionLabel(count3), onClick: onOpen
 }
 let visibleIndex = groups.findIndex((group) => group.id === visible);
 visibleIndex > 0 && groups.unshift(...groups.splice(visibleIndex, 1));
-let deliveryOnly = !props.disconnected && delivery !== void 0 && !delivery.readByAgent && !groups.some((group) => group.presented.some((item) => item.role.handle === delivery.agent.handle)) ? describeAgent(props, requiresReload, { type: "project", value: {} }, delivery.agent, {
-handle: delivery.agent.handle,
-state: { type: "current", value: { status: "waiting_to_open", steps: [] } }
-}) : void 0;
-deliveryOnly !== void 0 && groups.push({ id: "delivery", title: void 0, onPage: !1, presented: [deliveryOnly] });
 let requestedFocus = props.agents.state.activityFocusHandle, focusSubject = observed.find(({ work }) => work.some(({ actor }) => actor.type === "agent" && actor.value.handle === requestedFocus))?.subject, focusHandle = focusSubject === void 0 ? null : requestedFocus;
 (0, import_react84.useEffect)(() => {
 if (!expanded || tab !== "activity" || terminalSelected || focusHandle !== null || !window.matchMedia(phoneQuery).matches) return;
@@ -146949,7 +146968,7 @@ for (let row of orderedRows) {
 let group = groupedRows.get(row.id);
 group === void 0 ? groupedRows.set(row.id, [row]) : group.push(row);
 }
-let activityRows = Array.from(groupedRows.values()).flat(), first = activityRows[0]?.item, check2 = groups.flatMap(({ presented }) => presented).find(({ role }) => role.handle === "repository_check" && repositoryCheckOpID !== void 0 || role.handle === "repair_check" && repairCheckOpID !== void 0), announcement = props.disconnected ? "" : (check2 ?? first)?.row.announcement ?? "", workingAgents = new Set(activityRows.filter(({ item }) => item.role.working).map(({ item }) => item.role.handle)).size, blockedAgents = /* @__PURE__ */ new Set(), terminalRequests = 0;
+let activityRows = Array.from(groupedRows.values()).flat(), first = activityRows[0]?.item, checks = groups.flatMap(({ presented }) => presented).filter(({ role }) => role.handle === designCheckHandle || role.handle === "repository_check" && repositoryCheckOpID !== void 0 || role.handle === "repair_check" && repairCheckOpID !== void 0), announcement = props.disconnected ? "" : checks.map((check2) => check2.announcement).join(" ") || first?.announcement || "", blockedAgents = /* @__PURE__ */ new Set(), terminalRequests = 0;
 for (let { request } of workspace.waiting) {
 if (request.type !== "agent") continue;
 let { handle, kind } = request.value;
@@ -146963,7 +146982,7 @@ blockedAgents.size,
 ] }) },
 { kind: "questions", label: questions.length === 0 ? "" : questionCountLabel(questions.length) },
 { kind: "terminal", label: terminalRequests === 0 ? "" : "".concat(terminalRequests, " in terminal") }
-].filter(({ label }) => label !== ""), hasAttention = attention.length > 0, selection = agents.state.selectedAgentActivity, showingSelection = selection !== void 0 && !terminalSelected, selectedReply = selection?.question === void 0 ? void 0 : personReplyKey(selection.question), composingIndex = activityRows.findIndex(({ item }) => item.role.composer !== void 0), emphasizedIndex = composingIndex >= 0 ? -1 : activityRows.findIndex(({ item: { role } }) => role.actions?.some((action) => action.id === role.primaryAction && !action.disabled)), details2 = activityRows.map(({ id, title, item }, index2) => ({
+].filter(({ label }) => label !== ""), hasAttention = attention.length > 0, selection = agents.state.selectedAgentActivity, listReading = (0, import_react84.useMemo)(() => ({ top: 0, left: 0 }), [agents.state.open]), selectedReading = (0, import_react84.useMemo)(() => ({ top: 0, left: 0 }), [agents.state.open, selection]), showingSelection = selection !== void 0 && !terminalSelected, selectedReply = selection?.question === void 0 ? void 0 : personReplyKey(selection.question), composingIndex = activityRows.findIndex(({ item }) => item.role.composer !== void 0), emphasizedIndex = composingIndex >= 0 ? -1 : activityRows.findIndex(({ item: { role } }) => role.actions?.some((action) => action.id === role.primaryAction && !action.disabled)), details2 = activityRows.map(({ id, title, item }, index2) => ({
 subjectID: id,
 title,
 emphasize: index2 === emphasizedIndex,
@@ -147022,25 +147041,18 @@ value: "activity",
 onChange: () => {
 },
 onClose: () => {
-tab === "activity" && first?.row.tone === "done" && first.runID !== void 0 && acknowledgeResult(first.runID), agents.close();
+tab === "activity" && first?.tone === "done" && first.runID !== void 0 && acknowledgeResult(first.runID), agents.close();
 },
 headerExtra: /* @__PURE__ */ (0, import_jsx_runtime111.jsx)(LinkButton, { variant: "text", onClick: (event) => agents.openModels(event.currentTarget), children: "Models" }),
-status: workingAgents === 0 && !hasAttention ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime111.jsxs)("span", { className: "activity-panel-working", children: [
-attention.map(({ kind, label }, index2) => /* @__PURE__ */ (0, import_jsx_runtime111.jsxs)("span", { "data-activity-count": index2, children: [
+status: hasAttention ? /* @__PURE__ */ (0, import_jsx_runtime111.jsx)("span", { className: "activity-panel-attention", children: attention.map(({ kind, label }, index2) => /* @__PURE__ */ (0, import_jsx_runtime111.jsxs)("span", { "data-activity-count": index2, children: [
 index2 === 0 ? "" : " \xB7 ",
 label
-] }, kind)),
-workingAgents === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime111.jsxs)("span", { "data-background-count": hasAttention || void 0, children: [
-hasAttention ? " \xB7 " : "",
-workingAgents,
-" working"
-] })
-] }),
+] }, kind)) }) : void 0,
 tabs: [
 {
 id: "activity",
 label: /* @__PURE__ */ (0, import_jsx_runtime111.jsxs)(import_jsx_runtime111.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime111.jsx)("span", { className: "activity-panel-dot", "data-tone": props.disconnected ? "idle" : hasAttention ? "you" : first?.row.tone ?? "idle", "aria-hidden": "true" }),
+/* @__PURE__ */ (0, import_jsx_runtime111.jsx)("span", { className: "activity-panel-dot", "data-tone": props.disconnected ? "idle" : hasAttention ? "you" : first?.tone ?? "idle", "aria-hidden": "true" }),
 "Activity"
 ] }),
 content: /* @__PURE__ */ (0, import_jsx_runtime111.jsxs)(import_jsx_runtime111.Fragment, { children: [
@@ -147049,6 +147061,7 @@ ActivityDetails,
 {
 hidden: terminalSelected || showingSelection,
 active: activityActive && !showingSelection,
+reading: listReading,
 intro: replies.length === 0 || showingSelection ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime111.jsx)("div", { children: replies.map(({ view }) => view) }),
 cards: details2,
 stageWorkMessage,
@@ -147068,6 +147081,7 @@ selection,
 props,
 questions,
 active: activityActive,
+reading: selectedReading,
 unsent: selectedReply !== agents.state.agentComposerKey ? void 0 : replies.find(({ key }) => key === selectedReply)?.view
 }
 ) : null,
@@ -147099,7 +147113,7 @@ return count3 === 1 ? "1 question" : "".concat(count3, " questions");
 function questionActionLabel(count3) {
 return count3 === 1 ? "Open question" : "Open ".concat(questionCountLabel(count3));
 }
-function SelectedAgentActivity({ selection, props, questions, active, unsent }) {
+function SelectedAgentActivity({ selection, props, questions, active, reading, unsent }) {
 let { workspace, agents, disabled, serviceTitles, singleServiceKey, changes } = props, requiresReload = (0, import_react84.useContext)(WorkspaceReloadContext) !== void 0, { subject, role: identity } = selection, { id, title } = describeActivitySubject(subject, changes), panel = (0, import_react84.useRef)(null), channelOpener = (0, import_react84.useRef)(null), replyReceipt = (0, import_react84.useRef)(null), replyFocus = (0, import_react84.useRef)(null), role = workspace.team.roles.find(({ handle }) => handle === identity.handle), name = formatSenderName(identity.role, identity.service_key, serviceTitles, singleServiceKey), work = workspace.activity.find((entry) => describeActivitySubject(entry.subject, changes).id === id)?.work.find(({ actor }) => actor.type === "agent" && actor.value.handle === identity.handle)?.actor, target = workspace.open_build?.target_progress?.target, includes = subject.type === "build" && subject.value === target?.id ? target.agreements : [], openedQuestion = selection.question, openedQuestionID = openedQuestion?.question_id, postedReplyID = openedQuestion?.postedReplyID, sendingReply = openedQuestion !== void 0 && agents.state.agentMessageDrafts.get(personReplyKey(openedQuestion))?.sending === !0, scopedQuestions = questions.filter((question) => {
 if (question.handle !== identity.handle || postedReplyID !== void 0 && question.question_id === openedQuestion?.question_id) return !1;
 let saved = questionActivitySubject(question);
@@ -147172,13 +147186,14 @@ opener.isConnected && (focus2 === document.body || focus2?.closest("[hidden], [i
 });
 return () => window.cancelAnimationFrame(frame);
 }, [active]), (0, import_react84.useEffect)(() => {
+if (reading.top !== 0 || reading.left !== 0) return;
 let exact = panel.current?.querySelector("[data-current-question]") ?? panel.current?.querySelector("[data-activity-panel-question]"), card2 = panel.current?.querySelector("[data-activity-role]"), viewport = exact?.closest(".activity-panel-details");
 if (exact && viewport) {
 let top = exact.getBoundingClientRect().top, frame = viewport.getBoundingClientRect();
 (top < frame.top || top >= frame.bottom) && (viewport.scrollTop += top - frame.top);
 }
 (exact ?? card2)?.focus({ preventScroll: !0 });
-}, [selection]), /* @__PURE__ */ (0, import_jsx_runtime111.jsx)("section", { className: "activity-panel-selected", "aria-label": "".concat(name, " activity"), ref: panel, children: /* @__PURE__ */ (0, import_jsx_runtime111.jsx)(ActivityDetails, { active, hidden: !1, cards: [card], focusHandle: null, onFocusHandled: agents.consumeActivityFocus }) });
+}, [selection, reading]), /* @__PURE__ */ (0, import_jsx_runtime111.jsx)("section", { className: "activity-panel-selected", "aria-label": "".concat(name, " activity"), ref: panel, children: /* @__PURE__ */ (0, import_jsx_runtime111.jsx)(ActivityDetails, { active, hidden: !1, cards: [card], reading, focusHandle: null, onFocusHandled: agents.consumeActivityFocus }) });
 }
 function AgentQuestion({ name, question, subjectTitle, primary, props, onRead, onReplySubmit }) {
 let { agents, workspace, disabled } = props, key = personReplyKey(question), titleID = (0, import_react84.useId)(), replyOpenedHere = (0, import_react84.useRef)(!1), draft = agents.state.agentComposerKey === key ? agents.state.agentMessageDrafts.get(key) : void 0, unavailable = disabled || workspace.team.chorus_status === "unavailable";
@@ -147236,12 +147251,12 @@ question.context === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime111.jsxs)
 );
 }
 function describeAgent(props, requiresReload, subject, role, work) {
-let { workspace, delivery, agents, disabled, serviceTitles, singleServiceKey } = props, name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey), { state } = work, roleKind = role.role, unconfirmed = agents.unconfirmedLaunch(roleKind, role.service_key), launch = unconfirmed?.kind === role.launch_action.type ? unconfirmed : void 0, terminal = role.has_terminal ? terminalAction(props, role, "Open terminal") : void 0, start = canStartRoleSession(role) && isConfigurableAgentRole(roleKind) ? {
+let { workspace, agents, disabled, serviceTitles, singleServiceKey } = props, name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey), { state } = work, roleKind = role.role, unconfirmed = agents.unconfirmedLaunch(roleKind, role.service_key), launch = unconfirmed?.kind === role.launch_action.type ? unconfirmed : void 0, terminal = role.has_terminal ? terminalAction(props, role, "Open terminal") : void 0, start = canStartRoleSession(role) && isConfigurableAgentRole(roleKind) ? {
 id: "recovery",
 label: "Start",
 disabled: disabled || requiresReload || agents.state.pendingModelAction !== null,
 onClick: () => void agents.startModelRole(roleKind, role.service_key)
-} : void 0, startFailure = agents.state.modelActionFailure, showStart = start !== void 0 && !agents.state.modelsOpen, startError2 = !agents.state.modelsOpen && !agentStartResolved(role) && startFailure !== null && matchesStart(startFailure.target, roleKind, role.service_key) ? "Couldn't start ".concat(name, ". ").concat(startFailure.message) : void 0, restartFailure = agents.state.restartFailure, restartError = restartFailure?.handle !== role.handle ? void 0 : restartFailure.source === "workspace" ? restartFailure.message : showStart ? "Couldn't restart ".concat(name, ". ").concat(restartFailure.message) : void 0, firstTurnRecovery = role.agent_state.type === "recovery" && role.agent_state.value.reason === "first_turn_without_tools", restartLabel = launch?.kind === "restart" ? "Restart" : agentActivityRestartLabel(role, name), restart = restartLabel !== void 0 ? {
+} : void 0, startFailure = agents.state.modelActionFailure, showStart = start !== void 0 && !agents.state.modelsOpen, startError2 = !agents.state.modelsOpen && !agentStartResolved(role) && startFailure !== null && matchesStart(startFailure.target, roleKind, role.service_key) ? "Couldn't start ".concat(name, ". ").concat(startFailure.message) : void 0, restartFailure = agents.state.restartFailure, restartError = restartFailure?.handle !== role.handle ? void 0 : restartFailure.source === "workspace" ? restartFailure.message : showStart ? "Couldn't restart ".concat(name, ". ").concat(restartFailure.message) : void 0, restartLabel = launch?.kind === "restart" ? "Restart" : agentActivityRestartLabel(role, name), restart = restartLabel !== void 0 ? {
 id: "recovery",
 label: agents.state.restartingHandle === role.handle ? "Restarting\u2026" : restartLabel,
 disabled: disabled || requiresReload || agents.state.restartRole,
@@ -147261,24 +147276,7 @@ input: describeRoleAttention("unknown"),
 status_unavailable: "Status unavailable",
 paused: "Paused",
 queued: "Queued"
-}[state.value.status], tone = agentActivityTone(role, state), action = tone === "you" && role.agent_state.type === "needs_terminal_input" ? terminal : void 0, recovery = restart ?? (role.agent_state.type === "recovery" ? start : void 0), shelfAction = firstTurnRecovery && recovery !== void 0 && agents.state.restartingHandle !== role.handle ? { ...recovery, compact: { verb: "Restart", subject: name } } : recovery ?? action, receipt;
-if ((tone === "working" || tone === "queued") && delivery?.agent.handle === role.handle && !delivery.readByAgent)
-switch (delivery.phase) {
-case "waking":
-case "blocked":
-receipt = "Message sent";
-break;
-case "unread":
-receipt = "Message unread";
-break;
-case "read_unknown":
-receipt = "No read receipt";
-break;
-case "offline":
-receipt = delivery.agent.availability === "stopped" ? "Agent not running" : "No read receipt";
-break;
-}
-let step = state.type === "current" ? agentReportStep(state.value) : void 0, pendingStep = tone === "working" || step?.title === void 0 ? void 0 : step.count === void 0 ? step.title : "Step ".concat(step.count, " \xB7 ").concat(step.title), steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : [], checklistStatus = steps.length === 0 ? void 0 : state.type === "reported" ? agentReportHeading(state.value.last_report, subject, !0, props.changes, serviceTitles) : state.type === "current" && state.value.status === "between_steps" ? detail : void 0, compose = {
+}[state.value.status], tone = agentActivityTone(role, state), action = tone === "you" && role.agent_state.type === "needs_terminal_input" ? terminal : void 0, recovery = restart ?? (role.agent_state.type === "recovery" ? start : void 0), step = state.type === "current" ? agentReportStep(state.value) : void 0, pendingStep = tone === "working" || step?.title === void 0 ? void 0 : step.count === void 0 ? step.title : "Step ".concat(step.count, " \xB7 ").concat(step.title), steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : [], checklistStatus = steps.length === 0 ? void 0 : state.type === "reported" ? agentReportHeading(state.value.last_report, subject, !0, props.changes, serviceTitles) : state.type === "current" && state.value.status === "between_steps" ? detail : void 0, compose = {
 id: "message",
 label: "Message",
 disabled,
@@ -147312,13 +147310,8 @@ send: () => agents.sendAgentMessage(role)
 )
 }, inNeedsYou = role.agent_state.type === "needs_terminal_input" || role.agent_state.type === "recovery";
 return {
-row: {
-title: name,
-detail: inNeedsYou || shelfAction !== void 0 ? "" : receipt ?? (tone === "working" ? step?.title ?? detail : detail),
 tone,
-action: shelfAction,
-announcement: tone === "working" ? "".concat(name, " has work in progress") : inNeedsYou || detail === "" ? "".concat(name, ".") : "".concat(name, ". ").concat(detail)
-},
+announcement: tone === "working" ? "".concat(name, " has work in progress") : inNeedsYou || detail === "" ? "".concat(name, ".") : "".concat(name, ". ").concat(detail),
 role: { ...roleView, settled: state.type === "idle" && roleView.error == null && roleView.notice === void 0 }
 };
 }
@@ -147334,7 +147327,8 @@ onClick: (event) => props.agents.respondToTerminal(role, event.currentTarget)
 function describeDesignCheck({ step }) {
 let detail = designCheckSteps[step];
 return {
-row: { title: "Highbay", detail, tone: "working", announcement: "Highbay is checking the design. ".concat(detail, ".") },
+tone: "working",
+announcement: "Highbay is checking the design. ".concat(detail, "."),
 role: {
 handle: designCheckHandle,
 title: "Highbay",
@@ -147350,10 +147344,11 @@ repair_check: isRunningOriginalTestProof(workspace.test_repair) ? "Checking the 
 build_setup: "Preparing the build",
 verification_running: "Checking the build",
 verification_passed: "Verification passed"
-}[kind], running = kind === "repair_check" ? workspace.test_repair?.running_check : void 0, { summary, detail, tone: checkTone } = checkObservation(operation, running, contact2);
+}[kind], running = kind === "repair_check" ? workspace.test_repair?.running_check : void 0, { summary, tone: checkTone } = checkObservation(operation, running, contact2);
 return {
 runID,
-row: { title: "Highbay", detail, tone: kind === "verification_passed" ? "done" : checkTone, announcement: summary, action: open2 },
+tone: kind === "verification_passed" ? "done" : checkTone,
+announcement: summary,
 role: {
 handle: kind,
 title: "Highbay",
@@ -147363,9 +147358,10 @@ actions: open2 === void 0 ? [] : [{ id: "result", ...open2 }]
 };
 }
 function describeRepositoryCheck({ state }, contact2) {
-let { operation, running } = slotCheckOperation(state), { summary, detail, tone } = checkObservation(operation, running, contact2);
+let { operation, running } = slotCheckOperation(state), { summary, tone } = checkObservation(operation, running, contact2);
 return {
-row: { title: "Highbay", detail, tone, announcement: summary },
+tone,
+announcement: summary,
 role: { handle: "repository_check", title: "Highbay", summary, actions: [] }
 };
 }
@@ -148257,7 +148253,7 @@ line.scrollIntoView?.({ block: "nearest" }), line.focus({ preventScroll: !0 });
 }
 });
 }
-let agentsState = agents.state, companionState = companion.state, changeUpdates = card?.design_updates, latestRevision = card?.proposed_revision?.request_revision ?? card?.request_revision, shownReceipt = stage === "Design" && address.kind === "change" && selected?.design !== void 0 && selected.earlierDesign === void 0 && address.proposal?.design === void 0 && address.proposal?.walk === void 0 ? address.proposal?.receipt : void 0, addressedDocument = address.kind === "change" && address.proposal?.design?.kind === "document" ? address.proposal : void 0, addressedUpdate = addressedDocument?.design?.kind === "document" ? addressedDocument.design.update : void 0, openedUpdates = companionState.openDesignUpdates?.changeID === card?.change_id ? companionState.openDesignUpdates : null, selectedUpdate = openedUpdates?.updateID ?? addressedUpdate, deliveryTracker = agents.deliveryTracker(team), channelOpen = agentsState.open && agentsState.tab === "channel", backgroundDelivery = agentsState.open ? void 0 : deliveryTracker, waitingMessageKeys = new Set(workspace.waiting.flatMap(({ request: request2 }) => request2.type === "person_question" && request2.value.message !== void 0 ? [teamMessageRefKey(request2.value.message)] : [])), personQuestionByRefKey = new Map(workspace.waiting.flatMap(({ request: request2 }) => request2.type === "person_question" && request2.value.message !== void 0 ? [[teamMessageRefKey(request2.value.message), {
+let agentsState = agents.state, companionState = companion.state, changeUpdates = card?.design_updates, latestRevision = card?.proposed_revision?.request_revision ?? card?.request_revision, shownReceipt = stage === "Design" && address.kind === "change" && selected?.design !== void 0 && selected.earlierDesign === void 0 && address.proposal?.design === void 0 && address.proposal?.walk === void 0 ? address.proposal?.receipt : void 0, addressedDocument = address.kind === "change" && address.proposal?.design?.kind === "document" ? address.proposal : void 0, addressedUpdate = addressedDocument?.design?.kind === "document" ? addressedDocument.design.update : void 0, openedUpdates = companionState.openDesignUpdates?.changeID === card?.change_id ? companionState.openDesignUpdates : null, selectedUpdate = openedUpdates?.updateID ?? addressedUpdate, deliveryTracker = agents.deliveryTracker(team), channelOpen = agentsState.open && agentsState.tab === "channel", waitingMessageKeys = new Set(workspace.waiting.flatMap(({ request: request2 }) => request2.type === "person_question" && request2.value.message !== void 0 ? [teamMessageRefKey(request2.value.message)] : [])), personQuestionByRefKey = new Map(workspace.waiting.flatMap(({ request: request2 }) => request2.type === "person_question" && request2.value.message !== void 0 ? [[teamMessageRefKey(request2.value.message), {
 questionID: request2.value.question_id,
 askerName: formatSenderName(request2.value.role, request2.value.service_key, serviceTitles, singleServiceKey)
 }]] : [])), deliveryStart = {
@@ -148268,7 +148264,7 @@ pending: agentsState.pendingModelAction,
 failure: agentsState.modelActionFailure
 }, referenceSnapshot = address.kind === "project-design" ? mergedDesign ?? void 0 : selected?.earlierDesign ?? selected?.design?.snapshot, proposalStatusKey = address.kind === "change" ? JSON.stringify([session.draft_scope, address.id, address.proposal?.revision, address.proposal?.saved]) : session.draft_scope, evidence = adoption.state.evidence, finder = evidence !== null && "finder" in evidence ? evidence.finder : void 0, reviewed = finder === void 0 ? void 0 : adoption.currentReviewFiles(finder), backToFiles = finder === void 0 ? void 0 : () => adoption.backToReviewFiles(finder), channelHeading = (0, import_react90.useRef)(null);
 (0, import_react90.useEffect)(() => {
-channelOpen && channelHeading.current !== null && (channelHeading.current.id = "highbay-project-channel-heading", channelHeading.current.closest("[data-detail-pane]")?.contains(document.activeElement) || channelHeading.current.focus({ preventScroll: !0 }));
+channelOpen && channelHeading.current !== null && (channelHeading.current.dataset.projectChannelHeading = "", channelHeading.current.closest("[data-detail-pane]")?.contains(document.activeElement) || channelHeading.current.focus({ preventScroll: !0 }));
 }, [channelOpen, agents]);
 let cleanupBack = (0, import_react90.useRef)(null), cleanupHeading = (0, import_react90.useRef)(null), recoverCleanupFocus = useFocusOnRemoval(cleanupHeading), openFullDiff = finder === void 0 || reviewed === void 0 || !adoption.canOpenCandidateDiff(finder.kind, finder.id, finder.commit) ? void 0 : (opener) => {
 finder.kind === "repair" ? adoption.openRepairDiff(finder.id, opener) : adoption.openCleanupDiff(finder.id, opener);
@@ -148696,7 +148692,6 @@ canOfferActivity: !rightPaneOpen && !channelOpen,
 working,
 answerHandoff,
 workspace,
-delivery: backgroundDelivery,
 changes,
 serviceTitles,
 singleServiceKey,
@@ -149416,11 +149411,11 @@ item === void 0 ? void 0 : () => agents.focusWorkingCopyReview(item.worker.handl
 };
 }
 case "verdict": {
-let { change_id, run_id, summary } = request.value;
+let { change_id, run_id, summary } = request.value, outcome = "Verification passed";
 return {
 key: "verdict:".concat(change_id, ":").concat(run_id),
 title: summary,
-detail: "Ready to merge",
+detail: outcome,
 status: { text: "Validate", variant: "success" },
 shownOn: address.kind === "verdict" && address.runID === run_id ? "current_page" : void 0,
 action: linkAction(
@@ -149428,7 +149423,7 @@ action: linkAction(
 { kind: "verdict", id: change_id, runID: run_id },
 void 0,
 void 0,
-"Review result for ".concat(summary, " \xB7 Ready to merge")
+"Review result for ".concat(summary, " \xB7 ").concat(outcome)
 )
 };
 }
@@ -149467,17 +149462,24 @@ agentState: state.type,
 detail: state.type === "working" ? workingReport(role.progress) : state.type === "queued" ? state.value.reason === "builder_slot" ? "Waiting for a Builder" : "Waiting for build setup" : state.type === "status_unavailable" ? chip.detail ?? (state.value.reason === "competing_terminals" ? "Multiple sessions open" : state.value.reason === "no_terminal_status" ? "Running" : chip.statusLabel) : chip.statusLabel,
 menu: roleMenu(role)
 };
-}), teamOpen = surfaces.teamOpen(), project = { kind: "project" }, unreadable = workspace.unreadable.length === 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime120.jsxs)("div", { className: "workspace-team-unreadable", children: [
-/* @__PURE__ */ (0, import_jsx_runtime120.jsx)("span", { role: "status", children: unreadableSummary(workspace.unreadable) }),
+}), teamOpen = surfaces.teamOpen(), project = { kind: "project" }, retryUnreadable = workspace.unreadable.some((state) => state.recovery === "retry"), unreadable = workspace.unreadable.length === 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime120.jsxs)("div", { className: "workspace-team-unreadable", children: [
+/* @__PURE__ */ (0, import_jsx_runtime120.jsxs)("span", { className: "workspace-team-unreadable-summary", role: "status", children: [
+/* @__PURE__ */ (0, import_jsx_runtime120.jsx)(Icon, { name: "warn" }),
+unreadableSummary(workspace.unreadable)
+] }),
 teamOpen ? /* @__PURE__ */ (0, import_jsx_runtime120.jsx)("ul", { className: "workspace-team-unreadable-list", children: workspace.unreadable.map((state, index2) => /* @__PURE__ */ (0, import_jsx_runtime120.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime120.jsx)(
 WorkspaceLink,
 {
+variant: "accent",
 address: hasOwnPage(state) ? { kind: "change", id: state.change_id } : project,
 onNavigate: (next) => open2(next),
 children: state.summary ?? (state.subject === "build_history" ? "Build history" : "A saved request")
 }
-) }, state.change_id ?? index2)) }) : /* @__PURE__ */ (0, import_jsx_runtime120.jsx)(WorkspaceLink, { address: project, onNavigate: (next) => open2(next), children: "Open Project" }),
-workspace.unreadable.some((state) => state.recovery === "retry") ? /* @__PURE__ */ (0, import_jsx_runtime120.jsx)(RetryReadButton, { variant: "ghost", label: "Retry now", disabled, onRetry: onRefresh }) : null
+) }, state.change_id ?? index2)) }) : null,
+teamOpen && !retryUnreadable ? null : /* @__PURE__ */ (0, import_jsx_runtime120.jsxs)("div", { className: "workspace-team-unreadable-actions", children: [
+teamOpen ? null : /* @__PURE__ */ (0, import_jsx_runtime120.jsx)(WorkspaceLink, { variant: "accent", address: project, onNavigate: (next) => open2(next), children: "Open Project" }),
+retryUnreadable ? /* @__PURE__ */ (0, import_jsx_runtime120.jsx)(RetryReadButton, { variant: "secondary", label: "Retry now", disabled, onRetry: onRefresh }) : null
+] })
 ] }), paneOpen = detailOpen || teamOpen || agents.state.open || response.current() !== void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime120.jsxs)(import_jsx_runtime120.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime120.jsx)(
@@ -152863,6 +152865,7 @@ rememberPost: agents.rememberAcceptedMessage,
 viewChannel: (id, opener) => id !== void 0 ? agents.focusChannelMessage(id, opener) : opener === void 0 ? agents.openChannel() : agents.openChannelFrom(opener)
 },
 serviceStartup: targetProgress.service_startup,
+startupAction: startupActionForTarget(workspace.waiting, activeTarget.id),
 buildFocus,
 autoVerifyFailure,
 proposals,
@@ -159618,10 +159621,10 @@ draft.check.state === "checking" ? /* @__PURE__ */ (0, import_jsx_runtime154.jsx
 );
 }
 function revealAnswerEditor(editor, target) {
-let scrollRoot = document.scrollingElement ?? document.documentElement, padding = Number.parseFloat(getComputedStyle(scrollRoot).scrollPaddingBlockEnd) || 0, shelf = Number.parseFloat(getComputedStyle(editor).getPropertyValue("--workspace-activity-h")) || 0;
-editor.style.setProperty("--answer-editor-clearance", "".concat(Math.max(0, shelf - padding), "px"));
+let scrollRoot = document.scrollingElement ?? document.documentElement, padding = Number.parseFloat(getComputedStyle(scrollRoot).scrollPaddingBlockEnd) || 0, clearance = Number.parseFloat(getComputedStyle(editor).getPropertyValue("--workspace-team-clearance")) || 0;
+editor.style.setProperty("--answer-editor-clearance", "".concat(Math.max(0, clearance - padding), "px"));
 let style = getComputedStyle(editor), margins = (Number.parseFloat(style.scrollMarginBlockStart) || 0) + (Number.parseFloat(style.scrollMarginBlockEnd) || 0), height = window.visualViewport?.height ?? window.innerHeight;
-editor.getBoundingClientRect().height <= height - padding - margins ? editor.scrollIntoView?.({ block: "nearest", inline: "nearest" }) : editor.parentElement?.scrollIntoView?.({ block: "start", inline: "nearest" }), (target !== null && target.getBoundingClientRect().top < height - shelf ? target : editor).focus({ preventScroll: !0 });
+editor.getBoundingClientRect().height <= height - padding - margins ? editor.scrollIntoView?.({ block: "nearest", inline: "nearest" }) : editor.parentElement?.scrollIntoView?.({ block: "start", inline: "nearest" }), (target !== null && target.getBoundingClientRect().top < height - clearance ? target : editor).focus({ preventScroll: !0 });
 }
 function appliedSummary(changes) {
 let counts = /* @__PURE__ */ new Map();
@@ -162410,14 +162413,14 @@ buildDetails,
 showBuild,
 disconnected,
 verdictError === null ? verdict : null
-), barBuild = buildBarStatus(openBuild, targetProgress, buildDetails, team.roles, buildWork?.working ?? /* @__PURE__ */ new Set()), agentsAttention = !disconnected && hasAgentAttentionWaiting(waiting), mergedVerdict = verdict !== null && verdict.history.merged_branch?.run_id === verdict.result.run_id, baseTitle = subject !== void 0 ? "".concat(subject, " \xB7 ").concat(session.project_name, " \xB7 Highbay") : "".concat(session.project_name, " \xB7 Highbay");
+), startupAction = startupActionForTarget(waiting, target?.id), barBuild = buildBarStatus(openBuild, targetProgress, buildDetails, team.roles, buildWork?.working ?? /* @__PURE__ */ new Set(), startupAction), agentsAttention = !disconnected && hasAgentAttentionWaiting(waiting), mergedVerdict = verdict !== null && verdict.history.merged_branch?.run_id === verdict.result.run_id, baseTitle = subject !== void 0 ? "".concat(subject, " \xB7 ").concat(session.project_name, " \xB7 Highbay") : "".concat(session.project_name, " \xB7 Highbay");
 document.title = document.hidden && agentsAttention ? "(1) ".concat(baseTitle) : baseTitle;
 let mergedSubject = mergedVerdict || !showBuild && address.kind === "change" && workspace.merged.some((item) => item.change_id === current && item.request_revision === (subjectRevision ?? selected?.design?.revision.request_revision ?? card?.request_revision)), showChangeHeader = stage !== void 0 && address.kind !== "project" && address.kind !== "project-design", showProjectHeader = address.kind === "project-design" || address.kind === "project" && (projectHasChanges || hasCurrentDesign || mergeNotice !== void 0), pauseBuildHandler = targetProgress?.paused === !1 && targetProgress.setup.progress.state !== "stopped" && targetProgress.phase !== "review_ready" ? () => {
 buildToPause = {
 title: buildTitle,
 pause: () => void updateBuild({ operation: "pause_build", payload: { target_id: targetProgress.target.id } })
 }, render();
-} : void 0, buildStep = buildStageStatus(openBuild, current), stageAddresses = workspaceStageAddressesFor(address, {
+} : void 0, buildStep = buildStageStatus(openBuild, current, startupAction), stageAddresses = workspaceStageAddressesFor(address, {
 showBuild,
 openBuild,
 waiting: workspace.waiting,

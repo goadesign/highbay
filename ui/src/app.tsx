@@ -17,6 +17,7 @@ import { ProjectTabsHeader } from "./features/project/project-view";
 import { personReplyKey } from "./features/agents/message-draft";
 import { RespondPane } from "./features/respond/respond-pane";
 import { hasAgentAttentionWaiting } from "./domain/roles";
+import { startupActionForTarget } from "./domain/service-startup";
 import { selectStageActivity } from "./workspace-stage-activity";
 import { activeRepositoryChecks, isUnblockedNewWorkspace } from "./domain/adoption";
 import type { AgentModels } from "./domain/launch-choices";
@@ -723,7 +724,8 @@ function openWorkspace(
     const { buildWork, guideWork, backgroundWork, stageAgents, working } = selectStageActivity(
       address, workspace, subjectError === null || selected?.design !== undefined ? selected : null,
       buildDetails, showBuild, disconnected, verdictError === null ? verdict : null);
-    const barBuild = buildBarStatus(openBuild, targetProgress, buildDetails, team.roles, buildWork?.working ?? new Set());
+    const startupAction = startupActionForTarget(waiting, target?.id);
+    const barBuild = buildBarStatus(openBuild, targetProgress, buildDetails, team.roles, buildWork?.working ?? new Set(), startupAction);
     const agentsAttention = !disconnected && hasAgentAttentionWaiting(waiting);
     const mergedVerdict = verdict !== null && verdict.history.merged_branch?.run_id === verdict.result.run_id;
     const baseTitle = subject !== undefined ? `${subject} · ${session.project_name} · Highbay` : `${session.project_name} · Highbay`;
@@ -745,7 +747,7 @@ function openWorkspace(
       };
       render();
     } : undefined;
-    const buildStep = buildStageStatus(openBuild, current);
+    const buildStep = buildStageStatus(openBuild, current, startupAction);
     const stageAddresses = workspaceStageAddressesFor(address, {
       showBuild, openBuild, waiting: workspace.waiting, merged: workspace.merged, verdict, buildAddress, buildVerdict,
       selectedDesignRevision: selectedDesignRevisionFor(selected, workspace.ready_proposals, current),

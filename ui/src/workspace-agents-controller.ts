@@ -342,7 +342,7 @@ export function createAgentsController(host: AgentsControllerHost) {
   // stays where the reader left it.
   function landOnFirstUnread() {
     if (!reading.holding) return;
-    const first = reading.release(stillOwnsFocus(landingFocus) || document.activeElement?.id === "highbay-project-channel-heading"
+    const first = reading.release(stillOwnsFocus(landingFocus) || document.activeElement?.hasAttribute("data-project-channel-heading")
       ? state.conversation?.messages : undefined);
     if (first === undefined) return;
     state.focusMessageID = first.id;
@@ -351,7 +351,7 @@ export function createAgentsController(host: AgentsControllerHost) {
 
   // storageChanged re-renders the page when another tab saved this project's
   // read marks, so posts the person read there stop counting here. The
-  // closed Agents row subscribes for as long as it is on the page.
+  // workspace updates the New messages action for as long as it is open.
   function storageChanged(key: string | null) {
     if (reading.changedBy(key)) host.render();
   }

@@ -10,12 +10,12 @@ import { unconfirmedLaunchMessage, type UnconfirmedAgentLaunch } from "../../dom
 import {
   formatRelativeTime, formatSenderName, humanizeSlug,
 } from "../../domain/roles";
-import { startupAttention, type StartupChanges } from "../../domain/service-startup";
+import { currentStartupFailure, type StartupChanges } from "../../domain/service-startup";
 import { attemptMissingTestsOnly, missingTestsNoun } from "../../domain/verification";
 import type {
   AutoVerifyFailure, BuilderSliceProgress, BuildTargetProgress, BuildVerificationProgress,
   BuildWorkerBlocker, TeamRoleState, VerificationAttempt, VerificationFailure,
-  WorkspaceActivity, WorkspaceAgentActivity,
+  WorkspaceActivity, WorkspaceAgentActivity, WorkspaceServiceStartup,
 } from "../../types";
 import {
   describeWorkerBlocker, describeWorkersWaiting, describeWorkerWait, isStartableBlocker, serviceFilesSource, testerTakesMessage,
@@ -100,6 +100,7 @@ export interface BuildDetailPaneProps {
   verification?: BuildVerificationProgress;
   verificationReplies?: VerificationReplyActions;
   serviceStartup?: BuildTargetProgress["service_startup"];
+  startupAction?: WorkspaceServiceStartup["action"];
   startupChanges?: StartupChanges;
   autoVerifyFailure?: AutoVerifyFailure;
   hasRecovery: boolean;
@@ -474,7 +475,7 @@ export function BuildDetailPane({
   allReady = false, loadingSlices = false, preparationSteps, services,
   testerStatus, prepareTests, testerRecovery, testerRole, testerActivity, testerReport, testerBlocker, verification, verificationReplies, autoVerifyFailure, hasRecovery,
   serviceTitles, flowLabels, flowServices, singleServiceKey, verdict, testFeedback,
-  onNavigate, onFocusAgent, onReviewFiles, onVerifyNow, onApproveStartup, onMessageTester, onOpenRow, serviceStartup,
+  onNavigate, onFocusAgent, onReviewFiles, onVerifyNow, onApproveStartup, onMessageTester, onOpenRow, serviceStartup, startupAction,
   startupChanges,
 }: BuildDetailPaneProps) {
   if (selectedRow === undefined) {
@@ -662,10 +663,10 @@ export function BuildDetailPane({
   const latest = verification?.latest_attempt;
   const repair = verification?.repair_attempt;
   const startup = paused ? undefined : serviceStartup?.progress;
-  const attention = startupAttention(phase, paused, serviceStartup, latest);
-  const startupReview = attention?.kind === "review" ? attention.review : undefined;
-  const blocked = attention?.kind === "blocked" ? attention : undefined;
-  const startupNeedsYou = startupReview !== undefined || blocked?.canRetry === true;
+  const startupReview = startup?.state === "first_review" || startup?.state === "update_review" ? startup : undefined;
+  const blocked = startupReview === undefined ? currentStartupFailure(phase, latest) : undefined;
+  const retryStartup = startupAction === "retry";
+  const approveStartup = startupAction === "review";
   // A repair can wait on the person: name only the workers whose terminal or
   // session waits for them, and open each row that says why and holds the action.
   const waits = [
@@ -718,20 +719,20 @@ export function BuildDetailPane({
           (latest?.state === "failed" || latest?.state === "not_completed" || repair !== undefined) ? (
         <WorkspaceLink variant="accent" address={verdict} onNavigate={onNavigate}>Review result <Icon name="arrow" /></WorkspaceLink>
       ) : null}
-      {startupNeedsYou ? <Badge variant="warning">Needs you</Badge> : null}
+      {startupAction === undefined ? null : <Badge variant="warning">Needs you</Badge>}
     </div>
     {startupReview === undefined ? null : (
       <ServiceStartupReviewCard review={startupReview} changes={startupChanges} busy={busy || offline} serviceTitles={serviceTitles}
-        onApprove={onApproveStartup} onMessageTester={onMessageTester} />
+        onApprove={approveStartup ? onApproveStartup : undefined} onMessageTester={approveStartup ? onMessageTester : undefined} />
     )}
     {startup?.state === "preparing" ? (
       <p className="build-detail-note">The Tester is preparing how to start your services.</p>
     ) : null}
     {blocked === undefined ? null : (
-      <StartupRecovery failure={blocked.failure} approved={serviceStartup?.progress.state === "approved"
+      <StartupRecovery failure={blocked} approved={serviceStartup?.progress.state === "approved"
         ? serviceStartup.progress : undefined} serviceTitles={serviceTitles}
-        disabled={busy || offline} retry={blocked.canRetry ? onVerifyNow : undefined}
-        messageTester={blocked.canRetry ? onMessageTester : undefined} />
+        disabled={busy || offline} retry={retryStartup ? onVerifyNow : undefined}
+        messageTester={retryStartup ? onMessageTester : undefined} />
     )}
     {phase === "review_ready" ? (
       <section className="build-hero" aria-label="Build verified">

@@ -198,12 +198,13 @@ export function WorkspaceTeam({ surfaces, workspace, address, designRevision, ch
       }
       case "verdict": {
         const { change_id, run_id, summary } = request.value;
+        const outcome = "Verification passed";
         return {
-          key: `verdict:${change_id}:${run_id}`, title: summary, detail: "Ready to merge",
+          key: `verdict:${change_id}:${run_id}`, title: summary, detail: outcome,
           status: { text: "Validate", variant: "success" },
           shownOn: address.kind === "verdict" && address.runID === run_id ? "current_page" : undefined,
           action: linkAction("Review result", { kind: "verdict", id: change_id, runID: run_id }, undefined, undefined,
-            `Review result for ${summary} · Ready to merge`),
+            `Review result for ${summary} · ${outcome}`),
         };
       }
       case "proposal":
@@ -254,19 +255,25 @@ export function WorkspaceTeam({ surfaces, workspace, address, designRevision, ch
   });
   const teamOpen = surfaces.teamOpen();
   const project: WorkspaceAddress = { kind: "project" };
+  const retryUnreadable = workspace.unreadable.some((state) => state.recovery === "retry");
   const unreadable = workspace.unreadable.length === 0 ? undefined : <div className="workspace-team-unreadable">
-    <span role="status">{unreadableSummary(workspace.unreadable)}</span>
+    <span className="workspace-team-unreadable-summary" role="status">
+      <Icon name="warn" />{unreadableSummary(workspace.unreadable)}
+    </span>
     {teamOpen ? <ul className="workspace-team-unreadable-list">{workspace.unreadable.map((state, index) => (
       <li key={state.change_id ?? index}>
-        <WorkspaceLink address={hasOwnPage(state) ? { kind: "change", id: state.change_id } : project}
+        <WorkspaceLink variant="accent" address={hasOwnPage(state) ? { kind: "change", id: state.change_id } : project}
           onNavigate={(next) => open(next)}>
           {state.summary ?? (state.subject === "build_history" ? "Build history" : "A saved request")}
         </WorkspaceLink>
       </li>
-    ))}</ul> : <WorkspaceLink address={project} onNavigate={(next) => open(next)}>Open Project</WorkspaceLink>}
-    {workspace.unreadable.some((state) => state.recovery === "retry") ? (
-      <RetryReadButton variant="ghost" label="Retry now" disabled={disabled} onRetry={onRefresh} />
-    ) : null}
+    ))}</ul> : null}
+    {teamOpen && !retryUnreadable ? null : <div className="workspace-team-unreadable-actions">
+      {teamOpen ? null : <WorkspaceLink variant="accent" address={project} onNavigate={(next) => open(next)}>Open Project</WorkspaceLink>}
+      {retryUnreadable ? (
+        <RetryReadButton variant="secondary" label="Retry now" disabled={disabled} onRetry={onRefresh} />
+      ) : null}
+    </div>}
   </div>;
   const paneOpen = detailOpen || teamOpen || agents.state.open || response.current() !== undefined;
   return <>

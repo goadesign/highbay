@@ -4,6 +4,7 @@
 import React, { useEffect, useRef } from "react";
 import { changeRevisionKey, type BuildAddress, type DesignPosition, type WorkspaceAddress } from "./domain/journey";
 import { serviceBuilderTitle } from "./domain/roles";
+import { startupActionForTarget } from "./domain/service-startup";
 import type { BuildFlowLabel } from "./features/build/build-detail";
 import {
   activeAutoVerifyFailure, buildPreparationSteps,
@@ -395,6 +396,7 @@ export function WorkspaceBuildStage({
           : opener === undefined ? agents.openChannel() : agents.openChannelFrom(opener),
       }}
       serviceStartup={targetProgress.service_startup}
+      startupAction={startupActionForTarget(workspace.waiting, activeTarget.id)}
       buildFocus={buildFocus}
       autoVerifyFailure={autoVerifyFailure}
       proposals={proposals}

@@ -1,7 +1,7 @@
 // Build presentation reads one accepted target and the checks recorded for it.
 import { agentReportStep } from "../../domain/activity";
 import { agentIsRunning } from "../../domain/launch-choices";
-import { startupAttention } from "../../domain/service-startup";
+import { currentStartupFailure } from "../../domain/service-startup";
 import { attemptMissingTestsOnly, requiredTestsMissingLabel } from "../../domain/verification";
 import type { BuildStatusTone } from "../../ui";
 import {
@@ -12,7 +12,7 @@ import {
 import type {
   AutoVerifyFailure, BuilderSliceProgress, BuildTargetProgress, BuildVerificationProgress,
   BuildWorker, BuildWorkerBlocker, ChangeBuild, TeamRoleState, TestPreparationRecovery, WorkspaceActivity, WorkspaceActivityWork,
-  WorkspaceAgentActivity, WorkspaceOpenBuild,
+  WorkspaceAgentActivity, WorkspaceOpenBuild, WorkspaceServiceStartup,
 } from "../../types";
 
 // WorkerWait is the server-reported blocker of a worker waiting for the person.
@@ -428,12 +428,13 @@ export function activeAutoVerifyFailure(target: BuildTargetProgress | undefined)
 }
 
 // buildHasStageAttention reports whether a person must act on the active build.
-export function buildHasStageAttention(targetProgress: BuildTargetProgress | undefined): boolean {
+function buildHasStageAttention(targetProgress: BuildTargetProgress | undefined, startupAction?: WorkspaceServiceStartup["action"]): boolean {
   if (targetProgress === undefined || targetProgress.paused) return false;
-  return startupAttention(targetProgress.phase, targetProgress.paused, targetProgress.service_startup,
-    targetProgress.verification?.latest_attempt)?.kind === "review" ||
-    targetProgress.phase === "verification_blocked" || targetProgress.phase === "verification_unreadable" ||
-    targetProgress.phase === "setup_blocked" ||
+  const { phase } = targetProgress;
+  const blockedBeforeStartup = phase === "verification_blocked" &&
+    currentStartupFailure(phase, targetProgress.verification?.latest_attempt) === undefined;
+  return startupAction !== undefined ||
+    blockedBeforeStartup || phase === "verification_unreadable" || phase === "setup_blocked" ||
     targetProgress.worker_blockers.length > 0 || activeAutoVerifyFailure(targetProgress) !== undefined;
 }
 
@@ -446,10 +447,10 @@ export function openBuildIncludesChange(openBuild: WorkspaceOpenBuild | undefine
 }
 
 // buildStageStatus describes the Build step for a change in the open build.
-export function buildStageStatus(openBuild: WorkspaceOpenBuild | undefined, changeID: string | null) {
+export function buildStageStatus(openBuild: WorkspaceOpenBuild | undefined, changeID: string | null, startupAction?: WorkspaceServiceStartup["action"]) {
   if (!openBuildIncludesChange(openBuild, changeID)) return undefined;
   const progress = openBuild?.target_progress;
-  return { complete: progress?.phase === "review_ready", attention: buildHasStageAttention(progress) };
+  return { complete: progress?.phase === "review_ready", attention: buildHasStageAttention(progress, startupAction) };
 }
 
 // buildBarStatus computes the top-bar build pill label, tone, and live-pulse
@@ -461,6 +462,7 @@ export function buildBarStatus(
   saved: ChangeBuild["build"] | null,
   roles: readonly TeamRoleState[],
   working: ReadonlySet<string>,
+  startupAction?: WorkspaceServiceStartup["action"],
 ): WorkspaceBuildBarStatus | undefined {
   if (openBuild === undefined || targetProgress === undefined) return undefined;
   const { phase } = targetProgress;
@@ -470,7 +472,7 @@ export function buildBarStatus(
   if (targetProgress.paused || phase === "review_ready") {
     return undefined;
   }
-  if (buildHasStageAttention(targetProgress)) {
+  if (buildHasStageAttention(targetProgress, startupAction)) {
     return { label: "Build needs attention", tone: "attention", pulse: false };
   }
   const latestAttempt = targetProgress.verification?.latest_attempt;
@@ -633,9 +635,18 @@ export function buildVerifySummary(
   paused = false,
   startup?: BuildTargetProgress["service_startup"],
   startupChangeCount?: number,
+  startupAction?: WorkspaceServiceStartup["action"],
 ): { status: BuildRowStatus; summary: string; pulse: boolean; settled: boolean } {
   const latest = verification?.latest_attempt;
   const repair = verification?.repair_attempt;
+  if (startupAction === "review") {
+    const summary = startupChangeCount === undefined || startupChangeCount === 0 ? "Review service startup"
+      : "Review service startup · " + startupChangeCount + (startupChangeCount === 1 ? " change" : " changes");
+    return { status: "attention", summary, pulse: false, settled: false };
+  }
+  if (startupAction === "retry" || currentStartupFailure(phase, latest) !== undefined) {
+    return { status: startupAction === "retry" ? "attention" : "failed", summary: "Service startup stopped", pulse: false, settled: false };
+  }
   if (phase === "review_ready") {
     const label = latest !== undefined && latest.number > 1 ? `Passed · Run #${latest.number}` : "Passed";
     return { status: "done", summary: label, pulse: false, settled: true };
@@ -646,15 +657,6 @@ export function buildVerifySummary(
     }
     const label = latest !== undefined ? `Running · Run #${latest.number}` : "Running";
     return { status: "active", summary: label, pulse: true, settled: false };
-  }
-  const attention = startupAttention(phase, paused, startup, latest);
-  if (attention?.kind === "review") {
-    const summary = startupChangeCount === undefined || startupChangeCount === 0 ? "Review service startup"
-      : "Review service startup · " + startupChangeCount + (startupChangeCount === 1 ? " change" : " changes");
-    return { status: "attention", summary, pulse: false, settled: false };
-  }
-  if (attention?.kind === "blocked") {
-    return { status: attention.canRetry ? "attention" : "failed", summary: "Service startup stopped", pulse: false, settled: false };
   }
   if (!paused && startup?.progress.state === "preparing") {
     return { status: "active", summary: "Preparing service startup", pulse: false, settled: false };

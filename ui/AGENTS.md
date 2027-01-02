@@ -320,7 +320,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `WorkspaceStage`, `StageLead`, `StageRail`, `StageLayout`, `useNarrowViewport` | Frame solo, two-column lead-and-rail, and wide overview pages on one responsive grid, with stage-aligned top banners, and one shared mobile-breakpoint hook (`max-width: 900px`). |
 | `resetWorkspaceScroll` | Return the page and stage to the top when navigation opens a new reading scope, and clear the position kept by Agents. |
 | `usePresence`, `PresenceState`, `isNarrowEditableFocused` | Keep animated floating overlays mounted through their CSS exit transitions before unmounting (`{ mounted: boolean; state: "open" \| "closing" }`), unmounting immediately when `prefers-reduced-motion` reduces animations to `0ms`, and detect phone-width editable focus so floating toasts never occlude active drafting. |
-| `ActivityDetails`, `ActivityPanelAction`, `ActivityPanelCard`, `ActivityPanelRole`, `ActivityPanelRow` | Show observed work in Activity with recovery actions and links to Project channel. |
+| `ActivityDetails`, `ActivityPanelAction`, `ActivityPanelCard`, `ActivityPanelRole`, `ActivityReadingPosition` | Show observed work in Activity with recovery actions and preserve its reading position when opening Project channel. |
 | `useCheckSettling` | Animate a mounted check once when it first becomes complete. |
 | `motionDuration` | Read a computed CSS duration token in milliseconds for Web Animations. |
 | `animateLiveLayout`, `finishLiveLayout` | Move existing rows together and reveal a new item after its space clears. Settle the movement before focusing a row. |

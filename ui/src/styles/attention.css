@@ -75,7 +75,7 @@
 /* While a Set aside card shows, body keeps the band the floating notices
    cover at the bottom of the window (set-aside-notice.tsx measures it) as
    scroll padding, so a control that takes focus there scrolls clear of the
-   card. The selector outranks the Agents box's own padding (activity-panel.css),
+   card. The selector outranks the bottom bar's scroll padding (team-panel.css),
    which the band includes. */
 body:has(#highbay-workspace-view .workspace-toasts > .set-aside-notice) {
   scroll-padding-block-end: max(calc(var(--workspace-team-clearance) + var(--s6)),

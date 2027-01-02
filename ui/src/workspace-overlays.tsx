@@ -300,7 +300,6 @@ export function WorkspaceOverlays({
   const selectedUpdate = openedUpdates?.updateID ?? addressedUpdate;
   const deliveryTracker = agents.deliveryTracker(team);
   const channelOpen = agentsState.open && agentsState.tab === "channel";
-  const backgroundDelivery = !agentsState.open ? deliveryTracker : undefined;
   const waitingMessageKeys = new Set(workspace.waiting.flatMap(({ request }) =>
     request.type === "person_question" && request.value.message !== undefined
       ? [teamMessageRefKey(request.value.message)]
@@ -336,7 +335,7 @@ export function WorkspaceOverlays({
   const channelHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (channelOpen && channelHeading.current !== null) {
-      channelHeading.current.id = "highbay-project-channel-heading";
+      channelHeading.current.dataset.projectChannelHeading = "";
       const pane = channelHeading.current.closest("[data-detail-pane]");
       if (!pane?.contains(document.activeElement)) channelHeading.current.focus({ preventScroll: true });
     }
@@ -668,7 +667,6 @@ export function WorkspaceOverlays({
         working={working}
         answerHandoff={answerHandoff}
         workspace={workspace}
-        delivery={backgroundDelivery}
         changes={changes}
         serviceTitles={serviceTitles}
         singleServiceKey={singleServiceKey}

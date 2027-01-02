@@ -13127,12 +13127,25 @@ test("live check contact transitions update Activity once without heartbeat chur
       assert.equal(observedMutations.length, 0, "4s contact heartbeats cause no DOM or status-region churn");
       observer.disconnect();
 
+      const status = rootEl.querySelector('[role="status"]');
+      for (const [step, label] of [["compiling", "Compiling the design"], ["finishing", "Finishing the check"]]) {
+        const designWs = wsFor([{ subject: { type: "project", value: {} }, work: [
+          { actor: { type: "design_check", value: { step } } },
+        ] }]);
+        await renderActivity(designWs);
+        assert.equal(rootEl.querySelector('[role="status"]'), status, "check progress keeps the mounted live region");
+        assert.equal(status.textContent, `Highbay is checking the design. ${label}.`,
+          "the current design check speaks with Activity closed and no running Architect");
+      }
+
       // The open Activity reader keeps its check contact and state.
       const guide = { agent_state: { type: "working", value: {} }, launch_action: { type: "restart", value: {} }, role: "guide", handle: "guide-1", state: "working", attention: "none", assignment: "active", has_terminal: false, managed_terminal_ids: [], terminal_managed: true, availability: "running" };
       const teamWithGuide = { team: "demo", channel: "#demo", chorus_status: "connected", roles: [guide], recent_messages: [] };
       const mixedWs = wsFor([{ subject: { type: "project", value: {} }, work: [...depWork[0].work, agentActivityFixture("guide-1", "working")] }], { team: teamWithGuide });
       await React.act(async () => { confirmServerContact(mixedWs, "v1"); });
       await renderActivity(mixedWs, { open: true });
+      assert.ok(rootEl.querySelector('[data-activity-role="guide-1"][data-activity-working]'));
+      assert.equal(rootEl.querySelector(".ui-dock-status"), null, "Activity does not repeat the bottom bar's working count");
       await fireStale();
       assert.ok(document.querySelector('[role="status"]')?.textContent.includes("Comparing this commit’s Go module versions"));
       assert.ok(document.querySelector('[role="status"]')?.textContent.includes("Waiting for current results."));
@@ -13149,7 +13162,7 @@ test("live check contact transitions update Activity once without heartbeat chur
       assert.equal(document.querySelector(".ui-badge")?.textContent, lostBadge, "an unshown answer ended reconnecting");
       assert.equal(deadlinesSet(), lateDeadlines, "an unshown answer started a deadline while reconnecting");
 
-      // Stale repair_check follows the same contact path; unbound project agent keeps "· Project".
+      // A repair check uses the same contact tracking as a repository check.
       const repairWs = wsFor([{ subject: { type: "project", value: {} }, work: [{ actor: { type: "highbay", value: "repair_check" } }] }], {
         test_repair: {
           repair_id: "rep-1", target_branch: "main", base_commit: commit, state: "checking", worker_action: "none",
@@ -13510,7 +13523,7 @@ test("silent dismissal calls dismiss_person_question without posting to Chorus a
     "a request missing from the short recent list loads its full transcript context after reloading");
 });
 
-// The person's read marks decide "New messages" on the closed Agents row and
+// The person's read marks decide "New messages" in the bottom bar and
 // the "Jump to latest · N new" count: a first visit shows no old backlog, a
 // conversation seen empty or replaced counts its first post, own sends and
 // posts without a generation never count, only a visible page reads, and
@@ -13693,7 +13706,9 @@ test("Project channel read marks count only unread incoming posts and land New m
   // or another tab. The landing then moves nothing, and the posts Project
   // channel showed meanwhile are read.
   await t.test("New messages lands only while the reader stays where it left them", async (t) => {
-    const control = () => ({ isConnected: true, closest: () => null });
+    const control = (isChannelHeading = false) => ({
+      isConnected: true, closest: () => null, hasAttribute: (name) => isChannelHeading && name === "data-project-channel-heading",
+    });
     const editor = control();
     const messages = [post(1, "architect"), post(2, "builder"), post(3, "architect")];
     const team = { team: "team", channel: "#team", chorus_status: "connected", roles: [], recent_messages: [],
@@ -13701,6 +13716,8 @@ test("Project channel read marks count only unread incoming posts and land New m
     const signal = new AbortController().signal;
     const cases = [
       { name: "a reader who stays lands on the first unread post", landsOn: "#team:2" },
+      { name: "focus on the named channel heading keeps the landing", landsOn: "#team:2",
+        moveOn: (page) => { page.activeElement = control(true); } },
       { name: "a reader who focuses another control keeps it", moveOn: (page) => { page.activeElement = control(); } },
       { name: "a reader who opens Activity stays there", moveOn: (page, ctrl) => ctrl.openActivity() },
       { name: "a reader who returns from Activity keeps their place", moveOn: (page, ctrl) => {
@@ -17368,6 +17385,33 @@ test("the proposal editor settles only the observed draft when a write is refuse
     const pendingAnswer = { update_id: "waiting", accepted_at: "2026-12-24T17:00:00Z", status: { state: "pending" },
       base: { from: { kind: "revision", request_revision: "current" } },
       input: { kind: "answer", choices: [{ decision_key: "when", answer: "At noon", seen_revision: "current", selection: "custom_answer" }] } };
+    await t.test("a long saved answer opens above the measured bottom bar", async () => {
+      const style = document.createElement("style");
+      style.textContent = ".answer-receipt-editor { --workspace-team-clearance: 120px; }";
+      document.head.append(style);
+      const rect = window.HTMLElement.prototype.getBoundingClientRect;
+      window.HTMLElement.prototype.getBoundingClientRect = function () {
+        if (this.matches(".answer-receipt-editor")) return { height: window.innerHeight };
+        if (this.closest(".answer-receipt-editor")) return { top: window.innerHeight - 60 };
+        return rect.call(this);
+      };
+      const root = createRoot(document.getElementById("root"));
+      try {
+        await React.act(() => root.render(React.createElement(ProposalView, { ...base, onNavigate: noop,
+          receipt: { kind: "update", updateID: "waiting" }, receiptUpdate: pendingAnswer, questionsToAnswer: new Set(),
+        })));
+        const change = document.querySelector('.answer-receipt button[data-answer-key="when"]');
+        assert.ok(change, "the saved answer can be edited");
+        await React.act(() => change.click());
+        const editor = document.querySelector(".answer-receipt-editor");
+        assert.equal(editor.style.getPropertyValue("--answer-editor-clearance"), "120px");
+        assert.equal(document.activeElement, editor, "focus stays above the bottom bar when the first field is covered");
+      } finally {
+        await React.act(() => root.unmount());
+        window.HTMLElement.prototype.getBoundingClientRect = rect;
+        style.remove();
+      }
+    });
     for (const { name, key, draft, props, edit, shown } of [
       { name: "an answer to a question that changed", key: address("earlier"), draft: { question: "Which region goes first?" },
         shown: () => document.querySelector(".unsent-answer .unsent-answer-words")?.textContent },
@@ -24977,12 +25021,14 @@ test("a failed check with a missing test goes to Builders first, and the next st
   assert.doesNotMatch(paused.detail, /must pass|Tester adds|Builders for repair/);
 });
 
-test("Verify offers the current service startup action and keeps paused failures readable", () => {
+test("Verify and the bottom bar use the same startup request and keep paused failures readable", () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const { createElement } = uiRequire("react");
   const { renderToStaticMarkup } = uiRequire("react-dom/server");
   const { buildVerifySummary } = bundleChannelModule("src/features/build/build-model.ts");
   const { BuildDetailPane } = bundleChannelModule("src/features/build/build-detail.tsx");
+  const { WorkspaceTeam } = bundleChannelModule("src/workspace-team.tsx");
+  const { startupActionForTarget } = bundleChannelModule("src/domain/service-startup.ts");
   const { verificationChecklist } = bundleChannelModule("src/features/verdict/verification-model.ts");
   const { addressFromURL, workspaceURL } = bundleChannelModule("src/domain/journey.ts");
   const review = { setup: { services: {}, dependencies: {} } };
@@ -24994,25 +25040,48 @@ test("Verify offers the current service startup action and keeps paused failures
     accepted_at: approvedAt,
   };
   const cases = [
-    ["implementing", { state: "first_review", proposal: review }, undefined, false, "Use this setup"],
-    ["implementing", { state: "update_review", proposal: review }, undefined, false, "Use updated setup"],
-    ["verification_blocked", approved, failure, false, "Retry startup"],
+    ["implementing", { state: "first_review", proposal: review }, undefined, false, "review", "Use this setup"],
+    ["implementing", { state: "update_review", proposal: review }, undefined, false, "review", "Use updated setup"],
+    ["implementing", { state: "first_review", proposal: review }, undefined, false, undefined],
+    ["verification_blocked", approved, failure, false, "retry", "Retry startup"],
+    ["verification_blocked", approved, failure, false, undefined],
     ["verification_blocked", approved, failure, true, undefined],
     ["verification_blocked", approved, { ...failure, inputs_current: false }, false, undefined],
   ];
-  for (const [phase, progress, latest, paused, action] of cases) {
+  for (const [phase, progress, latest, paused, serverAction, button] of cases) {
     const serviceStartup = { progress };
     const verification = latest === undefined ? undefined : { latest_attempt: latest };
-    const summary = buildVerifySummary(phase, verification, undefined, false, paused, serviceStartup);
+    const target = { id: "tgt-1", agreements: [] };
+    const waiting = serverAction === undefined ? [] : [{ request: {
+      type: "service_startup", value: { target_id: target.id, action: serverAction },
+    } }];
+    const startupAction = startupActionForTarget(waiting, target.id);
+    assert.equal(startupActionForTarget(waiting, "other-target"), undefined);
+    const workspace = {
+      team: { roles: [] }, activity: [], unreadable: [], waiting, open_build: {
+        target_progress: { target, phase, paused, service_startup: serviceStartup, verification },
+      },
+    };
+    const bar = renderToStaticMarkup(createElement(WorkspaceTeam, {
+      workspace, address: { kind: "project" }, draftScope: "startup", changes: [], serviceTitles: new Map(),
+      surfaces: { teamOpen: () => false, agents: { state: { open: false } }, response: { current() {} } },
+    }));
+    assert.equal(bar.includes("Needs you 1"), serverAction !== undefined, progress.state);
+    if (serverAction !== undefined) {
+      assert.match(bar, /view=build&amp;focus=service-startup/);
+      assert.match(bar, serverAction === "review" ? />Review<\/a>/ : />Retry<\/a>/);
+    }
+    const summary = buildVerifySummary(phase, verification, undefined, false, paused, serviceStartup, undefined, startupAction);
     const detail = renderToStaticMarkup(createElement(BuildDetailPane, {
-      selectedRow: { kind: "verify", ...summary }, phase, paused, availability: "available", serviceStartup, verification, services: [],
+      selectedRow: { kind: "verify", ...summary }, phase, paused, availability: "available", serviceStartup, startupAction, verification, services: [],
       onApproveStartup() {}, onVerifyNow() {}, onMessageTester() {},
     }));
-    assert.equal(detail.includes(">Needs you</span>"), action !== undefined, progress.state);
+    assert.equal(detail.includes(">Needs you</span>"), bar.includes("Needs you 1"), progress.state);
     for (const candidate of ["Use this setup", "Use updated setup", "Retry startup"]) {
-      assert.equal(detail.includes(">" + candidate + "</button>"), candidate === action, progress.state);
+      assert.equal(detail.includes(">" + candidate + "</button>"), candidate === button, progress.state);
     }
-    if (action === "Retry startup") {
+    if (latest?.inputs_current) assert.match(detail, /postgres/, "a saved startup failure stays readable without Retry");
+    if (button === "Retry startup") {
       assert.match(detail, /Run 12 scenarios/);
       assert.match(detail, /Check what the scenarios prove/);
       assert.match(detail, new RegExp('dateTime="' + approvedAt + '"'));
@@ -25296,7 +25365,7 @@ test("the Build tests row names who acts next on a stopped check once", async ()
       window.document.activeElement === askAgainMsg, true,
     "stopped ask-for-report Tester Message returns to active with focus preserved after reconnect");
     await React.act(() => askAgainMsg.click());
-    assert.deepEqual(messaged, ["tester-1"], "recovered stopped ask-for-report Tester Message opens QuickMessage");
+    assert.deepEqual(messaged, ["tester-1"], "the recovered Tester’s Message action opens the composer");
 
     // Interactive disclosure toggle + Copy command clipboard write -> inline
     // Copied status, plus focus recovery when Prepare tests again unmounts after 204.
@@ -26787,9 +26856,13 @@ test("Work, the bottom bar, and Team offer the recovery for unreadable saved dat
       assert.deepEqual(texts(work(), "button"), buttons, label);
       assert.equal(team().querySelector(".workspace-team-unreadable [role=status]").textContent, note, label);
       assert.equal(named(team(), "Retry now") !== undefined, retry, label);
+      assert.ok(team().querySelector(".workspace-team-unreadable [role=status] .icon"), label);
+      assert.ok([...team().querySelectorAll(".workspace-team-unreadable a")].every((link) => link.dataset.variant === "accent"), label);
       await show(unreadable, false);
       assert.equal(bar().querySelector(".workspace-team-unreadable [role=status]").textContent, note, label);
       assert.equal(named(bar(), "Retry now") !== undefined, retry, label);
+      assert.ok(bar().querySelector(".workspace-team-unreadable [role=status] .icon"), label);
+      assert.equal(bar().querySelector(".workspace-team-unreadable a").dataset.variant, "accent", label);
     }
 
     // Only the pressed button waits, a second press reads nothing more, and the
@@ -26801,6 +26874,7 @@ test("Work, the bottom bar, and Team offer the recovery for unreadable saved dat
       await show([unopenedHistory, unopened], teamOpen);
       actions.length = 0;
       const pressed = named(owner(), label);
+      if (owner !== work) assert.equal(pressed.dataset.variant, "secondary");
       for (let press = 0; press < 2; press += 1) await React.act(async () => pressed.click());
       assert.deepEqual(actions, [action]);
       assert.deepEqual([...texts(work(), "button"), ...texts((teamOpen ? team : bar)(), "button")].filter((text) => text === "Retrying…"), ["Retrying…"]);
@@ -27080,7 +27154,7 @@ test("LiveTrialPanel stays truthful about verification state and formats environ
     "Highbay cannot tell whether an operator's evaluator needs a model, so the choice stays offered");
 });
 
-test("Whole-surface polish deduplicates branch labels and Pulse calls, hides empty Walk panes and silent banners, and keeps QuickMessage honest", () => {
+test("Whole-surface polish deduplicates branch labels and Pulse calls and hides empty Walk panes and silent banners", () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
   const jsxRuntime = uiRequire("react/jsx-runtime");
@@ -29989,8 +30063,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
       }
     });
   }
-  // The Agents panel's Close is the only way back to the Agents box, so touch
-  // screens give it a 44 px square target in the final cascade layer.
+  // Touch screens give the dock's Close control a 44 px square target.
   const touchClose = [];
   postcss.parse(css).walkAtRules("layer", (layer) => {
     if (layer.params !== "touch") return;
@@ -30171,15 +30244,15 @@ test("Project channel and live workspace rows preserve reading and focus", async
   Object.assign(globalThis, domGlobals);
   let root = null;
   try {
-    const { ProjectChannel, DockTabActive } = bundleModule({ contents: `
+    const { ProjectChannel, DetailPaneActive } = bundleModule({ contents: `
       export { ProjectChannel } from "./src/features/agents/project-channel";
-      export { DockTabActive } from "./src/ui/dock";
+      export { DetailPaneActive } from "./src/ui/detail-pane";
     ` }, domGlobals);
     const host = dom.window.document.getElementById("root");
     root = createRoot(host);
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     const renderChannel = (props, visible = true) => root.render(
-      React.createElement(DockTabActive.Provider, { value: visible }, React.createElement(ProjectChannel, props)),
+      React.createElement(DetailPaneActive.Provider, { value: visible }, React.createElement(ProjectChannel, props)),
     );
 
     // Reviewing a saved reply opens its exact receipt and clears the phone sheet.
@@ -30559,7 +30632,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
     assert.equal(pane.scrollTop, 1040,
       "sending a reply scrolls the user's new message into view even after delivery status mounts");
 
-    // Switching away while scrolled up keeps place, then an external quick-reply
+    // Closing the pane while scrolled up keeps place, then an external reply
     // (incrementing readingPosition.followSeq) re-anchors auto-follow before returning.
     React.act(() => {
       pane.scrollTop = 40;
@@ -30574,13 +30647,14 @@ test("Project channel and live workspace rows preserve reading and focus", async
         readingPosition: { firstVisibleID: null, scrollTop: 40, following: true, hasOffscreenLatest: false, followSeq: 1 },
       }), false);
     });
+    assert.equal(pane.scrollTop, 40, "an external send keeps the parked transcript in place until reveal");
     React.act(() => {
       renderChannel(makeProps({
         readingPosition: { firstVisibleID: null, scrollTop: 40, following: true, hasOffscreenLatest: false, followSeq: 1 },
       }));
     });
     assert.equal(host.querySelector(".channel-jump"), null,
-      "external send while ProjectChannel is hidden on another tab re-anchors auto-follow");
+      "an external send re-anchors auto-follow when Project channel is revealed");
     assert.equal(pane.scrollTop, 1040,
       "returning to ProjectChannel after an external send scrolls to the latest message");
 
@@ -39387,8 +39461,8 @@ test("a selection that is not fully on screen scrolls into the room around it", 
     { name: "a call taller than the room", kind: "edge mdl-selected", item: [150, 590], scrolled: [0, 0, 170] },
     { name: "details pushed below the page", page: 300, details: { rows: [310, 370], columns: across }, item: [200, 290], scrolled: [0, 0, 58] },
     { name: "a diagram that fits shows whole", diagram: [250, 500], item: [260, 400], scrolled: [0, 0, 108] },
-    { name: "the key is cut by the Agents box", diagram: [100, 400], details: { rows: [408, 560], columns: across }, key: [570, 607], item: [150, 290], scrolled: [0, 0, 15] },
-    { name: "the key is hidden below the Agents box", diagram: [250, 500], details: { rows: [508, 562], columns: across }, key: [610, 647], item: [260, 400], scrolled: [0, 0, 55] },
+    { name: "the key is cut by the bottom bar", diagram: [100, 400], details: { rows: [408, 560], columns: across }, key: [570, 607], item: [150, 290], scrolled: [0, 0, 15] },
+    { name: "the key is hidden below the bottom bar", diagram: [250, 500], details: { rows: [508, 562], columns: across }, key: [610, 647], item: [260, 400], scrolled: [0, 0, 55] },
     { name: "no room for the key", key: [710, 747], item: [150, 290], scrolled: [0, 0, 0] },
     { name: "details beside the diagram", details: { rows: [150, 400], columns: [310, 500] }, diagram: [150, 400], item: [260, 390], scrolled: [0, 0, 150] },
     { name: "details instead of the diagram", instead: true, agentsTop: 260, details: { rows: [180, 340], columns: across }, diagram: [180, 560], item: [600, 740], scrolled: [0, 0, 88] },

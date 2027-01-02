@@ -72,5 +72,5 @@ export { ChangeHeader, WorkspaceBar, WorkspaceLink } from "./workspace-bar";
 export type { BuildStatusTone } from "./workspace-bar";
 
 export {
-  ActivityDetails, type ActivityPanelAction, type ActivityPanelCard, type ActivityPanelRole, type ActivityPanelRow,
+  ActivityDetails, type ActivityPanelAction, type ActivityPanelCard, type ActivityPanelRole, type ActivityReadingPosition,
 } from "./activity-panel";

@@ -4,15 +4,29 @@ body:has(.workspace-team-bar) {
   scroll-padding-block-end: var(--workspace-team-clearance);
 }
 
-.workspace-team-unreadable {
+.workspace-team-unreadable,
+.workspace-team-unreadable-summary,
+.workspace-team-unreadable-actions {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: 8px;
 }
 
+.workspace-team-unreadable { flex-wrap: wrap; }
+
+.workspace-team-unreadable-summary > .icon {
+  flex: none;
+  color: var(--warning);
+}
+
+.workspace-team-content .workspace-team-unreadable {
+  display: grid;
+  justify-items: start;
+}
+
 .workspace-team-unreadable-list {
-  flex-basis: 100%;
+  display: grid;
+  gap: 6px;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -150,14 +164,19 @@ body:has(.workspace-team-bar) {
   list-style: none;
 }
 
-.workspace-team-entry {
+.workspace-team-entry,
+.workspace-team-content .workspace-team-unreadable {
   padding: 13px 14px;
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
+}
+
+.workspace-team-entry {
   background: var(--surface-2);
 }
 
-.workspace-team-section[data-tone="waiting"] .workspace-team-entry {
+.workspace-team-section[data-tone="waiting"] .workspace-team-entry,
+.workspace-team-content .workspace-team-unreadable {
   border-color: var(--workspace-team-warning-border);
   background: var(--surface);
 }
@@ -274,6 +293,33 @@ body:has(.workspace-team-bar) {
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 2px 6px;
+  }
+
+  .workspace-team-bar-notice:has(.workspace-team-unreadable),
+  .workspace-team-bar .workspace-team-unreadable {
+    display: contents;
+  }
+
+  .workspace-team-bar .workspace-team-unreadable-summary {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .workspace-team-bar:has(.workspace-team-unreadable) .workspace-team-bar-pager {
+    grid-row: 1;
+  }
+
+  .workspace-team-bar:has(.workspace-team-bar-pager) .workspace-team-unreadable-summary {
+    grid-column: 2;
+  }
+
+  .workspace-team-bar .workspace-team-unreadable-actions {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .workspace-team-unreadable :is(.workspace-link, .ui-button) {
+    min-block-size: 44px;
   }
 
   .workspace-team-bar :is(.workspace-team-bar-pager, .workspace-team-bar-message, .workspace-team-bar-actions) .ui-button {

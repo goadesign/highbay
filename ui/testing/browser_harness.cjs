@@ -2583,6 +2583,12 @@ async function runRespondScenario(dt, input) {
     await sendKey("j", 74, 2);
     await ready(`document.querySelector('[data-detail-pane] .workspace-channel-compose') !== null &&
       (${teamPanel}) === null && (${pane}) === null`, "Control+J did not open Project channel by itself");
+    await ready(`(() => {
+      const channel = document.querySelector('.dp:has(.workspace-channel)');
+      const heading = document.getElementById(channel?.getAttribute('aria-labelledby'));
+      return channel?.contains(document.activeElement) && channel.querySelector('h2') === heading &&
+        heading?.textContent === 'Project channel';
+    })()`, "The focused Project channel pane lost its accessible name");
     await capture("team-project-channel");
     await sendKey("j", 74, 2);
     await ready(`document.querySelector('.workspace-channel-compose') === null`, "Control+J did not close Project channel");
@@ -5888,7 +5894,7 @@ async function runDiagramExportScenario(dt, input, facts) {
   })()`);
   if (zoomTargets.timed_out) throw new Error("Phone Architecture did not show the zoom controls and Team bar");
   if (zoomTargets.value.length > 0) {
-    throw new Error("Phone Architecture had blocked zoom targets with the Agents box visible: " + zoomTargets.value.join(", "));
+    throw new Error("Phone Architecture had blocked zoom targets with the bottom bar visible: " + zoomTargets.value.join(", "));
   }
   await setViewport(tab, 390, 844, true);
   await evaluate(tab, `(${maxBtn}).click(), true`);

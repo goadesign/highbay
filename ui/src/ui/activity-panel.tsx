@@ -1,4 +1,4 @@
-// The Agents panel shows the same observed activity in its summary and Activity tab.
+// Activity shows observed work in grouped cards with the actions for each role.
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ProgressMilestone, ProgressStep } from "../types";
 import { useFocusOnRemoval } from "./focus-on-removal";
@@ -14,16 +14,6 @@ export interface ActivityPanelAction {
   onClick: React.MouseEventHandler<HTMLButtonElement>;
 }
 
-export interface ActivityPanelRow {
-  title: string;
-  updateID?: string;
-  detail: string;
-  tone: "working" | "unconfirmed" | "queued" | "you" | "stopped" | "done" | "idle";
-  announcement: string;
-  action?: ActivityPanelAction & { compact?: { verb: string; subject: string } };
-}
-
-
 export interface ActivityPanelRole {
   handle: string;
   updateID?: string;
@@ -33,7 +23,7 @@ export interface ActivityPanelRole {
   onBack?: () => void;
   questions?: React.ReactNode;
   summary?: string;
-  status?: ActivityPanelRow["tone"];
+  status?: "working" | "unconfirmed" | "queued" | "you" | "stopped" | "done" | "idle";
   stateDetail?: string;
   checklistStatus?: string;
   working?: boolean;
@@ -55,6 +45,12 @@ export interface ActivityPanelCard {
   role: ActivityPanelRole;
   // Unset for a standalone card. The activity list can emphasize one card's action.
   emphasize?: boolean;
+}
+
+// ActivityReadingPosition keeps the offsets of one Activity reader while another pane is open.
+export interface ActivityReadingPosition {
+  top: number;
+  left: number;
 }
 
 // rowOffsets records where each agent's row starts along the direction the
@@ -126,10 +122,9 @@ function keepFocusedActionVisible(
   return addedAbove[0];
 }
 
-// ActivityDetails remains mounted across tab switches, preserving the reading
-// position and the exact role action a person used to open a message.
+// ActivityDetails reads and updates the position held by the Activity reader's owner.
 export function ActivityDetails({
-  active, hidden, cards, intro, stageWorkMessage, focusHandle, focusSubjectID, onFocusHandled, terminalEntry,
+  active, hidden, cards, intro, stageWorkMessage, focusHandle, focusSubjectID, onFocusHandled, terminalEntry, reading,
 }: {
   active: boolean;
   hidden: boolean;
@@ -140,6 +135,7 @@ export function ActivityDetails({
   focusSubjectID?: string;
   onFocusHandled: () => void;
   terminalEntry?: React.ReactNode;
+  reading: ActivityReadingPosition;
 }) {
   const details = useId();
   const list = useRef<HTMLDivElement>(null);
@@ -151,7 +147,6 @@ export function ActivityDetails({
   const [aboveLabel, setAboveLabel] = useState<string>();
   const [moreWorking, setMoreWorking] = useState<string | null>(null);
   const rowPositions = useRef(new Map<HTMLElement, number>());
-  const scroll = useRef({ top: 0, left: 0 });
 
   // measureWorkingRows names the working agents below the visible ones and
   // the arrival above them. Only a panel that lists agents top to bottom can
@@ -183,9 +178,9 @@ export function ActivityDetails({
   useIsomorphicLayoutEffect(() => {
     const viewport = list.current;
     if (!active || viewport === null) return;
-    viewport.scrollTop = scroll.current.top;
-    viewport.scrollLeft = scroll.current.left;
-  }, [active]);
+    viewport.scrollTop = reading.top;
+    viewport.scrollLeft = reading.left;
+  }, [active, reading]);
 
   useIsomorphicLayoutEffect(() => {
     const viewport = list.current;
@@ -207,12 +202,13 @@ export function ActivityDetails({
     const after = rowOffsets(viewport, vertical);
     rowPositions.current = after;
     const arrival = focusHandle ? undefined
-      : keepFocusedActionVisible(viewport, before, after, vertical ? scroll.current.top : scroll.current.left, vertical);
+      : keepFocusedActionVisible(viewport, before, after, vertical ? reading.top : reading.left, vertical);
     if (vertical && arrival !== undefined) arrivalAbove.current = arrival;
     if (focusHandle || arrival !== undefined) finishLiveLayout(viewport);
     else animateLiveLayout(before, after, viewport, "--dur-short", "--ease-standard", vertical ? "y" : "x");
-    scroll.current = { top: viewport.scrollTop, left: viewport.scrollLeft };
-  }, [active, cards, focusHandle]);
+    reading.top = viewport.scrollTop;
+    reading.left = viewport.scrollLeft;
+  }, [active, cards, focusHandle, reading]);
 
   useIsomorphicLayoutEffect(() => {
     const viewport = list.current;
@@ -268,7 +264,8 @@ export function ActivityDetails({
         onScroll={(event) => {
           if (!active) return;
           const viewport = event.currentTarget;
-          scroll.current = { top: viewport.scrollTop, left: viewport.scrollLeft };
+          reading.top = viewport.scrollTop;
+          reading.left = viewport.scrollLeft;
           measureWorkingRows(viewport);
         }}>
         {intro}

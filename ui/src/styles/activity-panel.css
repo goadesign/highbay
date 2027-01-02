@@ -139,23 +139,23 @@
 /* Each count is one of the header status's parts, and the first is set
    apart from the tabs by a quiet rule, so the counts never read as the last
    tab's and the rule leaves with them. */
-.activity-panel-working {
+.activity-panel-attention {
   display: contents;
   color: var(--muted);
   font-weight: 500;
 }
 
-.activity-panel-working > :first-child {
+.activity-panel-attention > :first-child {
   padding-inline-start: var(--s2);
   border-inline-start: 1px solid var(--border);
 }
 
 /* Where the header row is short, the counts show their most urgent parts
-   first: blocked, questions, terminal input, then working. A phone keeps two
+   first: blocked, questions, then terminal input. A phone keeps two
    or one; beside the stage, where Models shares the row, one shows. The rest
    stay in the tabs' spoken description and in each agent's Activity row. */
 @media (max-width: 600px) {
-  .activity-panel-working :is([data-background-count], [data-activity-count="2"]) {
+  .activity-panel-attention [data-activity-count="2"] {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;
@@ -166,7 +166,7 @@
 }
 
 @media (max-width: 360px), (min-width: 1360px) {
-  .activity-panel-working > :not(:first-child) {
+  .activity-panel-attention > :not(:first-child) {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;
