@@ -291,6 +291,10 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 					require.Len(t, progress.WorkerBlockers, 1, "BuildTargetProgress should surface one unavailable blocker")
 					_, ok := progress.WorkerBlockers[0].Blocker.AsUnavailable()
 					assert.True(t, ok)
+				case "ended_managed":
+					require.Len(t, progress.WorkerBlockers, 1, "BuildTargetProgress should offer recovery for the ended Builder")
+					_, ok := progress.WorkerBlockers[0].Blocker.AsEndedManaged()
+					assert.True(t, ok)
 				}
 
 				assert.Equal(t, tc.wantStatus, status.Attention, "ProjectStatus attention must agree")
