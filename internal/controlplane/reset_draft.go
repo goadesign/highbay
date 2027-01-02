@@ -45,7 +45,7 @@ func InspectDraftMove(workspace string) (_ DraftMove, retErr error) {
 	} else if err != nil {
 		return DraftMove{}, fmt.Errorf("inspect the Architect's draft folder: %w", err)
 	}
-	unconfirmed := fmt.Errorf("reset can't confirm that Highbay made %s. "+
+	unconfirmed := fmt.Errorf("reset can't confirm that Highbay made %s, so nothing was removed. "+
 		"Move it out of the project folder, then run highbay reset again", filepath.Join(workspace, draftFolderName))
 	marker, err := designeval.ReadRegularFile(project, path.Join(draftFolderName, ".gitignore"), maxLayoutFileBytes)
 	switch {

@@ -104,7 +104,7 @@ func TestDraftMoveRefusesWhatHighbayDidNotMake(t *testing.T) {
 			path := filepath.Join(project, ".highbay-draft")
 			tc.make(t, path)
 			_, err := InspectDraftMove(project)
-			require.EqualError(t, err, "reset can't confirm that Highbay made "+path+". "+
+			require.EqualError(t, err, "reset can't confirm that Highbay made "+path+", so nothing was removed. "+
 				"Move it out of the project folder, then run highbay reset again")
 		})
 	}
