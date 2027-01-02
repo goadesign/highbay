@@ -6530,20 +6530,26 @@ async function checkActivityRecovery(tab, origin, captureDir, theme) {
     await tab.dt.send("Target.activateTarget", { targetId: tab.targetId });
   }
   const state = await waitForRenderedVersion(tab, origin, recoveryStep);
-  // Below the stage the header row shows both counts after the tabs. Beside
-  // it, where Models shares the row, it shows the most urgent one, "1
-  // blocked", and still speaks both. No count is cut off, and none moved a tab.
+  // Activity keeps the blocked count beside its tab at either placement.
+  // The bottom bar alone counts the Tester who is still working.
+  const barShowsWorking = `(() => {
+    const team = document.querySelector("#highbay-team-toggle");
+    const bounds = team?.getBoundingClientRect();
+    return Boolean(bounds && /(?:^| · )1 working(?: · |$)/.test(team.innerText.trim()) &&
+      team.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)));
+  })()`;
   await setViewportAndTheme(tab, { name: "header-1280", width: 1280, height: 820 }, theme);
-  const both = await until(tab, `(${dockHeaderRow}).spoken === "1 agent blocked · 1 working"`);
+  const belowReady = await until(tab, `(${dockHeaderRow}).spoken === "1 agent blocked" && ${barShowsWorking}`);
   await waitForFiniteAnimations(tab, dockAnimations, "Agents header below the stage");
   const below = await evaluate(tab, dockHeaderRow);
-  if (both.timed_out || !below.fits || below.visible !== "1 blocked · 1 working") {
-    throw new Error(`Below the stage the Agents header did not show both counts after the tabs: ${JSON.stringify(below)}`);
+  if (belowReady.timed_out || !below.fits || below.visible !== "1 blocked") {
+    const bar = await evaluate(tab, 'document.querySelector("#highbay-team-toggle")?.innerText');
+    throw new Error(`Below the stage Activity must show the blocked count and leave the working count reachable in the bar: ${JSON.stringify({ below, bar })}`);
   }
   await setViewportAndTheme(tab, { name: "header-1440", width: 1440, height: 900 }, theme);
   await waitForFiniteAnimations(tab, dockAnimations, "Agents header beside the stage");
   const beside = await evaluate(tab, dockHeaderRow);
-  if (!beside.fits || beside.visible !== "1 blocked" || beside.spoken !== below.spoken ||
+  if (!beside.fits || beside.visible !== "1 blocked" || beside.spoken !== below.spoken || !await evaluate(tab, barShowsWorking) ||
       JSON.stringify(beside.tabs) !== JSON.stringify(tabsBefore)) {
     throw new Error(`Beside the stage the Agents header did not show "1 blocked" alone beside still tabs: ${JSON.stringify({ beside, tabsBefore })}`);
   }
