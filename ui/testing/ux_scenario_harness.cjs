@@ -1584,7 +1584,7 @@ async function checkTrayReplyPosition(tab, origin, scenarioName, captureDir) {
   })()`);
   const position = `(() => {
     const body = document.querySelector("#highbay-workspace-team-panel .dp-body");
-    const rows = Array.from(body.querySelector("[data-tone="waiting"] .workspace-team-entries").children);
+    const rows = Array.from(body.querySelector('[data-tone="waiting"] .workspace-team-entries').children);
     const reply = window.__queueFocusedReply;
     return {
       focused: document.activeElement === reply,
@@ -4155,6 +4155,8 @@ async function verifyAgentsDockMotion(tab, viewports, theme) {
   for (const vp of viewports) {
     await setViewportAndTheme(tab, vp, theme);
     await openActivityWithPointer(tab);
+    await waitForPaint(tab);
+    await waitForFiniteAnimations(tab, `document.querySelector("${dock}").getAnimations()`, `${vp.name}: Activity opening`);
     const right = await evaluate(tab, atRight);
     if (right !== vp.width >= 1360) throw new Error(`${vp.name}: the Agents panel is at the ${right ? "right" : "bottom"}`);
     if (right) {
@@ -4170,20 +4172,30 @@ async function verifyAgentsDockMotion(tab, viewports, theme) {
     }
 
     const exit = await evaluate(tab, `(async () => {
-      document.querySelector("#highbay-dock-close").click();
+      const close = document.querySelector("#highbay-dock-close");
+      close.focus({ preventScroll: true });
+      close.click();
       await new Promise(requestAnimationFrame);
       const pane = document.querySelector("${dock}");
       const trigger = document.querySelector(${JSON.stringify(toggle)});
-      const correctExit = pane?.inert === true && getComputedStyle(pane).position === "fixed" &&
-        trigger === document.activeElement;
+      const inert = pane?.inert === true;
+      const fixed = pane !== null && getComputedStyle(pane).position === "fixed";
+      const focusReturned = trigger === document.activeElement;
+      const transition = pane?.getAnimations().find(animation => animation.transitionProperty === "transform");
+      transition?.pause();
       trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
       await new Promise(requestAnimationFrame);
       Array.from(document.querySelectorAll('[role="menuitem"]'))
         .find(item => item.textContent.trim() === "Activity")?.click();
       await new Promise(requestAnimationFrame);
-      return correctExit && document.querySelector("${dock}") === pane && !pane.inert;
+      const reused = pane !== null && document.querySelector("${dock}") === pane;
+      const opened = reused && !pane.inert;
+      if (transition?.playState === "paused") transition.play();
+      return { inert, fixed, focusReturned, reused, opened };
     })()`);
-    if (!exit) throw new Error(`${vp.name}: dock exit, focus return, or rapid reopen lost its state`);
+    if (Object.values(exit).some(value => !value)) {
+      throw new Error(`${vp.name}: dock exit, focus return, or rapid reopen lost its state: ${JSON.stringify(exit)}`);
+    }
     await closeAgentsDock(tab);
   }
 
