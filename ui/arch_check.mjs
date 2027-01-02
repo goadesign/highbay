@@ -25,6 +25,22 @@ const retiredRequestCopy = [
   /\b(?:read this change|changes? could not be read|set this change aside)\b/i,
 ];
 
+// A person can undo discarding a draft, so a discard label belongs to
+// DiscardButton. These files discard without it, and why.
+const discardLabel = /^(?:Discard|Delete saved)\b/;
+const discardsWithoutUndo = new Map([
+  ["ui/discarded-draft.tsx", "owns DiscardButton"],
+  ["features/project/migration-panel.tsx", "Work keeps the discarded cleanup and can reopen it"],
+  ["features/project/test-repair-panel.tsx", "Work keeps the discarded repair and can reopen it"],
+  ["features/proposal/proposal-decline.tsx", "its dialog asks first, and Highbay keeps the proposal"],
+  // Remove each of these when its discard gets Undo.
+  ["features/agents/activity-reply-recovery.tsx", "Activity has no Undo yet"],
+  ["features/inspect/inspect-view.tsx", "the diagram has no Undo yet"],
+  ["features/proposal/proposal-dependency-review.tsx", "unconfirmed requests have no Undo yet"],
+  ["ui/design-review.tsx", "unconfirmed requests have no Undo yet"],
+  ["ui/saved-verification-reply.tsx", "saved verification replies have no Undo yet"],
+]);
+
 // checkWorkspaceArchitecture checks source imports and styles against the browser guide.
 export function checkWorkspaceArchitecture(directory, shell) {
   const sourceDirectory = path.join(directory, "src");
@@ -192,6 +208,7 @@ function checkTypeScript(file, source, classes, docs, errors) {
       report(node, "access headless controls, terminals, and diagrams through src/ui");
     }
   };
+  let discardLabels = 0;
   const visit = (node) => {
     if (ts.isPropertyAccessExpression(node) && /^(state|attention|first_turn_without_tools)$/.test(node.name.text) &&
       ts.isIdentifier(node.expression) && /^(agent|architect|builder|candidate|instance|matching|role|roleState|testerRole|worker)$/.test(node.expression.text)) {
@@ -201,6 +218,12 @@ function checkTypeScript(file, source, classes, docs, errors) {
       if (!terminalNotice) report(node, "use agent_state instead of raw agent observation");
     }
     const copy = authoredCopy(node);
+    if (copy !== undefined && discardLabel.test(copy)) {
+      discardLabels++;
+      if (!discardsWithoutUndo.has(file) && !isInside(node, "DiscardButton")) {
+        report(node, "discard a draft with DiscardButton, so the person can undo it");
+      }
+    }
     if (copy !== undefined && retiredRequestCopy.some((pattern) => pattern.test(copy))) {
       report(node, "use \"request\" for the person's work in visible copy");
     }
@@ -306,6 +329,17 @@ function checkTypeScript(file, source, classes, docs, errors) {
     ts.forEachChild(node, visit);
   };
   visit(ast);
+  if (discardsWithoutUndo.has(file) && discardLabels === 0) {
+    errors.push(`${file}: remove this file from discardsWithoutUndo in arch_check.mjs`);
+  }
+}
+
+// isInside reports whether a node belongs to the children of the named component.
+function isInside(node, component) {
+  for (let parent = node.parent; parent !== undefined; parent = parent.parent) {
+    if (ts.isJsxElement(parent) && parent.openingElement.tagName.getText() === component) return true;
+  }
+  return false;
 }
 
 // mapsAvailability reports whether an expression compares a value with an

@@ -14,43 +14,44 @@ import (
 	suitecmd "github.com/goadesign/highbay/verify/suite"
 )
 
-// targetProgress uses the same run history that supplied the build disposition.
-// The saved setup, pause, and assignment are independent of any failed attempt.
+// targetProgress renders the saved setup and verification history. It returns
+// the same worker facts separately so the workspace can compose agent states.
 func (c *ControlPlane) targetProgress(
 	ctx context.Context, workspace string, state projectBuilds, tester testerCheckReading,
 	record storedChangeCard, team WorkspaceTeam, runs []verifyrun.Run,
 	disposition genhighbay.BuildDispositionKind,
-) (*genhighbay.BuildTargetProgress, error) {
+) (*genhighbay.BuildTargetProgress, roleAttentionContext, error) {
+	var work roleAttentionContext
 	if state.Current == nil || state.Current.newestAcceptedTarget() == nil {
-		return nil, nil
+		return nil, work, nil
 	}
 	build := *state.Current
+	activeDisposition := disposition != genhighbay.BuildDispositionKindDropped &&
+		disposition != genhighbay.BuildDispositionKindMerged
+	if activeDisposition {
+		var err error
+		work, err = c.buildAgentWork(state, record, runs, team)
+		if err != nil {
+			return nil, work, err
+		}
+	}
 	if build.TargetSetup.State != "ready" {
-		return build.targetProgress(team, false, nil), nil
+		return build.targetProgress(team, work), work, nil
 	}
 	if disposition == genhighbay.BuildDispositionKindVerificationUnreadable {
-		testerOwesWork := c.testerAbsencePreventsProgress(state, tester, nil)
-		progress := build.targetProgress(team, testerOwesWork, nil)
+		work.testerOwesWork = c.testerAbsencePreventsProgress(state, tester, nil)
+		progress := build.targetProgress(team, work)
 		progress.Phase = "verification_unreadable"
-		return progress, nil
+		return progress, work, nil
 	}
 	reviewReady := disposition == genhighbay.BuildDispositionKindPassed
 	ready, err := c.verificationReadinessAt(ctx, workspace, build, build.AssembledCommit, build.startup)
 	if err != nil {
-		return nil, err
+		return nil, work, err
 	}
 	startup := startupStatusResult(ready, build.startup.Approved)
-	activeDisposition := disposition != genhighbay.BuildDispositionKindDropped &&
-		disposition != genhighbay.BuildDispositionKindMerged
-	testerOwesWork := activeDisposition && c.testerAbsencePreventsProgress(state, tester, startup)
-	var repairs []AssignmentGeneration
-	if activeDisposition && !build.Paused && !reviewReady {
-		repairs, err = c.builderRepairAssignments(state, heldBuild{file: build, record: record}, runs)
-		if err != nil {
-			return nil, err
-		}
-	}
-	progress := build.targetProgress(team, testerOwesWork, repairs)
+	work.testerOwesWork = activeDisposition && c.testerAbsencePreventsProgress(state, tester, startup)
+	progress := build.targetProgress(team, work)
 	progress.ServiceStartup = startup
 	var latest, repair *genhighbay.VerificationAttempt
 	var currentRunning, currentFailed bool
@@ -70,12 +71,12 @@ func (c *ControlPlane) targetProgress(
 		}
 		attempt, err := buildVerificationAttempt(build, run, len(runs)-i, current)
 		if err != nil {
-			return nil, err
+			return nil, work, err
 		}
 		if causedRepair && !reviewReady {
 			design, err := c.buildDesign(build, record)
 			if err != nil {
-				return nil, err
+				return nil, work, err
 			}
 			for _, failure := range attempt.FailureReasons {
 				if failure.Check == nil {
@@ -83,7 +84,7 @@ func (c *ControlPlane) targetProgress(
 				}
 				builder, err := verificationRepairBuilder(build, record.owner, design, run, failure.Check.ScenarioID)
 				if err != nil {
-					return nil, err
+					return nil, work, err
 				}
 				if builder != nil && team.Snapshot != nil && slices.ContainsFunc(team.Snapshot.Roles, func(role *genhighbay.TeamRoleState) bool {
 					return role.Role == "builder" && role.Handle == builder.Handle
@@ -119,7 +120,7 @@ func (c *ControlPlane) targetProgress(
 	case repair != nil:
 		progress.Phase = "repairing"
 	}
-	return progress, nil
+	return progress, work, nil
 }
 
 // buildVerificationAttempt projects a saved attempt and the failure reasons the team can read.

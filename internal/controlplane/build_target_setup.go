@@ -312,7 +312,8 @@ func (c *ControlPlane) observeBuildTarget(
 		disposition = genhighbay.BuildDispositionKindPassed
 	}
 	tester := c.readTesterAssignmentCheck(ctx, state)
-	return c.targetProgress(ctx, workspace, state, tester, record, observed, runs, disposition)
+	progress, _, err := c.targetProgress(ctx, workspace, state, tester, record, observed, runs, disposition)
+	return progress, err
 }
 
 // restartBuildSetup records the owner's retry before resuming preparation and

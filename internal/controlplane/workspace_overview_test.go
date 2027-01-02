@@ -250,7 +250,8 @@ func TestWorkspaceDeliversOwedWorkerErrors(t *testing.T) {
 		assert.Equal(t, "error", req.Kind)
 		errored = append(errored, req.Handle)
 	}
-	assert.Equal(t, []string{"builder-unread", "tester-owed", "repair-err", "cleanup-err"}, errored)
+	assert.Equal(t, []string{"tester-owed", "repair-err", "cleanup-err"}, errored,
+		"an unread Builder observation without an open build does not ask the owner to restart it")
 }
 
 // TestWorkspaceKeepsReadableChanges proves that a damaged card cannot hide

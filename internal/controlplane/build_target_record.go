@@ -239,7 +239,7 @@ func (build buildFile) workerWaitReason() string {
 // The project owner can distinguish a paused build from a user-owned process
 // whose terminal the server can only observe.
 func (build buildFile) targetProgress(
-	team WorkspaceTeam, testerOwesWork bool, repairs []AssignmentGeneration,
+	team WorkspaceTeam, attentionCtx roleAttentionContext,
 ) *genhighbay.BuildTargetProgress {
 	accepted := build.newestAcceptedTarget()
 	if accepted == nil {
@@ -312,14 +312,6 @@ func (build buildFile) targetProgress(
 	if team.Snapshot == nil {
 		return progress
 	}
-	attentionCtx := roleAttentionContext{
-		build:             &build,
-		buildPaused:       build.Paused,
-		targetPreparing:   build.TargetSetup.State == "preparing",
-		activeTargetID:    progress.Target.ID,
-		restartingWorkers: team.RestartingWorkers,
-		testerOwesWork:    testerOwesWork,
-	}
 	for _, role := range team.Snapshot.Roles {
 		if role.Role != "builder" && role.Role != "test_writer" {
 			continue
@@ -327,21 +319,18 @@ func (build buildFile) targetProgress(
 		worker := &genhighbay.BuildWorker{Role: role.Role, Handle: role.Handle, ServiceKey: role.ServiceKey}
 		observed := team.ObservedWork[role.Handle]
 		assigned := roleHasAssignment(role)
-		owed := assigned && workerBelongsToTarget(role, observed, attentionCtx)
+		owed := assigned && attentionCtx.testerOwesWork && workerBelongsToTarget(role, observed, attentionCtx)
 		canBlock := assigned && (observed.AssignedTarget == "" || observed.AssignedTarget == progress.Target.ID)
 		if role.Role == "builder" {
-			// The latest saved slice can pass before terminal observation picks
-			// up the change. Only a saved task or a current repair reopens it.
-			slot, registered := resolveBuilderSlot(build, role.Handle)
-			owed = owed && (registered && activeSliceIndexForSlot(build, slot) >= 0 ||
-				slices.ContainsFunc(repairs, func(repair AssignmentGeneration) bool { return repair.Handle == role.Handle }))
+			assignment := attentionCtx.builderAssignment(role, observed)
+			owed = assignment != nil
 			canBlock = owed
-		} else {
-			owed = owed && testerOwesWork
+			if assignment != nil {
+				worker.ServiceKey = &assignment.ServiceKey
+			}
 		}
 		if owed {
 			progress.AssignedWorkers = append(progress.AssignedWorkers, worker)
-			attentionCtx.assignedWorkers = progress.AssignedWorkers
 		}
 		if build.Paused && role.Availability == "connected" {
 			progress.RunningAttachedWorkers = append(progress.RunningAttachedWorkers, worker)

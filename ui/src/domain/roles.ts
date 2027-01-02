@@ -476,7 +476,7 @@ export function describeRoleChip(
         session_failed: describeRoleError(roleState.availability),
         launch_failed: "Couldn’t start",
         first_turn_without_tools: describeRoleAttention("first_turn_without_tools"),
-        stopped_while_owed: "Stopped unexpectedly",
+        stopped_while_owed: "Stopped before finishing",
         stopped_before_open: "Stopped before opening your request",
       }[state.value.reason];
       return { ...common, statusLabel, tone: "error", needsAttention: true };

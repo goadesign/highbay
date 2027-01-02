@@ -238,6 +238,15 @@ func TestWorkspaceActivityKeepsTheStoppedReportOnItsOriginalAssignment(t *testin
 	state, target := activityBuildFixture()
 	role := state.workspaceTeam.Snapshot.Roles[0]
 	state.workspaceTeam.Snapshot.Roles = []*genhighbay.TeamRoleState{role}
+	state.agentWork = roleAttentionContext{
+		activeTargetID: target,
+		builds: projectBuilds{Current: &buildFile{
+			TargetSetup: buildTargetSetup{State: "ready"},
+			Targets:     []publishedBuildTarget{{buildTarget: buildTarget{ID: string(target)}}},
+			WorkerSlots: []savedBuilderWorkerSlot{{Slot: 0, Handle: role.Handle}},
+			Slices:      []sliceAssignment{{ServiceKey: "refunds", WorkerSlot: 0, WorkerHandle: role.Handle, State: "active"}},
+		}},
+	}
 	facts := state.workspaceTeam.ObservedWork[role.Handle]
 	role.State, role.Availability = "ended", "stopped"
 
@@ -899,7 +908,7 @@ func activityForObservedRole(
 		work.architectOwesWork = work.architectOwesWork || brief.architectActsNext()
 	}
 	team := WorkspaceTeam{ObservedWork: map[string]ObservedWorkspaceWork{role.Handle: withFixturePrompt(role, observed)}}
-	copy.AgentState = teamAgentState(team, &copy, work)
+	copy.AgentState, _ = teamAgentState(team, &copy, work)
 	return selectAgentActivity(&copy, observed, briefs, updates, false)
 }
 

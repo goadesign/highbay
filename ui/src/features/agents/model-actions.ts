@@ -143,13 +143,16 @@ export function createModelActions(state: ModelActionState, host: ModelActionHos
     const unconfirmedStart = target.kind === "start" && !result.ok && replyUnconfirmed(result);
     if (unconfirmedStart) rememberUnconfirmedLaunch({ kind: "start", role: target.role, serviceKey: target.serviceKey });
     else if (target.kind === "start") clearUnconfirmedLaunch(target.role, target.serviceKey);
+    const readStart = target.kind === "start" && !result.ok && (result.status === 409 || unconfirmedStart);
     let reconciledLive = false;
-    if (target.kind === "start" && !result.ok && (result.status === 409 || unconfirmedStart)) {
-      reconciledLive = await rereadStart(target.role, target.serviceKey);
-    } else if (result.ok || result.status === 409) await host.refresh();
+    if (readStart) reconciledLive = await rereadStart(target.role, target.serviceKey);
+    else if (result.ok || result.status === 409) await host.refresh();
     state.pendingModelAction = null;
     if (!result.ok && !reconciledLive && !unconfirmedStart) state.modelActionFailure = { target, message: result.message };
     host.render();
+    // An older read can still show the refused launch as starting, which would
+    // clear this failure. Reading the workspace again cancels that read.
+    if (target.kind === "start" && !result.ok && !readStart) void host.refresh();
     return result.ok;
   }
 

@@ -7669,6 +7669,9 @@ async function checkManagedLaunchRefusal(tab, input) {
   await captureBriefScreens(tab, input.capture_directory, "quick-message-start-refused");
   await setViewport(tab, 1440, 900);
   await toggleQuickMessage();
+  if ((await until(tab, `(${activityStart})?.disabled === false`)).timed_out) {
+    throw new Error("Activity did not offer Start again after Quick message closed");
+  }
   await evaluate(tab, `(${activityStart}).click(), true`);
   if ((await until(tab, activityRefusal)).timed_out) throw new Error("Activity lost its own Start refusal");
   await toggleQuickMessage();

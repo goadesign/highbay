@@ -23,20 +23,25 @@ export function nextUnansweredDecisionKey(
   return (unanswered[index + 1] ?? unanswered.find((item) => item.key !== currentKey))?.key;
 }
 
-// focusQuestionAfterDiscard reveals the first available answer control after a refusal closes.
+// focusQuestionAfterDiscard reveals the question again when a newer draft replaced the discarded one.
 export function focusQuestionAfterDiscard(question: string, discardButton: Element | null) {
   const stage = discardButton?.closest<HTMLElement>('main[data-view="proposal"]');
   const readingKey = stage?.dataset.proposalReading;
   window.requestAnimationFrame(() => {
     if (document.activeElement !== document.body && document.activeElement !== discardButton) return;
     if (!stage?.isConnected || stage.dataset.proposalReading !== readingKey) return;
-    const editor = [...stage.querySelectorAll<HTMLElement>("[data-activity-question]")]
-      .find((item) => item.dataset.activityQuestion === question);
-    const target = editor?.querySelector<HTMLElement>(
-      ".ui-question-pick:not(:disabled), [data-answer-choice]:not(:disabled), textarea:not([readonly])",
-    ) ?? stage.querySelector<HTMLElement>(".design-studio-lead h1");
-    target?.focus({ preventScroll: true });
+    questionControl(stage, question)?.focus({ preventScroll: true });
   });
+}
+
+// questionControl finds where the person answers a question, or reviews why it
+// can't be answered now. The proposal's title stands in once the question left.
+export function questionControl(stage: ParentNode, question: string): HTMLElement | null {
+  const editor = [...stage.querySelectorAll<HTMLElement>("[data-activity-question]")]
+    .find((item) => item.dataset.activityQuestion === question);
+  return editor?.querySelector<HTMLElement>(
+    ".ui-question-pick:not(:disabled), [data-answer-choice]:not(:disabled), textarea:not([readonly]), .answer-conflict button:not(:disabled)",
+  ) ?? stage.querySelector<HTMLElement>(".design-studio-lead h1");
 }
 
 export interface ProposalQuestionItem {

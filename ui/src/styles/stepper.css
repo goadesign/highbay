@@ -249,6 +249,18 @@
   scroll-margin-block-start: calc(var(--topbar-h) + var(--s3));
 }
 
+/* A discarded draft's line fills a row under its answer, where the editor was.
+   After Undo only a hidden status is left, which takes no room. */
+.answer-receipt-undo { display: contents; }
+
+.answer-receipt-undo:has(> .discarded-notice) {
+  display: block;
+  flex: 1 0 100%;
+  min-inline-size: 0;
+}
+
+.answer-receipt > ul > li:has(> .answer-receipt-undo > .discarded-notice) { flex-wrap: wrap; }
+
 .answer-receipt-editor,
 .answer-receipt-editor .ui-question-pick,
 .answer-receipt-editor [data-answer-choice],

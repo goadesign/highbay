@@ -42,3 +42,21 @@ export function saveStoredValue(key: string, value: string | null): boolean {
 export function draftKey(scope: string, name: string): string {
   return `highbay.${scope}.${name}`;
 }
+
+// StoredValueRestore is the result of putting back a value the person removed.
+// "newer" means that another value took its place and stays.
+export type StoredValueRestore = "restored" | "newer" | "blocked";
+
+// restoreStoredValue undoes the removal of one saved string. It never replaces
+// what another tab, or this one, has saved under the key since then.
+export function restoreStoredValue(key: string, value: string): StoredValueRestore {
+  try {
+    const storage = window.localStorage;
+    const current = storage.getItem(key);
+    if (current !== null) return current === value ? "restored" : "newer";
+    storage.setItem(key, value);
+    return "restored";
+  } catch {
+    return "blocked";
+  }
+}

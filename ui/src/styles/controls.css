@@ -652,6 +652,33 @@
 
 .architect-work-heading .ui-button { margin-inline-start: auto; }
 
+/* A discarded draft's line with Undo, where the draft or its button was. */
+.discarded-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s4);
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  padding: 6px 8px 6px var(--s4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.discarded-notice > p { min-inline-size: 0; margin: 0; }
+
+.discarded-notice > .ui-button { color: var(--accent); }
+
+.discarded-notice > .ui-textarea { flex: 1 0 100%; }
+
+@media (max-width: 600px) {
+  .discarded-notice {
+    inline-size: 100%;
+    justify-content: space-between;
+  }
+}
+
 /* Technical details: a closed toggle, then the program's output full width. */
 .technical-details {
   display: grid;

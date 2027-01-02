@@ -6,29 +6,39 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/agentstate"
+	"github.com/goadesign/highbay/internal/verifyrun"
 )
 
 // composeAgentStates projects the saved work and current observation onto each
 // registered agent before a reader presents that agent's state or actions.
 func composeAgentStates(team WorkspaceTeam, work roleAttentionContext) {
 	for _, role := range team.Snapshot.Roles {
-		role.AgentState = teamAgentState(team, role, work)
+		state, assignment := teamAgentState(team, role, work)
+		role.AgentState = state
 		recovery, needed := role.AgentState.AsRecovery()
 		recovering := needed && recovery.Reason != "not_started" && recovery.Reason != "launch_failed"
+		hasAssignment := roleHasAssignment(role)
+		if role.Role == "builder" {
+			hasAssignment = assignment != nil
+			if assignment != nil {
+				role.ServiceKey = &assignment.ServiceKey
+			}
+		}
 		role.LaunchAction = agentstate.LaunchAction(agentstate.LaunchFacts{
 			Role:          role.Role,
 			Availability:  role.Availability,
-			HasAssignment: roleHasAssignment(role),
+			HasAssignment: hasAssignment,
 			Launching:     role.AgentState.Kind() == genhighbay.AgentStateKindStarting,
 			Recovering:    recovering,
 		})
 	}
 }
 
-// teamAgentState uses the same state decision in the workspace, Build and CLI.
+// teamAgentState returns the shared agent state and the Builder's saved
+// assignment, if any. Builder recovery and launch use that service.
 func teamAgentState(
 	team WorkspaceTeam, role *genhighbay.TeamRoleState, work roleAttentionContext,
-) genhighbay.AgentState {
+) (genhighbay.AgentState, *sliceAssignment) {
 	activity := team.ObservedWork[role.Handle]
 	pending := team.PendingActivities[RoleActivityKey(role.Role, role.Handle)]
 	observation := activity.Observation
@@ -44,6 +54,7 @@ func teamAgentState(
 		}
 	}
 	saved := agentstate.Work{Owed: roleHasAssignment(role), SettledReview: settledSkepticReview(role, pending)}
+	var assignment *sliceAssignment
 	switch role.Role {
 	case "guide":
 		saved.Owed = work.architectOwesWork
@@ -54,19 +65,22 @@ func teamAgentState(
 		// The proposal owns retrying the exact review after a confirmed stop.
 		saved.Owed = saved.Owed && role.Availability != "stopped"
 	case "builder", "test_writer":
+		serviceKey := role.ServiceKey
 		if role.Role == "builder" {
-			saved.Owed = slices.ContainsFunc(work.assignedWorkers, func(worker *genhighbay.BuildWorker) bool {
-				return worker.Handle == role.Handle && worker.Role == "builder"
-			})
+			assignment = work.builderAssignment(role, activity)
+			saved.Owed = assignment != nil
+			if assignment != nil {
+				serviceKey = &assignment.ServiceKey
+			}
 		}
 		saved.Restarting = work.activeTargetID != "" && work.restartingWorkers[role.Handle] == work.activeTargetID
 		if work.activeTargetID != "" && workerBelongsToTarget(role, activity, work) {
 			if work.buildPaused {
 				saved.PausedTarget = work.activeTargetID
 			}
-			if role.Role == "builder" && role.ServiceKey != nil && work.targetPreparing {
+			if role.Role == "builder" && serviceKey != nil && work.targetPreparing {
 				saved.Queued = &genhighbay.QueuedServiceWork{
-					TargetID: work.activeTargetID, ServiceKey: *role.ServiceKey, Reason: "build_setup",
+					TargetID: work.activeTargetID, ServiceKey: *serviceKey, Reason: "build_setup",
 				}
 			}
 		} else if activity.AssignedTarget != "" {
@@ -75,7 +89,7 @@ func teamAgentState(
 	case "test_repair", "legacy_cleanup":
 		saved.Owed = pending || observation.LaunchFailed || observation.Phase == "error"
 	}
-	return agentstate.Decide(observation, saved)
+	return agentstate.Decide(observation, saved), assignment
 }
 
 // workerBelongsToTarget uses the current saved binding when a paused build has
@@ -89,15 +103,64 @@ func workerBelongsToTarget(
 	if observed.AssignedTarget != "" && !work.buildPaused {
 		return false
 	}
-	if work.build == nil {
+	build := work.builds.Current
+	if build == nil {
 		return false
 	}
-	if role.Role == "builder" && len(work.build.WorkerSlots) != 0 {
-		_, found := resolveBuilderSlot(*work.build, role.Handle)
+	if role.Role == "builder" && len(build.WorkerSlots) != 0 {
+		_, found := resolveBuilderSlot(*build, role.Handle)
 		return found
 	}
-	return observed.BoundBuild.ChangeID == work.build.ChangeID &&
-		observed.BoundBuild.StartedAt.Equal(work.build.StartedAt)
+	return observed.BoundBuild.ChangeID == build.ChangeID &&
+		observed.BoundBuild.StartedAt.Equal(build.StartedAt)
+}
+
+// builderAssignment returns the saved service with current work for the
+// registered worker. Its service matches the assignment read used by Restart
+// even when older terminal observation reports a different service.
+func (work roleAttentionContext) builderAssignment(
+	role *genhighbay.TeamRoleState, observed ObservedWorkspaceWork,
+) *sliceAssignment {
+	build := work.builds.Current
+	if build == nil || work.activeTargetID == "" || build.TestWriterOnly || build.workerWaitReason() != "" ||
+		!workerBelongsToTarget(role, observed, work) {
+		return nil
+	}
+	slot, registered := resolveBuilderSlot(*build, role.Handle)
+	if !registered {
+		return nil
+	}
+	if work.builds.builderSlotHasWork(slot) ||
+		slices.ContainsFunc(work.builderRepairs, func(repair AssignmentGeneration) bool { return repair.Handle == role.Handle }) {
+		return builderDisplaySlice(*build, slot)
+	}
+	return nil
+}
+
+// buildAgentWork binds the accepted target and its current repair assignments
+// without relying on the Build view being available.
+func (c *ControlPlane) buildAgentWork(
+	state projectBuilds, record storedChangeCard, runs []verifyrun.Run, team WorkspaceTeam,
+) (roleAttentionContext, error) {
+	work := roleAttentionContext{restartingWorkers: team.RestartingWorkers}
+	build := state.Current
+	if build == nil || !c.usableBuild(*build) {
+		return work, nil
+	}
+	target := build.newestAcceptedTarget()
+	if target == nil {
+		return work, nil
+	}
+	repairs, err := c.builderRepairAssignments(state, heldBuild{file: *build, record: record}, runs)
+	if err != nil {
+		return roleAttentionContext{}, err
+	}
+	work.builds = state
+	work.activeTargetID = genhighbay.BuildTargetID(target.ID)
+	work.buildPaused = build.Paused
+	work.targetPreparing = build.TargetSetup.State == "preparing"
+	work.builderRepairs = repairs
+	return work, nil
 }
 
 // roleHasAssignment recognizes active assignment observations shared by launch

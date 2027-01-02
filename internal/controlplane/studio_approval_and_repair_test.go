@@ -823,7 +823,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 			record, _, err := cp.cards.load(card.ChangeID)
 			cp.mu.RUnlock()
 			require.NoError(t, err)
-			progress, err := cp.targetProgress(
+			progress, _, err := cp.targetProgress(
 				t.Context(), cp.currentWorkspaceDir(), projectBuilds{Current: &reopened}, testerCheckReading{}, record,
 				WorkspaceTeam{Snapshot: &genhighbay.TeamSnapshot{
 					Roles: []*genhighbay.TeamRoleState{{Role: "builder", Handle: "builder-1"}},
