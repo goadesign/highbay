@@ -4,11 +4,12 @@ import React, { createContext, useCallback, useContext, useEffect, useId, useMem
 import { writeClipboardText } from "./clipboard-recovery";
 import { ProjectChannelAudience } from "./project-channel-audience";
 import { canSubmitDesignNote, designNoteAtRiskTexts, designNoteDeciding, designNoteGuardWords } from "../domain/design-note";
-import type { PendingDesignNoteAttempt } from "../domain/design-note-storage";
+import type { DiscardPendingDesignNoteAttempt, PendingDesignNoteAttempt } from "../domain/design-note-storage";
 import { workspaceURL, type WorkspaceAddress } from "../domain/journey";
 import type { DecisionSubmission } from "../types";
 import type { DesignNoteCloseGuardState, DesignNoteContext, UnbackedDesignNoteSend } from "../workspace-route";
 import { isBehindDialog } from "./dialog";
+import { DiscardButton, DiscardedNotice, useDiscardUndo } from "./discarded-draft";
 import { Icon } from "./icon";
 import { Badge, Button, LinkButton, Textarea, type ActionAvailability } from "./primitives";
 import { MessageReplyUnconfirmed } from "./message-reply-unconfirmed";
@@ -292,7 +293,7 @@ export interface RowRequestProps {
   onCancel: (action?: "confirm" | "keep") => boolean | void;
   onSend: () => void;
   onRetryAttempt?: (attempt: PendingDesignNoteAttempt) => void;
-  onDismissAttempt?: (attempt: PendingDesignNoteAttempt) => void;
+  onDismissAttempt?: DiscardPendingDesignNoteAttempt;
   onSendUnbacked?: () => void;
   onCancelUnbacked?: () => void;
   onOpenHistory?: (opener?: HTMLElement) => void;
@@ -434,6 +435,8 @@ export function RowRequest({
   const helpID = useId();
   const noticeID = useId();
   const audienceID = useId();
+  const undo = useDiscardUndo(editorKey ?? fieldID);
+  const restoredRetry = useRef<HTMLButtonElement>(null);
   const formRef = useRef<HTMLFormElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const prevFieldRef = useRef<HTMLTextAreaElement | null>(null);
@@ -497,7 +500,7 @@ export function RowRequest({
       className="row-request"
       onSubmit={(event) => {
         event.preventDefault();
-        if (canSend) onSend();
+        if (canSend) { undo.withdraw(); onSend(); }
       }}
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing) return;
@@ -533,12 +536,12 @@ export function RowRequest({
         maxLength={3000}
         readOnly={saving}
         placeholder={intent === "ask" || intent === "proposal_refresh" ? undefined : "Describe what should happen instead…"}
-        onChange={(event) => onWords(event.currentTarget.value)}
+        onChange={(event) => { undo.withdraw(); onWords(event.currentTarget.value); }}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return;
           if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
             event.preventDefault();
-            if (canSend && onRecoverMessage === undefined) onSend();
+            if (canSend && onRecoverMessage === undefined) { undo.withdraw(); onSend(); }
           }
         }}
       />
@@ -599,6 +602,7 @@ export function RowRequest({
               Cancel
             </Button>
           </div>
+          <DiscardedNotice undo={undo} />
           {otherPendingAttempts.length === 0 ? null : (() => {
             const listHelpID = `${fieldID}-pending-help`;
             const hasDurable = otherPendingAttempts.some((attempt) => attempt.durable);
@@ -623,15 +627,21 @@ export function RowRequest({
                     <blockquote id={wordsID} className="row-request-pending-quote">{attempt.words}</blockquote>
                   )}
                   <div className="row-request-actions">
-                    <Button variant="secondary" type="button" availability={writes} busy={saving}
-                      aria-describedby={`${wordsID} ${listHelpID}`} onClick={() => onRetryAttempt?.(attempt)}>
+                    <Button ref={undo.slot === attempt.id ? restoredRetry : undefined}
+                      variant="secondary" type="button" availability={writes} busy={saving}
+                      aria-describedby={`${wordsID} ${listHelpID}`} onClick={() => { undo.withdraw(); onRetryAttempt?.(attempt); }}>
                       {isCorrection ? "Retry saving" : "Retry sending"}
                     </Button>
                     {onDismissAttempt === undefined ? null : (
-                      <Button variant="ghost" type="button" disabled={saving}
-                        aria-describedby={`${wordsID} ${listHelpID}`} onClick={() => onDismissAttempt(attempt)}>
+                      <DiscardButton undo={undo} disabled={saving} aria-describedby={`${wordsID} ${listHelpID}`} discard={() => {
+                        const restore = onDismissAttempt(attempt);
+                        return restore === undefined ? undefined : {
+                          slot: attempt.id, name: "Saved copy", words: attempt.words, restore,
+                          control: () => restoredRetry.current ?? textareaRef.current,
+                        };
+                      }}>
                         {attempt.durable ? "Delete saved copy" : "Discard local copy"}
-                      </Button>
+                      </DiscardButton>
                     )}
                   </div>
                 </div>

@@ -135,7 +135,7 @@ export function EarlierCorrectionDrafts({
   const pendingEntry = currentEntry?.pending ?? null;
   const isDiscoverPending = currentEntry?.isDiscover === true;
 
-  if (!available && reading === undefined && undo.discarded === undefined) return null;
+  if (!available && reading === undefined && undo.slot === undefined) return null;
   return (
     <>
       <div className="workspace-actions">

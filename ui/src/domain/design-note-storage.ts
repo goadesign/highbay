@@ -18,7 +18,7 @@
 // by a refresh or snapshot describing another revision.
 // Questions (`ask` / `inspection`) have no retry identity and never write here.
 // Retired bare-UUID keys from older builds stay distinct and warning-only.
-import { draftKey, saveStoredValue } from "../browser-storage";
+import { draftKey, restoreStoredValue, saveStoredValue, type StoredValueRestore } from "../browser-storage";
 import type { DesignNoteContext } from "../workspace-route";
 import { shortCommit } from "./adoption";
 import { isProposalRefreshAddressKey, parseProposalRefreshDraftKey } from "./corrections";
@@ -62,13 +62,14 @@ type RawReadResult =
 
 const PENDING_PREFIX = "pending-request.v1:";
 const PENDING_DELETE_ERROR = "Couldn’t delete the saved copy from browser storage.";
+const PENDING_COPY_CHANGED = "Another tab changed the saved copy. The newer version was kept.";
 const PENDING_SAVED_COPY_NOTICE =
   "Removed from this tab, but a saved copy is still in browser storage. Choose Delete saved copy to remove it for all tabs.";
 
 // isPendingAttemptDismissNotice reports whether a transient inline error came
 // from PendingDesignNoteStore.dismiss.
 export function isPendingAttemptDismissNotice(message: string | null): boolean {
-  return message === PENDING_DELETE_ERROR || message === PENDING_SAVED_COPY_NOTICE;
+  return message === PENDING_DELETE_ERROR || message === PENDING_SAVED_COPY_NOTICE || message === PENDING_COPY_CHANGED;
 }
 
 // legacyPublishedRetryKey returns the retired bare-ID key from older builds for
@@ -286,8 +287,7 @@ export function isPendingDesignNoteAttemptStored(scope: string, addressKey: stri
   return current.status === "ok" && (isProposalRefreshAddressKey(scope, addressKey) || current.raw !== "");
 }
 
-// removePendingDesignNoteAttempt atomically deletes only this attempt's entry
-// once the server returns a definitive outcome/refusal or the person dismisses it.
+// removePendingDesignNoteAttempt deletes the attempt after a definitive server outcome.
 export function removePendingDesignNoteAttempt(scope: string, addressKey: string, id: string): boolean {
   const key = pendingAttemptKey(scope, addressKey, id);
   const current = readRawSlot(key);
@@ -300,8 +300,8 @@ export function removePendingDesignNoteAttempt(scope: string, addressKey: string
 // that another tab had already removed or replaced the copy the person saw.
 export type PendingAttemptRemoval = "removed" | "changed" | "blocked";
 
-// removePendingAttemptKey deletes one explicit pending-request key from
-// EarlierCorrectionDrafts only when it still holds the displayed text.
+// removePendingAttemptKey deletes an explicitly discarded pending request only
+// when its key still holds the text the person saw.
 export function removePendingAttemptKey(key: string, expectedWords: string): PendingAttemptRemoval {
   const current = readRawSlot(key);
   if (current.status === "blocked") return "blocked";
@@ -356,6 +356,10 @@ export function designNoteSaveNotice(
   return parts.length === 0 ? undefined : parts.join(" ");
 }
 
+// DiscardPendingDesignNoteAttempt removes a displayed local copy and returns
+// the way back only if this action successfully removed it.
+export type DiscardPendingDesignNoteAttempt = (attempt: PendingDesignNoteAttempt) => (() => StoredValueRestore) | undefined;
+
 // PendingDesignNoteStore tracks in-tab unconfirmed attempts and retired IDs
 // alongside browser storage so inline editors and project-only refresh buttons
 // share one attempt ledger, reservation/dismissal owner, and beforeunload risk.
@@ -373,7 +377,7 @@ export interface PendingDesignNoteStore {
   readonly dismiss: (
     key: string,
     attempt: PendingDesignNoteAttempt,
-  ) => { readonly error: string | null; readonly pendingAttempts: PendingDesignNoteAttempt[]; readonly cleared: boolean };
+  ) => { readonly error: string | null; readonly pendingAttempts: PendingDesignNoteAttempt[]; readonly restore?: () => StoredValueRestore };
   readonly settle: (key: string, attempt: PendingDesignNoteAttempt) => boolean;
   readonly liveUnstored: (key: string) => PendingDesignNoteAttempt[];
   readonly pendingFor: (key: string) => PendingDesignNoteAttempt[];
@@ -447,14 +451,27 @@ export function createPendingDesignNoteStore(scope: string): PendingDesignNoteSt
   function dismiss(
     key: string,
     attempt: PendingDesignNoteAttempt,
-  ): { readonly error: string | null; readonly pendingAttempts: PendingDesignNoteAttempt[]; readonly cleared: boolean } {
-    if (attempt.durable && !removePendingDesignNoteAttempt(scope, key, attempt.id)) {
-      return { error: PENDING_DELETE_ERROR, pendingAttempts: pendingFor(key), cleared: false };
+  ): ReturnType<PendingDesignNoteStore["dismiss"]> {
+    const storageKey = pendingAttemptKey(scope, key, attempt.id);
+    const remembered = inMemoryFor(key).find((item) => item.id === attempt.id);
+    const removal = attempt.durable ? removePendingAttemptKey(storageKey, attempt.words) : undefined;
+    if (removal === "blocked") return { error: PENDING_DELETE_ERROR, pendingAttempts: pendingFor(key) };
+    if (!attempt.durable && remembered?.words !== attempt.words) {
+      return { error: PENDING_COPY_CHANGED, pendingAttempts: pendingFor(key) };
     }
     forget(key, attempt.id);
     const pendingAttempts = pendingFor(key);
     const stillStored = !attempt.durable && pendingAttempts.some((item) => item.id === attempt.id && item.durable);
-    return { error: stillStored ? PENDING_SAVED_COPY_NOTICE : null, pendingAttempts, cleared: !stillStored };
+    if (removal === "changed") return { error: PENDING_COPY_CHANGED, pendingAttempts };
+    if (stillStored) return { error: PENDING_SAVED_COPY_NOTICE, pendingAttempts };
+    return { error: null, pendingAttempts, restore: () => {
+      if (attempt.durable) return restoreStoredValue(storageKey, attempt.words);
+      const current = readRawSlot(storageKey);
+      if ((current.status === "ok" && current.raw !== attempt.words) ||
+          inMemoryFor(key).some((item) => item.id === attempt.id && item.words !== attempt.words)) return "newer";
+      remember(key, attempt, remembered?.storedOnce === true);
+      return "restored";
+    } };
   }
 
   // settle runs only on a definitive server outcome or refusal; never-saved

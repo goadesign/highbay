@@ -4,10 +4,10 @@
 // writes a new entry and then removes the one it continues. Removing an entry
 // can therefore remove only the arrangement this tab showed, whatever another
 // tab has written in the meantime.
-import { draftKey, saveStoredValue, storedKeys, storedValue } from "../browser-storage";
+import { draftKey, restoreStoredValue, saveStoredValue, storedKeys, storedValue } from "../browser-storage";
 import {
   isSavedLayout, parseViewLayout, sameDiagram,
-  type ArrangedDiagram, type DiagramArrangements, type DiagramLayoutDraft, type DrawnArrangement,
+  type ArrangedDiagram, type DiagramArrangements, type DiagramLayoutDiscard, type DiagramLayoutDraft, type DrawnArrangement,
 } from "./diagram-layout-draft";
 import { isRecord } from "./model-items";
 
@@ -79,8 +79,8 @@ export function keepDiagramLayouts(scope: string) {
   function replace(previous: DiagramLayoutDraft | null, next: DiagramLayoutDraft) {
     const earlier = previous === null ? [] : entriesOf(previous);
     if (previous !== null) tabOnly.delete(previous.id);
-    const { commit, viewKey, id, baseDigest, layout, changedAt } = next;
-    if (saveStoredValue(keyOf(next), JSON.stringify({ baseDigest, layout, changedAt }))) {
+    const { commit, viewKey, id } = next;
+    if (saveStoredValue(keyOf(next), encodeDraft(next))) {
       stored?.set(keyOf(next), { commit, viewKey, id });
       remove(earlier);
     } else {
@@ -168,8 +168,52 @@ export function keepDiagramLayouts(scope: string) {
     const draft = current(drawn);
     if (draft === null) return;
     remove(entriesOf(draft));
+    clearDrawn(draft);
+  }
+
+  function clearDrawn(draft: DiagramLayoutDraft) {
     tabOnly.delete(draft.id);
-    if (drawnByDiagram.get(diagramKey(drawn.diagram))?.draft?.id === draft.id) draw(drawn.diagram, null);
+    if (drawnByDiagram.get(diagramKey(draft))?.draft?.id === draft.id) draw(draft, null);
+  }
+
+  // Discard deletes the exact arrangement the toolbar showed. Each draft has
+  // at most one stored entry, its own or the predecessor of a tab-only edit.
+  function discard(drawn: DrawnArrangement): DiagramLayoutDiscard {
+    const record = drawnByDiagram.get(diagramKey(drawn.diagram));
+    const draft = record?.draft;
+    if (record?.edit !== drawn.edit || draft === undefined || draft === null || draft.id !== drawn.draft?.id) return "changed";
+    const held = tabOnly.get(draft.id);
+    const [key] = entriesOf(draft);
+    let raw: string | null = null;
+    if (key !== undefined) {
+      try {
+        const storage = window.localStorage;
+        raw = storage.getItem(key);
+        if (held === undefined) {
+          const saved = parseDraft(draft, raw);
+          if (saved === null || encodeDraft(saved) !== encodeDraft(draft)) {
+            stored = undefined;
+            draw(draft, saved, record.listed);
+            return "changed";
+          }
+        }
+        storage.removeItem(key);
+      } catch {
+        return "blocked";
+      }
+      stored?.delete(key);
+    }
+    clearDrawn(draft);
+    return { draft, restore: () => {
+      if (key !== undefined && raw !== null) {
+        const result = restoreStoredValue(key, raw);
+        if (result !== "restored") return result;
+        stored = undefined;
+      }
+      if (held !== undefined) tabOnly.set(draft.id, held);
+      draw(draft, draft, record.listed);
+      return "restored";
+    } };
   }
 
   // storageChanged follows a write by another tab and reports whether it
@@ -189,7 +233,7 @@ export function keepDiagramLayouts(scope: string) {
   }
 
   return {
-    read, unsaved, current, entriesOf, change, rebase, choose, drop, storageChanged,
+    read, unsaved, current, entriesOf, change, rebase, choose, drop, discard, storageChanged,
     isTabOnly: (draft: DiagramLayoutDraft) => tabOnly.has(draft.id),
     hasTabOnly: () => tabOnly.size > 0,
   };
@@ -201,6 +245,11 @@ function diagramKey({ commit, viewKey }: ArrangedDiagram): string {
 
 function newestFirst(drafts: DiagramLayoutDraft[]): DiagramLayoutDraft[] {
   return drafts.sort((left, right) => right.changedAt - left.changedAt);
+}
+
+// encodeDraft stores the arrangement fields that are absent from its key.
+function encodeDraft({ baseDigest, layout, changedAt }: DiagramLayoutDraft): string {
+  return JSON.stringify({ baseDigest, layout, changedAt });
 }
 
 // parseName reads the diagram and arrangement that an entry's key names.

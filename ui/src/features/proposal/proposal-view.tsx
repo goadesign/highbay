@@ -10,7 +10,7 @@ import {
 } from "../../ui";
 import { matchesCorrectionRow, proposalRefreshDraftKey, rowCorrection, type CorrectionRow, type CorrectionTarget, type CorrectionVersion } from "../../domain/corrections";
 import { isCurrentUpdate } from "../../domain/design-note";
-import { designNoteSaveNotice, type PendingDesignNoteAttempt } from "../../domain/design-note-storage";
+import { designNoteSaveNotice, type DiscardPendingDesignNoteAttempt, type PendingDesignNoteAttempt } from "../../domain/design-note-storage";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
 import { designChangePosition, designPath, diagramChanges, formatChangedDocTitle, hasDesignComparison, highlightedPath } from "../../domain/design-path";
 import { changeRevisionKey, type AnswerReceiptAddress, type DesignPosition, type WalkPosition, type WorkspaceAddress } from "../../domain/journey";
@@ -131,7 +131,7 @@ interface ProposalViewProps {
   onDraftNote: (words: string) => void;
   onCancelNote: (action?: "confirm" | "keep") => boolean | void;
   onSendNote: (options?: { attempt?: PendingDesignNoteAttempt; allowUnbacked?: boolean }) => void;
-  onDismissNoteAttempt?: (attempt: PendingDesignNoteAttempt) => void;
+  onDismissNoteAttempt?: DiscardPendingDesignNoteAttempt;
   onCancelUnbackedNote?: () => void;
   onOpenHistory?: (returnTo?: string, opener?: HTMLElement) => void;
 }
@@ -403,7 +403,7 @@ export function ProposalView({
     key: string, shown: StoredProposalAnswer, nextDraft: ProposalAnswerEdit, updateID?: string, earlier?: SubmittedAnswerDraft,
   ): StoredProposalAnswer {
     const storage = answerStorage(key, updateID);
-    if (undo.discarded?.slot === storage) undo.withdraw();
+    if (undo.slot === storage) undo.withdraw();
     const question = questions.find((item) => item.key === key)?.text ?? shown.question;
     const saved = editProposalAnswer(proposalAnswerEditTarget(storage, shown), nextDraft, question, earlier);
     setInlineDrafts((previous) => ({ ...previous, [storage]: saved }));
@@ -609,7 +609,7 @@ export function ProposalView({
         if (editingAnswer !== undefined) {
           draftChoice(activeQuestionKey, exactDraft, { ...activeDraft, ...nextDraft, attempt: undefined, previous }, editingUpdate, earlier);
         } else if (decisionKey === activeQuestionKey && activeQuestion !== undefined) {
-          if (undo.discarded?.slot === answerStorage(activeQuestionKey)) undo.withdraw();
+          if (undo.slot === answerStorage(activeQuestionKey)) undo.withdraw();
           forgetDraft(answerStorage(activeQuestionKey), activeDraft);
           onDraft(nextDraft, activeQuestion.text, earlier);
         } else {

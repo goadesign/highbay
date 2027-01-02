@@ -398,7 +398,7 @@
 }
 
 .build-failed-check > strong { overflow-wrap: anywhere; }
-.build-failed-check > .verification-reply { grid-column: 1 / -1; }
+.build-failed-check > :is(.verification-reply, .discarded-notice) { grid-column: 1 / -1; }
 
 .build-failure-meta {
   display: inline-flex;
