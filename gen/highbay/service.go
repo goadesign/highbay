@@ -10225,6 +10225,9 @@ type TerminalServerFrame struct {
 type TerminalTicketResult struct {
 	// Opaque single-use ticket valid for at most 30 seconds.
 	Ticket string
+	// Address of the terminal the ticket opens, so the workspace can verify the
+	// observed session.
+	TerminalID string
 	// UTC expiration timestamp of the ticket.
 	ExpiresAt string
 }
@@ -37536,6 +37539,9 @@ func validatejsonTerminalServerFrameTransport(value *jsonTerminalServerFrameTran
 type jsonTerminalTicketResultTransport struct {
 	// Opaque single-use ticket valid for at most 30 seconds.
 	Ticket *string `json:"ticket"`
+	// Address of the terminal the ticket opens, so the workspace can verify the
+	// observed session.
+	TerminalID *string `json:"terminal_id"`
 	// UTC expiration timestamp of the ticket.
 	ExpiresAt *string `json:"expires_at"`
 }
@@ -37548,12 +37554,20 @@ func validatejsonTerminalTicketResultTransport(value *jsonTerminalTicketResultTr
 	if value.Ticket == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("ticket", "body"))
 	}
+	if value.TerminalID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("terminal_id", "body"))
+	}
 	if value.ExpiresAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("expires_at", "body"))
 	}
 	if value.Ticket != nil {
 		if utf8.RuneCountInString(*value.Ticket) < 16 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.ticket", *value.Ticket, utf8.RuneCountInString(*value.Ticket), 16, true))
+		}
+	}
+	if value.TerminalID != nil {
+		if utf8.RuneCountInString(*value.TerminalID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.terminal_id", *value.TerminalID, utf8.RuneCountInString(*value.TerminalID), 1, true))
 		}
 	}
 	if value.ExpiresAt != nil {
@@ -55474,6 +55488,9 @@ func validateTerminalServerFrameOriginal(value *TerminalServerFrame) (err error)
 func validateTerminalTicketResultOriginal(value *TerminalTicketResult) (err error) {
 	if utf8.RuneCountInString(value.Ticket) < 16 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.ticket", value.Ticket, utf8.RuneCountInString(value.Ticket), 16, true))
+	}
+	if utf8.RuneCountInString(value.TerminalID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.terminal_id", value.TerminalID, utf8.RuneCountInString(value.TerminalID), 1, true))
 	}
 	err = goa.MergeErrors(err, goa.ValidateFormat("value.expires_at", value.ExpiresAt, goa.FormatDateTime))
 	return err
@@ -141625,8 +141642,9 @@ func EncodeTerminalTicketResult(in *TerminalTicketResult) ([]byte, error) {
 	var body *jsonTerminalTicketResultTransport
 	{
 		body = &jsonTerminalTicketResultTransport{
-			Ticket:    &in.Ticket,
-			ExpiresAt: &in.ExpiresAt,
+			Ticket:     &in.Ticket,
+			TerminalID: &in.TerminalID,
+			ExpiresAt:  &in.ExpiresAt,
 		}
 	}
 	if err := validatejsonTerminalTicketResultTransport(body); err != nil {
@@ -141657,8 +141675,9 @@ func ValidateTerminalTicketResultValue(in *TerminalTicketResult) error {
 	var body *jsonTerminalTicketResultTransport
 	{
 		body = &jsonTerminalTicketResultTransport{
-			Ticket:    &in.Ticket,
-			ExpiresAt: &in.ExpiresAt,
+			Ticket:     &in.Ticket,
+			TerminalID: &in.TerminalID,
+			ExpiresAt:  &in.ExpiresAt,
 		}
 	}
 	if err := validatejsonTerminalTicketResultTransport(body); err != nil {
@@ -141693,8 +141712,9 @@ func DecodeTerminalTicketResult(data []byte) (out *TerminalTicketResult, err err
 	}
 	{
 		out = &TerminalTicketResult{
-			Ticket:    *body.Ticket,
-			ExpiresAt: *body.ExpiresAt,
+			Ticket:     *body.Ticket,
+			TerminalID: *body.TerminalID,
+			ExpiresAt:  *body.ExpiresAt,
 		}
 	}
 	return out, nil
@@ -225042,6 +225062,13 @@ func validateTerminalTicketResultJSONValue(path string, value any, description s
 			); err != nil {
 				return err
 			}
+		case "terminal_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Address of the terminal the ticket opens, so the workspace can verify the observed session.",
+			); err != nil {
+				return err
+			}
 		case "ticket":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -225052,6 +225079,7 @@ func validateTerminalTicketResultJSONValue(path string, value any, description s
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"expires_at",
+				"terminal_id",
 				"ticket",
 			})
 		}
@@ -255973,6 +256001,9 @@ func checkTerminalTicketResultTerminalTicketResultValue(in *TerminalTicketResult
 	if in != nil {
 		if !utf8.ValidString(string(in.Ticket)) {
 			return generatedJSONChildPath("", "ticket", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.TerminalID)) {
+			return generatedJSONChildPath("", "terminal_id", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.ExpiresAt)) {
 			return generatedJSONChildPath("", "expires_at", false), fmt.Errorf("invalid UTF-8")

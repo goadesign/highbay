@@ -14,6 +14,8 @@ import {
   isReturningToDesignReading, resetWorkspaceScroll, workspaceWriteAvailability,
 } from "./ui";
 import { ProjectTabsHeader } from "./features/project/project-view";
+import { personReplyKey } from "./features/agents/message-draft";
+import { RespondPane } from "./features/respond/respond-pane";
 import { hasAgentAttentionWaiting, hasLiveManagedWork } from "./domain/roles";
 import { selectStageActivity } from "./workspace-stage-activity";
 import { activeRepositoryChecks, isUnblockedNewWorkspace } from "./domain/adoption";
@@ -26,7 +28,7 @@ import {
 import type { ChangeBuild, Operations, StudioSnapshot, TestFindings, WorkspaceOverview } from "./types";
 import { replyUnconfirmed } from "./transport";
 import { createAdoptionController, workspaceAfterDiscard } from "./workspace-adoption-controller";
-import { createAgentsController } from "./workspace-agents-controller";
+import { createAgentSurfaces } from "./workspace-agent-surfaces";
 import { createSetAsideController } from "./workspace-set-aside-controller";
 import { createBriefController } from "./workspace-brief-controller";
 import { createProposalAgreement } from "./workspace-agreement-review";
@@ -130,14 +132,8 @@ function openWorkspace(
     getAdoption: () => activeRepositoryChecks(workspace),
     getTesterCheckRecovery: () => workspace?.tester_check_recovery,
   });
-  const agents = createAgentsController({
-    draftScope,
-    request,
-    refresh,
-    render,
-    canAct: canSendChanges,
-    isSessionActive: sessionCtrl.isActive,
-  });
+  const { agents, response } = createAgentSurfaces({ draftScope, request, refresh, render,
+    canAct: canSendChanges, isSessionActive: sessionCtrl.isActive }, view, () => workspace);
   const brief = createBriefController({
     ...workspaceActions,
     draftScope,
@@ -397,6 +393,7 @@ function openWorkspace(
     agents.reconcileRoles(latest.team.roles, latest.waiting);
     if (refreshedCard && selected?.card?.design_updates !== undefined) companion.reconcileDesignUpdates(selected.card.change_id, selected.card.design_updates.items);
     reconnecting = false;
+    response.sync(latest);
     confirmServerContact(latest);
     readError = null;
     documentDrafts.resume();
@@ -944,6 +941,8 @@ function openWorkspace(
           buildStatus={heading} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey}
           adoption={adoption} request={request} agents={agents} companion={companion} onNavigate={navigate} onRender={render}
         />
+        <RespondPane controller={response} agents={agents} refresh={refresh} workspace={workspace} changes={changes}
+          serviceTitles={serviceTitles} singleServiceKey={singleServiceKey} disabled={disabled} draftKey={personReplyKey} />
         </DesignNoteEditorScope>
       </WorkspaceReloadContext.Provider>
       </AgreedDiagramExportContext.Provider>,

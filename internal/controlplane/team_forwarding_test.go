@@ -75,7 +75,7 @@ func TestTeamOperationsForwardToTheOwner(t *testing.T) {
 				return cp.CreateTerminalTicket(ctx, &genhighbay.CreateTerminalTicketPayload{Role: "guide", AgentHandle: "guide-fixture"})
 			},
 			calls:  []string{"ticket:guide"},
-			result: &genhighbay.TerminalTicketResult{Ticket: fixtureTerminalTicket, ExpiresAt: "2026-11-26T12:00:30Z"},
+			result: &genhighbay.TerminalTicketResult{Ticket: fixtureTerminalTicket, TerminalID: "fixture-terminal", ExpiresAt: "2026-11-26T12:00:30Z"},
 		},
 		{
 			name: "attach_role_terminal", streams: true,

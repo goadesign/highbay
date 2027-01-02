@@ -3251,9 +3251,9 @@ that finished its first assigned turn without using Highbay tools). A
 `role`, `handle`, and optional `service_key`, the `subject` (the change the
 question is about, or the project), the typed `question` text, and its
 Markdown `context`, which is empty if the asker provided none. **Needs you**
-shows the question alone. The agent's Activity shows both. The result also
+shows the question alone. **Respond** shows the question and its context. The result also
 includes `asked_at` and the saved Project channel post identity in `message`
-(`TeamMessageRef` with `channel`, `seq`, and `sent_at_ms`). A reply in Activity
+(`TeamMessageRef` with `channel`, `seq`, and `sent_at_ms`). A reply in Respond
 or in Project channel records the answer, wakes the asker, and clears the
 question from **Needs you**. It also clears when you choose **Dismiss** via
 [`dismiss_person_question`](#dismiss_person_question), or when the asker
@@ -7672,8 +7672,10 @@ the selected registered agent's terminal (`guide`, `skeptic`, `builder`,
 `test_writer`, or `test_repair`, requiring `agent_handle` from the observed team
 roster and optional `service_key` for a Builder slice), valid for up to 30
 seconds. Binding `agent_handle` prevents an older ticket from attaching to a
-replacement agent or repair attempt. Use the ticket in the
-query when upgrading `GET /team/roles/{role}/terminal` to a WebSocket.
+replacement agent or repair attempt. The result includes `terminal_id`, the
+address the ticket authorizes. Respond checks that this address belongs to
+the terminal associated with the prompt before connecting. Pass the ticket in
+the query when upgrading `GET /team/roles/{role}/terminal` to a WebSocket.
 Optional `cols` and `rows` set the initial size. Use `observe=true` for a
 server-enforced read-only attachment that ignores client input, resize,
 and focus frames and processes only flow-control credit frames.

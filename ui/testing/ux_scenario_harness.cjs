@@ -1881,7 +1881,7 @@ async function exerciseQueueScaleTray(tab, origin, captureDir, scenarioName, vie
 async function checkTrayReplyPosition(tab, origin, scenarioName, captureDir) {
   await evaluate(tab, `(() => {
     const row = document.querySelector('#highbay-needs-you-tray [data-kind="person_question"]');
-    const reply = Array.from(row.querySelectorAll("button")).find(button => button.textContent.trim() === "Reply");
+    const reply = Array.from(row.querySelectorAll("button")).find(button => button.textContent.trim() === "Respond");
     window.__queueFocusedReply = reply;
     reply.focus({ preventScroll: true });
   })()`);
@@ -2041,13 +2041,41 @@ async function selectDockTab(tab, name) {
   await waitForPaint(tab);
 }
 
+// openTerminalDockFromRespond takes a waiting agent from Respond to the normal terminal dock.
+async function openTerminalDockFromRespond(tab) {
+  const options = `document.querySelector('[data-detail-pane] [aria-label="Respond options"]')`;
+  const fullTerminal = `Array.from(document.querySelectorAll('[role="menuitem"]:not([data-disabled])'))
+    .find(item => /^(Open full terminal|View terminal)$/.test(item.textContent.trim()))`;
+  const restore = `document.querySelector('#highbay-agents [aria-label="Restore terminal"]')`;
+  if ((await until(tab, `Boolean(${options})`)).timed_out) throw new Error("Respond options did not open");
+  await evaluate(tab, `(${options}).focus(), (${options}).dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))`);
+  if ((await until(tab, `Boolean(${fullTerminal})`)).timed_out) throw new Error("Respond did not offer the full terminal");
+  const expanded = await evaluate(tab, `(() => {
+    const action = ${fullTerminal};
+    const willExpand = action.textContent.trim() === "Open full terminal";
+    action.click();
+    return willExpand;
+  })()`);
+  if (expanded) {
+    if ((await until(tab, `Boolean(${restore})`)).timed_out) throw new Error("The full terminal did not offer Restore terminal");
+    await evaluate(tab, `(${restore}).click()`);
+  }
+}
+
 // openActivityTerminal follows an available terminal action inside Activity.
 async function openActivityTerminal(tab) {
   await selectDockTab(tab, "Activity");
   const action = `Array.from(document.querySelectorAll('.activity-panel-content:not([hidden]) button'))
-    .find(button => /^Open .*terminal$/.test(button.textContent.trim()))`;
+    .find(button => /^(Open .*terminal|Respond)$/.test(button.textContent.trim()))`;
   if ((await until(tab, `!!(${action})`)).timed_out) throw new Error("Activity did not offer a terminal");
-  await evaluate(tab, `(${action}).click(), true`);
+  const responds = await evaluate(tab, `(() => {
+    const button = ${action};
+    const opensRespond = button.textContent.trim() === "Respond";
+    button.click();
+    return opensRespond;
+  })()`);
+  if (responds) await openTerminalDockFromRespond(tab);
   if ((await until(tab, 'document.querySelector(".workspace-terminal") !== null')).timed_out) {
     throw new Error("Activity did not open the terminal view");
   }
@@ -2253,25 +2281,12 @@ async function checkChannelMentions(tab, viewports, themes) {
 }
 
 // exerciseIdentityReply responds to an Architect @You question via either the
-// ArrivalToast or Needs you, checks keyboard access to the exact question's
-// composer, and compares the sent reply_to with the original channel post.
+// ArrivalToast or Needs you, checks the exact composer in Respond, and
+// compares the sent reply_to with the original channel post.
 async function exerciseIdentityReply(tab, question, answer, opts = {}) {
   const prefer = opts.prefer || "needs_you";
   let opened = "";
-  if (prefer === "arrival_toast") {
-    const toastReady = await until(tab, "document.querySelector('#highbay-arrival-toast') !== null", 5000);
-    if (toastReady.timed_out) {
-      throw new Error("identity-wake-spoof: ArrivalToast did not appear for question reply");
-    }
-    const reply = 'document.querySelector("#highbay-arrival-toast button[data-variant=primary]")';
-    const canReply = await evaluate(tab, `/^reply$/i.test((${reply}?.textContent ?? "").trim())`);
-    if (!canReply) {
-      throw new Error("identity-wake-spoof: Reply button missing on ArrivalToast");
-    }
-    await openWithoutOverlay(tab, `${reply}.click()`, "#highbay-arrival-toast",
-      "identity-wake-spoof: the arrival notice stayed over Activity after Reply");
-    opened = "arrival_toast";
-  } else {
+  async function openFromNeedsYou() {
     const toggleClicked = await evaluate(
       tab,
       `(() => {
@@ -2298,7 +2313,7 @@ async function exerciseIdentityReply(tab, question, answer, opts = {}) {
         const items = Array.from(document.querySelectorAll("#highbay-needs-you-tray .needs-you-tray-item[data-kind='person_question']"));
         const item = items.find((el) => el.querySelector(".needs-you-tray-summary")?.textContent.includes(${JSON.stringify(question)}));
         const btn = item?.querySelector("button[data-variant='secondary']");
-        if (!btn || !/^reply$/i.test((btn.textContent || "").trim())) return false;
+        if (!btn || !/^(Respond|Continue)$/.test((btn.textContent || "").trim())) return false;
         btn.click();
         return true;
       })()`
@@ -2306,23 +2321,34 @@ async function exerciseIdentityReply(tab, question, answer, opts = {}) {
     if (!clickedReply) {
       throw new Error("identity-wake-spoof: NeedsYouTray had no Architect Reply button");
     }
+  }
+  if (prefer === "arrival_toast") {
+    const toastReady = await until(tab, "document.querySelector('#highbay-arrival-toast') !== null", 5000);
+    if (toastReady.timed_out) {
+      throw new Error("identity-wake-spoof: ArrivalToast did not appear for question reply");
+    }
+    const reply = 'document.querySelector("#highbay-arrival-toast button[data-variant=primary]")';
+    const canReply = await evaluate(tab, `(${reply})?.textContent.trim() === "Respond"`);
+    if (!canReply) {
+      throw new Error("identity-wake-spoof: Reply button missing on ArrivalToast");
+    }
+    await openWithoutOverlay(tab, `${reply}.click()`, "#highbay-arrival-toast",
+      "identity-wake-spoof: the arrival notice stayed over Respond after Reply");
+    opened = "arrival_toast";
+  } else {
+    await openFromNeedsYou();
     opened = "needs_you";
   }
 
-  const scope = '#highbay-agents[data-tab=activity] [data-current-question]';
+  const scope = '[data-response-kind="question"]';
   const field = JSON.stringify(`${scope} textarea`);
   const send = JSON.stringify(`${scope} button[type=submit]:not(:disabled)`);
   const questionOpened = await until(tab, `(() => {
     const section = document.querySelector(${JSON.stringify(scope)});
-    return section !== null && document.activeElement === section &&
-      section.querySelector(".activity-panel-question-text")?.textContent.includes(${JSON.stringify(question)});
+    return section !== null && document.activeElement === document.querySelector(${field}) &&
+      section.querySelector(".response-question .channel-body")?.textContent.includes(${JSON.stringify(question)});
   })()`);
-  if (questionOpened.timed_out) throw new Error(`Reply from ${opened} did not focus the exact question in Activity`);
-  const tabKey = { key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 };
-  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...tabKey }, tab.sessionId);
-  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...tabKey }, tab.sessionId);
-  const composerFocused = await until(tab, `document.activeElement === document.querySelector(${field})`, 3000);
-  if (composerFocused.timed_out) throw new Error("Tab did not move from the question to its reply field");
+  if (questionOpened.timed_out) throw new Error(`Reply from ${opened} did not focus the exact composer in Respond`);
 
   if (opts.captureDir && opts.capturePrefix && opts.viewports && opts.themes) {
     await measureAndCaptureViewports(
@@ -2333,7 +2359,7 @@ async function exerciseIdentityReply(tab, question, answer, opts = {}) {
   const original = await evaluate(tab, `(() => {
     const section = document.querySelector(${JSON.stringify(scope)});
     const link = Array.from(section?.querySelectorAll("button") ?? [])
-      .find(button => button.textContent.trim() === "Open in Project channel");
+      .find(button => button.textContent.trim() === "Project channel");
     link?.click();
     return link !== undefined;
   })()`);
@@ -2347,7 +2373,10 @@ async function exerciseIdentityReply(tab, question, answer, opts = {}) {
   if (source.timed_out || !source.value.sender || !Number.isInteger(source.value.seq) || source.value.seq < 1) {
     throw new Error("The reply's source link did not focus the exact question post");
   }
-  await selectDockTab(tab, "Activity");
+  await openFromNeedsYou();
+  if ((await until(tab, `document.activeElement === document.querySelector(${field})`)).timed_out) {
+    throw new Error("Reopening the question did not focus its reply field");
+  }
   const typed = await evaluate(tab, `(() => {
     const ta = document.querySelector(${field});
     if (!ta) return false;
@@ -2357,7 +2386,7 @@ async function exerciseIdentityReply(tab, question, answer, opts = {}) {
     ta.dispatchEvent(new Event("input", { bubbles: true }));
     return true;
   })()`);
-  if (!typed) throw new Error("Activity did not keep the reply field after reading the original post");
+  if (!typed) throw new Error("Respond did not keep the reply field after reading the original post");
   if ((await until(tab, `Boolean(document.querySelector(${send}))`, 3000)).timed_out) {
     throw new Error("Send did not enable after typing the reply");
   }
@@ -2366,19 +2395,19 @@ async function exerciseIdentityReply(tab, question, answer, opts = {}) {
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...submitKey }, tab.sessionId);
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...submitKey }, tab.sessionId);
   const posted = await until(tab, `(() => {
-    const receipt = document.querySelector("[data-activity-reply-sent]");
-    return receipt?.textContent.startsWith("Reply sent") && document.activeElement === receipt &&
+    const receipt = document.querySelector(".response-confirmation");
+    return receipt?.textContent.includes("Sent to Architect") && document.activeElement === receipt &&
       document.querySelector(${field}) === null;
   })()`);
   if (posted.timed_out || tab.lastTeamReplyTo !== source.value.seq) {
     // Separate a refused or unanswered request, a missing receipt, and focus
     // that went elsewhere, from public fixture facts only.
     const page = await evaluate(tab, `(() => {
-      const receipt = document.querySelector("[data-activity-reply-sent]");
+      const receipt = document.querySelector(".response-confirmation");
       const active = document.activeElement;
       const dock = document.getElementById("highbay-agents");
       return {
-        receipt: receipt !== null, receiptSent: receipt?.textContent.startsWith("Reply sent") === true,
+        receipt: receipt !== null, receiptSent: receipt?.textContent.includes("Sent to Architect") === true,
         field: document.querySelector(${field}) !== null,
         receiptFocused: receipt !== null && active === receipt, bodyFocused: active === document.body,
         activeTag: active?.tagName ?? null, activeClass: String(active?.className ?? "").split(" ")[0],
@@ -2388,9 +2417,16 @@ async function exerciseIdentityReply(tab, question, answer, opts = {}) {
     const diagnostic = {
       status: tab.lastTeamStatus ?? null, network: tab.lastTeamFailure ?? null, focusBeforeSubmit, ...page,
     };
-    throw new Error(`Activity did not post a reply to question ${source.value.seq} and focus its receipt (sent ${tab.lastTeamReplyTo}): ${JSON.stringify(diagnostic)}`);
+    throw new Error(`Respond did not post a reply to question ${source.value.seq} and focus its receipt (sent ${tab.lastTeamReplyTo}): ${JSON.stringify(diagnostic)}`);
   }
   return { opened, sender: source.value.sender, sent: true, reply_prebound: true, composer_focused: true };
+}
+
+// Let Respond finish returning to the workspace before measuring the next server event.
+async function waitForReplyReturn(tab) {
+  const returned = await until(tab, 'document.querySelector("[data-response-pane]") === null');
+  if (returned.timed_out) throw new Error("Respond did not return to the workspace after sending the answer");
+  await waitForPaint(tab);
 }
 
 // exploreFailedDesignSubtabs visits all five Design Studio tabs on a broken Goa
@@ -4318,7 +4354,40 @@ async function checkTerminalOpenedWaiting(tab, reader, viewport, theme, captureD
     await evaluate(reader, 'document.getElementById("highbay-terminal-back").click()');
     for (const width of [viewport.width, 901, 601]) {
       await setViewportAndTheme(reader, { name: `waiting-${width}`, width, height: viewport.height }, theme);
-      if (width === viewport.width) await openBuilderTerminal(reader, "opened while waiting");
+      if (width === viewport.width) {
+        const respond = `Array.from(document.querySelectorAll('[data-build-row="service:catalog"] button'))
+          .find(button => button.textContent.trim() === "Respond")`;
+        const close = `Array.from(document.querySelectorAll('[data-build-row="service:catalog"] button'))
+          .find(button => button.textContent.trim() === "Close terminal")`;
+        if ((await until(reader, `Boolean(${respond})`)).timed_out) {
+          throw new Error("Builder · catalog has no Respond action while waiting");
+        }
+        await evaluate(reader, `(${respond}).click()`);
+        await openTerminalDockFromRespond(reader);
+        if ((await until(reader, `Boolean(${close})`)).timed_out) {
+          throw new Error("The waiting Builder's full terminal did not offer Close terminal from Build");
+        }
+        await evaluate(reader, `(${close}).click()`);
+        if ((await until(reader, `Boolean(${respond}) && !document.querySelector('[data-response-pane]') &&
+          !document.querySelector('#highbay-agents[data-state="open"] .workspace-terminal')`)).timed_out) {
+          throw new Error("Close terminal reopened Respond or left the Builder terminal open");
+        }
+        await evaluate(reader, `(${respond}).click()`);
+        await openTerminalDockFromRespond(reader);
+
+        const needsYou = 'document.querySelector("#highbay-needs-you-toggle")';
+        const trayResponse = `Array.from(document.querySelectorAll('#highbay-needs-you-tray .needs-you-tray-row button'))
+          .find(button => button.querySelector('strong')?.textContent.trim() === "Builder · catalog")`;
+        await evaluate(reader, `(${needsYou}).click()`);
+        if ((await until(reader, `Boolean(${trayResponse})`)).timed_out) {
+          throw new Error("Needs you did not offer the waiting Builder while its terminal was open");
+        }
+        await evaluate(reader, `(${trayResponse}).click()`);
+        if ((await until(reader, "document.querySelector('[data-response-pane]') !== null")).timed_out) {
+          throw new Error("Needs you closed the Builder's terminal without opening Respond");
+        }
+        await openTerminalDockFromRespond(reader);
+      }
       const room = await until(reader, `(() => {
         const r = ${terminalRoom};
         return r.waiting && r.height === r.minimum && r.rows >= 5 && r.inside && r.output;
@@ -9261,11 +9330,11 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         const activity = document.querySelector(".workspace-activity-panel");
         return pane?.querySelector(".build-attempt-card[data-tone=failed]")?.innerText.includes("Run #1") &&
           /Builder.*loans/.test(activity?.textContent ?? "") &&
-          Array.from(activity.querySelectorAll("button")).some(button => button.textContent.trim() === "Open terminal");
+          Array.from(activity.querySelectorAll("button")).some(button => button.textContent.trim() === "Respond");
       })()`);
       if (blocked.timed_out) throw new Error("Verify must show the failed attempt while Activity offers the blocked Loans Builder's terminal");
       const stageTerminal = await evaluate(tab, `Array.from(document.querySelectorAll("#build-stage-detail button"))
-        .some(button => button.textContent.trim() === "Open terminal")`);
+        .some(button => ["Open terminal", "Respond"].includes(button.textContent.trim()))`);
       if (stageTerminal) throw new Error("Verify duplicated the terminal action from Activity and Needs you");
       await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
       const needsYouWorker = `Array.from(document.querySelectorAll("#highbay-needs-you-tray .needs-you-tray-row button"))
@@ -9275,13 +9344,13 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       await evaluate(tab, `(${needsYouWorker}).click()`);
       const terminal = await until(tab, `(() => {
         const title = document.getElementById("build-tab-service:loans")?.getAttribute("aria-label");
-        const pane = document.querySelector("#highbay-agents[data-terminal] .workspace-terminal");
-        return pane?.getAttribute("aria-label") === "Builder · " + title + " terminal" &&
+        const pane = document.querySelector('[data-detail-pane]:has([data-response-kind="terminal"])');
+        return pane?.querySelector("h2")?.textContent === "Builder · " + title &&
           pane.querySelector(".xterm-rows")?.textContent.includes("Highbay scripted agent");
       })()`);
-      if (terminal.timed_out) throw new Error("Needs you must open the blocked Loans Builder's terminal");
-      await evaluate(tab, 'document.getElementById("highbay-terminal-back").click()');
-      await closeAgentsDock(tab);
+      if (terminal.timed_out) throw new Error("Needs you must open Respond on the blocked Loans Builder's terminal");
+      await evaluate(tab, `Array.from(document.querySelectorAll('[data-detail-pane]:has([data-response-pane]) .dp-close, [data-detail-pane]:has([data-response-pane]) .dp-back'))
+        .find(button => button.getClientRects().length > 0)?.click()`);
       // The repair waits on the person: Verify names the Builder whose terminal
       // waits for them and opens its row, which says why beside its terminal.
       const waiting = await until(tab, `(() => {
@@ -9360,7 +9429,13 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         { prefer: "needs_you" }
       );
       replyAction.request_count = tab.sentMessageRequests - sentBefore;
-      await evaluate(tab, 'document.querySelector("[data-activity-reply-sent] button").click()');
+      const opened = await evaluate(tab, `(() => {
+        const link = Array.from(document.querySelectorAll(".response-confirmation button"))
+          .find(button => button.textContent.trim() === "View reply in Project channel");
+        link?.click();
+        return link !== undefined;
+      })()`);
+      if (!opened) throw new Error("Respond did not offer a link to the posted answer");
       const channel = await until(tab, 'document.querySelector("#highbay-agents[data-tab=channel] .channel-line[data-highlighted]")?.textContent.includes("Expire reservations after 24 hours.")');
       if (channel.timed_out) throw new Error("The reopened project's reply receipt did not open the posted answer");
       await waitForRenderedVersion(tab, origin, `${scenarioName}/after-reply`);
@@ -9383,6 +9458,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         }
       );
       await waitForRenderedVersion(tab, origin, `${scenarioName}/after-user-reply`);
+      await waitForReplyReturn(tab);
     }
     if (scenarioName === "identity-wake-spoof" && state.step_name === "answer-observed") {
       await selectDockTab(tab, "Project channel");
@@ -9402,6 +9478,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         { prefer: "needs_you" }
       );
       await waitForRenderedVersion(tab, origin, `${scenarioName}/after-replacement-reply`);
+      await waitForReplyReturn(tab);
     }
     if (scenarioName === "identity-wake-spoof" && state.step_name === "lookalike-posted") {
       // Close the Agents dock before queue-scale-posted so the 16-item NeedsYouTray

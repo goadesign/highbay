@@ -30275,6 +30275,7 @@ paths:
                                 $ref: '#/components/schemas/TerminalTicketResult'
                             example:
                                 expires_at: "2005-06-22T18:38:56Z"
+                                terminal_id: u7b
                                 ticket: jcy
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -91351,6 +91352,11 @@ components:
                     description: UTC expiration timestamp of the ticket.
                     example: "2005-06-22T18:38:56Z"
                     format: date-time
+                terminal_id:
+                    type: string
+                    description: Address of the terminal the ticket opens, so the workspace can verify the observed session.
+                    example: u7b
+                    minLength: 1
                 ticket:
                     type: string
                     description: Opaque single-use ticket valid for at most 30 seconds.
@@ -91359,9 +91365,11 @@ components:
             description: Single-use short-lived ticket passed on the attach_role_terminal WebSocket upgrade query.
             example:
                 expires_at: "2005-06-22T18:38:56Z"
+                terminal_id: u7b
                 ticket: jcy
             required:
                 - ticket
+                - terminal_id
                 - expires_at
         TestCoverageReference:
             type: string
