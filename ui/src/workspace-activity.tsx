@@ -537,7 +537,7 @@ function SelectedAgentActivity({ selection, props, questions, active, reading, u
       actions: scopedQuestions.length > 0 || postedReplyID !== undefined ? actions : [...actions, {
         id: "channel", label: role === undefined ? "Project channel" : `Find ${name} in Project channel`,
         onClick: (event) => {
-          channelOpener.current = event.currentTarget;
+          rememberChannelOpener(event.currentTarget);
           if (role === undefined) agents.openChannel();
           else agents.focusAgentInChannel(role, undefined, workspace.team.recent_messages);
         },
@@ -559,8 +559,17 @@ function SelectedAgentActivity({ selection, props, questions, active, reading, u
       </>,
     },
   };
+  // The last scroll event can arrive after the click starts closing Activity.
+  function rememberChannelOpener(opener: HTMLButtonElement) {
+    channelOpener.current = opener;
+    const viewport = opener.closest<HTMLElement>(".activity-panel-details");
+    if (viewport !== null) {
+      reading.top = viewport.scrollTop;
+      reading.left = viewport.scrollLeft;
+    }
+  }
   function openQuestionPost(event: React.MouseEvent<HTMLButtonElement>, id: string) {
-    channelOpener.current = event.currentTarget;
+    rememberChannelOpener(event.currentTarget);
     agents.focusChannelMessage(id);
   }
   // Follow only a reply submitted from its editor or one of the editor's controls.

@@ -5917,6 +5917,7 @@ async function checkActivityChannelPost(tab, viewports, themes, captureDir) {
       })()`);
       throw new Error(`answer-receipt: Activity did not restore the selected post action: ${JSON.stringify(focus)}`);
     }
+    await waitForPaint(tab);
     const after = await evaluate(tab, geometry);
     if (Math.abs(after.top - before.top) > 1 || Math.abs(after.left - before.left) > 1 ||
         Math.abs(after.height - before.height) > 1 || Math.abs(after.stageBottom - before.stageBottom) > 1 ||

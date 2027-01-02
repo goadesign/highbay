@@ -130210,7 +130210,7 @@ onFocusHandled,
 terminalEntry,
 reading
 }) {
-let details2 = (0, import_react39.useId)(), list2 = (0, import_react39.useRef)(null), recoverFocus = useFocusOnRemoval(list2), overflowFooter = (0, import_react39.useRef)(null), moreWorkingButton = (0, import_react39.useRef)(null), arrivalAboveButton = (0, import_react39.useRef)(null), arrivalAbove = (0, import_react39.useRef)(void 0), [aboveLabel, setAboveLabel] = (0, import_react39.useState)(), [moreWorking, setMoreWorking] = (0, import_react39.useState)(null), rowPositions = (0, import_react39.useRef)(/* @__PURE__ */ new Map()), measureWorkingRows = (0, import_react39.useCallback)((viewport) => {
+let details2 = (0, import_react39.useId)(), list2 = (0, import_react39.useRef)(null), recoverFocus = useFocusOnRemoval(list2), overflowFooter = (0, import_react39.useRef)(null), moreWorkingButton = (0, import_react39.useRef)(null), arrivalAboveButton = (0, import_react39.useRef)(null), arrivalAbove = (0, import_react39.useRef)(void 0), [aboveLabel, setAboveLabel] = (0, import_react39.useState)(), [moreWorking, setMoreWorking] = (0, import_react39.useState)(null), rowPositions = (0, import_react39.useRef)(/* @__PURE__ */ new Map()), restoring = (0, import_react39.useRef)(!1), measureWorkingRows = (0, import_react39.useCallback)((viewport) => {
 let rows = window.getComputedStyle(viewport).gridAutoFlow !== "column" ? workingRowsBelow(viewport, overflowFooter.current?.offsetHeight ?? 0) : [], name = rows[0]?.querySelector(".activity-panel-role-title > strong")?.textContent, label = rows.length === 0 ? null : rows.length === 1 && name ? "".concat(name, " below") : "".concat(rows.length, " agents below");
 label === null && document.activeElement === moreWorkingButton.current && viewport.focus({ preventScroll: !0 }), setMoreWorking(label);
 let arrival = arrivalAbove.current, title = arrival?.querySelector(".activity-panel-role-title"), nameAbove = title?.querySelector("strong")?.textContent;
@@ -130218,7 +130218,16 @@ arrival !== void 0 && viewport.contains(arrival) && title != null && activityTit
 }, []);
 useIsomorphicLayoutEffect4(() => {
 let viewport = list2.current;
-!active || viewport === null || (viewport.scrollTop = reading.top, viewport.scrollLeft = reading.left);
+if (!active || viewport === null) return;
+let { top, left } = reading;
+if (viewport.scrollTop = top, viewport.scrollLeft = left, top === 0 && left === 0) return;
+restoring.current = !0;
+let frame = window.requestAnimationFrame(() => {
+viewport.scrollTop = top, viewport.scrollLeft = left, reading.top = viewport.scrollTop, reading.left = viewport.scrollLeft, restoring.current = !1;
+});
+return () => {
+window.cancelAnimationFrame(frame), restoring.current = !1;
+};
 }, [active, reading]), useIsomorphicLayoutEffect4(() => {
 let viewport = list2.current, focus2 = document.activeElement;
 if (!active || aboveLabel === void 0 || viewport === null || focus2 === null || !viewport.contains(focus2)) return;
@@ -130230,7 +130239,7 @@ if (!active || viewport === null || viewport.getClientRects().length === 0) retu
 let before = rowPositions.current, vertical = window.getComputedStyle(viewport).gridAutoFlow !== "column", after = rowOffsets(viewport, vertical);
 rowPositions.current = after;
 let arrival = focusHandle ? void 0 : keepFocusedActionVisible(viewport, before, after, vertical ? reading.top : reading.left, vertical);
-vertical && arrival !== void 0 && (arrivalAbove.current = arrival), focusHandle || arrival !== void 0 ? finishLiveLayout(viewport) : animateLiveLayout(before, after, viewport, "--dur-short", "--ease-standard", vertical ? "y" : "x"), reading.top = viewport.scrollTop, reading.left = viewport.scrollLeft;
+vertical && arrival !== void 0 && (arrivalAbove.current = arrival), focusHandle || arrival !== void 0 ? finishLiveLayout(viewport) : animateLiveLayout(before, after, viewport, "--dur-short", "--ease-standard", vertical ? "y" : "x"), restoring.current || (reading.top = viewport.scrollTop, reading.left = viewport.scrollLeft);
 }, [active, cards, focusHandle, reading]), useIsomorphicLayoutEffect4(() => {
 let viewport = list2.current;
 if (!active || viewport === null) return;
@@ -130269,7 +130278,7 @@ tabIndex: -1,
 onScroll: (event) => {
 if (!active) return;
 let viewport = event.currentTarget;
-reading.top = viewport.scrollTop, reading.left = viewport.scrollLeft, measureWorkingRows(viewport);
+restoring.current || (reading.top = viewport.scrollTop, reading.left = viewport.scrollLeft), measureWorkingRows(viewport);
 },
 children: [
 intro,
@@ -147140,7 +147149,7 @@ actions: scopedQuestions.length > 0 || postedReplyID !== void 0 ? actions : [...
 id: "channel",
 label: role === void 0 ? "Project channel" : "Find ".concat(name, " in Project channel"),
 onClick: (event) => {
-channelOpener.current = event.currentTarget, role === void 0 ? agents.openChannel() : agents.focusAgentInChannel(role, void 0, workspace.team.recent_messages);
+rememberChannelOpener(event.currentTarget), role === void 0 ? agents.openChannel() : agents.focusAgentInChannel(role, void 0, workspace.team.recent_messages);
 }
 }],
 questions: /* @__PURE__ */ (0, import_jsx_runtime111.jsxs)(import_jsx_runtime111.Fragment, { children: [
@@ -147165,8 +147174,13 @@ question.question_id
 ] })
 }
 };
+function rememberChannelOpener(opener) {
+channelOpener.current = opener;
+let viewport = opener.closest(".activity-panel-details");
+viewport !== null && (reading.top = viewport.scrollTop, reading.left = viewport.scrollLeft);
+}
 function openQuestionPost(event, id2) {
-channelOpener.current = event.currentTarget, agents.focusChannelMessage(id2);
+rememberChannelOpener(event.currentTarget), agents.focusChannelMessage(id2);
 }
 function followReplyFocus(questionID, form) {
 if (replyFocus.current?.watching.abort(), replyFocus.current = null, !active || !form.contains(document.activeElement)) return;

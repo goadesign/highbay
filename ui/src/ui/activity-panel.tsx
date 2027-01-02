@@ -147,6 +147,7 @@ export function ActivityDetails({
   const [aboveLabel, setAboveLabel] = useState<string>();
   const [moreWorking, setMoreWorking] = useState<string | null>(null);
   const rowPositions = useRef(new Map<HTMLElement, number>());
+  const restoring = useRef(false);
 
   // measureWorkingRows names the working agents below the visible ones and
   // the arrival above them. Only a panel that lists agents top to bottom can
@@ -178,8 +179,24 @@ export function ActivityDetails({
   useIsomorphicLayoutEffect(() => {
     const viewport = list.current;
     if (!active || viewport === null) return;
-    viewport.scrollTop = reading.top;
-    viewport.scrollLeft = reading.left;
+    const { top, left } = reading;
+    viewport.scrollTop = top;
+    viewport.scrollLeft = left;
+    if (top === 0 && left === 0) return;
+    restoring.current = true;
+    // The dock fits to its cards after its children mount. A larger initial
+    // scrollport can clamp a valid offset until the dock has its final size.
+    const frame = window.requestAnimationFrame(() => {
+      viewport.scrollTop = top;
+      viewport.scrollLeft = left;
+      reading.top = viewport.scrollTop;
+      reading.left = viewport.scrollLeft;
+      restoring.current = false;
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      restoring.current = false;
+    };
   }, [active, reading]);
 
   useIsomorphicLayoutEffect(() => {
@@ -206,8 +223,10 @@ export function ActivityDetails({
     if (vertical && arrival !== undefined) arrivalAbove.current = arrival;
     if (focusHandle || arrival !== undefined) finishLiveLayout(viewport);
     else animateLiveLayout(before, after, viewport, "--dur-short", "--ease-standard", vertical ? "y" : "x");
-    reading.top = viewport.scrollTop;
-    reading.left = viewport.scrollLeft;
+    if (!restoring.current) {
+      reading.top = viewport.scrollTop;
+      reading.left = viewport.scrollLeft;
+    }
   }, [active, cards, focusHandle, reading]);
 
   useIsomorphicLayoutEffect(() => {
@@ -264,8 +283,10 @@ export function ActivityDetails({
         onScroll={(event) => {
           if (!active) return;
           const viewport = event.currentTarget;
-          reading.top = viewport.scrollTop;
-          reading.left = viewport.scrollLeft;
+          if (!restoring.current) {
+            reading.top = viewport.scrollTop;
+            reading.left = viewport.scrollLeft;
+          }
           measureWorkingRows(viewport);
         }}>
         {intro}
