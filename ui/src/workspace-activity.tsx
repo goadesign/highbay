@@ -26,7 +26,7 @@ import { saveStoredValue, storedValue } from "./browser-storage";
 import { useCheckContactState } from "./server-contact";
 import { UnsentActivityReply } from "./features/agents/activity-reply-recovery";
 import { ActivityMessageComposer } from "./workspace-message-composer";
-import { personReplyKey, unavailablePersonReplies } from "./features/agents/message-draft";
+import { hasSavedQuestionDraft, personReplyKey, unavailablePersonReplies } from "./features/agents/message-draft";
 import type { AgentActivitySelection, AgentsController } from "./workspace-agents-controller";
 import { activityPreferenceKey, showsOpenBuild, type AgentsTab, type WorkspaceStageName } from "./workspace-route";
 
@@ -701,7 +701,7 @@ function AgentQuestion({ name, question, subjectTitle, primary, props, onRead, o
           onClick={(event) => {
             replyOpenedHere.current = true;
             agents.replyToPersonQuestion(workspace.team, question, event.currentTarget);
-          }}>Reply</Button>}
+          }}>{hasSavedQuestionDraft(agents.state.agentMessageDrafts, question) ? "Continue" : "Respond"}</Button>}
         <LinkButton variant="text" onClick={(event) => onRead(event, teamMessageRefID(question.message))}>
           Open in Project channel
         </LinkButton>

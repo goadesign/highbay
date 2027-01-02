@@ -50,6 +50,11 @@ export function personReplyKey(question: Pick<PersonQuestionRequest, "question_i
   return personReplyPrefix + question.question_id;
 }
 
+export function hasSavedQuestionDraft(drafts: ReadonlyMap<string, AgentMessageDraft>, question: PersonQuestionRequest): boolean {
+  const draft = drafts.get(personReplyKey(question));
+  return draft !== undefined && (draft.words !== "" || draft.fileKey !== undefined);
+}
+
 // unavailablePersonReplies returns drafts whose exact question is absent from
 // the saved workspace list. An unavailable transcript does not close a question.
 export function unavailablePersonReplies(
@@ -259,7 +264,7 @@ export function createActivityDraftActions(state: ActivityDraftState, host: Acti
       host.render();
       return false;
     }
-    const result = await host.request("send_team_message", { ...payload, attachments });
+    const result = await host.request("send_team_message", attachments === undefined ? payload : { ...payload, attachments });
     if (state.agentMessageDrafts.get(key) !== pending) return false;
     const posted = postedFromSend(result);
     if (posted !== undefined) {

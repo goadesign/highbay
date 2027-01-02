@@ -2462,6 +2462,7 @@ async function main() {
 // other end. Once the last prompt is answered, the same key returns to a heading.
 async function runRespondScenario(dt, input) {
   const tab = await openTab(dt);
+  let step = "opening the workspace";
   try {
     await setViewport(tab, 390, 844, true);
     await navigate(tab, `${input.origin}/views#link=${input.link}`);
@@ -2469,8 +2470,10 @@ async function runRespondScenario(dt, input) {
     const title = `(${pane})?.querySelector('h2')?.textContent`;
     const terminal = `(${pane})?.querySelector('[data-input-armed]')`;
     const ready = async (condition, message) => {
+      step = message;
       if ((await until(tab, condition)).timed_out) {
-        throw new Error(message + ": " + await evaluate(tab, "document.body.innerText.slice(-1800)"));
+        const page = await evaluate(tab, "document.body.innerText.slice(-1800)").catch(() => "Page text unavailable");
+        throw new Error(message + ": " + page);
       }
     };
     const enter = async (modifiers = 0) => {
@@ -2533,7 +2536,7 @@ async function runRespondScenario(dt, input) {
         };
       });
     })()`, "The reply file was not saved before reopening the page");
-    await dt.send("Page.reload", {}, tab.sessionId);
+    await reload(tab);
     await ready(`(${pane}) === null && document.querySelector('#highbay-needs-you-toggle') !== null`, "The question did not survive reloading");
     await enter(10);
     await ready(`(${words})?.value === 'Use the amount in these notes.' &&
@@ -2541,6 +2544,8 @@ async function runRespondScenario(dt, input) {
     await enter(2);
     await ready(`(${pane})?.querySelector('.response-confirmation')?.textContent.includes('Sent to Architect')`,
       "The reply did not show a recorded answer");
+  } catch (error) {
+    throw new Error(`Respond journey stopped at ${step}: ${error.message}`, { cause: error });
   } finally {
     await dt.send("Target.closeTarget", { targetId: tab.targetId });
   }

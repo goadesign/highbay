@@ -17,6 +17,7 @@ import { ReloadDraftDialog, UpdateBanner, type UpdateProgress } from "./features
 import { ProjectChannel } from "./features/agents/project-channel";
 import { QuickMessagePopover, type DeliveryStartAction } from "./features/agents/quick-message";
 import { ModelsView, RestartRoleDialog } from "./features/agents/models-view";
+import { hasSavedQuestionDraft } from "./features/agents/message-draft";
 import { DesignUpdates } from "./features/inspect/design-updates";
 import {
   ArrivalToast, Button, CopyRecoveryDialog, DetailPane, Icon, LinkButton, ModalDialog, NeedsYouTray,
@@ -852,6 +853,7 @@ export function WorkspaceNeedsYouTray({
       serviceTitles={serviceTitles}
       singleServiceKey={singleServiceKey}
       questionDismissals={agents.state.questionDismissals}
+      hasQuestionDraft={(req) => hasSavedQuestionDraft(agents.state.agentMessageDrafts, req)}
       onNavigate={(next, proposal) => onNavigate(next, null, { arrival: proposalReviewArrival(proposal) })}
       onOpenAgent={agents.toggleTerminal}
       onFocusAgent={(role, id) => agents.focusAgentInChannel(role, id, team.recent_messages)}

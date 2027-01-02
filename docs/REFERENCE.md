@@ -3237,9 +3237,9 @@ that finished its first assigned turn without using Highbay tools). A
 `role`, `handle`, and optional `service_key`, the `subject` (the change the
 question is about, or the project), the typed `question` text, and its
 Markdown `context`, which is empty if the asker provided none. **Needs you**
-shows the question alone. The agent's Activity shows both. The result also
+shows the question alone. **Respond** shows the question and its context. The result also
 includes `asked_at` and the saved Project channel post identity in `message`
-(`TeamMessageRef` with `channel`, `seq`, and `sent_at_ms`). A reply in Activity
+(`TeamMessageRef` with `channel`, `seq`, and `sent_at_ms`). A reply in Respond
 or in Project channel records the answer, wakes the asker, and clears the
 question from **Needs you**. It also clears when you choose **Dismiss** via
 [`dismiss_person_question`](#dismiss_person_question), or when the asker

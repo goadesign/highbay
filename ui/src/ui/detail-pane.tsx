@@ -300,10 +300,10 @@ export function DetailPane({
       data-reading-header={readingHeader === undefined ? undefined : true}
       data-has-parent={back === undefined ? undefined : true} aria-labelledby={headingID}
       onKeyDown={(event) => {
-        // Only the focused pane dismisses itself. A native dialog or an open
-        // menu still owns Escape and the focus it returns to.
+        // A terminal, native dialog, or open menu owns its own Escape key.
         if (event.key !== "Escape" || event.defaultPrevented ||
             !(event.target instanceof Node) || !event.currentTarget.contains(event.target) ||
+            (event.target instanceof Element && event.target.closest(".xterm") !== null) ||
             document.querySelector("dialog[open], [role=menu][data-state=open]") !== null) return;
         event.preventDefault();
         event.stopPropagation();

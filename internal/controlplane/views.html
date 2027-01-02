@@ -120671,7 +120671,7 @@ tabIndex: -1,
 "data-has-parent": back === void 0 ? void 0 : !0,
 "aria-labelledby": headingID2,
 onKeyDown: (event) => {
-event.key !== "Escape" || event.defaultPrevented || !(event.target instanceof Node) || !event.currentTarget.contains(event.target) || document.querySelector("dialog[open], [role=menu][data-state=open]") !== null || (event.preventDefault(), event.stopPropagation(), onClose());
+event.key !== "Escape" || event.defaultPrevented || !(event.target instanceof Node) || !event.currentTarget.contains(event.target) || event.target instanceof Element && event.target.closest(".xterm") !== null || document.querySelector("dialog[open], [role=menu][data-state=open]") !== null || (event.preventDefault(), event.stopPropagation(), onClose());
 },
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime51.jsxs)("header", { className: "dp-head", children: [
@@ -121472,6 +121472,7 @@ showChannelLink = !0,
 serviceTitles,
 singleServiceKey,
 questionDismissals,
+hasQuestionDraft,
 onNavigate,
 onOpenAgent,
 onFocusAgent,
@@ -121601,7 +121602,7 @@ disabled: disabled || disconnected,
 onClick: () => {
 closeForAction(), onReplyPersonQuestion(question);
 },
-children: "Reply"
+children: hasQuestionDraft?.(question) ? "Continue" : "Respond"
 }
 ),
 /* @__PURE__ */ (0, import_jsx_runtime58.jsx)(
@@ -121796,7 +121797,7 @@ children: /* @__PURE__ */ (0, import_jsx_runtime58.jsx)(Icon, { name: "close" })
 dismissal?.state === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime58.jsx)("p", { className: "workspace-error arrival-toast-error", children: dismissal.message }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)("div", { className: "arrival-toast-foot", children: [
 /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)("div", { className: "arrival-toast-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime58.jsx)(Button, { variant: "primary", disabled, onClick: () => onReply(request), children: "Reply" }),
+/* @__PURE__ */ (0, import_jsx_runtime58.jsx)(Button, { variant: "primary", disabled, onClick: () => onReply(request), children: "Respond" }),
 /* @__PURE__ */ (0, import_jsx_runtime58.jsx)(
 WorkspaceWriteButton,
 {
@@ -133829,6 +133830,10 @@ fileKey: typeof fileKey == "string" && fileKey.startsWith(storageKey + "/") ? fi
 function personReplyKey(question) {
 return personReplyPrefix + question.question_id;
 }
+function hasSavedQuestionDraft(drafts, question) {
+let draft = drafts.get(personReplyKey(question));
+return draft !== void 0 && (draft.words !== "" || draft.fileKey !== void 0);
+}
 function unavailablePersonReplies(drafts, questions) {
 let open2 = new Map(questions.map((question) => [personReplyKey(question), teamMessageRefKey(question.message)]));
 return Array.from(drafts).flatMap(([key, draft]) => !key.startsWith(personReplyPrefix) || draft.words === "" || draft.sending || draft.parent === void 0 || open2.get(key) === teamMessageRefKey(draft.parent) ? [] : [{ key, draft, parent: draft.parent }]);
@@ -133948,7 +133953,7 @@ attachments = draft.files?.length ? await encodeAttachments(draft.files) : void 
 } catch {
 return state.agentMessageDrafts.set(key, { ...draft, error: "A selected file could not be read. Remove it and attach it again." }), host.render(), !1;
 }
-let result = await host.request("send_team_message", { ...payload, attachments });
+let result = await host.request("send_team_message", attachments === void 0 ? payload : { ...payload, attachments });
 if (state.agentMessageDrafts.get(key) !== pending) return !1;
 let posted = postedFromSend(result);
 if (posted !== void 0)
@@ -147858,7 +147863,7 @@ disabled: unavailable,
 onClick: (event) => {
 replyOpenedHere.current = !0, agents.replyToPersonQuestion(workspace.team, question, event.currentTarget);
 },
-children: "Reply"
+children: hasSavedQuestionDraft(agents.state.agentMessageDrafts, question) ? "Continue" : "Respond"
 }
 ),
 /* @__PURE__ */ (0, import_jsx_runtime109.jsx)(LinkButton, { variant: "text", onClick: (event) => onRead(event, teamMessageRefID(question.message)), children: "Open in Project channel" })
@@ -149499,6 +149504,7 @@ showChannelLink,
 serviceTitles,
 singleServiceKey,
 questionDismissals: agents.state.questionDismissals,
+hasQuestionDraft: (req) => hasSavedQuestionDraft(agents.state.agentMessageDrafts, req),
 onNavigate: (next, proposal) => onNavigate(next, null, { arrival: proposalReviewArrival(proposal) }),
 onOpenAgent: agents.toggleTerminal,
 onFocusAgent: (role, id) => agents.focusAgentInChannel(role, id, team.recent_messages),

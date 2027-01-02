@@ -17840,7 +17840,7 @@ test("Build Activity reads and replies to the exact Architect question across tw
   workspace.waiting.pop();
   workspace.waiting.pop();
   assert.match(orderCard, /data-variant="ghost"[^>]*>Open terminal<\/button>/);
-  assert.match(terminalCard, /data-primary-action="true"[^>]*>Open terminal<\/button>/);
+  assert.match(terminalCard, /data-primary-action="true"[^>]*>Respond<\/button>/);
   agents.replyToPersonQuestion(team, ordersQuestion);
   const ordersView = render(agents);
   assert.match(ordersView, /activity-panel-selected/);
@@ -29746,6 +29746,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     "highbay-check-indeterminate",
     "highbay-check-settle",
     "highbay-pane-in",
+    "response-advance",
     // The rail pane's top travels on the window scroll timeline between
     // its measured resting position and the app bar (detail-pane.tsx
     // records the resting top; no scroll listener runs). top is the one
@@ -29922,8 +29923,8 @@ test("Project channel and live workspace rows preserve reading and focus", async
     onOpenTray: () => {},
   }));
   assert.ok(toastHtml.includes("Should reservations expire at closing time or after 24 hours?"));
-  assert.ok(toastHtml.includes(">Reply<") && toastHtml.includes(">Remove from Needs you<"),
-    "ArrivalToast exposes Reply and silent removal from Needs you");
+  assert.ok(toastHtml.includes(">Respond<") && toastHtml.includes(">Remove from Needs you<"),
+    "ArrivalToast exposes Respond and silent removal from Needs you");
   assert.equal(toastHtml.includes("Got it"), false,
     "ArrivalToast never uses ambiguous Got it wording");
   assert.ok(toastHtml.includes("+2 more in Needs you"),
@@ -30069,7 +30070,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
     assert.deepEqual(Array.from(host.querySelectorAll("[data-activity-role]"), (card) => card.dataset.activityRole),
       roster.map(({ handle }) => handle), "a warning from an arriving agent appends without moving the visible cards");
     assert.ok(dom.window.document.activeElement === message, "adding a card keeps the reader's focused action");
-    assert.equal(host.querySelector('[data-activity-role="builder-15"] [data-activity-recovery]').textContent, "Open terminal");
+    assert.equal(host.querySelector('[data-activity-role="builder-15"] [data-activity-recovery]').textContent, "Respond");
 
     await t.test("a new phone question takes precedence over the saved open Activity panel", () => {
       const { createAgentsController } = bundleModule("src/workspace-agents-controller.ts", domGlobals);
@@ -32753,7 +32754,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     assert.ok(detail().textContent.includes("Waiting for your input in its terminal."),
       "the recovery banner for a stopped worker leaves a waiting worker's reason in place");
 
-    // 6c. A waiting Builder says why beside Open terminal, in the last row of
+    // 6c. A waiting Builder says why beside Respond, in the last row of
     //     its detail: the reason appearing adds nothing above that row, so the
     //     checklist does not move. A reported reason reads as reported, and
     //     without a terminal button the sentence names the terminal.
@@ -32767,7 +32768,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       }));
     });
     const terminalRow = () => [...detail().children].find((child) =>
-      [...child.querySelectorAll("button")].some((button) => button.textContent === "Open terminal"));
+      [...child.querySelectorAll("button")].some((button) => button.textContent === "Respond"));
     const aboveTerminal = () => {
       const children = [...detail().children];
       return children.slice(0, children.indexOf(terminalRow())).map((child) => child.outerHTML);
@@ -32778,7 +32779,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     const settled = aboveTerminal();
     renderLoans(waitingLoans.blocker);
     assert.ok(terminalRow().textContent.includes("Waiting for your input."),
-      "the reason sits beside Open terminal, which already says where to answer");
+      "the reason sits beside Respond, which already says where to answer");
     assert.deepEqual(aboveTerminal(), settled, "the reason adds nothing above the terminal row");
     const permission = { ...waitingLoans.blocker, blocker: { kind: "needs_attention", reason: "permission" } };
     renderLoans(permission);
@@ -34347,7 +34348,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     React.act(() => { button("Open Loans").click(); });
     assert.equal(detail().getAttribute("data-build-row"), "service:loans");
     assert.ok(terminalRow()?.textContent.includes("Waiting for your input."), "the loans row holds the Builder's terminal and reason");
-    React.act(() => { button("Open terminal").click(); });
+    React.act(() => { button("Respond").click(); });
     React.act(() => { button("Message").click(); });
     React.act(() => { host.querySelector('[id="build-tab-service:catalog"]').click(); });
     assert.ok(detail().textContent.includes("Checked by Builder · Catalog."), "the checked row keeps who checked it");
@@ -34361,7 +34362,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       "the submitted tests replace the Tester's checklist");
     assert.ok(terminalRow()?.textContent.includes("Needs permission."),
       "the Tester's terminal and reason stay in its row after it submits");
-    React.act(() => { button("Open terminal").click(); });
+    React.act(() => { button("Respond").click(); });
     React.act(() => { button("Message").click(); });
     assert.deepEqual(actions, [
       ["terminal", "builder-1"], ["message", "builder", "loans"], ["terminal", "tester-1"], ["message", "test_writer", undefined],
@@ -34412,13 +34413,13 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     assert.ok(terminalRow()?.textContent.includes("Waiting for your input."),
       "the Builder's terminal and reason are in its row before it reads the repair");
     assert.ok(detail().querySelector('[aria-label="Builder checklist"]') === null, "no checklist from outside the Build");
-    React.act(() => { button("Open terminal").click(); });
+    React.act(() => { button("Respond").click(); });
     React.act(() => { button("Message").click(); });
     React.act(() => { host.querySelector('[id="build-tab-verify"]').click(); });
     React.act(() => { button("Open Acceptance tests").click(); });
     assert.ok(terminalRow()?.textContent.includes("Needs permission."),
       "the Tester's terminal and reason are in its row before it reads its assignment");
-    React.act(() => { button("Open terminal").click(); });
+    React.act(() => { button("Respond").click(); });
     assert.deepEqual(actions, [["terminal", "builder-1"], ["message", "builder", "loans"], ["terminal", "tester-1"]],
       "each action reaches the worker the blocker names");
   } finally {
@@ -36515,8 +36516,8 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       row.querySelector(".needs-you-tray-meta")?.textContent?.match(/Orders|Returns/)?.[0]), ["Orders", "Returns"],
       "the subject distinguishes identical prompts from one Architect");
     const trayReplyBtn = trayEl.querySelector('.needs-you-tray-item[data-kind="person_question"] button[data-variant="secondary"]');
-    assert.equal(trayReplyBtn?.textContent?.trim(), "Reply",
-      "NeedsYouTray per-row Reply button uses calm secondary emphasis rather than stacked primary buttons");
+    assert.equal(trayReplyBtn?.textContent?.trim(), "Respond",
+      "NeedsYouTray uses a secondary Respond button in each row");
     const readMsgBtn = Array.from(trayEl.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Read message");
     assert.ok(readMsgBtn !== undefined, "long 3-paragraph message in NeedsYouTray offers labeled Read message control");
     await React.act(async () => readMsgBtn.click());
