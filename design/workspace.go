@@ -150,16 +150,27 @@ var WorkspaceWorkingCopyReview = Type("WorkspaceWorkingCopyReview", func() {
 	Required("target_id", "review_id")
 })
 
+// WorkspaceServiceStartup identifies the startup review or retry the owner can open in Build.
+var WorkspaceServiceStartup = Type("WorkspaceServiceStartup", func() {
+	Description("Service startup on the current build needs the project owner to review its setup or address a failure before retrying.")
+	Attribute("target_id", BuildTargetID, "The exact open build target whose Verify detail shows the startup request.")
+	Attribute("action", String, "Review means the owner can approve a proposed setup. Retry means startup failed on the current verification inputs and the owner can address the failure and run verification again.", func() {
+		Enum("review", "retry")
+	})
+	Required("target_id", "action")
+})
+
 // WorkspaceAttention carries one actual request for the user's attention.
 var WorkspaceAttention = Type("WorkspaceAttention", func() {
 	Description("One request for the project owner's attention.")
-	OneOf("request", "The proposal waiting for Agreement or an architecture choice, incomplete review to retry, design question, Design update, agent request, person question, working copy review, or passing verdict.", func() {
+	OneOf("request", "The proposal waiting for Agreement or an architecture choice, incomplete review to retry, design question, Design update, agent request, person question, working copy review, service startup review or retry, or passing verdict.", func() {
 		TypeName("WorkspaceRequest")
 		Attribute("proposal", WorkspaceProposal)
 		Attribute("question", WorkspaceQuestion)
 		Attribute("design_update", WorkspaceDesignUpdate)
 		Attribute("agent", WorkspaceAgentRequest)
 		Attribute("working_copy_review", WorkspaceWorkingCopyReview)
+		Attribute("service_startup", WorkspaceServiceStartup)
 		Attribute("person_question", PersonQuestionRequest)
 		Attribute("verdict", WorkspaceVerdict)
 		Attribute("review_recovery", WorkspaceProposal, "Open this exact proposal's Overview to recover its incomplete review.")

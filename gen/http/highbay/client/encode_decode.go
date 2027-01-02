@@ -35529,6 +35529,15 @@ func unmarshalWorkspaceAttentionResponseBodyToHighbayWorkspaceAttention(v *Works
 		u := res.Request
 		u.SetWorkingCopyReview((*highbay.WorkspaceWorkingCopyReview)(obj))
 		res.Request = u
+	case "service_startup":
+		actual, _ := v.Request.AsServiceStartup()
+		var obj *highbay.WorkspaceServiceStartup
+		if actual != nil {
+			obj = unmarshalWorkspaceServiceStartupResponseBodyToHighbayWorkspaceServiceStartup(actual)
+		}
+		u := res.Request
+		u.SetServiceStartup((*highbay.WorkspaceServiceStartup)(obj))
+		res.Request = u
 	case "person_question":
 		actual, _ := v.Request.AsPersonQuestion()
 		var obj *highbay.PersonQuestionRequest
@@ -35612,6 +35621,18 @@ func unmarshalWorkspaceWorkingCopyReviewResponseBodyToHighbayWorkspaceWorkingCop
 	res := &highbay.WorkspaceWorkingCopyReview{
 		TargetID: highbay.BuildTargetID(*v.TargetID),
 		ReviewID: highbay.WorkingCopyReviewID(*v.ReviewID),
+	}
+
+	return res
+}
+
+// unmarshalWorkspaceServiceStartupResponseBodyToHighbayWorkspaceServiceStartup
+// builds a value of type *highbay.WorkspaceServiceStartup from a value of type
+// *WorkspaceServiceStartupResponseBody.
+func unmarshalWorkspaceServiceStartupResponseBodyToHighbayWorkspaceServiceStartup(v *WorkspaceServiceStartupResponseBody) *highbay.WorkspaceServiceStartup {
+	res := &highbay.WorkspaceServiceStartup{
+		TargetID: highbay.BuildTargetID(*v.TargetID),
+		Action:   *v.Action,
 	}
 
 	return res

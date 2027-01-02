@@ -11806,7 +11806,8 @@ type WorkspaceAgentRequest struct {
 type WorkspaceAttention struct {
 	// The proposal waiting for Agreement or an architecture choice, incomplete
 	// review to retry, design question, Design update, agent request, person
-	// question, working copy review, or passing verdict.
+	// question, working copy review, service startup review or retry, or passing
+	// verdict.
 	Request WorkspaceRequest
 }
 
@@ -12009,6 +12010,17 @@ type WorkspaceQuestion struct {
 	Summary string
 	// The exact proposed revision being reviewed.
 	RequestRevision string
+}
+
+// Service startup on the current build needs the project owner to review its
+// setup or address a failure before retrying.
+type WorkspaceServiceStartup struct {
+	// The exact open build target whose Verify detail shows the startup request.
+	TargetID BuildTargetID
+	// Review means the owner can approve a proposed setup. Retry means startup
+	// failed on the current verification inputs and the owner can address the
+	// failure and run verification again.
+	Action string
 }
 
 // A passing verification of the exact open build awaiting the user's review.
@@ -42505,7 +42517,8 @@ func validatejsonWorkspaceAgentRequestTransport(value *jsonWorkspaceAgentRequest
 type jsonWorkspaceAttentionTransport struct {
 	// The proposal waiting for Agreement or an architecture choice, incomplete
 	// review to retry, design question, Design update, agent request, person
-	// question, working copy review, or passing verdict.
+	// question, working copy review, service startup review or retry, or passing
+	// verdict.
 	Request *jsonWorkspaceRequestTransport `json:"request"`
 }
 
@@ -42555,6 +42568,13 @@ func validatejsonWorkspaceAttentionTransport(value *jsonWorkspaceAttentionTransp
 				actual, _ := value.Request.AsWorkingCopyReview()
 				if actual != nil {
 					if err2 := validatejsonWorkspaceWorkingCopyReviewTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "service_startup":
+				actual, _ := value.Request.AsServiceStartup()
+				if actual != nil {
+					if err2 := validatejsonWorkspaceServiceStartupTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -43261,6 +43281,38 @@ func validatejsonWorkspaceQuestionTransport(value *jsonWorkspaceQuestionTranspor
 	}
 	if value.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	return err
+}
+
+// jsonWorkspaceServiceStartupTransport stores JSON fields until they have been validated.
+type jsonWorkspaceServiceStartupTransport struct {
+	// The exact open build target whose Verify detail shows the startup request.
+	TargetID *jsonBuildTargetIDTransport `json:"target_id"`
+	// Review means the owner can approve a proposed setup. Retry means startup
+	// failed on the current verification inputs and the owner can address the
+	// failure and run verification again.
+	Action *string `json:"action"`
+}
+
+// validatejsonWorkspaceServiceStartupTransport checks decoded JSON before it becomes a service value.
+func validatejsonWorkspaceServiceStartupTransport(value *jsonWorkspaceServiceStartupTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if value.Action != nil {
+		if !(*value.Action == "review" || *value.Action == "retry") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *value.Action, []any{"review", "retry"}))
+		}
 	}
 	return err
 }
@@ -56774,6 +56826,13 @@ func validateWorkspaceAttentionOriginal(value *WorkspaceAttention) (err error) {
 					err = goa.MergeErrors(err, err2)
 				}
 			}
+		case "service_startup":
+			actual, _ := value.Request.AsServiceStartup()
+			if actual != nil {
+				if err2 := validateWorkspaceServiceStartupOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
 		case "person_question":
 			actual, _ := value.Request.AsPersonQuestion()
 			if actual != nil {
@@ -56798,6 +56857,15 @@ func validateWorkspaceAttentionOriginal(value *WorkspaceAttention) (err error) {
 func validateWorkspaceWorkingCopyReviewOriginal(value *WorkspaceWorkingCopyReview) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.target_id", string(value.TargetID), "^[0-9a-f]{32}$"))
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.review_id", string(value.ReviewID), "^[0-9a-f]{32}$"))
+	return err
+}
+
+// validateWorkspaceServiceStartupOriginal checks the original typed value before JSON conversion.
+func validateWorkspaceServiceStartupOriginal(value *WorkspaceServiceStartup) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.target_id", string(value.TargetID), "^[0-9a-f]{32}$"))
+	if !(value.Action == "review" || value.Action == "retry") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.action", value.Action, []any{"review", "retry"}))
+	}
 	return err
 }
 
@@ -76986,6 +77054,7 @@ type jsonWorkspaceRequestTransport struct {
 	DesignUpdate      *jsonWorkspaceDesignUpdateTransport
 	Agent             *jsonWorkspaceAgentRequestTransport
 	WorkingCopyReview *jsonWorkspaceWorkingCopyReviewTransport
+	ServiceStartup    *jsonWorkspaceServiceStartupTransport
 	PersonQuestion    *jsonPersonQuestionRequestTransport
 	Verdict           *jsonWorkspaceVerdictTransport
 	ReviewRecovery    *jsonWorkspaceProposalTransport
@@ -77000,6 +77069,7 @@ const (
 	jsonWorkspaceRequestTransportKindDesignUpdate      jsonWorkspaceRequestTransportKind = "design_update"
 	jsonWorkspaceRequestTransportKindAgent             jsonWorkspaceRequestTransportKind = "agent"
 	jsonWorkspaceRequestTransportKindWorkingCopyReview jsonWorkspaceRequestTransportKind = "working_copy_review"
+	jsonWorkspaceRequestTransportKindServiceStartup    jsonWorkspaceRequestTransportKind = "service_startup"
 	jsonWorkspaceRequestTransportKindPersonQuestion    jsonWorkspaceRequestTransportKind = "person_question"
 	jsonWorkspaceRequestTransportKindVerdict           jsonWorkspaceRequestTransportKind = "verdict"
 	jsonWorkspaceRequestTransportKindReviewRecovery    jsonWorkspaceRequestTransportKind = "review_recovery"
@@ -77105,6 +77175,25 @@ func (u *jsonWorkspaceRequestTransport) SetWorkingCopyReview(value *jsonWorkspac
 	u.WorkingCopyReview = value
 }
 
+// newjsonWorkspaceRequestTransportServiceStartup creates jsonWorkspaceRequestTransport with its service_startup branch selected.
+func newjsonWorkspaceRequestTransportServiceStartup(value *jsonWorkspaceServiceStartupTransport) jsonWorkspaceRequestTransport {
+	return jsonWorkspaceRequestTransport{kind: jsonWorkspaceRequestTransportKindServiceStartup, ServiceStartup: value}
+}
+
+// AsServiceStartup returns the service_startup branch when it is selected.
+func (u jsonWorkspaceRequestTransport) AsServiceStartup() (_ *jsonWorkspaceServiceStartupTransport, ok bool) {
+	if u.kind != jsonWorkspaceRequestTransportKindServiceStartup {
+		return
+	}
+	return u.ServiceStartup, true
+}
+
+// SetServiceStartup selects the service_startup branch.
+func (u *jsonWorkspaceRequestTransport) SetServiceStartup(value *jsonWorkspaceServiceStartupTransport) {
+	u.kind = jsonWorkspaceRequestTransportKindServiceStartup
+	u.ServiceStartup = value
+}
+
 // newjsonWorkspaceRequestTransportPersonQuestion creates jsonWorkspaceRequestTransport with its person_question branch selected.
 func newjsonWorkspaceRequestTransportPersonQuestion(value *jsonPersonQuestionRequestTransport) jsonWorkspaceRequestTransport {
 	return jsonWorkspaceRequestTransport{kind: jsonWorkspaceRequestTransportKindPersonQuestion, PersonQuestion: value}
@@ -77190,6 +77279,11 @@ func (u jsonWorkspaceRequestTransport) Validate() error {
 			return goa.MissingFieldError("value", "jsonWorkspaceRequestTransport")
 		}
 		return nil
+	case jsonWorkspaceRequestTransportKindServiceStartup:
+		if u.ServiceStartup == nil {
+			return goa.MissingFieldError("value", "jsonWorkspaceRequestTransport")
+		}
+		return nil
 	case jsonWorkspaceRequestTransportKindPersonQuestion:
 		if u.PersonQuestion == nil {
 			return goa.MissingFieldError("value", "jsonWorkspaceRequestTransport")
@@ -77208,7 +77302,7 @@ func (u jsonWorkspaceRequestTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("type", "jsonWorkspaceRequestTransport")
 	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonWorkspaceRequestTransportKindProposal), string(jsonWorkspaceRequestTransportKindQuestion), string(jsonWorkspaceRequestTransportKindDesignUpdate), string(jsonWorkspaceRequestTransportKindAgent), string(jsonWorkspaceRequestTransportKindWorkingCopyReview), string(jsonWorkspaceRequestTransportKindPersonQuestion), string(jsonWorkspaceRequestTransportKindVerdict), string(jsonWorkspaceRequestTransportKindReviewRecovery)})
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonWorkspaceRequestTransportKindProposal), string(jsonWorkspaceRequestTransportKindQuestion), string(jsonWorkspaceRequestTransportKindDesignUpdate), string(jsonWorkspaceRequestTransportKindAgent), string(jsonWorkspaceRequestTransportKindWorkingCopyReview), string(jsonWorkspaceRequestTransportKindServiceStartup), string(jsonWorkspaceRequestTransportKindPersonQuestion), string(jsonWorkspaceRequestTransportKindVerdict), string(jsonWorkspaceRequestTransportKindReviewRecovery)})
 	}
 }
 
@@ -77229,6 +77323,8 @@ func (u jsonWorkspaceRequestTransport) MarshalJSON() ([]byte, error) {
 		value = u.Agent
 	case jsonWorkspaceRequestTransportKindWorkingCopyReview:
 		value = u.WorkingCopyReview
+	case jsonWorkspaceRequestTransportKindServiceStartup:
+		value = u.ServiceStartup
 	case jsonWorkspaceRequestTransportKindPersonQuestion:
 		value = u.PersonQuestion
 	case jsonWorkspaceRequestTransportKindVerdict:
@@ -77316,6 +77412,15 @@ func (u *jsonWorkspaceRequestTransport) UnmarshalJSON(data []byte) error {
 		}
 		u.kind = jsonWorkspaceRequestTransportKindWorkingCopyReview
 		u.WorkingCopyReview = value
+	case string(jsonWorkspaceRequestTransportKindServiceStartup):
+		var value *jsonWorkspaceServiceStartupTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonWorkspaceRequestTransportKindServiceStartup
+		u.ServiceStartup = value
 	case string(jsonWorkspaceRequestTransportKindPersonQuestion):
 		var value *jsonPersonQuestionRequestTransport
 		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
@@ -77344,7 +77449,7 @@ func (u *jsonWorkspaceRequestTransport) UnmarshalJSON(data []byte) error {
 		u.kind = jsonWorkspaceRequestTransportKindReviewRecovery
 		u.ReviewRecovery = value
 	default:
-		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonWorkspaceRequestTransportKindProposal), string(jsonWorkspaceRequestTransportKindQuestion), string(jsonWorkspaceRequestTransportKindDesignUpdate), string(jsonWorkspaceRequestTransportKindAgent), string(jsonWorkspaceRequestTransportKindWorkingCopyReview), string(jsonWorkspaceRequestTransportKindPersonQuestion), string(jsonWorkspaceRequestTransportKindVerdict), string(jsonWorkspaceRequestTransportKindReviewRecovery)})
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonWorkspaceRequestTransportKindProposal), string(jsonWorkspaceRequestTransportKindQuestion), string(jsonWorkspaceRequestTransportKindDesignUpdate), string(jsonWorkspaceRequestTransportKindAgent), string(jsonWorkspaceRequestTransportKindWorkingCopyReview), string(jsonWorkspaceRequestTransportKindServiceStartup), string(jsonWorkspaceRequestTransportKindPersonQuestion), string(jsonWorkspaceRequestTransportKindVerdict), string(jsonWorkspaceRequestTransportKindReviewRecovery)})
 	}
 	return u.Validate()
 }
@@ -154653,6 +154758,15 @@ func EncodeWorkspaceAttention(in *WorkspaceAttention) ([]byte, error) {
 			u := requestValue
 			u.SetWorkingCopyReview((*jsonWorkspaceWorkingCopyReviewTransport)(obj))
 			requestValue = u
+		case "service_startup":
+			actual, _ := in.Request.AsServiceStartup()
+			var obj *jsonWorkspaceServiceStartupTransport
+			if actual != nil {
+				obj = encodeWorkspaceServiceStartupToWorkspaceServiceStartupTransport(actual)
+			}
+			u := requestValue
+			u.SetServiceStartup((*jsonWorkspaceServiceStartupTransport)(obj))
+			requestValue = u
 		case "person_question":
 			actual, _ := in.Request.AsPersonQuestion()
 			var obj *jsonPersonQuestionRequestTransport
@@ -154757,6 +154871,15 @@ func ValidateWorkspaceAttentionValue(in *WorkspaceAttention) error {
 			}
 			u := requestValue
 			u.SetWorkingCopyReview((*jsonWorkspaceWorkingCopyReviewTransport)(obj))
+			requestValue = u
+		case "service_startup":
+			actual, _ := in.Request.AsServiceStartup()
+			var obj *jsonWorkspaceServiceStartupTransport
+			if actual != nil {
+				obj = encodeWorkspaceServiceStartupToWorkspaceServiceStartupTransport(actual)
+			}
+			u := requestValue
+			u.SetServiceStartup((*jsonWorkspaceServiceStartupTransport)(obj))
 			requestValue = u
 		case "person_question":
 			actual, _ := in.Request.AsPersonQuestion()
@@ -154865,6 +154988,15 @@ func DecodeWorkspaceAttention(data []byte) (out *WorkspaceAttention, err error) 
 			}
 			u := out.Request
 			u.SetWorkingCopyReview((*WorkspaceWorkingCopyReview)(obj))
+			out.Request = u
+		case "service_startup":
+			actual, _ := body.Request.AsServiceStartup()
+			var obj *WorkspaceServiceStartup
+			if actual != nil {
+				obj = decodeWorkspaceServiceStartupTransportToWorkspaceServiceStartup(actual)
+			}
+			u := out.Request
+			u.SetServiceStartup((*WorkspaceServiceStartup)(obj))
 			out.Request = u
 		case "person_question":
 			actual, _ := body.Request.AsPersonQuestion()
@@ -156537,6 +156669,94 @@ func DecodeWorkspaceQuestion(data []byte) (out *WorkspaceQuestion, err error) {
 	return out, nil
 }
 
+// EncodeWorkspaceServiceStartup turns a service value into JSON using the field names in the Goa design.
+func EncodeWorkspaceServiceStartup(in *WorkspaceServiceStartup) ([]byte, error) {
+	if err := checkWorkspaceServiceStartupValue(in); err != nil {
+		return nil, fmt.Errorf("encode WorkspaceServiceStartup JSON: %w", err)
+	}
+	if err := validateWorkspaceServiceStartupOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate WorkspaceServiceStartup value: %w", err)
+	}
+	var body *jsonWorkspaceServiceStartupTransport
+	{
+		body = &jsonWorkspaceServiceStartupTransport{
+			Action: &in.Action,
+		}
+		targetID := jsonBuildTargetIDTransport(in.TargetID)
+		body.TargetID = &targetID
+	}
+	if err := validatejsonWorkspaceServiceStartupTransport(body); err != nil {
+		return nil, fmt.Errorf("validate WorkspaceServiceStartup JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode WorkspaceServiceStartup JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateWorkspaceServiceStartupValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateWorkspaceServiceStartupValue(in *WorkspaceServiceStartup) error {
+	if err := checkWorkspaceServiceStartupValue(in); err != nil {
+		return fmt.Errorf("validate WorkspaceServiceStartup value: %w", err)
+	}
+	if err := validateWorkspaceServiceStartupOriginal(in); err != nil {
+		return fmt.Errorf("validate WorkspaceServiceStartup value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "WorkspaceServiceStartup")
+	}
+
+	var body *jsonWorkspaceServiceStartupTransport
+	{
+		body = &jsonWorkspaceServiceStartupTransport{
+			Action: &in.Action,
+		}
+		targetID := jsonBuildTargetIDTransport(in.TargetID)
+		body.TargetID = &targetID
+	}
+	if err := validatejsonWorkspaceServiceStartupTransport(body); err != nil {
+		return fmt.Errorf("validate WorkspaceServiceStartup value: %w", err)
+	}
+	return nil
+}
+
+// DecodeWorkspaceServiceStartup checks JSON field names from the Goa design and returns a service value.
+func DecodeWorkspaceServiceStartup(data []byte) (out *WorkspaceServiceStartup, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode WorkspaceServiceStartup JSON: %w", err)
+	}
+	if err := validateWorkspaceAttentionJSONValue7("", root, ""); err != nil {
+		return out, fmt.Errorf("decode WorkspaceServiceStartup JSON: %w", err)
+	}
+	var body *jsonWorkspaceServiceStartupTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode WorkspaceServiceStartup JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode WorkspaceServiceStartup JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode WorkspaceServiceStartup JSON after first value: %w", err)
+	}
+	if err := validatejsonWorkspaceServiceStartupTransport(body); err != nil {
+		return out, fmt.Errorf("validate WorkspaceServiceStartup JSON: %w", err)
+	}
+	{
+		out = &WorkspaceServiceStartup{
+			TargetID: BuildTargetID(*body.TargetID),
+			Action:   *body.Action,
+		}
+	}
+	return out, nil
+}
+
 // EncodeWorkspaceVerdict turns a service value into JSON using the field names in the Goa design.
 func EncodeWorkspaceVerdict(in *WorkspaceVerdict) ([]byte, error) {
 	if err := checkWorkspaceVerdictValue(in); err != nil {
@@ -156624,7 +156844,7 @@ func DecodeWorkspaceVerdict(data []byte) (out *WorkspaceVerdict, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode WorkspaceVerdict JSON: %w", err)
 	}
-	if err := validateWorkspaceAttentionJSONValue7("", root, ""); err != nil {
+	if err := validateWorkspaceAttentionJSONValue8("", root, ""); err != nil {
 		return out, fmt.Errorf("decode WorkspaceVerdict JSON: %w", err)
 	}
 	var body *jsonWorkspaceVerdictTransport
@@ -166328,6 +166548,15 @@ func decodeWorkspaceAttentionTransportToWorkspaceAttention(v *jsonWorkspaceAtten
 		u := res.Request
 		u.SetWorkingCopyReview((*WorkspaceWorkingCopyReview)(obj))
 		res.Request = u
+	case "service_startup":
+		actual, _ := v.Request.AsServiceStartup()
+		var obj *WorkspaceServiceStartup
+		if actual != nil {
+			obj = decodeWorkspaceServiceStartupTransportToWorkspaceServiceStartup(actual)
+		}
+		u := res.Request
+		u.SetServiceStartup((*WorkspaceServiceStartup)(obj))
+		res.Request = u
 	case "person_question":
 		actual, _ := v.Request.AsPersonQuestion()
 		var obj *PersonQuestionRequest
@@ -166572,6 +166801,15 @@ func decodeWorkspaceQuestionTransportToWorkspaceQuestion(v *jsonWorkspaceQuestio
 		ChangeID:        *v.ChangeID,
 		Summary:         *v.Summary,
 		RequestRevision: *v.RequestRevision,
+	}
+
+	return res
+}
+
+func decodeWorkspaceServiceStartupTransportToWorkspaceServiceStartup(v *jsonWorkspaceServiceStartupTransport) *WorkspaceServiceStartup {
+	res := &WorkspaceServiceStartup{
+		TargetID: BuildTargetID(*v.TargetID),
+		Action:   *v.Action,
 	}
 
 	return res
@@ -180175,6 +180413,15 @@ func encodeWorkspaceAttentionToWorkspaceAttentionTransport(v *WorkspaceAttention
 		u := requestValue
 		u.SetWorkingCopyReview((*jsonWorkspaceWorkingCopyReviewTransport)(obj))
 		requestValue = u
+	case "service_startup":
+		actual, _ := v.Request.AsServiceStartup()
+		var obj *jsonWorkspaceServiceStartupTransport
+		if actual != nil {
+			obj = encodeWorkspaceServiceStartupToWorkspaceServiceStartupTransport(actual)
+		}
+		u := requestValue
+		u.SetServiceStartup((*jsonWorkspaceServiceStartupTransport)(obj))
+		requestValue = u
 	case "person_question":
 		actual, _ := v.Request.AsPersonQuestion()
 		var obj *jsonPersonQuestionRequestTransport
@@ -180454,6 +180701,16 @@ func encodeWorkspaceQuestionToWorkspaceQuestionTransport(v *WorkspaceQuestion) *
 		Summary:         &v.Summary,
 		RequestRevision: &v.RequestRevision,
 	}
+
+	return res
+}
+
+func encodeWorkspaceServiceStartupToWorkspaceServiceStartupTransport(v *WorkspaceServiceStartup) *jsonWorkspaceServiceStartupTransport {
+	res := &jsonWorkspaceServiceStartupTransport{
+		Action: &v.Action,
+	}
+	targetID := jsonBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
 
 	return res
 }
@@ -229003,7 +229260,7 @@ func validateWorkspaceAttentionJSONValue(path string, value any, description str
 		case "request":
 			if err := validateWorkspaceAttentionJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The proposal waiting for Agreement or an architecture choice, incomplete review to retry, design question, Design update, agent request, person question, working copy review, or passing verdict.",
+				typed[key], "The proposal waiting for Agreement or an architecture choice, incomplete review to retry, design question, Design update, agent request, person question, working copy review, service startup review or retry, or passing verdict.",
 			); err != nil {
 				return err
 			}
@@ -229053,10 +229310,12 @@ func validateWorkspaceAttentionJSONValue2(path string, value any, description st
 		return validateWorkspaceAgentRequestJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
 	case "working_copy_review":
 		return validateWorkspaceAttentionJSONValue6(generatedJSONChildPath(path, "value", false), branch, "")
+	case "service_startup":
+		return validateWorkspaceAttentionJSONValue7(generatedJSONChildPath(path, "value", false), branch, "")
 	case "person_question":
 		return validatePersonQuestionRequestJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
 	case "verdict":
-		return validateWorkspaceAttentionJSONValue7(generatedJSONChildPath(path, "value", false), branch, "")
+		return validateWorkspaceAttentionJSONValue8(generatedJSONChildPath(path, "value", false), branch, "")
 	case "review_recovery":
 		return validateWorkspaceAttentionJSONValue3(generatedJSONChildPath(path, "value", false), branch, "Open this exact proposal's Overview to recover its incomplete review.")
 	default:
@@ -229290,6 +229549,50 @@ func validateWorkspaceAttentionJSONValue6(path string, value any, description st
 
 // validateWorkspaceAttentionJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateWorkspaceAttentionJSONValue7(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "action":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Review means the owner can approve a proposed setup. Retry means startup failed on the current verification inputs and the owner can address the failure and run verification again.",
+			); err != nil {
+				return err
+			}
+		case "target_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The exact open build target whose Verify detail shows the startup request.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"action",
+				"target_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateWorkspaceAttentionJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateWorkspaceAttentionJSONValue8(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -259034,6 +259337,12 @@ func checkWorkspaceAttentionWorkspaceAttentionValue(in *WorkspaceAttention, acti
 				return generatedJSONChildPath(generatedJSONChildPath("", "request", false), "value", false) + suffix, err
 			}
 		}
+		if branch1, ok := in.Request.AsServiceStartup(); ok {
+			_ = branch1
+			if suffix, err := checkWorkspaceAttentionWorkspaceServiceStartupValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "request", false), "value", false) + suffix, err
+			}
+		}
 		if branch1, ok := in.Request.AsPersonQuestion(); ok {
 			_ = branch1
 			if suffix, err := checkPersonQuestionRequestPersonQuestionRequestValue(branch1, active); err != nil {
@@ -259153,6 +259462,27 @@ func checkWorkspaceAttentionWorkspaceWorkingCopyReviewValue(in *WorkspaceWorking
 		}
 		if suffix, err := checkBuildTargetProgressWorkingCopyReviewIDValue(in.ReviewID, active); err != nil {
 			return generatedJSONChildPath("", "review_id", false) + suffix, err
+		}
+	}
+	return "", nil
+}
+
+// checkWorkspaceAttentionWorkspaceServiceStartupValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkWorkspaceAttentionWorkspaceServiceStartupValue(in *WorkspaceServiceStartup, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkAgentBuildReportSubjectBuildTargetIDValue(in.TargetID, active); err != nil {
+			return generatedJSONChildPath("", "target_id", false) + suffix, err
+		}
+		if !utf8.ValidString(string(in.Action)) {
+			return generatedJSONChildPath("", "action", false), fmt.Errorf("invalid UTF-8")
 		}
 	}
 	return "", nil
@@ -259607,6 +259937,18 @@ func checkWorkspaceQuestionValue(in *WorkspaceQuestion) error {
 	}
 	active := make(map[any]bool)
 	if suffix, err := checkWorkspaceAttentionWorkspaceQuestionValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkWorkspaceServiceStartupValue checks text and cycles before conversion.
+func checkWorkspaceServiceStartupValue(in *WorkspaceServiceStartup) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkWorkspaceAttentionWorkspaceServiceStartupValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil

@@ -770,6 +770,67 @@ func TestWorkspaceKeepsReadableChangesWhenABriefIsDamaged(t *testing.T) {
 	assert.Equal(t, initial.Version, woke.Version)
 }
 
+// TestWorkspaceServiceStartupRequests covers which saved startup states add
+// one request for the current build target and which add none.
+func TestWorkspaceServiceStartupRequests(t *testing.T) {
+	t.Parallel()
+	const id genhighbay.BuildTargetID = "11111111111111111111111111111111"
+	update := &genhighbay.ServiceStartupStatus{
+		Progress: genhighbay.NewServiceStartupProgressUpdateReview(&genhighbay.ServiceStartupUpdateReview{}),
+	}
+	currentFailure := &genhighbay.BuildVerificationProgress{
+		LatestAttempt: &genhighbay.VerificationAttempt{
+			InputsCurrent: true, StartupFailure: &genhighbay.VerificationStartupFailure{Resource: "shop"},
+		},
+	}
+	staleFailure := &genhighbay.BuildVerificationProgress{
+		LatestAttempt: &genhighbay.VerificationAttempt{StartupFailure: &genhighbay.VerificationStartupFailure{Resource: "shop"}},
+	}
+	tests := []struct {
+		name         string
+		paused       bool
+		startup      *genhighbay.ServiceStartupStatus
+		verification *genhighbay.BuildVerificationProgress
+		action       string
+	}{
+		{name: "update review takes precedence", startup: update, verification: currentFailure, action: "review"},
+		{name: "review on a paused build", startup: update, paused: true},
+		{name: "current startup failure", verification: currentFailure, action: "retry"},
+		{name: "startup failure on a paused build", verification: currentFailure, paused: true},
+		{name: "stale startup failure", verification: staleFailure},
+		{
+			name: "verification blocked for a different reason",
+			verification: &genhighbay.BuildVerificationProgress{
+				LatestAttempt: &genhighbay.VerificationAttempt{InputsCurrent: true},
+			},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			overview := &genhighbay.WorkspaceOverview{}
+			state := &projectChanges{
+				held: &genhighbay.StartedBuild{},
+				target: &genhighbay.BuildTargetProgress{
+					Target:         &genhighbay.BuildTarget{ID: id},
+					Phase:          "verification_blocked",
+					Paused:         tc.paused,
+					ServiceStartup: tc.startup,
+					Verification:   tc.verification,
+				},
+			}
+			addWorkspaceBuild(overview, "Cap refunds", &genhighbay.OpenBuildSummary{ChangeID: "refunds"}, state)
+			if tc.action == "" {
+				assert.Empty(t, overview.Waiting)
+				return
+			}
+			require.Len(t, overview.Waiting, 1)
+			startup, ok := overview.Waiting[0].Request.AsServiceStartup()
+			require.True(t, ok)
+			assert.Equal(t, &genhighbay.WorkspaceServiceStartup{TargetID: id, Action: tc.action}, startup)
+		})
+	}
+}
+
 // TestWorkspaceVerdictNamesTheOpenBuild verifies the identity the workspace
 // exposes when a build is ready for review, including after a newer agreement.
 func TestWorkspaceVerdictNamesTheOpenBuild(t *testing.T) {

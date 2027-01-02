@@ -4,6 +4,7 @@ package controlplane
 import (
 	"context"
 	"maps"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -114,12 +115,25 @@ func TestTesterProposesStartupForAnExistingSuite(t *testing.T) {
 	repeated, err := cp.ProposeServiceStartup(tester, request)
 	require.NoError(t, err)
 	assert.Equal(t, proposal.Version, repeated.Version)
-	workspace, err := cp.GetWorkspace(user)
-	require.NoError(t, err)
+	server := roleServer(t, cp)
+	readWorkspace := func() *genhighbay.WorkspaceOverview {
+		t.Helper()
+		status, body := httpCall(t, server.URL, "user", http.MethodGet, "/workspace/overview", "")
+		require.Equal(t, http.StatusOK, status, body)
+		workspace, err := genhighbay.DecodeWorkspaceOverview([]byte(body))
+		require.NoError(t, err)
+		return workspace
+	}
+	workspace := readWorkspace()
+	reviewVersion := workspace.Version
 	require.NotNil(t, workspace.OpenBuild)
 	require.NotNil(t, workspace.OpenBuild.TargetProgress.ServiceStartup)
 	startupReview, ok := workspace.OpenBuild.TargetProgress.ServiceStartup.Progress.AsFirstReview()
 	require.True(t, ok)
+	require.Len(t, workspace.Waiting, 1)
+	startupRequest, ok := workspace.Waiting[0].Request.AsServiceStartup()
+	require.True(t, ok)
+	assert.Equal(t, &genhighbay.WorkspaceServiceStartup{TargetID: assignment.TargetID, Action: "review"}, startupRequest)
 	assert.Equal(t, proposal.Version, startupReview.Proposal.Version)
 	assert.Equal(t, setup, startupReview.Proposal.Setup)
 	assert.Equal(t, map[string][]string{
@@ -152,10 +166,11 @@ func TestTesterProposesStartupForAnExistingSuite(t *testing.T) {
 	assert.False(t, approvedAt.IsZero())
 	_, err = cp.ApproveServiceStartup(user, approval)
 	require.NoError(t, err)
-	workspace, err = cp.GetWorkspace(user)
-	require.NoError(t, err)
+	workspace = readWorkspace()
 	reopened, ok := workspace.OpenBuild.TargetProgress.ServiceStartup.Progress.AsApproved()
 	require.True(t, ok)
+	assert.Empty(t, workspace.Waiting)
+	assert.NotEqual(t, reviewVersion, workspace.Version, "approval changes the workspace version")
 	assert.Equal(t, approved.ApprovedAt, reopened.ApprovedAt, "retrying approval keeps the recorded time")
 	plan := verify.Plan{CandidateCommit: build.Base}
 	require.NoError(t, bindStartupForTest(t.Context(), cp, repo, build, &plan))

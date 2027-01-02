@@ -300,7 +300,7 @@ func (c *ControlPlane) workspaceHasCurrentDesign(
 		insp.Source == repoclass.SourceCommittedTree && len(insp.Goa.ServiceDesignKeys) > 0, nil
 }
 
-// addWorkspaceBuild puts the open build and its current passing result on the workspace.
+// addWorkspaceBuild puts the open build and its current requests on the workspace.
 func addWorkspaceBuild(
 	overview *genhighbay.WorkspaceOverview, summary string,
 	open *genhighbay.OpenBuildSummary, state *projectChanges,
@@ -320,6 +320,11 @@ func addWorkspaceBuild(
 					}),
 				})
 			}
+		}
+		if startup := workspaceServiceStartup(target); startup != nil {
+			overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
+				Request: genhighbay.NewWorkspaceRequestServiceStartup(startup),
+			})
 		}
 	}
 	if target != nil && target.PreviousTarget != nil {
@@ -348,6 +353,28 @@ func addWorkspaceBuild(
 			}),
 		})
 	}
+}
+
+// workspaceServiceStartup selects the startup action the owner can take on the
+// open target. A pending proposal comes before retrying an earlier attempt.
+func workspaceServiceStartup(target *genhighbay.BuildTargetProgress) *genhighbay.WorkspaceServiceStartup {
+	if target.Paused {
+		return nil
+	}
+	if startup := target.ServiceStartup; startup != nil {
+		switch startup.Progress.Kind() {
+		case genhighbay.ServiceStartupProgressKindFirstReview, genhighbay.ServiceStartupProgressKindUpdateReview:
+			return &genhighbay.WorkspaceServiceStartup{TargetID: target.Target.ID, Action: "review"}
+		}
+	}
+	if target.Phase != "verification_blocked" || target.Verification == nil {
+		return nil
+	}
+	latest := target.Verification.LatestAttempt
+	if !latest.InputsCurrent || latest.StartupFailure == nil {
+		return nil
+	}
+	return &genhighbay.WorkspaceServiceStartup{TargetID: target.Target.ID, Action: "retry"}
 }
 
 // workspacePassingBuild returns the passing build that needs the owner's verdict.
