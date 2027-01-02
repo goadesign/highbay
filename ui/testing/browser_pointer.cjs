@@ -1,12 +1,18 @@
 "use strict";
 
-// clickControl sends a trusted click at a reachable control so Chrome treats
-// the resulting pane movement as input-driven when it measures layout shifts.
+// clickControl waits for a reachable control to hold its bounds across two
+// frames, then sends a trusted click so Chrome measures input-driven motion correctly.
 async function clickControl(tab, until, control, label) {
-  const point = await until(tab, `(() => {
+  const point = await until(tab, `(async () => {
     const target = ${control};
     if (target == null) return null;
+    await new Promise(requestAnimationFrame);
+    const before = target.getBoundingClientRect();
+    await new Promise(requestAnimationFrame);
+    if (target !== (${control})) return null;
     const bounds = target.getBoundingClientRect();
+    if (before.left !== bounds.left || before.top !== bounds.top ||
+        before.width !== bounds.width || before.height !== bounds.height) return null;
     const x = bounds.left + bounds.width / 2;
     const y = bounds.top + bounds.height / 2;
     return target.contains(document.elementFromPoint(x, y)) ? { x, y } : null;

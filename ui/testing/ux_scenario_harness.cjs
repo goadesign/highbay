@@ -1770,6 +1770,9 @@ async function openTerminalDockFromRespond(tab) {
   } else if (expanded) {
     if ((await until(tab, `Boolean(${restore})`)).timed_out) throw new Error("The full terminal did not offer Restore terminal");
     await clickControl(tab, until, restore, "Restore terminal");
+    if ((await until(tab, `document.querySelector('#highbay-agents [aria-label="Expand terminal"][data-terminal-size]') !== null`)).timed_out) {
+      throw new Error("Restore terminal did not change to Expand terminal");
+    }
   }
 }
 
