@@ -136,31 +136,37 @@ func (c *ControlPlane) openOwnedCard(ctx context.Context, principal Principal, c
 // readSubmittedText returns the text the owner submitted for changeID. When it
 // can't be read, the error names the request and the step that helps, as the
 // workspace does for the same request. Text that is missing from a request
-// with a saved card or folder is lost. Only an ID with neither is not found.
+// with a saved card or folder is lost. An ID with neither is not found, and so
+// is a request whose text or card shows another owner.
 func (c *ControlPlane) readSubmittedText(ctx context.Context, owner, changeID string) (briefRecord, error) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
+	notFound := genhighbay.MakeNotFound(errors.New("there is no saved brief for this change"))
 	brief, found, err := c.cards.loadBrief(changeID)
-	if err == nil && found && brief.Owner == owner {
+	if found {
+		if brief.Owner != owner {
+			return briefRecord{}, notFound
+		}
 		return brief, nil
 	}
 	record, hasCard, cardErr := c.cards.loadWorkflow(changeID)
-	if cardErr == nil && hasCard {
+	if hasCard {
+		if record.owner != owner {
+			return briefRecord{}, notFound
+		}
 		cardErr = c.cards.checkCurrentEvidence(record)
 	}
 	file := unreadableChangeFile{name: filepath.Base(c.cards.path(changeID)), changeID: changeID}
 	switch {
-	case found:
-		// The text reads, and belongs to another owner.
 	case cardErr != nil:
 		file.err = cardErr
-	case hasCard && record.owner == owner:
+	case hasCard:
 		file.err, file.withoutDesign = cmp.Or(err, errNoOriginalBrief), record.withoutDesign()
-	case !hasCard:
+	default:
 		file.err, file.withoutDesign = cmp.Or(err, c.cards.missingBrief(changeID)), true
-	}
-	if file.err == nil {
-		return briefRecord{}, genhighbay.MakeNotFound(errors.New("there is no saved brief for this change"))
+		if file.err == nil {
+			return briefRecord{}, notFound
+		}
 	}
 	return briefRecord{}, file.readError(ctx, briefRecord{})
 }

@@ -374,6 +374,21 @@ func TestFailedReadNamesTheStepThatHelps(t *testing.T) {
 		}
 		assert.Equal(t, "not_found", goaErrorName(getChange(cp)))
 	})
+	t.Run("another owner's damaged request", func(t *testing.T) {
+		t.Parallel()
+		cp := newBuildControlPlane(t, Options{})
+		buildableChange(t, cp, id)
+		detail := loadMetadataRecord(t, cp, id).evaluation.ref.Detail
+		require.NoError(t, os.Remove(briefManifestPath(cp, id)))
+		require.NoError(t, os.Remove(filepath.Join(cp.cards.dir, cardEvidenceDirectory, detail.Digest+".json")))
+		_, err := cp.ReadSubmittedBrief(
+			asCaller("bob@example.com", CallerUser), &genhighbay.ReadSubmittedBriefPayload{ChangeID: id},
+		)
+		assert.Equal(t, "not_found", goaErrorName(err))
+		text := request
+		text.Recovery = "reset_project"
+		assertUnreadable(t, readText(cp), &text)
+	})
 	t.Run("Highbay is closing", func(t *testing.T) {
 		t.Parallel()
 		cp := newControlPlane(t, Options{})
