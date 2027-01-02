@@ -13973,16 +13973,17 @@ definitions:
         properties:
             session:
                 type: string
-                description: Whether the agent never started, is waiting in an existing session, has stopped, or has no current session observation.
-                example: unknown
+                description: Whether the agent never started, is waiting, reported an error from a live session, has stopped, or has no current session observation.
+                example: stopped
                 enum:
                     - not_started
                     - waiting
+                    - failed
                     - stopped
                     - unknown
-        description: The agent is waiting or has no running session. A dated report or completed service check can still be shown as history.
+        description: The agent has no active work that needs its attention. A dated report or completed service check can still be shown as history.
         example:
-            session: unknown
+            session: stopped
         required:
             - session
     AgentLaunchBlocked:
@@ -94996,7 +94997,7 @@ definitions:
                             enum:
                                 - needs_terminal_input
                         value:
-                            $ref: '#/definitions/TerminalInput'
+                            $ref: '#/definitions/TerminalPrompt'
                       required:
                         - type
                         - value
@@ -96305,19 +96306,19 @@ definitions:
         required:
             - name
             - cause
-    TerminalInput:
-        title: TerminalInput
+    TerminalPrompt:
+        title: TerminalPrompt
         type: object
         properties:
             message:
                 type: string
                 description: The program's reported prompt message, for the project owner.
-                example: bqe
+                example: ooe
                 maxLength: 512
             reason:
                 type: string
                 description: The reported kind of block. Unspecified means the terminal reported a block without identifying what it asks for.
-                example: question
+                example: permission
                 enum:
                     - permission
                     - auth
@@ -96326,7 +96327,7 @@ definitions:
             since:
                 type: string
                 description: When Herdr reports the terminal entered the blocked state. Optional while Highbay supports Herdr 0.1.22, whose live status events omit the timestamp.
-                example: "1993-10-03T17:01:45Z"
+                example: "1981-01-24T21:47:44Z"
                 format: date-time
             terminal:
                 type: string
@@ -96338,15 +96339,15 @@ definitions:
             title:
                 type: string
                 description: The program's reported prompt title, for the project owner.
-                example: vfs
+                example: bum
                 maxLength: 160
         description: A live agent terminal is waiting for the owner. The reason comes from the terminal's reported block kind.
         example:
-            message: bqe
-            reason: question
-            since: "1993-10-03T17:01:45Z"
+            message: ooe
+            reason: permission
+            since: "1981-01-24T21:47:44Z"
             terminal: managed
-            title: vfs
+            title: bum
         required:
             - reason
             - terminal

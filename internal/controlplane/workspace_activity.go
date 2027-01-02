@@ -54,7 +54,8 @@ func selectWorkspaceActivity(
 	var entries []activityWork
 	for _, role := range state.workspaceTeam.Snapshot.Roles {
 		facts := state.workspaceTeam.ObservedWork[role.Handle]
-		work, changeID := selectAgentActivity(role, facts, briefs, updates)
+		pending := state.workspaceTeam.PendingActivities[RoleActivityKey(role.Role, role.Handle)]
+		work, changeID := selectAgentActivity(role, facts, briefs, updates, pending)
 		if work == nil {
 			continue
 		}
@@ -68,10 +69,11 @@ func selectWorkspaceActivity(
 		}
 		subject, key := project, "project"
 		if role.Role == "builder" || role.Role == "test_writer" {
-			build := state.agentWorkContext()
-			if build.activeTargetID != "" && workerBelongsToTarget(role, facts, build) {
-				subject = genhighbay.NewWorkspaceActivitySubjectBuild(build.activeTargetID)
-				key = "build:" + string(build.activeTargetID)
+			// A saved slot can already need repair while its agent has yet to
+			// read the assignment. Keep its terminal action in Project until then.
+			if state.target != nil && !state.target.Paused && facts.AssignedTarget == state.target.Target.ID {
+				subject = genhighbay.NewWorkspaceActivitySubjectBuild(facts.AssignedTarget)
+				key = "build:" + string(facts.AssignedTarget)
 			} else {
 				// A terminal can start work before Highbay observes its assignment.
 				// Show the role's activity without assigning its work to a build.
@@ -212,7 +214,7 @@ func selectWorkspaceActivity(
 // an ended terminal is still applying an update or reading a request.
 func selectAgentActivity(
 	role *genhighbay.TeamRoleState, facts ObservedWorkspaceWork, briefs map[string]briefRecord,
-	updates map[string]*savedDesignUpdate,
+	updates map[string]*savedDesignUpdate, pending bool,
 ) (*genhighbay.WorkspaceAgentActivity, string) {
 	launch := facts.LaunchTask
 	_, pendingBrief := briefs[launch.ChangeID]
@@ -238,6 +240,9 @@ func selectAgentActivity(
 		case "first_turn_without_tools":
 			current.Status = recovery.Reason
 		default:
+			if role.Availability == "stopped" {
+				return stoppedAgentActivity(result, facts.LastReport, changeID, unopened)
+			}
 			current.Status = "error"
 		}
 	case genhighbay.AgentStateKindStarting:
@@ -256,7 +261,7 @@ func selectAgentActivity(
 	case genhighbay.AgentStateKindIdle:
 		idle, _ := role.AgentState.AsIdle()
 		switch {
-		case idle.Session == "stopped" && (facts.LastReport != nil || len(role.Milestones) != 0):
+		case idle.Session == "stopped" && facts.LastReport != nil:
 			return stoppedAgentActivity(result, facts.LastReport, changeID, unopened)
 		case unopened && idle.Session == "waiting":
 			current.Status = "waiting_to_open"
@@ -270,7 +275,11 @@ func selectAgentActivity(
 		current.Headline = &role.Progress.Headline
 		current.Steps = nonNilSlice(role.Progress.Steps)
 	} else if current.Status == "working" {
-		headline := cmp.Or(strings.TrimSpace(derefString(role.ObservedActivity)), strings.TrimSpace(derefString(role.Activity)))
+		activity := role.ObservedActivity
+		if role.Role == string(CallerSkeptic) && pending && role.Activity != nil {
+			activity = role.Activity
+		}
+		headline := cmp.Or(strings.TrimSpace(derefString(activity)), strings.TrimSpace(derefString(role.Activity)))
 		if headline != "" {
 			current.Headline = &headline
 		} else if role.Assignment == "no_work" && len(role.Milestones) == 0 {

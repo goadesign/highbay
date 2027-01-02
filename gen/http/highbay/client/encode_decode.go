@@ -32856,12 +32856,12 @@ func unmarshalTeamRoleStateResponseBodyToHighbayTeamRoleState(v *TeamRoleStateRe
 	switch string(v.AgentState.Kind()) {
 	case "needs_terminal_input":
 		actual, _ := v.AgentState.AsNeedsTerminalInput()
-		var obj *highbay.TerminalInput
+		var obj *highbay.TerminalPrompt
 		if actual != nil {
-			obj = unmarshalTerminalInputResponseBodyToHighbayTerminalInput(actual)
+			obj = unmarshalTerminalPromptResponseBodyToHighbayTerminalPrompt(actual)
 		}
 		u := res.AgentState
-		u.SetNeedsTerminalInput((*highbay.TerminalInput)(obj))
+		u.SetNeedsTerminalInput((*highbay.TerminalPrompt)(obj))
 		res.AgentState = u
 	case "recovery":
 		actual, _ := v.AgentState.AsRecovery()
@@ -32983,10 +32983,11 @@ func unmarshalTeamRoleStateResponseBodyToHighbayTeamRoleState(v *TeamRoleStateRe
 	return res
 }
 
-// unmarshalTerminalInputResponseBodyToHighbayTerminalInput builds a value of
-// type *highbay.TerminalInput from a value of type *TerminalInputResponseBody.
-func unmarshalTerminalInputResponseBodyToHighbayTerminalInput(v *TerminalInputResponseBody) *highbay.TerminalInput {
-	res := &highbay.TerminalInput{
+// unmarshalTerminalPromptResponseBodyToHighbayTerminalPrompt builds a value of
+// type *highbay.TerminalPrompt from a value of type
+// *TerminalPromptResponseBody.
+func unmarshalTerminalPromptResponseBodyToHighbayTerminalPrompt(v *TerminalPromptResponseBody) *highbay.TerminalPrompt {
+	res := &highbay.TerminalPrompt{
 		Reason:   *v.Reason,
 		Terminal: *v.Terminal,
 		Title:    v.Title,

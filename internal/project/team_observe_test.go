@@ -388,12 +388,12 @@ func TestTerminalPromptFollowsTheObservedProgram(t *testing.T) {
 	}
 	var observation teamObservation
 	observation.applyTerminals(hc.Snapshot{Terminals: []hc.Terminal{terminal}}, "project")
-	read := func() *genhighbay.TerminalInput {
+	read := func() *genhighbay.TerminalPrompt {
 		t.Helper()
 		_, _, _, work := observation.observeRole(now, role, "/bin/zsh")
 		return work.Observation.Prompt
 	}
-	assert.Equal(t, &genhighbay.TerminalInput{
+	assert.Equal(t, &genhighbay.TerminalPrompt{
 		Reason: "permission", Terminal: "managed", Title: new("Run checks?"),
 		Message: new("Please review."), Since: new(now.Format(time.RFC3339Nano)),
 	}, read())
@@ -403,20 +403,20 @@ func TestTerminalPromptFollowsTheObservedProgram(t *testing.T) {
 		}}, "project")
 	}
 	status(&hc.Status{State: "blocked", Kind: "question", Msg: "Which account?"}, 0)
-	assert.Equal(t, &genhighbay.TerminalInput{
+	assert.Equal(t, &genhighbay.TerminalPrompt{
 		Reason: "question", Terminal: "managed", Message: new("Which account?"),
 		Since: new(now.Format(time.RFC3339Nano)),
 	}, read(), "an omitted timestamp leaves the known start of this blocked state intact")
 	status(&hc.Status{State: "working"}, uint64(now.Add(time.Second).UnixMilli()))
 	assert.Nil(t, read(), "a working program has no prompt")
 	status(&hc.Status{State: "blocked", Kind: "auth"}, 0)
-	assert.Equal(t, &genhighbay.TerminalInput{Reason: "auth", Terminal: "managed"}, read(),
+	assert.Equal(t, &genhighbay.TerminalPrompt{Reason: "auth", Terminal: "managed"}, read(),
 		"the older event supplies neither prompt words nor the time it blocked")
 	later := now.Add(2 * time.Second)
 	status(&hc.Status{
 		State: "blocked", Kind: "auth", Title: strings.Repeat("é", 161), Msg: strings.Repeat("✓", 513),
 	}, uint64(later.UnixMilli()))
-	assert.Equal(t, &genhighbay.TerminalInput{
+	assert.Equal(t, &genhighbay.TerminalPrompt{
 		Reason: "auth", Terminal: "managed", Title: new(strings.Repeat("é", 160)),
 		Message: new(strings.Repeat("✓", 512)), Since: new(later.Format(time.RFC3339Nano)),
 	}, read(), "a stamped event supplies the bounded report from that same terminal")

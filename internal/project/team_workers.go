@@ -542,26 +542,6 @@ func (s *Server) endRestartTerminals(ctx context.Context, client TeamTerminals, 
 	return nil
 }
 
-// launchOptionsRefusal marks an unavailable prelaunch read as a definite
-// refusal. Terminal failures later in the operation can leave its outcome unknown.
-func launchOptionsRefusal(err error) error {
-	var result interface{ GoaErrorName() string }
-	if errors.As(err, &result) && result.GoaErrorName() == "team_unavailable" {
-		return genhighbay.MakeUnavailable(err)
-	}
-	return err
-}
-
-// confirmedRoleLaunchRefusal tells a caller that Core refused to start the
-// requested terminal. Other failures can leave a replacement running.
-func confirmedRoleLaunchRefusal(err error) error {
-	var refused *roleLaunchRefusal
-	if errors.As(err, &refused) {
-		return genhighbay.MakeUnavailable(refused)
-	}
-	return err
-}
-
 // startRoles starts a terminal for each wanted role that has no running
 // agent. choices names the coding agent and launch switches for each wanted
 // role. With refuseRunningGuide, a running guide is an error instead of being

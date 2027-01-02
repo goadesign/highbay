@@ -994,7 +994,7 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 		text  string
 	}{
 		{state: "error", text: "Agent session failed"},
-		{state: "needs_you", text: "Waiting for input in terminal"},
+		{state: "needs_you", text: "Needs your input"},
 	} {
 		observeArchitect("running", tc.state)
 		view, err := cp.GetWorkspace(user)

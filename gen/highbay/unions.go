@@ -1482,7 +1482,7 @@ func (u *AgentReportSubject) UnmarshalJSON(data []byte) error {
 // AgentState holds exactly one of its branch values.
 type AgentState struct {
 	kind               AgentStateKind
-	needsTerminalInput *TerminalInput
+	needsTerminalInput *TerminalPrompt
 	recovery           *AgentRecovery
 	starting           *AgentStarting
 	working            *AgentWorking
@@ -1520,7 +1520,7 @@ func (u AgentState) Kind() AgentStateKind {
 }
 
 // NewAgentStateNeedsTerminalInput constructs AgentState with the needs_terminal_input branch set.
-func NewAgentStateNeedsTerminalInput(v *TerminalInput) AgentState {
+func NewAgentStateNeedsTerminalInput(v *TerminalPrompt) AgentState {
 	return AgentState{
 		kind:               AgentStateKindNeedsTerminalInput,
 		needsTerminalInput: v,
@@ -1528,7 +1528,7 @@ func NewAgentStateNeedsTerminalInput(v *TerminalInput) AgentState {
 }
 
 // AsNeedsTerminalInput returns the value when the needs_terminal_input branch is selected.
-func (u AgentState) AsNeedsTerminalInput() (_ *TerminalInput, ok bool) {
+func (u AgentState) AsNeedsTerminalInput() (_ *TerminalPrompt, ok bool) {
 	if u.kind != AgentStateKindNeedsTerminalInput {
 		return
 	}
@@ -1536,7 +1536,7 @@ func (u AgentState) AsNeedsTerminalInput() (_ *TerminalInput, ok bool) {
 }
 
 // SetNeedsTerminalInput selects the needs_terminal_input branch and stores v.
-func (u *AgentState) SetNeedsTerminalInput(v *TerminalInput) {
+func (u *AgentState) SetNeedsTerminalInput(v *TerminalPrompt) {
 	*u = AgentState{
 		kind:               AgentStateKindNeedsTerminalInput,
 		needsTerminalInput: v,
@@ -1818,7 +1818,7 @@ func (u *AgentState) UnmarshalJSON(data []byte) error {
 	}
 	switch raw.Type {
 	case string(AgentStateKindNeedsTerminalInput):
-		var v *TerminalInput
+		var v *TerminalPrompt
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}

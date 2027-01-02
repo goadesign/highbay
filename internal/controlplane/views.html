@@ -40207,14 +40207,8 @@ return role !== "test_repair" && role !== "legacy_cleanup";
 function canStartRoleSession(role) {
 return role.launch_action.type === "start";
 }
-function canStartRoleInModels(role) {
-return canStartRoleSession(role);
-}
 function canRestartErroredRole(role) {
 return role.launch_action.type === "restart" && (role.agent_state.type === "recovery" || role.agent_state.type === "status_unavailable");
-}
-function terminalRestartCanStart(role) {
-return canStartRoleSession(role);
 }
 function canInspectTerminal(role) {
 let state = role.agent_state;
@@ -40399,15 +40393,14 @@ switch (attention) {
 case "permission":
 return "Needs permission";
 case "question":
-return "Asked a question";
+case "unknown":
+return "Needs your input";
 case "auth":
 return "Sign-in needed";
 case "error":
 return "Agent error";
 case "first_turn_without_tools":
-return "First turn used no Highbay tools";
-default:
-return needsYouLabel;
+return "Stopped before using Highbay";
 }
 }
 function describeRoleError(availability) {
@@ -40444,7 +40437,7 @@ if (roleState === void 0) return { ...common, statusLabel: "Not started", tone: 
 let state = roleState.agent_state, changeTitle = findChangeTitle(roleState.active_change_id, changes), onChange = (text) => changeTitle === null ? text : "".concat(changeTitle, " \xB7 ").concat(text);
 switch (state.type) {
 case "needs_terminal_input": {
-let reason = state.value.reason, statusLabel = reason === "unspecified" ? "Waiting in terminal" : describeRoleAttention(reason), detail = state.value.terminal === "attached" ? "Respond in your own terminal" : statusLabel;
+let reason = state.value.reason, statusLabel = describeRoleAttention(reason === "unspecified" ? "unknown" : reason), detail = state.value.terminal === "attached" ? "Respond in your own terminal" : statusLabel;
 return { ...common, statusLabel, detail: onChange(detail), tone: "attention", needsAttention: !0 };
 }
 case "recovery": {
@@ -40452,7 +40445,7 @@ let statusLabel = {
 not_started: "Not started",
 session_failed: describeRoleError(roleState.availability),
 launch_failed: "Couldn\u2019t start",
-first_turn_without_tools: "First turn used no Highbay tools",
+first_turn_without_tools: describeRoleAttention("first_turn_without_tools"),
 stopped_while_owed: "Stopped unexpectedly",
 stopped_before_open: "Stopped before opening your request"
 }[state.value.reason];
@@ -40473,8 +40466,14 @@ return { ...common, statusLabel: "Status unavailable", detail, tone: "idle" };
 case "paused":
 return { ...common, statusLabel: "Paused", tone: "idle" };
 case "idle": {
-let statusLabel = state.value.session === "stopped" ? "Stopped" : state.value.session === "not_started" ? "Not started" : "Idle", detail = roleState.activity === void 0 ? null : onChange("Last step: ".concat(roleState.activity));
-return { ...common, statusLabel, detail, tone: "idle" };
+let statusLabel = {
+not_started: "Not started",
+waiting: "Idle",
+failed: "Reported an error",
+stopped: "Stopped",
+unknown: "Idle"
+}[state.value.session], detail = roleState.activity === void 0 ? null : onChange("Last step: ".concat(roleState.activity));
+return { ...common, statusLabel, detail, tone: state.value.session === "failed" ? "error" : "idle" };
 }
 }
 }
@@ -40849,7 +40848,7 @@ if (target.setup.progress.state !== "ready" || current === null) return [];
 let attached = new Set(target.running_attached_workers.map((worker) => worker.service_key));
 return (current.slices ?? []).map((slice) => {
 let onPreviousTarget = slice.adopted_target_id !== void 0 && slice.adopted_target_id !== target.target.id, update = slice.update_state ?? (onPreviousTarget ? "waiting" : void 0), worker = target.assigned_workers.find((item) => item.role === "builder" && (item.service_key === slice.service_key || item.service_key === void 0 && item.handle === slice.worker_handle)), blocker = sliceBlocker(target, slice, worker !== void 0), agent = roles.find((item) => item.handle === worker?.handle), queued = target.queued_services.find((item) => item.service_key === slice.service_key), checked = slice.state === "checked" && update === void 0 && slice.conflict_paths.length === 0 && blocker === void 0 && worker === void 0, detail = sliceStatus[slice.state];
-slice.conflict_paths.length > 0 ? detail = "Resolve conflicts" : blocker !== void 0 ? detail = workerBlockerSummary(blocker.blocker) : !checked && target.paused ? detail = attached.has(slice.service_key) ? "Paused \xB7 terminal open" : "Paused" : queued !== void 0 ? detail = queued.reason === "builder_slot" ? "Queued \xB7 Waiting for Builder slot" : "Queued \xB7 Waiting for setup" : agent !== void 0 && agent.agent_state.type !== "idle" ? detail = describeRoleChip(agent, agent.role, []).statusLabel : update !== void 0 ? detail = updateStatus[update] : worker !== void 0 && (detail = slice.state === "checked" ? "Repair assigned" : "Between steps");
+slice.conflict_paths.length > 0 ? detail = "Resolve conflicts" : blocker !== void 0 ? detail = workerBlockerSummary(blocker.blocker) : !checked && target.paused ? detail = attached.has(slice.service_key) ? "Paused \xB7 terminal open" : "Paused" : queued !== void 0 ? detail = queued.reason === "builder_slot" ? "Queued \xB7 Waiting for a Builder" : "Queued \xB7 Waiting for build setup" : agent !== void 0 && agent.agent_state.type !== "idle" ? detail = describeRoleChip(agent, agent.role, []).statusLabel : update !== void 0 ? detail = updateStatus[update] : worker !== void 0 && (detail = slice.state === "checked" ? "Repair assigned" : "Between steps");
 let attention = !checked && (slice.conflict_paths.length > 0 || blocker !== void 0 || slice.state === "needs_changes" && target.paused), active = !checked && !attention && !target.paused && agent?.agent_state.type === "working";
 return {
 id: slice.service_key,
@@ -95823,6 +95822,7 @@ type: "string",
 enum: [
 "not_started",
 "waiting",
+"failed",
 "stopped",
 "unknown"
 ]
@@ -109815,7 +109815,7 @@ enum: [
 ]
 },
 value: {
-$ref: "#/$defs/TerminalInput"
+$ref: "#/$defs/TerminalPrompt"
 }
 },
 additionalProperties: !1
@@ -110302,7 +110302,7 @@ additionalProperties: !1
 },
 additionalProperties: !1
 },
-TerminalInput: {
+TerminalPrompt: {
 type: "object",
 required: [
 "reason",
@@ -120679,7 +120679,7 @@ let label = agentActivityRestartLabel(guide, ROLE_TITLES.guide);
 if (label !== void 0)
 return { kind: "restart", handle: guide.handle, label };
 }
-if (canStartRoleInModels(guide))
+if (canStartRoleSession(guide))
 return { kind: "start" };
 }
 }
@@ -134867,7 +134867,7 @@ message: role.launch_action.value.reason === "attached_session" ? "This agent ru
 return;
 }
 let prior = unconfirmedLaunch(role.role, role.service_key), terminalIDs = prior?.kind === "restart" ? prior.previousTerminalIDs : role.managed_terminal_ids;
-if (terminalIDs.length > 0 || prior?.kind === "restart" || choice !== void 0 || !terminalRestartCanStart(role)) {
+if (terminalIDs.length > 0 || prior?.kind === "restart" || choice !== void 0 || !canStartRoleSession(role)) {
 state.pendingRestart = { role, terminalIDs, choice }, host.render();
 return;
 }
@@ -141451,7 +141451,7 @@ return "".concat(name, " couldn\u2019t start. Ask the Tester to check the setup 
 }
 }
 function BuildWorkerControls({ role, activity, actions, wait, availability, serviceTitles, onReviewFiles, children }) {
-let { state } = activity, launch = role === void 0 ? void 0 : actions?.unconfirmedLaunch?.(role.role, role.service_key), name = role === void 0 ? void 0 : formatSenderName(role.role, role.service_key, serviceTitles), restart = role === void 0 || name === void 0 ? void 0 : launch?.kind === "restart" && role.availability !== "connected" ? "Restart" : agentActivityRestartLabel(role, name), needsTerminal = restart === void 0 && role?.agent_state.type === "needs_terminal_input" && role.agent_state.value.terminal === "managed", messageable = role !== void 0 && actions !== void 0;
+let { state } = activity, unconfirmed = role === void 0 ? void 0 : actions?.unconfirmedLaunch?.(role.role, role.service_key), launch = unconfirmed?.kind === role?.launch_action.type ? unconfirmed : void 0, name = role === void 0 ? void 0 : formatSenderName(role.role, role.service_key, serviceTitles), restart = role === void 0 || name === void 0 ? void 0 : launch?.kind === "restart" ? "Restart" : agentActivityRestartLabel(role, name), needsTerminal = restart === void 0 && role?.agent_state.type === "needs_terminal_input" && role.agent_state.value.terminal === "managed", messageable = role !== void 0 && actions !== void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime86.jsxs)(import_jsx_runtime86.Fragment, { children: [
 launch === void 0 || name === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime86.jsx)(Alert, { variant: "warning", role: "status", children: unconfirmedLaunchMessage(launch, name) }),
 !messageable && onReviewFiles === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime86.jsxs)("div", { className: "workspace-actions", children: [
@@ -145114,7 +145114,7 @@ let firstRole = group.roles[0], secondRole = group.roles[1], firstChoice = first
 return /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("section", { className: "models-pair", "aria-label": group.title, children: [
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("h2", { className: "models-pair-title", children: group.title }),
 group.roles.map((role) => {
-let selected = resolveChoice(role), agent = installedClient(agents, selected), available = agent !== void 0, unattended = selected !== void 0 && skipsPermissionPrompts(team.saved_choices[role], options?.suggested_choices[role], selected), nextSkipsPrompts = unattended && !keepsPromptsAnyway(agent), instances = team.roles.filter((item) => item.role === role), startableInstances = instances.filter((item) => canStartRoleInModels(item) && unconfirmedLaunch?.(role, item.service_key)?.kind !== "restart"), startTargets = role === "guide" && instances.length === 0 ? [{ handle: void 0, service_key: void 0 }] : startableInstances, mismatchedRunning = instances.filter((item) => item.availability === "running" && item.launched !== void 0 && (!choicesEqual(item.launched, selected) || selected !== void 0 && item.launched.skip_permissions !== nextSkipsPrompts)), restartTargets = instances.filter((item) => item.launch_action.type === "restart" && (mismatchedRunning.includes(item) || hasCompetingManagedTerminals(item) || item.availability === "running" && (restartModelKept === item.handle || restartFailure?.handle === item.handle) || unconfirmedLaunch?.(role, item.service_key)?.kind === "restart")), startFailureTarget = actionFailure !== null && actionFailure.target.kind === "start" && actionFailure.target.role === role && actionFailure.target.deliveryMessageKey === void 0 ? actionFailure.target : null, unmatchedStartFailure = startFailureTarget !== null && actionFailure !== null && !startTargets.some(({ service_key }) => matchesStart(startFailureTarget, role, service_key)) && !instances.some((item) => item.service_key === startFailureTarget.serviceKey && agentStartResolved(item)) ? {
+let selected = resolveChoice(role), agent = installedClient(agents, selected), available = agent !== void 0, unattended = selected !== void 0 && skipsPermissionPrompts(team.saved_choices[role], options?.suggested_choices[role], selected), nextSkipsPrompts = unattended && !keepsPromptsAnyway(agent), instances = team.roles.filter((item) => item.role === role), startableInstances = instances.filter((item) => canStartRoleSession(item) && unconfirmedLaunch?.(role, item.service_key)?.kind !== "restart"), startTargets = role === "guide" && instances.length === 0 ? [{ handle: void 0, service_key: void 0 }] : startableInstances, mismatchedRunning = instances.filter((item) => item.availability === "running" && item.launched !== void 0 && (!choicesEqual(item.launched, selected) || selected !== void 0 && item.launched.skip_permissions !== nextSkipsPrompts)), restartTargets = instances.filter((item) => item.launch_action.type === "restart" && (mismatchedRunning.includes(item) || hasCompetingManagedTerminals(item) || item.availability === "running" && (restartModelKept === item.handle || restartFailure?.handle === item.handle) || unconfirmedLaunch?.(role, item.service_key)?.kind === "restart")), startFailureTarget = actionFailure !== null && actionFailure.target.kind === "start" && actionFailure.target.role === role && actionFailure.target.deliveryMessageKey === void 0 ? actionFailure.target : null, unmatchedStartFailure = startFailureTarget !== null && actionFailure !== null && !startTargets.some(({ service_key }) => matchesStart(startFailureTarget, role, service_key)) && !instances.some((item) => item.service_key === startFailureTarget.serviceKey && agentStartResolved(item)) ? {
 label: formatSenderName(role, startFailureTarget.serviceKey, serviceTitles, singleServiceKey),
 message: actionFailure.message
 } : void 0, roleDraft = draft[role], savedOrSuggested = shownAgentModel(team.saved_choices[role], options?.suggested_choices[role]), hasUnsavedDraft = roleDraft !== void 0 && available && !choicesEqual(roleDraft, savedOrSuggested), savingDraft = pendingAction?.kind === "model" && pendingAction.role === role, autoSavingModel = savingDraft && pendingAction.source === "auto", explicitSavingModel = savingDraft && pendingAction.source === "explicit", showExplicitSave = hasUnsavedDraft && !autoSavingModel || explicitSavingModel, showPermission = selected !== void 0 && !explicitSavingModel && (!hasUnsavedDraft || autoSavingModel && savedOrSuggested !== void 0 && sameExecutable(selected, savedOrSuggested)), hasPending = showExplicitSave || startTargets.length > 0 || restartTargets.length > 0 || unmatchedStartFailure !== void 0;
@@ -146634,12 +146634,12 @@ question.context === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime106.jsxs)
 );
 }
 function describeAgent(props, requiresReload, subject, role, work) {
-let { workspace, delivery, agents, disabled, serviceTitles, singleServiceKey } = props, name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey), { state } = work, roleKind = role.role, launch = agents.unconfirmedLaunch(roleKind, role.service_key), terminal = role.has_terminal ? terminalAction(props, role, "Open terminal") : void 0, start = canStartRoleSession(role) && isConfigurableAgentRole(roleKind) ? {
+let { workspace, delivery, agents, disabled, serviceTitles, singleServiceKey } = props, name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey), { state } = work, roleKind = role.role, unconfirmed = agents.unconfirmedLaunch(roleKind, role.service_key), launch = unconfirmed?.kind === role.launch_action.type ? unconfirmed : void 0, terminal = role.has_terminal ? terminalAction(props, role, "Open terminal") : void 0, start = canStartRoleSession(role) && isConfigurableAgentRole(roleKind) ? {
 id: "recovery",
 label: "Start",
 disabled: disabled || requiresReload || agents.state.pendingModelAction !== null,
 onClick: () => void agents.startModelRole(roleKind, role.service_key)
-} : void 0, startFailure = agents.state.modelActionFailure, showStart = start !== void 0 && !agents.state.modelsOpen, startError2 = !agents.state.modelsOpen && !agentStartResolved(role) && startFailure !== null && matchesStart(startFailure.target, roleKind, role.service_key) ? "Couldn't start ".concat(name, ". ").concat(startFailure.message) : void 0, restartFailure = agents.state.restartFailure, restartError = restartFailure?.handle !== role.handle ? void 0 : restartFailure.source === "workspace" ? restartFailure.message : showStart ? "Couldn't restart ".concat(name, ". ").concat(restartFailure.message) : void 0, firstTurnRecovery = role.agent_state.type === "recovery" && role.agent_state.value.reason === "first_turn_without_tools", restartLabel = launch?.kind === "restart" && role.availability !== "connected" ? "Restart" : agentActivityRestartLabel(role, name), restart = restartLabel !== void 0 ? {
+} : void 0, startFailure = agents.state.modelActionFailure, showStart = start !== void 0 && !agents.state.modelsOpen, startError2 = !agents.state.modelsOpen && !agentStartResolved(role) && startFailure !== null && matchesStart(startFailure.target, roleKind, role.service_key) ? "Couldn't start ".concat(name, ". ").concat(startFailure.message) : void 0, restartFailure = agents.state.restartFailure, restartError = restartFailure?.handle !== role.handle ? void 0 : restartFailure.source === "workspace" ? restartFailure.message : showStart ? "Couldn't restart ".concat(name, ". ").concat(restartFailure.message) : void 0, firstTurnRecovery = role.agent_state.type === "recovery" && role.agent_state.value.reason === "first_turn_without_tools", restartLabel = launch?.kind === "restart" ? "Restart" : agentActivityRestartLabel(role, name), restart = restartLabel !== void 0 ? {
 id: "recovery",
 label: agents.state.restartingHandle === role.handle ? "Restarting\u2026" : restartLabel,
 disabled: disabled || requiresReload || agents.state.restartRole,
@@ -146650,16 +146650,16 @@ waiting_to_open: "Waiting to open your request",
 reading: "Reading your request",
 working: state.value.headline ?? "Working",
 between_steps: "Between steps",
-auth: "Waiting for sign-in",
-permission: "Waiting for your permission",
-question: "Waiting for you in terminal",
+auth: describeRoleAttention("auth"),
+permission: describeRoleAttention("permission"),
+question: describeRoleAttention("question"),
 error: describeRoleError(role.availability),
 first_turn_without_tools: firstTurnWithoutTools(name),
-input: "Waiting in terminal",
+input: describeRoleAttention("unknown"),
 status_unavailable: "Status unavailable",
 paused: "Paused",
 queued: "Queued"
-}[state.value.status], tone = agentActivityTone(role, state), action = tone === "you" && role.agent_state.type === "needs_terminal_input" && role.agent_state.value.terminal === "managed" ? terminal : void 0, recovery = restart ?? (role.agent_state.type === "recovery" ? start : void 0), shelfAction = firstTurnRecovery && recovery !== void 0 && agents.state.restartingHandle !== role.handle ? { ...recovery, compact: { verb: "Restart", subject: name } } : recovery ?? action, receipt;
+}[state.value.status], tone = agentActivityTone(role, state), action = tone === "you" && role.agent_state.type === "needs_terminal_input" ? terminal : void 0, recovery = restart ?? (role.agent_state.type === "recovery" ? start : void 0), shelfAction = firstTurnRecovery && recovery !== void 0 && agents.state.restartingHandle !== role.handle ? { ...recovery, compact: { verb: "Restart", subject: name } } : recovery ?? action, receipt;
 if ((tone === "working" || tone === "queued") && delivery?.agent.handle === role.handle && !delivery.readByAgent)
 switch (delivery.phase) {
 case "waking":
@@ -148955,7 +148955,7 @@ startSavedLabel,
 " ",
 /* @__PURE__ */ (0, import_jsx_runtime117.jsx)("code", { children: currentCommitShort }),
 "."
-] }) }) : null, startingBaseline = adoption?.next_action === "run_baseline" || adoption?.next_action === "wait_for_baseline", showSavedStatus = check2 !== void 0 || heldImportReview || confirmHeld || stopHeld || canStartSaved && (startingBaseline || notice !== void 0 && importReview === void 0), waitHeadingLeads = headingNamesCheckout && adoption?.next_action === "wait_for_repository_check", commitMoveAcknowledgesSave = commitMoveNotice !== null && importReview === void 0 && (showSavedStatus || canStartSaved && !hasArchitectProgress || waitHeadingLeads), showDeliveryStatus = requestLeads && setupHeading === void 0 && !adoptionLeads && !staleDelivery && !canStartSaved && !architectNeedsStart && !showSend, guideState = guideWork?.state, waitingWithoutProgress = guideState?.type === "current" && guideState.value.status === "waiting_to_open" && guideState.value.headline === void 0 && guideState.value.steps.length === 0, architectReport = guideWork === void 0 || waitingWithoutProgress && (showDeliveryStatus || staleDelivery || adoptionLeads) ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime117.jsx)(ArchitectWork, { work: guideWork }), reachedArchitect = sent || brief.architect_read_at !== void 0 || direction !== void 0, planDelivery = delivery?.planning === !0 && !staleDelivery && delivery.state !== "saved" ? delivery : void 0, deliveryStatus = planDelivery !== void 0 ? direction !== void 0 ? "The Architect reported the scope and outcomes." : brief.architect_read_at !== void 0 ? "The Architect read this request." : planDelivery.state === "sent" ? "Sent to the Architect for planning." : planDelivery.state === "sending" ? "Sending to the Architect for planning." : "Saved. Highbay couldn\u2019t confirm that the Architect received this request for planning." : showSavedStatus && !waitsOnCheck || incompleteCheck !== void 0 && !staleDelivery && !canStartSaved || delivery?.state === "saved" ? "Your request is saved." : direction !== void 0 ? "The Architect reported the scope and outcomes." : brief.architect_read_at !== void 0 ? "The Architect read this request." : sent ? hasDesign ? null : "Sent to the Architect. It hasn\u2019t been opened yet." : importReview !== void 0 ? "Your request is saved." : canStartSaved ? "Saved. Choose ".concat(startSavedLabel, " to continue.") : adoptionLeads ? "Saved. Waiting for the repository checks." : architectStopped || showManualRetry || architect?.first_turn_without_tools === !0 ? "Saved. The Architect hasn\u2019t opened this request." : "Saved. Waiting to reach the Architect.", migrationCardSaysSaved = heldByMigration && migration.state === "waiting_for_baseline" && check2 === void 0, planningOnFailed = blockedByTests && !staleDelivery && !heldByMigration && delivery?.state !== "saved" && !canPlanSaved, requestStatus = blockedByTests && !planningOnFailed ? null : planningOnFailed && direction !== void 0 ? architectReport ?? null : architectNeedsStart ? /* @__PURE__ */ (0, import_jsx_runtime117.jsxs)(import_jsx_runtime117.Fragment, { children: [
+] }) }) : null, startingBaseline = adoption?.next_action === "run_baseline" || adoption?.next_action === "wait_for_baseline", showSavedStatus = check2 !== void 0 || heldImportReview || confirmHeld || stopHeld || canStartSaved && (startingBaseline || notice !== void 0 && importReview === void 0), waitHeadingLeads = headingNamesCheckout && adoption?.next_action === "wait_for_repository_check", commitMoveAcknowledgesSave = commitMoveNotice !== null && importReview === void 0 && (showSavedStatus || canStartSaved && !hasArchitectProgress || waitHeadingLeads), showDeliveryStatus = requestLeads && setupHeading === void 0 && !adoptionLeads && !staleDelivery && !canStartSaved && !architectNeedsStart && !showSend, guideState = guideWork?.state, waitingWithoutProgress = guideState?.type === "current" && guideState.value.status === "waiting_to_open" && guideState.value.headline === void 0 && guideState.value.steps.length === 0, architectReport = guideWork === void 0 || waitingWithoutProgress && (showDeliveryStatus || staleDelivery || adoptionLeads) ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime117.jsx)(ArchitectWork, { work: guideWork }), reachedArchitect = sent || brief.architect_read_at !== void 0 || direction !== void 0, planDelivery = delivery?.planning === !0 && !staleDelivery && delivery.state !== "saved" ? delivery : void 0, firstTurnRecovery = architect?.agent_state.type === "recovery" && architect.agent_state.value.reason === "first_turn_without_tools", deliveryStatus = planDelivery !== void 0 ? direction !== void 0 ? "The Architect reported the scope and outcomes." : brief.architect_read_at !== void 0 ? "The Architect read this request." : planDelivery.state === "sent" ? "Sent to the Architect for planning." : planDelivery.state === "sending" ? "Sending to the Architect for planning." : "Saved. Highbay couldn\u2019t confirm that the Architect received this request for planning." : showSavedStatus && !waitsOnCheck || incompleteCheck !== void 0 && !staleDelivery && !canStartSaved || delivery?.state === "saved" ? "Your request is saved." : direction !== void 0 ? "The Architect reported the scope and outcomes." : brief.architect_read_at !== void 0 ? "The Architect read this request." : sent ? hasDesign ? null : "Sent to the Architect. It hasn\u2019t been opened yet." : importReview !== void 0 ? "Your request is saved." : canStartSaved ? "Saved. Choose ".concat(startSavedLabel, " to continue.") : adoptionLeads ? "Saved. Waiting for the repository checks." : architectStopped || showManualRetry || firstTurnRecovery ? "Saved. The Architect hasn\u2019t opened this request." : "Saved. Waiting to reach the Architect.", migrationCardSaysSaved = heldByMigration && migration.state === "waiting_for_baseline" && check2 === void 0, planningOnFailed = blockedByTests && !staleDelivery && !heldByMigration && delivery?.state !== "saved" && !canPlanSaved, requestStatus = blockedByTests && !planningOnFailed ? null : planningOnFailed && direction !== void 0 ? architectReport ?? null : architectNeedsStart ? /* @__PURE__ */ (0, import_jsx_runtime117.jsxs)(import_jsx_runtime117.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime117.jsx)("p", { className: "stage-subtitle", children: brief.architect_read_at !== void 0 ? "The Architect read this request. Open Models, then choose Start Architect." : "Open Models, then choose Start Architect." }),
 /* @__PURE__ */ (0, import_jsx_runtime117.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime117.jsx)(Button, { variant: "primary", disabled, onClick: (event) => onOpenModels(event.currentTarget), children: "Open Models" }) })
 ] }) : settledRepair !== void 0 ? null : recheckPlan ? architectReport ?? null : architectReport ?? (showDeliveryStatus || commitMoveAcknowledgesSave || waitsOnCheck && !reachedArchitect || (continueNotice || showManualRetry && retryingDelivery) && !reachedArchitect || landedMigrationReady && canStartSaved || heldByMigration && (!showSavedStatus || migrationCardSaysSaved) || planningOnFailed && !reachedArchitect ? null : deliveryStatus), repairPlanLeads = blockedByTests && activeRepair !== void 0, planStatusLeads = planDelivery !== void 0 && (startBlock || planningOnFailed) && typeof requestStatus == "string", statusBesideRequest = typeof requestStatus != "string" ? requestStatus : planStatusLeads ? null : /* @__PURE__ */ (0, import_jsx_runtime117.jsx)("p", { className: "stage-subtitle", children: requestStatus }), stage = missedPlanRetry ? { text: "The Architect may not have received your request", namesRequest: !1 } : setupStage ?? (repairLeads ? { text: repairResult, namesRequest: !1 } : canStartSaved ? scopeRecheck !== void 0 ? scopeRecheck.service.type === "choose" && scopeRecheck.service.value.main_packages.length > 0 ? { text: "Choose what Highbay should design", namesRequest: !1 } : { text: "Ready to start design", namesRequest: !1 } : importReview !== void 0 ? { text: "Review existing service boundaries", namesRequest: !1 } : hasArchitectProgress && !staleDelivery && delivery?.planning !== !0 ? { text: "Your request", namesRequest: !0 } : mergedRepairReady ? { text: "Ready to start design", namesRequest: !1 } : staleDelivery ? { text: "Repository is at a different commit", namesRequest: !1 } : needsServiceChoice(adoption) ? { text: "Choose what Highbay should design", namesRequest: !1 } : { text: "Ready to start design", namesRequest: !1 } : hasDesign ? direction !== void 0 ? { text: "What the design covers", namesRequest: !1 } : { text: "Your request", namesRequest: !0 } : direction !== void 0 ? { text: "What the proposal will cover", namesRequest: !1 } : { text: "Your request", namesRequest: !0 }), railTitle = blockedByTests || underway !== void 0 || savedDecision ? void 0 : "Your request", original = /* @__PURE__ */ (0, import_jsx_runtime117.jsx)(

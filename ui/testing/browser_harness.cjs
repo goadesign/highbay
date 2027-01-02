@@ -8909,7 +8909,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     });
     opened = openResp.ok;
   }
-  if (opened) await reportBriefActivity(input.origin, input.adoption_guide, id);
+  if (opened) await reportBriefActivity(input.origin, input.adoption_guide, id, "working");
   const read = await until(tab, `document.querySelector('main .architect-work')?.innerText.includes('Check the requested behavior')`);
 
   // Check responsive widths on the adoption view.
@@ -11985,8 +11985,8 @@ async function briefReadingMarks(tab, scrollToAttachment) {
 
 // Publish progress as the managed Architect, using the terminal and program
 // ID from the launch the fixture observed.
-async function reportBriefActivity(origin, credential, id) {
-  const launch = await fetch(origin + "/__test/architect-terminal");
+async function reportBriefActivity(origin, credential, id, state) {
+  const launch = await fetch(origin + "/__test/architect-terminal" + (state === undefined ? "" : "?state=" + state));
   if (!launch.ok) throw new Error("The browser fixture could not find the managed Architect's launch: " + launch.status);
   const { terminal, program } = await launch.json();
   const headers = {

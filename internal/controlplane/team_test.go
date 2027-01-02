@@ -221,7 +221,7 @@ func withFixturePrompt(role *genhighbay.TeamRoleState, work ObservedWorkspaceWor
 	if role.State != "needs_you" || !role.HasTerminal || len(role.ManagedTerminalIDs) > 1 {
 		return work
 	}
-	prompt := &genhighbay.TerminalInput{Reason: role.Attention, Terminal: "attached"}
+	prompt := &genhighbay.TerminalPrompt{Reason: role.Attention, Terminal: "attached"}
 	if role.Attention == "unknown" {
 		prompt.Reason = "unspecified"
 	}

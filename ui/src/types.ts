@@ -38,7 +38,7 @@ export interface AgentExecutable {
 }
 
 export interface AgentIdle {
-  session: "not_started" | "waiting" | "stopped" | "unknown";
+  session: "not_started" | "waiting" | "failed" | "stopped" | "unknown";
 }
 
 export interface AgentLaunchBlocked {
@@ -2455,7 +2455,7 @@ export interface TeamRoleState {
   active_change_id?: string;
   activity?: string;
   activity_since?: string;
-  agent_state: ({ "type": "needs_terminal_input"; "value": TerminalInput } | { "type": "recovery"; "value": AgentRecovery } | { "type": "starting"; "value": AgentStarting } | { "type": "working"; "value": AgentWorking } | { "type": "queued"; "value": QueuedServiceWork } | { "type": "status_unavailable"; "value": AgentStatusUnavailable } | { "type": "paused"; "value": PausedAgentWork } | { "type": "idle"; "value": AgentIdle });
+  agent_state: ({ "type": "needs_terminal_input"; "value": TerminalPrompt } | { "type": "recovery"; "value": AgentRecovery } | { "type": "starting"; "value": AgentStarting } | { "type": "working"; "value": AgentWorking } | { "type": "queued"; "value": QueuedServiceWork } | { "type": "status_unavailable"; "value": AgentStatusUnavailable } | { "type": "paused"; "value": PausedAgentWork } | { "type": "idle"; "value": AgentIdle });
   assignment: "unread" | "nothing_owed" | "no_work" | "unknown";
   attached_client?: "claude" | "codex" | "antigravity" | "cursor" | "opencode";
   attention: "none" | "permission" | "question" | "auth" | "unknown";
@@ -2495,7 +2495,7 @@ export interface TerminalClientFrame {
   client_frame: ({ "data": string; "kind": "input" } | { "cols": number; "kind": "resize"; "rows": number } | { "focused": boolean; "kind": "focus" } | { "bytes": number; "kind": "credit" });
 }
 
-export interface TerminalInput {
+export interface TerminalPrompt {
   message?: string;
   reason: "permission" | "auth" | "question" | "unspecified";
   since?: string;
@@ -5449,6 +5449,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "enum": [
           "not_started",
           "waiting",
+          "failed",
           "stopped",
           "unknown"
         ]
@@ -19441,7 +19442,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 ]
               },
               "value": {
-                "$ref": "#/$defs/TerminalInput"
+                "$ref": "#/$defs/TerminalPrompt"
               }
             },
             "additionalProperties": false
@@ -19928,7 +19929,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "TerminalInput": {
+  "TerminalPrompt": {
     "type": "object",
     "required": [
       "reason",

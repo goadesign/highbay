@@ -50,7 +50,15 @@ func teamAgentState(
 		saved.BeforeOpen = activity.LaunchTask.Kind == ArchitectBrief && slices.ContainsFunc(work.pendingBriefs, func(brief briefRecord) bool {
 			return brief.ChangeID == activity.LaunchTask.ChangeID && brief.ArchitectReadAt == nil && brief.architectActsNext()
 		})
+	case "skeptic":
+		// The proposal owns retrying the exact review after a confirmed stop.
+		saved.Owed = saved.Owed && role.Availability != "stopped"
 	case "builder", "test_writer":
+		if role.Role == "builder" {
+			saved.Owed = slices.ContainsFunc(work.assignedWorkers, func(worker *genhighbay.BuildWorker) bool {
+				return worker.Handle == role.Handle && worker.Role == "builder"
+			})
+		}
 		saved.Restarting = work.activeTargetID != "" && work.restartingWorkers[role.Handle] == work.activeTargetID
 		if work.activeTargetID != "" && workerBelongsToTarget(role, activity, work) {
 			if work.buildPaused {
@@ -65,7 +73,7 @@ func teamAgentState(
 			saved.Owed = false
 		}
 	case "test_repair", "legacy_cleanup":
-		saved.Owed = pending || observation.LaunchFailed || role.State == "error"
+		saved.Owed = pending || observation.LaunchFailed || observation.Phase == "error"
 	}
 	return agentstate.Decide(observation, saved)
 }

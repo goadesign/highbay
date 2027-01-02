@@ -260,7 +260,7 @@ func TestProgressMilestonesComposeFromSavedState(t *testing.T) {
 				Stage: "building", Headline: "Building the shop service",
 			}},
 		}}
-		cp.composeProgressMilestoneEntries(snapshot, facts)
+		cp.composeProgressMilestoneEntries(WorkspaceTeam{Snapshot: snapshot}, facts)
 		return snapshot
 	}
 	testsAccepted := []milestoneView{{Kind: "tests_accepted", Title: "Tests accepted", Status: "done"}}
@@ -544,9 +544,9 @@ func TestSkepticPanelBindingFollowsChecklistThenLatestReview(t *testing.T) {
 	assert.Equal(t, "permission", current.Status)
 	assert.Empty(t, role.Milestones, "the completed review of A is not the attention request for B")
 
-	// An unspecified terminal block after the assignment ends does not need
-	// the person. The completed review remains the visible result.
-	fixtureRole.Attention = "unknown"
+	// A terminal that has given no current status leaves the completed review
+	// as the visible result.
+	fixtureRole.State, fixtureRole.Attention = "unknown", "none"
 	subject, agent, role = readActivity()
 	assert.Equal(t, aID, subject)
 	_, idle = agent.State.AsIdle()

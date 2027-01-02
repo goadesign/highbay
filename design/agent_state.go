@@ -3,8 +3,8 @@ package design
 
 import . "goa.design/goa/v3/dsl"
 
-// TerminalInput is a live terminal prompt observed by Highbay.
-var TerminalInput = Type("TerminalInput", func() {
+// TerminalPrompt is a live terminal prompt observed by Highbay.
+var TerminalPrompt = Type("TerminalPrompt", func() {
 	Description("A live agent terminal is waiting for the owner. The reason comes from the terminal's reported block kind.")
 	Attribute("reason", String, "The reported kind of block. Unspecified means the terminal reported a block without identifying what it asks for.", func() {
 		Enum("permission", "auth", "question", "unspecified")
@@ -65,9 +65,9 @@ var PausedAgentWork = Type("PausedAgentWork", func() {
 
 // AgentIdle means Highbay has no active work to show for this agent.
 var AgentIdle = Type("AgentIdle", func() {
-	Description("The agent is waiting or has no running session. A dated report or completed service check can still be shown as history.")
-	Attribute("session", String, "Whether the agent never started, is waiting in an existing session, has stopped, or has no current session observation.", func() {
-		Enum("not_started", "waiting", "stopped", "unknown")
+	Description("The agent has no active work that needs its attention. A dated report or completed service check can still be shown as history.")
+	Attribute("session", String, "Whether the agent never started, is waiting, reported an error from a live session, has stopped, or has no current session observation.", func() {
+		Enum("not_started", "waiting", "failed", "stopped", "unknown")
 	})
 	Required("session")
 })
@@ -76,7 +76,7 @@ var AgentIdle = Type("AgentIdle", func() {
 func agentState() {
 	OneOf("agent_state", "The agent's current state, derived by Highbay from its work and the observed session.", func() {
 		TypeName("AgentState")
-		Attribute("needs_terminal_input", TerminalInput)
+		Attribute("needs_terminal_input", TerminalPrompt)
 		Attribute("recovery", AgentRecovery)
 		Attribute("starting", AgentStarting)
 		Attribute("working", AgentWorking)

@@ -20092,8 +20092,8 @@ type TeamRoleStateResponseBody struct {
 	Milestones []*ProgressMilestoneResponseBody `form:"milestones,omitempty" json:"milestones,omitempty" xml:"milestones,omitempty"`
 }
 
-// TerminalInputResponseBody is used to define fields on response body types.
-type TerminalInputResponseBody struct {
+// TerminalPromptResponseBody is used to define fields on response body types.
+type TerminalPromptResponseBody struct {
 	// The reported kind of block. Unspecified means the terminal reported a block
 	// without identifying what it asks for.
 	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
@@ -20195,8 +20195,8 @@ type PausedAgentWorkResponseBody struct {
 
 // AgentIdleResponseBody is used to define fields on response body types.
 type AgentIdleResponseBody struct {
-	// Whether the agent never started, is waiting in an existing session, has
-	// stopped, or has no current session observation.
+	// Whether the agent never started, is waiting, reported an error from a live
+	// session, has stopped, or has no current session observation.
 	Session *string `form:"session,omitempty" json:"session,omitempty" xml:"session,omitempty"`
 }
 
@@ -27653,7 +27653,7 @@ func (u *AgentReportSubjectResponseBody) UnmarshalJSON(data []byte) error {
 // AgentStateResponseBody holds exactly one of its branch values.
 type AgentStateResponseBody struct {
 	kind               AgentStateResponseBodyKind
-	needsTerminalInput *TerminalInputResponseBody
+	needsTerminalInput *TerminalPromptResponseBody
 	recovery           *AgentRecoveryResponseBody
 	starting           *AgentStartingResponseBody
 	working            *AgentWorkingResponseBody
@@ -27691,7 +27691,7 @@ func (u AgentStateResponseBody) Kind() AgentStateResponseBodyKind {
 }
 
 // NewAgentStateResponseBodyNeedsTerminalInput constructs AgentStateResponseBody with the needs_terminal_input branch set.
-func NewAgentStateResponseBodyNeedsTerminalInput(v *TerminalInputResponseBody) AgentStateResponseBody {
+func NewAgentStateResponseBodyNeedsTerminalInput(v *TerminalPromptResponseBody) AgentStateResponseBody {
 	return AgentStateResponseBody{
 		kind:               AgentStateResponseBodyKindNeedsTerminalInput,
 		needsTerminalInput: v,
@@ -27699,7 +27699,7 @@ func NewAgentStateResponseBodyNeedsTerminalInput(v *TerminalInputResponseBody) A
 }
 
 // AsNeedsTerminalInput returns the value when the needs_terminal_input branch is selected.
-func (u AgentStateResponseBody) AsNeedsTerminalInput() (_ *TerminalInputResponseBody, ok bool) {
+func (u AgentStateResponseBody) AsNeedsTerminalInput() (_ *TerminalPromptResponseBody, ok bool) {
 	if u.kind != AgentStateResponseBodyKindNeedsTerminalInput {
 		return
 	}
@@ -27707,7 +27707,7 @@ func (u AgentStateResponseBody) AsNeedsTerminalInput() (_ *TerminalInputResponse
 }
 
 // SetNeedsTerminalInput selects the needs_terminal_input branch and stores v.
-func (u *AgentStateResponseBody) SetNeedsTerminalInput(v *TerminalInputResponseBody) {
+func (u *AgentStateResponseBody) SetNeedsTerminalInput(v *TerminalPromptResponseBody) {
 	*u = AgentStateResponseBody{
 		kind:               AgentStateResponseBodyKindNeedsTerminalInput,
 		needsTerminalInput: v,
@@ -27989,7 +27989,7 @@ func (u *AgentStateResponseBody) UnmarshalJSON(data []byte) error {
 	}
 	switch raw.Type {
 	case string(AgentStateResponseBodyKindNeedsTerminalInput):
-		var v *TerminalInputResponseBody
+		var v *TerminalPromptResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
@@ -102336,7 +102336,7 @@ func ValidateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody) (err err
 			case "needs_terminal_input":
 				actual, _ := body.AgentState.AsNeedsTerminalInput()
 				if actual != nil {
-					if err2 := validateTerminalInputResponseBody(actual, "body.agent_state.value"); err2 != nil {
+					if err2 := validateTerminalPromptResponseBody(actual, "body.agent_state.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -102534,7 +102534,7 @@ func validateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody, path str
 			case "needs_terminal_input":
 				actual, _ := body.AgentState.AsNeedsTerminalInput()
 				if actual != nil {
-					if err2 := validateTerminalInputResponseBody(actual, path+".agent_state.value"); err2 != nil {
+					if err2 := validateTerminalPromptResponseBody(actual, path+".agent_state.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -102674,9 +102674,9 @@ func validateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody, path str
 	return
 }
 
-// ValidateTerminalInputResponseBody runs the validations defined on
-// TerminalInput
-func ValidateTerminalInputResponseBody(body *TerminalInputResponseBody) (err error) {
+// ValidateTerminalPromptResponseBody runs the validations defined on
+// TerminalPrompt
+func ValidateTerminalPromptResponseBody(body *TerminalPromptResponseBody) (err error) {
 	if body.Reason == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
 	}
@@ -102709,9 +102709,9 @@ func ValidateTerminalInputResponseBody(body *TerminalInputResponseBody) (err err
 	return
 }
 
-// validateTerminalInputResponseBody checks TerminalInput and reports errors
+// validateTerminalPromptResponseBody checks TerminalPrompt and reports errors
 // using the path supplied by its caller
-func validateTerminalInputResponseBody(body *TerminalInputResponseBody, path string) (err error) {
+func validateTerminalPromptResponseBody(body *TerminalPromptResponseBody, path string) (err error) {
 	if body.Reason == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
 	}
@@ -103124,8 +103124,8 @@ func ValidateAgentIdleResponseBody(body *AgentIdleResponseBody) (err error) {
 		err = goa.MergeErrors(err, goa.MissingFieldError("session", "body"))
 	}
 	if body.Session != nil {
-		if !(*body.Session == "not_started" || *body.Session == "waiting" || *body.Session == "stopped" || *body.Session == "unknown") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.session", *body.Session, []any{"not_started", "waiting", "stopped", "unknown"}))
+		if !(*body.Session == "not_started" || *body.Session == "waiting" || *body.Session == "failed" || *body.Session == "stopped" || *body.Session == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.session", *body.Session, []any{"not_started", "waiting", "failed", "stopped", "unknown"}))
 		}
 	}
 	return
@@ -103138,8 +103138,8 @@ func validateAgentIdleResponseBody(body *AgentIdleResponseBody, path string) (er
 		err = goa.MergeErrors(err, goa.MissingFieldError("session", path))
 	}
 	if body.Session != nil {
-		if !(*body.Session == "not_started" || *body.Session == "waiting" || *body.Session == "stopped" || *body.Session == "unknown") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".session", *body.Session, []any{"not_started", "waiting", "stopped", "unknown"}))
+		if !(*body.Session == "not_started" || *body.Session == "waiting" || *body.Session == "failed" || *body.Session == "stopped" || *body.Session == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".session", *body.Session, []any{"not_started", "waiting", "failed", "stopped", "unknown"}))
 		}
 	}
 	return

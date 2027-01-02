@@ -1355,11 +1355,11 @@ type AgentExecutable struct {
 	Program string
 }
 
-// The agent is waiting or has no running session. A dated report or completed
-// service check can still be shown as history.
+// The agent has no active work that needs its attention. A dated report or
+// completed service check can still be shown as history.
 type AgentIdle struct {
-	// Whether the agent never started, is waiting in an existing session, has
-	// stopped, or has no current session observation.
+	// Whether the agent never started, is waiting, reported an error from a live
+	// session, has stopped, or has no current session observation.
 	Session string
 }
 
@@ -10119,9 +10119,21 @@ type TerminalFocusFrame struct {
 	Focused bool
 }
 
+// Raw UTF-8 or escape-sequence bytes typed by the user in xterm.js.
+type TerminalInputFrame struct {
+	// Raw terminal input bytes.
+	Data []byte
+}
+
+// Raw VT output bytes emitted by herdr-core for xterm.js.
+type TerminalOutputFrame struct {
+	// Raw terminal output bytes.
+	Data []byte
+}
+
 // A live agent terminal is waiting for the owner. The reason comes from the
 // terminal's reported block kind.
-type TerminalInput struct {
+type TerminalPrompt struct {
 	// The reported kind of block. Unspecified means the terminal reported a block
 	// without identifying what it asks for.
 	Reason string
@@ -10135,18 +10147,6 @@ type TerminalInput struct {
 	// When Herdr reports the terminal entered the blocked state. Optional while
 	// Highbay supports Herdr 0.1.22, whose live status events omit the timestamp.
 	Since *string
-}
-
-// Raw UTF-8 or escape-sequence bytes typed by the user in xterm.js.
-type TerminalInputFrame struct {
-	// Raw terminal input bytes.
-	Data []byte
-}
-
-// Raw VT output bytes emitted by herdr-core for xterm.js.
-type TerminalOutputFrame struct {
-	// Raw terminal output bytes.
-	Data []byte
 }
 
 // Terminal viewport dimensions in character cells.
@@ -13169,8 +13169,8 @@ func validatejsonAgentExecutableTransport(value *jsonAgentExecutableTransport) (
 
 // jsonAgentIdleTransport stores JSON fields until they have been validated.
 type jsonAgentIdleTransport struct {
-	// Whether the agent never started, is waiting in an existing session, has
-	// stopped, or has no current session observation.
+	// Whether the agent never started, is waiting, reported an error from a live
+	// session, has stopped, or has no current session observation.
 	Session *string `json:"session"`
 }
 
@@ -13183,8 +13183,8 @@ func validatejsonAgentIdleTransport(value *jsonAgentIdleTransport) (err error) {
 		err = goa.MergeErrors(err, goa.MissingFieldError("session", "body"))
 	}
 	if value.Session != nil {
-		if !(*value.Session == "not_started" || *value.Session == "waiting" || *value.Session == "stopped" || *value.Session == "unknown") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.session", *value.Session, []any{"not_started", "waiting", "stopped", "unknown"}))
+		if !(*value.Session == "not_started" || *value.Session == "waiting" || *value.Session == "failed" || *value.Session == "stopped" || *value.Session == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.session", *value.Session, []any{"not_started", "waiting", "failed", "stopped", "unknown"}))
 		}
 	}
 	return err
@@ -36700,7 +36700,7 @@ func validatejsonTeamRoleStateTransport(value *jsonTeamRoleStateTransport) (err 
 			case "needs_terminal_input":
 				actual, _ := value.AgentState.AsNeedsTerminalInput()
 				if actual != nil {
-					if err2 := validatejsonTerminalInputTransport(actual); err2 != nil {
+					if err2 := validatejsonTerminalPromptTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -37099,8 +37099,25 @@ func validatejsonTerminalInputFrameTransport(value *jsonTerminalInputFrameTransp
 	return err
 }
 
-// jsonTerminalInputTransport stores JSON fields until they have been validated.
-type jsonTerminalInputTransport struct {
+// jsonTerminalOutputFrameTransport stores JSON fields until they have been validated.
+type jsonTerminalOutputFrameTransport struct {
+	// Raw terminal output bytes.
+	Data []byte `json:"data"`
+}
+
+// validatejsonTerminalOutputFrameTransport checks decoded JSON before it becomes a service value.
+func validatejsonTerminalOutputFrameTransport(value *jsonTerminalOutputFrameTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Data == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("data", "body"))
+	}
+	return err
+}
+
+// jsonTerminalPromptTransport stores JSON fields until they have been validated.
+type jsonTerminalPromptTransport struct {
 	// The reported kind of block. Unspecified means the terminal reported a block
 	// without identifying what it asks for.
 	Reason *string `json:"reason"`
@@ -37116,8 +37133,8 @@ type jsonTerminalInputTransport struct {
 	Since *string `json:"since,omitempty"`
 }
 
-// validatejsonTerminalInputTransport checks decoded JSON before it becomes a service value.
-func validatejsonTerminalInputTransport(value *jsonTerminalInputTransport) (err error) {
+// validatejsonTerminalPromptTransport checks decoded JSON before it becomes a service value.
+func validatejsonTerminalPromptTransport(value *jsonTerminalPromptTransport) (err error) {
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
@@ -37149,23 +37166,6 @@ func validatejsonTerminalInputTransport(value *jsonTerminalInputTransport) (err 
 	}
 	if value.Since != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.since", *value.Since, goa.FormatDateTime))
-	}
-	return err
-}
-
-// jsonTerminalOutputFrameTransport stores JSON fields until they have been validated.
-type jsonTerminalOutputFrameTransport struct {
-	// Raw terminal output bytes.
-	Data []byte `json:"data"`
-}
-
-// validatejsonTerminalOutputFrameTransport checks decoded JSON before it becomes a service value.
-func validatejsonTerminalOutputFrameTransport(value *jsonTerminalOutputFrameTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Data == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("data", "body"))
 	}
 	return err
 }
@@ -43805,8 +43805,8 @@ func validateAgentExecutableOriginal(value *AgentExecutable) (err error) {
 
 // validateAgentIdleOriginal checks the original typed value before JSON conversion.
 func validateAgentIdleOriginal(value *AgentIdle) (err error) {
-	if !(value.Session == "not_started" || value.Session == "waiting" || value.Session == "stopped" || value.Session == "unknown") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.session", value.Session, []any{"not_started", "waiting", "stopped", "unknown"}))
+	if !(value.Session == "not_started" || value.Session == "waiting" || value.Session == "failed" || value.Session == "stopped" || value.Session == "unknown") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.session", value.Session, []any{"not_started", "waiting", "failed", "stopped", "unknown"}))
 	}
 	return err
 }
@@ -54648,7 +54648,7 @@ func validateTeamRoleStateOriginal(value *TeamRoleState) (err error) {
 		case "needs_terminal_input":
 			actual, _ := value.AgentState.AsNeedsTerminalInput()
 			if actual != nil {
-				if err2 := validateTerminalInputOriginal(actual); err2 != nil {
+				if err2 := validateTerminalPromptOriginal(actual); err2 != nil {
 					err = goa.MergeErrors(err, err2)
 				}
 			}
@@ -54778,8 +54778,8 @@ func validateTeamRoleStateOriginal(value *TeamRoleState) (err error) {
 	return err
 }
 
-// validateTerminalInputOriginal checks the original typed value before JSON conversion.
-func validateTerminalInputOriginal(value *TerminalInput) (err error) {
+// validateTerminalPromptOriginal checks the original typed value before JSON conversion.
+func validateTerminalPromptOriginal(value *TerminalPrompt) (err error) {
 	if !(value.Reason == "permission" || value.Reason == "auth" || value.Reason == "question" || value.Reason == "unspecified") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.reason", value.Reason, []any{"permission", "auth", "question", "unspecified"}))
 	}
@@ -57885,7 +57885,7 @@ func (u *jsonAgentReportSubjectTransport) UnmarshalJSON(data []byte) error {
 // jsonAgentStateTransport stores exactly one selected Goa OneOf branch.
 type jsonAgentStateTransport struct {
 	kind               jsonAgentStateTransportKind
-	NeedsTerminalInput *jsonTerminalInputTransport
+	NeedsTerminalInput *jsonTerminalPromptTransport
 	Recovery           *jsonAgentRecoveryTransport
 	Starting           *jsonAgentStartingTransport
 	Working            *jsonAgentWorkingTransport
@@ -57915,12 +57915,12 @@ func (u jsonAgentStateTransport) Kind() jsonAgentStateTransportKind {
 }
 
 // newjsonAgentStateTransportNeedsTerminalInput creates jsonAgentStateTransport with its needs_terminal_input branch selected.
-func newjsonAgentStateTransportNeedsTerminalInput(value *jsonTerminalInputTransport) jsonAgentStateTransport {
+func newjsonAgentStateTransportNeedsTerminalInput(value *jsonTerminalPromptTransport) jsonAgentStateTransport {
 	return jsonAgentStateTransport{kind: jsonAgentStateTransportKindNeedsTerminalInput, NeedsTerminalInput: value}
 }
 
 // AsNeedsTerminalInput returns the needs_terminal_input branch when it is selected.
-func (u jsonAgentStateTransport) AsNeedsTerminalInput() (_ *jsonTerminalInputTransport, ok bool) {
+func (u jsonAgentStateTransport) AsNeedsTerminalInput() (_ *jsonTerminalPromptTransport, ok bool) {
 	if u.kind != jsonAgentStateTransportKindNeedsTerminalInput {
 		return
 	}
@@ -57928,7 +57928,7 @@ func (u jsonAgentStateTransport) AsNeedsTerminalInput() (_ *jsonTerminalInputTra
 }
 
 // SetNeedsTerminalInput selects the needs_terminal_input branch.
-func (u *jsonAgentStateTransport) SetNeedsTerminalInput(value *jsonTerminalInputTransport) {
+func (u *jsonAgentStateTransport) SetNeedsTerminalInput(value *jsonTerminalPromptTransport) {
 	u.kind = jsonAgentStateTransportKindNeedsTerminalInput
 	u.NeedsTerminalInput = value
 }
@@ -58176,7 +58176,7 @@ func (u *jsonAgentStateTransport) UnmarshalJSON(data []byte) error {
 	}
 	switch raw.Type {
 	case string(jsonAgentStateTransportKindNeedsTerminalInput):
-		var value *jsonTerminalInputTransport
+		var value *jsonTerminalPromptTransport
 		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
 		decoder.DisallowUnknownFields()
 		if err := decoder.Decode(&value); err != nil {
@@ -138556,12 +138556,12 @@ func EncodeTeamRoleState(in *TeamRoleState) ([]byte, error) {
 		switch string(in.AgentState.Kind()) {
 		case "needs_terminal_input":
 			actual, _ := in.AgentState.AsNeedsTerminalInput()
-			var obj *jsonTerminalInputTransport
+			var obj *jsonTerminalPromptTransport
 			if actual != nil {
-				obj = encodeTerminalInputToTerminalInputTransport(actual)
+				obj = encodeTerminalPromptToTerminalPromptTransport(actual)
 			}
 			u := agentStateValue
-			u.SetNeedsTerminalInput((*jsonTerminalInputTransport)(obj))
+			u.SetNeedsTerminalInput((*jsonTerminalPromptTransport)(obj))
 			agentStateValue = u
 		case "recovery":
 			actual, _ := in.AgentState.AsRecovery()
@@ -138741,12 +138741,12 @@ func ValidateTeamRoleStateValue(in *TeamRoleState) error {
 		switch string(in.AgentState.Kind()) {
 		case "needs_terminal_input":
 			actual, _ := in.AgentState.AsNeedsTerminalInput()
-			var obj *jsonTerminalInputTransport
+			var obj *jsonTerminalPromptTransport
 			if actual != nil {
-				obj = encodeTerminalInputToTerminalInputTransport(actual)
+				obj = encodeTerminalPromptToTerminalPromptTransport(actual)
 			}
 			u := agentStateValue
-			u.SetNeedsTerminalInput((*jsonTerminalInputTransport)(obj))
+			u.SetNeedsTerminalInput((*jsonTerminalPromptTransport)(obj))
 			agentStateValue = u
 		case "recovery":
 			actual, _ := in.AgentState.AsRecovery()
@@ -138928,12 +138928,12 @@ func DecodeTeamRoleState(data []byte) (out *TeamRoleState, err error) {
 		switch string(body.AgentState.Kind()) {
 		case "needs_terminal_input":
 			actual, _ := body.AgentState.AsNeedsTerminalInput()
-			var obj *TerminalInput
+			var obj *TerminalPrompt
 			if actual != nil {
-				obj = decodeTerminalInputTransportToTerminalInput(actual)
+				obj = decodeTerminalPromptTransportToTerminalPrompt(actual)
 			}
 			u := out.AgentState
-			u.SetNeedsTerminalInput((*TerminalInput)(obj))
+			u.SetNeedsTerminalInput((*TerminalPrompt)(obj))
 			out.AgentState = u
 		case "recovery":
 			actual, _ := body.AgentState.AsRecovery()
@@ -139701,101 +139701,6 @@ func DecodeTerminalFocusFrame(data []byte) (out *TerminalFocusFrame, err error) 
 	return out, nil
 }
 
-// EncodeTerminalInput turns a service value into JSON using the field names in the Goa design.
-func EncodeTerminalInput(in *TerminalInput) ([]byte, error) {
-	if err := checkTerminalInputValue(in); err != nil {
-		return nil, fmt.Errorf("encode TerminalInput JSON: %w", err)
-	}
-	if err := validateTerminalInputOriginal(in); err != nil {
-		return nil, fmt.Errorf("validate TerminalInput value: %w", err)
-	}
-	var body *jsonTerminalInputTransport
-	{
-		body = &jsonTerminalInputTransport{
-			Reason:   &in.Reason,
-			Terminal: &in.Terminal,
-			Title:    in.Title,
-			Message:  in.Message,
-			Since:    in.Since,
-		}
-	}
-	if err := validatejsonTerminalInputTransport(body); err != nil {
-		return nil, fmt.Errorf("validate TerminalInput JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode TerminalInput JSON: %w", err)
-	}
-	return data, nil
-}
-
-// ValidateTerminalInputValue checks the original Go fields against their declared constraints.
-// It returns validation errors without encoding the value as JSON.
-
-func ValidateTerminalInputValue(in *TerminalInput) error {
-	if err := checkTerminalInputValue(in); err != nil {
-		return fmt.Errorf("validate TerminalInput value: %w", err)
-	}
-	if err := validateTerminalInputOriginal(in); err != nil {
-		return fmt.Errorf("validate TerminalInput value: %w", err)
-	}
-
-	if in == nil {
-		return goa.MissingFieldError("result", "TerminalInput")
-	}
-
-	var body *jsonTerminalInputTransport
-	{
-		body = &jsonTerminalInputTransport{
-			Reason:   &in.Reason,
-			Terminal: &in.Terminal,
-			Title:    in.Title,
-			Message:  in.Message,
-			Since:    in.Since,
-		}
-	}
-	if err := validatejsonTerminalInputTransport(body); err != nil {
-		return fmt.Errorf("validate TerminalInput value: %w", err)
-	}
-	return nil
-}
-
-// DecodeTerminalInput checks JSON field names from the Goa design and returns a service value.
-func DecodeTerminalInput(data []byte) (out *TerminalInput, err error) {
-	root, err := readStrictJSON(data)
-	if err != nil {
-		return out, fmt.Errorf("decode TerminalInput JSON: %w", err)
-	}
-	if err := validateTeamRoleStateJSONValue3("", root, ""); err != nil {
-		return out, fmt.Errorf("decode TerminalInput JSON: %w", err)
-	}
-	var body *jsonTerminalInputTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode TerminalInput JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode TerminalInput JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode TerminalInput JSON after first value: %w", err)
-	}
-	if err := validatejsonTerminalInputTransport(body); err != nil {
-		return out, fmt.Errorf("validate TerminalInput JSON: %w", err)
-	}
-	{
-		out = &TerminalInput{
-			Reason:   *body.Reason,
-			Terminal: *body.Terminal,
-			Title:    body.Title,
-			Message:  body.Message,
-			Since:    body.Since,
-		}
-	}
-	return out, nil
-}
-
 // EncodeTerminalInputFrame turns a service value into JSON using the field names in the Goa design.
 func EncodeTerminalInputFrame(in *TerminalInputFrame) ([]byte, error) {
 	if err := checkTerminalInputFrameValue(in); err != nil {
@@ -139957,6 +139862,101 @@ func DecodeTerminalOutputFrame(data []byte) (out *TerminalOutputFrame, err error
 	{
 		out = &TerminalOutputFrame{
 			Data: body.Data,
+		}
+	}
+	return out, nil
+}
+
+// EncodeTerminalPrompt turns a service value into JSON using the field names in the Goa design.
+func EncodeTerminalPrompt(in *TerminalPrompt) ([]byte, error) {
+	if err := checkTerminalPromptValue(in); err != nil {
+		return nil, fmt.Errorf("encode TerminalPrompt JSON: %w", err)
+	}
+	if err := validateTerminalPromptOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate TerminalPrompt value: %w", err)
+	}
+	var body *jsonTerminalPromptTransport
+	{
+		body = &jsonTerminalPromptTransport{
+			Reason:   &in.Reason,
+			Terminal: &in.Terminal,
+			Title:    in.Title,
+			Message:  in.Message,
+			Since:    in.Since,
+		}
+	}
+	if err := validatejsonTerminalPromptTransport(body); err != nil {
+		return nil, fmt.Errorf("validate TerminalPrompt JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode TerminalPrompt JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateTerminalPromptValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateTerminalPromptValue(in *TerminalPrompt) error {
+	if err := checkTerminalPromptValue(in); err != nil {
+		return fmt.Errorf("validate TerminalPrompt value: %w", err)
+	}
+	if err := validateTerminalPromptOriginal(in); err != nil {
+		return fmt.Errorf("validate TerminalPrompt value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "TerminalPrompt")
+	}
+
+	var body *jsonTerminalPromptTransport
+	{
+		body = &jsonTerminalPromptTransport{
+			Reason:   &in.Reason,
+			Terminal: &in.Terminal,
+			Title:    in.Title,
+			Message:  in.Message,
+			Since:    in.Since,
+		}
+	}
+	if err := validatejsonTerminalPromptTransport(body); err != nil {
+		return fmt.Errorf("validate TerminalPrompt value: %w", err)
+	}
+	return nil
+}
+
+// DecodeTerminalPrompt checks JSON field names from the Goa design and returns a service value.
+func DecodeTerminalPrompt(data []byte) (out *TerminalPrompt, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode TerminalPrompt JSON: %w", err)
+	}
+	if err := validateTeamRoleStateJSONValue3("", root, ""); err != nil {
+		return out, fmt.Errorf("decode TerminalPrompt JSON: %w", err)
+	}
+	var body *jsonTerminalPromptTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode TerminalPrompt JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode TerminalPrompt JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode TerminalPrompt JSON after first value: %w", err)
+	}
+	if err := validatejsonTerminalPromptTransport(body); err != nil {
+		return out, fmt.Errorf("validate TerminalPrompt JSON: %w", err)
+	}
+	{
+		out = &TerminalPrompt{
+			Reason:   *body.Reason,
+			Terminal: *body.Terminal,
+			Title:    body.Title,
+			Message:  body.Message,
+			Since:    body.Since,
 		}
 	}
 	return out, nil
@@ -162774,12 +162774,12 @@ func decodeTeamRoleStateTransportToTeamRoleState(v *jsonTeamRoleStateTransport) 
 	switch string(v.AgentState.Kind()) {
 	case "needs_terminal_input":
 		actual, _ := v.AgentState.AsNeedsTerminalInput()
-		var obj *TerminalInput
+		var obj *TerminalPrompt
 		if actual != nil {
-			obj = decodeTerminalInputTransportToTerminalInput(actual)
+			obj = decodeTerminalPromptTransportToTerminalPrompt(actual)
 		}
 		u := res.AgentState
-		u.SetNeedsTerminalInput((*TerminalInput)(obj))
+		u.SetNeedsTerminalInput((*TerminalPrompt)(obj))
 		res.AgentState = u
 	case "recovery":
 		actual, _ := v.AgentState.AsRecovery()
@@ -162982,21 +162982,21 @@ func decodeTerminalInputFrameTransportToTerminalInputFrame(v *jsonTerminalInputF
 	return res
 }
 
-func decodeTerminalInputTransportToTerminalInput(v *jsonTerminalInputTransport) *TerminalInput {
-	res := &TerminalInput{
-		Reason:   *v.Reason,
-		Terminal: *v.Terminal,
-		Title:    v.Title,
-		Message:  v.Message,
-		Since:    v.Since,
+func decodeTerminalOutputFrameTransportToTerminalOutputFrame(v *jsonTerminalOutputFrameTransport) *TerminalOutputFrame {
+	res := &TerminalOutputFrame{
+		Data: v.Data,
 	}
 
 	return res
 }
 
-func decodeTerminalOutputFrameTransportToTerminalOutputFrame(v *jsonTerminalOutputFrameTransport) *TerminalOutputFrame {
-	res := &TerminalOutputFrame{
-		Data: v.Data,
+func decodeTerminalPromptTransportToTerminalPrompt(v *jsonTerminalPromptTransport) *TerminalPrompt {
+	res := &TerminalPrompt{
+		Reason:   *v.Reason,
+		Terminal: *v.Terminal,
+		Title:    v.Title,
+		Message:  v.Message,
+		Since:    v.Since,
 	}
 
 	return res
@@ -176094,12 +176094,12 @@ func encodeTeamRoleStateToTeamRoleStateTransport(v *TeamRoleState) *jsonTeamRole
 	switch string(v.AgentState.Kind()) {
 	case "needs_terminal_input":
 		actual, _ := v.AgentState.AsNeedsTerminalInput()
-		var obj *jsonTerminalInputTransport
+		var obj *jsonTerminalPromptTransport
 		if actual != nil {
-			obj = encodeTerminalInputToTerminalInputTransport(actual)
+			obj = encodeTerminalPromptToTerminalPromptTransport(actual)
 		}
 		u := agentStateValue
-		u.SetNeedsTerminalInput((*jsonTerminalInputTransport)(obj))
+		u.SetNeedsTerminalInput((*jsonTerminalPromptTransport)(obj))
 		agentStateValue = u
 	case "recovery":
 		actual, _ := v.AgentState.AsRecovery()
@@ -176306,21 +176306,21 @@ func encodeTerminalInputFrameToTerminalInputFrameTransport(v *TerminalInputFrame
 	return res
 }
 
-func encodeTerminalInputToTerminalInputTransport(v *TerminalInput) *jsonTerminalInputTransport {
-	res := &jsonTerminalInputTransport{
-		Reason:   &v.Reason,
-		Terminal: &v.Terminal,
-		Title:    v.Title,
-		Message:  v.Message,
-		Since:    v.Since,
+func encodeTerminalOutputFrameToTerminalOutputFrameTransport(v *TerminalOutputFrame) *jsonTerminalOutputFrameTransport {
+	res := &jsonTerminalOutputFrameTransport{
+		Data: v.Data,
 	}
 
 	return res
 }
 
-func encodeTerminalOutputFrameToTerminalOutputFrameTransport(v *TerminalOutputFrame) *jsonTerminalOutputFrameTransport {
-	res := &jsonTerminalOutputFrameTransport{
-		Data: v.Data,
+func encodeTerminalPromptToTerminalPromptTransport(v *TerminalPrompt) *jsonTerminalPromptTransport {
+	res := &jsonTerminalPromptTransport{
+		Reason:   &v.Reason,
+		Terminal: &v.Terminal,
+		Title:    v.Title,
+		Message:  v.Message,
+		Since:    v.Since,
 	}
 
 	return res
@@ -179011,7 +179011,7 @@ func validateAgentIdleJSONValue(path string, value any, description string) erro
 		case "session":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether the agent never started, is waiting in an existing session, has stopped, or has no current session observation.",
+				typed[key], "Whether the agent never started, is waiting, reported an error from a live session, has stopped, or has no current session observation.",
 			); err != nil {
 				return err
 			}
@@ -252859,7 +252859,7 @@ func checkTeamRoleStateTeamRoleStateValue(in *TeamRoleState, active map[any]bool
 		}
 		if branch1, ok := in.AgentState.AsNeedsTerminalInput(); ok {
 			_ = branch1
-			if suffix, err := checkTeamRoleStateTerminalInputValue(branch1, active); err != nil {
+			if suffix, err := checkTeamRoleStateTerminalPromptValue(branch1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "agent_state", false), "value", false) + suffix, err
 			}
 		}
@@ -253002,8 +253002,8 @@ func checkTeamRoleStateTeamRoleStateValue(in *TeamRoleState, active map[any]bool
 	return "", nil
 }
 
-// checkTeamRoleStateTerminalInputValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
-func checkTeamRoleStateTerminalInputValue(in *TerminalInput, active map[any]bool) (string, error) {
+// checkTeamRoleStateTerminalPromptValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkTeamRoleStateTerminalPromptValue(in *TerminalPrompt, active map[any]bool) (string, error) {
 	if in == nil {
 		return "", nil
 	}
@@ -253282,18 +253282,6 @@ func checkTerminalFocusFrameValue(in *TerminalFocusFrame) error {
 	return nil
 }
 
-// checkTerminalInputValue checks text and cycles before conversion.
-func checkTerminalInputValue(in *TerminalInput) error {
-	if in == nil {
-		return fmt.Errorf("missing root value")
-	}
-	active := make(map[any]bool)
-	if suffix, err := checkTeamRoleStateTerminalInputValue(in, active); err != nil {
-		return fmt.Errorf("%s%s: %w", "$", suffix, err)
-	}
-	return nil
-}
-
 // checkTerminalInputFrameValue checks text and cycles before conversion.
 func checkTerminalInputFrameValue(in *TerminalInputFrame) error {
 	if in == nil {
@@ -253331,6 +253319,18 @@ func checkTerminalOutputFrameTerminalOutputFrameValue(in *TerminalOutputFrame, a
 	if in != nil {
 	}
 	return "", nil
+}
+
+// checkTerminalPromptValue checks text and cycles before conversion.
+func checkTerminalPromptValue(in *TerminalPrompt) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkTeamRoleStateTerminalPromptValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
 }
 
 // checkTerminalResizeValue checks text and cycles before conversion.

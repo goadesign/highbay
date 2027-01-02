@@ -1613,6 +1613,7 @@ test("the workspace architecture check rejects broken imports, controls, and sty
     [feature, 'const view = <Button aria-disabled={state === "reconnecting" || undefined} />;', /pass availability to Button/],
     [feature, 'const view = <Button onClick={availability === "available" ? run : undefined} />;', /pass availability to Button/],
     [feature, 'const working = role?.state === "working";', /use agent_state instead of raw agent observation/],
+    [feature, 'const firstTurn = architect?.first_turn_without_tools;', /use agent_state instead of raw agent observation/],
     ["src/styles/invalid.css", ".unused {}", /No workspace element uses \.unused/],
     [feature, 'document.getElementById("highbay-checkpoint-view");', /use a highbay-workspace- ID/],
     ["src/styles/invalid.css", "#highbay-checkpoint-view {}", /use a highbay-workspace- ID/],
@@ -7516,7 +7517,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       ...kept.brief, actions: { start: true, plan: false, notice: "none" }, architect_read_at: "2026-01-01T00:00:00Z",
       delivery: { ...kept.brief.delivery, service: briefStageProps.brief.delivery.service, kept_service_imports: 1 },
     },
-    team: { ...kept.team, roles: [{ role: "guide", availability: "stopped", launch_action: { type: "start", value: {} } }] },
+    team: { ...kept.team, roles: [{ role: "guide", availability: "stopped",
+      agent_state: { type: "idle", value: { session: "stopped" } }, launch_action: { type: "start", value: {} } }] },
   });
   const renewedReviewHtml = renderToStaticMarkup(needsRenewedReview);
   assert.match(renewedReviewHtml, />Keep existing exceptions</);
@@ -15870,7 +15872,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     { ...baseRole, handle: "tester", role: "test_writer" },
   ];
   const { workingAgentHandles, hasLiveManagedWork } = bundleModule("src/domain/roles.ts");
-  const renderProjectActivity = (work, roles = roster, open = false, delivery) => {
+  const renderProjectActivity = (work, roles = roster, open = false, delivery, unconfirmedLaunch = () => undefined) => {
     const observed = [{ subject: { type: "project", value: {} }, work }];
     return renderToStaticMarkup(React.createElement(WorkspaceActivity, {
     showAgents: true,
@@ -15882,10 +15884,26 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       },
       address: { kind: "project" }, delivery,
       changes: [], serviceTitles: new Map(),
-      agents: { state: { ...idleActivity, open, tab: "activity", terminal: null }, unconfirmedLaunch: () => undefined },
+      agents: { state: { ...idleActivity, open, tab: "activity", terminal: null }, unconfirmedLaunch },
       disabled: false, disconnected: false,
     }));
   };
+  const unreadableArchitect = {
+    ...baseRole, availability: "unknown", state: "unknown", has_terminal: false,
+    agent_state: { type: "status_unavailable", value: { reason: "observation_unavailable" } },
+    launch_action: { type: "blocked", value: { reason: "observation_unavailable" } },
+  };
+  const unreadableWork = [agentActivityFixture(unreadableArchitect.handle, "status_unavailable")];
+  const unconfirmedRestart = () => ({ kind: "restart", role: "guide", previousTerminalIDs: ["prior-session"] });
+  const unreadableActivity = renderProjectActivity(unreadableWork, [unreadableArchitect], true, undefined, unconfirmedRestart);
+  assert.match(unreadableActivity, /Status unavailable/);
+  assert.doesNotMatch(unreadableActivity, /[Rr]estart/,
+    "the lost Restart reply cannot offer an action blocked by the current observation");
+  const readableActivity = renderProjectActivity(unreadableWork, [{
+    ...unreadableArchitect, launch_action: { type: "restart", value: {} },
+  }], true, undefined, unconfirmedRestart);
+  assert.match(readableActivity, />Restart</);
+  assert.match(readableActivity, /may already have restarted/, "the notice returns with the admitted retry");
   const finishedSkeptic = {
     ...skepticRole, state: "waiting",
     milestones: [{ kind: "review_submitted", status: "done", title: "Review submitted" }],
@@ -45175,7 +45193,7 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
         `export { ProjectHome } from "./src/features/project/project-view.tsx";`,
         `export { NeedsYouTray } from "./src/ui/attention.tsx";`,
         `export { architectRefreshRecovery } from "./src/domain/drawing-review.ts";`,
-        `export { canStartRoleInModels } from "./src/domain/roles.ts";`,
+        `export { canStartRoleSession } from "./src/domain/roles.ts";`,
         `export { agentActivityRestartLabel } from "./src/domain/activity.ts";`,
       ].join("\n"),
       resolveDir: dirname,
@@ -45193,7 +45211,7 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
     require: (id) => id.startsWith("@xterm/") ? {} : uiRequire(id),
     setTimeout, clearTimeout, queueMicrotask, ...runtime,
   });
-  const { ProjectHome, NeedsYouTray, architectRefreshRecovery, canStartRoleInModels, agentActivityRestartLabel } = mod.exports;
+  const { ProjectHome, NeedsYouTray, architectRefreshRecovery, canStartRoleSession, agentActivityRestartLabel } = mod.exports;
   const host = document.getElementById("root");
   const root = createRoot(host);
   const commit = "a".repeat(40);
@@ -45421,10 +45439,10 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
     // 3b. Shared Models/Activity eligibility owners: failed (open terminal or exited) and
     // first-turn recovery route to Restart in Activity (never Start Architect), notice
     // precedence wins over failed/first-turn, and Needs you avoids competing restart prompts.
-    assert.equal(canStartRoleInModels(stoppedGuide[0]), true);
-    assert.equal(canStartRoleInModels(stoppedTerminalGuide[0]), true);
-    assert.equal(canStartRoleInModels(failedOpenGuide[0]), false);
-    assert.equal(canStartRoleInModels({ ...failedExitedGuide[0], has_terminal: true }), false);
+    assert.equal(canStartRoleSession(stoppedGuide[0]), true);
+    assert.equal(canStartRoleSession(stoppedTerminalGuide[0]), true);
+    assert.equal(canStartRoleSession(failedOpenGuide[0]), false);
+    assert.equal(canStartRoleSession({ ...failedExitedGuide[0], has_terminal: true }), false);
     assert.equal(agentActivityRestartLabel(failedOpenGuide[0], "Architect"), "Restart");
     assert.equal(agentActivityRestartLabel(failedExitedGuide[0], "Architect"), "Restart");
     assert.equal(agentActivityRestartLabel(firstTurnGuide[0], "Architect"), "Restart Architect");

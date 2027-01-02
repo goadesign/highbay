@@ -20092,8 +20092,8 @@ type TeamRoleStateResponseBody struct {
 	Milestones []*ProgressMilestoneResponseBody `form:"milestones,omitempty" json:"milestones,omitempty" xml:"milestones,omitempty"`
 }
 
-// TerminalInputResponseBody is used to define fields on response body types.
-type TerminalInputResponseBody struct {
+// TerminalPromptResponseBody is used to define fields on response body types.
+type TerminalPromptResponseBody struct {
 	// The reported kind of block. Unspecified means the terminal reported a block
 	// without identifying what it asks for.
 	Reason string `form:"reason" json:"reason" xml:"reason"`
@@ -20195,8 +20195,8 @@ type PausedAgentWorkResponseBody struct {
 
 // AgentIdleResponseBody is used to define fields on response body types.
 type AgentIdleResponseBody struct {
-	// Whether the agent never started, is waiting in an existing session, has
-	// stopped, or has no current session observation.
+	// Whether the agent never started, is waiting, reported an error from a live
+	// session, has stopped, or has no current session observation.
 	Session string `form:"session" json:"session" xml:"session"`
 }
 
@@ -27653,7 +27653,7 @@ func (u *AgentReportSubjectResponseBody) UnmarshalJSON(data []byte) error {
 // AgentStateResponseBody holds exactly one of its branch values.
 type AgentStateResponseBody struct {
 	kind               AgentStateResponseBodyKind
-	needsTerminalInput *TerminalInputResponseBody
+	needsTerminalInput *TerminalPromptResponseBody
 	recovery           *AgentRecoveryResponseBody
 	starting           *AgentStartingResponseBody
 	working            *AgentWorkingResponseBody
@@ -27691,7 +27691,7 @@ func (u AgentStateResponseBody) Kind() AgentStateResponseBodyKind {
 }
 
 // NewAgentStateResponseBodyNeedsTerminalInput constructs AgentStateResponseBody with the needs_terminal_input branch set.
-func NewAgentStateResponseBodyNeedsTerminalInput(v *TerminalInputResponseBody) AgentStateResponseBody {
+func NewAgentStateResponseBodyNeedsTerminalInput(v *TerminalPromptResponseBody) AgentStateResponseBody {
 	return AgentStateResponseBody{
 		kind:               AgentStateResponseBodyKindNeedsTerminalInput,
 		needsTerminalInput: v,
@@ -27699,7 +27699,7 @@ func NewAgentStateResponseBodyNeedsTerminalInput(v *TerminalInputResponseBody) A
 }
 
 // AsNeedsTerminalInput returns the value when the needs_terminal_input branch is selected.
-func (u AgentStateResponseBody) AsNeedsTerminalInput() (_ *TerminalInputResponseBody, ok bool) {
+func (u AgentStateResponseBody) AsNeedsTerminalInput() (_ *TerminalPromptResponseBody, ok bool) {
 	if u.kind != AgentStateResponseBodyKindNeedsTerminalInput {
 		return
 	}
@@ -27707,7 +27707,7 @@ func (u AgentStateResponseBody) AsNeedsTerminalInput() (_ *TerminalInputResponse
 }
 
 // SetNeedsTerminalInput selects the needs_terminal_input branch and stores v.
-func (u *AgentStateResponseBody) SetNeedsTerminalInput(v *TerminalInputResponseBody) {
+func (u *AgentStateResponseBody) SetNeedsTerminalInput(v *TerminalPromptResponseBody) {
 	*u = AgentStateResponseBody{
 		kind:               AgentStateResponseBodyKindNeedsTerminalInput,
 		needsTerminalInput: v,
@@ -27989,7 +27989,7 @@ func (u *AgentStateResponseBody) UnmarshalJSON(data []byte) error {
 	}
 	switch raw.Type {
 	case string(AgentStateResponseBodyKindNeedsTerminalInput):
-		var v *TerminalInputResponseBody
+		var v *TerminalPromptResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}

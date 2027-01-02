@@ -251,7 +251,7 @@ export function buildServices(
     } else if (!checked && target.paused) {
       detail = attached.has(slice.service_key) ? "Paused · terminal open" : "Paused";
     } else if (queued !== undefined) {
-      detail = queued.reason === "builder_slot" ? "Queued · Waiting for Builder slot" : "Queued · Waiting for setup";
+      detail = queued.reason === "builder_slot" ? "Queued · Waiting for a Builder" : "Queued · Waiting for build setup";
     } else if (agent !== undefined && agent.agent_state.type !== "idle") {
       detail = describeRoleChip(agent, agent.role, []).statusLabel;
     } else if (update !== undefined) {

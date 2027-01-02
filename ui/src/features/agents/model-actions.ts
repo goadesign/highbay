@@ -8,7 +8,7 @@ import {
   type AgentModels, type AgentRestartFailure, type ModelAction, type ModelActionFailure, type UnconfirmedAgentLaunch,
 } from "../../domain/launch-choices";
 import {
-  isConfigurableAgentRole, terminalRestartCanStart, type ConfigurableAgentRole,
+  canStartRoleSession, isConfigurableAgentRole, type ConfigurableAgentRole,
 } from "../../domain/roles";
 import type {
   ListTeamAgentOptionsResponseBody, ListTeamInstalledAgentsResponseBody, Operations, RoleAgentModel, TeamRoleState,
@@ -219,7 +219,7 @@ export function createModelActions(state: ModelActionState, host: ModelActionHos
 
   // restartTerminal routes by what the page can see, under one rule: every
   // restart_team_role call comes after a yes. A stopped, startable role
-  // (terminalRestartCanStart) starts directly — start_team_role refuses if
+  // starts directly; start_team_role refuses if
   // a session is live. Anything else asks first; the confirmation's answer
   // runs performRestart unchanged, and declining saves and ends nothing. A
   // user-attached (connected) session is the person's own to restart, so
@@ -241,7 +241,7 @@ export function createModelActions(state: ModelActionState, host: ModelActionHos
     }
     const prior = unconfirmedLaunch(role.role, role.service_key);
     const terminalIDs = prior?.kind === "restart" ? prior.previousTerminalIDs : role.managed_terminal_ids;
-    if (terminalIDs.length > 0 || prior?.kind === "restart" || choice !== undefined || !terminalRestartCanStart(role)) {
+    if (terminalIDs.length > 0 || prior?.kind === "restart" || choice !== undefined || !canStartRoleSession(role)) {
       state.pendingRestart = { role, terminalIDs, choice };
       host.render();
       return;

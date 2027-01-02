@@ -15,6 +15,7 @@ type roleAttentionContext struct {
 	buildPaused       bool
 	targetPreparing   bool
 	activeTargetID    genhighbay.BuildTargetID
+	assignedWorkers   []*genhighbay.BuildWorker
 	restartingWorkers map[string]genhighbay.BuildTargetID
 	architectOwesWork bool
 	pendingBriefs     []briefRecord
@@ -27,13 +28,13 @@ func workspaceRoleAttention(state genhighbay.AgentState) (kind, summary string, 
 	if prompt, blocked := state.AsNeedsTerminalInput(); blocked {
 		switch prompt.Reason {
 		case "auth":
-			return "auth", "Sign-in requested", true
+			return "auth", "Sign-in needed", true
 		case "permission":
-			return "permission", "Permission requested", true
+			return "permission", "Needs permission", true
 		case "question":
-			return "question", "Question for you", true
+			return "question", "Needs your input", true
 		default:
-			return "unknown", "Waiting for input in terminal", true
+			return "unknown", "Needs your input", true
 		}
 	}
 	if recovery, needed := state.AsRecovery(); needed {

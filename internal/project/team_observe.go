@@ -943,11 +943,11 @@ func terminalState(
 // observedTerminalPrompt passes through the blocked live program's report for
 // the owner. The platform timestamp is available on snapshots and on newer
 // status events. The time Highbay saw a report is not the time the state changed.
-func observedTerminalPrompt(terminal hc.Terminal, managed bool, reason string) *genhighbay.TerminalInput {
+func observedTerminalPrompt(terminal hc.Terminal, managed bool, reason string) *genhighbay.TerminalPrompt {
 	if reason == "unknown" {
 		reason = "unspecified"
 	}
-	prompt := &genhighbay.TerminalInput{
+	prompt := &genhighbay.TerminalPrompt{
 		Reason: reason, Terminal: "attached",
 		Title:   boundedPromptText(terminal.Status.Title, 160),
 		Message: boundedPromptText(terminal.Status.Msg, 512),

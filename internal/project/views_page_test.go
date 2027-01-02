@@ -596,7 +596,7 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
   expect(visibleTab.sent("POST", "/team/roles/builder/terminal-ticket").length === 0, "a terminal opened without an explicit user action");
   (await until(() => visibleTab.$("#highbay-needs-you-toggle"), "Needs you did not list the Builder's request")).click();
   const builder = await until(() => visibleTab.$$("#highbay-needs-you-tray button").find(item =>
-    item.textContent.includes("Permission requested")), "the Builder's request did not offer its terminal");
+    item.textContent.includes("Needs permission")), "the Builder's request did not offer its terminal");
   builder.click();
   const dockTab = (name) => visibleTab.$$("#highbay-agents [role=tab]").find((entry) => entry.textContent.startsWith(name));
   expect(!dockTab("Terminals"), "Agents must keep terminals inside Activity");
@@ -772,7 +772,7 @@ func (f *viewsWorkspacePageFixture) GetWorkspace(ctx context.Context) (*genhighb
 				State:              "needs_you",
 				Attention:          "permission",
 				Assignment:         "nothing_owed",
-				AgentState: genhighbay.NewAgentStateNeedsTerminalInput(&genhighbay.TerminalInput{
+				AgentState: genhighbay.NewAgentStateNeedsTerminalInput(&genhighbay.TerminalPrompt{
 					Reason: "permission", Terminal: "managed",
 				}),
 				LaunchAction: genhighbay.NewAgentLaunchActionRestart(&genhighbay.AgentRestart{}),
@@ -783,7 +783,7 @@ func (f *viewsWorkspacePageFixture) GetWorkspace(ctx context.Context) (*genhighb
 	}
 	overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
 		Request: genhighbay.NewWorkspaceRequestAgent(&genhighbay.WorkspaceAgentRequest{
-			Role: "builder", Handle: "builder-refunds", Kind: "permission", Summary: "Permission requested",
+			Role: "builder", Handle: "builder-refunds", Kind: "permission", Summary: "Needs permission",
 		}),
 	})
 	return overview, nil
@@ -906,6 +906,11 @@ func (vp *viewsProject) writeArchitectLaunch(t *testing.T, w http.ResponseWriter
 	if program == "" {
 		http.Error(w, "expected a live managed Architect with a program ID", http.StatusConflict)
 		return
+	}
+	if r.URL.Query().Get("state") == "working" {
+		terminal, _ := core.record(address)
+		terminal.Status, terminal.Reported = &hc.Status{State: "working"}, true
+		core.change(terminal, hc.StatusChanged{Status: terminal.Status, Reported: true})
 	}
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(struct {

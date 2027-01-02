@@ -1902,7 +1902,7 @@ async function checkTrayReplyPosition(tab, origin, scenarioName, captureDir) {
   if (!before.focused) throw new Error(`Needs you could not focus its first Reply: ${JSON.stringify(before)}`);
   const arrivals = [
     ["queue-follow-up-posted", "Should library cards renew automatically after a move?"],
-    ["queue-terminal-request", "Waiting for input in terminal"],
+    ["queue-terminal-request", "Needs your input"],
     ["queue-proposal-question", "Should members be able to reserve more than one seat?"],
   ];
   const expected = [...before.requests];
@@ -9604,7 +9604,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         .find(row => row.querySelector("strong").innerText.startsWith("Builder"))`;
       const showsAttention = await evaluate(activityReader, `(() => {
         const row = ${builder};
-        return row?.querySelector(".activity-panel-state").textContent.includes("Needs you") &&
+        return row?.querySelector(".activity-panel-state").textContent.includes("Needs your input") &&
           row.dataset.activityWorking === undefined;
       })()`);
       if (!showsAttention || JSON.stringify(after) !== JSON.stringify(before)) {
