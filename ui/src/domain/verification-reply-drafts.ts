@@ -86,11 +86,11 @@ export function writeVerificationReplyDraft(
   });
 }
 
-// discardVerificationReplyDraft lets the reader close when the displayed draft
-// is gone. A different saved revision stays available to the tab that owns it.
+// discardVerificationReplyDraft reports whether the displayed revision was
+// removed here. A different revision, including absence, belongs to another edit.
 export async function discardVerificationReplyDraft(key: string, revision: string | undefined): Promise<boolean> {
   const result = await writeVerificationReplyDraft(key, revision, undefined);
-  return result.written || result.current === undefined;
+  return result.written;
 }
 
 // withReplyDraft resolves only after the browser commits the transaction. It

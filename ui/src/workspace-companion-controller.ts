@@ -16,7 +16,7 @@ import {
 } from "./domain/design-note-storage";
 import { replyUnconfirmed } from "./transport";
 import {
-  isSavedLayout, sameDiagram, type ArrangedDiagram, type DiagramLayoutDraft, type DiagramLayoutEditor, type DrawnArrangement,
+  isSavedLayout, sameDiagram, type ArrangedDiagram, type DiagramLayoutDiscard, type DiagramLayoutDraft, type DiagramLayoutEditor, type DrawnArrangement,
   type LayoutRefusal,
 } from "./domain/diagram-layout-draft";
 import { keepDiagramLayouts } from "./domain/diagram-layout-storage";
@@ -270,13 +270,22 @@ export function createCompanionController(host: CompanionControllerHost) {
     const note = state.designNote;
     if (note === null || state.sendingDesignNote) return;
     const outcome = pendingStore.dismiss(note.key, attempt);
-    const clearNotice = outcome.cleared && isPendingAttemptDismissNotice(note.error);
+    const clearNotice = outcome.restore !== undefined && isPendingAttemptDismissNotice(note.error);
     state.designNote = {
       ...note, pendingAttempts: outcome.pendingAttempts,
       error: outcome.error !== null ? outcome.error : clearNotice ? null : note.error,
       errorHint: outcome.error !== null || clearNotice ? undefined : note.errorHint,
     };
     host.render();
+    const restore = outcome.restore;
+    return restore === undefined ? undefined : () => {
+      const result = restore();
+      if (state.designNote?.key === note.key) {
+        state.designNote = { ...state.designNote, pendingAttempts: pendingAttemptsFor(note.key, note.context) };
+      }
+      host.render();
+      return result;
+    };
   }
 
   // hasTabOnlyEmptyPendingRequest reports whether reloading this tab would lose
@@ -577,6 +586,12 @@ export function createCompanionController(host: CompanionControllerHost) {
     const outcome = pendingStore.dismiss(key, attempt);
     state.proposalRefreshNotice = outcome.error === null ? null : { key, error: outcome.error };
     host.render();
+    const restore = outcome.restore;
+    return restore === undefined ? undefined : () => {
+      const result = restore();
+      host.render();
+      return result;
+    };
   }
 
   function cancelUnbackedProposalRefresh() {
@@ -744,10 +759,19 @@ export function createCompanionController(host: CompanionControllerHost) {
     return edit;
   }
 
-  function discardDiagramLayout(drawn: DrawnArrangement) {
-    layouts.drop(drawn);
+  function discardDiagramLayout(drawn: DrawnArrangement): DiagramLayoutDiscard {
+    const result = layouts.discard(drawn);
+    if (typeof result === "string") {
+      if (result === "changed") host.render();
+      return result;
+    }
     clearLayoutRefusals(drawn.diagram, layouts.unsaved(drawn.diagram).length > 0);
     host.render();
+    return { draft: result.draft, restore: () => {
+      const restored = result.restore();
+      if (restored === "restored") host.render();
+      return restored;
+    } };
   }
 
   // finishMatchedLayout ends an arrangement that is already the saved layout,

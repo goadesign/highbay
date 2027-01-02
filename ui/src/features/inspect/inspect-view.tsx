@@ -13,8 +13,8 @@ import {
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import { formatBranchLabel } from "../../domain/roles";
 import {
-  Badge, Button, DesignCheckLocation, DesignDiagram, DesignStudioHeader, Ledger, LedgerRow, Select, WorkspaceLink, WorkspaceStage,
-  WorkspaceWriteButton, renderMessageMarkdown,
+  Badge, Button, DesignCheckLocation, DesignDiagram, DesignStudioHeader, DiscardButton, DiscardedNotice,
+  Ledger, LedgerRow, Select, useDiscardUndo, WorkspaceLink, WorkspaceStage, WorkspaceWriteButton, renderMessageMarkdown,
 } from "../../ui";
 import type { Transport } from "../../transport";
 import type { EmbeddedDesignChanges, StudioChange, StudioDesignDiagnostic, StudioSnapshot } from "../../types";
@@ -272,7 +272,10 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
   // changed. The preview ends when either of the two changes.
   const [previewed, setPreviewed] = useState<{ edit: number; layoutDigest: string }>();
   const [focusSelectionToken, setFocusSelectionToken] = useState(0);
+  const [discardError, setDiscardError] = useState<{ place: string; message: string }>();
   const arrangeRef = useRef<HTMLButtonElement | null>(null);
+  const saveRef = useRef<HTMLButtonElement>(null);
+  const previewRef = useRef<HTMLButtonElement>(null);
   const arrangementsRef = useRef<HTMLButtonElement | null>(null);
   const findServiceRef = useRef<HTMLButtonElement | null>(null);
   const suppressFindCloseFocusRef = useRef(false);
@@ -297,6 +300,9 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
   const hasViewPicker = views.length > 1;
   const view = position.viewKey === undefined ? views[0] : views.find((item) => item.view_key === position.viewKey);
   const headCommit = snapshot.head_commit;
+  const arrangementPlace = JSON.stringify([headCommit, view?.view_key]);
+  const undo = useDiscardUndo(arrangementPlace);
+  if (discardError !== undefined && discardError.place !== arrangementPlace) setDiscardError(undefined);
   const layoutDigest = snapshot.layout_digest;
   const savedViewDigest = view === undefined ? "" : snapshot.view_layout_digests?.[view.view_key] ?? "";
   const editor = view?.authored && snapshot.subject_kind === "repository_head" &&
@@ -438,7 +444,7 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
                         : "The saved layout changed since you started arranging. Showing the saved layout."}
                   </p>
                   {arrangements.listed ? null : (
-                    <Button variant="secondary" disabled={isSaving}
+                    <Button ref={previewRef} variant="secondary" disabled={isSaving}
                       onClick={() => setPreviewed(previewing ? undefined : { edit: drawn.edit, layoutDigest })}>
                       {previewing ? "Show saved layout" : "Preview my arrangement"}
                     </Button>
@@ -456,20 +462,36 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
                 </Button>
               )}
               {shownDraft === null ? null : (
-                <WorkspaceWriteButton variant="primary" disabled={activeSave !== null}
+                <WorkspaceWriteButton ref={saveRef} variant="primary" disabled={activeSave !== null}
                   onClick={() => editor.onSave(drawn, layoutDigest)}>
                   {isSaving ? "Saving…" : draftState.kind === "conflict" ? "Save my arrangement" : "Save layout"}
                 </WorkspaceWriteButton>
               )}
               {targetDraft === null || (draftState.kind !== "conflict" && !arrangements.listed) ? null : (
-                <Button variant="ghost" disabled={isSaving}
-                  onClick={() => {
-                    editor.onDiscard(drawn);
-                    window.requestAnimationFrame(() => (arrangementsRef.current ?? arrangeRef.current)?.focus({ preventScroll: true }));
-                  }}>
+                <DiscardButton undo={undo} disabled={isSaving} discard={() => {
+                  const result = editor.onDiscard(drawn);
+                  if (typeof result === "string") {
+                    setDiscardError({ place: arrangementPlace, message: result === "blocked"
+                      ? "This browser couldn’t discard your arrangement."
+                      : "The arrangement changed in another tab. Choose the arrangement again to see the latest copy." });
+                    return undefined;
+                  }
+                  setDiscardError(undefined);
+                  setEditing(false);
+                  setPreviewed(undefined);
+                  return {
+                    slot: result.draft.id, name: "Arrangement", words: "",
+                    // The restored draft keeps its original base. The toolbar compares
+                    // it with the latest digest before showing any of its positions.
+                    restore: result.restore,
+                    control: () => saveRef.current ?? previewRef.current ?? arrangementsRef.current ?? arrangeRef.current,
+                  };
+                }}>
                   Discard my arrangement
-                </Button>
+                </DiscardButton>
               )}
+              <DiscardedNotice undo={undo} />
+              {discardError === undefined ? null : <p role="alert" className="workspace-error">{discardError.message}</p>}
               {targetDraft === null || !editor.tabOnly(targetDraft) ? null : (
                 <p role="status">This arrangement is only kept in this tab. Reloading or closing this tab loses it.</p>
               )}
@@ -541,7 +563,10 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
             editing,
             onChange: editing && editor !== undefined && drawn !== undefined
               ? (changedViewKey, value) => {
-                  if (changedViewKey === view.view_key) editor.onChange(drawn, savedViewDigest, value);
+                  if (changedViewKey !== view.view_key) return;
+                  undo.withdraw();
+                  setDiscardError(undefined);
+                  editor.onChange(drawn, savedViewDigest, value);
                 }
               : undefined,
           }}
