@@ -7672,8 +7672,10 @@ the selected registered agent's terminal (`guide`, `skeptic`, `builder`,
 `test_writer`, or `test_repair`, requiring `agent_handle` from the observed team
 roster and optional `service_key` for a Builder slice), valid for up to 30
 seconds. Binding `agent_handle` prevents an older ticket from attaching to a
-replacement agent or repair attempt. Use the ticket in the
-query when upgrading `GET /team/roles/{role}/terminal` to a WebSocket.
+replacement agent or repair attempt. The result includes `terminal_id`, the
+address the ticket authorizes. Respond checks that this address belongs to
+the terminal associated with the prompt before connecting. Pass the ticket in
+the query when upgrading `GET /team/roles/{role}/terminal` to a WebSocket.
 Optional `cols` and `rows` set the initial size. Use `observe=true` for a
 server-enforced read-only attachment that ignores client input, resize,
 and focus frames and processes only flow-control credit frames.

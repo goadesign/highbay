@@ -1182,13 +1182,17 @@ clears the notice.
 **Needs you** shows each question with the agent and the request it concerns.
 Choose **Respond** to open the question, its background, and a reply field.
 You can open the original post in **Project channel** while writing. **Continue**
-reopens your draft with its text and attached files. When you send, Highbay
-posts to **Project channel**, records your reply as the answer, and wakes the asker. The question
+reopens your draft. Your words survive a reload. Selected files stay in
+the current tab, and the browser asks before you leave it. Attach the
+files again if you reload. When you send, Highbay posts to **Project channel**,
+records your reply as the answer, and wakes the asker. Choose **View reply in
+Project channel** on the confirmation to open the posted answer. The question
 clears when you reply, dismiss it, or the asker withdraws it. Choose **Dismiss**
 in **Needs you**, or **Remove from Needs you** on the notification or channel
 message. The message stays in Project channel.
 If the question closes while you are writing, find **Unsent reply** in
-**Activity** to copy or discard your draft. You can open the original post
+**Activity** to copy your words or discard the draft. The draft also lists any
+files still selected in this tab. You can open the original post
 in **Project channel** when that post is still available.
 
 ## Workspace reference

@@ -941,7 +941,7 @@ function openWorkspace(
           buildStatus={heading} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey}
           adoption={adoption} request={request} agents={agents} companion={companion} onNavigate={navigate} onRender={render}
         />
-        <RespondPane controller={response} agents={agents} workspace={workspace} changes={changes}
+        <RespondPane controller={response} agents={agents} refresh={refresh} workspace={workspace} changes={changes}
           serviceTitles={serviceTitles} singleServiceKey={singleServiceKey} disabled={disabled} draftKey={personReplyKey} />
         </DesignNoteEditorScope>
       </WorkspaceReloadContext.Provider>

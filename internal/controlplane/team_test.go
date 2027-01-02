@@ -517,7 +517,7 @@ func (f *teamServiceFixture) CreateTerminalTicket(
 		}
 		f.calls = append(f.calls, "ticket:builder/"+*p.ServiceKey)
 	}
-	return &genhighbay.TerminalTicketResult{Ticket: fixtureTerminalTicket, ExpiresAt: "2026-11-26T12:00:30Z"}, nil
+	return &genhighbay.TerminalTicketResult{Ticket: fixtureTerminalTicket, TerminalID: "fixture-terminal", ExpiresAt: "2026-11-26T12:00:30Z"}, nil
 }
 
 // AttachTerminal records the viewer's request, then answers every input frame

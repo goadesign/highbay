@@ -5,6 +5,7 @@ import { Button, LinkButton, renderMessageMarkdown } from "../../ui";
 
 interface UnsentActivityReplyProps {
   words: string;
+  files?: readonly File[];
   original?: TeamMessage;
   active: boolean;
   focusOnArrival: boolean;
@@ -12,9 +13,9 @@ interface UnsentActivityReplyProps {
   onDiscard: () => void;
 }
 
-// UnsentActivityReply lets the person recover their exact words without sending them.
+// UnsentActivityReply keeps the words and selected file names visible without sending a reply.
 export function UnsentActivityReply({
-  words, original, active, focusOnArrival, onRead, onDiscard,
+  words, files, original, active, focusOnArrival, onRead, onDiscard,
 }: UnsentActivityReplyProps) {
   const section = useRef<HTMLElement>(null);
   const heading = useId();
@@ -46,9 +47,12 @@ export function UnsentActivityReply({
       ref={section} aria-labelledby={heading} tabIndex={-1}>
       <div>
         <h3 id={heading}>Unsent reply</h3>
-        <div className="activity-panel-unsent-words">{words}</div>
+        {words === "" ? null : <div className="activity-panel-unsent-words">{words}</div>}
+        {files === undefined || files.length === 0 ? null : <ul className="brief-files" aria-label="Attached files">
+          {files.map((file, index) => <li key={`${index}-${file.name}`}><span>{file.name}</span></li>)}
+        </ul>}
         <div className="activity-panel-question-actions">
-          <Button variant="secondary" onClick={() => void copy()}>Copy draft</Button>
+          {words === "" ? null : <Button variant="secondary" onClick={() => void copy()}>Copy draft</Button>}
           <Button variant="ghost" onClick={discard}>Discard draft</Button>
         </div>
         {copyStatus === "" ? null : <p role="status">{copyStatus}</p>}

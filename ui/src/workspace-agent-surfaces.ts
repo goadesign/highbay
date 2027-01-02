@@ -3,13 +3,13 @@ import { createResponseController } from "./features/respond/response";
 import type { WorkspaceOverview } from "./types";
 import { createAgentsController, type AgentsController, type AgentsControllerHost } from "./workspace-agents-controller";
 
-export function createAgentSurfaces(host: AgentsControllerHost, stage: HTMLElement, workspace: () => WorkspaceOverview | null) {
+export function createAgentSurfaces(host: AgentsControllerHost, view: HTMLElement, workspace: () => WorkspaceOverview | null) {
   const agents: AgentsController = createAgentsController({
     ...host,
     openResponse: (target, opener) => response.open(target, opener ?? null),
   });
   const response = createResponseController({
-    stage, canAct: host.canAct, render: host.render,
+    workspace: view, canAct: host.canAct, render: host.render,
     beforeOpen: () => {
       if (agents.state.visibleTerminalHandle !== undefined) agents.collapse();
     },

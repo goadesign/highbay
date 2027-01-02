@@ -18,7 +18,7 @@ import type {
   WorkspaceActivity as ObservedActivity, WorkspaceAgentActivity, WorkspaceActivityWork, WorkspaceOverview,
 } from "./types";
 import {
-  ActivityDetails, AgentsBox, Button, Dock, isNarrowEditableFocused, LinkButton,
+  ActivityDetails, AgentsBox, Button, Dock, isNarrowEditableFocused, isVisibleTarget, LinkButton,
   renderMessageMarkdown, useAgentsWaiting, useOpenListOrder, WorkspaceLink, WorkspaceReloadContext,
   type ActivityPanelAction, type ActivityPanelCard, type ActivityPanelRole, type ActivityPanelRow,
 } from "./ui";
@@ -371,7 +371,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   const messages = drafts.length === 0 ? [] : agents.mergedMessages(workspace.team);
   const replies = drafts.map(({ key, draft, parent }) => ({
     key,
-    view: <UnsentActivityReply key={key} words={draft.words}
+    view: <UnsentActivityReply key={key} words={draft.words} files={draft.files}
       original={messages.find((message) => teamMessageRefMatches(message, parent))}
       active={activityActive} focusOnArrival={showingSelection && agents.state.agentComposerKey === key}
       onRead={agents.focusChannelMessage} onDiscard={() => agents.discardAgentMessage(key)} />,
@@ -687,7 +687,7 @@ function AgentQuestion({ name, question, subjectTitle, primary, props, onRead, o
   const draft = agents.state.agentComposerKey === key ? agents.state.agentMessageDrafts.get(key) : undefined;
   const unavailable = disabled || workspace.team.chorus_status === "unavailable";
   return <section className="activity-panel-question" tabIndex={-1} aria-labelledby={titleID}
-    data-activity-panel-question="" data-current-question={draft !== undefined || undefined}>
+    data-activity-panel-question={question.question_id} data-current-question={draft !== undefined || undefined}>
     <div className="activity-panel-question-main">
       {subjectTitle === undefined ? null : <h3>{subjectTitle}</h3>}
       <div className="channel-body activity-panel-question-text" id={titleID}>
@@ -698,9 +698,14 @@ function AgentQuestion({ name, question, subjectTitle, primary, props, onRead, o
         onReplySubmit={onReplySubmit} send={() => agents.sendPersonReply(question)} />}
       <div className="activity-panel-question-actions">
         {draft !== undefined ? null : <Button variant={primary ? "primary" : "secondary"} data-activity-compose="" disabled={unavailable}
-          onClick={(event) => {
+          onClick={() => {
             replyOpenedHere.current = true;
-            agents.replyToPersonQuestion(workspace.team, question, event.currentTarget);
+            agents.replyToPersonQuestion(workspace.team, question, () => {
+              const questions = document.querySelectorAll<HTMLElement>("#highbay-agents [data-activity-panel-question]");
+              const exact = Array.from(questions).find((item) => item.dataset.activityPanelQuestion === question.question_id);
+              const button = exact?.querySelector<HTMLButtonElement>("[data-activity-compose]:not(:disabled)") ?? null;
+              return isVisibleTarget(button) ? button : document.getElementById("highbay-agents-toggle");
+            });
           }}>{hasSavedQuestionDraft(agents.state.agentMessageDrafts, question) ? "Continue" : "Respond"}</Button>}
         <LinkButton variant="text" onClick={(event) => onRead(event, teamMessageRefID(question.message))}>
           Open in Project channel

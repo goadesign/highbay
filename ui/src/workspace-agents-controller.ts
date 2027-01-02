@@ -13,7 +13,7 @@ import { createChannelDraft, type ChannelSendResult } from "./features/agents/ch
 import { createChannelReading } from "./features/agents/channel-reading";
 import { createActivityDraftActions, personReplyKey, postedFromSend, type AgentMessageDraft } from "./features/agents/message-draft";
 import { createModelActions, type PendingRestart } from "./features/agents/model-actions";
-import type { ResponseTarget } from "./features/respond/response";
+import type { ResponseOpener, ResponseTarget } from "./features/respond/response";
 import {
   formatMessageSender, hasCompetingManagedTerminals, canRestartErroredRole,
   type ConfigurableAgentRole,
@@ -55,7 +55,7 @@ export interface AgentsControllerHost {
   render: () => void;
   canAct: () => boolean;
   isSessionActive: () => boolean;
-  openResponse?: (target: ResponseTarget, opener?: HTMLElement) => boolean;
+  openResponse?: (target: ResponseTarget, opener?: ResponseOpener) => boolean;
 }
 
 export function createAgentsController(host: AgentsControllerHost) {
@@ -262,11 +262,8 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   function hasUnsavedDraft(): boolean {
-    return state.channelDraft.words.length > 0 || state.channelFiles.length > 0 || agentDraftWords().length > 0;
-  }
-
-  function agentDraftWords(): string[] {
-    return Array.from(state.agentMessageDrafts.values()).map(({ words }) => words).filter(Boolean);
+    return state.channelDraft.words.length > 0 || state.channelFiles.length > 0 ||
+      activityDrafts.agentDraftWords().length > 0 || activityDrafts.activityAttachmentNames().length > 0;
   }
 
   function rememberAcceptedMessage(message: TeamMessage) {
@@ -486,7 +483,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     if (reading.changedBy(key)) host.render();
   }
 
-  function replyToPersonQuestion(team: TeamSnapshot, question: PersonQuestionRequest, opener?: HTMLElement) {
+  function replyToPersonQuestion(team: TeamSnapshot, question: PersonQuestionRequest, opener?: ResponseOpener) {
     state.needsYouOpen = false;
     state.arrivalToastKey = null;
     if (host.openResponse?.({ kind: "question", questionID: question.question_id }, opener)) return;
@@ -897,7 +894,7 @@ export function createAgentsController(host: AgentsControllerHost) {
       { role: role.role, agent_handle: role.handle, service_key: role.service_key },
       signal,
     );
-    if (out.ok) return { ok: true as const, ticket: out.result.ticket };
+    if (out.ok) return { ok: true as const, ticket: out.result.ticket, terminalID: out.result.terminal_id };
     const message = replyUnconfirmed(out) ? "Highbay didn’t get a reply while connecting to the terminal." : out.message;
     return { ok: false as const, message };
   }
@@ -932,7 +929,6 @@ export function createAgentsController(host: AgentsControllerHost) {
     channelVisible,
     rememberChannelReading,
     hasUnsavedDraft,
-    agentDraftWords,
     channelTextAtRisk: channel.channelTextAtRisk,
     mergedMessages,
     rememberAcceptedMessage,

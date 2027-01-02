@@ -7,6 +7,7 @@ import type {
   BuildWorker, StudioAgreementBlocker, TeamMessage, TeamMessageRef, TeamRoleState, VerificationScenario,
   WorkspaceActivity, WorkspaceAgentRequest, WorkspaceAttention, WorkspaceChange,
 } from "../types";
+import { CLIENT_NAMES } from "./launch-choices";
 
 // AgentRole identifies a role on the Highbay project team.
 export type AgentRole = TeamRoleState["role"];
@@ -255,26 +256,18 @@ export function formatRelativeTime(sentAtMs: number, nowMs = Date.now()): string
   return new Date(sentAtMs).toLocaleDateString([], { month: "short", day: "numeric" });
 }
 
-const SHORT_CLIENT_NAMES: Readonly<Record<NonNullable<TeamRoleState["attached_client"]>, string>> = {
-  claude: "Claude Code",
-  codex: "Codex",
-  antigravity: "Antigravity",
-  cursor: "Cursor",
-  opencode: "OpenCode",
-};
-
 // formatRoleModelBadge returns a short client/model label for an active managed
 // or user-attached role without exposing raw handles or launch flags.
 export function formatRoleModelBadge(
   role: Pick<TeamRoleState, "launched" | "attached_client">,
 ): string | undefined {
   if (role.launched !== undefined) {
-    const client = SHORT_CLIENT_NAMES[role.launched.client];
+    const client = CLIENT_NAMES[role.launched.client];
     return role.launched.model === undefined || role.launched.model === ""
       ? client
       : `${client} · ${role.launched.model}`;
   }
-  return role.attached_client === undefined ? undefined : SHORT_CLIENT_NAMES[role.attached_client];
+  return role.attached_client === undefined ? undefined : CLIENT_NAMES[role.attached_client];
 }
 
 // formatShortDateTime formats an RFC3339 timestamp into a compact locale date/time string.

@@ -6,7 +6,8 @@ import { Button, FileInput, Icon, LinkButton, MessageReplyUnconfirmed, ProjectCh
 import type { AgentsController } from "./workspace-agents-controller";
 
 // ActivityMessageComposer keeps a reply connected to the message it opened on.
-export function ActivityMessageComposer({ name, draftKey, agents, showParentLink, draft, disabled, maxLength, focusOnOpen = true, onReplySubmit, send, response = false }: {
+export function ActivityMessageComposer({ name, draftKey, agents, showParentLink, draft, disabled, maxLength,
+  focusOnOpen = true, readOnly = false, onReplySubmit, send, response = false }: {
   name: string;
   draftKey: string;
   agents: AgentsController;
@@ -15,6 +16,7 @@ export function ActivityMessageComposer({ name, draftKey, agents, showParentLink
   disabled: boolean;
   maxLength: number;
   focusOnOpen?: boolean;
+  readOnly?: boolean;
   onReplySubmit?: (form: HTMLFormElement) => void;
   send: () => Promise<unknown>;
   response?: boolean;
@@ -28,7 +30,7 @@ export function ActivityMessageComposer({ name, draftKey, agents, showParentLink
   const shortcut = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
   // A page from an earlier build keeps the reply and sends nothing until Reload.
   const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
-  const canSend = !disabled && !requiresReload && !draft.sending && !draft.readingFiles && !draft.missingFiles && draft.words.trim() !== "";
+  const canSend = !disabled && !readOnly && !requiresReload && !draft.sending && draft.words.trim() !== "";
   const parent = draft.parent;
   useEffect(() => { if (focusOnOpen) field.current?.focus(); }, [focusOnOpen]);
 
@@ -67,17 +69,18 @@ export function ActivityMessageComposer({ name, draftKey, agents, showParentLink
           aria-describedby={audienceID}
           placeholder={response ? `Write your reply to ${name}…` : parent === undefined ? "Write a message" : "Write a reply"}
           rows={2} maxLength={maxLength}
-          readOnly={draft.sending} onChange={(event) => agents.setAgentMessageWords(draftKey, event.currentTarget.value)}
+          readOnly={readOnly || draft.sending} onChange={(event) => agents.setAgentMessageWords(draftKey, event.currentTarget.value)}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing || event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return;
             event.preventDefault();
+            if (event.repeat || event.shiftKey || event.altKey || event.metaKey && event.ctrlKey) return;
             if (!draft.unconfirmed) void submit();
           }} />
         {response && files.length > 0 ? (
           <ul className="brief-files" aria-label="Attached files">
             {files.map((file, index) => <li key={`${index}-${file.name}`}>
               <span>{file.name}</span>
-              <Button type="button" variant="ghost" aria-label={`Remove ${file.name}`} disabled={draft.sending}
+              <Button type="button" variant="ghost" aria-label={`Remove ${file.name}`} disabled={readOnly || draft.sending}
                 onClick={() => { setFileError(null); agents.setAgentMessageFiles(draftKey, files.filter((_, current) => current !== index)); }}>
                 Remove
               </Button>
@@ -92,7 +95,7 @@ export function ActivityMessageComposer({ name, draftKey, agents, showParentLink
             if (error === null) agents.setAgentMessageFiles(draftKey, [...files, ...added]);
             event.currentTarget.value = "";
           }} />
-          <Button type="button" variant="secondary" disabled={disabled || draft.sending || draft.readingFiles} onClick={() => picker.current?.click()}>
+          <Button type="button" variant="secondary" disabled={disabled || readOnly || draft.sending} onClick={() => picker.current?.click()}>
             <Icon name="paperclip" /> Attach
           </Button>
           <p id={audienceID} className="response-audience">Posts to Project channel</p>
@@ -108,11 +111,6 @@ export function ActivityMessageComposer({ name, draftKey, agents, showParentLink
           {response && !draft.sending && !draft.unconfirmed ? <span className="channel-send-hint" aria-hidden="true"><kbd>{shortcut}</kbd><kbd>↵</kbd></span> : null}
         </Button>
       </div>
-      {draft.readingFiles ? <p role="status">Opening saved files…</p> : null}
-      {draft.missingFiles ? <div className="workspace-error" role="alert">
-        <p>The saved files couldn’t be opened. Attach them again or send the reply without them.</p>
-        <Button type="button" variant="secondary" onClick={() => void agents.setAgentMessageFiles(draftKey, [])}>Remove saved files</Button>
-      </div> : null}
       {fileError === null ? null : <p className="workspace-error" role="alert">{fileError}</p>}
       {draft.unconfirmed && !draft.sending ? <MessageReplyUnconfirmed action="open-channel" onAction={agents.openChannelFrom} /> : null}
       {draft.error === undefined ? null : <p className="workspace-error" role="alert">{draft.error}</p>}

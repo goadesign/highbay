@@ -5453,7 +5453,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   const agentsCtrl = createAgentsController({
     request: async (op, payload) => {
       ticketCalls.push({ op, payload });
-      return { ok: true, result: { ticket: "ticket-1234567890abcdef", expires_at: "2026-12-08T23:00:00Z" } };
+      return { ok: true, result: { ticket: "ticket-1234567890abcdef", terminal_id: "fixture-terminal", expires_at: "2026-12-08T23:00:00Z" } };
     },
     refresh: async () => true,
     render: () => {},
@@ -10074,7 +10074,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const agentsCtrl = createAgentsController({
     request: async (op, payload) => {
       cleanupTicketCalls.push({ op, payload });
-      return { ok: true, result: { ticket: "ticket-abcdef0123456789", expires_at: "2026-12-08T23:00:00Z" } };
+      return { ok: true, result: { ticket: "ticket-abcdef0123456789", terminal_id: "fixture-terminal", expires_at: "2026-12-08T23:00:00Z" } };
     },
     refresh: async () => true,
     render: () => {},
@@ -12069,6 +12069,7 @@ test("Respond blocks late terminal input during both advances and restores a saf
       return sequence;
     },
     clearTimeout: (timer) => timers.delete(timer),
+    requestAnimationFrame: (run) => { window.setTimeout(run, 16); },
   };
   function advance(delay) {
     const until = now + delay;
@@ -12087,7 +12088,7 @@ test("Respond blocks late terminal input during both advances and restores a saf
   const choice = stage.querySelector("button");
   let selected = 0;
   choice.addEventListener("click", () => { selected++; });
-  const controller = createResponseController({ stage, canAct: () => true, openDraft() {}, render() {} });
+  const controller = createResponseController({ workspace: stage, canAct: () => true, openDraft() {}, render() {} });
   const prompt = (handle) => ({
     handle, has_terminal: true, terminal_managed: true, managed_terminal_ids: [`session-${handle}`],
     agent_state: { type: "needs_terminal_input", value: { reason: "permission", terminal: "managed" } },
@@ -12099,7 +12100,9 @@ test("Respond blocks late terminal input during both advances and restores a saf
     .filter((agent) => agent.agent_state.type === "needs_terminal_input")
     .map(({ handle }) => ({ request: { type: "agent", value: { handle } } })) });
   sync([a, b]);
-  stage.scrollTop = 90;
+  const scroller = document.body;
+  scroller.style.overflowY = "auto";
+  scroller.scrollTop = 90;
   assert.equal(controller.open({ kind: "terminal", handle: a.handle }, choice), true);
   assert.equal(controller.allowInput(controller.current().turn), false, "an immediate Enter after Respond is discarded");
   advance(320);
@@ -12120,15 +12123,52 @@ test("Respond blocks late terminal input during both advances and restores a saf
   advance(1);
   assert.equal(controller.allowInput(next), true, "the confirmed terminal accepts input after it arms");
   sync([working(a), working(b)]);
-  stage.scrollTop = 10;
+  scroller.scrollTop = 10;
   advance(1650);
   assert.equal(controller.current(), undefined);
   assert.equal(controller.restoreFocus(), true);
-  assert.equal(stage.scrollTop, 90);
+  assert.equal(scroller.scrollTop, 90);
   assert.equal(document.activeElement, stage.querySelector("h2"));
   document.activeElement.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
   assert.equal(controller.allowInput(next), false);
   assert.equal(selected, 0, "returning to Design leaves focus away from the option");
+
+  sync([a]);
+  controller.openFirst();
+  const oldTerminal = controller.current().turn;
+  advance(320);
+  assert.equal(controller.allowInput(oldTerminal), true);
+  sync([{ ...a, managed_terminal_ids: ["other"] }]);
+  assert.equal(controller.allowInput(oldTerminal), false, "the displaced terminal cannot receive input");
+  advance(1650);
+  assert.equal(controller.current().turn, oldTerminal, "a replacement never opens automatically");
+  assert.equal(controller.nextItem()?.role.managed_terminal_ids[0], "other", "the replacement is a new waiting item");
+  controller.move(1);
+  const newTerminal = controller.current().turn;
+  assert.notEqual(newTerminal, oldTerminal);
+  assert.equal(controller.current().item.role.managed_terminal_ids[0], "other");
+  assert.equal(controller.allowInput(newTerminal), false, "selecting a replacement starts a fresh guard");
+  advance(320);
+  assert.equal(controller.allowInput(newTerminal), true);
+  controller.close();
+  assert.equal(controller.restoreFocus(), true);
+
+  const question = { question_id: "saved-question" };
+  controller.sync({ team: { roles: [] }, waiting: [{ request: { type: "person_question", value: question } }] });
+  const dockedStage = stage.querySelector("main");
+  dockedStage.style.overflowY = "auto";
+  dockedStage.scrollTop = 160;
+  let opener = choice;
+  assert.equal(controller.open({ kind: "question", questionID: question.question_id }, () => opener), true);
+  const replacement = choice.cloneNode(true);
+  choice.replaceWith(replacement);
+  opener = replacement;
+  dockedStage.scrollTop = 40;
+  controller.close();
+  assert.equal(controller.restoreFocus(), true);
+  advance(16);
+  assert.equal(dockedStage.scrollTop, 160, "closing restores the scroll container above the dock");
+  assert.equal(document.activeElement, replacement, "closing focuses the question's remounted button");
   dom.window.close();
 });
 
@@ -18059,7 +18099,7 @@ test("Build Activity reads and replies to the exact Architect question across tw
   assert.match(ordersView, /Checking order eligibility/);
   assert.doesNotMatch(ordersView, /Returns context\./);
   agents.setAgentMessageWords(agents.state.agentComposerKey, "Use one day for orders.");
-  await agents.sendPersonReply(ordersQuestion);
+  assert.equal(await agents.sendPersonReply(ordersQuestion), undefined, "a refused answer produces no receipt");
   assert.match(render(agents), /Try again/);
 
   const reopened = createAgentsController(host);
@@ -18069,7 +18109,7 @@ test("Build Activity reads and replies to the exact Architect question across tw
   assert.equal(reopened.state.agentMessageDrafts.get(reopened.state.agentComposerKey).words, "");
   reopened.replyToPersonQuestion(team, ordersQuestion);
   assert.equal(reopened.state.agentMessageDrafts.get(reopened.state.agentComposerKey).words, "Use one day for orders.");
-  await reopened.sendPersonReply(ordersQuestion);
+  assert.equal(await reopened.sendPersonReply(ordersQuestion), "#demo:10", "the receipt can link to the exact posted answer");
   assert.deepEqual(sent, [1, 1].map((reply_to) => ({ to: "team", reply_to, text: "Use one day for orders." })));
   assert.match(render(reopened), /Reply sent.*View reply in Project channel/);
   assert.match(render(reopened), /Second orders question background/);
@@ -18125,6 +18165,32 @@ test("Build Activity reads and replies to the exact Architect question across tw
   reload.discardAgentMessage("person-question:q-orders");
   assert.equal(storage.has(storageKey), false);
   assert.equal(reload.state.channelDraft.words, "Unsent team message");
+  assert.doesNotMatch(render(reload), /data-activity-unsent/);
+  workspace.waiting = [{ request: { type: "person_question", value: returnsQuestion } }];
+  reload.replyToPersonQuestion(team, returnsQuestion);
+  const fileReply = reload.state.agentComposerKey;
+  reload.setAgentMessageFiles(fileReply, [new File(["Approve after inspection."], "approval-notes.txt")]);
+  assert.deepEqual(Array.from(reload.activityAttachmentNames()), ["approval-notes.txt"]);
+  const { createWorkspaceDraftRecovery } = bundleChannelModule("src/workspace-draft-recovery.ts", storage);
+  const recovery = createWorkspaceDraftRecovery({
+    draftScope: "combined-build",
+    brief: { briefDraftAtRisk: () => ({ words: "", checkRequest: false }), state: { files: [] } },
+    agents: reload,
+    companion: { designNoteTextAtRisk: () => "", hasTabOnlyEmptyPendingRequest: () => false, hasTabOnlyDiagramDraft: () => false },
+    documents: { documentTextAtRisk: () => [] },
+    proposal: () => ({ address: { kind: "project-design" }, revision: undefined, focused: null }),
+    reload: () => assert.fail("Reload needed to warn about the attached file"),
+    render() {},
+  });
+  recovery.offerReload();
+  assert.deepEqual(Array.from(recovery.state.dialog?.files ?? []), ["approval-notes.txt"]);
+  assert.doesNotMatch(render(reload), /data-activity-unsent/, "a file-only draft belongs to its open question");
+  workspace.waiting = [];
+  reload.openActivity();
+  assert.match(render(reload), /data-activity-unsent.*approval-notes\.txt.*Discard draft/s);
+  assert.doesNotMatch(render(reload), /Copy draft/, "there are no words to copy");
+  reload.discardAgentMessage(fileReply);
+  assert.deepEqual(Array.from(reload.activityAttachmentNames()), []);
   assert.doesNotMatch(render(reload), /data-activity-unsent/);
   assert.equal(sent.length, 2, "reopening or discarding an unsent reply never posts to Chorus");
 });
@@ -19009,7 +19075,7 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
   const wrapRecovery = (companion) => createWorkspaceDraftRecovery({
     draftScope: "original",
     brief: { hasUnsavedDraft: () => false, briefDraftAtRisk: () => ({ words: "", checkRequest: false }), state: { files: [] } },
-    agents: { hasUnsavedDraft: () => false, channelTextAtRisk: () => "", activityTextAtRisk: () => [], state: { channelFiles: [] } },
+    agents: { hasUnsavedDraft: () => false, channelTextAtRisk: () => "", activityTextAtRisk: () => [], activityAttachmentNames: () => [], state: { channelFiles: [] } },
     companion,
     documents: { unsent: () => [], documentTextAtRisk: () => [] },
     proposal: () => ({ address: { kind: "project-design" }, revision: undefined, focused: null }),
@@ -38464,7 +38530,7 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
       draftScope: "proj",
       brief: { hasUnsavedDraft: () => false, briefDraftAtRisk: () => ({ words: "", checkRequest: false }), state: { files: [] } },
       agents: {
-        hasUnsavedDraft: () => false, channelTextAtRisk: () => "", activityTextAtRisk: () => [], state: { channelFiles: [] },
+        hasUnsavedDraft: () => false, channelTextAtRisk: () => "", activityTextAtRisk: () => [], activityAttachmentNames: () => [], state: { channelFiles: [] },
       },
       companion: controller,
       documents: { unsent: () => [], documentTextAtRisk: () => [] },

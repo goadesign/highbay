@@ -2041,13 +2041,41 @@ async function selectDockTab(tab, name) {
   await waitForPaint(tab);
 }
 
+// openTerminalDockFromRespond takes a waiting agent from Respond to the normal terminal dock.
+async function openTerminalDockFromRespond(tab) {
+  const options = `document.querySelector('[data-detail-pane] [aria-label="Respond options"]')`;
+  const fullTerminal = `Array.from(document.querySelectorAll('[role="menuitem"]:not([data-disabled])'))
+    .find(item => /^(Open full terminal|View terminal)$/.test(item.textContent.trim()))`;
+  const restore = `document.querySelector('#highbay-agents [aria-label="Restore terminal"]')`;
+  if ((await until(tab, `Boolean(${options})`)).timed_out) throw new Error("Respond options did not open");
+  await evaluate(tab, `(${options}).focus(), (${options}).dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))`);
+  if ((await until(tab, `Boolean(${fullTerminal})`)).timed_out) throw new Error("Respond did not offer the full terminal");
+  const expanded = await evaluate(tab, `(() => {
+    const action = ${fullTerminal};
+    const willExpand = action.textContent.trim() === "Open full terminal";
+    action.click();
+    return willExpand;
+  })()`);
+  if (expanded) {
+    if ((await until(tab, `Boolean(${restore})`)).timed_out) throw new Error("The full terminal did not offer Restore terminal");
+    await evaluate(tab, `(${restore}).click()`);
+  }
+}
+
 // openActivityTerminal follows an available terminal action inside Activity.
 async function openActivityTerminal(tab) {
   await selectDockTab(tab, "Activity");
   const action = `Array.from(document.querySelectorAll('.activity-panel-content:not([hidden]) button'))
-    .find(button => /^Open .*terminal$/.test(button.textContent.trim()))`;
+    .find(button => /^(Open .*terminal|Respond)$/.test(button.textContent.trim()))`;
   if ((await until(tab, `!!(${action})`)).timed_out) throw new Error("Activity did not offer a terminal");
-  await evaluate(tab, `(${action}).click(), true`);
+  const responds = await evaluate(tab, `(() => {
+    const button = ${action};
+    const opensRespond = button.textContent.trim() === "Respond";
+    button.click();
+    return opensRespond;
+  })()`);
+  if (responds) await openTerminalDockFromRespond(tab);
   if ((await until(tab, 'document.querySelector(".workspace-terminal") !== null')).timed_out) {
     throw new Error("Activity did not open the terminal view");
   }
@@ -2392,6 +2420,13 @@ async function exerciseIdentityReply(tab, question, answer, opts = {}) {
     throw new Error(`Respond did not post a reply to question ${source.value.seq} and focus its receipt (sent ${tab.lastTeamReplyTo}): ${JSON.stringify(diagnostic)}`);
   }
   return { opened, sender: source.value.sender, sent: true, reply_prebound: true, composer_focused: true };
+}
+
+// Let Respond finish returning to the workspace before measuring the next server event.
+async function waitForReplyReturn(tab) {
+  const returned = await until(tab, 'document.querySelector("[data-response-pane]") === null');
+  if (returned.timed_out) throw new Error("Respond did not return to the workspace after sending the answer");
+  await waitForPaint(tab);
 }
 
 // exploreFailedDesignSubtabs visits all five Design Studio tabs on a broken Goa
@@ -4319,7 +4354,15 @@ async function checkTerminalOpenedWaiting(tab, reader, viewport, theme, captureD
     await evaluate(reader, 'document.getElementById("highbay-terminal-back").click()');
     for (const width of [viewport.width, 901, 601]) {
       await setViewportAndTheme(reader, { name: `waiting-${width}`, width, height: viewport.height }, theme);
-      if (width === viewport.width) await openBuilderTerminal(reader, "opened while waiting");
+      if (width === viewport.width) {
+        const respond = `Array.from(document.querySelectorAll('[data-build-row="service:catalog"] button'))
+          .find(button => button.textContent.trim() === "Respond")`;
+        if ((await until(reader, `Boolean(${respond})`)).timed_out) {
+          throw new Error("Builder · catalog has no Respond action while waiting");
+        }
+        await evaluate(reader, `(${respond}).click()`);
+        await openTerminalDockFromRespond(reader);
+      }
       const room = await until(reader, `(() => {
         const r = ${terminalRoom};
         return r.waiting && r.height === r.minimum && r.rows >= 5 && r.inside && r.output;
@@ -9361,7 +9404,13 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         { prefer: "needs_you" }
       );
       replyAction.request_count = tab.sentMessageRequests - sentBefore;
-      await evaluate(tab, 'document.querySelector("[data-activity-reply-sent] button").click()');
+      const opened = await evaluate(tab, `(() => {
+        const link = Array.from(document.querySelectorAll(".response-confirmation button"))
+          .find(button => button.textContent.trim() === "View reply in Project channel");
+        link?.click();
+        return link !== undefined;
+      })()`);
+      if (!opened) throw new Error("Respond did not offer a link to the posted answer");
       const channel = await until(tab, 'document.querySelector("#highbay-agents[data-tab=channel] .channel-line[data-highlighted]")?.textContent.includes("Expire reservations after 24 hours.")');
       if (channel.timed_out) throw new Error("The reopened project's reply receipt did not open the posted answer");
       await waitForRenderedVersion(tab, origin, `${scenarioName}/after-reply`);
@@ -9384,6 +9433,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         }
       );
       await waitForRenderedVersion(tab, origin, `${scenarioName}/after-user-reply`);
+      await waitForReplyReturn(tab);
     }
     if (scenarioName === "identity-wake-spoof" && state.step_name === "answer-observed") {
       await selectDockTab(tab, "Project channel");
@@ -9403,6 +9453,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         { prefer: "needs_you" }
       );
       await waitForRenderedVersion(tab, origin, `${scenarioName}/after-replacement-reply`);
+      await waitForReplyReturn(tab);
     }
     if (scenarioName === "identity-wake-spoof" && state.step_name === "lookalike-posted") {
       // Close the Agents dock before queue-scale-posted so the 16-item NeedsYouTray

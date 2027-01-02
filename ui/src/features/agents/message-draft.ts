@@ -6,16 +6,12 @@ import { isConfigurableAgentRole } from "../../domain/roles";
 import { replyUnconfirmed, type Outcome } from "../../transport";
 import type { Operations, PersonQuestionRequest, TeamMessage, TeamMessageRef, TeamRoleState, TeamSnapshot } from "../../types";
 import type { WorkspaceRequest } from "../../workspace-route";
-import { readResponseFiles, removeResponseFiles, writeResponseFiles } from "./response-files";
 
 export interface AgentMessageDraft {
   readonly storageKey: string;
   readonly words: string;
   readonly parent?: TeamMessageRef;
   readonly files?: File[];
-  readonly fileKey?: string;
-  readonly readingFiles?: boolean;
-  readonly missingFiles?: boolean;
   readonly sending: boolean;
   readonly error?: string;
   readonly unconfirmed?: boolean;
@@ -31,13 +27,12 @@ export function restoreAgentMessage(storageKey: string, channel: string): AgentM
     const value: unknown = JSON.parse(raw);
     if (!Array.isArray(value)) return undefined;
     const stored: readonly unknown[] = value;
-    const [words, seq, sentAt, fileKey] = stored;
+    const [words, seq, sentAt] = stored;
     if (typeof words !== "string") return undefined;
     if (seq === null && sentAt === null) return { storageKey, words, sending: false };
     if (typeof seq === "number" && Number.isSafeInteger(seq) && seq > 0 &&
       typeof sentAt === "number" && Number.isSafeInteger(sentAt) && sentAt >= 0) {
-      return { storageKey, words, parent: { channel, seq, sent_at_ms: sentAt }, sending: false,
-        fileKey: typeof fileKey === "string" && fileKey.startsWith(storageKey + "/") ? fileKey : undefined };
+      return { storageKey, words, parent: { channel, seq, sent_at_ms: sentAt }, sending: false };
     }
   } catch {
     // A malformed saved draft cannot supply a reply destination.
@@ -52,7 +47,11 @@ export function personReplyKey(question: Pick<PersonQuestionRequest, "question_i
 
 export function hasSavedQuestionDraft(drafts: ReadonlyMap<string, AgentMessageDraft>, question: PersonQuestionRequest): boolean {
   const draft = drafts.get(personReplyKey(question));
-  return draft !== undefined && (draft.words !== "" || draft.fileKey !== undefined);
+  return draft !== undefined && draftHasContent(draft);
+}
+
+function draftHasContent(draft: AgentMessageDraft): boolean {
+  return draft.words !== "" || (draft.files?.length ?? 0) > 0;
 }
 
 // unavailablePersonReplies returns drafts whose exact question is absent from
@@ -62,7 +61,7 @@ export function unavailablePersonReplies(
 ) {
   const open = new Map(questions.map((question) => [personReplyKey(question), teamMessageRefKey(question.message)]));
   return Array.from(drafts).flatMap(([key, draft]) => {
-    if (!key.startsWith(personReplyPrefix) || draft.words === "" || draft.sending || draft.parent === undefined ||
+    if (!key.startsWith(personReplyPrefix) || !draftHasContent(draft) || draft.sending || draft.parent === undefined ||
         open.get(key) === teamMessageRefKey(draft.parent)) return [];
     return [{ key, draft, parent: draft.parent }];
   });
@@ -107,7 +106,7 @@ export function createActivityDraftActions(state: ActivityDraftState, host: Acti
         if (teamName !== team.team || typeof key !== "string" ||
             !key.startsWith(personReplyPrefix) || state.agentMessageDrafts.has(key)) continue;
         const draft = restoreAgentMessage(storageKey, team.channel);
-        if (draft?.parent !== undefined && (draft.words !== "" || draft.fileKey !== undefined)) {
+        if (draft?.parent !== undefined && draft.words !== "") {
           state.agentMessageDrafts.set(key, draft);
         }
       } catch {
@@ -134,13 +133,10 @@ export function createActivityDraftActions(state: ActivityDraftState, host: Acti
   function openMessageDraft(team: TeamSnapshot, key: string, parent?: TeamMessageRef) {
     const storageKey = prefix + JSON.stringify([team.team, key]);
     const saved = state.agentMessageDrafts.get(key) ?? restoreAgentMessage(storageKey, team.channel);
-    const draft = saved !== undefined && (saved.words !== "" || saved.files?.length || saved.fileKey !== undefined)
+    const draft = saved !== undefined && draftHasContent(saved)
       ? saved : { storageKey, words: "", parent, sending: false };
     state.agentMessageDrafts.set(key, draft);
     host.render();
-    if (draft.fileKey !== undefined && draft.files === undefined && !draft.readingFiles) {
-      void restoreFiles(key, draft.fileKey);
-    }
   }
 
   function closeAgentMessage() {
@@ -157,8 +153,7 @@ export function createActivityDraftActions(state: ActivityDraftState, host: Acti
   }
 
   // Store and compare both the words and the exact message being answered.
-  function storedAgentReply({ words, parent, fileKey }: AgentMessageDraft) {
-    if (fileKey !== undefined) return JSON.stringify([words, parent?.seq, parent?.sent_at_ms, fileKey]);
+  function storedAgentReply({ words, parent }: AgentMessageDraft) {
     return words === "" ? null : JSON.stringify([words, parent?.seq, parent?.sent_at_ms]);
   }
 
@@ -175,7 +170,6 @@ export function createActivityDraftActions(state: ActivityDraftState, host: Acti
   function clearAgentMessage(key: string, draft: AgentMessageDraft) {
     if (storedValue(draft.storageKey) === storedAgentReply(draft)) {
       saveStoredValue(draft.storageKey, null);
-      if (draft.fileKey !== undefined) removeDraftFiles(draft.fileKey);
     }
     state.agentMessageDrafts.delete(key);
   }
@@ -189,45 +183,11 @@ export function createActivityDraftActions(state: ActivityDraftState, host: Acti
     host.render();
   }
 
-  function removeDraftFiles(fileKey: string) {
-    void removeResponseFiles(fileKey).catch(() => {
-      // The exact version is already out of the browser's reply draft.
-    });
-  }
-
-  async function restoreFiles(key: string, fileKey: string) {
+  function setAgentMessageFiles(key: string, files: File[]) {
     const draft = state.agentMessageDrafts.get(key);
-    if (draft === undefined) return;
-    state.agentMessageDrafts.set(key, { ...draft, readingFiles: true });
+    if (draft === undefined || draft.sending) return;
+    state.agentMessageDrafts.set(key, { ...draft, files, error: undefined });
     host.render();
-    let files: File[] | undefined;
-    try { files = await readResponseFiles(fileKey); } catch { /* the composer offers recovery */ }
-    const current = state.agentMessageDrafts.get(key);
-    if (current?.fileKey !== fileKey) return;
-    state.agentMessageDrafts.set(key, { ...current, files, readingFiles: false, missingFiles: files === undefined });
-    host.render();
-  }
-
-  async function setAgentMessageFiles(key: string, files: File[]) {
-    const draft = state.agentMessageDrafts.get(key);
-    if (draft === undefined || draft.sending || draft.readingFiles) return;
-    const fileKey = files.length > 0 ? `${draft.storageKey}/${crypto.randomUUID()}` : undefined;
-    const ownsOldFiles = storedValue(draft.storageKey) === storedAgentReply(draft);
-    const next = { ...draft, files, fileKey, missingFiles: false, error: undefined };
-    state.agentMessageDrafts.set(key, next);
-    saveStoredValue(next.storageKey, storedAgentReply(next));
-    host.render();
-    if (ownsOldFiles && draft.fileKey !== undefined) removeDraftFiles(draft.fileKey);
-    if (fileKey === undefined) return;
-    try {
-      await writeResponseFiles(fileKey, files);
-      if (state.agentMessageDrafts.get(key)?.fileKey !== fileKey) removeDraftFiles(fileKey);
-    } catch {
-      const current = state.agentMessageDrafts.get(key);
-      if (current?.fileKey !== fileKey) return;
-      state.agentMessageDrafts.set(key, { ...current, error: "The browser could not save the selected files. Keep this page open until you send." });
-      host.render();
-    }
   }
 
   async function sendAgentMessage(role: TeamRoleState) {
@@ -243,16 +203,16 @@ export function createActivityDraftActions(state: ActivityDraftState, host: Acti
     });
   }
 
-  // The reply addresses the saved service post even outside the current channel window.
+  // Return the posted message ID once Highbay records the answer to the saved question.
   async function sendPersonReply(question: PersonQuestionRequest) {
     const key = personReplyKey(question);
     const draft = state.agentMessageDrafts.get(key);
-    if (draft?.parent === undefined || teamMessageRefKey(draft.parent) !== teamMessageRefKey(question.message)) return false;
+    if (draft?.parent === undefined || teamMessageRefKey(draft.parent) !== teamMessageRefKey(question.message)) return;
     return sendMessageDraft(key, draft, { to: "team", text: draft.words, reply_to: question.message.seq });
   }
 
   async function sendMessageDraft(key: string, draft: AgentMessageDraft, payload: Operations["send_team_message"]["request"]) {
-    if (draft.sending || draft.readingFiles || draft.missingFiles || draft.words.trim() === "" || !host.canAct()) return false;
+    if (draft.sending || draft.words.trim() === "" || !host.canAct()) return;
     const pending = { ...draft, sending: true, error: undefined };
     state.agentMessageDrafts.set(key, pending);
     host.render();
@@ -262,26 +222,33 @@ export function createActivityDraftActions(state: ActivityDraftState, host: Acti
     } catch {
       state.agentMessageDrafts.set(key, { ...draft, error: "A selected file could not be read. Remove it and attach it again." });
       host.render();
-      return false;
+      return;
     }
     const result = await host.request("send_team_message", attachments === undefined ? payload : { ...payload, attachments });
-    if (state.agentMessageDrafts.get(key) !== pending) return false;
+    if (state.agentMessageDrafts.get(key) !== pending) return;
     const posted = postedFromSend(result);
     if (posted !== undefined) {
       clearAgentMessage(key, draft);
       if (state.agentComposerKey === key) state.agentComposerKey = null;
       host.acceptPosted(key, posted, result.ok ? undefined : result.message);
-      return result.ok;
+      return result.ok ? posted.id : undefined;
     } else if (!result.ok) {
       const unconfirmed = replyUnconfirmed(result);
       state.agentMessageDrafts.set(key, { ...draft, unconfirmed, error: unconfirmed ? undefined : result.message });
     }
     host.render();
-    return false;
+  }
+
+  function agentDraftWords(): string[] {
+    return Array.from(state.agentMessageDrafts.values()).map(({ words }) => words).filter(Boolean);
+  }
+
+  function activityAttachmentNames(): string[] {
+    return Array.from(state.agentMessageDrafts.values()).flatMap(({ files }) => files?.map(({ name }) => name) ?? []);
   }
 
   return {
     restorePersonReplies, openAgentMessage, openPersonReply, preparePersonReply, closeAgentMessage, discardAgentMessage,
-    setAgentMessageWords, setAgentMessageFiles, sendAgentMessage, sendPersonReply, activityTextAtRisk,
+    setAgentMessageWords, setAgentMessageFiles, sendAgentMessage, sendPersonReply, activityTextAtRisk, agentDraftWords, activityAttachmentNames,
   };
 }

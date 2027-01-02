@@ -26,7 +26,7 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { restoreDialogReturnFocus } from "./dialog";
-import { resolveFocusFallback } from "./focus-on-removal";
+import { isVisibleTarget, resolveFocusFallback } from "./focus-on-removal";
 import { Icon } from "./icon";
 import { preservePaneSource } from "./pane-text-reading";
 import { Button, LinkButton } from "./primitives";
@@ -53,6 +53,7 @@ const narrowestStage = 320;
 //   - returnTo: what sits behind the pane, required for every place
 //     because the phone sheet's back button is named from it.
 //   - sub: one muted line under the heading.
+//   - headerMeta: details about the current item, inside the fixed header.
 //   - onExpand: when present, an Expand control renders for long logs or
 //     diffs at desktop widths; the host owns the expanded layout and omits the callback
 //     while expanded so the control disappears until Collapse.
@@ -86,6 +87,7 @@ export interface DetailPaneProps {
   focusHeadingOnOpen?: boolean;
   onRestoreFocus?: () => void;
   headerActions?: React.ReactNode;
+  headerMeta?: React.ReactNode;
   returnFocusTo?: HTMLElement | React.RefObject<HTMLElement | null>;
   fallbackFocusTo?: React.RefObject<HTMLElement | null>;
   fallbackFocusSelectors?: readonly string[];
@@ -107,7 +109,7 @@ export interface DetailPaneProps {
 export function DetailPane({
   place, title, returnTo, sub, onExpand, onCollapse, onClose, returnFocusTo, fallbackFocusTo, fallbackFocusSelectors, back,
   headingRef: hostHeading, bodyRef, sourcePositionKey, readingHeader, footer, children,
-  focusHeadingOnOpen = true, onRestoreFocus, headerActions,
+  focusHeadingOnOpen = true, onRestoreFocus, headerActions, headerMeta,
 }: DetailPaneProps) {
   const asideRef = useRef<HTMLElement | null>(null);
   const ownHeading = useRef<HTMLHeadingElement | null>(null);
@@ -182,11 +184,11 @@ export function DetailPane({
     const returnToReading = (event: FocusEvent) => {
       const previous = event.target;
       if (event.relatedTarget !== null || document.activeElement !== document.body ||
-          !(previous instanceof HTMLElement) || previous.checkVisibility({ visibilityProperty: true })) return;
+          !(previous instanceof HTMLElement)) return;
       const previousPane = previous.closest("[data-detail-pane]");
-      if (previousPane !== null && previousPane !== pane) return;
+      if (isVisibleTarget(previous) || (previousPane !== null && previousPane !== pane)) return;
       const heading = headingRef.current;
-      if (heading?.checkVisibility({ visibilityProperty: true })) heading.focus({ preventScroll: true });
+      if (isVisibleTarget(heading)) heading.focus({ preventScroll: true });
     };
     workspace.addEventListener("focusout", returnToReading);
     return () => workspace.removeEventListener("focusout", returnToReading);
@@ -348,6 +350,7 @@ export function DetailPane({
         {sub === undefined && readingHeader?.action === undefined ? null : (
           <p className="dp-sub">{sub}{readingHeader?.action}</p>
         )}
+        {headerMeta == null ? null : <div className="dp-head-meta">{headerMeta}</div>}
       </header>
       <div className="dp-body" ref={bodyRef}>{children}</div>
       {footer === undefined ? null : <footer className="dp-foot">{footer}</footer>}

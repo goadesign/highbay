@@ -525,8 +525,9 @@ var SendTeamMessagePayload = Type("SendTeamMessagePayload", func() {
 var TerminalTicketResult = Type("TerminalTicketResult", func() {
 	Description("Single-use short-lived ticket passed on the attach_role_terminal WebSocket upgrade query.")
 	Attribute("ticket", String, "Opaque single-use ticket valid for at most 30 seconds.", func() { MinLength(16) })
+	Attribute("terminal_id", String, "Address of the terminal the ticket opens, so the workspace can verify the observed session.", func() { MinLength(1) })
 	Attribute("expires_at", String, "UTC expiration timestamp of the ticket.", func() { Format(FormatDateTime) })
-	Required("ticket", "expires_at")
+	Required("ticket", "terminal_id", "expires_at")
 })
 
 // TerminalResize carries terminal grid dimensions in columns and rows.

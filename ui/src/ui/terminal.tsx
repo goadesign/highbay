@@ -25,7 +25,7 @@ import { bytesToBase64 } from "../domain/attachments";
 
 // TerminalTicketOutcome returns a single-use WebSocket ticket or refusal message.
 export type TerminalTicketOutcome =
-  | { ok: true; ticket: string }
+  | { ok: true; ticket: string; terminalID: string }
   | { ok: false; message: string };
 
 // ConnectionStatus is this pane's socket state. "reload" means this page is
@@ -143,7 +143,7 @@ interface TerminalPaneProps {
   labelledByTab: boolean;
   toolbarError?: string | null;
   showEscapeHint?: boolean;
-  responseInput?: { armed: boolean; allow: () => boolean };
+  responseInput?: { armed: boolean; readOnly: boolean; allow: () => boolean };
   dockControls?: { navigation: React.ReactNode; resize: React.ReactNode };
   onConsumeAutoFocus: () => void;
   onCreateTicket: (role: AgentRole, signal: AbortSignal) => Promise<TerminalTicketOutcome>;
@@ -261,6 +261,9 @@ export function TerminalPane({
     let fitAddon: FitAddon | null = null;
     let resizeObserver: ResizeObserver | null = null;
     const responsePhone = responseInputRef.current === undefined ? undefined : window.matchMedia("(max-width: 640px)");
+    // This connection accepts repeats only for presses it saw start after
+    // it was armed. A held key from a prior pane or connection stays blocked.
+    const responseKeysDown = responsePhone === undefined ? undefined : new Set<string>();
     const onResponseViewportChange = () => {
       if (term !== null) term.options.fontSize = responsePhone?.matches ? 11.5 : 13;
     };
@@ -350,6 +353,19 @@ export function TerminalPane({
             return false;
           }
         }
+        if (responseKeysDown !== undefined) {
+          const key = event.code || event.key;
+          if (event.type === "keyup") responseKeysDown.delete(key);
+          if (event.type === "keydown") {
+            if (event.repeat && !responseKeysDown.has(key)) {
+              event.preventDefault();
+              return false;
+            }
+            if (!event.repeat && responseInputRef.current?.armed && socket?.readyState === WebSocket.OPEN) {
+              responseKeysDown.add(key);
+            }
+          }
+        }
         return true;
       });
 
@@ -401,6 +417,7 @@ export function TerminalPane({
       }
     };
     const handleFocusOut = () => {
+      responseKeysDown?.clear();
       if (!isReadOnly) {
         sendFrame({ client_frame: { kind: "focus", focused: false } });
       }
@@ -569,7 +586,7 @@ export function TerminalPane({
     if (termRef.current !== null && !userTypingOutside) {
       termRef.current.focus();
     }
-  }, [autoFocus, hasTerminal, isReadOnly]);
+  }, [autoFocus, hasTerminal, isReadOnly, reconnectNonce]);
 
   const panelSemantics = labelledByTab
     ? {
@@ -789,7 +806,7 @@ export function TerminalPane({
         <div className="terminal-response-keys" role="group" aria-label="Terminal keys">
           {responseKeys.map((key) => (
             <Button key={key.name} variant={key.name === "Enter" ? "primary" : "secondary"} aria-label={key.name}
-              disabled={!responseInput.armed || status !== "connected"}
+              disabled={responseInput.readOnly || !responseInput.armed || status !== "connected"}
               onClick={() => {
                 const term = termRef.current;
                 if (term === null) return;
