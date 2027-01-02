@@ -1134,12 +1134,9 @@ for each saved revision. The Work view and assignment checks read the card
 file and use the saved Story and service comparison inputs when they need to
 evaluate Agreement. Contract Sheets and architecture previews open the detailed
 evaluation for the selected revision. Revisions that share a baseline use the
-same stored evidence. During an update, the server writes and syncs the evidence
-before replacing a previous-format card. If conversion stops before replacement,
-the old card still contains its evidence and the next start resumes conversion.
-If a later update changes how service contracts or Story examples are encoded,
-its conversion rebuilds the saved comparison inputs from the retained evaluations
-before comparing them with newly evaluated designs.
+same stored evidence. The server writes and syncs an evaluation before the card
+that names it. A card with a design that names no evaluation can't be read.
+Highbay lists the request as unreadable and leaves its file as it is.
 [`cards.go`](../internal/controlplane/cards.go) and
 [`card_evidence.go`](../internal/controlplane/card_evidence.go) own these records.
 

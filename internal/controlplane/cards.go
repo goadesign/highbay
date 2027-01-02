@@ -164,8 +164,9 @@ type (
 		Architecture *savedArchitecture `json:"architecture,omitempty"`
 		// ArchitectureDigest names the draft whose topology is in Evaluation.
 		ArchitectureDigest string `json:"architecture_digest,omitempty"`
-		// SystemEval holds the previous format's inline evaluation.
-		SystemEval *designeval.SystemEvaluation `json:"system_eval,omitempty"`
+		// SystemEval hands a new evaluation to the save, which stores it in its
+		// own file and names it in Evaluation. The record never holds it.
+		SystemEval *designeval.SystemEvaluation `json:"-"`
 		// Evaluation names the saved evaluated design outside this record.
 		Evaluation *evaluationReference `json:"evaluation,omitempty"`
 		// MadeFrom keeps the revision's own provenance, independent of later drops.
@@ -174,8 +175,8 @@ type (
 		BaselineCommit string `json:"baseline_commit,omitempty"`
 		// BaselineDesignCommit names the saved design from BaselineCommit, empty for a new system.
 		BaselineDesignCommit string `json:"baseline_design_commit,omitempty"`
-		// BaselineEval holds the evaluated 4-layer SystemEvaluation at BaselineCommit when available.
-		BaselineEval *designeval.SystemEvaluation `json:"baseline_eval,omitempty"`
+		// BaselineEval hands the evaluated baseline to the save, like SystemEval.
+		BaselineEval *designeval.SystemEvaluation `json:"-"`
 		// BaselineEvaluation names the saved evaluation of the committed baseline.
 		BaselineEvaluation *evaluationReference `json:"baseline_evaluation,omitempty"`
 		// ArchitectureReview binds the first feature's architecture evidence to this revision.
@@ -258,8 +259,9 @@ type (
 		Architecture *savedArchitecture `json:"architecture,omitempty"`
 		// ArchitectureDigest names the draft whose topology is in Evaluation.
 		ArchitectureDigest string `json:"architecture_digest,omitempty"`
-		// SystemEval holds the previous format's inline evaluation.
-		SystemEval *designeval.SystemEvaluation `json:"system_eval,omitempty"`
+		// SystemEval hands a new evaluation to the save, which stores it in its
+		// own file and names it in Evaluation. The record never holds it.
+		SystemEval *designeval.SystemEvaluation `json:"-"`
 		// Evaluation names the saved evaluated design outside this record.
 		Evaluation *evaluationReference `json:"evaluation,omitempty"`
 		// MadeFrom keeps the revision's own provenance, independent of later drops.
@@ -269,8 +271,9 @@ type (
 		BaselineCommit string `json:"baseline_commit,omitempty"`
 		// BaselineDesignCommit names the proposal's saved design when its project baseline differs.
 		BaselineDesignCommit string `json:"baseline_design_commit,omitempty"`
-		// BaselineEval holds the proposal's own committed SystemEvaluation when BaselineCommit differs.
-		BaselineEval *designeval.SystemEvaluation `json:"baseline_eval,omitempty"`
+		// BaselineEval hands the proposal's own evaluated baseline to the save,
+		// like SystemEval, when BaselineCommit differs.
+		BaselineEval *designeval.SystemEvaluation `json:"-"`
 		// BaselineEvaluation names the saved evaluation of the committed baseline.
 		BaselineEvaluation *evaluationReference `json:"baseline_evaluation,omitempty"`
 		// ArchitectureReview records the exact evidence for this proposal or historical revision.
@@ -320,7 +323,7 @@ func openCardStore(dir string) (*cardStore, error) {
 	if err != nil {
 		return nil, err
 	}
-	return startCardStore(physDir, lock)
+	return startCardStore(physDir, lock), nil
 }
 
 // takeOverCardStore opens the card store in dir with held, the writer lock
@@ -332,20 +335,16 @@ func takeOverCardStore(dir string, held *CardsLock) (*cardStore, error) {
 	if err != nil {
 		return nil, err
 	}
-	return startCardStore(physDir, held)
+	return startCardStore(physDir, held), nil
 }
 
 // startCardStore serves the cards in physDir under lock, its held writer
 // lock, which the store owns from here on.
-func startCardStore(physDir string, lock *CardsLock) (*cardStore, error) {
-	store := &cardStore{
+func startCardStore(physDir string, lock *CardsLock) *cardStore {
+	return &cardStore{
 		dir: physDir, lock: lock, assignmentsChanged: make(chan struct{}, 1),
 		syncAdoptionDir: syncDir, syncBuildDir: (*os.File).Sync, buildsSaved: func(projectBuilds) {},
 	}
-	if err := store.convertInlineEvaluations(); err != nil {
-		return nil, errors.Join(err, store.close())
-	}
-	return store, nil
 }
 
 // syncDir flushes dir's entries so a completed rename survives a crash.
@@ -507,21 +506,11 @@ func (s *cardStore) saveAt(record storedChangeCard, savedAt time.Time) error {
 	if s.lock == nil {
 		return errCardsClosed
 	}
-	if err := validateRevisionMetadata(
-		record.architecture, record.architectureDigest, record.designCommit, record.madeFrom, record.evaluation.ref,
-	); err != nil {
-		return fmt.Errorf("change card %q metadata: %w", record.card.ChangeID, err)
-	}
 	if !baselineCommitMatchesDraft(record.baselineCommit, record.madeFrom) {
 		return fmt.Errorf("change card %q baseline commit does not match its draft", record.card.ChangeID)
 	}
-	if p := record.proposed; p != nil {
-		if err := validateRevisionMetadata(p.architecture, p.architectureDigest, p.designCommit, p.madeFrom, p.evaluation.ref); err != nil {
-			return fmt.Errorf("proposed revision metadata: %w", err)
-		}
-		if !baselineCommitMatchesDraft(p.baselineCommit, p.madeFrom) {
-			return fmt.Errorf("proposed revision of %q baseline commit does not match its draft", record.card.ChangeID)
-		}
+	if p := record.proposed; p != nil && !baselineCommitMatchesDraft(p.baselineCommit, p.madeFrom) {
+		return fmt.Errorf("proposed revision of %q baseline commit does not match its draft", record.card.ChangeID)
 	}
 	file := cardFile{
 		Card:                    savedCardOf(record.card),
@@ -590,6 +579,20 @@ func (s *cardStore) saveAt(record storedChangeCard, savedAt time.Time) error {
 func (s *cardStore) saveCardFile(changeID string, file cardFile) error {
 	if err := s.persistCardEvaluations(&file); err != nil {
 		return fmt.Errorf("save evidence for change card %q: %w", changeID, err)
+	}
+	// Every evaluation now has its name in the file, so the save can refuse
+	// what the next read would.
+	if err := validateRevisionMetadata(
+		file.Architecture, file.ArchitectureDigest, file.DesignCommit, file.MadeFrom, file.Evaluation,
+	); err != nil {
+		return fmt.Errorf("change card %q metadata: %w", changeID, err)
+	}
+	if p := file.Proposed; p != nil {
+		if err := validateRevisionMetadata(
+			p.Architecture, p.ArchitectureDigest, p.DesignCommit, p.MadeFrom, p.Evaluation,
+		); err != nil {
+			return fmt.Errorf("proposed revision metadata: %w", err)
+		}
 	}
 	data, err := json.Marshal(file)
 	if err != nil {
@@ -814,16 +817,6 @@ func isHexCardFilename(name string) bool {
 // readCardRegularFileNoFollow reads path without following symlinks and
 // requires a regular file.
 func readCardRegularFileNoFollow(path string) ([]byte, error) {
-	f, err := openCardRegularFileNoFollow(path)
-	if err != nil {
-		return nil, err
-	}
-	raw, readErr := io.ReadAll(f)
-	return raw, errors.Join(readErr, f.Close())
-}
-
-// openCardRegularFileNoFollow opens a regular card for a streaming conversion.
-func openCardRegularFileNoFollow(path string) (*os.File, error) {
 	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, err
@@ -835,5 +828,6 @@ func openCardRegularFileNoFollow(path string) (*os.File, error) {
 	if err != nil {
 		return nil, errors.Join(err, f.Close())
 	}
-	return f, nil
+	raw, readErr := io.ReadAll(f)
+	return raw, errors.Join(readErr, f.Close())
 }

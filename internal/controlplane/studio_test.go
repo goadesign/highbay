@@ -1664,52 +1664,13 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	savedC2 := mustGetChange(t, cp, skepticCtx, cardC.ChangeID)
 	assert.Equal(t, skepticStatusReviewed, derefStr(savedC2.SkepticStatus))
 
-	// Pre-fix saved card upgrade: loading an incomplete card persisted on disk with
-	// skeptic_status="pending" and revision_targets populated normalizes model-visible
-	// status to did_not_run and rejects SubmitDesignReview.
-	opLegacy := seedStudioRefreshOp(t, cp, studioOwner, "99999999999999999999999999999993", "legacy-saved-incomplete", evalIncomplete)
-	legacyCard, err := proposeWithBriefFixture(t, cp, guideCtx, "Simulate pre-fix saved incomplete card", &genhighbay.ProposeChangePayload{
-		ChangeID:         "chg-legacy-saved-pending",
-		StoryRefreshOpID: &opLegacy,
-		Analysis:         studioCP1Analysis(),
-	})
-	require.NoError(t, err)
-	cp.mu.Lock()
-	legacyRec, ok, err := cp.cards.load(legacyCard.ChangeID)
-	require.NoError(t, err)
-	require.True(t, ok)
-	pending := skepticStatusPending
-	legacyRec.skepticStatus = pending
-	legacyRec.card.SkepticStatus = &pending
-	legacyRec.revisionTargets = map[string]map[string]string{
-		legacyCard.RequestRevision: allTargetFingerprints(evalIncomplete),
-	}
-	require.NoError(t, cp.cards.save(legacyRec))
-	cp.mu.Unlock()
-
-	loadedLegacy := mustGetChange(t, cp, skepticCtx, legacyCard.ChangeID)
-	require.NotNil(t, loadedLegacy.SkepticStatus)
-	assert.Equal(t, skepticStatusDidNotRun, *loadedLegacy.SkepticStatus)
-	snapLegacy, err := cp.GetStudioSnapshot(skepticCtx, &genhighbay.GetStudioSnapshotPayload{ChangeID: &legacyCard.ChangeID})
-	require.NoError(t, err)
-	assert.Equal(t, skepticStatusDidNotRun, snapLegacy.SkepticStatus)
-	_, err = submitDesignReviewFixture(t, cp, skepticCtx, &genhighbay.SubmitDesignReviewPayload{
-		Rechecks:         []*genhighbay.ReportedSkepticRecheck{},
-		ChangeID:         legacyCard.ChangeID,
-		ReviewedRevision: legacyCard.RequestRevision,
-		ReviewID:         unassignedReview,
-		Findings:         []*genhighbay.ReportedSkepticFinding{},
-	})
-	require.ErrorAs(t, err, &svcErr)
-	assert.Equal(t, "conflict", svcErr.GoaErrorName(), "the saved targets do not prove an assignment")
-
-	// Confirmed card A + pre-fix saved incomplete proposal B -> docs-only ReviseChange C:
+	// Confirmed card A + incomplete proposal B -> docs-only ReviseChange C:
 	// late submission of B must be rejected while valid late submission of A still succeeds.
 	// A broken document reference makes B incomplete even when its service contracts
 	// match A's. Missing specifications for unchanged services are out of scope.
 	opPropA := seedStudioRefreshOp(t, cp, studioOwner, "99999999999999999999999999999990", "prop-confirmed-a", evalCompleteC)
-	propCardA, err := proposeWithBriefFixture(t, cp, guideCtx, "Verify saved incomplete proposal target cleanup", &genhighbay.ProposeChangePayload{
-		ChangeID:         "chg-legacy-saved-proposal",
+	propCardA, err := proposeWithBriefFixture(t, cp, guideCtx, "Replace an incomplete proposal", &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-incomplete-proposal",
 		StoryRefreshOpID: &opPropA,
 		Analysis:         studioCP1Analysis(),
 	})
@@ -1787,17 +1748,6 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	require.NotNil(t, withPropB.ProposedRevision)
 	require.Equal(t, skepticStatusDidNotRun, derefStr(withPropB.ProposedRevision.SkepticStatus))
 	revPropB := withPropB.ProposedRevision.RequestRevision
-
-	cp.mu.Lock()
-	propRec, ok, err := cp.cards.load(confirmedPropA.ChangeID)
-	require.NoError(t, err)
-	require.True(t, ok)
-	require.NotNil(t, propRec.proposed)
-	propRec.proposed.skepticStatus = pending
-	propRec.proposed.card.SkepticStatus = &pending
-	propRec.revisionTargets[revPropB] = allTargetFingerprints(evalBrokenReference)
-	require.NoError(t, cp.cards.save(propRec))
-	cp.mu.Unlock()
 
 	opPropC := seedStudioRefreshOp(t, cp, studioOwner, "99999999999999999999999999999988", "prop-complete-c", evalCompleteC)
 	withPropC, err := testchange.OpenedDesignCard(cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{

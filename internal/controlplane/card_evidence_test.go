@@ -1,4 +1,5 @@
-// This file checks previous-format conversion and reads of exact saved revisions.
+// This file checks reads of exact saved revisions and what Highbay reports
+// when a saved design or its evaluation can't be read.
 package controlplane
 
 import (
@@ -7,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
@@ -45,73 +45,117 @@ func TestSavedDesignWithoutStepActionsReturnsARefusal(t *testing.T) {
 	assert.Nil(t, snapshot)
 }
 
-// TestInlineEvaluationConversionPreservesExactHistory proves interrupted
-// conversion leaves the old card intact and a restart reuses its durable evidence.
-func TestInlineEvaluationConversionPreservesExactHistory(t *testing.T) {
+// TestRequestSavedByAnOlderVersionIsReportedAsUnreadable opens a project whose
+// request has its design's evaluation inside the request's file, or none at
+// all. Highbay starts, names the request as unreadable, lists it nowhere as
+// work, and leaves its file as it is.
+func TestRequestSavedByAnOlderVersionIsReportedAsUnreadable(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		change func(file map[string]any, eval *designeval.SystemEvaluation)
+	}{
+		{name: "evaluation inside the file", change: func(file map[string]any, eval *designeval.SystemEvaluation) {
+			file["system_eval"] = eval
+		}},
+		{name: "no evaluation", change: func(map[string]any, *designeval.SystemEvaluation) {}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			opts := Options{CardsDir: t.TempDir(), Team: &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}}}
+			cp := newControlPlane(t, opts)
+			eval := baseStudioSystemEval()
+			op := seedStudioRefreshOp(t, cp, studioOwner, strings.Repeat("d", 32), "older-version", eval)
+			card, err := proposeWithBriefFixture(t, cp, asCaller(studioOwner, CallerGuide), "Review the rollout.",
+				&genhighbay.ProposeChangePayload{
+					ChangeID: "review-rollout", StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
+				})
+			require.NoError(t, err)
+			path := cp.cards.path(card.ChangeID)
+			raw, err := os.ReadFile(path)
+			require.NoError(t, err)
+			require.NoError(t, cp.Close())
+			var file map[string]any
+			require.NoError(t, json.Unmarshal(raw, &file))
+			require.Contains(t, file, "evaluation")
+			delete(file, "evaluation")
+			tc.change(file, eval)
+			older, err := json.Marshal(file)
+			require.NoError(t, err)
+			require.NoError(t, os.WriteFile(path, older, 0o600))
+
+			cp = newControlPlane(t, opts)
+			_, unreadable, err := cp.cards.scan()
+			require.NoError(t, err)
+			require.Len(t, unreadable, 1)
+			require.ErrorContains(t, unreadable[0].err, "the saved design does not name its evaluation")
+			user := asCaller(studioOwner, CallerUser)
+			workspace, err := cp.GetWorkspace(user)
+			require.NoError(t, err)
+			require.Len(t, workspace.Unreadable, 1)
+			assert.Equal(t, card.ChangeID, derefStr(workspace.Unreadable[0].ChangeID))
+			assert.Equal(t, "Review the rollout.", derefStr(workspace.Unreadable[0].Summary))
+			assert.Empty(t, workspace.ReadyProposals)
+			assert.Empty(t, workspace.Designing)
+			assert.Empty(t, workspace.Waiting)
+			list, err := cp.ListChanges(asCaller(studioOwner, CallerGuide))
+			require.NoError(t, err)
+			assert.Empty(t, list.Changes)
+			assert.Empty(t, list.Designing)
+			require.Len(t, list.UnreadableChanges, 1)
+			assert.Equal(t, card.ChangeID, derefStr(list.UnreadableChanges[0].ChangeID))
+			_, err = cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
+			require.Error(t, err)
+			kept, err := os.ReadFile(path)
+			require.NoError(t, err)
+			assert.Equal(t, older, kept)
+		})
+	}
+}
+
+// TestDamagedDesignDetailLeavesTheWorkflowReadable damages the evaluation of
+// the current design. The workspace still lists the request, the Skeptic still
+// gets its review, and the earlier design opens in full. Only opening the
+// damaged design reports the error.
+func TestDamagedDesignDetailLeavesTheWorkflowReadable(t *testing.T) {
 	t.Parallel()
 	const owner = "alice@example.com"
-	opts := Options{CardsDir: t.TempDir(), Team: &TeamBinding{Owner: owner, Service: &teamServiceFixture{}}}
-	cp := newControlPlane(t, opts)
+	cp := newControlPlane(t, Options{Team: &TeamBinding{Owner: owner, Service: &teamServiceFixture{}}})
 	mustPropose(t, cp, asCaller(owner, CallerGuide),
 		"chg", "Keep refunds bounded", refundAnalysis("Keep refunds bounded"))
+
+	// The first design has a baseline, and its preview has its own title.
 	record := loadMetadataRecord(t, cp, "chg")
 	setMetadataFixture(t, cp, &record, "a")
+	first, baseline := evaluationFixture(), evaluationFixture()
+	first.SystemName, baseline.SystemName = "First refund design", "Refund baseline"
+	record.systemEval, record.baselineEval = first, baseline
+	record.architecture = architectureFromEvaluation(record.architecture.DesignDigest, first)
+	record.architecture.SystemName = "Earlier saved preview title"
+	architecture := record.architecture
+	saveMetadataRecord(t, cp, record)
+
+	// The second design replaces it and waits for its review.
+	record = loadMetadataRecord(t, cp, "chg")
+	earlier := record.revisionInForce()
+	layout := json.RawMessage(`{"layout":[]}`)
 	next := nextMetadataRevision(t, cp, record, "b")
-	first := &designeval.SystemEvaluation{Outcome: designeval.OutcomeSucceeded}
-	first.Declarations = map[string]string{"Service:Refunds": strings.Repeat("first draft\n", 4096)}
-	first.SystemName = "First refund design"
-	second := &designeval.SystemEvaluation{Outcome: designeval.OutcomeSucceeded}
-	second.Declarations = map[string]string{"Service:Refunds": strings.Repeat("second draft\n", 4096)}
-	second.SystemName = "Second refund design"
-	second.Flows = []*genhighbay.StudioFlow{{Key: "refund", Complete: true}}
-	second.ServiceContracts = []*genhighbay.StudioServiceContract{{ServiceKey: "refunds"}}
-	baseline := &designeval.SystemEvaluation{Outcome: designeval.OutcomeSucceeded}
-	baseline.SystemName = "Refund baseline"
-	older := revisionFileOf(record.revisionInForce())
-	older.SystemEval, older.BaselineEval = first, baseline
-	older.Architecture = architectureFromEvaluation(older.Architecture.DesignDigest, first)
-	older.Architecture.SystemName = "Earlier saved preview title"
-	history := map[string]savedHistoricalDesign{
-		record.card.RequestRevision: {Revision: older, AgreedLayout: json.RawMessage(`{"layout":[]}`)},
+	next.systemEval.SystemName = "Second refund design"
+	next.systemEval.Declarations = map[string]string{"Service:Refunds": "second design"}
+	next.systemEval.Flows = []*genhighbay.StudioFlow{{Key: "refund", Complete: true}}
+	next.systemEval.ServiceContracts = []*genhighbay.StudioServiceContract{{ServiceKey: "refunds"}}
+	next.architecture = architectureFromEvaluation(next.architecture.DesignDigest, next.systemEval)
+	next.draftSeq, next.skepticStatus, next.skepticPass = 2, skepticStatusPending, newSkepticPass(2)
+	record.designHistory = map[string]savedHistoricalDesign{
+		earlier.card.RequestRevision: {Revision: revisionFileOf(earlier), AgreedLayout: layout},
 	}
-	savedAt := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	inline := cardFile{
-		Card: savedCardOf(next.card), Owner: record.owner, DesignCommit: next.designCommit,
-		Architecture: architectureFromEvaluation(next.architecture.DesignDigest, second), MadeFrom: next.madeFrom,
-		SystemEval: second, BaselineEval: baseline, DesignHistory: history, SavedAt: savedAt,
-		DraftSeq: 2, SkepticStatus: skepticStatusPending,
-	}
-	before, err := json.Marshal(inline)
+	record.setRevisionInForce(next)
+	saveMetadataRecord(t, cp, record)
+	raw, err := os.ReadFile(cp.cards.path("chg"))
 	require.NoError(t, err)
-	path, blockedStaging := cp.cards.path(record.card.ChangeID), filepath.Join(cp.cards.dir, stagingFile)
-	require.NoError(t, os.WriteFile(path, before, 0o600))
-	require.NoError(t, os.Mkdir(blockedStaging, 0o700))
-	require.NoError(t, cp.Close())
+	assert.NotContains(t, string(raw), "second design", "the request's file only names the evaluation")
 
-	store, err := openCardStore(opts.CardsDir)
-	require.ErrorContains(t, err, "convert previous Change Card format")
-	require.Nil(t, store)
-	intact, err := os.ReadFile(path)
-	require.NoError(t, err)
-	assert.Equal(t, before, intact, "failed publication retains the previous-format card")
-	require.NoError(t, os.Remove(blockedStaging))
-
-	reopened := newControlPlane(t, opts)
-	converted, err := os.ReadFile(path)
-	require.NoError(t, err)
-	assert.Less(t, len(converted), len(before)/10)
-	file, err := decodeCardFile(record.card.ChangeID, converted)
-	require.NoError(t, err)
-	assert.False(t, file.hasInlineEvaluations())
-	assert.True(t, savedAt.Equal(file.SavedAt))
-	assert.Equal(t, inline.Architecture.DesignDigest, file.ArchitectureDigest)
-	assert.Equal(t, file.BaselineEvaluation, file.DesignHistory[record.card.RequestRevision].Revision.BaselineEvaluation)
-	loaded := loadMetadataRecord(t, reopened, record.card.ChangeID)
-	assert.Equal(t, next.card.RequestRevision, loaded.card.RequestRevision)
-	assert.Equal(t, inline.Architecture, loaded.architecture)
-	assert.Equal(t, second, loaded.systemEval)
 	user := WithPrincipal(t.Context(), Principal{ID: owner, CallerID: "browser", Kind: CallerUser})
-	workspace, err := reopened.GetWorkspace(user)
+	workspace, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Empty(t, workspace.ReadyProposals)
 	require.Len(t, workspace.Designing, 1)
@@ -120,42 +164,31 @@ func TestInlineEvaluationConversionPreservesExactHistory(t *testing.T) {
 	proposal, ok := workspace.Waiting[0].Request.AsProposal()
 	require.True(t, ok)
 	assert.Equal(t, next.card.RequestRevision, proposal.RequestRevision)
-	page, err := reopened.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
-		ChangeID: &proposal.ChangeID, RequestRevision: &proposal.RequestRevision,
-	})
-	require.NoError(t, err)
-	unavailable, ok := page.DependencyChanges.AsUnavailable()
-	require.True(t, ok)
-	assert.Equal(t, dependencyComparisonNeedsRefresh, unavailable.Reason)
-	require.NotNil(t, page.Agreement)
-	assert.Equal(t, "blocked", page.Agreement.State)
 
-	// Damage the unrequested current body without changing its file size.
-	// The workflow must still deliver the assignment and the intact earlier
-	// revision. Reading the exact damaged body must report the error.
-	ref := file.Evaluation.Detail
-	currentBody := filepath.Join(reopened.cards.dir, cardEvidenceDirectory, ref.Digest+".json")
-	require.NoError(t, os.WriteFile(currentBody, []byte(strings.Repeat("x", int(ref.Size))), 0o600))
-	records, unreadable, err := reopened.cards.scan()
+	// Damage the body without changing its file size.
+	saved := loadMetadataRecord(t, cp, "chg")
+	ref := saved.evaluation.ref.Detail
+	body := filepath.Join(cp.cards.dir, cardEvidenceDirectory, ref.Digest+".json")
+	require.NoError(t, os.WriteFile(body, []byte(strings.Repeat("x", int(ref.Size))), 0o600))
+	records, unreadable, err := cp.cards.scan()
 	require.NoError(t, err)
 	require.Empty(t, unreadable)
 	require.Len(t, records, 1)
-	queue, err := deriveSkepticOwed(records, reopened.loadSkepticOpenBuild)
+	queue, err := deriveSkepticOwed(records, cp.loadSkepticOpenBuild)
 	require.NoError(t, err)
-	owed := queue.work
-	require.Len(t, owed, 1)
-	assert.Equal(t, next.card.RequestRevision, owed[0].reviewedRevision)
-	updatedWorkspace, err := reopened.GetWorkspace(user)
+	require.Len(t, queue.work, 1)
+	assert.Equal(t, next.card.RequestRevision, queue.work[0].reviewedRevision)
+	updated, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
-	assert.Equal(t, workspace.ReadyProposals, updatedWorkspace.ReadyProposals)
-	assert.Equal(t, workspace.Waiting, updatedWorkspace.Waiting)
-	prior, found, err := records[0].revisionAt(record.card.RequestRevision)
+	assert.Equal(t, workspace.ReadyProposals, updated.ReadyProposals)
+	assert.Equal(t, workspace.Waiting, updated.Waiting)
+	prior, found, err := records[0].revisionAt(earlier.card.RequestRevision)
 	require.NoError(t, err)
 	require.True(t, found)
 	assert.Equal(t, first, prior.systemEval)
 	assert.Equal(t, baseline, prior.baselineEval)
-	assert.Equal(t, older.Architecture, prior.architecture)
-	assert.JSONEq(t, string(history[record.card.RequestRevision].AgreedLayout), prior.agreedLayoutJSON)
+	assert.Equal(t, architecture, prior.architecture)
+	assert.JSONEq(t, string(layout), prior.agreedLayoutJSON)
 	_, _, err = records[0].revisionAt(next.card.RequestRevision)
 	assert.ErrorContains(t, err, "read evaluation detail")
 }

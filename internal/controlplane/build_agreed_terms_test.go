@@ -11,7 +11,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	"github.com/goadesign/highbay/internal/testchange"
 )
 
 // TestTestWriterAssignmentHoldsTheAgreedTerms confirms a change with two
@@ -53,9 +52,13 @@ func TestTestWriterAssignmentHoldsTheAgreedTerms(t *testing.T) {
 		{name: "later revision proposed beside the agreed one", step: func(t *testing.T) {
 			payload := revisionPayload("chg", agreed.RequestRevision, "Refunds up to $60 are instant.", agreed.Examples[0].ID)
 			payload.Analysis.RemovedExampleIds = []string{"refund_over_limit"}
-			revised, err := testchange.OpenedDesignCard(cp.ReviseChange(agreedGuide, payload))
+			for _, question := range agreed.Ambiguities {
+				payload.Analysis.QuestionEdits = append(payload.Analysis.QuestionEdits, removeQuestionEdit(question.ID))
+			}
+			_, err := cp.ReviseChange(agreedGuide, payload)
 			require.NoError(t, err)
-			proposal = revised.ProposedRevision
+			makeAgreeable(t, cp, "chg", "larger-refund")
+			proposal = mustGetChange(t, cp, agreedUser, "chg").ProposedRevision
 			require.NotNil(t, proposal)
 			require.NotEqual(t, agreed.Examples, proposal.Examples, "the proposal's examples differ from the agreed ones")
 			require.NotEqual(t, agreed.PreservedBehaviors, proposal.PreservedBehaviors, "so do its preserved behaviors")
@@ -154,10 +157,11 @@ func TestOnlyTheTestWriterReadsTheAgreedTerms(t *testing.T) {
 	}
 }
 
-// confirmAgreedTerms authors a legacy saved card with two questions, one
-// example and two preserved behaviors, then confirms it as the user with an
-// answer to each question, the example edited and one example added. It
-// returns the confirmed card.
+// confirmAgreedTerms saves a request with two questions, one example and two
+// preserved behaviors, then confirms it as the user with an answer to each
+// question, the example edited and one example added. Only a request without a
+// design can be confirmed that way, so it attaches the design a build needs
+// afterwards. It returns the confirmed card.
 func confirmAgreedTerms(t *testing.T, cp *ControlPlane, changeID string) *genhighbay.ChangeCard {
 	t.Helper()
 	analysis := refundAnalysis("Refunds up to $50 are instant.", refundTaxQuestion(), &genhighbay.CP1AnalysisAmbiguity{
@@ -165,7 +169,6 @@ func confirmAgreedTerms(t *testing.T, cp *ControlPlane, changeID string) *genhig
 	})
 	analysis.PreservedBehaviors = append(analysis.PreservedBehaviors, "Refunds of gift cards stay manual.")
 	proposed := saveProposedCardFixture(t, cp, agreedOwner, changeID, "Refunds up to $50 are instant.", analysis)
-	proposed = attachBuildSnapshot(t, cp, changeID)
 	require.Len(t, proposed.Ambiguities, 2)
 	require.Len(t, proposed.Examples, 1)
 	edited := *proposed.Examples[0]
@@ -184,5 +187,5 @@ func confirmAgreedTerms(t *testing.T, cp *ControlPlane, changeID string) *genhig
 	})
 	require.NoError(t, err)
 	require.Equal(t, StatusConfirmed, confirmed.Status)
-	return confirmed
+	return attachBuildSnapshot(t, cp, changeID)
 }

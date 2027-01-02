@@ -78,8 +78,9 @@ func saveBuildStoryCard(
 }
 
 // attachBuildSnapshot saves a canonical authored design, module and provenance
-// with the card. Story-only fixture designs have an empty evaluated topology;
-// their digest names the actual snapshot rather than a sentinel value.
+// with the card. A card whose evaluation names no service gets a design the
+// owner can agree to and build. The design's digest names the actual snapshot
+// rather than a sentinel value.
 func attachBuildSnapshot(t *testing.T, cp *ControlPlane, changeID string) *genhighbay.ChangeCard {
 	t.Helper()
 	workspace, _, _ := cp.currentWorkspaceTarget()
@@ -141,8 +142,51 @@ func attachBuildSnapshot(t *testing.T, cp *ControlPlane, changeID string) *genhi
 	record.architecture.DesignDigest = designeval.SnapshotDigest(snapshot)
 	record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, record.designCommit)
 	require.NoError(t, err)
+	if !isStudioBuildCard(record) {
+		setAgreeableDesign(t, cp, &record, "refund")
+	}
 	saveMetadataRecord(t, cp, record)
 	return record.card
+}
+
+// makeAgreeable saves what the owner's agreement needs with changeID's waiting
+// design, for tests that agree to a design and don't look at its evaluation.
+func makeAgreeable(t *testing.T, cp *ControlPlane, changeID, flowKey string) {
+	t.Helper()
+	record := loadMetadataRecord(t, cp, changeID)
+	setAgreeableDesign(t, cp, &record, flowKey)
+	saveMetadataRecord(t, cp, record)
+}
+
+// setAgreeableDesign gives record's latest design an evaluation with one
+// finished flow and the service that the build fixtures assign, the Skeptic's
+// finished review, and the comparison of its Go dependencies. It renews the
+// design's request revision. A revision of an agreed design needs another
+// flowKey, because Highbay refuses a revision that changes no finished flow.
+func setAgreeableDesign(t *testing.T, cp *ControlPlane, record *storedChangeCard, flowKey string) {
+	t.Helper()
+	design := record.latest()
+	eval := evaluationFixture()
+	eval.Flows = []*genhighbay.StudioFlow{{Key: flowKey, Title: "Refund an order", Complete: true}}
+	eval.ServiceContracts = []*genhighbay.StudioServiceContract{{ServiceKey: "shop"}}
+	dependencies, err := cp.readDependencyChangesAt(t.Context(), cp.currentWorkspaceDir(), design.designCommit, design.madeFrom)
+	require.NoError(t, err)
+	if record.proposed != nil {
+		record.proposed.systemEval, record.proposed.evaluation = eval, evaluationBinding{}
+		record.proposed.dependencyReview = dependencies
+	} else {
+		record.systemEval, record.evaluation = eval, evaluationBinding{}
+		record.dependencyReview = dependencies
+	}
+	pass := newSkepticPass(design.draftSeq)
+	pass.ReportDigest = strings.Repeat("a", 64)
+	record.setProposalReview(skepticStatusReviewed, pass)
+	design.card.RequestRevision, err = computeCanonicalRevisionWithEvidence(
+		design.card, record.owner, design.designCommit, design.designDeps, design.stories,
+		design.decisionAnswers, design.decisionChanges, dependencies,
+		design.architectureReview.revisionIdentity(design.baselineCommit), design.madeFrom,
+	)
+	require.NoError(t, err)
 }
 
 // fixtureOpenBuild constructs the record of an explicitly snapshotted card at

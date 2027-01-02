@@ -119,6 +119,7 @@ func buildGenerationDesignFixture(t *testing.T, prefix, design string) (
 	var err error
 	record.designCommit = saveDesignFixture(t, cp, map[string]string{"design/design.go": design})
 	record.architecture = &savedArchitecture{DesignDigest: strings.Repeat("a", 64)}
+	record.systemEval = evaluationFixture()
 	record.madeFrom = fixtureStoryProvenance(t, cp)
 	record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, record.designCommit)
 	require.NoError(t, err)

@@ -1375,6 +1375,8 @@ func TestCP1WorkspaceDesignSourceProvenanceAcrossProposeReviseAndReopen(t *testi
 	unconfirmed, err := first.PreviewArchitecture(user, &genhighbay.PreviewArchitecturePayload{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision})
 	require.NoError(t, err, "the user reads the architecture before confirming")
 	assert.Equal(t, "orders", unconfirmed.SystemName)
+	makeAgreeable(t, first, card.ChangeID, "refund")
+	card = mustGetChange(t, first, user, card.ChangeID)
 	card, err = first.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Answers: map[string]string{}, Examples: card.Examples,
 	})
@@ -1438,6 +1440,8 @@ func TestCP1WorkspaceDesignSourceProvenanceAcrossProposeReviseAndReopen(t *testi
 	})
 	require.NoError(t, err)
 	assert.Equal(t, "orders", replacedPreview.SystemName, "a replaced proposal shows its own architecture")
+	makeAgreeable(t, second, card.ChangeID, "shipping-refund")
+	revised = mustGetChange(t, second, user, card.ChangeID)
 	adopted, err := second.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: card.ChangeID, RequestRevision: revised.ProposedRevision.RequestRevision,
 		Answers: map[string]string{}, Examples: revised.ProposedRevision.Examples,

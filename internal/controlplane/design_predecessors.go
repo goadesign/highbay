@@ -449,7 +449,7 @@ func (record storedChangeCard) revisionMetadataAt(revision string) (storedRevisi
 	if file == nil {
 		return storedRevision{}, false, errors.New("saved design history lacks its revision")
 	}
-	if err := validateEvaluationFields(file.SystemEval, file.Evaluation, file.BaselineEval, file.BaselineEvaluation); err != nil {
+	if err := validateEvaluationReferences(file.Evaluation, file.BaselineEvaluation); err != nil {
 		return storedRevision{}, false, fmt.Errorf("read earlier revision: %w", err)
 	}
 	if err := validateRevisionMetadata(
@@ -472,9 +472,9 @@ func (record storedChangeCard) revisionMetadataAt(revision string) (storedRevisi
 		card: card, stories: stories, designCommit: file.DesignCommit, designDeps: file.DesignDeps,
 		dependencyReview: file.DependencyReview,
 		architecture:     file.Architecture, architectureDigest: file.ArchitectureDigest,
-		madeFrom: file.MadeFrom, systemEval: file.SystemEval,
+		madeFrom:       file.MadeFrom,
 		evaluation:     evaluationBinding{ref: file.Evaluation},
-		baselineCommit: file.BaselineCommit, baselineDesignCommit: file.BaselineDesignCommit, baselineEval: file.BaselineEval,
+		baselineCommit: file.BaselineCommit, baselineDesignCommit: file.BaselineDesignCommit,
 		baselineEvaluation: evaluationBinding{ref: file.BaselineEvaluation},
 		architectureReview: file.ArchitectureReview,
 		agreedLayoutJSON:   string(archived.AgreedLayout),

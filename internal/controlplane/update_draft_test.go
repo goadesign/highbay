@@ -780,6 +780,7 @@ func (f *draftUpdateFixture) save() {
 	record := loadMetadataRecord(f.t, f.cp, id)
 	record.designCommit = source
 	record.architecture = snapshot.architecture
+	record.systemEval = evaluationFixture()
 	record.madeFrom = snapshot.madeFrom
 	record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, source)
 	require.NoError(f.t, err)

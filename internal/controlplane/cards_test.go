@@ -61,7 +61,6 @@ func TestCardsSurviveANewControlPlane(t *testing.T) {
 	first, err := newControlPlaneFixture(opts)
 	require.NoError(t, err)
 	proposed := saveProposedCardFixture(t, first, "alice@example.com", "chg", "Refunds up to $50 are instant.", analysis)
-	proposed = attachBuildSnapshot(t, first, proposed.ChangeID)
 	require.Equal(t, StatusNeedsConfirmation, proposed.Status)
 	confirmed, err := first.ConfirmIntent(alice, &genhighbay.ConfirmIntentPayload{
 		ChangeID: "chg", RequestRevision: proposed.RequestRevision,
@@ -70,6 +69,8 @@ func TestCardsSurviveANewControlPlane(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Equal(t, StatusConfirmed, confirmed.Status)
+	// An answered question and a design can't be agreed together.
+	confirmed = attachBuildSnapshot(t, first, confirmed.ChangeID)
 	saveStoredBuildFixture(t, first, confirmed)
 	candidate := commitBuilderCandidateFixture(t, first, confirmed)
 	beforeCard := mustGetChange(t, first, alice, confirmed.ChangeID)
@@ -106,7 +107,7 @@ func TestCardsSurviveANewControlPlane(t *testing.T) {
 	saved := loadMetadataRecord(t, restarted, confirmed.ChangeID)
 	opID := seedStoryRefreshForTest(t, restarted, "alice@example.com", storyRefreshStateSucceeded, saved.stories, "")
 	_, err = proposeWithBriefFixture(t, restarted, alice, "Again.", &genhighbay.ProposeChangePayload{
-		ChangeID: "chg", Analysis: analysis, StoryRefreshOpID: &opID,
+		ChangeID: "chg", Analysis: refundAnalysis("Refunds up to $50 are instant."), StoryRefreshOpID: &opID,
 	})
 	assert.ErrorContains(t, err, "already exists")
 	unchanged := mustGetChange(t, restarted, alice, confirmed.ChangeID)
