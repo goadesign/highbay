@@ -33,8 +33,8 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 	) (*ControlPlane, storedChangeCard, buildFile, genhighbay.BuildTargetID) {
 		t.Helper()
 		fixture := &teamServiceFixture{
-			snapshot:          *team.Snapshot,
-			restartingWorkers: team.RestartingWorkers,
+			snapshot:            *team.Snapshot,
+			endedManagedWorkers: team.EndedManagedWorkers,
 		}
 		cp := newBuildControlPlane(t, Options{Team: &TeamBinding{Owner: owner, Service: fixture}})
 		card := buildableChange(t, cp, "refunds")
@@ -66,6 +66,7 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 			paused            bool
 			briefMissing      bool
 			builderUnassigned bool
+			builderOpened     bool
 			restarting        bool
 			wantKind          string
 			wantBlockerKind   string
@@ -149,8 +150,16 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 			},
 			{
 				name:       "restarting worker stays quiet across all endpoints",
-				role:       &genhighbay.TeamRoleState{Role: "builder", Handle: "b1", HasTerminal: true, TerminalManaged: true, State: "error", Attention: "none", Assignment: "unread"},
+				role:       &genhighbay.TeamRoleState{Role: "builder", Handle: "b1", State: "ended", Availability: "stopped", Attention: "none", Assignment: "unread"},
 				restarting: true,
+			},
+			{
+				name:            "ended Builder that opened its slice needs recovery",
+				role:            &genhighbay.TeamRoleState{Role: "builder", Handle: "b1", State: "ended", Availability: "stopped", Attention: "none", Assignment: "unread"},
+				builderOpened:   true,
+				wantKind:        "error",
+				wantBlockerKind: "ended_managed",
+				wantStatus:      "The Builder needs your attention.",
 			},
 			{
 				name:            "a live prompt remains visible during recovery",
@@ -200,7 +209,8 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 						Roles: []*genhighbay.TeamRoleState{tc.role},
 					},
 				}
-				cp, rec, _, targetID := newOpenBuildControlPlane(t, tc.paused, tc.builderUnassigned, team)
+				cp, rec, saved, targetID := newOpenBuildControlPlane(t, tc.paused, tc.builderUnassigned, team)
+				fixture := cp.team.Service.(*teamServiceFixture)
 				observedTarget := targetID
 				if tc.role.Assignment == "no_work" {
 					// The supervisor has not seen the current slot assignment yet.
@@ -209,15 +219,21 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 				team.ObservedWork = map[string]ObservedWorkspaceWork{
 					tc.role.Handle: withFixturePrompt(tc.role, ObservedWorkspaceWork{AssignedTarget: observedTarget}),
 				}
-				cp.team.Service.(*teamServiceFixture).observedWork = team.ObservedWork
+				fixture.observedWork = team.ObservedWork
 				if tc.briefMissing {
 					require.NoError(t, os.Remove(filepath.Join(
 						cp.cards.dir, briefsDirectory, briefDirectoryName(rec.card.ChangeID), briefManifest,
 					)))
 				}
 				if tc.restarting {
-					team.RestartingWorkers = map[string]genhighbay.BuildTargetID{tc.role.Handle: targetID}
-					cp.team.Service.(*teamServiceFixture).restartingWorkers = team.RestartingWorkers
+					fixture.endedManagedWorkers = map[string]WorkerRestartAttempt{
+						tc.role.Handle: {TargetID: targetID, Generation: "earlier-work", AwaitingTerminal: true},
+					}
+				}
+				if tc.builderOpened {
+					saved.Slices[0].Read = true
+					saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
+					fixture.endedManagedWorkers = map[string]WorkerRestartAttempt{tc.role.Handle: {}}
 				}
 
 				ws, err := cp.GetWorkspace(userCtx)
@@ -616,7 +632,7 @@ func TestTesterAbsenceWorkerBlockersFollowActionableWork(t *testing.T) {
 		cases := []struct {
 			name, wantKind, wantReason, wantHandle string
 			roles                                  []*genhighbay.TeamRoleState
-			endedManaged                           map[string]bool
+			endedManaged                           map[string]WorkerRestartAttempt
 			restarting, wantManualContact          bool
 			mutate                                 func(*ControlPlane, *genhighbay.ChangeCard, *projectBuilds)
 		}{
@@ -629,7 +645,7 @@ func TestTesterAbsenceWorkerBlockersFollowActionableWork(t *testing.T) {
 				},
 			},
 			{
-				name: "could_not_run held lock hides ended managed Tester", endedManaged: map[string]bool{"t1": true},
+				name: "could_not_run held lock hides ended managed Tester", endedManaged: map[string]WorkerRestartAttempt{"t1": {}},
 				mutate: func(cp *ControlPlane, _ *genhighbay.ChangeCard, s *projectBuilds) {
 					setStopped(s, testsCouldNotRun, stepTesterCheckFinishing)
 					s.TesterCheck = seedTesterCheckOp(t, cp, *s.Current, "held")
@@ -659,7 +675,7 @@ func TestTesterAbsenceWorkerBlockersFollowActionableWork(t *testing.T) {
 			},
 			{
 				name: "ready_to_resubmit blocks ended_managed Tester", wantKind: "ended_managed", wantHandle: "t1",
-				endedManaged: map[string]bool{"t1": true},
+				endedManaged: map[string]WorkerRestartAttempt{"t1": {}},
 				mutate: func(_ *ControlPlane, _ *genhighbay.ChangeCard, s *projectBuilds) {
 					setStopped(s, testsReadyToResubmit, "")
 				},
@@ -797,7 +813,9 @@ func TestTesterAbsenceWorkerBlockersFollowActionableWork(t *testing.T) {
 				}
 				cp, _, targetID := setup(t, fixture, shopInventoryFixture, tc.mutate)
 				if tc.restarting {
-					fixture.restartingWorkers = map[string]genhighbay.BuildTargetID{"t1": genhighbay.BuildTargetID(targetID)}
+					fixture.endedManagedWorkers = map[string]WorkerRestartAttempt{
+						"t1": {TargetID: genhighbay.BuildTargetID(targetID), Generation: "earlier-work", AwaitingTerminal: true},
+					}
 				}
 				ws, err := cp.GetWorkspace(userCtx)
 				require.NoError(t, err)

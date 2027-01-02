@@ -617,6 +617,7 @@ func (c *ControlPlane) readProjectChanges(
 		// Workers can still read this build even when the owner cannot open its
 		// change. Check for a landing before offering recovery for saved work.
 		runs, err := c.readBuildRuns(ctx, owner, saved)
+		runsReadable := err == nil
 		if err != nil && !errors.Is(err, errBuildRunsUnreadable) {
 			return nil, err
 		}
@@ -625,7 +626,11 @@ func (c *ControlPlane) readProjectChanges(
 			return nil, err
 		}
 		if landing == nil {
-			agentWork, err = c.buildAgentWork(projectBuild, buildWithoutBrief, runs, workspaceTeam)
+			agentWork, err = c.buildAgentWork(projectBuild, buildWithoutBrief, runs, workspaceTeam, runsReadable)
+			if err != nil {
+				return nil, err
+			}
+			err = c.testerRestartWorkAt(ctx, c.currentWorkspaceDir(), workspaceTeam, &agentWork)
 			if err != nil {
 				return nil, err
 			}

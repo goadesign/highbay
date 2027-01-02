@@ -124,8 +124,11 @@ func (c *ControlPlane) composeStatusAgentStates(
 	var work roleAttentionContext
 	if selected.build != nil {
 		var err error
-		work, err = c.buildAgentWork(selected.builds, selected.record, selected.history, team)
+		work, err = c.buildAgentWork(selected.builds, selected.record, selected.history, team, !selected.historyUnknown)
 		if err != nil {
+			return err
+		}
+		if err := c.testerRestartWorkAt(ctx, c.currentWorkspaceDir(), team, &work); err != nil {
 			return err
 		}
 	}

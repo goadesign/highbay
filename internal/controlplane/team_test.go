@@ -48,8 +48,7 @@ type teamServiceFixture struct {
 	snapshot            genhighbay.TeamSnapshot
 	pendingActivities   map[string]bool
 	observedWork        map[string]ObservedWorkspaceWork
-	endedManagedWorkers map[string]bool
-	restartingWorkers   map[string]genhighbay.BuildTargetID
+	endedManagedWorkers map[string]WorkerRestartAttempt
 	personQuestions     []*genhighbay.PersonQuestionRequest
 	// personAnswers holds undelivered answers per handle, mirroring the
 	// project owner's once-only queue for work-read and ask tests.
@@ -187,7 +186,6 @@ func (f *teamServiceFixture) ReadWorkspaceTeam(ctx context.Context) (WorkspaceTe
 	pending := maps.Clone(f.pendingActivities)
 	work := maps.Clone(f.observedWork)
 	endedManaged := maps.Clone(f.endedManagedWorkers)
-	restarting := maps.Clone(f.restartingWorkers)
 	questions := slices.Clone(f.personQuestions)
 	f.mu.Unlock()
 	if err != nil {
@@ -210,7 +208,6 @@ func (f *teamServiceFixture) ReadWorkspaceTeam(ctx context.Context) (WorkspaceTe
 		PendingActivities:   pending,
 		ObservedWork:        work,
 		EndedManagedWorkers: endedManaged,
-		RestartingWorkers:   restarting,
 		PersonQuestions:     questions,
 	}, nil
 }

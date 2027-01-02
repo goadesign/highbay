@@ -2,6 +2,7 @@
 package controlplane
 
 import (
+	"context"
 	"slices"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -73,7 +74,10 @@ func teamAgentState(
 				serviceKey = &assignment.ServiceKey
 			}
 		}
-		saved.Restarting = work.activeTargetID != "" && work.restartingWorkers[role.Handle] == work.activeTargetID
+		if attempt, ended := team.EndedManagedWorkers[role.Handle]; ended && work.restartAllowed {
+			saved.Restarting = attempt.TargetID == work.activeTargetID && attempt.AwaitingTerminal ||
+				attempt.NextGeneration(work.activeTargetID, role.Role, role.Handle, work.workerNotices) != ""
+		}
 		if work.activeTargetID != "" && workerBelongsToTarget(role, activity, work) {
 			if work.buildPaused {
 				saved.PausedTarget = work.activeTargetID
@@ -140,9 +144,9 @@ func (work roleAttentionContext) builderAssignment(
 // buildAgentWork binds the accepted target and its current repair assignments
 // without relying on the Build view being available.
 func (c *ControlPlane) buildAgentWork(
-	state projectBuilds, record storedChangeCard, runs []verifyrun.Run, team WorkspaceTeam,
+	state projectBuilds, record storedChangeCard, runs []verifyrun.Run, team WorkspaceTeam, historyReadable bool,
 ) (roleAttentionContext, error) {
-	work := roleAttentionContext{restartingWorkers: team.RestartingWorkers}
+	var work roleAttentionContext
 	build := state.Current
 	if build == nil || !c.usableBuild(*build) {
 		return work, nil
@@ -151,7 +155,8 @@ func (c *ControlPlane) buildAgentWork(
 	if target == nil {
 		return work, nil
 	}
-	repairs, err := c.builderRepairAssignments(state, heldBuild{file: *build, record: record}, runs)
+	held := heldBuild{file: *build, record: record}
+	repairs, err := c.builderRepairAssignments(state, held, runs)
 	if err != nil {
 		return roleAttentionContext{}, err
 	}
@@ -160,7 +165,58 @@ func (c *ControlPlane) buildAgentWork(
 	work.buildPaused = build.Paused
 	work.targetPreparing = build.TargetSetup.State == "preparing"
 	work.builderRepairs = repairs
+	work.restartAllowed = historyReadable && build.workerWaitReason() == ""
+	if work.restartAllowed && !build.TestWriterOnly && team.hasEndedWorker("builder") {
+		c.mu.RLock()
+		outcomes, err := c.ownedBuilderOutcomes(state, &held, false)
+		c.mu.RUnlock()
+		if err != nil {
+			return roleAttentionContext{}, err
+		}
+		work.workerNotices, err = builderWorkNotices(state, repairs, outcomes)
+		if err != nil {
+			return roleAttentionContext{}, err
+		}
+	}
 	return work, nil
+}
+
+// testerRestartWorkAt selects the Tester's notice when the caller has not
+// already read the service startup readiness for Build.
+func (c *ControlPlane) testerRestartWorkAt(
+	ctx context.Context, workspace string, team WorkspaceTeam, work *roleAttentionContext,
+) error {
+	if !work.restartAllowed || !team.hasEndedWorker("test_writer") {
+		return nil
+	}
+	tester, err := c.testWriterWorkAt(ctx, workspace, work.builds, madeFromRecord{}, false)
+	if err != nil {
+		return err
+	}
+	return work.addTesterRestartWork(tester)
+}
+
+// addTesterRestartWork includes the Tester's current notice in restart
+// selection. Opened work and outcomes do not start another Tester.
+func (work *roleAttentionContext) addTesterRestartWork(tester testWriterWorkSnapshot) error {
+	notice, err := tester.notice()
+	if err != nil {
+		return err
+	}
+	if notice.Generation != "" {
+		work.workerNotices = append(work.workerNotices, notice)
+	}
+	return nil
+}
+
+// hasEndedWorker reports whether the project observation confirms an ended
+// managed terminal for a registered worker of this role.
+func (team WorkspaceTeam) hasEndedWorker(name string) bool {
+	return len(team.EndedManagedWorkers) != 0 &&
+		slices.ContainsFunc(team.Snapshot.Roles, func(role *genhighbay.TeamRoleState) bool {
+			_, ended := team.EndedManagedWorkers[role.Handle]
+			return role.Role == name && ended
+		})
 }
 
 // roleHasAssignment recognizes active assignment observations shared by launch

@@ -349,7 +349,7 @@ func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) 
 func (o *teamObservation) observeRole(
 	now time.Time, role teamRole, shell string,
 ) (
-	state *genhighbay.TeamRoleState, activityPending bool, recovery workerRecovery,
+	state *genhighbay.TeamRoleState, activityPending bool, restart *controlplane.WorkerRestartAttempt,
 	work controlplane.ObservedWorkspaceWork,
 ) {
 	o.mu.RLock()
@@ -478,7 +478,7 @@ func (o *teamObservation) observeRole(
 		// agent as recently active for minutes after it is gone.
 		state.State = "ended"
 		if workerRole(role.Role) && len(terminals) == 1 && endedManagedTerminal(terminals[0].Terminal, role.Handle) {
-			recovery = o.workerRecoveryLocked(role, terminals[0].Address)
+			restart = o.workerRestartAttemptLocked(role, terminals[0].Address)
 		}
 		for _, terminal := range terminals {
 			if terminalProgramFailed(terminal.Terminal) {
@@ -538,7 +538,7 @@ func (o *teamObservation) observeRole(
 		delivery := o.reviewerDelivery(role, state.Availability, state.State, live, skepticLaunching)
 		state.ReviewDelivery = &delivery
 	}
-	return state, step != nil && step.pending && state.Activity != nil, recovery, work
+	return state, step != nil && step.pending && state.Activity != nil, restart, work
 }
 
 // readManagedLaunch reports the selection from the observed terminal. A terminal

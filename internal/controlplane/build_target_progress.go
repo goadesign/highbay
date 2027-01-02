@@ -30,12 +30,16 @@ func (c *ControlPlane) targetProgress(
 		disposition != genhighbay.BuildDispositionKindMerged
 	if activeDisposition {
 		var err error
-		work, err = c.buildAgentWork(state, record, runs, team)
+		work, err = c.buildAgentWork(state, record, runs, team,
+			disposition != genhighbay.BuildDispositionKindVerificationUnreadable)
 		if err != nil {
 			return nil, work, err
 		}
 	}
 	if build.TargetSetup.State != "ready" {
+		if err := c.testerRestartWorkAt(ctx, workspace, team, &work); err != nil {
+			return nil, work, err
+		}
 		return build.targetProgress(team, work), work, nil
 	}
 	if disposition == genhighbay.BuildDispositionKindVerificationUnreadable {
@@ -51,6 +55,12 @@ func (c *ControlPlane) targetProgress(
 	}
 	startup := startupStatusResult(ready, build.startup.Approved)
 	work.testerOwesWork = activeDisposition && c.testerAbsencePreventsProgress(state, tester, startup)
+	if work.restartAllowed && team.hasEndedWorker("test_writer") {
+		testWork := c.testWriterWork(ctx, state, madeFromRecord{}, false).withStartup(ready)
+		if err := work.addTesterRestartWork(testWork); err != nil {
+			return nil, work, err
+		}
+	}
 	progress := build.targetProgress(team, work)
 	progress.ServiceStartup = startup
 	var latest, repair *genhighbay.VerificationAttempt

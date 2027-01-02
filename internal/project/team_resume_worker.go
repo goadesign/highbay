@@ -12,20 +12,12 @@ import (
 	"github.com/goadesign/highbay/internal/hc"
 )
 
-type (
-	// workerResume records a start attempt for one assignment. A successful
-	// attempt names the old address until the terminal stream catches up.
-	workerResume struct {
-		generation string
-		replaced   string
-	}
-	// workerRecovery reports why an ended terminal does or does not need the owner.
-	workerRecovery struct {
-		ended      bool
-		targetID   genhighbay.BuildTargetID
-		generation string
-	}
-)
+// workerResume records a start attempt for one assignment. A successful
+// attempt names the old address until the terminal stream catches up.
+type workerResume struct {
+	generation string
+	replaced   string
+}
 
 // resumeManagedWorkers considers only exact workers with unread assignments.
 // A pause retains the current attempt record for when the owner resumes.
@@ -43,11 +35,15 @@ func (s *Server) resumeManagedWorkers(
 		if !workerRole(role.Role) {
 			continue
 		}
-		_, _, recovery, _ := s.team.observed.observeRole(s.now(), role, s.team.dependencies.Shell)
-		if recovery.generation == "" {
+		_, _, previous, _ := s.team.observed.observeRole(s.now(), role, s.team.dependencies.Shell)
+		if previous == nil || !current.HasWorkForWorker(role.Role, role.Handle) {
 			continue
 		}
-		attempt, err := s.resumeWorker(ctx, read, role, current.Target.ID, recovery.generation)
+		generation := previous.NextGeneration(current.Target.ID, role.Role, role.Handle, current.Unread)
+		if generation == "" {
+			continue
+		}
+		attempt, err := s.resumeWorker(ctx, read, role, current.Target.ID, generation)
 		if attempt.generation != "" {
 			s.team.observed.workerResumeAttempted(current.Target.ID, role.Handle, attempt)
 		} else {
@@ -85,7 +81,8 @@ func (s *Server) resumeWorker(
 		return workerResume{}, err
 	}
 	if current.Target == nil || current.Target.ID != targetID || current.Paused || !current.TargetReady ||
-		current.Dropped || current.Merged || unreadWorkerGeneration(current, role) != generation {
+		current.Dropped || current.Merged || !current.HasWorkForWorker(role.Role, role.Handle) ||
+		(controlplane.WorkerRestartAttempt{}).NextGeneration(targetID, role.Role, role.Handle, current.Unread) != generation {
 		return workerResume{}, nil
 	}
 	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
@@ -122,37 +119,18 @@ func (s *Server) resumeWorker(
 	return attempt, s.removeTerminal(ctx, client, terminals[0])
 }
 
-// unreadWorkerGeneration selects an unread assignment the worker can act on.
-// A closure or verdict is news for an existing listener, never a reason to
-// start a program.
-func unreadWorkerGeneration(assignments controlplane.TeamAssignments, role teamRole) string {
-	if !assignments.HasWorkForWorker(role.Role, role.Handle) {
-		return ""
-	}
-	for _, owed := range assignments.Unread {
-		if owed.Owed() && owed.Role == role.Role && (owed.Handle == "" || owed.Handle == role.Handle) {
-			return owed.Generation
-		}
-	}
-	return ""
-}
-
-// workerRecoveryLocked reports a pending start until the attempt fails or the
-// stream observes a different terminal. The observation lock is held.
-func (o *teamObservation) workerRecoveryLocked(role teamRole, address string) workerRecovery {
-	result := workerRecovery{ended: true}
-	if !o.assignmentsKnown || o.resumeTarget == "" || o.assignments.Paused || !o.assignments.TargetReady {
-		return result
-	}
+// workerRestartAttemptLocked reports the recorded attempt for an ended
+// managed session. The observation lock is held.
+func (o *teamObservation) workerRestartAttemptLocked(role teamRole, address string) *controlplane.WorkerRestartAttempt {
 	attempt := o.resumes[role.Handle]
-	generation := unreadWorkerGeneration(o.assignments, role)
-	if attempt.replaced == address {
-		result.targetID = o.resumeTarget
+	if attempt.generation == "" {
+		return &controlplane.WorkerRestartAttempt{}
 	}
-	if generation != "" && attempt.generation != generation {
-		result.targetID, result.generation = o.resumeTarget, generation
+	return &controlplane.WorkerRestartAttempt{
+		TargetID:         o.resumeTarget,
+		Generation:       attempt.generation,
+		AwaitingTerminal: attempt.replaced == address,
 	}
-	return result
 }
 
 // workerResumeAttempted publishes the result only while it names the observed target.
