@@ -267,6 +267,26 @@ func summarizeToolContractDetail(tc *genhighbay.ToolContract) string {
 	if tc.Toolset != "" {
 		parts = append(parts, "toolset: "+tc.Toolset)
 	}
+	switch tc.Work.Kind() {
+	case genhighbay.ToolWorkKindAgent:
+		work, _ := tc.Work.AsAgent()
+		parts = append(parts, "handled by "+work.Name)
+	case genhighbay.ToolWorkKindMethod:
+		work, _ := tc.Work.AsMethod()
+		parts = append(parts, "calls "+work.ServiceKey+"."+work.Method)
+	case genhighbay.ToolWorkKindMcp:
+		work, _ := tc.Work.AsMcp()
+		parts = append(parts, "calls "+work.ServiceKey+" over MCP")
+	case genhighbay.ToolWorkKindOutsideDesign:
+		work, _ := tc.Work.AsOutsideDesign()
+		text := "handled outside this design"
+		if work.Provider != nil {
+			text = "handled by " + *work.Provider + " outside this design"
+		}
+		parts = append(parts, text)
+	case genhighbay.ToolWorkKindUnspecified:
+		parts = append(parts, "design doesn’t say what runs this")
+	}
 	if strings.TrimSpace(tc.Description) != "" {
 		parts = append(parts, strings.TrimSpace(tc.Description))
 	}

@@ -8011,6 +8011,7 @@ paths:
                             - defects_to_recheck
                             - trace_ticks
                             - service_contracts
+                            - tool_usage
                             - new_service_code
                             - pulse_streams
                             - pulse_pools
@@ -8042,7 +8043,7 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: 'conflict: request_revision does not name the agreed revision, waiting proposal, or waived review''s proposal.'
+                    description: 'conflict: The revision is unavailable or its saved design lacks action evidence required by this version.'
                     schema:
                         $ref: '#/definitions/HighbayGetStudioSnapshotConflictResponseBody'
                     examples:
@@ -14236,6 +14237,27 @@ definitions:
             reason: observation_unavailable
         required:
             - reason
+    AgentToolWork:
+        title: AgentToolWork
+        type: object
+        properties:
+            agent_id:
+                type: string
+                description: Exact compiled identity of the agent that exported the tool.
+                example: 9iy
+                minLength: 1
+            name:
+                type: string
+                description: Name of the exporting agent as declared in the design.
+                example: "9"
+                minLength: 1
+        description: Goa-AI selected this agent's export to handle the action.
+        example:
+            agent_id: 9iy
+            name: "9"
+        required:
+            - agent_id
+            - name
     AgentWorking:
         title: AgentWorking
         type: object
@@ -15245,14 +15267,14 @@ definitions:
                     items:
                         - example_count: 237598238376154005
                           key: Ipsam nisi cupiditate deserunt.
-                          kind: changes
+                          kind: dispatched_jobs
                           label: In perferendis nostrum sunt modi sunt delectus.
                           reference: d2k
                           scope: Et quia doloribus.
                           verification: generation_blocked
                         - example_count: 237598238376154005
                           key: Ipsam nisi cupiditate deserunt.
-                          kind: changes
+                          kind: dispatched_jobs
                           label: In perferendis nostrum sunt modi sunt delectus.
                           reference: d2k
                           scope: Et quia doloribus.
@@ -15485,6 +15507,9 @@ definitions:
                       return_schema: Repellat maxime.
                       text_only_args_schema: Enim est totam.
                       toolset: Minima asperiores perspiciatis facere tenetur quae et.
+                      work:
+                        type: unspecified
+                        value: {}
                     - args_schema: Optio quis vel reiciendis sapiente magnam officiis.
                       bounded_result: false
                       description: Corporis rerum consequatur.
@@ -15507,6 +15532,9 @@ definitions:
                       return_schema: Repellat maxime.
                       text_only_args_schema: Enim est totam.
                       toolset: Minima asperiores perspiciatis facere tenetur quae et.
+                      work:
+                        type: unspecified
+                        value: {}
                     - args_schema: Optio quis vel reiciendis sapiente magnam officiis.
                       bounded_result: false
                       description: Corporis rerum consequatur.
@@ -15529,6 +15557,9 @@ definitions:
                       return_schema: Repellat maxime.
                       text_only_args_schema: Enim est totam.
                       toolset: Minima asperiores perspiciatis facere tenetur quae et.
+                      work:
+                        type: unspecified
+                        value: {}
         description: Checkpoint 2 C4 container topology, tool contracts, per-agent Goa-AI guardrails, derived from the evaluated candidate design.
         example:
             agent_policies:
@@ -15618,6 +15649,9 @@ definitions:
                   return_schema: Repellat maxime.
                   text_only_args_schema: Enim est totam.
                   toolset: Minima asperiores perspiciatis facere tenetur quae et.
+                  work:
+                    type: unspecified
+                    value: {}
                 - args_schema: Optio quis vel reiciendis sapiente magnam officiis.
                   bounded_result: false
                   description: Corporis rerum consequatur.
@@ -15640,6 +15674,9 @@ definitions:
                   return_schema: Repellat maxime.
                   text_only_args_schema: Enim est totam.
                   toolset: Minima asperiores perspiciatis facere tenetur quae et.
+                  work:
+                    type: unspecified
+                    value: {}
                 - args_schema: Optio quis vel reiciendis sapiente magnam officiis.
                   bounded_result: false
                   description: Corporis rerum consequatur.
@@ -15662,6 +15699,9 @@ definitions:
                   return_schema: Repellat maxime.
                   text_only_args_schema: Enim est totam.
                   toolset: Minima asperiores perspiciatis facere tenetur quae et.
+                  work:
+                    type: unspecified
+                    value: {}
         required:
             - change_id
             - request_revision
@@ -27094,7 +27134,7 @@ definitions:
             kind:
                 type: string
                 description: Collection to open.
-                example: changes
+                example: dispatched_jobs
                 enum:
                     - agreement_blockers
                     - diagnostics
@@ -27134,10 +27174,11 @@ definitions:
                     - processed_jobs
                     - service_placements
                     - document_references
+                    - unused_tools
         description: Count of items available from one named collection in the selected design.
         example:
             count: 4930562193171310255
-            kind: changes
+            kind: dispatched_jobs
         required:
             - kind
             - count
@@ -27153,14 +27194,14 @@ definitions:
                 example:
                     - example_count: 237598238376154005
                       key: Ipsam nisi cupiditate deserunt.
-                      kind: changes
+                      kind: dispatched_jobs
                       label: In perferendis nostrum sunt modi sunt delectus.
                       reference: d2k
                       scope: Et quia doloribus.
                       verification: generation_blocked
                     - example_count: 237598238376154005
                       key: Ipsam nisi cupiditate deserunt.
-                      kind: changes
+                      kind: dispatched_jobs
                       label: In perferendis nostrum sunt modi sunt delectus.
                       reference: d2k
                       scope: Et quia doloribus.
@@ -27174,14 +27215,14 @@ definitions:
             items:
                 - example_count: 237598238376154005
                   key: Ipsam nisi cupiditate deserunt.
-                  kind: changes
+                  kind: dispatched_jobs
                   label: In perferendis nostrum sunt modi sunt delectus.
                   reference: d2k
                   scope: Et quia doloribus.
                   verification: generation_blocked
                 - example_count: 237598238376154005
                   key: Ipsam nisi cupiditate deserunt.
-                  kind: changes
+                  kind: dispatched_jobs
                   label: In perferendis nostrum sunt modi sunt delectus.
                   reference: d2k
                   scope: Et quia doloribus.
@@ -27206,7 +27247,7 @@ definitions:
             kind:
                 type: string
                 description: Collection containing the item.
-                example: changes
+                example: dispatched_jobs
                 enum:
                     - agreement_blockers
                     - diagnostics
@@ -27246,6 +27287,7 @@ definitions:
                     - processed_jobs
                     - service_placements
                     - document_references
+                    - unused_tools
             label:
                 type: string
                 description: Short item label, when it fits in the index page.
@@ -27272,7 +27314,7 @@ definitions:
         example:
             example_count: 237598238376154005
             key: Ipsam nisi cupiditate deserunt.
-            kind: changes
+            kind: dispatched_jobs
             label: In perferendis nostrum sunt modi sunt delectus.
             reference: d2k
             scope: Et quia doloribus.
@@ -27483,21 +27525,21 @@ definitions:
                 example:
                     - example_count: 237598238376154005
                       key: Ipsam nisi cupiditate deserunt.
-                      kind: changes
+                      kind: dispatched_jobs
                       label: In perferendis nostrum sunt modi sunt delectus.
                       reference: d2k
                       scope: Et quia doloribus.
                       verification: generation_blocked
                     - example_count: 237598238376154005
                       key: Ipsam nisi cupiditate deserunt.
-                      kind: changes
+                      kind: dispatched_jobs
                       label: In perferendis nostrum sunt modi sunt delectus.
                       reference: d2k
                       scope: Et quia doloribus.
                       verification: generation_blocked
                     - example_count: 237598238376154005
                       key: Ipsam nisi cupiditate deserunt.
-                      kind: changes
+                      kind: dispatched_jobs
                       label: In perferendis nostrum sunt modi sunt delectus.
                       reference: d2k
                       scope: Et quia doloribus.
@@ -27538,11 +27580,11 @@ definitions:
                 description: Total available entries in every evidence collection.
                 example:
                     - count: 4930562193171310255
-                      kind: changes
+                      kind: dispatched_jobs
                     - count: 4930562193171310255
-                      kind: changes
+                      kind: dispatched_jobs
                     - count: 4930562193171310255
-                      kind: changes
+                      kind: dispatched_jobs
             skeptic_status:
                 type: string
                 description: Saved Skeptic review state for this revision. Running records that the Skeptic started for this review. Team availability can change before the report arrives.
@@ -27575,21 +27617,21 @@ definitions:
             evidence:
                 - example_count: 237598238376154005
                   key: Ipsam nisi cupiditate deserunt.
-                  kind: changes
+                  kind: dispatched_jobs
                   label: In perferendis nostrum sunt modi sunt delectus.
                   reference: d2k
                   scope: Et quia doloribus.
                   verification: generation_blocked
                 - example_count: 237598238376154005
                   key: Ipsam nisi cupiditate deserunt.
-                  kind: changes
+                  kind: dispatched_jobs
                   label: In perferendis nostrum sunt modi sunt delectus.
                   reference: d2k
                   scope: Et quia doloribus.
                   verification: generation_blocked
                 - example_count: 237598238376154005
                   key: Ipsam nisi cupiditate deserunt.
-                  kind: changes
+                  kind: dispatched_jobs
                   label: In perferendis nostrum sunt modi sunt delectus.
                   reference: d2k
                   scope: Et quia doloribus.
@@ -27601,11 +27643,11 @@ definitions:
             review_id: review_zzfyiqx5rzacotkkrchx27jrqz
             sections:
                 - count: 4930562193171310255
-                  kind: changes
+                  kind: dispatched_jobs
                 - count: 4930562193171310255
-                  kind: changes
+                  kind: dispatched_jobs
                 - count: 4930562193171310255
-                  kind: changes
+                  kind: dispatched_jobs
             skeptic_status: reviewed
             stale: false
             subject_kind: proposal
@@ -29644,6 +29686,18 @@ definitions:
             package_dir: lp
         required:
             - package_dir
+    ExternalToolWork:
+        title: ExternalToolWork
+        type: object
+        properties:
+            provider:
+                type: string
+                description: Name of the external server or registry when declared.
+                example: voa
+                minLength: 1
+        description: The design names an external MCP server or registry for this action.
+        example:
+            provider: voa
     FailedBaseline:
         title: FailedBaseline
         type: object
@@ -64528,6 +64582,20 @@ definitions:
             - args
             - env
             - sources
+    MCPToolWork:
+        title: MCPToolWork
+        type: object
+        properties:
+            service_key:
+                type: string
+                description: Goa service offering the action over MCP.
+                example: ip
+                minLength: 1
+        description: The action calls an MCP server offered by a Goa service in this design.
+        example:
+            service_key: ip
+        required:
+            - service_key
     ManagedAgentLaunch:
         title: ManagedAgentLaunch
         type: object
@@ -64807,6 +64875,27 @@ definitions:
             - summary
             - target_id
             - run_id
+    MethodToolWork:
+        title: MethodToolWork
+        type: object
+        properties:
+            method:
+                type: string
+                description: Name of the bound Goa method.
+                example: x
+                minLength: 1
+            service_key:
+                type: string
+                description: Goa service that declares the bound method.
+                example: cz7
+                minLength: 1
+        description: The action binds to a Goa service method in this design.
+        example:
+            method: x
+            service_key: cz7
+        required:
+            - service_key
+            - method
     MigrationAssignment:
         title: MigrationAssignment
         type: object
@@ -67232,21 +67321,21 @@ definitions:
                 evidence:
                     - example_count: 237598238376154005
                       key: Ipsam nisi cupiditate deserunt.
-                      kind: changes
+                      kind: dispatched_jobs
                       label: In perferendis nostrum sunt modi sunt delectus.
                       reference: d2k
                       scope: Et quia doloribus.
                       verification: generation_blocked
                     - example_count: 237598238376154005
                       key: Ipsam nisi cupiditate deserunt.
-                      kind: changes
+                      kind: dispatched_jobs
                       label: In perferendis nostrum sunt modi sunt delectus.
                       reference: d2k
                       scope: Et quia doloribus.
                       verification: generation_blocked
                     - example_count: 237598238376154005
                       key: Ipsam nisi cupiditate deserunt.
-                      kind: changes
+                      kind: dispatched_jobs
                       label: In perferendis nostrum sunt modi sunt delectus.
                       reference: d2k
                       scope: Et quia doloribus.
@@ -67258,11 +67347,11 @@ definitions:
                 review_id: review_zzfyiqx5rzacotkkrchx27jrqz
                 sections:
                     - count: 4930562193171310255
-                      kind: changes
+                      kind: dispatched_jobs
                     - count: 4930562193171310255
-                      kind: changes
+                      kind: dispatched_jobs
                     - count: 4930562193171310255
-                      kind: changes
+                      kind: dispatched_jobs
                 skeptic_status: reviewed
                 stale: false
                 subject_kind: proposal
@@ -72237,14 +72326,14 @@ definitions:
                 items:
                     - example_count: 237598238376154005
                       key: Ipsam nisi cupiditate deserunt.
-                      kind: changes
+                      kind: dispatched_jobs
                       label: In perferendis nostrum sunt modi sunt delectus.
                       reference: d2k
                       scope: Et quia doloribus.
                       verification: generation_blocked
                     - example_count: 237598238376154005
                       key: Ipsam nisi cupiditate deserunt.
-                      kind: changes
+                      kind: dispatched_jobs
                       label: In perferendis nostrum sunt modi sunt delectus.
                       reference: d2k
                       scope: Et quia doloribus.
@@ -83738,6 +83827,7 @@ definitions:
                       after:
                         - Qui tenetur ut voluptas vero.
                         - Delectus est aliquam tenetur.
+                      agent_id: "6"
                       area_key: Ut harum non.
                       assumptions:
                         - Dicta ut quas error tenetur dolorem voluptatibus.
@@ -83745,9 +83835,11 @@ definitions:
                       branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
                       by_agent: Molestias autem illo dicta aliquam nobis.
                       calls:
-                        - operation: 6yi
+                        - mcp_tool: a
+                          operation: 6yi
                           service_key: s
-                        - operation: 6yi
+                        - mcp_tool: a
+                          operation: 6yi
                           service_key: s
                       chapter: Voluptatem ad dolore maxime.
                       description: Excepturi illum iste voluptatem mollitia odit harum.
@@ -83772,11 +83864,17 @@ definitions:
                       requires_confirmation: true
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
+                      uses_tools:
+                        - Libero voluptatibus qui quos est.
+                        - Quaerat qui dignissimos neque voluptas velit.
+                        - Dolore sit occaecati doloremque culpa iure omnis.
+                        - Beatae molestias voluptatum reprehenderit.
                       when: Fuga rerum eius id incidunt et.
                     - actor_key: Veritatis doloribus vero illum iste saepe.
                       after:
                         - Qui tenetur ut voluptas vero.
                         - Delectus est aliquam tenetur.
+                      agent_id: "6"
                       area_key: Ut harum non.
                       assumptions:
                         - Dicta ut quas error tenetur dolorem voluptatibus.
@@ -83784,9 +83882,11 @@ definitions:
                       branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
                       by_agent: Molestias autem illo dicta aliquam nobis.
                       calls:
-                        - operation: 6yi
+                        - mcp_tool: a
+                          operation: 6yi
                           service_key: s
-                        - operation: 6yi
+                        - mcp_tool: a
+                          operation: 6yi
                           service_key: s
                       chapter: Voluptatem ad dolore maxime.
                       description: Excepturi illum iste voluptatem mollitia odit harum.
@@ -83811,11 +83911,17 @@ definitions:
                       requires_confirmation: true
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
+                      uses_tools:
+                        - Libero voluptatibus qui quos est.
+                        - Quaerat qui dignissimos neque voluptas velit.
+                        - Dolore sit occaecati doloremque culpa iure omnis.
+                        - Beatae molestias voluptatum reprehenderit.
                       when: Fuga rerum eius id incidunt et.
                     - actor_key: Veritatis doloribus vero illum iste saepe.
                       after:
                         - Qui tenetur ut voluptas vero.
                         - Delectus est aliquam tenetur.
+                      agent_id: "6"
                       area_key: Ut harum non.
                       assumptions:
                         - Dicta ut quas error tenetur dolorem voluptatibus.
@@ -83823,9 +83929,11 @@ definitions:
                       branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
                       by_agent: Molestias autem illo dicta aliquam nobis.
                       calls:
-                        - operation: 6yi
+                        - mcp_tool: a
+                          operation: 6yi
                           service_key: s
-                        - operation: 6yi
+                        - mcp_tool: a
+                          operation: 6yi
                           service_key: s
                       chapter: Voluptatem ad dolore maxime.
                       description: Excepturi illum iste voluptatem mollitia odit harum.
@@ -83850,11 +83958,17 @@ definitions:
                       requires_confirmation: true
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
+                      uses_tools:
+                        - Libero voluptatibus qui quos est.
+                        - Quaerat qui dignissimos neque voluptas velit.
+                        - Dolore sit occaecati doloremque culpa iure omnis.
+                        - Beatae molestias voluptatum reprehenderit.
                       when: Fuga rerum eius id incidunt et.
                     - actor_key: Veritatis doloribus vero illum iste saepe.
                       after:
                         - Qui tenetur ut voluptas vero.
                         - Delectus est aliquam tenetur.
+                      agent_id: "6"
                       area_key: Ut harum non.
                       assumptions:
                         - Dicta ut quas error tenetur dolorem voluptatibus.
@@ -83862,9 +83976,11 @@ definitions:
                       branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
                       by_agent: Molestias autem illo dicta aliquam nobis.
                       calls:
-                        - operation: 6yi
+                        - mcp_tool: a
+                          operation: 6yi
                           service_key: s
-                        - operation: 6yi
+                        - mcp_tool: a
+                          operation: 6yi
                           service_key: s
                       chapter: Voluptatem ad dolore maxime.
                       description: Excepturi illum iste voluptatem mollitia odit harum.
@@ -83889,6 +84005,11 @@ definitions:
                       requires_confirmation: true
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
+                      uses_tools:
+                        - Libero voluptatibus qui quos est.
+                        - Quaerat qui dignissimos neque voluptas velit.
+                        - Dolore sit occaecati doloremque culpa iure omnis.
+                        - Beatae molestias voluptatum reprehenderit.
                       when: Fuga rerum eius id incidunt et.
             story:
                 type: string
@@ -84220,6 +84341,7 @@ definitions:
                   after:
                     - Qui tenetur ut voluptas vero.
                     - Delectus est aliquam tenetur.
+                  agent_id: "6"
                   area_key: Ut harum non.
                   assumptions:
                     - Dicta ut quas error tenetur dolorem voluptatibus.
@@ -84227,9 +84349,11 @@ definitions:
                   branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
                   by_agent: Molestias autem illo dicta aliquam nobis.
                   calls:
-                    - operation: 6yi
+                    - mcp_tool: a
+                      operation: 6yi
                       service_key: s
-                    - operation: 6yi
+                    - mcp_tool: a
+                      operation: 6yi
                       service_key: s
                   chapter: Voluptatem ad dolore maxime.
                   description: Excepturi illum iste voluptatem mollitia odit harum.
@@ -84254,11 +84378,17 @@ definitions:
                   requires_confirmation: true
                   sees: Molestiae aspernatur.
                   summary: Ipsa ut incidunt ut.
+                  uses_tools:
+                    - Libero voluptatibus qui quos est.
+                    - Quaerat qui dignissimos neque voluptas velit.
+                    - Dolore sit occaecati doloremque culpa iure omnis.
+                    - Beatae molestias voluptatum reprehenderit.
                   when: Fuga rerum eius id incidunt et.
                 - actor_key: Veritatis doloribus vero illum iste saepe.
                   after:
                     - Qui tenetur ut voluptas vero.
                     - Delectus est aliquam tenetur.
+                  agent_id: "6"
                   area_key: Ut harum non.
                   assumptions:
                     - Dicta ut quas error tenetur dolorem voluptatibus.
@@ -84266,9 +84396,11 @@ definitions:
                   branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
                   by_agent: Molestias autem illo dicta aliquam nobis.
                   calls:
-                    - operation: 6yi
+                    - mcp_tool: a
+                      operation: 6yi
                       service_key: s
-                    - operation: 6yi
+                    - mcp_tool: a
+                      operation: 6yi
                       service_key: s
                   chapter: Voluptatem ad dolore maxime.
                   description: Excepturi illum iste voluptatem mollitia odit harum.
@@ -84293,11 +84425,17 @@ definitions:
                   requires_confirmation: true
                   sees: Molestiae aspernatur.
                   summary: Ipsa ut incidunt ut.
+                  uses_tools:
+                    - Libero voluptatibus qui quos est.
+                    - Quaerat qui dignissimos neque voluptas velit.
+                    - Dolore sit occaecati doloremque culpa iure omnis.
+                    - Beatae molestias voluptatum reprehenderit.
                   when: Fuga rerum eius id incidunt et.
                 - actor_key: Veritatis doloribus vero illum iste saepe.
                   after:
                     - Qui tenetur ut voluptas vero.
                     - Delectus est aliquam tenetur.
+                  agent_id: "6"
                   area_key: Ut harum non.
                   assumptions:
                     - Dicta ut quas error tenetur dolorem voluptatibus.
@@ -84305,9 +84443,11 @@ definitions:
                   branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
                   by_agent: Molestias autem illo dicta aliquam nobis.
                   calls:
-                    - operation: 6yi
+                    - mcp_tool: a
+                      operation: 6yi
                       service_key: s
-                    - operation: 6yi
+                    - mcp_tool: a
+                      operation: 6yi
                       service_key: s
                   chapter: Voluptatem ad dolore maxime.
                   description: Excepturi illum iste voluptatem mollitia odit harum.
@@ -84332,11 +84472,17 @@ definitions:
                   requires_confirmation: true
                   sees: Molestiae aspernatur.
                   summary: Ipsa ut incidunt ut.
+                  uses_tools:
+                    - Libero voluptatibus qui quos est.
+                    - Quaerat qui dignissimos neque voluptas velit.
+                    - Dolore sit occaecati doloremque culpa iure omnis.
+                    - Beatae molestias voluptatum reprehenderit.
                   when: Fuga rerum eius id incidunt et.
                 - actor_key: Veritatis doloribus vero illum iste saepe.
                   after:
                     - Qui tenetur ut voluptas vero.
                     - Delectus est aliquam tenetur.
+                  agent_id: "6"
                   area_key: Ut harum non.
                   assumptions:
                     - Dicta ut quas error tenetur dolorem voluptatibus.
@@ -84344,9 +84490,11 @@ definitions:
                   branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
                   by_agent: Molestias autem illo dicta aliquam nobis.
                   calls:
-                    - operation: 6yi
+                    - mcp_tool: a
+                      operation: 6yi
                       service_key: s
-                    - operation: 6yi
+                    - mcp_tool: a
+                      operation: 6yi
                       service_key: s
                   chapter: Voluptatem ad dolore maxime.
                   description: Excepturi illum iste voluptatem mollitia odit harum.
@@ -84371,6 +84519,11 @@ definitions:
                   requires_confirmation: true
                   sees: Molestiae aspernatur.
                   summary: Ipsa ut incidunt ut.
+                  uses_tools:
+                    - Libero voluptatibus qui quos est.
+                    - Quaerat qui dignissimos neque voluptas velit.
+                    - Dolore sit occaecati doloremque culpa iure omnis.
+                    - Beatae molestias voluptatum reprehenderit.
                   when: Fuga rerum eius id incidunt et.
             story: yro
             title: Ex corrupti.
@@ -84422,6 +84575,11 @@ definitions:
         title: StudioFlowCall
         type: object
         properties:
+            mcp_tool:
+                type: string
+                description: Exact MCP exposure key when the actor on this step calls the service's MCP tool.
+                example: a
+                minLength: 1
             operation:
                 type: string
                 description: Method or MCP tool name.
@@ -84434,6 +84592,7 @@ definitions:
                 minLength: 1
         description: Synchronous Goa service method or MCP tool call declared on a Flow step.
         example:
+            mcp_tool: a
             operation: 6yi
             service_key: s
         required:
@@ -84530,7 +84689,7 @@ definitions:
         properties:
             actor_key:
                 type: string
-                description: Actor who initiates a Trigger or performs a later step.
+                description: Key of the actor who does this step.
                 example: Veritatis doloribus vero illum iste saepe.
             after:
                 type: array
@@ -84541,6 +84700,11 @@ definitions:
                 example:
                     - Qui tenetur ut voluptas vero.
                     - Delectus est aliquam tenetur.
+            agent_id:
+                type: string
+                description: Exact compiled identity of the agent after the step is bound to a service.
+                example: "6"
+                minLength: 1
             area_key:
                 type: string
                 description: Area key hosting this step when assigned.
@@ -84568,9 +84732,11 @@ definitions:
                     $ref: '#/definitions/StudioFlowCall'
                 description: Synchronous Goa RPC or MCP calls performed by this step.
                 example:
-                    - operation: 6yi
+                    - mcp_tool: a
+                      operation: 6yi
                       service_key: s
-                    - operation: 6yi
+                    - mcp_tool: a
+                      operation: 6yi
                       service_key: s
             chapter:
                 type: string
@@ -84639,6 +84805,17 @@ definitions:
                 type: string
                 description: Plain-English step sentence (may be empty in an incomplete early draft).
                 example: Ipsa ut incidunt ut.
+            uses_tools:
+                type: array
+                items:
+                    type: string
+                    example: Libero voluptatibus qui quos est.
+                description: Exact tool IDs declared on the step for the named agent without its consumer prefix. Empty when no tool is named.
+                example:
+                    - Libero voluptatibus qui quos est.
+                    - Quaerat qui dignissimos neque voluptas velit.
+                    - Dolore sit occaecati doloremque culpa iure omnis.
+                    - Beatae molestias voluptatum reprehenderit.
             when:
                 type: string
                 description: Preceding step key that triggers a Reaction.
@@ -84649,6 +84826,7 @@ definitions:
             after:
                 - Qui tenetur ut voluptas vero.
                 - Delectus est aliquam tenetur.
+            agent_id: "6"
             area_key: Ut harum non.
             assumptions:
                 - Dicta ut quas error tenetur dolorem voluptatibus.
@@ -84656,9 +84834,11 @@ definitions:
             branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
             by_agent: Molestias autem illo dicta aliquam nobis.
             calls:
-                - operation: 6yi
+                - mcp_tool: a
+                  operation: 6yi
                   service_key: s
-                - operation: 6yi
+                - mcp_tool: a
+                  operation: 6yi
                   service_key: s
             chapter: Voluptatem ad dolore maxime.
             description: Excepturi illum iste voluptatem mollitia odit harum.
@@ -84683,6 +84863,11 @@ definitions:
             requires_confirmation: true
             sees: Molestiae aspernatur.
             summary: Ipsa ut incidunt ut.
+            uses_tools:
+                - Libero voluptatibus qui quos est.
+                - Quaerat qui dignissimos neque voluptas velit.
+                - Dolore sit occaecati doloremque culpa iure omnis.
+                - Beatae molestias voluptatum reprehenderit.
             when: Fuga rerum eius id incidunt et.
         required:
             - key
@@ -84692,6 +84877,7 @@ definitions:
             - requires_confirmation
             - is_outcome
             - after
+            - uses_tools
             - calls
             - publishes
             - dispatches
@@ -85629,6 +85815,9 @@ definitions:
                       return_schema: Repellat maxime.
                       text_only_args_schema: Enim est totam.
                       toolset: Minima asperiores perspiciatis facere tenetur quae et.
+                      work:
+                        type: unspecified
+                        value: {}
                     - args_schema: Optio quis vel reiciendis sapiente magnam officiis.
                       bounded_result: false
                       description: Corporis rerum consequatur.
@@ -85651,6 +85840,9 @@ definitions:
                       return_schema: Repellat maxime.
                       text_only_args_schema: Enim est totam.
                       toolset: Minima asperiores perspiciatis facere tenetur quae et.
+                      work:
+                        type: unspecified
+                        value: {}
             agents:
                 type: array
                 items:
@@ -86206,6 +86398,9 @@ definitions:
                   return_schema: Repellat maxime.
                   text_only_args_schema: Enim est totam.
                   toolset: Minima asperiores perspiciatis facere tenetur quae et.
+                  work:
+                    type: unspecified
+                    value: {}
                 - args_schema: Optio quis vel reiciendis sapiente magnam officiis.
                   bounded_result: false
                   description: Corporis rerum consequatur.
@@ -86228,6 +86423,9 @@ definitions:
                   return_schema: Repellat maxime.
                   text_only_args_schema: Enim est totam.
                   toolset: Minima asperiores perspiciatis facere tenetur quae et.
+                  work:
+                    type: unspecified
+                    value: {}
             agents:
                 - agent_id: Rerum excepturi.
                   cache_after_system: true
@@ -87638,6 +87836,7 @@ definitions:
                           after:
                             - Qui tenetur ut voluptas vero.
                             - Delectus est aliquam tenetur.
+                          agent_id: "6"
                           area_key: Ut harum non.
                           assumptions:
                             - Dicta ut quas error tenetur dolorem voluptatibus.
@@ -87645,9 +87844,11 @@ definitions:
                           branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
                           by_agent: Molestias autem illo dicta aliquam nobis.
                           calls:
-                            - operation: 6yi
+                            - mcp_tool: a
+                              operation: 6yi
                               service_key: s
-                            - operation: 6yi
+                            - mcp_tool: a
+                              operation: 6yi
                               service_key: s
                           chapter: Voluptatem ad dolore maxime.
                           description: Excepturi illum iste voluptatem mollitia odit harum.
@@ -87672,11 +87873,17 @@ definitions:
                           requires_confirmation: true
                           sees: Molestiae aspernatur.
                           summary: Ipsa ut incidunt ut.
+                          uses_tools:
+                            - Libero voluptatibus qui quos est.
+                            - Quaerat qui dignissimos neque voluptas velit.
+                            - Dolore sit occaecati doloremque culpa iure omnis.
+                            - Beatae molestias voluptatum reprehenderit.
                           when: Fuga rerum eius id incidunt et.
                         - actor_key: Veritatis doloribus vero illum iste saepe.
                           after:
                             - Qui tenetur ut voluptas vero.
                             - Delectus est aliquam tenetur.
+                          agent_id: "6"
                           area_key: Ut harum non.
                           assumptions:
                             - Dicta ut quas error tenetur dolorem voluptatibus.
@@ -87684,9 +87891,11 @@ definitions:
                           branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
                           by_agent: Molestias autem illo dicta aliquam nobis.
                           calls:
-                            - operation: 6yi
+                            - mcp_tool: a
+                              operation: 6yi
                               service_key: s
-                            - operation: 6yi
+                            - mcp_tool: a
+                              operation: 6yi
                               service_key: s
                           chapter: Voluptatem ad dolore maxime.
                           description: Excepturi illum iste voluptatem mollitia odit harum.
@@ -87711,11 +87920,17 @@ definitions:
                           requires_confirmation: true
                           sees: Molestiae aspernatur.
                           summary: Ipsa ut incidunt ut.
+                          uses_tools:
+                            - Libero voluptatibus qui quos est.
+                            - Quaerat qui dignissimos neque voluptas velit.
+                            - Dolore sit occaecati doloremque culpa iure omnis.
+                            - Beatae molestias voluptatum reprehenderit.
                           when: Fuga rerum eius id incidunt et.
                         - actor_key: Veritatis doloribus vero illum iste saepe.
                           after:
                             - Qui tenetur ut voluptas vero.
                             - Delectus est aliquam tenetur.
+                          agent_id: "6"
                           area_key: Ut harum non.
                           assumptions:
                             - Dicta ut quas error tenetur dolorem voluptatibus.
@@ -87723,9 +87938,11 @@ definitions:
                           branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
                           by_agent: Molestias autem illo dicta aliquam nobis.
                           calls:
-                            - operation: 6yi
+                            - mcp_tool: a
+                              operation: 6yi
                               service_key: s
-                            - operation: 6yi
+                            - mcp_tool: a
+                              operation: 6yi
                               service_key: s
                           chapter: Voluptatem ad dolore maxime.
                           description: Excepturi illum iste voluptatem mollitia odit harum.
@@ -87750,11 +87967,17 @@ definitions:
                           requires_confirmation: true
                           sees: Molestiae aspernatur.
                           summary: Ipsa ut incidunt ut.
+                          uses_tools:
+                            - Libero voluptatibus qui quos est.
+                            - Quaerat qui dignissimos neque voluptas velit.
+                            - Dolore sit occaecati doloremque culpa iure omnis.
+                            - Beatae molestias voluptatum reprehenderit.
                           when: Fuga rerum eius id incidunt et.
                         - actor_key: Veritatis doloribus vero illum iste saepe.
                           after:
                             - Qui tenetur ut voluptas vero.
                             - Delectus est aliquam tenetur.
+                          agent_id: "6"
                           area_key: Ut harum non.
                           assumptions:
                             - Dicta ut quas error tenetur dolorem voluptatibus.
@@ -87762,9 +87985,11 @@ definitions:
                           branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
                           by_agent: Molestias autem illo dicta aliquam nobis.
                           calls:
-                            - operation: 6yi
+                            - mcp_tool: a
+                              operation: 6yi
                               service_key: s
-                            - operation: 6yi
+                            - mcp_tool: a
+                              operation: 6yi
                               service_key: s
                           chapter: Voluptatem ad dolore maxime.
                           description: Excepturi illum iste voluptatem mollitia odit harum.
@@ -87789,479 +88014,11 @@ definitions:
                           requires_confirmation: true
                           sees: Molestiae aspernatur.
                           summary: Ipsa ut incidunt ut.
-                          when: Fuga rerum eius id incidunt et.
-                      story: yro
-                      title: Ex corrupti.
-                    - branches:
-                        - diagram_view_key: 1r6
-                          label: a
-                          step_keys:
-                            - A deserunt voluptas iusto.
-                            - Odit sunt.
-                            - Aperiam laboriosam velit sit reiciendis harum itaque.
-                        - diagram_view_key: 1r6
-                          label: a
-                          step_keys:
-                            - A deserunt voluptas iusto.
-                            - Odit sunt.
-                            - Aperiam laboriosam velit sit reiciendis harum itaque.
-                      complete: false
-                      decisions:
-                        - addresses_finding_id: Ut corrupti labore.
-                          architect_view: Voluptas id rem possimus doloribus.
-                          flow_key: "4"
-                          key: 9b
-                          options:
-                            - commitment: Voluptatibus quod provident nobis quos.
-                              deltas:
-                                - container_kind: store
-                                  detail: Deserunt facilis itaque.
-                                  op: removes_container
-                                  operation: Est tenetur consequatur ullam voluptatum et quae.
-                                  summary: Deleniti et sed optio velit reiciendis.
-                                  target: ub
-                                  transport: grpc
-                                - container_kind: store
-                                  detail: Deserunt facilis itaque.
-                                  op: removes_container
-                                  operation: Est tenetur consequatur ullam voluptatum et quae.
-                                  summary: Deleniti et sed optio velit reiciendis.
-                                  target: ub
-                                  transport: grpc
-                              draft: true
-                              label: xb
-                              no_structural_change: true
-                              summary: Alias qui voluptatum reprehenderit omnis.
-                            - commitment: Voluptatibus quod provident nobis quos.
-                              deltas:
-                                - container_kind: store
-                                  detail: Deserunt facilis itaque.
-                                  op: removes_container
-                                  operation: Est tenetur consequatur ullam voluptatum et quae.
-                                  summary: Deleniti et sed optio velit reiciendis.
-                                  target: ub
-                                  transport: grpc
-                                - container_kind: store
-                                  detail: Deserunt facilis itaque.
-                                  op: removes_container
-                                  operation: Est tenetur consequatur ullam voluptatum et quae.
-                                  summary: Deleniti et sed optio velit reiciendis.
-                                  target: ub
-                                  transport: grpc
-                              draft: true
-                              label: xb
-                              no_structural_change: true
-                              summary: Alias qui voluptatum reprehenderit omnis.
-                            - commitment: Voluptatibus quod provident nobis quos.
-                              deltas:
-                                - container_kind: store
-                                  detail: Deserunt facilis itaque.
-                                  op: removes_container
-                                  operation: Est tenetur consequatur ullam voluptatum et quae.
-                                  summary: Deleniti et sed optio velit reiciendis.
-                                  target: ub
-                                  transport: grpc
-                                - container_kind: store
-                                  detail: Deserunt facilis itaque.
-                                  op: removes_container
-                                  operation: Est tenetur consequatur ullam voluptatum et quae.
-                                  summary: Deleniti et sed optio velit reiciendis.
-                                  target: ub
-                                  transport: grpc
-                              draft: true
-                              label: xb
-                              no_structural_change: true
-                              summary: Alias qui voluptatum reprehenderit omnis.
-                          prompt: Fugiat praesentium minima.
-                          step_key: Nihil dignissimos quod.
-                        - addresses_finding_id: Ut corrupti labore.
-                          architect_view: Voluptas id rem possimus doloribus.
-                          flow_key: "4"
-                          key: 9b
-                          options:
-                            - commitment: Voluptatibus quod provident nobis quos.
-                              deltas:
-                                - container_kind: store
-                                  detail: Deserunt facilis itaque.
-                                  op: removes_container
-                                  operation: Est tenetur consequatur ullam voluptatum et quae.
-                                  summary: Deleniti et sed optio velit reiciendis.
-                                  target: ub
-                                  transport: grpc
-                                - container_kind: store
-                                  detail: Deserunt facilis itaque.
-                                  op: removes_container
-                                  operation: Est tenetur consequatur ullam voluptatum et quae.
-                                  summary: Deleniti et sed optio velit reiciendis.
-                                  target: ub
-                                  transport: grpc
-                              draft: true
-                              label: xb
-                              no_structural_change: true
-                              summary: Alias qui voluptatum reprehenderit omnis.
-                            - commitment: Voluptatibus quod provident nobis quos.
-                              deltas:
-                                - container_kind: store
-                                  detail: Deserunt facilis itaque.
-                                  op: removes_container
-                                  operation: Est tenetur consequatur ullam voluptatum et quae.
-                                  summary: Deleniti et sed optio velit reiciendis.
-                                  target: ub
-                                  transport: grpc
-                                - container_kind: store
-                                  detail: Deserunt facilis itaque.
-                                  op: removes_container
-                                  operation: Est tenetur consequatur ullam voluptatum et quae.
-                                  summary: Deleniti et sed optio velit reiciendis.
-                                  target: ub
-                                  transport: grpc
-                              draft: true
-                              label: xb
-                              no_structural_change: true
-                              summary: Alias qui voluptatum reprehenderit omnis.
-                            - commitment: Voluptatibus quod provident nobis quos.
-                              deltas:
-                                - container_kind: store
-                                  detail: Deserunt facilis itaque.
-                                  op: removes_container
-                                  operation: Est tenetur consequatur ullam voluptatum et quae.
-                                  summary: Deleniti et sed optio velit reiciendis.
-                                  target: ub
-                                  transport: grpc
-                                - container_kind: store
-                                  detail: Deserunt facilis itaque.
-                                  op: removes_container
-                                  operation: Est tenetur consequatur ullam voluptatum et quae.
-                                  summary: Deleniti et sed optio velit reiciendis.
-                                  target: ub
-                                  transport: grpc
-                              draft: true
-                              label: xb
-                              no_structural_change: true
-                              summary: Alias qui voluptatum reprehenderit omnis.
-                          prompt: Fugiat praesentium minima.
-                          step_key: Nihil dignissimos quod.
-                        - addresses_finding_id: Ut corrupti labore.
-                          architect_view: Voluptas id rem possimus doloribus.
-                          flow_key: "4"
-                          key: 9b
-                          options:
-                            - commitment: Voluptatibus quod provident nobis quos.
-                              deltas:
-                                - container_kind: store
-                                  detail: Deserunt facilis itaque.
-                                  op: removes_container
-                                  operation: Est tenetur consequatur ullam voluptatum et quae.
-                                  summary: Deleniti et sed optio velit reiciendis.
-                                  target: ub
-                                  transport: grpc
-                                - container_kind: store
-                                  detail: Deserunt facilis itaque.
-                                  op: removes_container
-                                  operation: Est tenetur consequatur ullam voluptatum et quae.
-                                  summary: Deleniti et sed optio velit reiciendis.
-                                  target: ub
-                                  transport: grpc
-                              draft: true
-                              label: xb
-                              no_structural_change: true
-                              summary: Alias qui voluptatum reprehenderit omnis.
-                            - commitment: Voluptatibus quod provident nobis quos.
-                              deltas:
-                                - container_kind: store
-                                  detail: Deserunt facilis itaque.
-                                  op: removes_container
-                                  operation: Est tenetur consequatur ullam voluptatum et quae.
-                                  summary: Deleniti et sed optio velit reiciendis.
-                                  target: ub
-                                  transport: grpc
-                                - container_kind: store
-                                  detail: Deserunt facilis itaque.
-                                  op: removes_container
-                                  operation: Est tenetur consequatur ullam voluptatum et quae.
-                                  summary: Deleniti et sed optio velit reiciendis.
-                                  target: ub
-                                  transport: grpc
-                              draft: true
-                              label: xb
-                              no_structural_change: true
-                              summary: Alias qui voluptatum reprehenderit omnis.
-                            - commitment: Voluptatibus quod provident nobis quos.
-                              deltas:
-                                - container_kind: store
-                                  detail: Deserunt facilis itaque.
-                                  op: removes_container
-                                  operation: Est tenetur consequatur ullam voluptatum et quae.
-                                  summary: Deleniti et sed optio velit reiciendis.
-                                  target: ub
-                                  transport: grpc
-                                - container_kind: store
-                                  detail: Deserunt facilis itaque.
-                                  op: removes_container
-                                  operation: Est tenetur consequatur ullam voluptatum et quae.
-                                  summary: Deleniti et sed optio velit reiciendis.
-                                  target: ub
-                                  transport: grpc
-                              draft: true
-                              label: xb
-                              no_structural_change: true
-                              summary: Alias qui voluptatum reprehenderit omnis.
-                          prompt: Fugiat praesentium minima.
-                          step_key: Nihil dignissimos quod.
-                        - addresses_finding_id: Ut corrupti labore.
-                          architect_view: Voluptas id rem possimus doloribus.
-                          flow_key: "4"
-                          key: 9b
-                          options:
-                            - commitment: Voluptatibus quod provident nobis quos.
-                              deltas:
-                                - container_kind: store
-                                  detail: Deserunt facilis itaque.
-                                  op: removes_container
-                                  operation: Est tenetur consequatur ullam voluptatum et quae.
-                                  summary: Deleniti et sed optio velit reiciendis.
-                                  target: ub
-                                  transport: grpc
-                                - container_kind: store
-                                  detail: Deserunt facilis itaque.
-                                  op: removes_container
-                                  operation: Est tenetur consequatur ullam voluptatum et quae.
-                                  summary: Deleniti et sed optio velit reiciendis.
-                                  target: ub
-                                  transport: grpc
-                              draft: true
-                              label: xb
-                              no_structural_change: true
-                              summary: Alias qui voluptatum reprehenderit omnis.
-                            - commitment: Voluptatibus quod provident nobis quos.
-                              deltas:
-                                - container_kind: store
-                                  detail: Deserunt facilis itaque.
-                                  op: removes_container
-                                  operation: Est tenetur consequatur ullam voluptatum et quae.
-                                  summary: Deleniti et sed optio velit reiciendis.
-                                  target: ub
-                                  transport: grpc
-                                - container_kind: store
-                                  detail: Deserunt facilis itaque.
-                                  op: removes_container
-                                  operation: Est tenetur consequatur ullam voluptatum et quae.
-                                  summary: Deleniti et sed optio velit reiciendis.
-                                  target: ub
-                                  transport: grpc
-                              draft: true
-                              label: xb
-                              no_structural_change: true
-                              summary: Alias qui voluptatum reprehenderit omnis.
-                            - commitment: Voluptatibus quod provident nobis quos.
-                              deltas:
-                                - container_kind: store
-                                  detail: Deserunt facilis itaque.
-                                  op: removes_container
-                                  operation: Est tenetur consequatur ullam voluptatum et quae.
-                                  summary: Deleniti et sed optio velit reiciendis.
-                                  target: ub
-                                  transport: grpc
-                                - container_kind: store
-                                  detail: Deserunt facilis itaque.
-                                  op: removes_container
-                                  operation: Est tenetur consequatur ullam voluptatum et quae.
-                                  summary: Deleniti et sed optio velit reiciendis.
-                                  target: ub
-                                  transport: grpc
-                              draft: true
-                              label: xb
-                              no_structural_change: true
-                              summary: Alias qui voluptatum reprehenderit omnis.
-                          prompt: Fugiat praesentium minima.
-                          step_key: Nihil dignissimos quod.
-                      description: At doloribus ut laudantium commodi assumenda.
-                      diagram_view_key: yfn
-                      examples:
-                        - branch_label: zyh
-                          diagram_view_key: o
-                          expect: Sed quam.
-                          input: Minima laboriosam.
-                          key: s
-                          step_values:
-                            Itaque omnis omnis qui voluptas qui eum.: Asperiores atque.
-                          title: Quo expedita quis assumenda nemo labore.
-                          verification_kind: model_judged
-                        - branch_label: zyh
-                          diagram_view_key: o
-                          expect: Sed quam.
-                          input: Minima laboriosam.
-                          key: s
-                          step_values:
-                            Itaque omnis omnis qui voluptas qui eum.: Asperiores atque.
-                          title: Quo expedita quis assumenda nemo labore.
-                          verification_kind: model_judged
-                        - branch_label: zyh
-                          diagram_view_key: o
-                          expect: Sed quam.
-                          input: Minima laboriosam.
-                          key: s
-                          step_values:
-                            Itaque omnis omnis qui voluptas qui eum.: Asperiores atque.
-                          title: Quo expedita quis assumenda nemo labore.
-                          verification_kind: model_judged
-                      key: rgy
-                      steps:
-                        - actor_key: Veritatis doloribus vero illum iste saepe.
-                          after:
-                            - Qui tenetur ut voluptas vero.
-                            - Delectus est aliquam tenetur.
-                          area_key: Ut harum non.
-                          assumptions:
-                            - Dicta ut quas error tenetur dolorem voluptatibus.
-                            - Alias quis minus est.
-                          branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
-                          by_agent: Molestias autem illo dicta aliquam nobis.
-                          calls:
-                            - operation: 6yi
-                              service_key: s
-                            - operation: 6yi
-                              service_key: s
-                          chapter: Voluptatem ad dolore maxime.
-                          description: Excepturi illum iste voluptatem mollitia odit harum.
-                          dispatches:
-                            - job_type: ff
-                              pool_key: tr
-                            - job_type: ff
-                              pool_key: tr
-                          is_outcome: true
-                          key: 90i
-                          kind: trigger
-                          processes:
-                            - job_type: ff
-                              pool_key: tr
-                            - job_type: ff
-                              pool_key: tr
-                          publishes:
-                            - stream_key: f
-                              topic: l1u
-                            - stream_key: f
-                              topic: l1u
-                          requires_confirmation: true
-                          sees: Molestiae aspernatur.
-                          summary: Ipsa ut incidunt ut.
-                          when: Fuga rerum eius id incidunt et.
-                        - actor_key: Veritatis doloribus vero illum iste saepe.
-                          after:
-                            - Qui tenetur ut voluptas vero.
-                            - Delectus est aliquam tenetur.
-                          area_key: Ut harum non.
-                          assumptions:
-                            - Dicta ut quas error tenetur dolorem voluptatibus.
-                            - Alias quis minus est.
-                          branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
-                          by_agent: Molestias autem illo dicta aliquam nobis.
-                          calls:
-                            - operation: 6yi
-                              service_key: s
-                            - operation: 6yi
-                              service_key: s
-                          chapter: Voluptatem ad dolore maxime.
-                          description: Excepturi illum iste voluptatem mollitia odit harum.
-                          dispatches:
-                            - job_type: ff
-                              pool_key: tr
-                            - job_type: ff
-                              pool_key: tr
-                          is_outcome: true
-                          key: 90i
-                          kind: trigger
-                          processes:
-                            - job_type: ff
-                              pool_key: tr
-                            - job_type: ff
-                              pool_key: tr
-                          publishes:
-                            - stream_key: f
-                              topic: l1u
-                            - stream_key: f
-                              topic: l1u
-                          requires_confirmation: true
-                          sees: Molestiae aspernatur.
-                          summary: Ipsa ut incidunt ut.
-                          when: Fuga rerum eius id incidunt et.
-                        - actor_key: Veritatis doloribus vero illum iste saepe.
-                          after:
-                            - Qui tenetur ut voluptas vero.
-                            - Delectus est aliquam tenetur.
-                          area_key: Ut harum non.
-                          assumptions:
-                            - Dicta ut quas error tenetur dolorem voluptatibus.
-                            - Alias quis minus est.
-                          branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
-                          by_agent: Molestias autem illo dicta aliquam nobis.
-                          calls:
-                            - operation: 6yi
-                              service_key: s
-                            - operation: 6yi
-                              service_key: s
-                          chapter: Voluptatem ad dolore maxime.
-                          description: Excepturi illum iste voluptatem mollitia odit harum.
-                          dispatches:
-                            - job_type: ff
-                              pool_key: tr
-                            - job_type: ff
-                              pool_key: tr
-                          is_outcome: true
-                          key: 90i
-                          kind: trigger
-                          processes:
-                            - job_type: ff
-                              pool_key: tr
-                            - job_type: ff
-                              pool_key: tr
-                          publishes:
-                            - stream_key: f
-                              topic: l1u
-                            - stream_key: f
-                              topic: l1u
-                          requires_confirmation: true
-                          sees: Molestiae aspernatur.
-                          summary: Ipsa ut incidunt ut.
-                          when: Fuga rerum eius id incidunt et.
-                        - actor_key: Veritatis doloribus vero illum iste saepe.
-                          after:
-                            - Qui tenetur ut voluptas vero.
-                            - Delectus est aliquam tenetur.
-                          area_key: Ut harum non.
-                          assumptions:
-                            - Dicta ut quas error tenetur dolorem voluptatibus.
-                            - Alias quis minus est.
-                          branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
-                          by_agent: Molestias autem illo dicta aliquam nobis.
-                          calls:
-                            - operation: 6yi
-                              service_key: s
-                            - operation: 6yi
-                              service_key: s
-                          chapter: Voluptatem ad dolore maxime.
-                          description: Excepturi illum iste voluptatem mollitia odit harum.
-                          dispatches:
-                            - job_type: ff
-                              pool_key: tr
-                            - job_type: ff
-                              pool_key: tr
-                          is_outcome: true
-                          key: 90i
-                          kind: trigger
-                          processes:
-                            - job_type: ff
-                              pool_key: tr
-                            - job_type: ff
-                              pool_key: tr
-                          publishes:
-                            - stream_key: f
-                              topic: l1u
-                            - stream_key: f
-                              topic: l1u
-                          requires_confirmation: true
-                          sees: Molestiae aspernatur.
-                          summary: Ipsa ut incidunt ut.
+                          uses_tools:
+                            - Libero voluptatibus qui quos est.
+                            - Quaerat qui dignissimos neque voluptas velit.
+                            - Dolore sit occaecati doloremque culpa iure omnis.
+                            - Beatae molestias voluptatum reprehenderit.
                           when: Fuga rerum eius id incidunt et.
                       story: yro
                       title: Ex corrupti.
@@ -88584,6 +88341,7 @@ definitions:
                           after:
                             - Qui tenetur ut voluptas vero.
                             - Delectus est aliquam tenetur.
+                          agent_id: "6"
                           area_key: Ut harum non.
                           assumptions:
                             - Dicta ut quas error tenetur dolorem voluptatibus.
@@ -88591,9 +88349,11 @@ definitions:
                           branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
                           by_agent: Molestias autem illo dicta aliquam nobis.
                           calls:
-                            - operation: 6yi
+                            - mcp_tool: a
+                              operation: 6yi
                               service_key: s
-                            - operation: 6yi
+                            - mcp_tool: a
+                              operation: 6yi
                               service_key: s
                           chapter: Voluptatem ad dolore maxime.
                           description: Excepturi illum iste voluptatem mollitia odit harum.
@@ -88618,11 +88378,17 @@ definitions:
                           requires_confirmation: true
                           sees: Molestiae aspernatur.
                           summary: Ipsa ut incidunt ut.
+                          uses_tools:
+                            - Libero voluptatibus qui quos est.
+                            - Quaerat qui dignissimos neque voluptas velit.
+                            - Dolore sit occaecati doloremque culpa iure omnis.
+                            - Beatae molestias voluptatum reprehenderit.
                           when: Fuga rerum eius id incidunt et.
                         - actor_key: Veritatis doloribus vero illum iste saepe.
                           after:
                             - Qui tenetur ut voluptas vero.
                             - Delectus est aliquam tenetur.
+                          agent_id: "6"
                           area_key: Ut harum non.
                           assumptions:
                             - Dicta ut quas error tenetur dolorem voluptatibus.
@@ -88630,9 +88396,11 @@ definitions:
                           branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
                           by_agent: Molestias autem illo dicta aliquam nobis.
                           calls:
-                            - operation: 6yi
+                            - mcp_tool: a
+                              operation: 6yi
                               service_key: s
-                            - operation: 6yi
+                            - mcp_tool: a
+                              operation: 6yi
                               service_key: s
                           chapter: Voluptatem ad dolore maxime.
                           description: Excepturi illum iste voluptatem mollitia odit harum.
@@ -88657,11 +88425,17 @@ definitions:
                           requires_confirmation: true
                           sees: Molestiae aspernatur.
                           summary: Ipsa ut incidunt ut.
+                          uses_tools:
+                            - Libero voluptatibus qui quos est.
+                            - Quaerat qui dignissimos neque voluptas velit.
+                            - Dolore sit occaecati doloremque culpa iure omnis.
+                            - Beatae molestias voluptatum reprehenderit.
                           when: Fuga rerum eius id incidunt et.
                         - actor_key: Veritatis doloribus vero illum iste saepe.
                           after:
                             - Qui tenetur ut voluptas vero.
                             - Delectus est aliquam tenetur.
+                          agent_id: "6"
                           area_key: Ut harum non.
                           assumptions:
                             - Dicta ut quas error tenetur dolorem voluptatibus.
@@ -88669,9 +88443,11 @@ definitions:
                           branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
                           by_agent: Molestias autem illo dicta aliquam nobis.
                           calls:
-                            - operation: 6yi
+                            - mcp_tool: a
+                              operation: 6yi
                               service_key: s
-                            - operation: 6yi
+                            - mcp_tool: a
+                              operation: 6yi
                               service_key: s
                           chapter: Voluptatem ad dolore maxime.
                           description: Excepturi illum iste voluptatem mollitia odit harum.
@@ -88696,11 +88472,17 @@ definitions:
                           requires_confirmation: true
                           sees: Molestiae aspernatur.
                           summary: Ipsa ut incidunt ut.
+                          uses_tools:
+                            - Libero voluptatibus qui quos est.
+                            - Quaerat qui dignissimos neque voluptas velit.
+                            - Dolore sit occaecati doloremque culpa iure omnis.
+                            - Beatae molestias voluptatum reprehenderit.
                           when: Fuga rerum eius id incidunt et.
                         - actor_key: Veritatis doloribus vero illum iste saepe.
                           after:
                             - Qui tenetur ut voluptas vero.
                             - Delectus est aliquam tenetur.
+                          agent_id: "6"
                           area_key: Ut harum non.
                           assumptions:
                             - Dicta ut quas error tenetur dolorem voluptatibus.
@@ -88708,9 +88490,11 @@ definitions:
                           branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
                           by_agent: Molestias autem illo dicta aliquam nobis.
                           calls:
-                            - operation: 6yi
+                            - mcp_tool: a
+                              operation: 6yi
                               service_key: s
-                            - operation: 6yi
+                            - mcp_tool: a
+                              operation: 6yi
                               service_key: s
                           chapter: Voluptatem ad dolore maxime.
                           description: Excepturi illum iste voluptatem mollitia odit harum.
@@ -88735,6 +88519,516 @@ definitions:
                           requires_confirmation: true
                           sees: Molestiae aspernatur.
                           summary: Ipsa ut incidunt ut.
+                          uses_tools:
+                            - Libero voluptatibus qui quos est.
+                            - Quaerat qui dignissimos neque voluptas velit.
+                            - Dolore sit occaecati doloremque culpa iure omnis.
+                            - Beatae molestias voluptatum reprehenderit.
+                          when: Fuga rerum eius id incidunt et.
+                      story: yro
+                      title: Ex corrupti.
+                    - branches:
+                        - diagram_view_key: 1r6
+                          label: a
+                          step_keys:
+                            - A deserunt voluptas iusto.
+                            - Odit sunt.
+                            - Aperiam laboriosam velit sit reiciendis harum itaque.
+                        - diagram_view_key: 1r6
+                          label: a
+                          step_keys:
+                            - A deserunt voluptas iusto.
+                            - Odit sunt.
+                            - Aperiam laboriosam velit sit reiciendis harum itaque.
+                      complete: false
+                      decisions:
+                        - addresses_finding_id: Ut corrupti labore.
+                          architect_view: Voluptas id rem possimus doloribus.
+                          flow_key: "4"
+                          key: 9b
+                          options:
+                            - commitment: Voluptatibus quod provident nobis quos.
+                              deltas:
+                                - container_kind: store
+                                  detail: Deserunt facilis itaque.
+                                  op: removes_container
+                                  operation: Est tenetur consequatur ullam voluptatum et quae.
+                                  summary: Deleniti et sed optio velit reiciendis.
+                                  target: ub
+                                  transport: grpc
+                                - container_kind: store
+                                  detail: Deserunt facilis itaque.
+                                  op: removes_container
+                                  operation: Est tenetur consequatur ullam voluptatum et quae.
+                                  summary: Deleniti et sed optio velit reiciendis.
+                                  target: ub
+                                  transport: grpc
+                              draft: true
+                              label: xb
+                              no_structural_change: true
+                              summary: Alias qui voluptatum reprehenderit omnis.
+                            - commitment: Voluptatibus quod provident nobis quos.
+                              deltas:
+                                - container_kind: store
+                                  detail: Deserunt facilis itaque.
+                                  op: removes_container
+                                  operation: Est tenetur consequatur ullam voluptatum et quae.
+                                  summary: Deleniti et sed optio velit reiciendis.
+                                  target: ub
+                                  transport: grpc
+                                - container_kind: store
+                                  detail: Deserunt facilis itaque.
+                                  op: removes_container
+                                  operation: Est tenetur consequatur ullam voluptatum et quae.
+                                  summary: Deleniti et sed optio velit reiciendis.
+                                  target: ub
+                                  transport: grpc
+                              draft: true
+                              label: xb
+                              no_structural_change: true
+                              summary: Alias qui voluptatum reprehenderit omnis.
+                            - commitment: Voluptatibus quod provident nobis quos.
+                              deltas:
+                                - container_kind: store
+                                  detail: Deserunt facilis itaque.
+                                  op: removes_container
+                                  operation: Est tenetur consequatur ullam voluptatum et quae.
+                                  summary: Deleniti et sed optio velit reiciendis.
+                                  target: ub
+                                  transport: grpc
+                                - container_kind: store
+                                  detail: Deserunt facilis itaque.
+                                  op: removes_container
+                                  operation: Est tenetur consequatur ullam voluptatum et quae.
+                                  summary: Deleniti et sed optio velit reiciendis.
+                                  target: ub
+                                  transport: grpc
+                              draft: true
+                              label: xb
+                              no_structural_change: true
+                              summary: Alias qui voluptatum reprehenderit omnis.
+                          prompt: Fugiat praesentium minima.
+                          step_key: Nihil dignissimos quod.
+                        - addresses_finding_id: Ut corrupti labore.
+                          architect_view: Voluptas id rem possimus doloribus.
+                          flow_key: "4"
+                          key: 9b
+                          options:
+                            - commitment: Voluptatibus quod provident nobis quos.
+                              deltas:
+                                - container_kind: store
+                                  detail: Deserunt facilis itaque.
+                                  op: removes_container
+                                  operation: Est tenetur consequatur ullam voluptatum et quae.
+                                  summary: Deleniti et sed optio velit reiciendis.
+                                  target: ub
+                                  transport: grpc
+                                - container_kind: store
+                                  detail: Deserunt facilis itaque.
+                                  op: removes_container
+                                  operation: Est tenetur consequatur ullam voluptatum et quae.
+                                  summary: Deleniti et sed optio velit reiciendis.
+                                  target: ub
+                                  transport: grpc
+                              draft: true
+                              label: xb
+                              no_structural_change: true
+                              summary: Alias qui voluptatum reprehenderit omnis.
+                            - commitment: Voluptatibus quod provident nobis quos.
+                              deltas:
+                                - container_kind: store
+                                  detail: Deserunt facilis itaque.
+                                  op: removes_container
+                                  operation: Est tenetur consequatur ullam voluptatum et quae.
+                                  summary: Deleniti et sed optio velit reiciendis.
+                                  target: ub
+                                  transport: grpc
+                                - container_kind: store
+                                  detail: Deserunt facilis itaque.
+                                  op: removes_container
+                                  operation: Est tenetur consequatur ullam voluptatum et quae.
+                                  summary: Deleniti et sed optio velit reiciendis.
+                                  target: ub
+                                  transport: grpc
+                              draft: true
+                              label: xb
+                              no_structural_change: true
+                              summary: Alias qui voluptatum reprehenderit omnis.
+                            - commitment: Voluptatibus quod provident nobis quos.
+                              deltas:
+                                - container_kind: store
+                                  detail: Deserunt facilis itaque.
+                                  op: removes_container
+                                  operation: Est tenetur consequatur ullam voluptatum et quae.
+                                  summary: Deleniti et sed optio velit reiciendis.
+                                  target: ub
+                                  transport: grpc
+                                - container_kind: store
+                                  detail: Deserunt facilis itaque.
+                                  op: removes_container
+                                  operation: Est tenetur consequatur ullam voluptatum et quae.
+                                  summary: Deleniti et sed optio velit reiciendis.
+                                  target: ub
+                                  transport: grpc
+                              draft: true
+                              label: xb
+                              no_structural_change: true
+                              summary: Alias qui voluptatum reprehenderit omnis.
+                          prompt: Fugiat praesentium minima.
+                          step_key: Nihil dignissimos quod.
+                        - addresses_finding_id: Ut corrupti labore.
+                          architect_view: Voluptas id rem possimus doloribus.
+                          flow_key: "4"
+                          key: 9b
+                          options:
+                            - commitment: Voluptatibus quod provident nobis quos.
+                              deltas:
+                                - container_kind: store
+                                  detail: Deserunt facilis itaque.
+                                  op: removes_container
+                                  operation: Est tenetur consequatur ullam voluptatum et quae.
+                                  summary: Deleniti et sed optio velit reiciendis.
+                                  target: ub
+                                  transport: grpc
+                                - container_kind: store
+                                  detail: Deserunt facilis itaque.
+                                  op: removes_container
+                                  operation: Est tenetur consequatur ullam voluptatum et quae.
+                                  summary: Deleniti et sed optio velit reiciendis.
+                                  target: ub
+                                  transport: grpc
+                              draft: true
+                              label: xb
+                              no_structural_change: true
+                              summary: Alias qui voluptatum reprehenderit omnis.
+                            - commitment: Voluptatibus quod provident nobis quos.
+                              deltas:
+                                - container_kind: store
+                                  detail: Deserunt facilis itaque.
+                                  op: removes_container
+                                  operation: Est tenetur consequatur ullam voluptatum et quae.
+                                  summary: Deleniti et sed optio velit reiciendis.
+                                  target: ub
+                                  transport: grpc
+                                - container_kind: store
+                                  detail: Deserunt facilis itaque.
+                                  op: removes_container
+                                  operation: Est tenetur consequatur ullam voluptatum et quae.
+                                  summary: Deleniti et sed optio velit reiciendis.
+                                  target: ub
+                                  transport: grpc
+                              draft: true
+                              label: xb
+                              no_structural_change: true
+                              summary: Alias qui voluptatum reprehenderit omnis.
+                            - commitment: Voluptatibus quod provident nobis quos.
+                              deltas:
+                                - container_kind: store
+                                  detail: Deserunt facilis itaque.
+                                  op: removes_container
+                                  operation: Est tenetur consequatur ullam voluptatum et quae.
+                                  summary: Deleniti et sed optio velit reiciendis.
+                                  target: ub
+                                  transport: grpc
+                                - container_kind: store
+                                  detail: Deserunt facilis itaque.
+                                  op: removes_container
+                                  operation: Est tenetur consequatur ullam voluptatum et quae.
+                                  summary: Deleniti et sed optio velit reiciendis.
+                                  target: ub
+                                  transport: grpc
+                              draft: true
+                              label: xb
+                              no_structural_change: true
+                              summary: Alias qui voluptatum reprehenderit omnis.
+                          prompt: Fugiat praesentium minima.
+                          step_key: Nihil dignissimos quod.
+                        - addresses_finding_id: Ut corrupti labore.
+                          architect_view: Voluptas id rem possimus doloribus.
+                          flow_key: "4"
+                          key: 9b
+                          options:
+                            - commitment: Voluptatibus quod provident nobis quos.
+                              deltas:
+                                - container_kind: store
+                                  detail: Deserunt facilis itaque.
+                                  op: removes_container
+                                  operation: Est tenetur consequatur ullam voluptatum et quae.
+                                  summary: Deleniti et sed optio velit reiciendis.
+                                  target: ub
+                                  transport: grpc
+                                - container_kind: store
+                                  detail: Deserunt facilis itaque.
+                                  op: removes_container
+                                  operation: Est tenetur consequatur ullam voluptatum et quae.
+                                  summary: Deleniti et sed optio velit reiciendis.
+                                  target: ub
+                                  transport: grpc
+                              draft: true
+                              label: xb
+                              no_structural_change: true
+                              summary: Alias qui voluptatum reprehenderit omnis.
+                            - commitment: Voluptatibus quod provident nobis quos.
+                              deltas:
+                                - container_kind: store
+                                  detail: Deserunt facilis itaque.
+                                  op: removes_container
+                                  operation: Est tenetur consequatur ullam voluptatum et quae.
+                                  summary: Deleniti et sed optio velit reiciendis.
+                                  target: ub
+                                  transport: grpc
+                                - container_kind: store
+                                  detail: Deserunt facilis itaque.
+                                  op: removes_container
+                                  operation: Est tenetur consequatur ullam voluptatum et quae.
+                                  summary: Deleniti et sed optio velit reiciendis.
+                                  target: ub
+                                  transport: grpc
+                              draft: true
+                              label: xb
+                              no_structural_change: true
+                              summary: Alias qui voluptatum reprehenderit omnis.
+                            - commitment: Voluptatibus quod provident nobis quos.
+                              deltas:
+                                - container_kind: store
+                                  detail: Deserunt facilis itaque.
+                                  op: removes_container
+                                  operation: Est tenetur consequatur ullam voluptatum et quae.
+                                  summary: Deleniti et sed optio velit reiciendis.
+                                  target: ub
+                                  transport: grpc
+                                - container_kind: store
+                                  detail: Deserunt facilis itaque.
+                                  op: removes_container
+                                  operation: Est tenetur consequatur ullam voluptatum et quae.
+                                  summary: Deleniti et sed optio velit reiciendis.
+                                  target: ub
+                                  transport: grpc
+                              draft: true
+                              label: xb
+                              no_structural_change: true
+                              summary: Alias qui voluptatum reprehenderit omnis.
+                          prompt: Fugiat praesentium minima.
+                          step_key: Nihil dignissimos quod.
+                      description: At doloribus ut laudantium commodi assumenda.
+                      diagram_view_key: yfn
+                      examples:
+                        - branch_label: zyh
+                          diagram_view_key: o
+                          expect: Sed quam.
+                          input: Minima laboriosam.
+                          key: s
+                          step_values:
+                            Itaque omnis omnis qui voluptas qui eum.: Asperiores atque.
+                          title: Quo expedita quis assumenda nemo labore.
+                          verification_kind: model_judged
+                        - branch_label: zyh
+                          diagram_view_key: o
+                          expect: Sed quam.
+                          input: Minima laboriosam.
+                          key: s
+                          step_values:
+                            Itaque omnis omnis qui voluptas qui eum.: Asperiores atque.
+                          title: Quo expedita quis assumenda nemo labore.
+                          verification_kind: model_judged
+                        - branch_label: zyh
+                          diagram_view_key: o
+                          expect: Sed quam.
+                          input: Minima laboriosam.
+                          key: s
+                          step_values:
+                            Itaque omnis omnis qui voluptas qui eum.: Asperiores atque.
+                          title: Quo expedita quis assumenda nemo labore.
+                          verification_kind: model_judged
+                      key: rgy
+                      steps:
+                        - actor_key: Veritatis doloribus vero illum iste saepe.
+                          after:
+                            - Qui tenetur ut voluptas vero.
+                            - Delectus est aliquam tenetur.
+                          agent_id: "6"
+                          area_key: Ut harum non.
+                          assumptions:
+                            - Dicta ut quas error tenetur dolorem voluptatibus.
+                            - Alias quis minus est.
+                          branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
+                          by_agent: Molestias autem illo dicta aliquam nobis.
+                          calls:
+                            - mcp_tool: a
+                              operation: 6yi
+                              service_key: s
+                            - mcp_tool: a
+                              operation: 6yi
+                              service_key: s
+                          chapter: Voluptatem ad dolore maxime.
+                          description: Excepturi illum iste voluptatem mollitia odit harum.
+                          dispatches:
+                            - job_type: ff
+                              pool_key: tr
+                            - job_type: ff
+                              pool_key: tr
+                          is_outcome: true
+                          key: 90i
+                          kind: trigger
+                          processes:
+                            - job_type: ff
+                              pool_key: tr
+                            - job_type: ff
+                              pool_key: tr
+                          publishes:
+                            - stream_key: f
+                              topic: l1u
+                            - stream_key: f
+                              topic: l1u
+                          requires_confirmation: true
+                          sees: Molestiae aspernatur.
+                          summary: Ipsa ut incidunt ut.
+                          uses_tools:
+                            - Libero voluptatibus qui quos est.
+                            - Quaerat qui dignissimos neque voluptas velit.
+                            - Dolore sit occaecati doloremque culpa iure omnis.
+                            - Beatae molestias voluptatum reprehenderit.
+                          when: Fuga rerum eius id incidunt et.
+                        - actor_key: Veritatis doloribus vero illum iste saepe.
+                          after:
+                            - Qui tenetur ut voluptas vero.
+                            - Delectus est aliquam tenetur.
+                          agent_id: "6"
+                          area_key: Ut harum non.
+                          assumptions:
+                            - Dicta ut quas error tenetur dolorem voluptatibus.
+                            - Alias quis minus est.
+                          branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
+                          by_agent: Molestias autem illo dicta aliquam nobis.
+                          calls:
+                            - mcp_tool: a
+                              operation: 6yi
+                              service_key: s
+                            - mcp_tool: a
+                              operation: 6yi
+                              service_key: s
+                          chapter: Voluptatem ad dolore maxime.
+                          description: Excepturi illum iste voluptatem mollitia odit harum.
+                          dispatches:
+                            - job_type: ff
+                              pool_key: tr
+                            - job_type: ff
+                              pool_key: tr
+                          is_outcome: true
+                          key: 90i
+                          kind: trigger
+                          processes:
+                            - job_type: ff
+                              pool_key: tr
+                            - job_type: ff
+                              pool_key: tr
+                          publishes:
+                            - stream_key: f
+                              topic: l1u
+                            - stream_key: f
+                              topic: l1u
+                          requires_confirmation: true
+                          sees: Molestiae aspernatur.
+                          summary: Ipsa ut incidunt ut.
+                          uses_tools:
+                            - Libero voluptatibus qui quos est.
+                            - Quaerat qui dignissimos neque voluptas velit.
+                            - Dolore sit occaecati doloremque culpa iure omnis.
+                            - Beatae molestias voluptatum reprehenderit.
+                          when: Fuga rerum eius id incidunt et.
+                        - actor_key: Veritatis doloribus vero illum iste saepe.
+                          after:
+                            - Qui tenetur ut voluptas vero.
+                            - Delectus est aliquam tenetur.
+                          agent_id: "6"
+                          area_key: Ut harum non.
+                          assumptions:
+                            - Dicta ut quas error tenetur dolorem voluptatibus.
+                            - Alias quis minus est.
+                          branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
+                          by_agent: Molestias autem illo dicta aliquam nobis.
+                          calls:
+                            - mcp_tool: a
+                              operation: 6yi
+                              service_key: s
+                            - mcp_tool: a
+                              operation: 6yi
+                              service_key: s
+                          chapter: Voluptatem ad dolore maxime.
+                          description: Excepturi illum iste voluptatem mollitia odit harum.
+                          dispatches:
+                            - job_type: ff
+                              pool_key: tr
+                            - job_type: ff
+                              pool_key: tr
+                          is_outcome: true
+                          key: 90i
+                          kind: trigger
+                          processes:
+                            - job_type: ff
+                              pool_key: tr
+                            - job_type: ff
+                              pool_key: tr
+                          publishes:
+                            - stream_key: f
+                              topic: l1u
+                            - stream_key: f
+                              topic: l1u
+                          requires_confirmation: true
+                          sees: Molestiae aspernatur.
+                          summary: Ipsa ut incidunt ut.
+                          uses_tools:
+                            - Libero voluptatibus qui quos est.
+                            - Quaerat qui dignissimos neque voluptas velit.
+                            - Dolore sit occaecati doloremque culpa iure omnis.
+                            - Beatae molestias voluptatum reprehenderit.
+                          when: Fuga rerum eius id incidunt et.
+                        - actor_key: Veritatis doloribus vero illum iste saepe.
+                          after:
+                            - Qui tenetur ut voluptas vero.
+                            - Delectus est aliquam tenetur.
+                          agent_id: "6"
+                          area_key: Ut harum non.
+                          assumptions:
+                            - Dicta ut quas error tenetur dolorem voluptatibus.
+                            - Alias quis minus est.
+                          branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
+                          by_agent: Molestias autem illo dicta aliquam nobis.
+                          calls:
+                            - mcp_tool: a
+                              operation: 6yi
+                              service_key: s
+                            - mcp_tool: a
+                              operation: 6yi
+                              service_key: s
+                          chapter: Voluptatem ad dolore maxime.
+                          description: Excepturi illum iste voluptatem mollitia odit harum.
+                          dispatches:
+                            - job_type: ff
+                              pool_key: tr
+                            - job_type: ff
+                              pool_key: tr
+                          is_outcome: true
+                          key: 90i
+                          kind: trigger
+                          processes:
+                            - job_type: ff
+                              pool_key: tr
+                            - job_type: ff
+                              pool_key: tr
+                          publishes:
+                            - stream_key: f
+                              topic: l1u
+                            - stream_key: f
+                              topic: l1u
+                          requires_confirmation: true
+                          sees: Molestiae aspernatur.
+                          summary: Ipsa ut incidunt ut.
+                          uses_tools:
+                            - Libero voluptatibus qui quos est.
+                            - Quaerat qui dignissimos neque voluptas velit.
+                            - Dolore sit occaecati doloremque culpa iure omnis.
+                            - Beatae molestias voluptatum reprehenderit.
                           when: Fuga rerum eius id incidunt et.
                       story: yro
                       title: Ex corrupti.
@@ -89031,6 +89325,9 @@ definitions:
                           return_schema: Repellat maxime.
                           text_only_args_schema: Enim est totam.
                           toolset: Minima asperiores perspiciatis facere tenetur quae et.
+                          work:
+                            type: unspecified
+                            value: {}
                         - args_schema: Optio quis vel reiciendis sapiente magnam officiis.
                           bounded_result: false
                           description: Corporis rerum consequatur.
@@ -89053,6 +89350,9 @@ definitions:
                           return_schema: Repellat maxime.
                           text_only_args_schema: Enim est totam.
                           toolset: Minima asperiores perspiciatis facere tenetur quae et.
+                          work:
+                            type: unspecified
+                            value: {}
                       agents:
                         - agent_id: Rerum excepturi.
                           cache_after_system: true
@@ -89530,6 +89830,9 @@ definitions:
                           return_schema: Repellat maxime.
                           text_only_args_schema: Enim est totam.
                           toolset: Minima asperiores perspiciatis facere tenetur quae et.
+                          work:
+                            type: unspecified
+                            value: {}
                         - args_schema: Optio quis vel reiciendis sapiente magnam officiis.
                           bounded_result: false
                           description: Corporis rerum consequatur.
@@ -89552,6 +89855,9 @@ definitions:
                           return_schema: Repellat maxime.
                           text_only_args_schema: Enim est totam.
                           toolset: Minima asperiores perspiciatis facere tenetur quae et.
+                          work:
+                            type: unspecified
+                            value: {}
                       agents:
                         - agent_id: Rerum excepturi.
                           cache_after_system: true
@@ -90117,6 +90423,28 @@ definitions:
                       view_key: "1"
                     - title: Consequatur vel voluptates aut.
                       view_key: "1"
+            tool_usage:
+                type: array
+                items:
+                    $ref: '#/definitions/StudioToolUsage'
+                description: Finished flows that name each action offered to agents. Actions with no finished flows are review information.
+                example:
+                    - flow_keys:
+                        - Minus similique.
+                        - Sed ipsum eius.
+                        - Iusto totam tempore exercitationem.
+                      service_key: "6e1"
+                      tool:
+                        type: agent
+                        value: w2h
+                    - flow_keys:
+                        - Minus similique.
+                        - Sed ipsum eius.
+                        - Iusto totam tempore exercitationem.
+                      service_key: "6e1"
+                      tool:
+                        type: agent
+                        value: w2h
             trace_ticks:
                 type: array
                 items:
@@ -91191,6 +91519,7 @@ definitions:
                       after:
                         - Qui tenetur ut voluptas vero.
                         - Delectus est aliquam tenetur.
+                      agent_id: "6"
                       area_key: Ut harum non.
                       assumptions:
                         - Dicta ut quas error tenetur dolorem voluptatibus.
@@ -91198,9 +91527,11 @@ definitions:
                       branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
                       by_agent: Molestias autem illo dicta aliquam nobis.
                       calls:
-                        - operation: 6yi
+                        - mcp_tool: a
+                          operation: 6yi
                           service_key: s
-                        - operation: 6yi
+                        - mcp_tool: a
+                          operation: 6yi
                           service_key: s
                       chapter: Voluptatem ad dolore maxime.
                       description: Excepturi illum iste voluptatem mollitia odit harum.
@@ -91225,11 +91556,17 @@ definitions:
                       requires_confirmation: true
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
+                      uses_tools:
+                        - Libero voluptatibus qui quos est.
+                        - Quaerat qui dignissimos neque voluptas velit.
+                        - Dolore sit occaecati doloremque culpa iure omnis.
+                        - Beatae molestias voluptatum reprehenderit.
                       when: Fuga rerum eius id incidunt et.
                     - actor_key: Veritatis doloribus vero illum iste saepe.
                       after:
                         - Qui tenetur ut voluptas vero.
                         - Delectus est aliquam tenetur.
+                      agent_id: "6"
                       area_key: Ut harum non.
                       assumptions:
                         - Dicta ut quas error tenetur dolorem voluptatibus.
@@ -91237,9 +91574,11 @@ definitions:
                       branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
                       by_agent: Molestias autem illo dicta aliquam nobis.
                       calls:
-                        - operation: 6yi
+                        - mcp_tool: a
+                          operation: 6yi
                           service_key: s
-                        - operation: 6yi
+                        - mcp_tool: a
+                          operation: 6yi
                           service_key: s
                       chapter: Voluptatem ad dolore maxime.
                       description: Excepturi illum iste voluptatem mollitia odit harum.
@@ -91264,11 +91603,17 @@ definitions:
                       requires_confirmation: true
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
+                      uses_tools:
+                        - Libero voluptatibus qui quos est.
+                        - Quaerat qui dignissimos neque voluptas velit.
+                        - Dolore sit occaecati doloremque culpa iure omnis.
+                        - Beatae molestias voluptatum reprehenderit.
                       when: Fuga rerum eius id incidunt et.
                     - actor_key: Veritatis doloribus vero illum iste saepe.
                       after:
                         - Qui tenetur ut voluptas vero.
                         - Delectus est aliquam tenetur.
+                      agent_id: "6"
                       area_key: Ut harum non.
                       assumptions:
                         - Dicta ut quas error tenetur dolorem voluptatibus.
@@ -91276,9 +91621,11 @@ definitions:
                       branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
                       by_agent: Molestias autem illo dicta aliquam nobis.
                       calls:
-                        - operation: 6yi
+                        - mcp_tool: a
+                          operation: 6yi
                           service_key: s
-                        - operation: 6yi
+                        - mcp_tool: a
+                          operation: 6yi
                           service_key: s
                       chapter: Voluptatem ad dolore maxime.
                       description: Excepturi illum iste voluptatem mollitia odit harum.
@@ -91303,11 +91650,17 @@ definitions:
                       requires_confirmation: true
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
+                      uses_tools:
+                        - Libero voluptatibus qui quos est.
+                        - Quaerat qui dignissimos neque voluptas velit.
+                        - Dolore sit occaecati doloremque culpa iure omnis.
+                        - Beatae molestias voluptatum reprehenderit.
                       when: Fuga rerum eius id incidunt et.
                     - actor_key: Veritatis doloribus vero illum iste saepe.
                       after:
                         - Qui tenetur ut voluptas vero.
                         - Delectus est aliquam tenetur.
+                      agent_id: "6"
                       area_key: Ut harum non.
                       assumptions:
                         - Dicta ut quas error tenetur dolorem voluptatibus.
@@ -91315,9 +91668,11 @@ definitions:
                       branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
                       by_agent: Molestias autem illo dicta aliquam nobis.
                       calls:
-                        - operation: 6yi
+                        - mcp_tool: a
+                          operation: 6yi
                           service_key: s
-                        - operation: 6yi
+                        - mcp_tool: a
+                          operation: 6yi
                           service_key: s
                       chapter: Voluptatem ad dolore maxime.
                       description: Excepturi illum iste voluptatem mollitia odit harum.
@@ -91342,479 +91697,11 @@ definitions:
                       requires_confirmation: true
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
-                      when: Fuga rerum eius id incidunt et.
-                  story: yro
-                  title: Ex corrupti.
-                - branches:
-                    - diagram_view_key: 1r6
-                      label: a
-                      step_keys:
-                        - A deserunt voluptas iusto.
-                        - Odit sunt.
-                        - Aperiam laboriosam velit sit reiciendis harum itaque.
-                    - diagram_view_key: 1r6
-                      label: a
-                      step_keys:
-                        - A deserunt voluptas iusto.
-                        - Odit sunt.
-                        - Aperiam laboriosam velit sit reiciendis harum itaque.
-                  complete: false
-                  decisions:
-                    - addresses_finding_id: Ut corrupti labore.
-                      architect_view: Voluptas id rem possimus doloribus.
-                      flow_key: "4"
-                      key: 9b
-                      options:
-                        - commitment: Voluptatibus quod provident nobis quos.
-                          deltas:
-                            - container_kind: store
-                              detail: Deserunt facilis itaque.
-                              op: removes_container
-                              operation: Est tenetur consequatur ullam voluptatum et quae.
-                              summary: Deleniti et sed optio velit reiciendis.
-                              target: ub
-                              transport: grpc
-                            - container_kind: store
-                              detail: Deserunt facilis itaque.
-                              op: removes_container
-                              operation: Est tenetur consequatur ullam voluptatum et quae.
-                              summary: Deleniti et sed optio velit reiciendis.
-                              target: ub
-                              transport: grpc
-                          draft: true
-                          label: xb
-                          no_structural_change: true
-                          summary: Alias qui voluptatum reprehenderit omnis.
-                        - commitment: Voluptatibus quod provident nobis quos.
-                          deltas:
-                            - container_kind: store
-                              detail: Deserunt facilis itaque.
-                              op: removes_container
-                              operation: Est tenetur consequatur ullam voluptatum et quae.
-                              summary: Deleniti et sed optio velit reiciendis.
-                              target: ub
-                              transport: grpc
-                            - container_kind: store
-                              detail: Deserunt facilis itaque.
-                              op: removes_container
-                              operation: Est tenetur consequatur ullam voluptatum et quae.
-                              summary: Deleniti et sed optio velit reiciendis.
-                              target: ub
-                              transport: grpc
-                          draft: true
-                          label: xb
-                          no_structural_change: true
-                          summary: Alias qui voluptatum reprehenderit omnis.
-                        - commitment: Voluptatibus quod provident nobis quos.
-                          deltas:
-                            - container_kind: store
-                              detail: Deserunt facilis itaque.
-                              op: removes_container
-                              operation: Est tenetur consequatur ullam voluptatum et quae.
-                              summary: Deleniti et sed optio velit reiciendis.
-                              target: ub
-                              transport: grpc
-                            - container_kind: store
-                              detail: Deserunt facilis itaque.
-                              op: removes_container
-                              operation: Est tenetur consequatur ullam voluptatum et quae.
-                              summary: Deleniti et sed optio velit reiciendis.
-                              target: ub
-                              transport: grpc
-                          draft: true
-                          label: xb
-                          no_structural_change: true
-                          summary: Alias qui voluptatum reprehenderit omnis.
-                      prompt: Fugiat praesentium minima.
-                      step_key: Nihil dignissimos quod.
-                    - addresses_finding_id: Ut corrupti labore.
-                      architect_view: Voluptas id rem possimus doloribus.
-                      flow_key: "4"
-                      key: 9b
-                      options:
-                        - commitment: Voluptatibus quod provident nobis quos.
-                          deltas:
-                            - container_kind: store
-                              detail: Deserunt facilis itaque.
-                              op: removes_container
-                              operation: Est tenetur consequatur ullam voluptatum et quae.
-                              summary: Deleniti et sed optio velit reiciendis.
-                              target: ub
-                              transport: grpc
-                            - container_kind: store
-                              detail: Deserunt facilis itaque.
-                              op: removes_container
-                              operation: Est tenetur consequatur ullam voluptatum et quae.
-                              summary: Deleniti et sed optio velit reiciendis.
-                              target: ub
-                              transport: grpc
-                          draft: true
-                          label: xb
-                          no_structural_change: true
-                          summary: Alias qui voluptatum reprehenderit omnis.
-                        - commitment: Voluptatibus quod provident nobis quos.
-                          deltas:
-                            - container_kind: store
-                              detail: Deserunt facilis itaque.
-                              op: removes_container
-                              operation: Est tenetur consequatur ullam voluptatum et quae.
-                              summary: Deleniti et sed optio velit reiciendis.
-                              target: ub
-                              transport: grpc
-                            - container_kind: store
-                              detail: Deserunt facilis itaque.
-                              op: removes_container
-                              operation: Est tenetur consequatur ullam voluptatum et quae.
-                              summary: Deleniti et sed optio velit reiciendis.
-                              target: ub
-                              transport: grpc
-                          draft: true
-                          label: xb
-                          no_structural_change: true
-                          summary: Alias qui voluptatum reprehenderit omnis.
-                        - commitment: Voluptatibus quod provident nobis quos.
-                          deltas:
-                            - container_kind: store
-                              detail: Deserunt facilis itaque.
-                              op: removes_container
-                              operation: Est tenetur consequatur ullam voluptatum et quae.
-                              summary: Deleniti et sed optio velit reiciendis.
-                              target: ub
-                              transport: grpc
-                            - container_kind: store
-                              detail: Deserunt facilis itaque.
-                              op: removes_container
-                              operation: Est tenetur consequatur ullam voluptatum et quae.
-                              summary: Deleniti et sed optio velit reiciendis.
-                              target: ub
-                              transport: grpc
-                          draft: true
-                          label: xb
-                          no_structural_change: true
-                          summary: Alias qui voluptatum reprehenderit omnis.
-                      prompt: Fugiat praesentium minima.
-                      step_key: Nihil dignissimos quod.
-                    - addresses_finding_id: Ut corrupti labore.
-                      architect_view: Voluptas id rem possimus doloribus.
-                      flow_key: "4"
-                      key: 9b
-                      options:
-                        - commitment: Voluptatibus quod provident nobis quos.
-                          deltas:
-                            - container_kind: store
-                              detail: Deserunt facilis itaque.
-                              op: removes_container
-                              operation: Est tenetur consequatur ullam voluptatum et quae.
-                              summary: Deleniti et sed optio velit reiciendis.
-                              target: ub
-                              transport: grpc
-                            - container_kind: store
-                              detail: Deserunt facilis itaque.
-                              op: removes_container
-                              operation: Est tenetur consequatur ullam voluptatum et quae.
-                              summary: Deleniti et sed optio velit reiciendis.
-                              target: ub
-                              transport: grpc
-                          draft: true
-                          label: xb
-                          no_structural_change: true
-                          summary: Alias qui voluptatum reprehenderit omnis.
-                        - commitment: Voluptatibus quod provident nobis quos.
-                          deltas:
-                            - container_kind: store
-                              detail: Deserunt facilis itaque.
-                              op: removes_container
-                              operation: Est tenetur consequatur ullam voluptatum et quae.
-                              summary: Deleniti et sed optio velit reiciendis.
-                              target: ub
-                              transport: grpc
-                            - container_kind: store
-                              detail: Deserunt facilis itaque.
-                              op: removes_container
-                              operation: Est tenetur consequatur ullam voluptatum et quae.
-                              summary: Deleniti et sed optio velit reiciendis.
-                              target: ub
-                              transport: grpc
-                          draft: true
-                          label: xb
-                          no_structural_change: true
-                          summary: Alias qui voluptatum reprehenderit omnis.
-                        - commitment: Voluptatibus quod provident nobis quos.
-                          deltas:
-                            - container_kind: store
-                              detail: Deserunt facilis itaque.
-                              op: removes_container
-                              operation: Est tenetur consequatur ullam voluptatum et quae.
-                              summary: Deleniti et sed optio velit reiciendis.
-                              target: ub
-                              transport: grpc
-                            - container_kind: store
-                              detail: Deserunt facilis itaque.
-                              op: removes_container
-                              operation: Est tenetur consequatur ullam voluptatum et quae.
-                              summary: Deleniti et sed optio velit reiciendis.
-                              target: ub
-                              transport: grpc
-                          draft: true
-                          label: xb
-                          no_structural_change: true
-                          summary: Alias qui voluptatum reprehenderit omnis.
-                      prompt: Fugiat praesentium minima.
-                      step_key: Nihil dignissimos quod.
-                    - addresses_finding_id: Ut corrupti labore.
-                      architect_view: Voluptas id rem possimus doloribus.
-                      flow_key: "4"
-                      key: 9b
-                      options:
-                        - commitment: Voluptatibus quod provident nobis quos.
-                          deltas:
-                            - container_kind: store
-                              detail: Deserunt facilis itaque.
-                              op: removes_container
-                              operation: Est tenetur consequatur ullam voluptatum et quae.
-                              summary: Deleniti et sed optio velit reiciendis.
-                              target: ub
-                              transport: grpc
-                            - container_kind: store
-                              detail: Deserunt facilis itaque.
-                              op: removes_container
-                              operation: Est tenetur consequatur ullam voluptatum et quae.
-                              summary: Deleniti et sed optio velit reiciendis.
-                              target: ub
-                              transport: grpc
-                          draft: true
-                          label: xb
-                          no_structural_change: true
-                          summary: Alias qui voluptatum reprehenderit omnis.
-                        - commitment: Voluptatibus quod provident nobis quos.
-                          deltas:
-                            - container_kind: store
-                              detail: Deserunt facilis itaque.
-                              op: removes_container
-                              operation: Est tenetur consequatur ullam voluptatum et quae.
-                              summary: Deleniti et sed optio velit reiciendis.
-                              target: ub
-                              transport: grpc
-                            - container_kind: store
-                              detail: Deserunt facilis itaque.
-                              op: removes_container
-                              operation: Est tenetur consequatur ullam voluptatum et quae.
-                              summary: Deleniti et sed optio velit reiciendis.
-                              target: ub
-                              transport: grpc
-                          draft: true
-                          label: xb
-                          no_structural_change: true
-                          summary: Alias qui voluptatum reprehenderit omnis.
-                        - commitment: Voluptatibus quod provident nobis quos.
-                          deltas:
-                            - container_kind: store
-                              detail: Deserunt facilis itaque.
-                              op: removes_container
-                              operation: Est tenetur consequatur ullam voluptatum et quae.
-                              summary: Deleniti et sed optio velit reiciendis.
-                              target: ub
-                              transport: grpc
-                            - container_kind: store
-                              detail: Deserunt facilis itaque.
-                              op: removes_container
-                              operation: Est tenetur consequatur ullam voluptatum et quae.
-                              summary: Deleniti et sed optio velit reiciendis.
-                              target: ub
-                              transport: grpc
-                          draft: true
-                          label: xb
-                          no_structural_change: true
-                          summary: Alias qui voluptatum reprehenderit omnis.
-                      prompt: Fugiat praesentium minima.
-                      step_key: Nihil dignissimos quod.
-                  description: At doloribus ut laudantium commodi assumenda.
-                  diagram_view_key: yfn
-                  examples:
-                    - branch_label: zyh
-                      diagram_view_key: o
-                      expect: Sed quam.
-                      input: Minima laboriosam.
-                      key: s
-                      step_values:
-                        Itaque omnis omnis qui voluptas qui eum.: Asperiores atque.
-                      title: Quo expedita quis assumenda nemo labore.
-                      verification_kind: model_judged
-                    - branch_label: zyh
-                      diagram_view_key: o
-                      expect: Sed quam.
-                      input: Minima laboriosam.
-                      key: s
-                      step_values:
-                        Itaque omnis omnis qui voluptas qui eum.: Asperiores atque.
-                      title: Quo expedita quis assumenda nemo labore.
-                      verification_kind: model_judged
-                    - branch_label: zyh
-                      diagram_view_key: o
-                      expect: Sed quam.
-                      input: Minima laboriosam.
-                      key: s
-                      step_values:
-                        Itaque omnis omnis qui voluptas qui eum.: Asperiores atque.
-                      title: Quo expedita quis assumenda nemo labore.
-                      verification_kind: model_judged
-                  key: rgy
-                  steps:
-                    - actor_key: Veritatis doloribus vero illum iste saepe.
-                      after:
-                        - Qui tenetur ut voluptas vero.
-                        - Delectus est aliquam tenetur.
-                      area_key: Ut harum non.
-                      assumptions:
-                        - Dicta ut quas error tenetur dolorem voluptatibus.
-                        - Alias quis minus est.
-                      branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
-                      by_agent: Molestias autem illo dicta aliquam nobis.
-                      calls:
-                        - operation: 6yi
-                          service_key: s
-                        - operation: 6yi
-                          service_key: s
-                      chapter: Voluptatem ad dolore maxime.
-                      description: Excepturi illum iste voluptatem mollitia odit harum.
-                      dispatches:
-                        - job_type: ff
-                          pool_key: tr
-                        - job_type: ff
-                          pool_key: tr
-                      is_outcome: true
-                      key: 90i
-                      kind: trigger
-                      processes:
-                        - job_type: ff
-                          pool_key: tr
-                        - job_type: ff
-                          pool_key: tr
-                      publishes:
-                        - stream_key: f
-                          topic: l1u
-                        - stream_key: f
-                          topic: l1u
-                      requires_confirmation: true
-                      sees: Molestiae aspernatur.
-                      summary: Ipsa ut incidunt ut.
-                      when: Fuga rerum eius id incidunt et.
-                    - actor_key: Veritatis doloribus vero illum iste saepe.
-                      after:
-                        - Qui tenetur ut voluptas vero.
-                        - Delectus est aliquam tenetur.
-                      area_key: Ut harum non.
-                      assumptions:
-                        - Dicta ut quas error tenetur dolorem voluptatibus.
-                        - Alias quis minus est.
-                      branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
-                      by_agent: Molestias autem illo dicta aliquam nobis.
-                      calls:
-                        - operation: 6yi
-                          service_key: s
-                        - operation: 6yi
-                          service_key: s
-                      chapter: Voluptatem ad dolore maxime.
-                      description: Excepturi illum iste voluptatem mollitia odit harum.
-                      dispatches:
-                        - job_type: ff
-                          pool_key: tr
-                        - job_type: ff
-                          pool_key: tr
-                      is_outcome: true
-                      key: 90i
-                      kind: trigger
-                      processes:
-                        - job_type: ff
-                          pool_key: tr
-                        - job_type: ff
-                          pool_key: tr
-                      publishes:
-                        - stream_key: f
-                          topic: l1u
-                        - stream_key: f
-                          topic: l1u
-                      requires_confirmation: true
-                      sees: Molestiae aspernatur.
-                      summary: Ipsa ut incidunt ut.
-                      when: Fuga rerum eius id incidunt et.
-                    - actor_key: Veritatis doloribus vero illum iste saepe.
-                      after:
-                        - Qui tenetur ut voluptas vero.
-                        - Delectus est aliquam tenetur.
-                      area_key: Ut harum non.
-                      assumptions:
-                        - Dicta ut quas error tenetur dolorem voluptatibus.
-                        - Alias quis minus est.
-                      branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
-                      by_agent: Molestias autem illo dicta aliquam nobis.
-                      calls:
-                        - operation: 6yi
-                          service_key: s
-                        - operation: 6yi
-                          service_key: s
-                      chapter: Voluptatem ad dolore maxime.
-                      description: Excepturi illum iste voluptatem mollitia odit harum.
-                      dispatches:
-                        - job_type: ff
-                          pool_key: tr
-                        - job_type: ff
-                          pool_key: tr
-                      is_outcome: true
-                      key: 90i
-                      kind: trigger
-                      processes:
-                        - job_type: ff
-                          pool_key: tr
-                        - job_type: ff
-                          pool_key: tr
-                      publishes:
-                        - stream_key: f
-                          topic: l1u
-                        - stream_key: f
-                          topic: l1u
-                      requires_confirmation: true
-                      sees: Molestiae aspernatur.
-                      summary: Ipsa ut incidunt ut.
-                      when: Fuga rerum eius id incidunt et.
-                    - actor_key: Veritatis doloribus vero illum iste saepe.
-                      after:
-                        - Qui tenetur ut voluptas vero.
-                        - Delectus est aliquam tenetur.
-                      area_key: Ut harum non.
-                      assumptions:
-                        - Dicta ut quas error tenetur dolorem voluptatibus.
-                        - Alias quis minus est.
-                      branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
-                      by_agent: Molestias autem illo dicta aliquam nobis.
-                      calls:
-                        - operation: 6yi
-                          service_key: s
-                        - operation: 6yi
-                          service_key: s
-                      chapter: Voluptatem ad dolore maxime.
-                      description: Excepturi illum iste voluptatem mollitia odit harum.
-                      dispatches:
-                        - job_type: ff
-                          pool_key: tr
-                        - job_type: ff
-                          pool_key: tr
-                      is_outcome: true
-                      key: 90i
-                      kind: trigger
-                      processes:
-                        - job_type: ff
-                          pool_key: tr
-                        - job_type: ff
-                          pool_key: tr
-                      publishes:
-                        - stream_key: f
-                          topic: l1u
-                        - stream_key: f
-                          topic: l1u
-                      requires_confirmation: true
-                      sees: Molestiae aspernatur.
-                      summary: Ipsa ut incidunt ut.
+                      uses_tools:
+                        - Libero voluptatibus qui quos est.
+                        - Quaerat qui dignissimos neque voluptas velit.
+                        - Dolore sit occaecati doloremque culpa iure omnis.
+                        - Beatae molestias voluptatum reprehenderit.
                       when: Fuga rerum eius id incidunt et.
                   story: yro
                   title: Ex corrupti.
@@ -92137,6 +92024,7 @@ definitions:
                       after:
                         - Qui tenetur ut voluptas vero.
                         - Delectus est aliquam tenetur.
+                      agent_id: "6"
                       area_key: Ut harum non.
                       assumptions:
                         - Dicta ut quas error tenetur dolorem voluptatibus.
@@ -92144,9 +92032,11 @@ definitions:
                       branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
                       by_agent: Molestias autem illo dicta aliquam nobis.
                       calls:
-                        - operation: 6yi
+                        - mcp_tool: a
+                          operation: 6yi
                           service_key: s
-                        - operation: 6yi
+                        - mcp_tool: a
+                          operation: 6yi
                           service_key: s
                       chapter: Voluptatem ad dolore maxime.
                       description: Excepturi illum iste voluptatem mollitia odit harum.
@@ -92171,11 +92061,17 @@ definitions:
                       requires_confirmation: true
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
+                      uses_tools:
+                        - Libero voluptatibus qui quos est.
+                        - Quaerat qui dignissimos neque voluptas velit.
+                        - Dolore sit occaecati doloremque culpa iure omnis.
+                        - Beatae molestias voluptatum reprehenderit.
                       when: Fuga rerum eius id incidunt et.
                     - actor_key: Veritatis doloribus vero illum iste saepe.
                       after:
                         - Qui tenetur ut voluptas vero.
                         - Delectus est aliquam tenetur.
+                      agent_id: "6"
                       area_key: Ut harum non.
                       assumptions:
                         - Dicta ut quas error tenetur dolorem voluptatibus.
@@ -92183,9 +92079,11 @@ definitions:
                       branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
                       by_agent: Molestias autem illo dicta aliquam nobis.
                       calls:
-                        - operation: 6yi
+                        - mcp_tool: a
+                          operation: 6yi
                           service_key: s
-                        - operation: 6yi
+                        - mcp_tool: a
+                          operation: 6yi
                           service_key: s
                       chapter: Voluptatem ad dolore maxime.
                       description: Excepturi illum iste voluptatem mollitia odit harum.
@@ -92210,11 +92108,17 @@ definitions:
                       requires_confirmation: true
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
+                      uses_tools:
+                        - Libero voluptatibus qui quos est.
+                        - Quaerat qui dignissimos neque voluptas velit.
+                        - Dolore sit occaecati doloremque culpa iure omnis.
+                        - Beatae molestias voluptatum reprehenderit.
                       when: Fuga rerum eius id incidunt et.
                     - actor_key: Veritatis doloribus vero illum iste saepe.
                       after:
                         - Qui tenetur ut voluptas vero.
                         - Delectus est aliquam tenetur.
+                      agent_id: "6"
                       area_key: Ut harum non.
                       assumptions:
                         - Dicta ut quas error tenetur dolorem voluptatibus.
@@ -92222,9 +92126,11 @@ definitions:
                       branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
                       by_agent: Molestias autem illo dicta aliquam nobis.
                       calls:
-                        - operation: 6yi
+                        - mcp_tool: a
+                          operation: 6yi
                           service_key: s
-                        - operation: 6yi
+                        - mcp_tool: a
+                          operation: 6yi
                           service_key: s
                       chapter: Voluptatem ad dolore maxime.
                       description: Excepturi illum iste voluptatem mollitia odit harum.
@@ -92249,11 +92155,17 @@ definitions:
                       requires_confirmation: true
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
+                      uses_tools:
+                        - Libero voluptatibus qui quos est.
+                        - Quaerat qui dignissimos neque voluptas velit.
+                        - Dolore sit occaecati doloremque culpa iure omnis.
+                        - Beatae molestias voluptatum reprehenderit.
                       when: Fuga rerum eius id incidunt et.
                     - actor_key: Veritatis doloribus vero illum iste saepe.
                       after:
                         - Qui tenetur ut voluptas vero.
                         - Delectus est aliquam tenetur.
+                      agent_id: "6"
                       area_key: Ut harum non.
                       assumptions:
                         - Dicta ut quas error tenetur dolorem voluptatibus.
@@ -92261,9 +92173,11 @@ definitions:
                       branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
                       by_agent: Molestias autem illo dicta aliquam nobis.
                       calls:
-                        - operation: 6yi
+                        - mcp_tool: a
+                          operation: 6yi
                           service_key: s
-                        - operation: 6yi
+                        - mcp_tool: a
+                          operation: 6yi
                           service_key: s
                       chapter: Voluptatem ad dolore maxime.
                       description: Excepturi illum iste voluptatem mollitia odit harum.
@@ -92288,6 +92202,516 @@ definitions:
                       requires_confirmation: true
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
+                      uses_tools:
+                        - Libero voluptatibus qui quos est.
+                        - Quaerat qui dignissimos neque voluptas velit.
+                        - Dolore sit occaecati doloremque culpa iure omnis.
+                        - Beatae molestias voluptatum reprehenderit.
+                      when: Fuga rerum eius id incidunt et.
+                  story: yro
+                  title: Ex corrupti.
+                - branches:
+                    - diagram_view_key: 1r6
+                      label: a
+                      step_keys:
+                        - A deserunt voluptas iusto.
+                        - Odit sunt.
+                        - Aperiam laboriosam velit sit reiciendis harum itaque.
+                    - diagram_view_key: 1r6
+                      label: a
+                      step_keys:
+                        - A deserunt voluptas iusto.
+                        - Odit sunt.
+                        - Aperiam laboriosam velit sit reiciendis harum itaque.
+                  complete: false
+                  decisions:
+                    - addresses_finding_id: Ut corrupti labore.
+                      architect_view: Voluptas id rem possimus doloribus.
+                      flow_key: "4"
+                      key: 9b
+                      options:
+                        - commitment: Voluptatibus quod provident nobis quos.
+                          deltas:
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                          draft: true
+                          label: xb
+                          no_structural_change: true
+                          summary: Alias qui voluptatum reprehenderit omnis.
+                        - commitment: Voluptatibus quod provident nobis quos.
+                          deltas:
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                          draft: true
+                          label: xb
+                          no_structural_change: true
+                          summary: Alias qui voluptatum reprehenderit omnis.
+                        - commitment: Voluptatibus quod provident nobis quos.
+                          deltas:
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                          draft: true
+                          label: xb
+                          no_structural_change: true
+                          summary: Alias qui voluptatum reprehenderit omnis.
+                      prompt: Fugiat praesentium minima.
+                      step_key: Nihil dignissimos quod.
+                    - addresses_finding_id: Ut corrupti labore.
+                      architect_view: Voluptas id rem possimus doloribus.
+                      flow_key: "4"
+                      key: 9b
+                      options:
+                        - commitment: Voluptatibus quod provident nobis quos.
+                          deltas:
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                          draft: true
+                          label: xb
+                          no_structural_change: true
+                          summary: Alias qui voluptatum reprehenderit omnis.
+                        - commitment: Voluptatibus quod provident nobis quos.
+                          deltas:
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                          draft: true
+                          label: xb
+                          no_structural_change: true
+                          summary: Alias qui voluptatum reprehenderit omnis.
+                        - commitment: Voluptatibus quod provident nobis quos.
+                          deltas:
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                          draft: true
+                          label: xb
+                          no_structural_change: true
+                          summary: Alias qui voluptatum reprehenderit omnis.
+                      prompt: Fugiat praesentium minima.
+                      step_key: Nihil dignissimos quod.
+                    - addresses_finding_id: Ut corrupti labore.
+                      architect_view: Voluptas id rem possimus doloribus.
+                      flow_key: "4"
+                      key: 9b
+                      options:
+                        - commitment: Voluptatibus quod provident nobis quos.
+                          deltas:
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                          draft: true
+                          label: xb
+                          no_structural_change: true
+                          summary: Alias qui voluptatum reprehenderit omnis.
+                        - commitment: Voluptatibus quod provident nobis quos.
+                          deltas:
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                          draft: true
+                          label: xb
+                          no_structural_change: true
+                          summary: Alias qui voluptatum reprehenderit omnis.
+                        - commitment: Voluptatibus quod provident nobis quos.
+                          deltas:
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                          draft: true
+                          label: xb
+                          no_structural_change: true
+                          summary: Alias qui voluptatum reprehenderit omnis.
+                      prompt: Fugiat praesentium minima.
+                      step_key: Nihil dignissimos quod.
+                    - addresses_finding_id: Ut corrupti labore.
+                      architect_view: Voluptas id rem possimus doloribus.
+                      flow_key: "4"
+                      key: 9b
+                      options:
+                        - commitment: Voluptatibus quod provident nobis quos.
+                          deltas:
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                          draft: true
+                          label: xb
+                          no_structural_change: true
+                          summary: Alias qui voluptatum reprehenderit omnis.
+                        - commitment: Voluptatibus quod provident nobis quos.
+                          deltas:
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                          draft: true
+                          label: xb
+                          no_structural_change: true
+                          summary: Alias qui voluptatum reprehenderit omnis.
+                        - commitment: Voluptatibus quod provident nobis quos.
+                          deltas:
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                          draft: true
+                          label: xb
+                          no_structural_change: true
+                          summary: Alias qui voluptatum reprehenderit omnis.
+                      prompt: Fugiat praesentium minima.
+                      step_key: Nihil dignissimos quod.
+                  description: At doloribus ut laudantium commodi assumenda.
+                  diagram_view_key: yfn
+                  examples:
+                    - branch_label: zyh
+                      diagram_view_key: o
+                      expect: Sed quam.
+                      input: Minima laboriosam.
+                      key: s
+                      step_values:
+                        Itaque omnis omnis qui voluptas qui eum.: Asperiores atque.
+                      title: Quo expedita quis assumenda nemo labore.
+                      verification_kind: model_judged
+                    - branch_label: zyh
+                      diagram_view_key: o
+                      expect: Sed quam.
+                      input: Minima laboriosam.
+                      key: s
+                      step_values:
+                        Itaque omnis omnis qui voluptas qui eum.: Asperiores atque.
+                      title: Quo expedita quis assumenda nemo labore.
+                      verification_kind: model_judged
+                    - branch_label: zyh
+                      diagram_view_key: o
+                      expect: Sed quam.
+                      input: Minima laboriosam.
+                      key: s
+                      step_values:
+                        Itaque omnis omnis qui voluptas qui eum.: Asperiores atque.
+                      title: Quo expedita quis assumenda nemo labore.
+                      verification_kind: model_judged
+                  key: rgy
+                  steps:
+                    - actor_key: Veritatis doloribus vero illum iste saepe.
+                      after:
+                        - Qui tenetur ut voluptas vero.
+                        - Delectus est aliquam tenetur.
+                      agent_id: "6"
+                      area_key: Ut harum non.
+                      assumptions:
+                        - Dicta ut quas error tenetur dolorem voluptatibus.
+                        - Alias quis minus est.
+                      branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
+                      by_agent: Molestias autem illo dicta aliquam nobis.
+                      calls:
+                        - mcp_tool: a
+                          operation: 6yi
+                          service_key: s
+                        - mcp_tool: a
+                          operation: 6yi
+                          service_key: s
+                      chapter: Voluptatem ad dolore maxime.
+                      description: Excepturi illum iste voluptatem mollitia odit harum.
+                      dispatches:
+                        - job_type: ff
+                          pool_key: tr
+                        - job_type: ff
+                          pool_key: tr
+                      is_outcome: true
+                      key: 90i
+                      kind: trigger
+                      processes:
+                        - job_type: ff
+                          pool_key: tr
+                        - job_type: ff
+                          pool_key: tr
+                      publishes:
+                        - stream_key: f
+                          topic: l1u
+                        - stream_key: f
+                          topic: l1u
+                      requires_confirmation: true
+                      sees: Molestiae aspernatur.
+                      summary: Ipsa ut incidunt ut.
+                      uses_tools:
+                        - Libero voluptatibus qui quos est.
+                        - Quaerat qui dignissimos neque voluptas velit.
+                        - Dolore sit occaecati doloremque culpa iure omnis.
+                        - Beatae molestias voluptatum reprehenderit.
+                      when: Fuga rerum eius id incidunt et.
+                    - actor_key: Veritatis doloribus vero illum iste saepe.
+                      after:
+                        - Qui tenetur ut voluptas vero.
+                        - Delectus est aliquam tenetur.
+                      agent_id: "6"
+                      area_key: Ut harum non.
+                      assumptions:
+                        - Dicta ut quas error tenetur dolorem voluptatibus.
+                        - Alias quis minus est.
+                      branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
+                      by_agent: Molestias autem illo dicta aliquam nobis.
+                      calls:
+                        - mcp_tool: a
+                          operation: 6yi
+                          service_key: s
+                        - mcp_tool: a
+                          operation: 6yi
+                          service_key: s
+                      chapter: Voluptatem ad dolore maxime.
+                      description: Excepturi illum iste voluptatem mollitia odit harum.
+                      dispatches:
+                        - job_type: ff
+                          pool_key: tr
+                        - job_type: ff
+                          pool_key: tr
+                      is_outcome: true
+                      key: 90i
+                      kind: trigger
+                      processes:
+                        - job_type: ff
+                          pool_key: tr
+                        - job_type: ff
+                          pool_key: tr
+                      publishes:
+                        - stream_key: f
+                          topic: l1u
+                        - stream_key: f
+                          topic: l1u
+                      requires_confirmation: true
+                      sees: Molestiae aspernatur.
+                      summary: Ipsa ut incidunt ut.
+                      uses_tools:
+                        - Libero voluptatibus qui quos est.
+                        - Quaerat qui dignissimos neque voluptas velit.
+                        - Dolore sit occaecati doloremque culpa iure omnis.
+                        - Beatae molestias voluptatum reprehenderit.
+                      when: Fuga rerum eius id incidunt et.
+                    - actor_key: Veritatis doloribus vero illum iste saepe.
+                      after:
+                        - Qui tenetur ut voluptas vero.
+                        - Delectus est aliquam tenetur.
+                      agent_id: "6"
+                      area_key: Ut harum non.
+                      assumptions:
+                        - Dicta ut quas error tenetur dolorem voluptatibus.
+                        - Alias quis minus est.
+                      branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
+                      by_agent: Molestias autem illo dicta aliquam nobis.
+                      calls:
+                        - mcp_tool: a
+                          operation: 6yi
+                          service_key: s
+                        - mcp_tool: a
+                          operation: 6yi
+                          service_key: s
+                      chapter: Voluptatem ad dolore maxime.
+                      description: Excepturi illum iste voluptatem mollitia odit harum.
+                      dispatches:
+                        - job_type: ff
+                          pool_key: tr
+                        - job_type: ff
+                          pool_key: tr
+                      is_outcome: true
+                      key: 90i
+                      kind: trigger
+                      processes:
+                        - job_type: ff
+                          pool_key: tr
+                        - job_type: ff
+                          pool_key: tr
+                      publishes:
+                        - stream_key: f
+                          topic: l1u
+                        - stream_key: f
+                          topic: l1u
+                      requires_confirmation: true
+                      sees: Molestiae aspernatur.
+                      summary: Ipsa ut incidunt ut.
+                      uses_tools:
+                        - Libero voluptatibus qui quos est.
+                        - Quaerat qui dignissimos neque voluptas velit.
+                        - Dolore sit occaecati doloremque culpa iure omnis.
+                        - Beatae molestias voluptatum reprehenderit.
+                      when: Fuga rerum eius id incidunt et.
+                    - actor_key: Veritatis doloribus vero illum iste saepe.
+                      after:
+                        - Qui tenetur ut voluptas vero.
+                        - Delectus est aliquam tenetur.
+                      agent_id: "6"
+                      area_key: Ut harum non.
+                      assumptions:
+                        - Dicta ut quas error tenetur dolorem voluptatibus.
+                        - Alias quis minus est.
+                      branch_label: Asperiores vel ipsa ut molestiae in voluptatem.
+                      by_agent: Molestias autem illo dicta aliquam nobis.
+                      calls:
+                        - mcp_tool: a
+                          operation: 6yi
+                          service_key: s
+                        - mcp_tool: a
+                          operation: 6yi
+                          service_key: s
+                      chapter: Voluptatem ad dolore maxime.
+                      description: Excepturi illum iste voluptatem mollitia odit harum.
+                      dispatches:
+                        - job_type: ff
+                          pool_key: tr
+                        - job_type: ff
+                          pool_key: tr
+                      is_outcome: true
+                      key: 90i
+                      kind: trigger
+                      processes:
+                        - job_type: ff
+                          pool_key: tr
+                        - job_type: ff
+                          pool_key: tr
+                      publishes:
+                        - stream_key: f
+                          topic: l1u
+                        - stream_key: f
+                          topic: l1u
+                      requires_confirmation: true
+                      sees: Molestiae aspernatur.
+                      summary: Ipsa ut incidunt ut.
+                      uses_tools:
+                        - Libero voluptatibus qui quos est.
+                        - Quaerat qui dignissimos neque voluptas velit.
+                        - Dolore sit occaecati doloremque culpa iure omnis.
+                        - Beatae molestias voluptatum reprehenderit.
                       when: Fuga rerum eius id incidunt et.
                   story: yro
                   title: Ex corrupti.
@@ -92503,6 +92927,9 @@ definitions:
                       return_schema: Repellat maxime.
                       text_only_args_schema: Enim est totam.
                       toolset: Minima asperiores perspiciatis facere tenetur quae et.
+                      work:
+                        type: unspecified
+                        value: {}
                     - args_schema: Optio quis vel reiciendis sapiente magnam officiis.
                       bounded_result: false
                       description: Corporis rerum consequatur.
@@ -92525,6 +92952,9 @@ definitions:
                       return_schema: Repellat maxime.
                       text_only_args_schema: Enim est totam.
                       toolset: Minima asperiores perspiciatis facere tenetur quae et.
+                      work:
+                        type: unspecified
+                        value: {}
                   agents:
                     - agent_id: Rerum excepturi.
                       cache_after_system: true
@@ -93002,6 +93432,9 @@ definitions:
                       return_schema: Repellat maxime.
                       text_only_args_schema: Enim est totam.
                       toolset: Minima asperiores perspiciatis facere tenetur quae et.
+                      work:
+                        type: unspecified
+                        value: {}
                     - args_schema: Optio quis vel reiciendis sapiente magnam officiis.
                       bounded_result: false
                       description: Corporis rerum consequatur.
@@ -93024,6 +93457,9 @@ definitions:
                       return_schema: Repellat maxime.
                       text_only_args_schema: Enim est totam.
                       toolset: Minima asperiores perspiciatis facere tenetur quae et.
+                      work:
+                        type: unspecified
+                        value: {}
                   agents:
                     - agent_id: Rerum excepturi.
                       cache_after_system: true
@@ -93554,6 +93990,23 @@ definitions:
                   view_key: "1"
                 - title: Consequatur vel voluptates aut.
                   view_key: "1"
+            tool_usage:
+                - flow_keys:
+                    - Minus similique.
+                    - Sed ipsum eius.
+                    - Iusto totam tempore exercitationem.
+                  service_key: "6e1"
+                  tool:
+                    type: agent
+                    value: w2h
+                - flow_keys:
+                    - Minus similique.
+                    - Sed ipsum eius.
+                    - Iusto totam tempore exercitationem.
+                  service_key: "6e1"
+                  tool:
+                    type: agent
+                    value: w2h
             trace_ticks:
                 - branch_label: Laudantium non.
                   example_key: Dicta explicabo saepe.
@@ -93677,6 +94130,7 @@ definitions:
             - defects_to_recheck
             - trace_ticks
             - service_contracts
+            - tool_usage
             - new_service_code
             - pulse_streams
             - pulse_pools
@@ -94045,6 +94499,70 @@ definitions:
                 value: b3ce9e25d1f76b9abcc03c63b669898400f1bc79e8e3a5d941b43623ee92da5d
         required:
             - target
+    StudioToolUsage:
+        title: StudioToolUsage
+        type: object
+        properties:
+            flow_keys:
+                type: array
+                items:
+                    type: string
+                    example: Minus similique.
+                description: Distinct finished flows that use this action, in flow order. Empty when none uses it.
+                example:
+                    - Minus similique.
+                    - Sed ipsum eius.
+                    - Iusto totam tempore exercitationem.
+            service_key:
+                type: string
+                description: Service containing the action's contract.
+                example: "6e1"
+                minLength: 1
+            tool:
+                type: object
+                description: Exact action referenced by the finished flows.
+                example:
+                    type: agent
+                    value: w2h
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - agent
+                        value:
+                            type: string
+                            minLength: 1
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - mcp
+                        value:
+                            type: string
+                            minLength: 1
+                      required:
+                        - type
+                        - value
+        description: Flows that document an action offered to an inside or outside agent.
+        example:
+            flow_keys:
+                - Minus similique.
+                - Sed ipsum eius.
+                - Iusto totam tempore exercitationem.
+            service_key: "6e1"
+            tool:
+                type: agent
+                value: w2h
+        required:
+            - service_key
+            - tool
+            - flow_keys
     StudioWireField:
         title: StudioWireField
         type: object
@@ -98776,6 +99294,68 @@ definitions:
                 type: string
                 description: Compiler-selected toolset registration route.
                 example: Minima asperiores perspiciatis facere tenetur quae et.
+            work:
+                type: object
+                description: Where the compiled tool declaration sends its work. This describes the design, without inferring runtime behavior.
+                example:
+                    type: unspecified
+                    value: {}
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - agent
+                        value:
+                            $ref: '#/definitions/AgentToolWork'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - method
+                        value:
+                            $ref: '#/definitions/MethodToolWork'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - mcp
+                        value:
+                            $ref: '#/definitions/MCPToolWork'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - outside_design
+                        value:
+                            $ref: '#/definitions/ExternalToolWork'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - unspecified
+                        value:
+                            $ref: '#/definitions/UnspecifiedToolWork'
+                      required:
+                        - type
+                        - value
         description: Evaluated Goa-AI tool contract summary surfaced at Checkpoint 2.
         example:
             args_schema: Optio quis vel reiciendis sapiente magnam officiis.
@@ -98800,6 +99380,9 @@ definitions:
             return_schema: Repellat maxime.
             text_only_args_schema: Enim est totam.
             toolset: Minima asperiores perspiciatis facere tenetur quae et.
+            work:
+                type: unspecified
+                value: {}
         required:
             - id
             - toolset
@@ -98811,6 +99394,7 @@ definitions:
             - requires_confirmation
             - requires_ui
             - bounded_result
+            - work
     ToolInputBinding:
         title: ToolInputBinding
         type: object
@@ -100920,6 +101504,11 @@ definitions:
             reason: storage
         required:
             - reason
+    UnspecifiedToolWork:
+        title: UnspecifiedToolWork
+        type: object
+        description: The design does not say what handles the action.
+        example: {}
     UnsubmittedBrief:
         title: UnsubmittedBrief
         type: object

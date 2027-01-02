@@ -34,6 +34,75 @@ const refusal = {
   change_id: "refunds",
   brief: { submitted_at: "2026-11-14T08:00:00Z" },
 };
+
+test("flow actions identify a later agent on the same path and retain the exact contract address", () => {
+  const { flowStepActions, toolWorkNote } = bundleChannelModule("src/domain/flow-actions.ts");
+  const { workspaceURL, addressFromURL } = bundleChannelModule("src/domain/journey.ts");
+  const { contractFlowAddress } = bundleChannelModule("src/features/inspect/flow-tool-usage.tsx");
+  const chosen = { id: "ops.triage/answers.read", name: "find_cause", description: "Find the cause.",
+    requires_confirmation: false, work: { type: "agent", value: { agent_id: "research.primary", name: "Research" } } };
+  const flow = { key: "investigate", steps: [
+    { key: "start", after: [] },
+    { key: "ask", area_key: "incident", agent_id: "ops.triage", uses_tools: ["answers.read"], when: "start", after: [], calls: [] },
+    { key: "sibling", agent_id: "research.primary", after: ["start"] },
+    { key: "result", agent_id: "research.alternate", after: ["ask"] },
+  ] };
+  const snapshot = {
+    areas: [{ key: "incident", container_key: "commander" }],
+    service_contracts: [{ service_key: "ops", title: "Operations", container_key: "commander", agent_tools: [chosen], agents: [] }],
+  };
+  assert.deepEqual(JSON.parse(JSON.stringify(flowStepActions(snapshot, flow, flow.steps[1]))), [{
+    serviceKey: "ops", key: chosen.id, name: "Find cause", description: chosen.description,
+    work: "Handled by Research · steps not shown in this flow", declaresConfirmation: false,
+  }]);
+  flow.steps[3].agent_id = "research.primary";
+  assert.equal(flowStepActions(snapshot, flow, flow.steps[1])[0].work, "Handled by Research");
+  const method = { work: { type: "method", value: { service_key: "ops", method: "check" } } };
+  assert.equal(toolWorkNote(snapshot, method), "Calls Operations (check)");
+  assert.equal(toolWorkNote(snapshot, method, new Set()), undefined);
+  const contract = { kind: "project-design", design: { kind: "contracts", serviceKey: "ops", exposure: chosen.id,
+    fromFlow: { kind: "step", flowKey: "investigate", stepKey: "ask",
+      walk: { path: { kind: "example", key: "reopen" }, diagram: "system" } } } };
+  const route = addressFromURL(new URL(workspaceURL(contract), "https://example.test").search);
+  assert.deepEqual(JSON.parse(JSON.stringify(route.design.fromFlow)), contract.design.fromFlow);
+  assert.equal(route.design.exposure, chosen.id);
+  const returned = contractFlowAddress(route.design, (design) => ({ kind: "change", id: "request", proposal: { revision: "saved", design } }));
+  assert.deepEqual(JSON.parse(JSON.stringify(returned.proposal.walk)), {
+    kind: "flow", flowKey: "investigate", stepKey: "ask", path: { kind: "example", key: "reopen" }, diagram: "system",
+    focusTool: JSON.stringify(["ops", chosen.id]),
+  });
+  for (const flowKey of [undefined, "investigate"]) {
+    const fromFlow = { kind: "unused", flowKey };
+    const unused = { ...contract, design: { ...contract.design, fromFlow } };
+    const opened = addressFromURL(new URL(workspaceURL(unused), "https://example.test").search);
+    assert.deepEqual(JSON.parse(JSON.stringify(opened.design.fromFlow)), JSON.parse(JSON.stringify(fromFlow)));
+  }
+});
+
+test("a flow action shows the approval badge only for the tool's declared gate", () => {
+  const React = requirePageTestDependency("react");
+  const { renderToStaticMarkup } = requirePageTestDependency("react-dom/server");
+  const { FlowActions } = bundleChannelModule("src/ui/flow-actions.tsx");
+  const flow = { key: "rollback", steps: [] };
+  const step = { key: "ask", area_key: "incident", agent_id: "ops.triage", uses_tools: ["actions.rollback"],
+    calls: [], requires_confirmation: true };
+  const tool = { id: "ops.triage/actions.rollback", name: "rollback", requires_confirmation: false,
+    work: { type: "unspecified", value: {} } };
+  const diagnostic = { flow_key: flow.key, step_key: step.key, message: "Rollback does not declare Confirmation." };
+  const snapshot = {
+    areas: [{ key: "incident", container_key: "commander" }],
+    service_contracts: [{ service_key: "ops", container_key: "commander", agent_tools: [tool] }],
+    diagnostics: [diagnostic],
+  };
+  const render = () => renderToStaticMarkup(React.createElement(FlowActions, {
+    snapshot, flow, step, address: (design) => ({ kind: "project-design", design }), onNavigate() {},
+  }));
+  assert.match(render(), /Rollback does not declare Confirmation\./);
+  assert.doesNotMatch(render(), /Asks a person first|Before running/);
+  tool.requires_confirmation = true;
+  snapshot.diagnostics = [];
+  assert.match(render(), /Asks a person first/);
+});
 const standardError = {
   name: "conflict", id: "test-conflict", message: "The request was refused.",
   fault: false, temporary: false, timeout: false,
@@ -8666,7 +8735,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const minimalDesignSnapshot = {
     subject_kind: "proposal", head_commit: startCommit, repository_document_commit: startCommit, head_verified: false, stale: false, refresh_state: "succeeded",
     areas: [], layout_json: "", model_json: "", trace_ticks: [],
-    flows: [], proposal_flow_keys: [], services_views: [], system_context_views: [], landscape_views: [],
+    flows: [], proposal_flow_keys: [], tool_usage: [], services_views: [], system_context_views: [], landscape_views: [],
     service_contracts: [], pulse_streams: [], pulse_pools: [], decisions: [],
     decision_answers: [], decision_removals: [],
     skeptic_findings: [], skeptic_status: "pending", defects_to_recheck: [],
@@ -14744,7 +14813,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     layout_json: "{}",
     system_context_views: [], landscape_views: [],
     services_views: [],
-    proposal_flow_keys: [],
+    proposal_flow_keys: [], tool_usage: [],
     diagnostics: [],
     based_on: [],
     agreed_predecessors: [],
@@ -17976,7 +18045,7 @@ test("a flow title starts the reader at that flow's heading and All flows return
   try {
     const { ProposalFlows } = bundleChannelModule("src/features/proposal/proposal-preview.tsx", new Map(), runtime);
     const { flowTitleQualifiers } = bundleChannelModule("src/domain/flow-titles.ts", new Map(), runtime);
-    const step = (key, summary) => ({ key, kind: "happens", summary, is_outcome: false, requires_confirmation: false,
+    const step = (key, summary) => ({ key, kind: "happens", summary, is_outcome: false, uses_tools: [], requires_confirmation: false,
       after: [], assumptions: [], calls: [], dispatches: [], processes: [], publishes: [] });
     // Fifteen flows, the last of them fifteen steps long, reach well past one
     // screen. The last two read alike: flow 14's own title is "Review · Returns",
@@ -19964,8 +20033,8 @@ test("cross-view recovery uses keyed mounted editors, retained source addresses,
   const flowA = {
     key: "flow-changed", title: "Changed flow", complete: true,
     steps: [
-      { key: "s1", summary: "Verify approval", after: [], assumptions: ["Keep audit log"] },
-      { key: "s2", summary: "Send receipt", after: ["s1"], assumptions: [] },
+      { key: "s1", summary: "Verify approval", after: [], assumptions: ["Keep audit log"], calls: [], uses_tools: [] },
+      { key: "s2", summary: "Send receipt", after: ["s1"], assumptions: [], calls: [], uses_tools: [] },
     ],
     examples: [
       { key: "case-a", title: "Case A", input: "Input A", expect: "Expect A" },
@@ -19975,7 +20044,7 @@ test("cross-view recovery uses keyed mounted editors, retained source addresses,
   };
   const flowUnchanged = {
     key: "flow-unchanged", title: "Unchanged flow", complete: true,
-    steps: [{ key: "u1", summary: "Unchanged step", after: [], assumptions: [] }],
+    steps: [{ key: "u1", summary: "Unchanged step", after: [], assumptions: [], calls: [], uses_tools: [] }],
     examples: [{ key: "ex-1", title: "Unchanged case", input: "In U", expect: "Out U" }],
     branches: [],
   };
@@ -19987,7 +20056,7 @@ test("cross-view recovery uses keyed mounted editors, retained source addresses,
   ];
   const makeSnapshot = () => ({
     change_id: "chg-1", request_revision: "rev-1", subject_kind: "proposal", compared_with: "confirmed_revision",
-    actors: [], areas: [], flows: [flowA, flowUnchanged], trace_ticks: traceTicks,
+    actors: [], areas: [], flows: [flowA, flowUnchanged], trace_ticks: traceTicks, diagnostics: [], tool_usage: [],
     decisions: [{
       key: "dec-1", prompt: "Rollout policy?", assessment: { standing: { kind: "new" } },
       options: [{ label: "Canary", detail: "Staged rollout", in_draft: true }, { label: "Immediate", detail: "Full deploy", in_draft: false }],
@@ -22390,7 +22459,7 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     layout_json: "",
     agreed_predecessors: [],
     based_on: [],
-    proposal_flow_keys: ["place_order"],
+    proposal_flow_keys: ["place_order"], tool_usage: [],
     new_service_code: [],
     changes: [],
     diagnostics: [],
@@ -22917,8 +22986,8 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
       branches: [],
       examples: [],
       steps: [
-        { key: "s-start", kind: "trigger", summary: "Shopper submits checkout", actor_key: "shopper", area_key: "area-orders", after: [], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [], is_outcome: false, requires_confirmation: false },
-        { key: "s-auth", kind: "happens", summary: "Authorize payment", area_key: "area-orders", after: ["s-start"], assumptions: [], calls: [{ service_key: "billing", operation: "authorize" }], publishes: [{ stream_key: "order_events", topic: "order.created" }], dispatches: [], processes: [], is_outcome: false, requires_confirmation: false },
+        { key: "s-start", kind: "trigger", summary: "Shopper submits checkout", actor_key: "shopper", area_key: "area-orders", after: [], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [], is_outcome: false, uses_tools: [], requires_confirmation: false },
+        { key: "s-auth", kind: "happens", summary: "Authorize payment", area_key: "area-orders", after: ["s-start"], assumptions: [], calls: [{ service_key: "billing", operation: "authorize" }], publishes: [{ stream_key: "order_events", topic: "order.created" }], dispatches: [], processes: [], is_outcome: false, uses_tools: [], requires_confirmation: false },
       ],
     }, {
       key: "resolve_short_payment",
@@ -22930,8 +22999,8 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
       branches: [],
       examples: [],
       steps: [
-        { key: "r-start", kind: "trigger", summary: "Billing flags short payment", actor_key: "billing", after: [], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [], is_outcome: false, requires_confirmation: false },
-        { key: "r-confirm", kind: "happens", summary: "Shopper confirms replacement card", actor_key: "shopper", after: ["r-start"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [], is_outcome: true, requires_confirmation: false },
+        { key: "r-start", kind: "trigger", summary: "Billing flags short payment", actor_key: "billing", after: [], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [], is_outcome: false, uses_tools: [], requires_confirmation: false },
+        { key: "r-confirm", kind: "happens", summary: "Shopper confirms replacement card", actor_key: "shopper", after: ["r-start"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [], is_outcome: true, uses_tools: [], requires_confirmation: false },
       ],
     }],
     trace_ticks: [{
@@ -22978,7 +23047,7 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
         methods: extraMethods,
         types: [],
         agents: [{ agent_id: "order_advisor", max_tool_calls: 6, max_execution_seconds: 30, max_recovery_turns: 2 }],
-        agent_tools: [{ id: "t1", name: "lookup_order", toolset: "orders", description: "Looks up an order.", args_schema: "{}", return_schema: "{}", requires_confirmation: false, bounded_result: true }],
+        agent_tools: [{ id: "t1", name: "lookup_order", toolset: "orders", work: { type: "unspecified", value: {} }, description: "Looks up an order.", args_schema: "{}", return_schema: "{}", requires_confirmation: false, bounded_result: true }],
         publishes: [
           { stream_key: "order_events", topic: "order.created" },
           { stream_key: "order_events", topic: "order.cancelled" },
@@ -23488,8 +23557,8 @@ test("Incidents diagram arrows isolate sibling calls, Pulse events/jobs, and der
       complete: true,
       decisions: [], branches: [], examples: [],
       steps: [
-        { key: "agent_triages", kind: "reaction", summary: "Incident Commander inspects bounded error spans and proposes rollback", area_key: "autonomous_mitigation", after: [], assumptions: [], calls: [{ service_key: "intake", operation: "read_error_spans" }], publishes: [], dispatches: [], processes: [], is_outcome: false, requires_confirmation: false },
-        { key: "execute_rollback", kind: "reaction", summary: "Deploy controller rolls back suspect canary after responder confirmation", area_key: "autonomous_mitigation", after: ["agent_triages"], assumptions: [], calls: [], publishes: [{ stream_key: "incident_events", topic: "mitigation.completed" }], dispatches: [], processes: [], is_outcome: true, requires_confirmation: true },
+        { key: "agent_triages", kind: "reaction", summary: "Incident Commander inspects bounded error spans and proposes rollback", area_key: "autonomous_mitigation", after: [], assumptions: [], calls: [{ service_key: "intake", operation: "read_error_spans" }], publishes: [], dispatches: [], processes: [], is_outcome: false, uses_tools: [], requires_confirmation: false },
+        { key: "execute_rollback", kind: "reaction", summary: "Deploy controller rolls back suspect canary after responder confirmation", area_key: "autonomous_mitigation", after: ["agent_triages"], assumptions: [], calls: [], publishes: [{ stream_key: "incident_events", topic: "mitigation.completed" }], dispatches: [], processes: [], is_outcome: true, uses_tools: [], requires_confirmation: true },
       ],
     }],
     trace_ticks: [
@@ -26602,8 +26671,8 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     complete: true,
     decisions: [],
     steps: [
-      { key: "s1", branch_label: "payment_declined", kind: "trigger", summary: "Retry payment", is_outcome: false, requires_confirmation: false, after: [], assumptions: [], calls: [], dispatches: [], processes: [], publishes: [] },
-      { key: "s2", branch_label: "payment_declined", kind: "happens", summary: "Notify buyer", is_outcome: true, requires_confirmation: false, after: ["s1"], assumptions: [], calls: [], dispatches: [], processes: [], publishes: [] },
+      { key: "s1", branch_label: "payment_declined", kind: "trigger", summary: "Retry payment", is_outcome: false, uses_tools: [], requires_confirmation: false, after: [], assumptions: [], calls: [], dispatches: [], processes: [], publishes: [] },
+      { key: "s2", branch_label: "payment_declined", kind: "happens", summary: "Notify buyer", is_outcome: true, uses_tools: [], requires_confirmation: false, after: ["s1"], assumptions: [], calls: [], dispatches: [], processes: [], publishes: [] },
     ],
     branches: [{ label: "payment_declined", step_keys: ["s1", "s2"] }],
     examples: [{ key: "ex1", title: "Card fails once", input: "Declined card", expect: "Buyer notified", branch_label: "payment_declined", verification_kind: "deterministic", step_values: {} }],
@@ -26614,6 +26683,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       areas: [],
       service_contracts: [],
       flows: [branchFlow],
+      diagnostics: [],
       decisions: [],
       decision_removals: [],
       decision_answers: [],
@@ -26981,7 +27051,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       compared_with: "none",
       stale: false,
       refresh_state: "ready",
-      proposal_flow_keys: [],
+      proposal_flow_keys: [], tool_usage: [],
       areas: [],
       flows: [],
       service_contracts: [],
@@ -27107,7 +27177,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       compared_with: "none",
       stale: false,
       refresh_state: "ready",
-      proposal_flow_keys: [],
+      proposal_flow_keys: [], tool_usage: [],
       areas: [],
       flows: [],
       service_contracts: [],
@@ -27166,7 +27236,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       compared_with: "none",
       stale: false,
       refresh_state: "ready",
-      proposal_flow_keys: [],
+      proposal_flow_keys: [], tool_usage: [],
       areas: [],
       flows: [],
       service_contracts: [],
@@ -27515,7 +27585,7 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
     stale: false,
     refresh_state: "ready",
     proposal_view_key: "services",
-    proposal_flow_keys: ["checkout"],
+    proposal_flow_keys: ["checkout"], tool_usage: [],
     areas: [],
     flows: [{
       key: "checkout",
@@ -31862,9 +31932,9 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
       complete: true,
       diagram_view_key: "single-svc",
       steps: [
-        { key: "s1", actor_key: "library_member", kind: "trigger", summary: "Search catalog", is_outcome: false, requires_confirmation: false, after: [], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
-        { key: "s2", kind: "happens", summary: "See results", is_outcome: true, requires_confirmation: false, after: ["s1"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
-        { key: "b1", branch_label: "record_is_missing", kind: "happens", summary: "Show empty note", is_outcome: true, requires_confirmation: false, after: ["s1"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
+        { key: "s1", actor_key: "library_member", kind: "trigger", summary: "Search catalog", is_outcome: false, uses_tools: [], requires_confirmation: false, after: [], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
+        { key: "s2", kind: "happens", summary: "See results", is_outcome: true, uses_tools: [], requires_confirmation: false, after: ["s1"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
+        { key: "b1", branch_label: "record_is_missing", kind: "happens", summary: "Show empty note", is_outcome: true, uses_tools: [], requires_confirmation: false, after: ["s1"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
       ],
       branches: [{ label: "record_is_missing", diagram_view_key: "single-note", step_keys: ["b1"] }],
       examples: [{ key: "ex1", title: "Happy search", input: "Query", expect: "Results", verification_kind: "deterministic", step_values: {} }],
@@ -31877,8 +31947,8 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
       complete: true,
       diagram_view_key: "multi-svc",
       steps: [
-        { key: "m1", kind: "trigger", summary: "Ask status", is_outcome: false, requires_confirmation: false, after: [], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
-        { key: "m2", kind: "happens", summary: "Confirm pickup", is_outcome: true, requires_confirmation: false, after: ["m1"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
+        { key: "m1", kind: "trigger", summary: "Ask status", is_outcome: false, uses_tools: [], requires_confirmation: false, after: [], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
+        { key: "m2", kind: "happens", summary: "Confirm pickup", is_outcome: true, uses_tools: [], requires_confirmation: false, after: ["m1"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
       ],
       branches: [],
       examples: [],
@@ -31903,7 +31973,7 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     head_verified: true,
     layout_json: "{}",
     model_json: modelJson,
-    proposal_flow_keys: [],
+    proposal_flow_keys: [], tool_usage: [],
     areas: [
       { key: "a1", title: "Catalog search", story: "Catalog discovery", container_key: "catalog", owned_state: [] },
       { key: "a2", title: "Copy availability", story: "Catalog discovery", container_key: "catalog", owned_state: [] },
@@ -32113,7 +32183,7 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
       story: "Member loans",
       steps: [
         ...flowsFixture[1].steps,
-        { key: "mb1", branch_label: "record_is_missing", kind: "happens", summary: "Show missing pickup note", is_outcome: true, requires_confirmation: false, after: ["m1"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
+        { key: "mb1", branch_label: "record_is_missing", kind: "happens", summary: "Show missing pickup note", is_outcome: true, uses_tools: [], requires_confirmation: false, after: ["m1"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
       ],
       branches: [{ label: "record_is_missing", step_keys: ["mb1"] }],
     },
@@ -32123,8 +32193,8 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
       story: "Catalog discovery",
       complete: true,
       steps: [
-        { key: "e1", kind: "trigger", summary: "Open editions", is_outcome: false, requires_confirmation: false, after: [], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
-        { key: "e2", kind: "happens", summary: "List editions", is_outcome: true, requires_confirmation: false, after: ["e1"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
+        { key: "e1", kind: "trigger", summary: "Open editions", is_outcome: false, uses_tools: [], requires_confirmation: false, after: [], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
+        { key: "e2", kind: "happens", summary: "List editions", is_outcome: true, uses_tools: [], requires_confirmation: false, after: ["e1"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
       ],
       branches: [],
       examples: [],
@@ -34164,7 +34234,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
         work: buildStageWork(target, saved, roles, activity),
         buildDesign: { targetID: target.target.id, snapshot: {
           service_contracts: [{ service_key: "catalog", title: "Catalog" }, { service_key: "loans", title: "Loans" }],
-          flows: [], areas: [], services_views: [], proposal_flow_keys: [],
+          flows: [], areas: [], services_views: [], proposal_flow_keys: [], tool_usage: [],
         } },
         testFindings: null, subjectError: null, buildAvailability: "available", buildRunAction: "available", disconnected: false,
         workspace: {
@@ -35264,7 +35334,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
     ],
   };
   const renderFlowQuestions = (openDecisionKeys) => renderToStaticMarkup(React.createElement(FlowStepLane, {
-    flow, snapshot: decisionSnap, heading: "Catalog", openDecisionKeys,
+    flow, snapshot: { ...decisionSnap, diagnostics: [] }, heading: "Catalog", openDecisionKeys,
     contractAddress: () => ({ kind: "project" }), onNavigate: () => {},
   }));
   const questionHtml = renderFlowQuestions(new Set(["d_open"]));
@@ -36507,7 +36577,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       service_contracts: [],
       services_views: [],
       system_context_views: [], landscape_views: [],
-      proposal_flow_keys: [],
+      proposal_flow_keys: [], tool_usage: [],
       based_on: [],
       agreed_predecessors: [],
       changes: [],
@@ -37355,7 +37425,7 @@ test("diagram details name the systems the Model records and stay silent when on
 
 test("empty flows tab shows one explanation and no search chrome", async () => {
   const snapshot = {
-    flows: [], areas: [], service_contracts: [], decisions: [], model_json: undefined, trace_ticks: [],
+    flows: [], areas: [], service_contracts: [], decisions: [], model_json: undefined, trace_ticks: [], tool_usage: [],
     refresh_state: "succeeded",
   };
   const { text, rootElement, cleanup, rerender } = await renderInspectComponent(
@@ -37383,7 +37453,7 @@ test("empty flows tab shows one explanation and no search chrome", async () => {
 
 test("populated flows tab keeps its filter", async () => {
   const snapshot = {
-    areas: [], service_contracts: [], decisions: [], model_json: undefined, trace_ticks: [],
+    areas: [], service_contracts: [], decisions: [], model_json: undefined, trace_ticks: [], tool_usage: [],
     flows: [{ key: "f1", story: "Ordering", title: "Place order", steps: [], branches: [], examples: [] }],
   };
   const { text, rootElement, cleanup } = await renderInspectComponent(
@@ -39597,6 +39667,7 @@ test("card and pane build the same fact rows from one diagnostic list", () => {
 test("design checks card shows above every tab, not only All flows", async () => {
   const snapshot = {
     flows: [], services_views: [], system_context_views: [], landscape_views: [], proposal_view_key: undefined,
+    tool_usage: [],
     service_contracts: [{
       service_key: "orders", title: "Orders", container_key: "orders-container",
       publishes: [], subscribes: [], dispatches: [], processes: [], clients: [], agents: [], agent_tools: [],
@@ -39692,7 +39763,7 @@ test("agreed diagrams in flows and documents keep their arrangement and download
       model: { softwareSystems: [{ id: "library", containers: participants }] },
       views: { dynamicViews: ["main", "late"].map((key) => ({ key, elements: participants })) },
     }),
-    layout_json: layout, areas: [], decisions: [], trace_ticks: [], service_contracts: [], services_views: [],
+    layout_json: layout, areas: [], decisions: [], trace_ticks: [], service_contracts: [], services_views: [], tool_usage: [],
     system_context_views: [], landscape_views: [{ view_key: "region", title: "Library region" }],
     flows: [{
       key: "pickup", story: "Library", title: "Confirm pickup", diagram_view_key: "main",
@@ -45650,7 +45721,7 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
   const makeSnapshot = (overrides = {}) => ({
     subject_kind: "proposal", change_id: "chg-deps", request_revision: rev1, refresh_state: "succeeded",
     stale: false, compared_with: "none", head_verified: true, layout_json: "{}", model_json: "{}",
-    areas: [], flows: [], proposal_flow_keys: [], decisions: [], decision_answers: [], decision_removals: [],
+    areas: [], flows: [], proposal_flow_keys: [], tool_usage: [], decisions: [], decision_answers: [], decision_removals: [],
     diagnostics: [], based_on: [], agreed_predecessors: [], defects_to_recheck: [], landscape_views: [], new_service_code: [],
     pulse_pools: [], pulse_streams: [], service_contracts: [], services_views: [], system_context_views: [],
     skeptic_findings: [], skeptic_status: "reviewed", trace_ticks: [], changes: [],
@@ -45816,7 +45887,7 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
     const renderView = async (blockers, diagnostics = []) => {
       const snapshot = makeSnapshot({
         request_revision: "rev-1", refresh_state: diagnostics.length > 0 ? "succeeded_with_diagnostics" : "succeeded",
-        flows: [flow], proposal_flow_keys: ["create-refund"], diagnostics,
+        flows: [flow], proposal_flow_keys: ["create-refund"], tool_usage: [], diagnostics,
         dependency_changes: { kind: "unavailable", can_retry: true, reason }, agreement: { state: "blocked", blockers },
       });
       await React.act(async () => root.render(React.createElement(ProposalView, {

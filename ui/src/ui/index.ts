@@ -20,7 +20,7 @@ export { MessageReplyUnconfirmed } from "./message-reply-unconfirmed";
 export { headingIDs, resolveDocumentSection } from "./document-sections";
 export {
   documentReadingPlace, isReturningToDesignReading, restoreDocumentReadingPlace,
-  restoreWorkReadingPlace, returningOverviewRevision, returningProposalLink, setDocumentReadingReturn,
+  restoreWorkReadingPlace, returningFlowLink, returningOverviewRevision, returningProposalLink, setDocumentReadingReturn,
 } from "./document-reading-place";
 export { DesignCheckLocation, type DocumentEdits } from "./design-check-location";
 export { DesignMarkdown, createDesignMarkdownResolvers } from "./design-markdown";
@@ -35,6 +35,7 @@ export { AgreedDiagramExportContext, type AgreedDiagramExport } from "./agreed-d
 export { DesignDiagram } from "./design-diagram";
 export { DesignStudioHeader, type DesignStudioHeaderProps, type DesignStudioTab } from "./design-studio-header";
 export { FlowStepLane } from "./flow-lane";
+export { FlowActions } from "./flow-actions";
 export { FlowTimeline, PillSwitch } from "./flow-timeline";
 export { Icon } from "./icon";
 export { ModalDialog, isBehindDialog } from "./dialog";

@@ -111,8 +111,9 @@ func TestStudioSpecificationChangeNeedsExistingFinishedFlow(t *testing.T) {
 		Story:    "Incident response",
 		Complete: true,
 		Steps: []*genhighbay.StudioFlowStep{{
-			Key:     "ping_arrives",
-			AreaKey: new("alert_ingestion"),
+			Key:       "ping_arrives",
+			AreaKey:   new("alert_ingestion"),
+			UsesTools: []string{},
 		}},
 	}}
 	changes := designeval.ChangedServices(baseline, baseline, []string{"docs/design/commander.md"})
@@ -167,6 +168,7 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 					AreaKey:   &intakeArea,
 					Summary:   "Health ping arrives at intake",
 					IsOutcome: true,
+					UsesTools: []string{},
 				},
 			},
 		},
@@ -175,7 +177,7 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 			Title:    "Draft secondary escalation",
 			Story:    "Incident response",
 			Complete: false,
-			Steps:    []*genhighbay.StudioFlowStep{{Key: "draft_step", Kind: "trigger", Summary: "Draft"}},
+			Steps:    []*genhighbay.StudioFlowStep{{Key: "draft_step", Kind: "trigger", Summary: "Draft", UsesTools: []string{}}},
 		},
 	)
 	after.Diagnostics = []*genhighbay.StudioDesignDiagnostic{
@@ -617,6 +619,7 @@ func baseStudioSystemEval() *designeval.SystemEvaluation {
 						Summary:     "Alert webhook arrives",
 						Assumptions: []string{},
 						After:       []string{},
+						UsesTools:   []string{},
 						Calls:       []*genhighbay.StudioFlowCall{{ServiceKey: "intake", Operation: "ingest_alert"}},
 						Publishes:   []*genhighbay.StudioFlowStreamEvent{},
 						Dispatches:  []*genhighbay.StudioFlowPoolJob{},
@@ -630,6 +633,7 @@ func baseStudioSystemEval() *designeval.SystemEvaluation {
 						Assumptions: []string{},
 						IsOutcome:   true,
 						After:       []string{"webhook_arrives"},
+						UsesTools:   []string{},
 						Calls:       []*genhighbay.StudioFlowCall{},
 						Publishes:   []*genhighbay.StudioFlowStreamEvent{},
 						Dispatches:  []*genhighbay.StudioFlowPoolJob{},

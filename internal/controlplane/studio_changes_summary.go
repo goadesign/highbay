@@ -206,6 +206,9 @@ func summarizeStudioStep(step *genhighbay.StudioFlowStep) string {
 	if len(step.After) > 0 {
 		parts = append(parts, "after "+strings.Join(step.After, ", "))
 	}
+	if len(step.UsesTools) > 0 {
+		parts = append(parts, "runs "+strings.Join(step.UsesTools, ", "))
+	}
 	var ops []string
 	for _, call := range step.Calls {
 		if call != nil {

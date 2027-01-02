@@ -25,7 +25,8 @@ func TestBuilderCommitmentsFollowTheirFlowAndRecordedPromise(t *testing.T) {
 		return &genhighbay.StudioFlow{
 			Key: key,
 			Steps: []*genhighbay.StudioFlowStep{{
-				Calls: []*genhighbay.StudioFlowCall{{ServiceKey: service}},
+				Calls:     []*genhighbay.StudioFlowCall{{ServiceKey: service}},
+				UsesTools: []string{},
 			}},
 		}
 	}

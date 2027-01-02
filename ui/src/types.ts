@@ -78,6 +78,11 @@ export interface AgentStatusUnavailable {
   reason: "observation_unavailable" | "no_terminal_status" | "competing_terminals";
 }
 
+export interface AgentToolWork {
+  agent_id: string;
+  name: string;
+}
+
 export type AgentWorking = Record<string, never>;
 
 export interface AgreedChangeSummary {
@@ -831,6 +836,10 @@ export interface ExportAgreedDesignViewResponseBody {
   svg: string;
 }
 
+export interface ExternalToolWork {
+  provider?: string;
+}
+
 export interface FileChangeDetail {
   after: FileText;
   before: FileText;
@@ -1016,6 +1025,10 @@ export interface LocalDependencyLaunch {
   sources: StartupCitation[];
 }
 
+export interface MCPToolWork {
+  service_key: string;
+}
+
 export interface ManagedAgentLaunch {
   client: "claude" | "codex" | "antigravity" | "cursor" | "opencode";
   model?: string;
@@ -1062,6 +1075,11 @@ export interface MergedChange {
   run_id: string;
   summary: string;
   target_id: string;
+}
+
+export interface MethodToolWork {
+  method: string;
+  service_key: string;
 }
 
 export type MigrationAvailable = Record<string, never>;
@@ -2124,6 +2142,7 @@ export interface StudioFlowBranch {
 }
 
 export interface StudioFlowCall {
+  mcp_tool?: string;
   operation: string;
   service_key: string;
 }
@@ -2147,6 +2166,7 @@ export interface StudioFlowPoolJob {
 export interface StudioFlowStep {
   actor_key?: string;
   after: string[];
+  agent_id?: string;
   area_key?: string;
   assumptions: string[];
   branch_label?: string;
@@ -2163,6 +2183,7 @@ export interface StudioFlowStep {
   requires_confirmation: boolean;
   sees?: string;
   summary: string;
+  uses_tools: string[];
   when?: string;
 }
 
@@ -2315,6 +2336,7 @@ export interface StudioSnapshot {
   stale: boolean;
   subject_kind: "repository_head" | "proposal" | "confirmed";
   system_context_views: StudioModelView[];
+  tool_usage: StudioToolUsage[];
   trace_ticks: TraceTick[];
   view_layout_digests?: Record<string, string>;
 }
@@ -2334,6 +2356,12 @@ export interface StudioSourceRevision {
 
 export interface StudioSourceSelection {
   target: ({ "type": "revision"; "value": StudioSourceRevision } | { "type": "head_commit"; "value": string });
+}
+
+export interface StudioToolUsage {
+  flow_keys: string[];
+  service_key: string;
+  tool: ({ "type": "agent"; "value": string } | { "type": "mcp"; "value": string });
 }
 
 export interface StudioWireField {
@@ -2580,6 +2608,7 @@ export interface ToolContract {
   return_schema: string;
   text_only_args_schema?: string;
   toolset: string;
+  work: ({ "type": "agent"; "value": AgentToolWork } | { "type": "method"; "value": MethodToolWork } | { "type": "mcp"; "value": MCPToolWork } | { "type": "outside_design"; "value": ExternalToolWork } | { "type": "unspecified"; "value": UnspecifiedToolWork });
 }
 
 export interface ToolInputBinding {
@@ -2673,6 +2702,8 @@ export interface UnsavedEarlierRepositoryCheck {
 export interface UnsavedRepositoryCheck {
   reason: "no_space" | "storage";
 }
+
+export type UnspecifiedToolWork = Record<string, never>;
 
 export type UnsubmittedBrief = Record<string, never>;
 
@@ -5651,6 +5682,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "no_terminal_status",
           "competing_terminals"
         ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "AgentToolWork": {
+    "type": "object",
+    "required": [
+      "agent_id",
+      "name"
+    ],
+    "properties": {
+      "agent_id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
       }
     },
     "additionalProperties": false
@@ -10533,6 +10580,15 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "ExternalToolWork": {
+    "type": "object",
+    "properties": {
+      "provider": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "FileChangeDetail": {
     "type": "object",
     "required": [
@@ -11652,6 +11708,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "MCPToolWork": {
+    "type": "object",
+    "required": [
+      "service_key"
+    ],
+    "properties": {
+      "service_key": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "ManagedAgentLaunch": {
     "type": "object",
     "required": [
@@ -11826,6 +11894,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "target_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "MethodToolWork": {
+    "type": "object",
+    "required": [
+      "service_key",
+      "method"
+    ],
+    "properties": {
+      "method": {
+        "type": "string"
+      },
+      "service_key": {
         "type": "string"
       }
     },
@@ -17755,6 +17839,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "operation"
     ],
     "properties": {
+      "mcp_tool": {
+        "type": "string"
+      },
       "operation": {
         "type": "string"
       },
@@ -17835,6 +17922,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "requires_confirmation",
       "is_outcome",
       "after",
+      "uses_tools",
       "calls",
       "publishes",
       "dispatches",
@@ -17849,6 +17937,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "type": "string"
         }
+      },
+      "agent_id": {
+        "type": "string"
       },
       "area_key": {
         "type": "string"
@@ -17917,6 +18008,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "summary": {
         "type": "string"
+      },
+      "uses_tools": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
       },
       "when": {
         "type": "string"
@@ -18397,6 +18494,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "defects_to_recheck",
       "trace_ticks",
       "service_contracts",
+      "tool_usage",
       "new_service_code",
       "pulse_streams",
       "pulse_pools",
@@ -18715,6 +18813,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "$ref": "#/$defs/StudioModelView"
         }
       },
+      "tool_usage": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/StudioToolUsage"
+        }
+      },
       "trace_ticks": {
         "type": "array",
         "items": {
@@ -18865,6 +18969,69 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 "type": "string",
                 "enum": [
                   "head_commit"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "StudioToolUsage": {
+    "type": "object",
+    "required": [
+      "service_key",
+      "tool",
+      "flow_keys"
+    ],
+    "properties": {
+      "flow_keys": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "service_key": {
+        "type": "string"
+      },
+      "tool": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "agent"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "mcp"
                 ]
               },
               "value": {
@@ -20655,7 +20822,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "injected_fields",
       "requires_confirmation",
       "requires_ui",
-      "bounded_result"
+      "bounded_result",
+      "work"
     ],
     "properties": {
       "args_schema": {
@@ -20696,6 +20864,106 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "toolset": {
         "type": "string"
+      },
+      "work": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "agent"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/AgentToolWork"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "method"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/MethodToolWork"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "mcp"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/MCPToolWork"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "outside_design"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ExternalToolWork"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "unspecified"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/UnspecifiedToolWork"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
       }
     },
     "additionalProperties": false
@@ -21033,6 +21301,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         ]
       }
     },
+    "additionalProperties": false
+  },
+  "UnspecifiedToolWork": {
+    "type": "object",
     "additionalProperties": false
   },
   "UnsubmittedBrief": {

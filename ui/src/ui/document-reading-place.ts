@@ -2,9 +2,10 @@
 import { addressFromURL, changeRevisionKey } from "../domain/journey";
 
 type ReadingPlace = (
-  { file: string; proposal?: never; waiting?: never } |
-  { file?: never; proposal: string; waiting?: never } |
-  { file?: never; proposal?: never; waiting: true }
+  { file: string; proposal?: never; waiting?: never; flow?: never } |
+  { file?: never; proposal: string; waiting?: never; flow?: never } |
+  { file?: never; proposal?: never; waiting: true; flow?: never } |
+  { file?: never; proposal?: never; waiting?: never; flow: string }
 ) & {
   href: string;
   occurrence: number;
@@ -21,21 +22,24 @@ export function documentReadingPlace(destination: string): ReadingPlace | undefi
   if (!(link instanceof HTMLAnchorElement)) return undefined;
   const proposalLink = link.hasAttribute("data-proposal-link");
   const waitingLink = link.hasAttribute("data-waiting-build-link");
-  if (!proposalLink && !waitingLink && !link.hasAttribute("data-document-link")) return undefined;
+  const flowLink = link.hasAttribute("data-flow-link");
+  if (!proposalLink && !waitingLink && !flowLink && !link.hasAttribute("data-document-link")) return undefined;
   if (link.href !== new URL(destination, window.location.href).href) return undefined;
   const region = link.closest<HTMLElement>(proposalLink ? "[data-proposal-reading]" :
-    waitingLink ? "[data-waiting-reading]" : "[data-document-reading-file]");
+    waitingLink ? "[data-waiting-reading]" : flowLink ? "[data-flow-reading]" : "[data-document-reading-file]");
   if (region === null) return undefined;
   const key = proposalLink ? region.dataset.proposalReading : region.dataset.documentReadingFile;
   const href = readingDestination(link.href);
   const position = {
     href,
     occurrence: linksTo(region, href, proposalLink ? "data-proposal-link" :
-      waitingLink ? "data-waiting-build-link" : "data-document-link").indexOf(link),
+      waitingLink ? "data-waiting-build-link" : flowLink ? "data-flow-link" : "data-document-link").indexOf(link),
     scroll: scrollingParents(link).map((element) => element.scrollTop),
     pageTop: (document.scrollingElement ?? document.documentElement).scrollTop,
   };
   if (waitingLink) return { ...position, waiting: true, linkTop: link.getBoundingClientRect().top };
+  const flow = region.dataset.flowReading;
+  if (flowLink && flow !== undefined) return { ...position, flow, linkTop: link.getBoundingClientRect().top };
   if (key === undefined) return undefined;
   return proposalLink ? { ...position, proposal: key, linkTop: link.getBoundingClientRect().top } : { ...position, file: key };
 }
@@ -57,6 +61,12 @@ export function setDocumentReadingReturn(state?: unknown) {
   if ("file" in place && typeof place.file === "string") returning = { ...position, file: place.file };
   else if ("proposal" in place && typeof place.proposal === "string") returning = { ...position, proposal: place.proposal, linkTop };
   else if ("waiting" in place && place.waiting === true) returning = { ...position, waiting: true, linkTop };
+  else if ("flow" in place && typeof place.flow === "string") returning = { ...position, flow: place.flow, linkTop };
+}
+
+// returningFlowLink locates the action to reveal before history restores focus.
+export function returningFlowLink(flow: string): boolean {
+  return returning?.flow === flow;
 }
 
 // isReturningToDesignReading identifies an open document or the matching
@@ -105,9 +115,10 @@ export function restoreDocumentReadingPlace(region: HTMLElement | null): boolean
   const place = returning;
   if (place === undefined || region === null ||
     region.dataset.documentReadingFile !== place.file || region.dataset.proposalReading !== place.proposal ||
+    region.dataset.flowReading !== place.flow ||
     region.hasAttribute("data-waiting-reading") !== (place.waiting === true)) return false;
   const link = linksTo(region, place.href, place.proposal !== undefined ? "data-proposal-link" :
-    place.waiting ? "data-waiting-build-link" : "data-document-link")[place.occurrence];
+    place.waiting ? "data-waiting-build-link" : place.flow !== undefined ? "data-flow-link" : "data-document-link")[place.occurrence];
   const destination = link ?? (place.waiting ? region.querySelector<HTMLElement>("h2") : null);
   if (destination === null) return false;
   returning = undefined;

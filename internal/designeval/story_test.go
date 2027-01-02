@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -20,9 +21,7 @@ func TestEvaluateProgramSpecializesStoryLoading(t *testing.T) {
 	withoutStory := evaluateProgram(designLoad{modules: map[string]bool{
 		harnessGoaModule: true,
 	}}, false)
-	require.Len(t, withoutStory, 1)
-	assert.Contains(t, withoutStory, "main.go")
-	assert.NotContains(t, withoutStory, "story.go")
+	require.ElementsMatch(t, []string{"main.go", "agent_tool_work.go"}, slices.Collect(maps.Keys(withoutStory)))
 	assert.NotContains(t, withoutStory["main.go"], harnessStoryModule)
 	assert.NotContains(t, withoutStory["main.go"], "storySummaries")
 	assert.NotContains(t, withoutStory["main.go"], "storySummary")
@@ -32,7 +31,7 @@ func TestEvaluateProgramSpecializesStoryLoading(t *testing.T) {
 		harnessGoaModule:   true,
 		harnessStoryModule: true,
 	}}, false)
-	require.Len(t, withStory, 2)
+	require.ElementsMatch(t, []string{"main.go", "agent_tool_work.go", "story.go"}, slices.Collect(maps.Keys(withStory)))
 	assert.Contains(t, withStory["main.go"], "Stories       []storySummary")
 	assert.Contains(t, withStory["main.go"], "hadGoaAPI := goaexpr.Root.API != nil || len(goaexpr.Root.Services) > 0")
 	assert.Contains(t, withStory["main.go"], "out.Stories = storySummaries()")

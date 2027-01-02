@@ -575,7 +575,7 @@ func TestDecliningProposalKeepsChangeRequest(t *testing.T) {
 				requestedStep = "notify_owner"
 				requestedTitle = "Notify the incident owner"
 				flow.Steps = append(flow.Steps, &genhighbay.StudioFlowStep{
-					Key: requestedStep, Kind: "reaction", Summary: requestedTitle,
+					Key: requestedStep, Kind: "reaction", Summary: requestedTitle, UsesTools: []string{},
 				})
 			}
 			op = seedStudioRefreshOp(t, cp, studioOwner, "91000000000000000000000000000002", "second", second)

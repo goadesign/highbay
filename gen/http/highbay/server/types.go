@@ -4161,6 +4161,9 @@ type GetStudioSnapshotResponseBody struct {
 	TraceTicks []*TraceTickResponseBody `form:"trace_ticks" json:"trace_ticks" xml:"trace_ticks"`
 	// Per-service Contract Sheet summaries.
 	ServiceContracts []*StudioServiceContractResponseBody `form:"service_contracts" json:"service_contracts" xml:"service_contracts"`
+	// Finished flows that name each action offered to agents. Actions with no
+	// finished flows are review information.
+	ToolUsage []*StudioToolUsageResponseBody `form:"tool_usage" json:"tool_usage" xml:"tool_usage"`
 	// Locations the proposed design reserves for the Builder to write new service
 	// code. Empty when the proposal reserves none or the snapshot describes the
 	// current or agreed design.
@@ -19534,6 +19537,9 @@ type ToolContractResponseBody struct {
 	RequiresConfirmation bool `form:"requires_confirmation" json:"requires_confirmation" xml:"requires_confirmation"`
 	// True when the tool declares a BoundedResult cursor/truncation contract.
 	BoundedResult bool `form:"bounded_result" json:"bounded_result" xml:"bounded_result"`
+	// Where the compiled tool declaration sends its work. This describes the
+	// design, without inferring runtime behavior.
+	Work ToolWorkResponseBody `form:"work" json:"work" xml:"work"`
 }
 
 // ToolInputBindingResponseBody is used to define fields on response body types.
@@ -19549,6 +19555,39 @@ type ToolInputBindingResponseBody struct {
 	LookupTextOnlyArgsSchema *string `form:"lookup_text_only_args_schema,omitempty" json:"lookup_text_only_args_schema,omitempty" xml:"lookup_text_only_args_schema,omitempty"`
 	// Compiler-listed fields supplied outside the ordinary bound model input.
 	InjectedFields []string `form:"injected_fields" json:"injected_fields" xml:"injected_fields"`
+}
+
+// AgentToolWorkResponseBody is used to define fields on response body types.
+type AgentToolWorkResponseBody struct {
+	// Exact compiled identity of the agent that exported the tool.
+	AgentID string `form:"agent_id" json:"agent_id" xml:"agent_id"`
+	// Name of the exporting agent as declared in the design.
+	Name string `form:"name" json:"name" xml:"name"`
+}
+
+// MethodToolWorkResponseBody is used to define fields on response body types.
+type MethodToolWorkResponseBody struct {
+	// Goa service that declares the bound method.
+	ServiceKey string `form:"service_key" json:"service_key" xml:"service_key"`
+	// Name of the bound Goa method.
+	Method string `form:"method" json:"method" xml:"method"`
+}
+
+// MCPToolWorkResponseBody is used to define fields on response body types.
+type MCPToolWorkResponseBody struct {
+	// Goa service offering the action over MCP.
+	ServiceKey string `form:"service_key" json:"service_key" xml:"service_key"`
+}
+
+// ExternalToolWorkResponseBody is used to define fields on response body types.
+type ExternalToolWorkResponseBody struct {
+	// Name of the external server or registry when declared.
+	Provider *string `form:"provider,omitempty" json:"provider,omitempty" xml:"provider,omitempty"`
+}
+
+// UnspecifiedToolWorkResponseBody is used to define fields on response body
+// types.
+type UnspecifiedToolWorkResponseBody struct {
 }
 
 // LiveTargetNoneResponseBody is used to define fields on response body types.
@@ -23970,7 +24009,7 @@ type StudioFlowStepResponseBody struct {
 	Key string `form:"key" json:"key" xml:"key"`
 	// Causal step role.
 	Kind string `form:"kind" json:"kind" xml:"kind"`
-	// Actor who initiates a Trigger or performs a later step.
+	// Key of the actor who does this step.
 	ActorKey *string `form:"actor_key,omitempty" json:"actor_key,omitempty" xml:"actor_key,omitempty"`
 	// Area key hosting this step when assigned.
 	AreaKey *string `form:"area_key,omitempty" json:"area_key,omitempty" xml:"area_key,omitempty"`
@@ -23991,6 +24030,11 @@ type StudioFlowStepResponseBody struct {
 	When *string `form:"when,omitempty" json:"when,omitempty" xml:"when,omitempty"`
 	// Goa-AI Agent key when an agent performs this step.
 	ByAgent *string `form:"by_agent,omitempty" json:"by_agent,omitempty" xml:"by_agent,omitempty"`
+	// Exact compiled identity of the agent after the step is bound to a service.
+	AgentID *string `form:"agent_id,omitempty" json:"agent_id,omitempty" xml:"agent_id,omitempty"`
+	// Exact tool IDs declared on the step for the named agent without its consumer
+	// prefix. Empty when no tool is named.
+	UsesTools []string `form:"uses_tools" json:"uses_tools" xml:"uses_tools"`
 	// True when this step gates side effects behind human Confirmation.
 	RequiresConfirmation bool `form:"requires_confirmation" json:"requires_confirmation" xml:"requires_confirmation"`
 	// True when this step marks a terminal Flow or Branch outcome.
@@ -24013,6 +24057,9 @@ type StudioFlowCallResponseBody struct {
 	ServiceKey string `form:"service_key" json:"service_key" xml:"service_key"`
 	// Method or MCP tool name.
 	Operation string `form:"operation" json:"operation" xml:"operation"`
+	// Exact MCP exposure key when the actor on this step calls the service's MCP
+	// tool.
+	McpTool *string `form:"mcp_tool,omitempty" json:"mcp_tool,omitempty" xml:"mcp_tool,omitempty"`
 }
 
 // StudioFlowStreamEventResponseBody is used to define fields on response body
@@ -24642,6 +24689,17 @@ type StudioClientPackageResponseBody struct {
 	Operations []string `form:"operations" json:"operations" xml:"operations"`
 	// @client:<caller>.<pkg> symbol anchor.
 	DocSymbol string `form:"doc_symbol" json:"doc_symbol" xml:"doc_symbol"`
+}
+
+// StudioToolUsageResponseBody is used to define fields on response body types.
+type StudioToolUsageResponseBody struct {
+	// Service containing the action's contract.
+	ServiceKey string `form:"service_key" json:"service_key" xml:"service_key"`
+	// Exact action referenced by the finished flows.
+	Tool StudioToolReferenceResponseBody `form:"tool" json:"tool" xml:"tool"`
+	// Distinct finished flows that use this action, in flow order. Empty when none
+	// uses it.
+	FlowKeys []string `form:"flow_keys" json:"flow_keys" xml:"flow_keys"`
 }
 
 // StudioPulseStreamResponseBody is used to define fields on response body
@@ -45708,6 +45766,158 @@ func (u *StudioSourceTargetResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// StudioToolReferenceResponseBody holds exactly one of its branch values.
+type StudioToolReferenceResponseBody struct {
+	kind  StudioToolReferenceResponseBodyKind
+	agent string
+	mcp   string
+}
+
+// StudioToolReferenceResponseBodyKind records which StudioToolReferenceResponseBody branch is selected.
+type StudioToolReferenceResponseBodyKind string
+
+const (
+	// StudioToolReferenceResponseBodyKindAgent identifies the agent branch.
+	StudioToolReferenceResponseBodyKindAgent StudioToolReferenceResponseBodyKind = "agent"
+	// StudioToolReferenceResponseBodyKindMcp identifies the mcp branch.
+	StudioToolReferenceResponseBodyKindMcp StudioToolReferenceResponseBodyKind = "mcp"
+)
+
+// Kind returns the selected branch.
+func (u StudioToolReferenceResponseBody) Kind() StudioToolReferenceResponseBodyKind {
+	return u.kind
+}
+
+// NewStudioToolReferenceResponseBodyAgent constructs StudioToolReferenceResponseBody with the agent branch set.
+func NewStudioToolReferenceResponseBodyAgent(v string) StudioToolReferenceResponseBody {
+	return StudioToolReferenceResponseBody{
+		kind:  StudioToolReferenceResponseBodyKindAgent,
+		agent: v,
+	}
+}
+
+// AsAgent returns the value when the agent branch is selected.
+func (u StudioToolReferenceResponseBody) AsAgent() (_ string, ok bool) {
+	if u.kind != StudioToolReferenceResponseBodyKindAgent {
+		return
+	}
+	return u.agent, true
+}
+
+// SetAgent selects the agent branch and stores v.
+func (u *StudioToolReferenceResponseBody) SetAgent(v string) {
+	*u = StudioToolReferenceResponseBody{
+		kind:  StudioToolReferenceResponseBodyKindAgent,
+		agent: v,
+	}
+}
+
+// NewStudioToolReferenceResponseBodyMcp constructs StudioToolReferenceResponseBody with the mcp branch set.
+func NewStudioToolReferenceResponseBodyMcp(v string) StudioToolReferenceResponseBody {
+	return StudioToolReferenceResponseBody{
+		kind: StudioToolReferenceResponseBodyKindMcp,
+		mcp:  v,
+	}
+}
+
+// AsMcp returns the value when the mcp branch is selected.
+func (u StudioToolReferenceResponseBody) AsMcp() (_ string, ok bool) {
+	if u.kind != StudioToolReferenceResponseBodyKindMcp {
+		return
+	}
+	return u.mcp, true
+}
+
+// SetMcp selects the mcp branch and stores v.
+func (u *StudioToolReferenceResponseBody) SetMcp(v string) {
+	*u = StudioToolReferenceResponseBody{
+		kind: StudioToolReferenceResponseBodyKindMcp,
+		mcp:  v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u StudioToolReferenceResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u StudioToolReferenceResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(StudioToolReferenceResponseBodyKindAgent),
+			string(StudioToolReferenceResponseBodyKindMcp),
+		})
+	case StudioToolReferenceResponseBodyKindAgent:
+		return u.agent, nil
+	case StudioToolReferenceResponseBodyKindMcp:
+		return u.mcp, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(StudioToolReferenceResponseBodyKindAgent),
+			string(StudioToolReferenceResponseBodyKindMcp),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u StudioToolReferenceResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *StudioToolReferenceResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "StudioToolReferenceResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(StudioToolReferenceResponseBodyKindAgent):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAgent(v)
+	case string(StudioToolReferenceResponseBodyKindMcp):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetMcp(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "StudioToolReferenceResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(StudioToolReferenceResponseBodyKindAgent),
+			string(StudioToolReferenceResponseBodyKindMcp),
+		})
+	}
+	return nil
+}
+
 // TeamMessageSubjectRequestBody holds exactly one of its branch values.
 type TeamMessageSubjectRequestBody struct {
 	kind                TeamMessageSubjectRequestBodyKind
@@ -47509,6 +47719,287 @@ func (u *TestWriterWorkResponseBody) UnmarshalJSON(data []byte) error {
 			string(TestWriterWorkResponseBodyKindReplaced),
 			string(TestWriterWorkResponseBodyKindWaiting),
 			string(TestWriterWorkResponseBodyKindNoWork),
+		})
+	}
+	return nil
+}
+
+// ToolWorkResponseBody holds exactly one of its branch values.
+type ToolWorkResponseBody struct {
+	kind          ToolWorkResponseBodyKind
+	agent         *AgentToolWorkResponseBody
+	method        *MethodToolWorkResponseBody
+	mcp           *MCPToolWorkResponseBody
+	outsideDesign *ExternalToolWorkResponseBody
+	unspecified   *UnspecifiedToolWorkResponseBody
+}
+
+// ToolWorkResponseBodyKind records which ToolWorkResponseBody branch is selected.
+type ToolWorkResponseBodyKind string
+
+const (
+	// ToolWorkResponseBodyKindAgent identifies the agent branch.
+	ToolWorkResponseBodyKindAgent ToolWorkResponseBodyKind = "agent"
+	// ToolWorkResponseBodyKindMethod identifies the method branch.
+	ToolWorkResponseBodyKindMethod ToolWorkResponseBodyKind = "method"
+	// ToolWorkResponseBodyKindMcp identifies the mcp branch.
+	ToolWorkResponseBodyKindMcp ToolWorkResponseBodyKind = "mcp"
+	// ToolWorkResponseBodyKindOutsideDesign identifies the outside_design branch.
+	ToolWorkResponseBodyKindOutsideDesign ToolWorkResponseBodyKind = "outside_design"
+	// ToolWorkResponseBodyKindUnspecified identifies the unspecified branch.
+	ToolWorkResponseBodyKindUnspecified ToolWorkResponseBodyKind = "unspecified"
+)
+
+// Kind returns the selected branch.
+func (u ToolWorkResponseBody) Kind() ToolWorkResponseBodyKind {
+	return u.kind
+}
+
+// NewToolWorkResponseBodyAgent constructs ToolWorkResponseBody with the agent branch set.
+func NewToolWorkResponseBodyAgent(v *AgentToolWorkResponseBody) ToolWorkResponseBody {
+	return ToolWorkResponseBody{
+		kind:  ToolWorkResponseBodyKindAgent,
+		agent: v,
+	}
+}
+
+// AsAgent returns the value when the agent branch is selected.
+func (u ToolWorkResponseBody) AsAgent() (_ *AgentToolWorkResponseBody, ok bool) {
+	if u.kind != ToolWorkResponseBodyKindAgent {
+		return
+	}
+	return u.agent, true
+}
+
+// SetAgent selects the agent branch and stores v.
+func (u *ToolWorkResponseBody) SetAgent(v *AgentToolWorkResponseBody) {
+	*u = ToolWorkResponseBody{
+		kind:  ToolWorkResponseBodyKindAgent,
+		agent: v,
+	}
+}
+
+// NewToolWorkResponseBodyMethod constructs ToolWorkResponseBody with the method branch set.
+func NewToolWorkResponseBodyMethod(v *MethodToolWorkResponseBody) ToolWorkResponseBody {
+	return ToolWorkResponseBody{
+		kind:   ToolWorkResponseBodyKindMethod,
+		method: v,
+	}
+}
+
+// AsMethod returns the value when the method branch is selected.
+func (u ToolWorkResponseBody) AsMethod() (_ *MethodToolWorkResponseBody, ok bool) {
+	if u.kind != ToolWorkResponseBodyKindMethod {
+		return
+	}
+	return u.method, true
+}
+
+// SetMethod selects the method branch and stores v.
+func (u *ToolWorkResponseBody) SetMethod(v *MethodToolWorkResponseBody) {
+	*u = ToolWorkResponseBody{
+		kind:   ToolWorkResponseBodyKindMethod,
+		method: v,
+	}
+}
+
+// NewToolWorkResponseBodyMcp constructs ToolWorkResponseBody with the mcp branch set.
+func NewToolWorkResponseBodyMcp(v *MCPToolWorkResponseBody) ToolWorkResponseBody {
+	return ToolWorkResponseBody{
+		kind: ToolWorkResponseBodyKindMcp,
+		mcp:  v,
+	}
+}
+
+// AsMcp returns the value when the mcp branch is selected.
+func (u ToolWorkResponseBody) AsMcp() (_ *MCPToolWorkResponseBody, ok bool) {
+	if u.kind != ToolWorkResponseBodyKindMcp {
+		return
+	}
+	return u.mcp, true
+}
+
+// SetMcp selects the mcp branch and stores v.
+func (u *ToolWorkResponseBody) SetMcp(v *MCPToolWorkResponseBody) {
+	*u = ToolWorkResponseBody{
+		kind: ToolWorkResponseBodyKindMcp,
+		mcp:  v,
+	}
+}
+
+// NewToolWorkResponseBodyOutsideDesign constructs ToolWorkResponseBody with the outside_design branch set.
+func NewToolWorkResponseBodyOutsideDesign(v *ExternalToolWorkResponseBody) ToolWorkResponseBody {
+	return ToolWorkResponseBody{
+		kind:          ToolWorkResponseBodyKindOutsideDesign,
+		outsideDesign: v,
+	}
+}
+
+// AsOutsideDesign returns the value when the outside_design branch is selected.
+func (u ToolWorkResponseBody) AsOutsideDesign() (_ *ExternalToolWorkResponseBody, ok bool) {
+	if u.kind != ToolWorkResponseBodyKindOutsideDesign {
+		return
+	}
+	return u.outsideDesign, true
+}
+
+// SetOutsideDesign selects the outside_design branch and stores v.
+func (u *ToolWorkResponseBody) SetOutsideDesign(v *ExternalToolWorkResponseBody) {
+	*u = ToolWorkResponseBody{
+		kind:          ToolWorkResponseBodyKindOutsideDesign,
+		outsideDesign: v,
+	}
+}
+
+// NewToolWorkResponseBodyUnspecified constructs ToolWorkResponseBody with the unspecified branch set.
+func NewToolWorkResponseBodyUnspecified(v *UnspecifiedToolWorkResponseBody) ToolWorkResponseBody {
+	return ToolWorkResponseBody{
+		kind:        ToolWorkResponseBodyKindUnspecified,
+		unspecified: v,
+	}
+}
+
+// AsUnspecified returns the value when the unspecified branch is selected.
+func (u ToolWorkResponseBody) AsUnspecified() (_ *UnspecifiedToolWorkResponseBody, ok bool) {
+	if u.kind != ToolWorkResponseBodyKindUnspecified {
+		return
+	}
+	return u.unspecified, true
+}
+
+// SetUnspecified selects the unspecified branch and stores v.
+func (u *ToolWorkResponseBody) SetUnspecified(v *UnspecifiedToolWorkResponseBody) {
+	*u = ToolWorkResponseBody{
+		kind:        ToolWorkResponseBodyKindUnspecified,
+		unspecified: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u ToolWorkResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u ToolWorkResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(ToolWorkResponseBodyKindAgent),
+			string(ToolWorkResponseBodyKindMethod),
+			string(ToolWorkResponseBodyKindMcp),
+			string(ToolWorkResponseBodyKindOutsideDesign),
+			string(ToolWorkResponseBodyKindUnspecified),
+		})
+	case ToolWorkResponseBodyKindAgent:
+		if u.agent == nil {
+			return nil, goa.MissingFieldError("value", "ToolWorkResponseBody")
+		}
+		return u.agent, nil
+	case ToolWorkResponseBodyKindMethod:
+		if u.method == nil {
+			return nil, goa.MissingFieldError("value", "ToolWorkResponseBody")
+		}
+		return u.method, nil
+	case ToolWorkResponseBodyKindMcp:
+		if u.mcp == nil {
+			return nil, goa.MissingFieldError("value", "ToolWorkResponseBody")
+		}
+		return u.mcp, nil
+	case ToolWorkResponseBodyKindOutsideDesign:
+		if u.outsideDesign == nil {
+			return nil, goa.MissingFieldError("value", "ToolWorkResponseBody")
+		}
+		return u.outsideDesign, nil
+	case ToolWorkResponseBodyKindUnspecified:
+		if u.unspecified == nil {
+			return nil, goa.MissingFieldError("value", "ToolWorkResponseBody")
+		}
+		return u.unspecified, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(ToolWorkResponseBodyKindAgent),
+			string(ToolWorkResponseBodyKindMethod),
+			string(ToolWorkResponseBodyKindMcp),
+			string(ToolWorkResponseBodyKindOutsideDesign),
+			string(ToolWorkResponseBodyKindUnspecified),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u ToolWorkResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *ToolWorkResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "ToolWorkResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(ToolWorkResponseBodyKindAgent):
+		var v *AgentToolWorkResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAgent(v)
+	case string(ToolWorkResponseBodyKindMethod):
+		var v *MethodToolWorkResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetMethod(v)
+	case string(ToolWorkResponseBodyKindMcp):
+		var v *MCPToolWorkResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetMcp(v)
+	case string(ToolWorkResponseBodyKindOutsideDesign):
+		var v *ExternalToolWorkResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOutsideDesign(v)
+	case string(ToolWorkResponseBodyKindUnspecified):
+		var v *UnspecifiedToolWorkResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnspecified(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "ToolWorkResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(ToolWorkResponseBodyKindAgent),
+			string(ToolWorkResponseBodyKindMethod),
+			string(ToolWorkResponseBodyKindMcp),
+			string(ToolWorkResponseBodyKindOutsideDesign),
+			string(ToolWorkResponseBodyKindUnspecified),
 		})
 	}
 	return nil
@@ -55639,6 +56130,18 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshot) *GetStudioSna
 		}
 	} else {
 		body.ServiceContracts = []*StudioServiceContractResponseBody{}
+	}
+	if res.ToolUsage != nil {
+		body.ToolUsage = make([]*StudioToolUsageResponseBody, len(res.ToolUsage))
+		for i, val := range res.ToolUsage {
+			if val == nil {
+				body.ToolUsage[i] = nil
+				continue
+			}
+			body.ToolUsage[i] = marshalHighbayStudioToolUsageToStudioToolUsageResponseBody(val)
+		}
+	} else {
+		body.ToolUsage = []*StudioToolUsageResponseBody{}
 	}
 	if res.NewServiceCode != nil {
 		body.NewServiceCode = make([]*ServicePlacementResponseBody, len(res.NewServiceCode))

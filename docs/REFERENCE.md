@@ -4875,6 +4875,13 @@ Evaluation checks the parts against each other, in this order:
    declared target for each `@service`, `@method`, `@event`, `@client`, and
    `@flow` reference.
 
+`get_studio_snapshot` returns each step's `uses_tools` and resolves the MCP
+actions called by actors. Each `ToolContract` carries its declared `work`
+destination. It can name an exporting agent, bound method, service offering
+MCP, outside provider, or unspecified destination. `tool_usage` lists the
+finished flows using each action. The `unused_tools` collection in
+[`read_design_detail`](#read_design_detail) comes from the same list.
+
 The evaluator reports `succeeded` with no findings,
 `succeeded_with_diagnostics` when the design compiles with findings, or
 `failed` when evaluation fails. Each diagnostic has a `code`, a `message`

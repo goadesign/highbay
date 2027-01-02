@@ -96,7 +96,7 @@ func (c *ControlPlane) GetDesignOverview(
 	}
 	result.Sections, result.Evidence, err = summarizeDesignEvidence(
 		studioDesignEvidence(design), "flows", "changes", "agreement_blockers", "diagnostics",
-		"decisions", "decision_answers", "findings", "documents", "verification_plan",
+		"decisions", "decision_answers", "findings", "documents", "verification_plan", "unused_tools",
 	)
 	if err != nil {
 		return nil, err
