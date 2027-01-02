@@ -437,8 +437,9 @@ function DockPanel<T extends string>({
           </Tabs.List>
           {status === undefined ? null : <p className="ui-dock-status" id={statusID}>{status}</p>}
           {headerExtra === undefined ? null : <div className="ui-dock-extra">{headerExtra}</div>}
-          <button id="highbay-dock-close" type="button" className="ui-dock-window" onClick={onClose} aria-label={"Collapse " + label}>
-            <Icon name="caret" />
+          <button id="highbay-dock-close" type="button" className="ui-dock-window" onClick={onClose}
+            aria-label={"Close " + label} title={"Close " + label}>
+            <Icon name="close" />
           </button>
         </header>
         {setAside === undefined ? null : <SetAsideReturn detail={setAside} />}

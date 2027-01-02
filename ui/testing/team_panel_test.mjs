@@ -265,6 +265,48 @@ test("an open Build reader leaves the Team count visible and quiet", (t) => {
   assert.match(document.querySelector(".workspace-team-bar-notice").textContent, /Review service startup/);
 });
 
+test("Team dates the current step and shows Working before the first report", (t) => {
+  const { document, render } = mountWorkspace(t, WorkspaceTeam);
+  const today = new Date();
+  today.setHours(14, 14, 0, 0);
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const hour = new Intl.DateTimeFormat(undefined, { timeStyle: "short" }).format(today);
+  const earlier = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(yesterday);
+  const worker = {
+    role: "builder", availability: "running", agent_state: { type: "working", value: {} },
+    activity: "Implementing the change", state_since: yesterday.toISOString(),
+  };
+  const step = "Checking how the catalog displays whether a book can be reserved";
+  const roles = [
+    { ...worker, handle: "catalog", service_key: "catalog", progress: {
+      headline: "Working on the catalog", updated_at: today.toISOString(),
+      steps: [{ title: step, status: "in_progress" }],
+    } },
+    { ...worker, handle: "notices", service_key: "notices" },
+    { ...worker, handle: "loans", service_key: "loans", agent_state: {
+      type: "needs_terminal_input", value: { reason: "unspecified", since: yesterday.toISOString(), terminal: "managed" },
+    } },
+  ];
+  render({
+    workspace: {
+      team: { roles }, activity: [], unreadable: [],
+      waiting: [{ request: { type: "agent", value: {
+        handle: "loans", role: "builder", service_key: "loans", kind: "input", summary: "Needs your input",
+      } } }],
+    },
+    address: { kind: "project" }, changes: [], serviceTitles: new Map(),
+    draftScope: "test", returnTo: "Build",
+    surfaces: { teamOpen: () => true, response: { current() {} }, agents: { state: { open: false } } },
+  });
+  const details = (section) => [...document.querySelectorAll(`[data-tone="${section}"] .workspace-team-entry-detail`)]
+    .map((detail) => detail.textContent);
+  assert.deepEqual(details("active"), [`${step} · reported ${hour}`, "Working"]);
+  assert.deepEqual([...document.querySelectorAll('[data-tone="active"] li')].map(rowTitle), ["Builder · Catalog", "Builder · Notices"]);
+  assert.deepEqual(details("waiting"), [`Waiting since ${earlier}`]);
+  assert.equal(document.querySelector('[data-tone="waiting"]').textContent.match(/Needs your input/g).length, 1);
+});
+
 function rowTitle(row) {
   return row.querySelector(".workspace-team-entry-title").textContent;
 }

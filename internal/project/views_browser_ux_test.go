@@ -85,10 +85,8 @@ type (
 		CSPViolations      []json.RawMessage              `json:"csp_violations"`
 	}
 
-	// uxDismissCheck records the browser verification of Option 1 Arrival Toast,
-	// real hover-pause & auto-tuck timing, phone bottom-edge geometry, anchored
-	// Needs you Tray, Read message channel jump, silent server-owned Dismiss
-	// (zero Chorus posts / zero wakes, calm empty tray), and reload persistence.
+	// uxDismissCheck records that Team shows the saved question, links to its
+	// original post, and closes after Dismiss without a Chorus post or wake.
 	uxDismissCheck struct {
 		TrayOpened               bool     `json:"tray_opened"`
 		CenterStageIntact        bool     `json:"center_stage_intact"`
@@ -585,7 +583,7 @@ func TestUXScenariosInBrowser(t *testing.T) {
 				assert.True(t, sc.DismissCheck.TrayFormattedBold, "Team must render inline Markdown bold")
 				assert.False(t, sc.DismissCheck.TrayHasRawAsterisks, "Team must not leak raw Markdown asterisks")
 				assert.True(t, sc.DismissCheck.NoShowFullMessage, "Team must not unfold prose behind Show full message")
-				assert.True(t, sc.DismissCheck.ReadMessageOpenedChannel, "Read message must close tray and focus the full message in Project channel")
+				assert.True(t, sc.DismissCheck.ReadMessageOpenedChannel, "Read in Project channel must close Team and focus the full message")
 				assert.Zero(t, sc.DismissCheck.ReadMessageWakeDelta, "Read message must cause zero agent wakes")
 				assert.Zero(t, sc.DismissCheck.ReadMessageSentDelta, "Read message must send zero POST /team/messages requests")
 				assert.True(t, sc.DismissCheck.NeedsYouCleared, "Needs you trigger must clear once dismissed")

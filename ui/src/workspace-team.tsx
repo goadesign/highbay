@@ -1,10 +1,11 @@
 // The workspace maps the server's waiting requests to Team actions and stage links.
 import React, { useLayoutEffect, useRef, useState } from "react";
+import { agentReportStep } from "./domain/activity";
 import { teamMessageRefID, teamMessageRefMatches } from "./domain/conversation";
 import { architectRefreshRecovery, drawingReviewStep } from "./domain/drawing-review";
 import type { WorkspaceAddress } from "./domain/journey";
 import {
-  copyReviewTitle, describeRoleChip, formatRelativeTime, formatSenderName, isConfigurableAgentRole,
+  copyReviewTitle, describeRoleChip, formatRecentClockTime, formatSenderName, isConfigurableAgentRole,
   ROLE_TITLES, uncommittedCopyFiles,
 } from "./domain/roles";
 import { hasSavedQuestionDraft } from "./features/agents/message-draft";
@@ -115,7 +116,8 @@ export function WorkspaceTeam({ surfaces, workspace, address, designRevision, ch
         return {
           key: `person_question:${question.question_id}`, title: name,
           status: { text: "Needs your answer", variant: "warning", panelText: "Question" },
-          detail: renderProseWithMentions(question.question, message?.mentions ?? [], serviceTitles), waitingSince: formatRelativeTime(question.message.sent_at_ms),
+          detail: renderProseWithMentions(question.question, message?.mentions ?? [], serviceTitles),
+          waitingSince: formatRecentClockTime(question.message.sent_at_ms),
           action: (weight) => <Button variant={weight} disabled={disabled} onClick={(event) => {
             const opener = event.currentTarget.closest("#highbay-workspace-team-panel") === null
               ? event.currentTarget : () => toggle.current;
@@ -136,10 +138,10 @@ export function WorkspaceTeam({ surfaces, workspace, address, designRevision, ch
         const observed = role.agent_state;
         const onAgentPage = onBuild && (role.role === "builder" || role.role === "test_writer");
         if (observed.type === "needs_terminal_input") {
-          const { title, message, since } = observed.value;
+          const { title, since } = observed.value;
           return {
-            ...base, detail: title ?? message ?? req.summary, shownOn: onAgentPage ? "current_page" : undefined,
-            waitingSince: since === undefined ? undefined : formatRelativeTime(Date.parse(since)),
+            ...base, detail: title, shownOn: onAgentPage ? "current_page" : undefined,
+            waitingSince: since === undefined ? undefined : formatRecentClockTime(Date.parse(since)),
             action: (weight) => <Button variant={weight} disabled={disabled} onClick={(event) =>
               agents.respondToTerminal(role, event.currentTarget.closest("#highbay-workspace-team-panel") === null
                 ? event.currentTarget : toggle.current ?? undefined)}>Respond</Button>,
@@ -197,8 +199,8 @@ export function WorkspaceTeam({ surfaces, workspace, address, designRevision, ch
           key: `verdict:${change_id}:${run_id}`, title: summary, detail: "Ready to merge",
           status: { text: "Validate", variant: "success" },
           shownOn: address.kind === "verdict" && address.runID === run_id ? "current_page" : undefined,
-          action: linkAction("Review", { kind: "verdict", id: change_id, runID: run_id }, undefined, undefined,
-            `Review ${summary} · Ready to merge`),
+          action: linkAction("Review result", { kind: "verdict", id: change_id, runID: run_id }, undefined, undefined,
+            `Review result for ${summary} · Ready to merge`),
         };
       }
       case "proposal":
@@ -212,7 +214,7 @@ export function WorkspaceTeam({ surfaces, workspace, address, designRevision, ch
           : request.type === "design_update" ? request.value.update_id : "";
         const linked = request.type === "proposal" ? workspace.designing.find((change) =>
           change.change_id === change_id && change.request_revision === request_revision)?.separate_repair : undefined;
-        const drawing = drawingReviewStep(linked, proposalRecovery);
+        const drawing = request.type === "proposal" ? drawingReviewStep(linked, proposalRecovery) : undefined;
         const detail = request.type === "question" ? request.value.prompt
           : request.type === "design_update" ? "Needs your decision"
           : request.type === "review_recovery" ? "Review incomplete" : "Ready to review";
@@ -238,7 +240,8 @@ export function WorkspaceTeam({ surfaces, workspace, address, designRevision, ch
     const chip = describeRoleChip(role, role.role, changes);
     return {
       key: role.handle, title: title(role.role, role.service_key), agentState: state.type,
-      detail: state.type === "queued" ? (state.value.reason === "builder_slot" ? "Waiting for a Builder" : "Waiting for build setup")
+      detail: state.type === "working" ? workingReport(role.progress)
+        : state.type === "queued" ? (state.value.reason === "builder_slot" ? "Waiting for a Builder" : "Waiting for build setup")
         : state.type === "status_unavailable" ? chip.detail ?? (
           state.value.reason === "competing_terminals" ? "Multiple sessions open"
             : state.value.reason === "no_terminal_status" ? "Running" : chip.statusLabel)
@@ -265,6 +268,14 @@ export function WorkspaceTeam({ surfaces, workspace, address, designRevision, ch
       returnFocusTo={toggle} fallbackFocusTo={fallback} onClose={surfaces.closeTeam}
       onOpenActivity={agents.openAllActivity} /> : null}
   </>;
+}
+
+// workingReport shows the recorded step and when the agent reported it.
+function workingReport(report: TeamRoleState["progress"]): string {
+  if (report === undefined) return "Working";
+  const title = agentReportStep({ steps: report.steps ?? [] }).title ?? report.headline;
+  const time = formatRecentClockTime(Date.parse(report.updated_at));
+  return time === undefined ? title : `${title} · reported ${time}`;
 }
 
 // TeamMenu waits for the menu to return focus before running an action that opens a pane.

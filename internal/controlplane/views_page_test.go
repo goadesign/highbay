@@ -222,7 +222,7 @@ await until(() => page.text("main h1") === "Cap refunds", "the selected proposal
 const historyLength = page.win.history.length;
 const previousRead = "GET /studio/snapshot";
 await control(origin, "answer-later", { key: previousRead });
-await page.projectOption("Activity");
+await page.projectOption("Project channel");
 await control(origin, "wait-held", { key: previousRead });
 const note = await until(() => page.$(".workspace-channel textarea"), "the channel composer did not open");
 page.type(note, "Show how the refund limit applies.");

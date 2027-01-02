@@ -1146,9 +1146,9 @@ operator action.
 The bottom bar shows the next request that needs you. Use the arrows to
 step through the list or open **Team** to see them together. This includes
 agent prompts, saved questions, design decisions, working-copy reviews,
-service startup, and verifications ready to review. Team also shows agents
-that are working and the last report from agents whose live status Highbay
-can't observe.
+service startup, and verifications ready to review. For a working agent,
+**Team** shows its latest reported step and the time it was reported. The
+row says **Working** before the first report.
 
 Use **Project options → Project channel** or press `Command+J` (`Ctrl+J`)
 to open or close the channel. Everyone in **Project channel** can read

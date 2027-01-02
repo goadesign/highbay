@@ -109,12 +109,6 @@ body:has(.workspace-team-bar) {
   --dp-side-width: 400px;
 }
 
-@media (min-width: 641px) {
-  #highbay-workspace-team-panel > .dp {
-    inset-block-end: var(--workspace-team-bar-height);
-  }
-}
-
 #highbay-workspace-team-panel > .dp > .dp-body {
   padding: 14px 16px 20px;
 }

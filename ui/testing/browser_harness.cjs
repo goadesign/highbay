@@ -810,14 +810,17 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
       // window travels its top flush under the app bar through the CSS
       // scroll timeline on top (no scroll listener runs); resizing and
       // toggling the dock re-record the resting top through the pane's
-      // ResizeObserver. Its bottom stays at the viewport bottom at
-      // every step.
+      // ResizeObserver. Its bottom stays flush above the surfaces below it.
       await setViewport(geometryTab, 1280, 820, false);
       const paneGeometry = () => evaluate(geometryTab, `(() => {
         const pane = document.querySelector(".dp")?.getBoundingClientRect();
         const tabs = document.querySelector(".overview-tabs")?.getBoundingClientRect();
+        const below = [...document.querySelectorAll('.workspace-team-bar, .ui-dock[data-state="open"]')]
+          .filter(surface => surface.getClientRects().length > 0 &&
+            getComputedStyle(surface).getPropertyValue("--dock-place").trim() !== "right");
+        const paneEnd = Math.min(innerHeight, ...below.map(surface => surface.getBoundingClientRect().top));
         const topbarH = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar-h")) || 0;
-        return { top: pane.top, bottom: pane.bottom, tabsBottom: tabs.bottom, topbarH, innerHeight: window.innerHeight };
+        return { top: pane.top, bottom: pane.bottom, tabsBottom: tabs.bottom, topbarH, paneEnd };
       })()`);
       const settled = () => evaluate(geometryTab, "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))");
       const atRest = async (label) => {
@@ -825,8 +828,8 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
         if (!(g.top >= g.tabsBottom - 1 && g.top <= g.tabsBottom + 48)) {
           throw new Error(name + ": " + label + " pane top " + g.top + " is not flush below the tabs (tabs bottom " + g.tabsBottom + ")");
         }
-        if (Math.abs(g.bottom - g.innerHeight) > 2) {
-          throw new Error(name + ": " + label + " pane bottom " + g.bottom + " left the viewport bottom " + g.innerHeight);
+        if (Math.abs(g.bottom - g.paneEnd) > 2) {
+          throw new Error(name + ": " + label + " pane bottom " + g.bottom + " left a gap at " + g.paneEnd);
         }
       };
       const atScrolled = async (label) => {
@@ -834,8 +837,8 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
         if (Math.abs(g.top - g.topbarH) > 3) {
           throw new Error(name + ": " + label + " scrolled pane top " + g.top + " is not flush under the app bar " + g.topbarH);
         }
-        if (Math.abs(g.bottom - g.innerHeight) > 2) {
-          throw new Error(name + ": " + label + " scrolled pane bottom " + g.bottom + " left the viewport bottom " + g.innerHeight);
+        if (Math.abs(g.bottom - g.paneEnd) > 2) {
+          throw new Error(name + ": " + label + " scrolled pane bottom " + g.bottom + " left a gap at " + g.paneEnd);
         }
       };
       await evaluate(geometryTab, "document.body.scrollTop = 0, true");
@@ -3117,9 +3120,9 @@ async function runArchitectureRepairScenario(dt, input) {
         const tray = document.getElementById("highbay-workspace-team-panel");
         const link = Array.from(tray?.querySelectorAll("a") ?? []).find((a) =>
           new URL(a.href).searchParams.get("change") === ${JSON.stringify(changeID)});
-        return Boolean(link && link.textContent.includes("Checkout changed"));
+        return Boolean(link?.closest("li")?.textContent.includes("Checkout changed"));
       })()`)).timed_out) {
-        throw new Error("Needs you tray did not show Checkout changed for the queued feature");
+        throw new Error("Team did not show Checkout changed for the queued feature");
       }
       const trayShortcut = await evaluate(tabA, `(() => {
         const tray = document.getElementById("highbay-workspace-team-panel");
@@ -3127,7 +3130,7 @@ async function runArchitectureRepairScenario(dt, input) {
           /continue this feature/i.test(b.textContent || ""));
       })()`);
       if (trayShortcut) {
-        throw new Error("Needs you tray must not add a shortcut Continue button without reviewing");
+        throw new Error("Team must not add a shortcut Continue button without reviewing");
       }
       if (input.capture_directory) {
         const keepTrayOpen = async () => {
@@ -3146,12 +3149,12 @@ async function runArchitectureRepairScenario(dt, input) {
         const tray = document.getElementById("highbay-workspace-team-panel");
         const link = Array.from(tray?.querySelectorAll("a") ?? []).find((a) =>
           new URL(a.href).searchParams.get("change") === ${JSON.stringify(changeID)});
-        if (!link) throw new Error("Missing Checkout changed link in Needs you tray");
+        if (!link) throw new Error("Missing Checkout changed link in Team");
         link.click();
         return true;
       })()`);
       if ((await until(tabA, `new URL(location.href).searchParams.get("change") === ${JSON.stringify(changeID)} && new URL(location.href).searchParams.get("revision") === ${JSON.stringify(revision)} && document.querySelector("section.proposal-architecture")?.innerText.includes("Checkout changed")`)).timed_out) {
-        throw new Error("Needs you Checkout changed link did not open the exact feature proposal");
+        throw new Error("Team’s Checkout changed link did not open the exact feature proposal");
       }
       await openWorkViaBar(tabA);
       if ((await until(tabA, `(() => {
@@ -10626,20 +10629,21 @@ async function checkPhoneTerminalOverSavedSource(tab, captureDirectory) {
     throw new Error("Returning from the phone terminal lost the checked source or its reading position: " +
       JSON.stringify({ besideTerminal, behindTerminal, afterTerminal, afterResize }));
   }
-  // Open Agents next to the desktop reader, then close it at phone width.
+  // Open Activity next to the desktop reader, then close it at phone width.
   const collapse = `document.querySelector('#highbay-dock-close')`;
-  await pressInAgents(tab, collapse, "Collapse");
-  if ((await until(tab, `document.activeElement === (${agents}) && ${atReadingPlace} &&
+  const projectOptions = `document.querySelector('button[aria-label="Project options"]')`;
+  await pressInAgents(tab, collapse, "Close Activity");
+  if ((await until(tab, `document.activeElement === (${projectOptions}) && ${atReadingPlace} &&
     !document.querySelector('#highbay-agents[data-state="closing"]')`)).timed_out) {
-    throw new Error("The desktop dock did not return focus to Agents.");
+    throw new Error("The desktop dock did not return focus to Project options.");
   }
   await capture("repair-terminal-return-1280x820");
-  await activateLogControl(tab, agents);
+  await openWorkspaceOption(tab, "Activity");
   await setViewport(tab, 390, 844, true);
   if ((await until(tab, `${readerWaiting} && ${visibleAgentFocus}`)).timed_out) {
     throw new Error("The open phone Activity panel did not keep its focused surface.");
   }
-  await pressInAgents(tab, collapse, "Collapse");
+  await pressInAgents(tab, collapse, "Close Activity");
   if ((await until(tab, `${atReadingPlace} && ${readerFocused} && !document.querySelector('#highbay-agents[data-state="closing"]')`)).timed_out) {
     throw new Error("Closing phone Agents did not restore the checked file and focus: " + JSON.stringify(await evaluate(tab, state)));
   }

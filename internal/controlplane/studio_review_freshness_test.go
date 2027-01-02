@@ -547,12 +547,12 @@ const loaded = (candidate) => candidate.text("main h1") === input.title;
 const work = await until(() => page.$$("main a").find((link) =>
   link.textContent.includes(input.title) && link.textContent.includes("Review incomplete")), "Work did not link to review recovery");
 expect(new page.win.URL(work.href).search === recoverySearch, "Work did not link to the exact proposal");
-expect(page.text("#highbay-team-toggle").match(/Needs you (\d+)/)?.[1] === "1", "Needs you did not count the failed review");
+expect(page.text("#highbay-team-toggle").match(/Needs you (\d+)/)?.[1] === "1", "Team did not count the failed review");
 page.$("#highbay-team-toggle[data-has-requests]").click();
-const recoveryLink = await until(() => page.$$("#highbay-workspace-team-panel a").find((link) =>
-  link.textContent.includes("Review incomplete") && link.textContent.includes(input.title)),
-  "Needs you did not explain the failed review");
-expect(new page.win.URL(recoveryLink.href).search === recoverySearch, "Needs you did not link to the exact proposal");
+const recoveryLink = await until(() => page.$$("#highbay-workspace-team-panel li").find((row) =>
+  row.textContent.includes("Review incomplete") && row.textContent.includes(input.title))?.querySelector("a"),
+  "Team did not explain the failed review");
+expect(new page.win.URL(recoveryLink.href).search === recoverySearch, "Team did not link to the exact proposal");
 recoveryLink.click();
 await until(() => loaded(page) && findButton("Retry review"), "the current proposal did not offer Retry");
 expect(page.sent("POST", input.start).length === 0, "opening the recovery link started the review");

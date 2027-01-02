@@ -277,6 +277,15 @@ export function formatShortDateTime(raw: string): string {
   return Number.isFinite(parsed) ? shortDateTime.format(new Date(parsed)) : raw;
 }
 
+// formatRecentClockTime shows when an event happened in the reader's local time.
+// Events before today include their date.
+const clockTime = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
+export function formatRecentClockTime(sentAtMs: number, now = new Date()): string | undefined {
+  const sent = new Date(sentAtMs);
+  if (!Number.isFinite(sent.valueOf()) || sentAtMs <= 0) return undefined;
+  return sent.toDateString() === now.toDateString() ? clockTime.format(sent) : shortDateTime.format(sent);
+}
+
 // formatVerificationEnvironment translates internal suite tokens into plain
 // user-facing descriptions shared by Validate, Evidence, Live trial, and Cleanup.
 export function formatVerificationEnvironment(environment: string): string {

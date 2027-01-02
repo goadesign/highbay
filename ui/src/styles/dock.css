@@ -160,7 +160,7 @@ body:has(> #highbay-workspace-root > #highbay-workspace-view > .ui-dock[data-sta
 
   .ui-dock:is([data-state="open"], [data-state="closing"]):not([data-expanded="true"]) {
     position: absolute;
-    inset-block: var(--topbar-h) 0;
+    inset-block: var(--topbar-h) var(--workspace-team-clearance);
     inset-inline: auto 0;
     z-index: 24;
     inline-size: var(--dock-width);
@@ -176,7 +176,7 @@ body:has(> #highbay-workspace-root > #highbay-workspace-view > .ui-dock[data-sta
 
   .ui-dock[data-state="closing"]:not([data-expanded="true"]) {
     position: fixed;
-    inset-block: var(--dock-close-top, var(--topbar-h)) 0;
+    inset-block: var(--dock-close-top, var(--topbar-h)) var(--workspace-team-clearance);
     transform: translateX(100%);
   }
 
@@ -200,7 +200,6 @@ body:has(> #highbay-workspace-root > #highbay-workspace-view > .ui-dock[data-sta
   .ui-dock[data-state="open"]:not([data-expanded="true"]) .ui-dock-grip:is(:hover, :focus-visible)::before,
   .ui-dock[data-state="open"][data-dragging="true"] .ui-dock-grip::before { background: var(--accent); }
   .ui-dock[data-state="open"]:not([data-expanded="true"]) .ui-dock-header { padding: 0 var(--s4); }
-  .ui-dock[data-state="open"]:not([data-expanded="true"]) .ui-dock-window > .icon { transform: rotate(-90deg); }
 
   @starting-style {
     .ui-dock[data-state="open"]:not([data-expanded="true"]) { transform: translateX(100%); }
@@ -375,6 +374,7 @@ body:has(> #highbay-workspace-root > #highbay-workspace-view > .ui-dock[data-sta
 
 .ui-dock-window {
   flex: none;
+  margin-inline-start: var(--s2);
   min-width: 34px;
   min-height: 34px;
   padding: 0;

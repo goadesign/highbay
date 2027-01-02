@@ -174,13 +174,7 @@
 /* Side, overlay, and sheet readers leave room for the bottom bar and
    any dock beneath the stage. On phones the reader covers the stage. */
 .dp:is([data-place="side"], [data-place="overlay"], [data-place="sheet"]) {
-  bottom: calc(var(--workspace-team-clearance) + var(--workspace-dock-h) + var(--s6));
-}
-
-@media (width < 1360px) {
-  .dp:is([data-place="side"], [data-place="overlay"], [data-place="sheet"]) {
-    bottom: calc(var(--workspace-team-clearance) + var(--workspace-dock-h));
-  }
+  bottom: calc(var(--workspace-team-clearance) + var(--workspace-dock-h));
 }
 
 .dp[data-place="sheet"] {

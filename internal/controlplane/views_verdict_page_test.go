@@ -324,7 +324,8 @@ await until(() => page.$('main a[href="' + address + '"]'), "the project did not
 const requests = await until(() => page.$('#highbay-team-toggle[data-has-requests]'), "the workspace did not open");
 requests.click();
 const verdict = await until(() => page.$('#highbay-workspace-team-panel a[href="' + address + '"]'), "the verdict was not listed");
-expect(verdict.textContent.includes("Review result"), "Needs you did not name the action for the passing run");
+expect(verdict.textContent.trim() === "Review result" && verdict.closest("li").textContent.includes("Ready to merge"),
+  "Team did not name the action and outcome for the passing run");
 verdict.click();
 await until(() => review()?.textContent.includes(pending), "the verdict did not show the pending review");
 expect(page.text("main h1") === "1 scenario passed", "the verdict did not show the verification result");

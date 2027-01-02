@@ -247,9 +247,9 @@ func readReplacementReply(ctx context.Context, ws *workspace) error {
 }
 
 // postLongArchitectNotice asks a question with a long two-paragraph
-// context carrying inline bold Markdown so the browser can verify the
-// Arrival Toast and Needs you tray show the question (not the context),
-// word-safe wrapping, tray expansion, and silent dismissal.
+// context carrying inline bold Markdown so the browser can verify that
+// Team previews the question, Project channel shows its context, and
+// Respond can dismiss it silently.
 func postLongArchitectNotice(ctx context.Context, ws *workspace) error {
 	result, err := ws.askPerson(ctx, longArchitectContext, longArchitectQuestion)
 	if err != nil {
@@ -264,16 +264,16 @@ func postLongArchitectNotice(ctx context.Context, ws *workspace) error {
 		return ok && question.QuestionID == result.QuestionID && question.Question == longArchitectQuestion
 	})
 	if !found {
-		return fmt.Errorf("expected long notice in Needs you")
+		return fmt.Errorf("expected the Architect's question in Team")
 	}
 	ws.guideQuestion = result.Message.Seq
-	ws.run.summary = "Review the question (not its context paragraph) in the Arrival Toast and Needs you tray, then dismiss it silently."
+	ws.run.summary = "Read the question in Team, follow it to Project channel, then dismiss it from Respond."
 	return nil
 }
 
 // postPhoneDraftNotice asks a question while the phone viewport has focus
-// inside Discover's brief textarea so the browser proves toast suppression and
-// uninterrupted drafting alongside a Needs you badge increment.
+// inside Discover's brief textarea so the browser checks the Team count
+// increases without interrupting typing.
 func postPhoneDraftNotice(ctx context.Context, ws *workspace) error {
 	const notice = "Should overdue reminders pause on regional library holidays?"
 	if err := ws.postAndObserveQuestion(ctx, ws.guideHandle, notice, true); err != nil {
@@ -285,7 +285,7 @@ func postPhoneDraftNotice(ctx context.Context, ws *workspace) error {
 
 // postQueueScaleNotices asks sixteen distinct open questions so the
 // browser proves realistic 15+ item scrolling, pinned header/footer, and viewport
-// fit inside the anchored Needs you tray across desktop and phone viewports.
+// fit inside Team across desktop and phone viewports.
 func postQueueScaleNotices(ctx context.Context, ws *workspace) error {
 	// Leave one brief with the Architect so a blocked terminal has work to resume.
 	if _, err := ws.guide.BeginChange()(ctx, &genhighbay.BeginChangePayload{
@@ -320,7 +320,7 @@ func postQueueScaleNotices(ctx context.Context, ws *workspace) error {
 			return err
 		}
 	}
-	ws.run.summary = "Inspect sixteen pending requests inside the anchored Needs you tray across desktop and phone."
+	ws.run.summary = "Inspect sixteen pending requests in Team across desktop and phone."
 	return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
 		return len(view.Waiting) >= len(topics)
 	})

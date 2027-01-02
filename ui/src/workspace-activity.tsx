@@ -313,6 +313,11 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   }
   const activityRows = Array.from(groupedRows.values()).flat();
   const first = activityRows[0]?.item;
+  // A check's saved progress stays audible while Activity is closed.
+  const check = groups.flatMap(({ presented }) => presented).find(({ role }) =>
+    role.handle === "repository_check" && repositoryCheckOpID !== undefined ||
+    role.handle === "repair_check" && repairCheckOpID !== undefined);
+  const announcement = props.disconnected ? "" : (check ?? first)?.row.announcement ?? "";
   const workingAgents = new Set(activityRows.filter(({ item }) => item.role.working).map(({ item }) => item.role.handle)).size;
   const blockedAgents = new Set<string>();
   let terminalRequests = 0;
@@ -410,7 +415,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     saveStoredValue(openedResultKey, runID);
   }
   return <>
-    {first === undefined ? null : <span className="highbay-visually-hidden" role="status">{first.row.announcement}</span>}
+    <span className="highbay-visually-hidden" role="status">{announcement}</span>
     <span className="answer-handoff-dot" ref={handoffDot} aria-hidden="true" />
     <Dock<AgentsTab>
       open={expanded}

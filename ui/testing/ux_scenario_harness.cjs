@@ -1956,13 +1956,16 @@ async function checkChannelMentions(tab, viewports, themes) {
 async function exerciseIdentityReply(tab, question, answer, opts = {}) {
   const preferBar = opts.prefer === "bar";
   const opened = preferBar ? "bar" : "team";
-  if (!preferBar) await evaluate(tab, 'document.querySelector("#highbay-team-toggle[data-has-requests]").click()');
   const entry = preferBar ? ".workspace-team-bar-notice" : "#highbay-workspace-team-panel .workspace-team-entry";
   const respond = `Array.from(document.querySelectorAll(${JSON.stringify(entry)}))
     .find(row => row.textContent.includes(${JSON.stringify(question)}))
     ?.querySelector('button:not([aria-label])')`;
-  if ((await until(tab, `Boolean(${respond})`)).timed_out) throw new Error("Team did not offer the saved question");
-  await evaluate(tab, `(${respond}).click()`);
+  async function openReply() {
+    if (!preferBar) await evaluate(tab, 'document.querySelector("#highbay-team-toggle[data-has-requests]").click()');
+    if ((await until(tab, `Boolean(${respond})`)).timed_out) throw new Error("Team did not offer the saved question");
+    await evaluate(tab, `(${respond}).click()`);
+  }
+  await openReply();
 
   const scope = '[data-response-kind="question"]';
   const field = JSON.stringify(`${scope} textarea`);
@@ -1997,7 +2000,8 @@ async function exerciseIdentityReply(tab, question, answer, opts = {}) {
   if (source.timed_out || !source.value.sender || !Number.isInteger(source.value.seq) || source.value.seq < 1) {
     throw new Error("The reply's source link did not focus the exact question post");
   }
-  await openFromNeedsYou();
+  await closeProjectChannel(tab);
+  await openReply();
   if ((await until(tab, `document.activeElement === document.querySelector(${field})`)).timed_out) {
     throw new Error("Reopening the question did not focus its reply field");
   }
@@ -6400,24 +6404,20 @@ async function checkActivityRecovery(tab, origin, captureDir, theme) {
   return { nextState: state, beforeMetrics };
 }
 
-// openBuilderCopyReview follows the saved request from Needs you to Build
+// openBuilderCopyReview follows the saved request from Team to Build
 // and captures the same evidence at the fixture's supported viewports.
 async function openBuilderCopyReview(tab, captureDir, scenario, viewports, themes, pathCount = 1) {
   const trigger = await until(tab, 'document.querySelector("#highbay-team-toggle[data-has-requests]") !== null');
-  if (trigger.timed_out) throw new Error("The Builder's copy review did not appear in Needs you");
+  if (trigger.timed_out) throw new Error("The Builder's copy review did not appear in Team");
   await evaluate(tab, 'document.querySelector("#highbay-team-toggle[data-has-requests]").click()');
   const waitingCount = `${pathCount} uncommitted file${pathCount === 1 ? "" : "s"}`;
-  const needsYou = await until(tab, `(() => {
-    const tray = document.querySelector("#highbay-workspace-team-panel");
-    return [...(tray?.querySelectorAll("a") ?? [])].some(link =>
-      link.textContent.includes("working copy") && link.textContent.includes(${JSON.stringify(waitingCount)}));
-  })()`);
-  if (needsYou.timed_out) throw new Error("Needs you did not show the saved path count");
-  // The tray fades in over the page: capture it once it is opaque.
-  await waitForFiniteAnimations(tab, "document.getAnimations()", "Needs you opening");
+  const review = `[...document.querySelectorAll("#highbay-workspace-team-panel li")]
+    .find(row => row.textContent.includes("working copy") && row.textContent.includes(${JSON.stringify(waitingCount)}))
+    ?.querySelector("a")`;
+  if ((await until(tab, `Boolean(${review})`)).timed_out) throw new Error("Team did not show the saved path count");
+  await waitForFiniteAnimations(tab, "document.getAnimations()", "Team opening");
   const trayView = await measureAndCaptureViewports(tab, captureDir, scenario, "copy-review-needs-you", viewports, themes);
-  await evaluate(tab, `[...document.querySelectorAll("#highbay-workspace-team-panel a")]
-    .find(link => link.textContent.includes("working copy")).click()`);
+  await evaluate(tab, `(${review}).click()`);
   const sampleSize = Math.min(pathCount, 5);
   const observedCount = sampleSize < pathCount ? `${sampleSize} of ${pathCount} paths from the last check`
     : `${pathCount} ${pathCount === 1 ? "path" : "paths"} from the last check`;
@@ -6708,22 +6708,28 @@ async function armQuestionArrival(tab) {
 function stageActivityGeometry(cards) {
   return `(() => {
     const dock = document.querySelector('#highbay-agents[data-state=open]');
-    const activity = dock ?? document.querySelector(".workspace-team-bar");
+    const bar = document.querySelector(".workspace-team-bar");
+    const activity = dock ?? bar;
     const stage = document.querySelector("#highbay-workspace-view > main");
     const bounds = activity?.getBoundingClientRect();
     const stageBounds = stage?.getBoundingClientRect();
     const shown = Array.from(document.querySelectorAll(${JSON.stringify(cards)}), card => card.getBoundingClientRect());
-    const style = stage && getComputedStyle(stage);
-    const margin = style ? parseFloat(style.marginBlockEnd) : 0;
     const padding = parseFloat(getComputedStyle(document.body).scrollPaddingBlockEnd);
     const height = activity?.offsetHeight ?? 0;
-    const roles = Array.from(activity?.querySelectorAll('.activity-panel-role-title strong, .activity-panel-line strong') ?? [],
+    const roles = Array.from(dock?.querySelectorAll('.activity-panel-role-title strong') ?? [],
       title => title.textContent);
     const place = dock !== null && getComputedStyle(dock).getPropertyValue("--dock-place").trim() === "right" ? "right" : "bottom";
+    const barTop = bar?.getBoundingClientRect().top ?? innerHeight;
+    const team = bar?.querySelector("#highbay-team-toggle");
+    const teamBounds = team?.getBoundingClientRect();
+    const teamReachable = team === undefined || team?.contains(document.elementFromPoint(
+      (teamBounds.left + teamBounds.right) / 2, (teamBounds.top + teamBounds.bottom) / 2));
     const clear = height > 0 && shown.length > 0 && (dock !== null
-      ? (place === "right" ? stageBounds.right <= bounds.left + 1 : stageBounds.bottom <= bounds.top + 1)
-      : margin >= height && shown.every(card => card.bottom <= bounds.top || card.right <= bounds.left || card.left >= bounds.right));
-    return { clear, place, margin, padding, height, roles, viewport: [innerWidth, innerHeight],
+      ? (place === "right"
+        ? stageBounds.right <= bounds.left + 1 && Math.abs(bounds.bottom - barTop) <= 1 && teamReachable
+        : stageBounds.bottom <= bounds.top + 1)
+      : padding >= height && shown.every(card => card.bottom <= barTop + 1));
+    return { clear, place, padding, height, roles, barTop, teamReachable, viewport: [innerWidth, innerHeight],
       panel: bounds?.toJSON(), stage: stageBounds?.toJSON(), cards: shown.map(card => card.toJSON()) };
   })()`;
 }
@@ -6887,12 +6893,8 @@ async function checkBuildActivityControls(tab, origin, viewports, theme, capture
   const { browserContextId } = await dt.send("Target.createBrowserContext", { disposeOnDetach: true });
   const reader = await openTab(dt, browserContextId);
   const geometry = stageActivityGeometry("main .build-detail, main .build-agreement-card");
-  const disclosure = 'document.querySelector(".activity-panel-header button[aria-expanded]")';
-  const resting = `(() => {
-    const result = ${geometry};
-    return result.roles.includes("Architect") && result.clear &&
-      (${disclosure})?.getAttribute("aria-expanded") === "false";
-  })()`;
+  const projectOptions = 'document.querySelector(\'button[aria-label="Project options"]\')';
+  const resting = `document.querySelector('#highbay-agents[data-state="open"]') === null && (${geometry}).clear`;
   try {
     await dt.send("Target.activateTarget", { targetId: reader.targetId });
     await setViewportAndTheme(reader, viewports[0], theme);
@@ -6902,11 +6904,15 @@ async function checkBuildActivityControls(tab, origin, viewports, theme, capture
     await navigate(reader, link.href);
     await waitForRenderedVersion(reader, origin, "Build with background Architect activity");
     await evaluate(reader, 'document.getElementById("build-tab-service:catalog")?.click()');
-    const clear = await until(reader, `document.querySelector('[data-build-row="service:catalog"] [aria-label="Builder checklist"]') !== null && ${resting}`);
+    const checklist = `document.querySelector('[data-build-row="service:catalog"] [aria-label="Builder checklist"]') !== null`;
+    if ((await until(reader, checklist)).timed_out) throw new Error("Build did not show the Builder checklist");
+    await evaluate(reader, "document.body.scrollTop = document.body.scrollHeight, true");
+    const clear = await until(reader, resting);
     if (captureDir) await capturePNG(reader, path.join(captureDir, "build-turn-pause", "build-with-background-work.png"));
     if (clear.timed_out) {
-      throw new Error(`Resting Activity covered the Build cards: ${JSON.stringify(await evaluate(reader, geometry))}`);
+      throw new Error(`The bottom bar covered the end of the Build cards: ${JSON.stringify(await evaluate(reader, geometry))}`);
     }
+    await evaluate(reader, "document.body.scrollTop = 0, true");
     await openActivityWithPointer(reader);
     const selectedTab = `document.querySelector('#highbay-agents [role="tab"][aria-selected="true"]')`;
     if ((await until(reader, `(${selectedTab}) === document.activeElement && !(${selectedTab}).matches(":focus-visible")`)).timed_out) {
@@ -6933,11 +6939,20 @@ async function checkBuildActivityControls(tab, origin, viewports, theme, capture
       action.focus();
       action.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     })()`);
-    const closed = await until(reader, `${resting} && document.activeElement === (${disclosure})`);
-    if (closed.timed_out) throw new Error("Escape did not collapse Activity and return focus to its disclosure");
+    const closed = await until(reader, `document.querySelector('#highbay-agents[data-state="open"]') === null &&
+      document.activeElement === (${projectOptions})`);
+    if (closed.timed_out) throw new Error("Escape did not close Activity and return focus to Project options");
     const enter = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 };
-    await dt.send("Input.dispatchKeyEvent", { ...enter, type: "keyDown", text: "\r", unmodifiedText: "\r" }, reader.sessionId);
-    await dt.send("Input.dispatchKeyEvent", { ...enter, type: "keyUp" }, reader.sessionId);
+    const pressEnter = async () => {
+      await dt.send("Input.dispatchKeyEvent", { ...enter, type: "keyDown", text: "\r", unmodifiedText: "\r" }, reader.sessionId);
+      await dt.send("Input.dispatchKeyEvent", { ...enter, type: "keyUp" }, reader.sessionId);
+    };
+    await pressEnter();
+    const activityOption = `Array.from(document.querySelectorAll('[role="menuitem"]'))
+      .find(item => item.textContent.trim() === "Activity")`;
+    if ((await until(reader, `Boolean(${activityOption})`)).timed_out) throw new Error("Project options did not open from Enter");
+    await evaluate(reader, `(${activityOption}).focus()`);
+    await pressEnter();
     if ((await until(reader, `(${selectedTab}) === document.activeElement && (${selectedTab}).matches(":focus-visible")`)).timed_out) {
       const focus = await evaluate(reader, `({ tab: (${selectedTab})?.textContent.trim(),
         active: document.activeElement?.id || document.activeElement?.getAttribute("role"),
@@ -6949,17 +6964,15 @@ async function checkBuildActivityControls(tab, origin, viewports, theme, capture
       captureDir && path.join(captureDir, "build-turn-pause", "builder-terminal-desktop.png"));
     const phone = viewports.find(viewport => viewport.mobile);
     await setViewportAndTheme(reader, phone, theme);
+    await openActivityWithPointer(reader);
     const headline = await until(reader, `(() => {
-      const line = document.querySelector(".activity-panel-line");
+      const row = [...document.querySelectorAll('[data-activity-role]')].find(item =>
+        item.querySelector(".activity-panel-role-title")?.textContent.includes("Architect"));
       const phrase = "Reviewing pickup questions";
-      if (line?.querySelector("strong")?.textContent !== "Architect") return false;
-      const words = Array.from(line.childNodes).find(node => node.nodeType === Node.TEXT_NODE && node.textContent.includes(phrase));
-      if (words === undefined) return false;
-      const start = words.textContent.indexOf(phrase);
-      const range = document.createRange();
-      range.setStart(words, start);
-      range.setEnd(words, start + phrase.length);
-      return range.getBoundingClientRect().right <= line.getBoundingClientRect().right;
+      if (!row) return false;
+      const detail = [...row.querySelectorAll("span, p, li")].find(item =>
+        item.childElementCount === 0 && item.textContent.includes(phrase));
+      return detail !== undefined && detail.getBoundingClientRect().right <= row.getBoundingClientRect().right;
     })()`);
     if (headline.timed_out) throw new Error("the Architect and the start of the current step must fit in phone Activity");
     if (captureDir) await capturePNG(reader, path.join(captureDir, "build-turn-pause", "phone-activity-headline.png"));

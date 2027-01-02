@@ -90,8 +90,11 @@ await until(() => heading()?.textContent === "Uncommitted and ignored files bloc
 page.$("#highbay-team-toggle[data-has-requests]").click();
 await until(() => page.text("#highbay-workspace-team-panel").includes("2 uncommitted files, 17 ignored files"),
   "Needs you lost the separate counts");
-page.$$("#highbay-workspace-team-panel a").find(item => item.textContent.includes("working copy")).click();
-await until(() => page.$(":focus") === heading(), "Needs you did not focus the saved review");
+const savedReview = await until(() => page.$$("#highbay-workspace-team-panel li").find((row) =>
+  row.textContent.includes("working copy") && row.textContent.includes("2 uncommitted files, 17 ignored files"))?.querySelector("a"),
+  "Team did not link from the saved counts to the review");
+savedReview.click();
+await until(() => page.$(":focus") === heading(), "Team did not focus the saved review");
 
 const ignoredList = selector + ' [aria-label="Ignored paths"]';
 expect(!page.$(ignoredList) && !page.text(selector).includes(input.paths[0]) &&

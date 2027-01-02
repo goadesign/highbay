@@ -237,9 +237,9 @@ threadLinks[1].focus();
 threadLinks[1].click();
 await until(() => earlier.win.document.activeElement?.id === "channel-message-" + input.channel + ":2",
   "the question link did not focus the exact original post in Project channel");
-await until(() => earlier.text("#highbay-agents").includes("The next team meeting is on Thursday."),
+await until(() => earlier.text(".workspace-channel").includes("The next team meeting is on Thursday."),
   "Project channel did not show the conversation around that post");
-earlier.$("#highbay-dock-close").click();
+earlier.$(".dp-close").click();
 await until(() => earlier.win.document.activeElement === threadLinks[1],
   "closing Project channel did not restore focus to the question that opened it");
 expect(!earlier.$$(".proposal-feedback button").some((entry) => entry.textContent === "Request a change"),
@@ -707,7 +707,7 @@ const search = "?" + new URLSearchParams({ change: input.change, revision: input
 const page = await openPage(origin, { link: input.link, search });
 const history = () => page.$$("main button").find((button) => button.textContent.startsWith("History"));
 await until(() => history(), "the current design did not offer its edit history");
-await page.projectOption("Activity");
+await page.projectOption("Project channel");
 const draft = await until(() => page.$(".workspace-channel textarea"), "the channel composer did not open");
 const words = "Notify only after the customer has opted in.";
 page.type(draft, words);

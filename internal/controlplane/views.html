@@ -2347,7 +2347,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
     .ui-dock:is([data-state=open], [data-state=closing]):not([data-expanded=true]) {
       position: absolute;
-      inset-block: var(--topbar-h) 0;
+      inset-block: var(--topbar-h) var(--workspace-team-clearance);
       inset-inline: auto 0;
       z-index: 24;
       inline-size: var(--dock-width);
@@ -2362,7 +2362,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
     .ui-dock[data-state=closing]:not([data-expanded=true]) {
       position: fixed;
-      inset-block: var(--dock-close-top, var(--topbar-h)) 0;
+      inset-block: var(--dock-close-top, var(--topbar-h)) var(--workspace-team-clearance);
       transform: translate(100%);
     }
     .ui-dock[data-state=open]:not([data-expanded=true]) .ui-dock-grip {
@@ -2387,9 +2387,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
     .ui-dock[data-state=open]:not([data-expanded=true]) .ui-dock-header {
       padding: 0 var(--s4);
-    }
-    .ui-dock[data-state=open]:not([data-expanded=true]) .ui-dock-window > .icon {
-      transform: rotate(-90deg);
     }
     @starting-style {
       .ui-dock[data-state=open]:not([data-expanded=true]) {
@@ -2555,6 +2552,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .ui-dock-window {
     flex: none;
+    margin-inline-start: var(--s2);
     min-width: 34px;
     min-height: 34px;
     padding: 0;
@@ -7119,12 +7117,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
   }
   .dp:is([data-place=side], [data-place=overlay], [data-place=sheet]) {
-    bottom: calc(var(--workspace-team-clearance) + var(--workspace-dock-h) + var(--s6));
-  }
-  @media (width < 1360px) {
-    .dp:is([data-place=side], [data-place=overlay], [data-place=sheet]) {
-      bottom: calc(var(--workspace-team-clearance) + var(--workspace-dock-h));
-    }
+    bottom: calc(var(--workspace-team-clearance) + var(--workspace-dock-h));
   }
   .dp[data-place=sheet] {
     right: var(--workspace-dock-w);
@@ -7816,11 +7809,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   :root:has(#highbay-workspace-team-panel) {
     --dp-side-width: 400px;
-  }
-  @media (min-width: 641px) {
-    #highbay-workspace-team-panel > .dp {
-      inset-block-end: var(--workspace-team-bar-height);
-    }
   }
   #highbay-workspace-team-panel > .dp > .dp-body {
     padding: 14px 16px 20px;
@@ -40220,6 +40208,12 @@ function formatShortDateTime(raw) {
 let parsed = Date.parse(raw);
 return Number.isFinite(parsed) ? shortDateTime.format(new Date(parsed)) : raw;
 }
+var clockTime = new Intl.DateTimeFormat(void 0, { timeStyle: "short" });
+function formatRecentClockTime(sentAtMs, now = /* @__PURE__ */ new Date()) {
+let sent = new Date(sentAtMs);
+if (!(!Number.isFinite(sent.valueOf()) || sentAtMs <= 0))
+return sent.toDateString() === now.toDateString() ? clockTime.format(sent) : shortDateTime.format(sent);
+}
 function formatVerificationEnvironment(environment) {
 let trimmed = environment.trim();
 switch (trimmed) {
@@ -48478,7 +48472,18 @@ tab.id
 )) }),
 status === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("p", { className: "ui-dock-status", id: statusID, children: status }),
 headerExtra === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("div", { className: "ui-dock-extra", children: headerExtra }),
-/* @__PURE__ */ (0, import_jsx_runtime26.jsx)("button", { id: "highbay-dock-close", type: "button", className: "ui-dock-window", onClick: onClose, "aria-label": "Collapse " + label, children: /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Icon, { name: "caret" }) })
+/* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
+"button",
+{
+id: "highbay-dock-close",
+type: "button",
+className: "ui-dock-window",
+onClick: onClose,
+"aria-label": "Close " + label,
+title: "Close " + label,
+children: /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Icon, { name: "close" })
+}
+)
 ] }),
 setAside2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(SetAsideReturn, { detail: setAside2 }),
 tabs.map((tab) => /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
@@ -146707,7 +146712,7 @@ for (let row of orderedRows) {
 let group = groupedRows.get(row.id);
 group === void 0 ? groupedRows.set(row.id, [row]) : group.push(row);
 }
-let activityRows = Array.from(groupedRows.values()).flat(), first = activityRows[0]?.item, workingAgents = new Set(activityRows.filter(({ item }) => item.role.working).map(({ item }) => item.role.handle)).size, blockedAgents = /* @__PURE__ */ new Set(), terminalRequests = 0;
+let activityRows = Array.from(groupedRows.values()).flat(), first = activityRows[0]?.item, check2 = groups.flatMap(({ presented }) => presented).find(({ role }) => role.handle === "repository_check" && repositoryCheckOpID !== void 0 || role.handle === "repair_check" && repairCheckOpID !== void 0), announcement = props.disconnected ? "" : (check2 ?? first)?.row.announcement ?? "", workingAgents = new Set(activityRows.filter(({ item }) => item.role.working).map(({ item }) => item.role.handle)).size, blockedAgents = /* @__PURE__ */ new Set(), terminalRequests = 0;
 for (let { request } of workspace.waiting) {
 if (request.type !== "agent") continue;
 let { handle, kind } = request.value;
@@ -146766,7 +146771,7 @@ function acknowledgeResult(runID) {
 setOpenedResult(runID), saveStoredValue(openedResultKey, runID);
 }
 return /* @__PURE__ */ (0, import_jsx_runtime110.jsxs)(import_jsx_runtime110.Fragment, { children: [
-first === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime110.jsx)("span", { className: "highbay-visually-hidden", role: "status", children: first.row.announcement }),
+/* @__PURE__ */ (0, import_jsx_runtime110.jsx)("span", { className: "highbay-visually-hidden", role: "status", children: announcement }),
 /* @__PURE__ */ (0, import_jsx_runtime110.jsx)("span", { className: "answer-handoff-dot", ref: handoffDot, "aria-hidden": "true" }),
 /* @__PURE__ */ (0, import_jsx_runtime110.jsx)(
 Dock,
@@ -148942,7 +148947,7 @@ restingDetail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)
 entry.status === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(Badge, { variant: entry.status.variant, children: entry.status.text })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("div", { className: "workspace-team-bar-message", children: [
-entry.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("span", { className: "workspace-team-bar-detail", children: entry.detail }),
+entry.detail === void 0 && entry.waitingSince === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("span", { className: "workspace-team-bar-detail", children: /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(WaitingDetail, { entry }) }),
 /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(TeamEntryAction, { entry, weight: stageHasPrimaryAction ? "secondary" : "primary" })
 ] })
 ] }) }),
@@ -148997,15 +149002,18 @@ return /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("section", { className: "
 entry.status === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(Badge, { variant: entry.status.variant, children: entry.status.panelText ?? entry.status.text }),
 waiting ? null : entry.menu
 ] }),
-entry.detail === void 0 && entry.waitingSince === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("p", { className: "workspace-team-entry-detail", children: [
-entry.detail,
-entry.waitingSince === void 0 ? null : "".concat(entry.detail === void 0 ? "Waiting" : " \xB7 waiting", " since ").concat(entry.waitingSince)
-] }),
+entry.detail === void 0 && entry.waitingSince === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("p", { className: "workspace-team-entry-detail", children: /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(WaitingDetail, { entry }) }),
 entry.action === void 0 && entry.shownOn !== "design_question" && (!waiting || entry.menu == null) ? null : /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)("div", { className: "workspace-team-entry-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime118.jsx)(TeamEntryAction, { entry, weight: entry === primary ? "primary" : "secondary" }),
 waiting && entry.menu != null ? /* @__PURE__ */ (0, import_jsx_runtime118.jsx)("span", { className: "workspace-team-entry-menu", children: entry.menu }) : null
 ] })
 ] }, entry.key)) })
+] });
+}
+function WaitingDetail({ entry }) {
+return /* @__PURE__ */ (0, import_jsx_runtime118.jsxs)(import_jsx_runtime118.Fragment, { children: [
+entry.detail,
+entry.waitingSince === void 0 ? null : "".concat(entry.detail === void 0 ? "Waiting" : " \xB7 waiting", " since ").concat(entry.waitingSince)
 ] });
 }
 function TeamEntryAction({ entry, weight }) {
@@ -149091,7 +149099,7 @@ key: "person_question:".concat(question.question_id),
 title: name,
 status: { text: "Needs your answer", variant: "warning", panelText: "Question" },
 detail: renderProseWithMentions(question.question, message?.mentions ?? [], serviceTitles),
-waitingSince: formatRelativeTime(question.message.sent_at_ms),
+waitingSince: formatRecentClockTime(question.message.sent_at_ms),
 action: (weight) => /* @__PURE__ */ (0, import_jsx_runtime119.jsx)(Button, { variant: weight, disabled, onClick: (event) => {
 let opener = event.currentTarget.closest("#highbay-workspace-team-panel") === null ? event.currentTarget : () => toggle.current;
 agents.replyToPersonQuestion(team, question, opener);
@@ -149107,12 +149115,12 @@ let req = request.value, role = roleByHandle.get(req.handle), name = title(req.r
 if (role === void 0) return base;
 let observed = role.agent_state, onAgentPage = onBuild && (role.role === "builder" || role.role === "test_writer");
 if (observed.type === "needs_terminal_input") {
-let { title: title2, message, since } = observed.value;
+let { title: title2, since } = observed.value;
 return {
 ...base,
-detail: title2 ?? message ?? req.summary,
+detail: title2,
 shownOn: onAgentPage ? "current_page" : void 0,
-waitingSince: since === void 0 ? void 0 : formatRelativeTime(Date.parse(since)),
+waitingSince: since === void 0 ? void 0 : formatRecentClockTime(Date.parse(since)),
 action: (weight) => /* @__PURE__ */ (0, import_jsx_runtime119.jsx)(Button, { variant: weight, disabled, onClick: (event) => agents.respondToTerminal(role, event.currentTarget.closest("#highbay-workspace-team-panel") === null ? event.currentTarget : toggle.current ?? void 0), children: "Respond" }),
 menu: roleMenu(role)
 };
@@ -149165,11 +149173,11 @@ detail: "Ready to merge",
 status: { text: "Validate", variant: "success" },
 shownOn: address.kind === "verdict" && address.runID === run_id ? "current_page" : void 0,
 action: linkAction(
-"Review",
+"Review result",
 { kind: "verdict", id: change_id, runID: run_id },
 void 0,
 void 0,
-"Review ".concat(summary, " \xB7 Ready to merge")
+"Review result for ".concat(summary, " \xB7 Ready to merge")
 )
 };
 }
@@ -149177,7 +149185,7 @@ case "proposal":
 case "question":
 case "design_update":
 case "review_recovery": {
-let { change_id, request_revision, summary } = request.value, design = address.kind === "change" && address.id === change_id && designRevision === request_revision && address.proposal?.design === void 0 && address.proposal?.walk === void 0 && address.proposal?.saved !== !0, id = request.type === "question" ? request.value.decision_key : request.type === "design_update" ? request.value.update_id : "", linked = request.type === "proposal" ? workspace.designing.find((change) => change.change_id === change_id && change.request_revision === request_revision)?.separate_repair : void 0, drawing = drawingReviewStep(linked, proposalRecovery), detail = request.type === "question" ? request.value.prompt : request.type === "design_update" ? "Needs your decision" : request.type === "review_recovery" ? "Review incomplete" : "Ready to review", next = { kind: "change", id: change_id, proposal: {
+let { change_id, request_revision, summary } = request.value, design = address.kind === "change" && address.id === change_id && designRevision === request_revision && address.proposal?.design === void 0 && address.proposal?.walk === void 0 && address.proposal?.saved !== !0, id = request.type === "question" ? request.value.decision_key : request.type === "design_update" ? request.value.update_id : "", linked = request.type === "proposal" ? workspace.designing.find((change) => change.change_id === change_id && change.request_revision === request_revision)?.separate_repair : void 0, drawing = request.type === "proposal" ? drawingReviewStep(linked, proposalRecovery) : void 0, detail = request.type === "question" ? request.value.prompt : request.type === "design_update" ? "Needs your decision" : request.type === "review_recovery" ? "Review incomplete" : "Ready to review", next = { kind: "change", id: change_id, proposal: {
 revision: request_revision,
 ...request.type === "question" ? { decision: request.value.decision_key } : request.type === "design_update" ? { design: { kind: "document", update: request.value.update_id } } : request.type === "review_recovery" ? { focus: "review-recovery" } : {}
 } };
@@ -149205,7 +149213,7 @@ return {
 key: role.handle,
 title: title(role.role, role.service_key),
 agentState: state.type,
-detail: state.type === "queued" ? state.value.reason === "builder_slot" ? "Waiting for a Builder" : "Waiting for build setup" : state.type === "status_unavailable" ? chip.detail ?? (state.value.reason === "competing_terminals" ? "Multiple sessions open" : state.value.reason === "no_terminal_status" ? "Running" : chip.statusLabel) : chip.statusLabel,
+detail: state.type === "working" ? workingReport(role.progress) : state.type === "queued" ? state.value.reason === "builder_slot" ? "Waiting for a Builder" : "Waiting for build setup" : state.type === "status_unavailable" ? chip.detail ?? (state.value.reason === "competing_terminals" ? "Multiple sessions open" : state.value.reason === "no_terminal_status" ? "Running" : chip.statusLabel) : chip.statusLabel,
 menu: roleMenu(role)
 };
 }), unreadable = workspace.unreadable.length === 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime119.jsxs)("div", { className: "workspace-team-unreadable", children: [
@@ -149248,6 +149256,11 @@ onOpenActivity: agents.openAllActivity
 }
 ) : null
 ] });
+}
+function workingReport(report) {
+if (report === void 0) return "Working";
+let title = agentReportStep({ steps: report.steps ?? [] }).title ?? report.headline, time3 = formatRecentClockTime(Date.parse(report.updated_at));
+return time3 === void 0 ? title : "".concat(title, " \xB7 reported ").concat(time3);
 }
 function TeamMenu({ label, items }) {
 let action = (0, import_react91.useRef)(void 0);

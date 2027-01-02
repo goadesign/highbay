@@ -13129,7 +13129,7 @@ test("live check contact transitions update Activity once without heartbeat chur
       assert.equal(document.querySelector(".ui-badge")?.textContent, "No recent update", "migration recovery running_check tracks stale server contact");
       await renderActivity(wsFor([{ subject: { type: "project", value: {} }, work: [agentActivityFixture("guide-1", "working")] }], { team: teamWithGuide }));
 
-      // Expanded Activity shares one dot tone across live, stale, idle, disconnected, and attention independently of active tab, and recovers lost card focus.
+      // Activity shares one dot tone across live, stale, idle, disconnected, and attention, and recovers lost card focus.
       const activityTabDot = () => document.querySelector('#highbay-agents [role="tab"] .activity-panel-dot');
       await React.act(async () => { confirmServerContact(ws, "v1"); });
       await renderActivity(ws, { open: true });
@@ -13150,9 +13150,9 @@ test("live check contact transitions update Activity once without heartbeat chur
       await renderActivity(wsFor([]), { open: true });
       assert.equal(activityTabDot()?.dataset.tone, "idle");
       const attentionWs = wsFor([], { waiting: [{ request: { type: "agent", value: { handle: "guide-1", role: "guide", kind: "error", message: "Stopped" } } }] });
-      await renderActivity(attentionWs, { open: true, tab: "channel" });
+      await renderActivity(attentionWs, { open: true });
       assert.equal(activityTabDot()?.dataset.tone, "you");
-      assert.equal(document.querySelector('#highbay-agents [role="tab"][aria-selected="true"]')?.textContent, "Project channel");
+      assert.equal(document.querySelector('#highbay-agents [role="tab"][aria-selected="true"]')?.textContent, "Activity");
       await renderActivity(ws, { open: true });
       other.focus();
       await renderActivity(ws, { open: true, disconnected: true });
@@ -15681,7 +15681,7 @@ test("build preparation steps stream live progress across initial and successor 
   assert.equal(stoppedHtml.includes('data-animated="true"'), false, "stopped setup stays motionless");
 });
 
-test("live report_progress cards, needs_you banner, 4-stage Chorus delivery tracker, Cmd+J messaging, and B2/B4 fixes", async (t) => {
+test("live progress cards, Chorus delivery tracking, and the Project channel shortcut", async (t) => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
   const jsxRuntime = uiRequire("react/jsx-runtime");
@@ -15880,18 +15880,15 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     delivery: conv.messageDeliveryStatus([userMsg1], [stoppedArchitect], "#team"),
     serviceTitles: new Map(),
     // An idle controller has no model action in flight, so Start is offered.
-    agents: { state: { ...idleActivity, pendingModelAction: null }, unconfirmedLaunch: () => undefined },
+    agents: { state: { ...idleActivity, open: true, tab: "activity", terminal: null, pendingModelAction: null }, unconfirmedLaunch: () => undefined },
     disabled: false,
     disconnected: false,
   };
   const stopped = renderToStaticMarkup(React.createElement(WorkspaceActivity, stoppedActivity));
-  assert.match(stopped, /data-tone="stopped"/);
-  assert.match(stopped, />Start</);
-  // Beside its Start the line names only the agent: the grey dot and Start
-  // already say it stopped, and Start names the agent it starts.
-  assert.match(stopped, /class="activity-panel-line"><strong id="highbay-agents-subject">Architect<\/strong><\/span>/);
-  assert.match(stopped, /aria-describedby="highbay-agents-subject"[^>]*>Start</, "Start names the agent it starts");
-  assert.doesNotMatch(stopped, /Applying your design update|Agent not running/);
+  assert.match(stopped, /data-status="stopped"/);
+  assert.match(stopped, />Architect</);
+  assert.match(stopped, />Start<\/button>/);
+  assert.doesNotMatch(stopped, /Applying your design update/);
   // On a page from an earlier build, Start sends a change, so it waits for Reload.
   const staleStopped = renderToStaticMarkup(React.createElement(WorkspaceReloadContext.Provider, {
     value: { message: "Reload this page before sending changes.", run() {} },
@@ -15900,58 +15897,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.deepEqual([startButton(stopped).includes(' disabled=""'), startButton(staleStopped).includes(' disabled=""')], [false, true],
     "Start is available on the current page and waits for Reload on a page from an earlier build");
 
-  // "New messages" ends the Agents box. With nobody working the box is a
-  // quiet "Agents" toggle that never says that nobody is working.
-  const unreadAgents = { state: { ...idleActivity, newMessages: true }, openNewMessages: () => {}, unconfirmedLaunch: () => undefined };
-  const idleProject = {
-    stageAgents: [], working: new Set(), observed: [],
-    workspace: { designing: [], merged: [], waiting: [], team: { roles: [], recent_messages: [], channel: "#team" } },
-    address: { kind: "build" }, changes: [], serviceTitles: new Map(), disabled: false, disconnected: false,
-  };
-  const empty = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
-    ...idleProject, showAgents: false, agents: { state: idleActivity, unconfirmedLaunch: () => undefined },
-  }));
-  assert.doesNotMatch(empty, /workspace-team-bar|New messages/,
-    "a project with no change, design, agent or message shows no Agents box");
-  // The channel preview leaves out the person's inbox, which a Chorus peer
-  // can post to on its own.
-  const stoppedUnread = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
-    showAgents: true,
-    stageAgents: [], working: new Set(),
-    observed: [{ subject: { type: "change", value: "chg-updating" }, work: [agentActivityFixture(stoppedArchitect.handle, "stopped")] }],
-    workspace: { designing: [], merged: [], waiting: [], team: { roles: [stoppedArchitect], recent_messages: [], channel: "#team" } },
-    address: { kind: "change", id: "chg-updating" }, changes: [{ change_id: "chg-updating", summary: "Update receipts" }],
-    delivery: conv.messageDeliveryStatus([userMsg1], [stoppedArchitect], "#team"),
-    serviceTitles: new Map(), agents: unreadAgents, disabled: false, disconnected: false,
-  }));
-  assertAppearsBefore(stoppedUnread, ">Start<", ">New messages<", "New messages follows the row's own action");
-
   const firstRequest = "chg-first";
   const followingRequest = "chg-next";
-  const firstBuildWorkspace = {
-    designing: [{ change_id: followingRequest, state: "brief_saved" }], merged: [], waiting: [],
-    has_current_design: false,
-    open_build: { change_id: firstRequest, target_progress: {
-      target: { id: "first-build", agreements: [{ change_id: firstRequest }] }, phase: "implementing",
-    } },
-    team: { roles: [stoppedArchitect], recent_messages: [], channel: "#team" },
-  };
-  for (const address of [{ kind: "build" }, { kind: "change", id: followingRequest, discover: true }]) {
-    const activity = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
-    showAgents: true,
-      stageAgents: [],
-      working: new Set(),
-      observed: [{
-        subject: { type: "change", value: followingRequest },
-        work: [agentActivityFixture(stoppedArchitect.handle, "stopped_before_open")],
-      }],
-      workspace: firstBuildWorkspace,
-      address, changes: [{ change_id: followingRequest, summary: "Extend refund support" }],
-      serviceTitles: new Map(), agents: { state: idleActivity, unconfirmedLaunch: () => undefined }, disabled: false, disconnected: false,
-    }));
-    assert.match(activity, /aria-expanded="false"/, `Activity stays collapsed as the first build runs on ${address.kind}`);
-  }
-
   const requestTitles = [
     { change_id: firstRequest, summary: "Add a pickup-window reminder" },
     { change_id: followingRequest, summary: "Add a pickup-window reminder" },
@@ -15964,27 +15911,19 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
         subject: { type: "change", value: change_id },
         work: [agentActivityFixture(baseRole.handle, "working", [], "Checking the pickup workflow")],
       }],
-      workspace: { ...firstBuildWorkspace, open_build: { change_id: firstRequest },
-        team: { ...firstBuildWorkspace.team, roles: [baseRole] } },
+      workspace: { waiting: [], open_build: { change_id: firstRequest },
+        team: { roles: [baseRole], recent_messages: [], channel: "#team" } },
       address: { kind: "build" }, displayedChangeID: firstRequest,
       changes: requestTitles, serviceTitles: new Map(), disabled: false, disconnected: false,
     };
-    const activity = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
-    showAgents: true,
-      ...activityProps, agents: { state: idleActivity, unconfirmedLaunch: () => undefined },
-    }));
     const opened = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
     showAgents: true,
       ...activityProps, agents: { state: { ...idleActivity, open: true, tab: "activity", terminal: null }, unconfirmedLaunch: () => undefined },
     }));
-    const headline = activity.match(/<span class="activity-panel-line">(.+?)<\/button>/)?.[1];
-    assert.ok(headline, "Activity renders a disclosure headline");
-    assertAppearsBefore(headline, ">Architect</strong>", "Checking the pickup workflow", "Actor and step lead");
+    assert.match(opened, /Checking the pickup workflow/, "Activity names the reported step");
     if (change_id === firstRequest) {
-      assert.ok(!headline.includes(summary), "Activity leaves out the title of the request already on the page");
       assert.ok(!opened.includes(summary), "The open card also leaves out the title already on the page");
     } else {
-      assertAppearsBefore(headline, "Checking the pickup workflow", summary, "Another request follows the step");
       assert.match(opened, /<a [^>]*href="[^"]*chg-next[^>]*>Add a pickup-window reminder<\/a>/,
         "The open card links to another request with the same title");
     }
@@ -16064,20 +16003,17 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     assert.equal(conv.messageDeliveryStatus([question, { ...directReply, sender: role.handle }], [role], "#team"),
       undefined, "an exact reply ends the receipt even if the terminal remains active");
   }
-  for (const { states, first, order } of [
+  for (const { states, order } of [
     {
       states: ["working", "working", "working"],
-      first: "Builder · Catalog",
       order: ["builder-catalog", "builder-loans", "tester"],
     },
     {
       states: ["working", "working", "permission"],
-      first: "Tester",
       order: ["tester", "builder-catalog", "builder-loans"],
     },
     {
       states: ["between_steps", "working", "stopped"],
-      first: "Builder · Loans",
       order: ["builder-loans", "builder-catalog", "tester"],
     },
   ]) {
@@ -16088,12 +16024,9 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       between_steps: { type: "idle", value: { session: "waiting" } },
       stopped: { type: "idle", value: { session: "stopped" } },
     }[states[index]] }));
-    const activity = renderProjectActivity(work, roles);
-    assert.ok(activity.includes(`class="activity-panel-line"><strong id="highbay-agents-subject">${first}</strong>`),
-      "the headline names the first agent in the ordered activity");
     const opened = renderProjectActivity(work, roles, true);
     assert.deepEqual(Array.from(opened.matchAll(/data-activity-role="([^"]+)"/g), (match) => match[1]), order,
-      "the headline and rows prioritize attention, then live work, while keeping team order within each group");
+      "Activity prioritizes attention, then live work, while keeping team order within each group");
   }
   const mixedRoster = [
     { ...roster[2], availability: "connected", terminal_managed: false },
@@ -16110,16 +16043,11 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const workingHandles = workingAgentHandles(mixedRoster, [{ subject: { type: "project", value: {} }, work: mixedWork }]);
   assert.deepEqual(Array.from(workingHandles), [mixedRoster[0].handle]);
   assert.equal(hasLiveManagedWork(mixedRoster, workingHandles), false, "the one active attached role does not pulse the managed Agents dot");
-  // The closed box names the step without its checklist position, which
-  // beside a long step reads like progress; the open card keeps the position.
   const stepWork = [agentActivityFixture(roster[0].handle, "working", [
     { title: "Read the request", status: "done" },
     { title: "Trace how reservations expire", status: "in_progress" },
     { title: "Draft the design", status: "pending" },
   ])];
-  const closedStep = renderProjectActivity(stepWork, [roster[0]]);
-  assert.match(closedStep, /class="activity-panel-line">[\s\S]*?Trace how reservations expire<\/span>/);
-  assert.doesNotMatch(closedStep, /2 of 3/, "the closed box shows no checklist position");
   assert.match(renderProjectActivity(stepWork, [roster[0]], true), /2 of 3 steps/, "the open card keeps the checklist position");
 
   // A running agent Highbay does not see working is shown by its last report:
@@ -16136,34 +16064,14 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const reportedActivity = renderProjectActivity(reportedWork, [reportedRole], true);
   assert.match(reportedActivity, /data-checklist-status="true">Last report [^<·]+</);
   assert.match(reportedActivity, /activity-panel-checklist[\s\S]*Reproduce the failure/);
-  assert.match(reportedActivity, /Last report [^<·]+ · Reproduce the failure \(2 of 2\)/, "the shelf row dates the report and names its step");
-  assert.equal((reportedActivity.match(/Last report/g) ?? []).length, 2, "the shelf row and the checklist each say it once");
+  assert.match(reportedActivity, /Last report [^<·]+ · Reproduce the failure \(2 of 2\)/, "the Activity announcement dates the report and names its step");
+  assert.equal((reportedActivity.match(/Last report/g) ?? []).length, 2, "the Activity announcement and the checklist each say it once");
   assert.doesNotMatch(reportedActivity, /Stopped|Between steps|Working|data-activity-working/);
   assert.deepEqual(Array.from(workingAgentHandles([reportedRole], [{ subject: { type: "project", value: {} }, work: reportedWork }])), []);
   // A report without a checklist is one dated line in the open card.
   const headlineWork = reportedFixture({ ...lastReport, steps: [] });
   assert.match(renderProjectActivity(headlineWork, [reportedRole], true),
     /class="activity-panel-state"[^>]*>Last report [^<·]+ · Updating the dependencies</);
-
-  // The collapsed row receives the real tracker. The open card shows the role's report.
-  const sentToReported = { ...userMsg1, mentions: [{ handle: reportedRole.handle, role: "test_repair" }],
-    recipient: { type: "one", value: reportedRole.handle } };
-  for (const { role, work, phase, label } of [
-    { role: reportedRole, work: reportedWork, phase: "unread", label: "Message unread" },
-    { role: { ...reportedRole, state: "starting", agent_state: { type: "starting", value: {} }, launch_action: { type: "blocked", value: { reason: "launch_in_progress" } }, }, work: [agentActivityFixture(reportedRole.handle, "starting")],
-      phase: "waking", label: "Message sent" },
-    { role: { ...reportedRole, channel_read_seq: undefined }, work: reportedWork,
-      phase: "read_unknown", label: "No read receipt" },
-    { role: { ...reportedRole, availability: "unknown" }, work: reportedWork,
-      phase: "offline", label: "No read receipt" },
-    { role: { ...reportedRole, state: "ended", availability: "stopped", has_terminal: false, agent_state: { type: "idle", value: { session: "stopped" } }, launch_action: { type: "blocked", value: { reason: "no_assignment" } }, }, work: [],
-      phase: "offline", label: "Agent not running" },
-  ]) {
-    const delivery = conv.messageDeliveryStatus([sentToReported], [role], "#team");
-    assert.equal(delivery?.phase, phase);
-    const summary = renderProjectActivity(work, [role], false, delivery);
-    assert.match(summary, new RegExp('class="activity-panel-line"><strong id="highbay-agents-subject">[^<]+</strong> <span class="activity-panel-separator">·</span> ' + label));
-  }
 
   // The request overview dates the Architect's last report as Activity does,
   // on a laptop and in the phone summary.
@@ -16916,7 +16824,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     const signal = new AbortController().signal;
     controller.openActivity();
     await controller.refreshConversationIfNeeded(team, [], signal);
-    assert.equal(reads, 1, "Activity loads the transcript even before the Project channel tab is opened");
+    assert.equal(reads, 1, "Activity loads the transcript before Project channel is opened");
     assert.equal(controller.mergedMessages(team).find(({ sender }) => sender === role.handle).id, parent.id);
     controller.setChannelWords("Unsent channel note");
     const earlierReply = "highbay.original.agent-message." + JSON.stringify([team.team, role.handle]);
@@ -29774,6 +29682,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     "highbay-check-settle",
     "highbay-pane-in",
     "response-advance",
+    "workspace-team-starting",
     // The rail pane's top travels on the window scroll timeline between
     // its measured resting position and the app bar (detail-pane.tsx
     // records the resting top; no scroll listener runs). top is the one

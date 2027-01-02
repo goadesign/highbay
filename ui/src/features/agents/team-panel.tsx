@@ -107,7 +107,9 @@ export function TeamBar({ draftScope, waiting, agents, unreadable, newMessages, 
           {entry.status === undefined ? null : <Badge variant={entry.status.variant}>{entry.status.text}</Badge>}
         </div>
         <div className="workspace-team-bar-message">
-          {entry.detail === undefined ? null : <span className="workspace-team-bar-detail">{entry.detail}</span>}
+          {entry.detail === undefined && entry.waitingSince === undefined ? null : (
+            <span className="workspace-team-bar-detail"><WaitingDetail entry={entry} /></span>
+          )}
           <TeamEntryAction entry={entry} weight={stageHasPrimaryAction ? "secondary" : "primary"} />
         </div>
       </>}
@@ -162,8 +164,7 @@ function TeamEntries({ heading, entries, tone }: {
           {waiting ? null : entry.menu}
         </div>
         {entry.detail === undefined && entry.waitingSince === undefined ? null : <p className="workspace-team-entry-detail">
-          {entry.detail}
-          {entry.waitingSince === undefined ? null : `${entry.detail === undefined ? "Waiting" : " · waiting"} since ${entry.waitingSince}`}
+          <WaitingDetail entry={entry} />
         </p>}
         {entry.action === undefined && entry.shownOn !== "design_question" && (!waiting || entry.menu == null) ? null : <div className="workspace-team-entry-actions">
           <TeamEntryAction entry={entry} weight={entry === primary ? "primary" : "secondary"} />
@@ -172,6 +173,14 @@ function TeamEntries({ heading, entries, tone }: {
       </li>)}
     </ul>
   </section>;
+}
+
+// WaitingDetail adds the observed time to the request's description.
+function WaitingDetail({ entry }: { entry: TeamEntry }) {
+  return <>
+    {entry.detail}
+    {entry.waitingSince === undefined ? null : `${entry.detail === undefined ? "Waiting" : " · waiting"} since ${entry.waitingSince}`}
+  </>;
 }
 
 function TeamEntryAction({ entry, weight }: { entry: TeamEntry; weight: TeamActionWeight }) {
