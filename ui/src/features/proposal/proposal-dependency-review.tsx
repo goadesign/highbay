@@ -3,12 +3,12 @@
 import React, { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { shortCommit } from "../../domain/adoption";
 import { designUpdateConflictAttention } from "../../domain/design-note";
-import type { PendingDesignNoteAttempt } from "../../domain/design-note-storage";
+import type { DiscardPendingDesignNoteAttempt, PendingDesignNoteAttempt } from "../../domain/design-note-storage";
 import type { EarlierRequestLink } from "../../domain/earlier-requests";
 import type { WorkspaceAddress } from "../../domain/journey";
 import {
-  Alert, Button, DesignNoteSwitchSlot, DetailPane, FileReviewVersions, LinkButton, PillSwitch, RowRequest,
-  UnbackedSendGuard, useDesignNoteReveal, WorkspaceLink, WorkspaceReloadContext, WorkspaceWriteButton,
+  Alert, Button, DesignNoteSwitchSlot, DetailPane, DiscardButton, DiscardedNotice, FileReviewVersions, LinkButton, PillSwitch, RowRequest,
+  UnbackedSendGuard, useDesignNoteReveal, useDiscardUndo, WorkspaceLink, WorkspaceReloadContext, WorkspaceWriteButton,
   workspaceWriteAvailability,
 } from "../../ui";
 import type { DesignUpdate, FileChangeDetail, GetProposalDependencyFileRequest, StudioSnapshot } from "../../types";
@@ -55,7 +55,7 @@ export interface ProposalRecoveryEditorProps {
   readonly onCancel: (action?: "confirm" | "keep") => boolean | void;
   readonly onSend: () => void;
   readonly onRetryAttempt: (attempt: PendingDesignNoteAttempt) => void;
-  readonly onDismissAttempt: (attempt: PendingDesignNoteAttempt) => void;
+  readonly onDismissAttempt: DiscardPendingDesignNoteAttempt;
   readonly onSendUnbacked: () => void;
   readonly onCancelUnbacked: () => void;
   readonly onOpenHistory?: (opener?: HTMLElement) => void;
@@ -82,7 +82,8 @@ export interface ProposalRecoveryActionProps {
   };
   readonly onRequestUpdatedProposal: () => void;
   readonly onRetryProposalRefresh?: (attempt: PendingDesignNoteAttempt) => void;
-  readonly onDismissProposalRefresh?: (attempt: PendingDesignNoteAttempt) => void;
+  readonly onDismissProposalRefresh?: DiscardPendingDesignNoteAttempt;
+  readonly refreshDraftKey?: string;
   readonly onSendUnbackedProposalRefresh?: () => void;
   readonly onCancelUnbackedProposalRefresh?: () => void;
   readonly onOpenHistory?: (opener?: HTMLElement) => void;
@@ -288,7 +289,7 @@ export function pendingDesignUpdateBlocker(
 export function ProposalRecoveryNotice({
   recovery, availability, requesting = false, error = null, errorHint, pendingAttempts, unbackedConfirm, promptTick,
   earlier, related, prominent = false, hideReason = false, reasonID, surface = "inline",
-  onRequestUpdatedProposal, onRetryProposalRefresh, onDismissProposalRefresh,
+  onRequestUpdatedProposal, onRetryProposalRefresh, onDismissProposalRefresh, refreshDraftKey,
   onSendUnbackedProposalRefresh, onCancelUnbackedProposalRefresh, onOpenHistory,
 }: ProposalRecoveryActionProps & {
   prominent?: boolean;
@@ -298,6 +299,8 @@ export function ProposalRecoveryNotice({
 }) {
   const reviewButton = useRef<HTMLButtonElement | null>(null);
   const requestButton = useRef<HTMLButtonElement | null>(null);
+  const restoredRetry = useRef<HTMLButtonElement>(null);
+  const undo = useDiscardUndo(refreshDraftKey ?? "");
   const { switchTarget } = useDesignNoteReveal();
   const writes = workspaceWriteAvailability(availability, useContext(WorkspaceReloadContext) !== undefined);
   const variant = prominent ? "primary" : "secondary";
@@ -318,7 +321,7 @@ export function ProposalRecoveryNotice({
       availability={availability}
       busy={requesting}
       busyLabel="Requesting updated proposal…"
-      onClick={onRequestUpdatedProposal}
+      onClick={() => { undo.withdraw(); onRequestUpdatedProposal(); }}
     >
       Request updated proposal
     </WorkspaceWriteButton>
@@ -350,8 +353,23 @@ export function ProposalRecoveryNotice({
     : hasTabOnly
       ? "Discarding removes only this tab’s copy and won’t cancel a request already received."
       : "Deleting removes only this browser copy and won’t cancel a request already received.";
+
+  function discardCopy(attempt: PendingDesignNoteAttempt) {
+    if (onDismissProposalRefresh === undefined) return null;
+    return <DiscardButton undo={undo} disabled={requesting} discard={() => {
+      const restore = onDismissProposalRefresh(attempt);
+      return restore === undefined ? undefined : {
+        slot: attempt.id, name: "Saved copy", words: attempt.words, restore,
+        control: () => restoredRetry.current ?? requestButton.current,
+      };
+    }}>
+      {attempt.durable ? "Delete saved copy" : "Discard local copy"}
+    </DiscardButton>;
+  }
+
   const content = (
     <>
+      <DiscardedNotice undo={undo} />
       {switchSlotMatch ? <DesignNoteSwitchSlot targetKey={switchTarget.key} /> : null}
       {reason}
       {related === undefined ? null : <WorkspaceLink address={related.address} onNavigate={related.onNavigate}>View earlier request</WorkspaceLink>}
@@ -428,16 +446,11 @@ export function ProposalRecoveryNotice({
                 availability={availability}
                 busy={requesting}
                 busyLabel="Retrying…"
-                onClick={onRequestUpdatedProposal}
+                onClick={() => { undo.withdraw(); onRequestUpdatedProposal(); }}
               >
                 Retry sending
               </WorkspaceWriteButton>
-              {onDismissProposalRefresh === undefined ? null : (
-                <Button variant="ghost" type="button" disabled={requesting}
-                  onClick={() => onDismissProposalRefresh(pending[0])}>
-                  {pending[0].durable ? "Delete saved copy" : "Discard local copy"}
-                </Button>
-              )}
+              {discardCopy(pending[0])}
             </div>
           ) : (
             <>
@@ -451,17 +464,13 @@ export function ProposalRecoveryNotice({
               {pending.map((attempt) => (
                 <div key={attempt.id} className="row-request-actions">
                   {onRetryProposalRefresh === undefined ? null : (
-                    <WorkspaceWriteButton variant="secondary" availability={availability} busy={requesting}
-                      onClick={() => onRetryProposalRefresh(attempt)}>
+                    <WorkspaceWriteButton ref={undo.discarded?.slot === attempt.id ? restoredRetry : undefined}
+                      variant="secondary" availability={availability} busy={requesting}
+                      onClick={() => { undo.withdraw(); onRetryProposalRefresh(attempt); }}>
                       Retry sending
                     </WorkspaceWriteButton>
                   )}
-                  {onDismissProposalRefresh === undefined ? null : (
-                    <Button variant="ghost" type="button" disabled={requesting}
-                      onClick={() => onDismissProposalRefresh(attempt)}>
-                      {attempt.durable ? "Delete saved copy" : "Discard local copy"}
-                    </Button>
-                  )}
+                  {discardCopy(attempt)}
                 </div>
               ))}
             </>

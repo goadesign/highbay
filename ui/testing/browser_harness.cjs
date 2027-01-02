@@ -2821,9 +2821,112 @@ async function runFlowActionsScenario(dt, input) {
     await evaluate(tab, `(${back}).click(), true`);
     await ready(`(${systemSelected}) && (${focused})`, "Back to flow did not restore the chosen Walk diagram and focus");
     await captureBriefScreens(tab, input.capture_directory, "flow-action-walk-return", undefined, viewports);
+    await checkPendingRequestUndo(tab, input);
   } finally {
     await dt.send("Target.closeTarget", { targetId: tab.targetId });
   }
+}
+
+// checkPendingRequestUndo drives both inline discard hosts after a simulated
+// lost reply. The server still supplies the proposal that owns each editor.
+async function checkPendingRequestUndo(tab, input) {
+  await tab.dt.send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
+    const send = window.fetch.bind(window);
+    window.fetch = async (resource, options) => {
+      const url = new URL(resource, location.origin);
+      const response = await send(resource, options);
+      if (url.pathname !== '/studio/snapshot' || !response.ok || !sessionStorage.getItem('test-proposal-refresh')) return response;
+      if (url.searchParams.get('change_id') !== ${JSON.stringify(input.change)}) return response;
+      const snapshot = await response.json();
+      snapshot.proposal_recovery = {
+        kind: 'request_updated_proposal', reason: 'The project has moved on since this proposal.',
+        source: { project_commit: '8'.repeat(40), earlier_revisions: [] },
+      };
+      return new Response(JSON.stringify(snapshot), { status: response.status, headers: response.headers });
+    };
+  })()` }, tab.sessionId);
+  await setViewport(tab, 1440, 900);
+  const address = `${input.origin}/views?change=${encodeURIComponent(input.change)}&view=overview`;
+  await navigate(tab, address);
+  const button = (label, scope = "document") => `Array.from((${scope})?.querySelectorAll('button') ?? [])
+    .find(button => button.textContent.trim() === ${JSON.stringify(label)} && button.getClientRects().length > 0)`;
+  const click = async (control) => {
+    await waitOrFail(tab, `Boolean(${control})`, "The Undo fixture action did not appear");
+    await evaluate(tab, `(${control}).focus(), (${control}).click()`);
+  };
+  async function loseRequest(control, route) {
+    await tab.dt.send("Fetch.enable", { patterns: [{ urlPattern: `${input.origin}/changes/*/${route}` }] }, tab.sessionId);
+    try {
+      const paused = tab.dt.waitForEvent((message) => message.sessionId === tab.sessionId &&
+        message.method === "Fetch.requestPaused" && message.params.request.method === "POST", `the ${route} request`);
+      await click(control);
+      const { params } = await paused;
+      await tab.dt.send("Fetch.failRequest", { requestId: params.requestId, errorReason: "ConnectionReset" }, tab.sessionId);
+    } finally {
+      await tab.dt.send("Fetch.disable", {}, tab.sessionId);
+    }
+  }
+  const words = "Keep the existing escalation threshold.";
+  const newer = "Keep the threshold for on-call responders.";
+  const request = "document.querySelector('form.row-request')";
+  const editor = `(${request})?.querySelector('textarea')`;
+  await click(button("Request a change"));
+  await waitOrFail(tab, `Boolean(${editor}) && document.activeElement === (${editor})`, "The request editor did not take focus");
+  await tab.dt.send("Input.insertText", { text: words }, tab.sessionId);
+  await loseRequest(button("Send change request", request), "design-change-requests");
+  await waitOrFail(tab, `Boolean((${request})?.querySelector('[role=alert]'))`, "The fixture did not lose the request reply");
+  await evaluate(tab, `(${editor}).focus(), (${editor}).setSelectionRange(0, (${editor}).value.length)`);
+  await tab.dt.send("Input.insertText", { text: newer }, tab.sessionId);
+  await checkDiscardedCopy(tab, request, "unconfirmed-request", input.capture_directory, true);
+  await waitOrFail(tab, `(${editor})?.value === ${JSON.stringify(newer)} && (${request})?.textContent.includes(${JSON.stringify(words)})`,
+    "Undo did not restore the request alongside the unchanged editor");
+  const key = await evaluate(tab, `Object.keys(localStorage).find(key => key.includes('pending-request.v1:') &&
+    localStorage.getItem(key) === ${JSON.stringify(words)})`);
+  assert.ok(key, "Undo did not restore the pending request key");
+  await click(button("Delete saved copy", request));
+  const updatedAttempt = "A newer request saved in another tab.";
+  const other = await openTab(tab.dt);
+  try {
+    await navigate(other, address);
+    await evaluate(other, `localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(updatedAttempt)})`);
+  } finally {
+    await tab.dt.send("Target.closeTarget", { targetId: other.targetId });
+  }
+  await click(button("Undo", request));
+  await waitOrFail(tab, `Boolean(${button("Copy discarded draft", request)}) && !(${button("Undo", request)}) &&
+    localStorage.getItem(${JSON.stringify(key)}) === ${JSON.stringify(updatedAttempt)}`,
+  "Undo overwrote a newer copy saved by another tab or lost access to the discarded words");
+
+  await evaluate(tab, `sessionStorage.setItem('test-proposal-refresh', '1')`);
+  await reload(tab);
+  await loseRequest(button("Request updated proposal"), "proposal-refreshes");
+  const recovery = `(${button("Delete saved copy")})?.closest('.proposal-agreement')`;
+  await checkDiscardedCopy(tab, recovery, "unconfirmed-proposal-refresh", input.capture_directory, false);
+}
+
+// checkDiscardedCopy verifies that the inline notice survives removal of its
+// request and returns focus to the exact retry action when Undo brings it back.
+async function checkDiscardedCopy(tab, host, name, directory, editorStaysOpen) {
+  const button = (label) => `Array.from(document.querySelectorAll('main button'))
+    .find(button => button.textContent.trim() === ${JSON.stringify(label)} && button.getClientRects().length > 0)`;
+  const discard = button("Delete saved copy");
+  await waitOrFail(tab, `Boolean(${discard})`, "The unconfirmed request did not offer Delete saved copy");
+  await evaluate(tab, `window.undoReviewHost = ${host}, (${discard}).focus(), (${discard}).click()`);
+  const undo = `window.undoReviewHost?.querySelector('.discarded-notice button')`;
+  await waitOrFail(tab, `Boolean(${undo}) && document.activeElement === (${undo}) &&
+    window.undoReviewHost.textContent.includes('Saved copy discarded.') && !(${discard})`,
+  "Discard left the pending copy visible or did not focus Undo in its host");
+  const sizes = [[1440, 900, "desktop"], [390, 844, "phone"]];
+  const prepare = () => evaluate(tab, `(window.undoReviewHost.querySelector('.discarded-notice') ?? document.activeElement)
+    .scrollIntoView({ block: 'center' })`);
+  await captureBriefScreens(tab, directory, `${name}-before-undo`, prepare, sizes);
+  await setViewport(tab, 1440, 900);
+  await evaluate(tab, `(${undo}).click()`);
+  await waitOrFail(tab, `Boolean(${discard}) && document.activeElement?.textContent.trim() === 'Retry sending' &&
+    window.undoReviewHost.contains(document.activeElement) &&
+    (${editorStaysOpen} === Boolean(window.undoReviewHost.querySelector('textarea')))`,
+  "Undo did not bring the pending copy and keyboard focus back");
+  await captureBriefScreens(tab, directory, `${name}-after-undo`, prepare, sizes);
 }
 
 // runArchitectureRepairScenario verifies proposal architecture evidence,
@@ -5949,10 +6052,70 @@ async function checkLandscapePicker(tab, captureDirectory) {
     throw new Error("The Landscape did not open for layout editing");
   }
   await captureBriefScreens(tab, captureDirectory, "architecture-landscape", null, viewports);
+  await checkArrangementUndo(tab, captureDirectory);
   if (captureDirectory) {
     await tab.dt.send("Emulation.setEmulatedMedia", { features: [] }, tab.sessionId);
   }
   await choose("Services", "services", "Order intake");
+}
+
+// checkArrangementUndo moves a real node. A second saved arrangement makes the
+// arrangement picker available, just as with an independent draft in another tab.
+async function checkArrangementUndo(tab, directory) {
+  await setViewport(tab, 1440, 900);
+  const node = `document.querySelector('figure[aria-label="Order landscape"] svg g.node')`;
+  const spot = await until(tab, `(() => {
+    const item = ${node};
+    item?.closest('figure')?.scrollIntoView({ block: 'center' });
+    const bounds = item?.getBoundingClientRect();
+    if (!bounds) return null;
+    const x = bounds.x + bounds.width / 2, y = bounds.y + bounds.height / 2;
+    return item.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
+  })()`);
+  if (spot.timed_out) throw new Error("The landscape node could not be dragged");
+  const { x, y } = spot.value;
+  for (const [type, dx, dy, buttons] of [["mousePressed", 0, 0, 1], ["mouseMoved", 18, 9, 1],
+    ["mouseMoved", 36, 18, 1], ["mouseReleased", 36, 18, 0]]) {
+    await tab.dt.send("Input.dispatchMouseEvent", {
+      type, x: x + dx, y: y + dy, button: type === "mouseMoved" ? "none" : "left", buttons, clickCount: 1,
+    }, tab.sessionId);
+  }
+  const original = await until(tab, `Object.keys(localStorage).find(key => key.includes('diagram-layout-v2:') && key.includes('landscape')) ?? null`);
+  if (original.timed_out) throw new Error("Moving the landscape node did not save an arrangement");
+  const key = JSON.stringify(original.value);
+  await evaluate(tab, `(() => {
+    const key = ${key};
+    const start = key.indexOf('diagram-layout-v2:') + 'diagram-layout-v2:'.length;
+    const [commit, view] = JSON.parse(key.slice(start));
+    const other = key.slice(0, start) + JSON.stringify([commit, view, crypto.randomUUID()]);
+    const raw = localStorage.getItem(key);
+    window.undoReviewArrangement = { other, raw };
+    localStorage.setItem(other, raw);
+    window.dispatchEvent(new StorageEvent('storage', { key: other, newValue: raw }));
+  })()`);
+  const button = (label) => `Array.from(document.querySelectorAll('.arch-toolbar button'))
+    .find(button => button.textContent.trim() === ${JSON.stringify(label)})`;
+  const discard = button("Discard my arrangement");
+  const undo = button("Undo");
+  const save = button("Save layout");
+  await waitOrFail(tab, `Boolean(${discard})`, "The second arrangement did not make Discard available");
+  await evaluate(tab, `(${discard}).focus(), (${discard}).click()`);
+  await waitOrFail(tab, `Boolean(${undo}) && document.activeElement === (${undo}) && !(${save}) && localStorage.getItem(${key}) === null`,
+    "Discard did not return to the saved layout and focus Undo in the toolbar");
+  const sizes = [[1440, 900, "desktop"], [390, 844, "phone"]];
+  const prepare = () => evaluate(tab, `(() => {
+    document.querySelector('figure[aria-label="Order landscape"] [aria-label="Show the whole diagram"]')?.click();
+    document.querySelector('.arch-toolbar').scrollIntoView({ block: 'nearest' });
+    return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))));
+  })()`);
+  await captureBriefScreens(tab, directory, "arrangement-before-undo", prepare, sizes);
+  await setViewport(tab, 1440, 900);
+  await evaluate(tab, `(${undo}).click()`);
+  await waitOrFail(tab, `Boolean(${save}) && document.activeElement === (${save}) &&
+    localStorage.getItem(${key}) === window.undoReviewArrangement.raw`, "Undo did not restore the exact arrangement and focus Save layout");
+  await captureBriefScreens(tab, directory, "arrangement-after-undo", prepare, sizes);
+  await setViewport(tab, 1440, 900);
+  await evaluate(tab, `(${discard}).click(), localStorage.removeItem(window.undoReviewArrangement.other)`);
 }
 
 // checkArchitectRecoveryAndDiagramShelf verifies Show details stays clickable

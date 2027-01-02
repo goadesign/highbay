@@ -117878,7 +117878,7 @@ function writeStoredRatio(storageKey, ratio) {
 saveStoredValue(storageKey, ratio.toFixed(4));
 }
 
-var import_react26 = __toESM(require_react(), 1);
+var import_react27 = __toESM(require_react(), 1);
 
 var unsavedResultLabel = "Result not saved", staleCheckWait = "Waiting for current results.", serviceBoundaryCheckLabel = "Checking service boundaries";
 function packageResultLabel(result) {
@@ -119043,9 +119043,9 @@ function hasMissedPlanNotice(delivery, actions, currentCommit) {
 return delivery?.planning !== !0 || delivery.state !== "retry" || actions.notice !== "retry" ? !1 : currentCommit === void 0 || delivery.commit === currentCommit;
 }
 
-var PENDING_PREFIX = "pending-request.v1:", PENDING_DELETE_ERROR = "Couldn\u2019t delete the saved copy from browser storage.", PENDING_SAVED_COPY_NOTICE = "Removed from this tab, but a saved copy is still in browser storage. Choose Delete saved copy to remove it for all tabs.";
+var PENDING_PREFIX = "pending-request.v1:", PENDING_DELETE_ERROR = "Couldn\u2019t delete the saved copy from browser storage.", PENDING_COPY_CHANGED = "Another tab changed the saved copy. The newer version was kept.", PENDING_SAVED_COPY_NOTICE = "Removed from this tab, but a saved copy is still in browser storage. Choose Delete saved copy to remove it for all tabs.";
 function isPendingAttemptDismissNotice(message) {
-return message === PENDING_DELETE_ERROR || message === PENDING_SAVED_COPY_NOTICE;
+return message === PENDING_DELETE_ERROR || message === PENDING_SAVED_COPY_NOTICE || message === PENDING_COPY_CHANGED;
 }
 function legacyPublishedRetryKey(scope, context, addressKey) {
 if (context.kind === "correction") return draftKey(scope, "brief-correction-submission:") + addressKey;
@@ -119202,11 +119202,17 @@ let attempt = { id, words, durable: !0 };
 return remember(key, attempt, !0), { attempt };
 }
 function dismiss(key, attempt) {
-if (attempt.durable && !removePendingDesignNoteAttempt(scope, key, attempt.id))
-return { error: PENDING_DELETE_ERROR, pendingAttempts: pendingFor(key), cleared: !1 };
+let storageKey = pendingAttemptKey(scope, key, attempt.id), remembered = inMemoryFor(key).find((item) => item.id === attempt.id), removal = attempt.durable ? removePendingAttemptKey(storageKey, attempt.words) : void 0;
+if (removal === "blocked") return { error: PENDING_DELETE_ERROR, pendingAttempts: pendingFor(key) };
+if (!attempt.durable && remembered?.words !== attempt.words)
+return { error: PENDING_COPY_CHANGED, pendingAttempts: pendingFor(key) };
 forget(key, attempt.id);
 let pendingAttempts = pendingFor(key), stillStored = !attempt.durable && pendingAttempts.some((item) => item.id === attempt.id && item.durable);
-return { error: stillStored ? PENDING_SAVED_COPY_NOTICE : null, pendingAttempts, cleared: !stillStored };
+return removal === "changed" ? { error: PENDING_COPY_CHANGED, pendingAttempts } : stillStored ? { error: PENDING_SAVED_COPY_NOTICE, pendingAttempts } : { error: null, pendingAttempts, restore: () => {
+if (attempt.durable) return restoreStoredValue(storageKey, attempt.words);
+let current = readRawSlot(storageKey);
+return current.status === "ok" && current.raw !== attempt.words || inMemoryFor(key).some((item) => item.id === attempt.id && item.words !== attempt.words) ? "newer" : (remember(key, attempt, remembered?.storedOnce === !0), "restored");
+} };
 }
 function settle2(key, attempt) {
 let entry = inMemoryFor(key).find((item) => item.id === attempt.id), everStored = entry === void 0 || entry.storedOnce;
@@ -119551,19 +119557,86 @@ return { active: !1, clearDraft: !1, announcement: "".concat(statusText, " ").co
 }
 }
 
+var import_react26 = __toESM(require_react(), 1);
 var import_jsx_runtime45 = __toESM(require_jsx_runtime(), 1);
+function useDiscardUndo(place) {
+let [offered, setOffered] = (0, import_react26.useState)();
+offered !== void 0 && offered.place !== place && setOffered(void 0);
+let [restoring, setRestoring] = (0, import_react26.useState)(), { discarded, outcome } = offered ?? {}, restored = outcome === "restored" ? discarded : void 0;
+return (0, import_react26.useLayoutEffect)(() => {
+restored?.control()?.focus();
+}, [restored]), {
+discarded,
+outcome,
+restoring: discarded !== void 0 && restoring === discarded,
+offer: (next) => setOffered({ place, discarded: next }),
+withdraw: () => setOffered(void 0),
+restore: () => {
+if (offered === void 0 || discarded === void 0 || restoring === discarded) return;
+let finish = (outcome2) => {
+setOffered((current) => current === offered ? { place, discarded, outcome: outcome2 } : current);
+}, result = discarded.restore();
+result instanceof Promise ? (setRestoring(discarded), result.then(finish, () => finish("blocked")).finally(() => {
+setRestoring((current) => current === discarded ? void 0 : current);
+})) : finish(result);
+}
+};
+}
+function DiscardButton({ undo, discard, disabled, "aria-describedby": describedBy, children = "Discard draft" }) {
+let [busy, setBusy] = (0, import_react26.useState)(!1), offer = (discarded) => {
+discarded !== void 0 && undo.offer(discarded);
+};
+return /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Button, { type: "button", variant: "ghost", disabled, busy, "aria-describedby": describedBy, onClick: () => {
+let result = discard();
+result instanceof Promise ? (setBusy(!0), result.then(offer).finally(() => setBusy(!1))) : offer(result);
+}, children });
+}
+function DiscardedNotice({ undo: { discarded, outcome, restore, restoring }, undoRef }) {
+let message = (0, import_react26.useId)(), ownUndo = (0, import_react26.useRef)(null), undo = undoRef ?? ownUndo, copy = (0, import_react26.useRef)(null), field = (0, import_react26.useRef)(null), [copying, setCopying] = (0, import_react26.useState)(), accepted = copying?.discarded === discarded ? copying?.accepted : void 0;
+if ((0, import_react26.useLayoutEffect)(() => {
+undo.current?.focus();
+}, [discarded, undo]), (0, import_react26.useLayoutEffect)(() => {
+outcome === "newer" && document.activeElement === document.body && copy.current?.focus();
+}, [outcome]), (0, import_react26.useLayoutEffect)(() => {
+accepted === !1 && field.current?.focus();
+}, [accepted]), discarded === void 0) return null;
+let { name, words, files } = discarded;
+return outcome === "restored" ? /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("p", { className: "highbay-visually-hidden", role: "status", children: [
+name,
+" restored."
+] }) : /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { className: "discarded-notice", children: [
+/* @__PURE__ */ (0, import_jsx_runtime45.jsx)("p", { id: message, role: "status", children: outcome === void 0 ? "".concat(name, " discarded.") : accepted === !0 ? "Draft copied." : accepted === !1 ? "Clipboard access is unavailable. Copy the selected text." : outcome === "newer" ? "Another tab saved a newer draft, so your discarded copy wasn\u2019t restored." : "This browser couldn\u2019t restore your draft." }),
+outcome === "newer" ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Button, { ref: undo, variant: "secondary", busy: restoring, "aria-describedby": message, onClick: restore, children: "Undo" }),
+outcome === void 0 || words === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Button, { ref: copy, variant: "secondary", onClick: () => {
+writeClipboardText(words).then((written) => setCopying({ discarded, accepted: written }));
+}, children: "Copy discarded draft" }),
+accepted === !1 ? /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(CopyRecoveryText, { label: "Discarded draft", describedBy: message, text: words, fieldRef: field }) : null,
+outcome === void 0 || files === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(DraftFileDownloads, { files, label: "Discarded reply files" })
+] });
+}
+function DraftFileDownloads({ files, label }) {
+return files.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("ul", { className: "brief-files", "aria-label": label, children: files.map((file2, index2) => /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)(LinkButton, { variant: "text", onClick: () => {
+let url2 = URL.createObjectURL(file2), link = document.createElement("a");
+link.href = url2, link.download = file2.name, link.click(), window.setTimeout(() => URL.revokeObjectURL(url2), 0);
+}, children: [
+"Download ",
+file2.name
+] }) }, "".concat(index2, ":").concat(file2.name))) });
+}
+
+var import_jsx_runtime46 = __toESM(require_jsx_runtime(), 1);
 function Ledger({ label, children }) {
-return /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("ul", { className: "ui-ledger", "aria-label": label, children });
+return /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("ul", { className: "ui-ledger", "aria-label": label, children });
 }
 function RowRequestLegend() {
-return /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("p", { className: "row-request-legend", "aria-hidden": "true", children: [
+return /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("p", { className: "row-request-legend", "aria-hidden": "true", children: [
 "Use ",
-/* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Icon, { name: "request" }),
+/* @__PURE__ */ (0, import_jsx_runtime46.jsx)(Icon, { name: "request" }),
 " to request a change."
 ] });
 }
 function LedgerRow({ index: index2, icon, tone, children, correction, request }) {
-return /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)(
+return /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)(
 "li",
 {
 className: "ui-ledger-row",
@@ -119571,9 +119644,9 @@ className: "ui-ledger-row",
 "data-has-request": request !== void 0 || void 0,
 "data-tone": tone,
 children: [
-index2 !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("span", { className: "ui-ledger-index", "aria-hidden": "true", children: index2 }) : icon !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("span", { className: "ui-ledger-icon", "data-tone": tone, "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Icon, { name: icon }) }) : null,
-/* @__PURE__ */ (0, import_jsx_runtime45.jsx)("div", { className: "ui-ledger-body", children }),
-correction === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(
+index2 !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("span", { className: "ui-ledger-index", "aria-hidden": "true", children: index2 }) : icon !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("span", { className: "ui-ledger-icon", "data-tone": tone, "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(Icon, { name: icon }) }) : null,
+/* @__PURE__ */ (0, import_jsx_runtime46.jsx)("div", { className: "ui-ledger-body", children }),
+correction === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(
 Button,
 {
 variant: "ghost",
@@ -119582,15 +119655,15 @@ variant: "ghost",
 title: correction.label,
 disabled: correction.disabled,
 onClick: correction.onClick,
-children: correction.text ?? /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Icon, { name: "request" })
+children: correction.text ?? /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(Icon, { name: "request" })
 }
 ),
-request === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("div", { className: "row-request-slot", children: request })
+request === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("div", { className: "row-request-slot", children: request })
 ]
 }
 );
 }
-var DesignNoteEditorContext = (0, import_react26.createContext)({
+var DesignNoteEditorContext = (0, import_react27.createContext)({
 currentURL: void 0,
 mounted: null,
 report: () => {
@@ -119614,11 +119687,11 @@ let preferred = scrollTarget ?? fallbackScrollTarget ?? focusTarget, rect = pref
 (rect !== void 0 && limit > 0 && rect.height > limit * 0.6 ? fallbackScrollTarget ?? focusTarget : preferred).scrollIntoView?.({ block: "nearest" }), focusTarget.focus({ preventScroll: !0 });
 }
 function DesignNoteEditorScope({ address, children }) {
-let currentURL = address === void 0 ? void 0 : workspaceURL(address), [mounted, setMounted] = (0, import_react26.useState)(null), [switchSlot, setSwitchSlot] = (0, import_react26.useState)(null), [reveal, setReveal] = (0, import_react26.useState)(null), handoffRef = (0, import_react26.useRef)(null);
-(0, import_react26.useEffect)(() => {
+let currentURL = address === void 0 ? void 0 : workspaceURL(address), [mounted, setMounted] = (0, import_react27.useState)(null), [switchSlot, setSwitchSlot] = (0, import_react27.useState)(null), [reveal, setReveal] = (0, import_react27.useState)(null), handoffRef = (0, import_react27.useRef)(null);
+(0, import_react27.useEffect)(() => {
 handoffRef.current = null;
 });
-let report = (0, import_react26.useCallback)((key, editor, removed) => {
+let report = (0, import_react27.useCallback)((key, editor, removed) => {
 let handoff2;
 if (editor !== null)
 handoffRef.current?.key === key && (handoff2 = handoffRef.current, handoffRef.current = null);
@@ -119633,17 +119706,17 @@ selectionDirection: direction === "forward" || direction === "backward" || direc
 };
 }
 return setMounted((current) => editor !== null ? current?.key === key && current.field === editor.field ? current : editor : current?.key === key && (removed === void 0 || current.field === removed) ? null : current), handoff2;
-}, []), reportSwitchSlot = (0, import_react26.useCallback)((key, node2) => {
+}, []), reportSwitchSlot = (0, import_react27.useCallback)((key, node2) => {
 setSwitchSlot((current) => node2 !== null ? current?.key === key && current.node === node2 ? current : { key, node: node2 } : current?.key === key ? null : current);
-}, []), requestReveal = (0, import_react26.useCallback)((target, originURL, expectedURL) => {
+}, []), requestReveal = (0, import_react27.useCallback)((target, originURL, expectedURL) => {
 setReveal({ target, originURL, expectedURL });
-}, []), advanceDestination = (0, import_react26.useCallback)((key, nextURL) => {
+}, []), advanceDestination = (0, import_react27.useCallback)((key, nextURL) => {
 setReveal((current) => current?.target.key === key ? { ...current, originURL: current.expectedURL, expectedURL: nextURL } : current);
-}, []), clearReveal = (0, import_react26.useCallback)((key) => {
+}, []), clearReveal = (0, import_react27.useCallback)((key) => {
 setReveal((current) => current?.target.key === key ? null : current);
-}, []), reportRevealUnavailable = (0, import_react26.useCallback)((key, reason) => {
+}, []), reportRevealUnavailable = (0, import_react27.useCallback)((key, reason) => {
 setReveal((current) => current?.target.key === key && current.unavailableReason === reason ? current : current?.target.key === key ? { ...current, unavailableReason: reason } : current);
-}, []), value = (0, import_react26.useMemo)(() => ({
+}, []), value = (0, import_react27.useMemo)(() => ({
 currentURL,
 mounted,
 report,
@@ -119666,16 +119739,16 @@ advanceDestination,
 clearReveal,
 reportRevealUnavailable
 ]);
-return /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(DesignNoteEditorContext.Provider, { value, children });
+return /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(DesignNoteEditorContext.Provider, { value, children });
 }
 function DesignNoteSwitchSlot({ targetKey: targetKey2 }) {
-let { reportSwitchSlot } = (0, import_react26.useContext)(DesignNoteEditorContext), ref = (0, import_react26.useCallback)((node2) => {
+let { reportSwitchSlot } = (0, import_react27.useContext)(DesignNoteEditorContext), ref = (0, import_react27.useCallback)((node2) => {
 reportSwitchSlot(targetKey2, node2);
 }, [reportSwitchSlot, targetKey2]);
-return /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("span", { ref, hidden: !0 });
+return /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("span", { ref, hidden: !0 });
 }
 function useMountedDesignNoteEditor(key) {
-let { mounted } = (0, import_react26.useContext)(DesignNoteEditorContext);
+let { mounted } = (0, import_react27.useContext)(DesignNoteEditorContext);
 return key !== void 0 && mounted?.key === key ? mounted : null;
 }
 function useDesignNoteReveal() {
@@ -119687,7 +119760,7 @@ requestReveal,
 advanceDestination,
 clearReveal,
 reportRevealUnavailable
-} = (0, import_react26.useContext)(DesignNoteEditorContext), active = reveal !== null && reveal.unavailableReason === void 0 ? reveal : null, arrived = active !== null && (currentURL === void 0 || currentURL === active.expectedURL), userNavigatedAway = active !== null && currentURL !== void 0 && currentURL !== active.originURL && currentURL !== active.expectedURL, resolvingTarget = arrived ? active.target : null;
+} = (0, import_react27.useContext)(DesignNoteEditorContext), active = reveal !== null && reveal.unavailableReason === void 0 ? reveal : null, arrived = active !== null && (currentURL === void 0 || currentURL === active.expectedURL), userNavigatedAway = active !== null && currentURL !== void 0 && currentURL !== active.originURL && currentURL !== active.expectedURL, resolvingTarget = arrived ? active.target : null;
 return {
 activeResolution: active === null ? null : { target: active.target, arrived, userNavigatedAway },
 resolvingTarget,
@@ -119721,8 +119794,8 @@ focusKey,
 onKeep,
 onDiscardClose
 }) {
-let [copyStatus, setCopyStatus] = (0, import_react26.useState)(), fallbackSafeButton = (0, import_react26.useRef)(null), fallbackActions = (0, import_react26.useRef)(null), safeButton = safeButtonRef ?? fallbackSafeButton, actions = actionsRef ?? fallbackActions;
-(0, import_react26.useEffect)(() => {
+let [copyStatus, setCopyStatus] = (0, import_react27.useState)(), fallbackSafeButton = (0, import_react27.useRef)(null), fallbackActions = (0, import_react27.useRef)(null), safeButton = safeButtonRef ?? fallbackSafeButton, actions = actionsRef ?? fallbackActions;
+(0, import_react27.useEffect)(() => {
 isBehindDialog(safeButton.current) || focusDesignNoteControl(safeButton.current, formRef?.current ?? actions.current, actions.current);
 }, [focusKey, safeButton, actions, formRef]);
 let switching = closeGuard.pendingOpen !== void 0, shownUnbacked = new Set(closeGuard.loss.unbackedIDs), unconfirmed = (pendingAttempts ?? []).filter((attempt) => shownUnbacked.has(attempt.id)), unconfirmedCount = unconfirmed.length, atRiskTexts = designNoteAtRiskTexts(words, unconfirmed, closeGuard.loss.draftAtRisk), copyWords = designNoteGuardWords(words, unconfirmed, closeGuard.loss.draftAtRisk), quotedTexts = showAllAtRisk ? atRiskTexts : atRiskTexts.filter((text) => text !== words), extraUnsavedDraft = closeGuard.loss.draftAtRisk && words !== "" && !unconfirmed.some((attempt) => attempt.words === words);
@@ -119731,11 +119804,11 @@ let copied = await writeClipboardText(copyWords);
 setCopyStatus({ words: copyWords, message: copied ? "Copied." : "Couldn\u2019t copy. Select and copy the text above." });
 }
 let verb = switching ? "Switching" : "Closing", noun = isCorrection ? "correction" : "request", plural2 = isCorrection ? "corrections" : "requests", where = isCorrection ? "saved corrections" : "History", many = unconfirmedCount > 1, guardReason = closeGuard.stopReason ?? unavailableReason;
-return /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)(import_jsx_runtime45.Fragment, { children: [
-quotedTexts.map((text, index2) => /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("blockquote", { className: "row-request-pending-quote", children: text }, "".concat(index2, ":").concat(text.slice(0, 24)))),
-guardReason === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("p", { className: "row-request-help", role: "status", children: guardReason }),
-/* @__PURE__ */ (0, import_jsx_runtime45.jsx)("p", { className: "row-request-help", role: "status", children: unconfirmedCount > 0 ? /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)(import_jsx_runtime45.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("strong", { children: [
+return /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)(import_jsx_runtime46.Fragment, { children: [
+quotedTexts.map((text, index2) => /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("blockquote", { className: "row-request-pending-quote", children: text }, "".concat(index2, ":").concat(text.slice(0, 24)))),
+guardReason === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("p", { className: "row-request-help", role: "status", children: guardReason }),
+/* @__PURE__ */ (0, import_jsx_runtime46.jsx)("p", { className: "row-request-help", role: "status", children: unconfirmedCount > 0 ? /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)(import_jsx_runtime46.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("strong", { children: [
 "Highbay couldn\u2019t confirm ",
 many ? "".concat(unconfirmedCount, " ").concat(plural2) : "your ".concat(noun),
 staleSource ? ", and that earlier item is no longer editable." : extraUnsavedDraft ? ", and your current draft isn\u2019t saved in this browser." : "."
@@ -119752,8 +119825,8 @@ many ? plural2 : "a ".concat(noun),
 " already received. Check ",
 where,
 " before sending again."
-] }) : /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)(import_jsx_runtime45.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("strong", { children: [
+] }) : /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)(import_jsx_runtime46.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("strong", { children: [
 "These words aren\u2019t saved in this browser",
 staleSource ? ", and that earlier item is no longer editable." : "."
 ] }),
@@ -119762,11 +119835,11 @@ staleSource ? ", and that earlier item is no longer editable." : "."
 switching ? "switching" : "closing",
 "."
 ] }) }),
-/* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { ref: actions, className: "row-request-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Button, { ref: safeButton, variant: "secondary", type: "button", onClick: onKeep, children: staleSource ? "Cancel" : "Keep editing" }),
-copyWords === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Button, { variant: "secondary", type: "button", onClick: () => void copyAtRisk(), children: "Copy text" }),
-/* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Button, { variant: "ghost", type: "button", onClick: onDiscardClose, children: unconfirmedCount > 0 ? switching ? "Switch and discard" : "Close and discard" : switching ? "Switch without saving" : "Close without saving" }),
-copyStatus?.words === copyWords ? /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("span", { role: "status", children: copyStatus.message }) : null
+/* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("div", { ref: actions, className: "row-request-actions", children: [
+/* @__PURE__ */ (0, import_jsx_runtime46.jsx)(Button, { ref: safeButton, variant: "secondary", type: "button", onClick: onKeep, children: staleSource ? "Cancel" : "Keep editing" }),
+copyWords === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(Button, { variant: "secondary", type: "button", onClick: () => void copyAtRisk(), children: "Copy text" }),
+/* @__PURE__ */ (0, import_jsx_runtime46.jsx)(Button, { variant: "ghost", type: "button", onClick: onDiscardClose, children: unconfirmedCount > 0 ? switching ? "Switch and discard" : "Close and discard" : switching ? "Switch without saving" : "Close without saving" }),
+copyStatus?.words === copyWords ? /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("span", { role: "status", children: copyStatus.message }) : null
 ] })
 ] });
 }
@@ -119779,21 +119852,21 @@ focusKey,
 onCancel,
 onSendAnyway
 }) {
-let cancelButton = (0, import_react26.useRef)(null), actionsRef = (0, import_react26.useRef)(null);
-return (0, import_react26.useEffect)(() => {
+let cancelButton = (0, import_react27.useRef)(null), actionsRef = (0, import_react27.useRef)(null);
+return (0, import_react27.useEffect)(() => {
 isBehindDialog(cancelButton.current) || focusDesignNoteControl(cancelButton.current, formRef?.current ?? actionsRef.current, actionsRef.current);
-}, [focusKey, formRef]), /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)(import_jsx_runtime45.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("p", { className: "row-request-help", role: "status", children: [
-/* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("strong", { children: [
+}, [focusKey, formRef]), /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)(import_jsx_runtime46.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("p", { className: "row-request-help", role: "status", children: [
+/* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("strong", { children: [
 "This browser couldn\u2019t save your ",
 isCorrection ? "correction" : "request",
 " locally."
 ] }),
 " If you lose the connection and close or reload this tab, sending again could create a duplicate."
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { ref: actionsRef, className: "row-request-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Button, { ref: cancelButton, variant: "secondary", type: "button", onClick: onCancel, children: "Cancel" }),
-/* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Button, { variant: "ghost", type: "button", availability, busy, onClick: onSendAnyway, children: "Send anyway" })
+/* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("div", { ref: actionsRef, className: "row-request-actions", children: [
+/* @__PURE__ */ (0, import_jsx_runtime46.jsx)(Button, { ref: cancelButton, variant: "secondary", type: "button", onClick: onCancel, children: "Cancel" }),
+/* @__PURE__ */ (0, import_jsx_runtime46.jsx)(Button, { variant: "ghost", type: "button", availability, busy, onClick: onSendAnyway, children: "Send anyway" })
 ] })
 ] });
 }
@@ -119821,7 +119894,7 @@ onCancelUnbacked,
 onOpenHistory,
 onRecoverMessage
 }) {
-let fieldID = (0, import_react26.useId)(), helpID = (0, import_react26.useId)(), noticeID = (0, import_react26.useId)(), audienceID = (0, import_react26.useId)(), formRef = (0, import_react26.useRef)(null), textareaRef = (0, import_react26.useRef)(null), prevFieldRef = (0, import_react26.useRef)(null), guardSafeButtonRef = (0, import_react26.useRef)(null), guardActionsRef = (0, import_react26.useRef)(null), mountHandoffRef = (0, import_react26.useRef)(void 0), firstPromptEffectRef = (0, import_react26.useRef)(!0), { report: reportEditor } = (0, import_react26.useContext)(DesignNoteEditorContext), setTextarea = (0, import_react26.useCallback)((node2) => {
+let fieldID = (0, import_react27.useId)(), helpID = (0, import_react27.useId)(), noticeID = (0, import_react27.useId)(), audienceID = (0, import_react27.useId)(), undo = useDiscardUndo(editorKey ?? fieldID), restoredRetry = (0, import_react27.useRef)(null), formRef = (0, import_react27.useRef)(null), textareaRef = (0, import_react27.useRef)(null), prevFieldRef = (0, import_react27.useRef)(null), guardSafeButtonRef = (0, import_react27.useRef)(null), guardActionsRef = (0, import_react27.useRef)(null), mountHandoffRef = (0, import_react27.useRef)(void 0), firstPromptEffectRef = (0, import_react27.useRef)(!0), { report: reportEditor } = (0, import_react27.useContext)(DesignNoteEditorContext), setTextarea = (0, import_react27.useCallback)((node2) => {
 if (textareaRef.current = node2, editorKey !== void 0) {
 if (node2 !== null)
 prevFieldRef.current = node2, mountHandoffRef.current = reportEditor(editorKey, {
@@ -119836,7 +119909,7 @@ let removed = prevFieldRef.current;
 prevFieldRef.current = null, reportEditor(editorKey, null, removed);
 }
 }
-}, [editorKey, reportEditor]), [showMorePending, setShowMorePending] = (0, import_react26.useState)(!1), writes = workspaceWriteAvailability(availability, (0, import_react26.useContext)(WorkspaceReloadContext) !== void 0), deciding = designNoteDeciding({ closeGuard, unbackedConfirm }), canSend = canSubmitDesignNote({
+}, [editorKey, reportEditor]), [showMorePending, setShowMorePending] = (0, import_react27.useState)(!1), writes = workspaceWriteAvailability(availability, (0, import_react27.useContext)(WorkspaceReloadContext) !== void 0), deciding = designNoteDeciding({ closeGuard, unbackedConfirm }), canSend = canSubmitDesignNote({
 operation: intent,
 words,
 saving,
@@ -119846,7 +119919,7 @@ unbackedConfirm
 }), canSubmitWords = canSubmitDesignNote({ operation: intent, words, saving: !1, available: !0 }), isCorrection = intent === "correction" || intent === "replacement", otherPendingAttempts = (pendingAttempts ?? []).filter(
 (attempt) => attempt.words !== words || intent === "proposal_refresh" && attempt.words === ""
 ), guidance = intent === "request" ? "".concat(help === void 0 ? "" : help + " ", "If you send this request, you can agree and build once the Architect updates the design or you withdraw it in History.") : help ?? (intent === void 0 ? "Sends your note to the Architect. A revised proposal comes back for review." : void 0);
-return (0, import_react26.useEffect)(() => {
+return (0, import_react27.useEffect)(() => {
 let handoff2 = mountHandoffRef.current;
 mountHandoffRef.current = void 0;
 let initialMount = firstPromptEffectRef.current;
@@ -119858,21 +119931,21 @@ return;
 }
 focusDesignNoteControl(textareaRef.current, formRef.current, textareaRef.current);
 }
-}, [closePromptTick]), /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)(
+}, [closePromptTick]), /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)(
 "form",
 {
 ref: formRef,
 className: "row-request",
 onSubmit: (event) => {
-event.preventDefault(), canSend && onSend();
+event.preventDefault(), canSend && (undo.withdraw(), onSend());
 },
 onKeyDown: (event) => {
 event.nativeEvent.isComposing || event.key === "Escape" && (event.preventDefault(), event.stopPropagation(), closeGuard !== void 0 ? (onCancel("keep"), textareaRef.current?.focus({ preventScroll: !0 })) : unbackedConfirm !== void 0 ? (onCancelUnbacked?.(), textareaRef.current?.focus({ preventScroll: !0 })) : saving || onCancel());
 },
 children: [
-/* @__PURE__ */ (0, import_jsx_runtime45.jsx)("label", { className: "row-request-label", htmlFor: fieldID, children: intent === "ask" ? "What do you want to ask?" : intent === "proposal_refresh" ? "Additional instructions (optional)" : "Tell the Architect what should change" }),
-guidance === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("p", { className: "row-request-help", id: helpID, children: guidance }),
-/* @__PURE__ */ (0, import_jsx_runtime45.jsx)(
+/* @__PURE__ */ (0, import_jsx_runtime46.jsx)("label", { className: "row-request-label", htmlFor: fieldID, children: intent === "ask" ? "What do you want to ask?" : intent === "proposal_refresh" ? "Additional instructions (optional)" : "Tell the Architect what should change" }),
+guidance === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("p", { className: "row-request-help", id: helpID, children: guidance }),
+/* @__PURE__ */ (0, import_jsx_runtime46.jsx)(
 Textarea,
 {
 ref: setTextarea,
@@ -119887,16 +119960,18 @@ rows: 2,
 maxLength: 3e3,
 readOnly: saving,
 placeholder: intent === "ask" || intent === "proposal_refresh" ? void 0 : "Describe what should happen instead\u2026",
-onChange: (event) => onWords(event.currentTarget.value),
+onChange: (event) => {
+undo.withdraw(), onWords(event.currentTarget.value);
+},
 onKeyDown: (event) => {
-event.nativeEvent.isComposing || (event.metaKey || event.ctrlKey) && event.key === "Enter" && (event.preventDefault(), canSend && onRecoverMessage === void 0 && onSend());
+event.nativeEvent.isComposing || (event.metaKey || event.ctrlKey) && event.key === "Enter" && (event.preventDefault(), canSend && onRecoverMessage === void 0 && (undo.withdraw(), onSend()));
 }
 }
 ),
-intent === "ask" ? /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(ProjectChannelAudience, { id: audienceID, notify: "Architect and anyone you @mention" }) : null,
-onRecoverMessage === void 0 || saving || deciding ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(MessageReplyUnconfirmed, { action: "open-channel", onAction: onRecoverMessage }),
-error62 === null ? null : deciding ? /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("p", { className: "row-request-help", children: error62 }) : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("p", { role: "alert", className: "workspace-error", children: canSend && errorHint !== void 0 ? "".concat(error62, " ").concat(errorHint) : error62 }),
-closeGuard !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(
+intent === "ask" ? /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(ProjectChannelAudience, { id: audienceID, notify: "Architect and anyone you @mention" }) : null,
+onRecoverMessage === void 0 || saving || deciding ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(MessageReplyUnconfirmed, { action: "open-channel", onAction: onRecoverMessage }),
+error62 === null ? null : deciding ? /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("p", { className: "row-request-help", children: error62 }) : /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("p", { role: "alert", className: "workspace-error", children: canSend && errorHint !== void 0 ? "".concat(error62, " ").concat(errorHint) : error62 }),
+closeGuard !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(
 DesignNoteCloseGuard,
 {
 words,
@@ -119912,7 +119987,7 @@ onCancel("keep"), focusDesignNoteControl(textareaRef.current, formRef.current, t
 },
 onDiscardClose: () => onCancel("confirm")
 }
-) : unbackedConfirm !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(
+) : unbackedConfirm !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(
 UnbackedSendGuard,
 {
 availability: writes,
@@ -119927,10 +120002,10 @@ onSendAnyway: () => {
 writes === "available" && !saving && onSendUnbacked?.();
 }
 }
-) : /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)(import_jsx_runtime45.Fragment, { children: [
-saveNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("p", { id: noticeID, role: "status", className: "row-request-help", children: saveNotice }),
-/* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { className: "row-request-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime45.jsx)(
+) : /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)(import_jsx_runtime46.Fragment, { children: [
+saveNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("p", { id: noticeID, role: "status", className: "row-request-help", children: saveNotice }),
+/* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("div", { className: "row-request-actions", children: [
+/* @__PURE__ */ (0, import_jsx_runtime46.jsx)(
 Button,
 {
 variant: "secondary",
@@ -119941,49 +120016,52 @@ disabled: !saving && !canSubmitWords,
 children: isCorrection ? saving ? "Saving\u2026" : intent === "replacement" ? "Save replacement" : "Save correction" : saving ? "Sending\u2026" : onRecoverMessage !== void 0 ? "Send again" : intent === "ask" ? "Send question" : intent === "request" ? "Send change request" : intent === "proposal_refresh" ? "Request updated proposal" : "Send to Architect"
 }
 ),
-/* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Button, { variant: "ghost", type: "button", disabled: saving, onClick: () => onCancel(), children: "Cancel" })
+/* @__PURE__ */ (0, import_jsx_runtime46.jsx)(Button, { variant: "ghost", type: "button", disabled: saving, onClick: () => onCancel(), children: "Cancel" })
 ] }),
+/* @__PURE__ */ (0, import_jsx_runtime46.jsx)(DiscardedNotice, { undo }),
 otherPendingAttempts.length === 0 ? null : (() => {
 let listHelpID = "".concat(fieldID, "-pending-help"), hasDurable = otherPendingAttempts.some((attempt) => attempt.durable), hasTabOnly = otherPendingAttempts.some((attempt) => !attempt.durable), many = otherPendingAttempts.length > 1, itemNoun = isCorrection ? "correction" : "request", pluralNoun = isCorrection ? "corrections" : "requests", removeNote = hasDurable && hasTabOnly ? "Deleting or discarding removes only local copies and won\u2019t cancel ".concat(pluralNoun, " already received.") : hasTabOnly ? "Discarding removes only this tab\u2019s copy and won\u2019t cancel a ".concat(itemNoun, " already received.") : "Deleting removes only this browser copy and won\u2019t cancel a ".concat(itemNoun, " already received."), visibleAttempts = otherPendingAttempts.slice(0, 2), overflowAttempts = otherPendingAttempts.slice(2), renderAttempt = (attempt, index2) => {
 let wordsID = "".concat(fieldID, "-pending-").concat(index2, "-words");
-return /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { className: "row-request-pending-item", children: [
-attempt.words === "" ? /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("p", { id: wordsID, className: "row-request-pending-empty", children: "Request to update proposal \u2014 no added instructions." }) : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("blockquote", { id: wordsID, className: "row-request-pending-quote", children: attempt.words }),
-/* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { className: "row-request-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime45.jsx)(
+return /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("div", { className: "row-request-pending-item", children: [
+attempt.words === "" ? /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("p", { id: wordsID, className: "row-request-pending-empty", children: "Request to update proposal \u2014 no added instructions." }) : /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("blockquote", { id: wordsID, className: "row-request-pending-quote", children: attempt.words }),
+/* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("div", { className: "row-request-actions", children: [
+/* @__PURE__ */ (0, import_jsx_runtime46.jsx)(
 Button,
 {
+ref: undo.discarded?.slot === attempt.id ? restoredRetry : void 0,
 variant: "secondary",
 type: "button",
 availability: writes,
 busy: saving,
 "aria-describedby": "".concat(wordsID, " ").concat(listHelpID),
-onClick: () => onRetryAttempt?.(attempt),
+onClick: () => {
+undo.withdraw(), onRetryAttempt?.(attempt);
+},
 children: isCorrection ? "Retry saving" : "Retry sending"
 }
 ),
-onDismissAttempt === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(
-Button,
-{
-variant: "ghost",
-type: "button",
-disabled: saving,
-"aria-describedby": "".concat(wordsID, " ").concat(listHelpID),
-onClick: () => onDismissAttempt(attempt),
-children: attempt.durable ? "Delete saved copy" : "Discard local copy"
-}
-)
+onDismissAttempt === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(DiscardButton, { undo, disabled: saving, "aria-describedby": "".concat(wordsID, " ").concat(listHelpID), discard: () => {
+let restore = onDismissAttempt(attempt);
+return restore === void 0 ? void 0 : {
+slot: attempt.id,
+name: "Saved copy",
+words: attempt.words,
+restore,
+control: () => restoredRetry.current ?? textareaRef.current
+};
+}, children: attempt.durable ? "Delete saved copy" : "Discard local copy" })
 ] })
 ] }, attempt.id);
 };
-return /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { className: "row-request-pending", children: [
-/* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { className: "row-request-pending-head", children: [
-/* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("p", { className: "row-request-label", children: [
+return /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("div", { className: "row-request-pending", children: [
+/* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("div", { className: "row-request-pending-head", children: [
+/* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("p", { className: "row-request-label", children: [
 "Unconfirmed ",
 many ? pluralNoun : itemNoun
 ] }),
-isCorrection || onOpenHistory === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(LinkButton, { variant: "text", onClick: (event) => onOpenHistory(event.currentTarget), children: "Open History" })
+isCorrection || onOpenHistory === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(LinkButton, { variant: "text", onClick: (event) => onOpenHistory(event.currentTarget), children: "Open History" })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("p", { id: listHelpID, role: "status", className: "row-request-help", children: [
+/* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("p", { id: listHelpID, role: "status", className: "row-request-help", children: [
 "Check ",
 isCorrection ? "saved corrections" : "History",
 " first. If ",
@@ -119994,8 +120072,8 @@ isCorrection ? "saving" : "sending",
 " it below."
 ] }),
 visibleAttempts.map((attempt, index2) => renderAttempt(attempt, index2)),
-overflowAttempts.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)(import_jsx_runtime45.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime45.jsx)("div", { className: "row-request-actions", children: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(
+overflowAttempts.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)(import_jsx_runtime46.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime46.jsx)("div", { className: "row-request-actions", children: /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(
 LinkButton,
 {
 variant: "text",
@@ -120006,7 +120084,7 @@ children: showMorePending ? "Show fewer" : "Show ".concat(overflowAttempts.lengt
 ) }),
 showMorePending ? overflowAttempts.map((attempt, index2) => renderAttempt(attempt, index2 + 2)) : null
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("p", { className: "row-request-help", children: [
+/* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("p", { className: "row-request-help", children: [
 words === "" ? "" : "Retrying keeps your current draft. ",
 removeNote
 ] })
@@ -120037,28 +120115,28 @@ onAnswer,
 onSkip,
 onBack
 }) {
-let id = (0, import_react26.useId)(), requiresReload = (0, import_react26.useContext)(WorkspaceReloadContext) !== void 0, audienceID = channelNotify === void 0 ? void 0 : "".concat(id, "-audience"), words = draft.words.trim();
+let id = (0, import_react27.useId)(), requiresReload = (0, import_react27.useContext)(WorkspaceReloadContext) !== void 0, audienceID = channelNotify === void 0 ? void 0 : "".concat(id, "-audience"), words = draft.words.trim();
 function submit() {
 disabled || requiresReload || (edit !== void 0 ? edit.submit() : words !== "" && onAnswer({ type: "custom_answer", value: words }));
 }
-return /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("form", { className: "ui-question-card", onSubmit: (event) => {
+return /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("form", { className: "ui-question-card", onSubmit: (event) => {
 event.preventDefault(), submit();
 }, children: [
-edit !== void 0 || progress === void 0 && headerAction === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { className: "ui-question-header", children: [
-/* @__PURE__ */ (0, import_jsx_runtime45.jsx)("p", { className: "ui-question-turn", children: progress === void 0 ? "1 question" : "Question ".concat(progress.position, " of ").concat(progress.count) }),
+edit !== void 0 || progress === void 0 && headerAction === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("div", { className: "ui-question-header", children: [
+/* @__PURE__ */ (0, import_jsx_runtime46.jsx)("p", { className: "ui-question-turn", children: progress === void 0 ? "1 question" : "Question ".concat(progress.position, " of ").concat(progress.count) }),
 headerAction
 ] }),
-edit === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("h2", { id, tabIndex: -1, children: question }) : null,
+edit === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("h2", { id, tabIndex: -1, children: question }) : null,
 edit?.notice,
 submissionNotice,
-explanation ? /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("div", { className: "ui-question-sub", children: renderMessageMarkdown(explanation, { softBreak: "space" }) }) : null,
-answerNotice !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("p", { className: "ui-question-current", role: "status", children: answerNotice }) : answer === void 0 || edit !== void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("p", { className: "ui-question-current", children: [
+explanation ? /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("div", { className: "ui-question-sub", children: renderMessageMarkdown(explanation, { softBreak: "space" }) }) : null,
+answerNotice !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("p", { className: "ui-question-current", role: "status", children: answerNotice }) : answer === void 0 || edit !== void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("p", { className: "ui-question-current", children: [
 "Current answer \xB7 ",
-/* @__PURE__ */ (0, import_jsx_runtime45.jsx)("strong", { children: answer })
+/* @__PURE__ */ (0, import_jsx_runtime46.jsx)("strong", { children: answer })
 ] }),
-channelNotify === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("p", { id: audienceID, className: "ui-channel-audience", children: "Everyone in Project channel can read your answer. Choosing an option posts it immediately. " + "It notifies ".concat(channelNotify, " and anyone you @mention in your own words.") }),
-/* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { className: "ui-question-box", children: [
-/* @__PURE__ */ (0, import_jsx_runtime45.jsx)("div", { role: "group", "aria-labelledby": edit?.labelledBy ?? id, onKeyDown: (event) => {
+channelNotify === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("p", { id: audienceID, className: "ui-channel-audience", children: "Everyone in Project channel can read your answer. Choosing an option posts it immediately. " + "It notifies ".concat(channelNotify, " and anyone you @mention in your own words.") }),
+/* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("div", { className: "ui-question-box", children: [
+/* @__PURE__ */ (0, import_jsx_runtime46.jsx)("div", { role: "group", "aria-labelledby": edit?.labelledBy ?? id, onKeyDown: (event) => {
 if (disabled || event.metaKey || event.ctrlKey || event.altKey) return;
 let buttons = Array.from(event.currentTarget.querySelectorAll(".ui-question-pick")), index2 = buttons.findIndex((button) => button === event.target);
 if (index2 < 0) return;
@@ -120066,8 +120144,8 @@ let step = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : event.k
 step !== 0 && (event.preventDefault(), buttons[(index2 + step + buttons.length) % buttons.length]?.focus());
 }, children: options.map((item, index2) => {
 let labelID = "".concat(id, "-option-").concat(index2), selected = edit?.selected(item.answer);
-return /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { className: "ui-question-option", "data-preview": item.previewOpen || void 0, children: [
-/* @__PURE__ */ (0, import_jsx_runtime45.jsxs)(
+return /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("div", { className: "ui-question-option", "data-preview": item.previewOpen || void 0, children: [
+/* @__PURE__ */ (0, import_jsx_runtime46.jsxs)(
 "button",
 {
 className: "ui-question-pick",
@@ -120078,16 +120156,16 @@ disabled: disabled || requiresReload && edit === void 0,
 "aria-describedby": [item.detail === void 0 ? void 0 : labelID + "-detail", audienceID].filter((value) => value !== void 0).join(" ") || void 0,
 onClick: () => onAnswer(item.answer),
 children: [
-/* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("span", { children: [
-/* @__PURE__ */ (0, import_jsx_runtime45.jsx)("strong", { id: labelID, children: item.label }),
-item.inDraft ? /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Badge, { variant: "accent", children: "In this draft" }) : null,
-item.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("span", { id: labelID + "-detail", children: item.detail })
+/* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("span", { children: [
+/* @__PURE__ */ (0, import_jsx_runtime46.jsx)("strong", { id: labelID, children: item.label }),
+item.inDraft ? /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(Badge, { variant: "accent", children: "In this draft" }) : null,
+item.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("span", { id: labelID + "-detail", children: item.detail })
 ] }),
-edit === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Icon, { name: "chevron" }) : selected ? /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Icon, { name: "check" }) : null
+edit === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(Icon, { name: "chevron" }) : selected ? /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(Icon, { name: "check" }) : null
 ]
 }
 ),
-item.preview === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(
+item.preview === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(
 Button,
 {
 variant: "ghost",
@@ -120100,8 +120178,8 @@ children: "See what changes"
 )
 ] }, item.answer.type + ":" + item.label);
 }) }),
-/* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { className: "ui-question-foot", children: [
-/* @__PURE__ */ (0, import_jsx_runtime45.jsx)(
+/* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("div", { className: "ui-question-foot", children: [
+/* @__PURE__ */ (0, import_jsx_runtime46.jsx)(
 Textarea,
 {
 ref: answerField,
@@ -120120,7 +120198,7 @@ onKeyDown: (event) => {
 }
 }
 ),
-edit === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(
+edit === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(
 Button,
 {
 type: "submit",
@@ -120132,59 +120210,12 @@ children: "Send"
 ) : null
 ] }),
 edit?.actions,
-draftSaveNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("p", { id: "".concat(id, "-save-warning"), className: "workspace-error", role: "alert", children: draftSaveNotice })
+draftSaveNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("p", { id: "".concat(id, "-save-warning"), className: "workspace-error", role: "alert", children: draftSaveNotice })
 ] }),
-onSkip === void 0 && onBack === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { className: "ui-question-skip", children: [
-onBack === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Button, { variant: "ghost", onClick: onBack, children: "Back to design" }),
-onSkip === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Button, { variant: "ghost", onClick: onSkip, children: "Skip for now" })
+onSkip === void 0 && onBack === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("div", { className: "ui-question-skip", children: [
+onBack === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(Button, { variant: "ghost", onClick: onBack, children: "Back to design" }),
+onSkip === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(Button, { variant: "ghost", onClick: onSkip, children: "Skip for now" })
 ] })
-] });
-}
-
-var import_react27 = __toESM(require_react(), 1);
-var import_jsx_runtime46 = __toESM(require_jsx_runtime(), 1);
-function useDiscardUndo(place) {
-let [offered, setOffered] = (0, import_react27.useState)();
-offered !== void 0 && offered.place !== place && setOffered(void 0);
-let { discarded, outcome } = offered ?? {}, restored = outcome === "restored" ? discarded : void 0;
-return (0, import_react27.useLayoutEffect)(() => {
-restored?.control()?.focus();
-}, [restored]), {
-discarded,
-outcome,
-offer: (next) => setOffered({ place, discarded: next }),
-withdraw: () => setOffered(void 0),
-restore: () => {
-discarded !== void 0 && setOffered({ place, discarded, outcome: discarded.restore() });
-}
-};
-}
-function DiscardButton({ undo, discard, disabled, children = "Discard draft" }) {
-return /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(Button, { variant: "ghost", disabled, onClick: () => {
-let discarded = discard();
-discarded !== void 0 && undo.offer(discarded);
-}, children });
-}
-function DiscardedNotice({ undo: { discarded, outcome, restore }, undoRef }) {
-let message = (0, import_react27.useId)(), ownUndo = (0, import_react27.useRef)(null), undo = undoRef ?? ownUndo, copy = (0, import_react27.useRef)(null), field = (0, import_react27.useRef)(null), [copying, setCopying] = (0, import_react27.useState)(), accepted = copying?.discarded === discarded ? copying?.accepted : void 0;
-if ((0, import_react27.useLayoutEffect)(() => {
-undo.current?.focus();
-}, [discarded, undo]), (0, import_react27.useLayoutEffect)(() => {
-outcome === "newer" && document.activeElement === document.body && copy.current?.focus();
-}, [outcome]), (0, import_react27.useLayoutEffect)(() => {
-accepted === !1 && field.current?.focus();
-}, [accepted]), discarded === void 0) return null;
-let { name, words } = discarded;
-return outcome === "restored" ? /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("p", { className: "highbay-visually-hidden", role: "status", children: [
-name,
-" restored."
-] }) : /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("div", { className: "discarded-notice", children: [
-/* @__PURE__ */ (0, import_jsx_runtime46.jsx)("p", { id: message, role: "status", children: outcome === void 0 ? "".concat(name, " discarded.") : accepted === !0 ? "Draft copied." : accepted === !1 ? "Clipboard access is unavailable. Copy the selected text." : outcome === "newer" ? "Another tab saved a newer draft, so your discarded copy wasn\u2019t restored." : "This browser couldn\u2019t restore your draft." }),
-outcome === "newer" ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(Button, { ref: undo, variant: "secondary", "aria-describedby": message, onClick: restore, children: "Undo" }),
-outcome === void 0 || words === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(Button, { ref: copy, variant: "secondary", onClick: () => {
-writeClipboardText(words).then((written) => setCopying({ discarded, accepted: written }));
-}, children: "Copy discarded draft" }),
-accepted === !1 ? /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(CopyRecoveryText, { label: "Discarded draft", describedBy: message, text: words, fieldRef: field }) : null
 ] });
 }
 
@@ -120333,39 +120364,140 @@ currentEntry.refreshCommit === void 0 ? "the earlier source" : /* @__PURE__ */ (
 }
 
 var import_react29 = __toESM(require_react(), 1);
+
+function hasVerificationReplyContent(edit) {
+return edit.words !== "" || edit.files.length > 0 || edit.delivery === "unknown";
+}
+function verificationReplyDraftKey(scope, runID, check2) {
+return verificationReplyRunPrefix(scope, runID) + JSON.stringify([check2.scenario_id, check2.check_index]).slice(1);
+}
+async function readVerificationReplyDraftKeys(scope, runIDs) {
+let db = await openReplyDrafts();
+try {
+return await new Promise((resolve, reject) => {
+let transaction = db.transaction("drafts", "readonly"), drafts = transaction.objectStore("drafts"), reads = Array.from(runIDs, (runID) => {
+let prefix = verificationReplyRunPrefix(scope, runID);
+return { runID, request: drafts.getAllKeys(IDBKeyRange.bound(prefix, prefix + "\uFFFF")) };
+});
+transaction.oncomplete = () => {
+let keysByRun = /* @__PURE__ */ new Map();
+for (let { runID, request } of reads) {
+let keys = request.result.filter((key) => typeof key == "string");
+keys.length > 0 && keysByRun.set(runID, new Set(keys));
+}
+resolve(keysByRun);
+}, transaction.onabort = () => reject(transaction.error ?? new Error("The browser could not read the saved replies."));
+});
+} finally {
+db.close();
+}
+}
+function readVerificationReplyDraft(key) {
+return withReplyDraft(key, "readonly", (current) => current);
+}
+function writeVerificationReplyDraft(key, expected, next) {
+return withReplyDraft(key, "readwrite", (current, drafts) => {
+if (current?.revision !== expected) return { written: !1, current };
+if (next === void 0 || !hasVerificationReplyContent(next))
+return drafts.delete(key), { written: !0, current: void 0 };
+let saved = { ...next, revision: crypto.randomUUID() };
+return drafts.put(saved, key), { written: !0, current: saved };
+});
+}
+async function discardVerificationReplyDraft(key, revision) {
+return (await writeVerificationReplyDraft(key, revision, void 0)).written;
+}
+async function withReplyDraft(key, mode, use3) {
+let db = await openReplyDrafts();
+try {
+return await new Promise((resolve, reject) => {
+let transaction = db.transaction("drafts", mode), drafts = transaction.objectStore("drafts"), read = drafts.get(key), result;
+transaction.oncomplete = () => resolve(result), transaction.onabort = () => reject(transaction.error ?? new Error("The browser could not save the reply draft.")), read.onsuccess = () => {
+try {
+result = use3(decodeReplyDraft(read.result), drafts);
+} catch (error62) {
+reject(error62), transaction.abort();
+}
+};
+});
+} finally {
+db.close();
+}
+}
+function verificationReplyRunPrefix(scope, runID) {
+return draftKey(scope, "verification-reply.[".concat(JSON.stringify(runID), ","));
+}
+function openReplyDrafts() {
+return new Promise((resolve, reject) => {
+let request = indexedDB.open("highbay-verification-replies", 1);
+request.onupgradeneeded = () => {
+request.result.createObjectStore("drafts");
+}, request.onsuccess = () => resolve(request.result), request.onerror = () => reject(request.error);
+});
+}
+function decodeReplyDraft(value) {
+if (value === void 0) return;
+if (!isPlainObject2(value) || typeof value.revision != "string" || typeof value.recipientLabel != "string" || value.recipientLabel === "" || typeof value.words != "string" || value.delivery !== "draft" && value.delivery !== "unknown" || !Array.isArray(value.files) || !value.files.every((file2) => file2 instanceof File) || !isPlainObject2(value.builder) || typeof value.builder.handle != "string" || typeof value.builder.service_key != "string" || typeof value.builder.generation != "string")
+throw new Error("The browser could not read the saved reply draft.");
+let { handle, service_key, generation } = value.builder;
+return {
+revision: value.revision,
+recipientLabel: value.recipientLabel,
+words: value.words,
+files: value.files,
+delivery: value.delivery,
+builder: { handle, service_key, generation }
+};
+}
+
 var import_jsx_runtime48 = __toESM(require_jsx_runtime(), 1);
 function SavedVerificationReply({
 draft,
+storageKey,
+undo,
+restoreControl,
 assignmentUnavailable,
 focusOnOpen,
 saveError,
 onClose,
 onDiscard,
 onDiscarded,
+onStored,
 onOpenProjectChannel
 }) {
-let [busy, setBusy] = (0, import_react29.useState)(!1), [confirmDiscard, setConfirmDiscard] = (0, import_react29.useState)(!1), [error62, setError] = (0, import_react29.useState)(), reader = (0, import_react29.useRef)(null), close = (0, import_react29.useRef)(null), discard = (0, import_react29.useRef)(null), assignmentNotice = (0, import_react29.useId)();
+let [busy, setBusy] = (0, import_react29.useState)(!1), [error62, setError] = (0, import_react29.useState)(), close = (0, import_react29.useRef)(null), assignmentNotice = (0, import_react29.useId)();
 (0, import_react29.useLayoutEffect)(() => {
 focusOnOpen.current && document.activeElement === document.body && close.current?.focus({ preventScroll: !0 }), focusOnOpen.current = !1;
 }, [focusOnOpen]);
 async function discardDraft() {
-if (!confirmDiscard) {
-setConfirmDiscard(!0), setError(void 0);
+setBusy(!0), setError(void 0);
+try {
+let files = await Promise.all(draft.files.map(async (file2) => new File([await file2.arrayBuffer()], file2.name, {
+type: file2.type,
+lastModified: file2.lastModified
+})));
+if (!await onDiscard()) {
+setError("Another tab changed this reply. Copy any words or download files you want to keep, then reload this page to open the newer draft.");
 return;
 }
-let focused = reader.current?.contains(document.activeElement) === !0;
-setBusy(!0);
-try {
-await onDiscard() ? onDiscarded(reader.current?.contains(document.activeElement) === !0 || focused && document.activeElement === document.body) : setError("Another tab changed this reply. Copy any words or download files you want to keep, then reload this page to open the newer draft.");
+return onDiscarded(), {
+slot: storageKey,
+name: "Saved reply",
+words: draft.words,
+files,
+control: restoreControl,
+restore: async () => {
+let result = await writeVerificationReplyDraft(storageKey, void 0, { ...draft, files });
+return result.current !== void 0 && onStored(result.current), result.written ? "restored" : "newer";
+}
+};
 } catch {
 setError("This browser couldn\u2019t discard the saved reply.");
 } finally {
-setConfirmDiscard(!1), setBusy(!1), focused && document.activeElement === document.body && window.requestAnimationFrame(() => {
-document.activeElement === document.body && discard.current?.focus({ preventScroll: !0 });
-});
+setBusy(!1);
 }
 }
-return /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)("div", { className: "verification-reply", ref: reader, children: [
+return /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)("div", { className: "verification-reply", children: [
 /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(
 Button,
 {
@@ -120389,23 +120521,10 @@ draft.delivery === "unknown" ? /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)("d
 onOpenProjectChannel === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(LinkButton, { variant: "text", onClick: (event) => onOpenProjectChannel(event.currentTarget), children: "Open Project channel" })
 ] }) : null,
 draft.words === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(Textarea, { readOnly: !0, rows: 3, "aria-label": "Saved reply words", value: draft.words }),
-draft.files.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("ul", { className: "brief-files", "aria-label": "Saved reply files", children: draft.files.map((file2, index2) => /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)(LinkButton, { variant: "text", onClick: () => downloadReplyFile(file2), children: [
-"Download ",
-file2.name
-] }) }, "".concat(index2, ":").concat(file2.name))) }),
-confirmDiscard ? /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("p", { role: "status", children: "Discard this reply\u2019s saved words and files?" }) : null,
-/* @__PURE__ */ (0, import_jsx_runtime48.jsxs)("div", { className: "workspace-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime48.jsx)(Button, { ref: discard, type: "button", variant: "ghost", disabled: busy, onClick: () => void discardDraft(), children: confirmDiscard ? "Discard saved reply" : "Discard draft" }),
-confirmDiscard ? /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(Button, { type: "button", variant: "ghost", disabled: busy, onClick: () => {
-setConfirmDiscard(!1), discard.current?.focus({ preventScroll: !0 });
-}, children: "Keep draft" }) : null
-] }),
+/* @__PURE__ */ (0, import_jsx_runtime48.jsx)(DraftFileDownloads, { files: draft.files, label: "Saved reply files" }),
+/* @__PURE__ */ (0, import_jsx_runtime48.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(DiscardButton, { undo, discard: discardDraft }) }),
 error62 === void 0 && saveError === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("p", { role: "alert", className: "workspace-error", children: error62 ?? saveError })
 ] });
-}
-function downloadReplyFile(file2) {
-let url2 = URL.createObjectURL(file2), link = document.createElement("a");
-link.href = url2, link.download = file2.name, link.click(), window.setTimeout(() => URL.revokeObjectURL(url2), 0);
 }
 
 var import_jsx_runtime49 = __toESM(require_jsx_runtime(), 1);
@@ -132825,11 +132944,12 @@ surface = "inline",
 onRequestUpdatedProposal,
 onRetryProposalRefresh,
 onDismissProposalRefresh,
+refreshDraftKey,
 onSendUnbackedProposalRefresh,
 onCancelUnbackedProposalRefresh,
 onOpenHistory
 }) {
-let reviewButton = (0, import_react45.useRef)(null), requestButton = (0, import_react45.useRef)(null), { switchTarget } = useDesignNoteReveal(), writes = workspaceWriteAvailability(availability, (0, import_react45.useContext)(WorkspaceReloadContext) !== void 0), variant = prominent ? "primary" : "secondary", isProjectOnly = earlier === void 0 && recovery.kind === "request_updated_proposal" && recovery.source.earlier_revisions.length === 0, switchSlotMatch = earlier !== void 0 && availability !== "unavailable" && switchTarget !== null && switchTarget.key === earlier.targetKey, pending = isProjectOnly ? pendingAttempts ?? [] : [], canShowHint = errorHint !== void 0 && !requesting && writes === "available", action = earlier !== void 0 ? earlier.editor === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(Button, { ref: reviewButton, variant, disabled: availability === "unavailable", onClick: earlier.onOpen, children: "Review earlier requests" }) : null : isProjectOnly && unbackedConfirm === void 0 && pending.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(
+let reviewButton = (0, import_react45.useRef)(null), requestButton = (0, import_react45.useRef)(null), restoredRetry = (0, import_react45.useRef)(null), undo = useDiscardUndo(refreshDraftKey ?? ""), { switchTarget } = useDesignNoteReveal(), writes = workspaceWriteAvailability(availability, (0, import_react45.useContext)(WorkspaceReloadContext) !== void 0), variant = prominent ? "primary" : "secondary", isProjectOnly = earlier === void 0 && recovery.kind === "request_updated_proposal" && recovery.source.earlier_revisions.length === 0, switchSlotMatch = earlier !== void 0 && availability !== "unavailable" && switchTarget !== null && switchTarget.key === earlier.targetKey, pending = isProjectOnly ? pendingAttempts ?? [] : [], canShowHint = errorHint !== void 0 && !requesting && writes === "available", action = earlier !== void 0 ? earlier.editor === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(Button, { ref: reviewButton, variant, disabled: availability === "unavailable", onClick: earlier.onOpen, children: "Review earlier requests" }) : null : isProjectOnly && unbackedConfirm === void 0 && pending.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(
 WorkspaceWriteButton,
 {
 ref: requestButton,
@@ -132837,7 +132957,9 @@ variant,
 availability,
 busy: requesting,
 busyLabel: "Requesting updated proposal\u2026",
-onClick: onRequestUpdatedProposal,
+onClick: () => {
+undo.withdraw(), onRequestUpdatedProposal();
+},
 children: "Request updated proposal"
 }
 ) : null, commit = recovery.kind === "request_updated_proposal" ? recovery.source.project_commit : void 0, expandedEarlier = earlier?.editor !== void 0, hasNewPrereq = earlier?.requests.some((row) => row.added) === !0, details2 = (expandedEarlier ? /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(import_jsx_runtime70.Fragment, { children: [
@@ -132858,7 +132980,21 @@ commit === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(import
 /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("code", { title: commit, children: shortCommit(commit) }),
 "."
 ] })
-] }), reason = hideReason && commit === void 0 && !expandedEarlier ? null : surface === "inline" ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { id: reasonID, className: "proposal-agreement-note", children: details2 }) : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { id: reasonID, children: details2 }), hasDurable = pending.some((attempt) => attempt.durable), hasTabOnly = pending.some((attempt) => !attempt.durable), removeNote = hasDurable && hasTabOnly ? "Deleting or discarding removes only local copies and won\u2019t cancel requests already received." : hasTabOnly ? "Discarding removes only this tab\u2019s copy and won\u2019t cancel a request already received." : "Deleting removes only this browser copy and won\u2019t cancel a request already received.", content = /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(import_jsx_runtime70.Fragment, { children: [
+] }), reason = hideReason && commit === void 0 && !expandedEarlier ? null : surface === "inline" ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { id: reasonID, className: "proposal-agreement-note", children: details2 }) : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { id: reasonID, children: details2 }), hasDurable = pending.some((attempt) => attempt.durable), hasTabOnly = pending.some((attempt) => !attempt.durable), removeNote = hasDurable && hasTabOnly ? "Deleting or discarding removes only local copies and won\u2019t cancel requests already received." : hasTabOnly ? "Discarding removes only this tab\u2019s copy and won\u2019t cancel a request already received." : "Deleting removes only this browser copy and won\u2019t cancel a request already received.";
+function discardCopy(attempt) {
+return onDismissProposalRefresh === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(DiscardButton, { undo, disabled: requesting, discard: () => {
+let restore = onDismissProposalRefresh(attempt);
+return restore === void 0 ? void 0 : {
+slot: attempt.id,
+name: "Saved copy",
+words: attempt.words,
+restore,
+control: () => restoredRetry.current ?? requestButton.current
+};
+}, children: attempt.durable ? "Delete saved copy" : "Discard local copy" });
+}
+let content = /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(import_jsx_runtime70.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime70.jsx)(DiscardedNotice, { undo }),
 switchSlotMatch ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(DesignNoteSwitchSlot, { targetKey: switchTarget.key }) : null,
 reason,
 related === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(WorkspaceLink, { address: related.address, onNavigate: related.onNavigate, children: "View earlier request" }),
@@ -132926,43 +133062,30 @@ variant: "secondary",
 availability,
 busy: requesting,
 busyLabel: "Retrying\u2026",
-onClick: onRequestUpdatedProposal,
+onClick: () => {
+undo.withdraw(), onRequestUpdatedProposal();
+},
 children: "Retry sending"
 }
 ),
-onDismissProposalRefresh === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(
-Button,
-{
-variant: "ghost",
-type: "button",
-disabled: requesting,
-onClick: () => onDismissProposalRefresh(pending[0]),
-children: pending[0].durable ? "Delete saved copy" : "Discard local copy"
-}
-)
+discardCopy(pending[0])
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(import_jsx_runtime70.Fragment, { children: [
 onOpenHistory === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("div", { className: "row-request-actions", children: /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(Button, { variant, type: "button", onClick: (event) => onOpenHistory(event.currentTarget), children: "Open History" }) }),
 pending.map((attempt) => /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("div", { className: "row-request-actions", children: [
 onRetryProposalRefresh === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(
 WorkspaceWriteButton,
 {
+ref: undo.discarded?.slot === attempt.id ? restoredRetry : void 0,
 variant: "secondary",
 availability,
 busy: requesting,
-onClick: () => onRetryProposalRefresh(attempt),
+onClick: () => {
+undo.withdraw(), onRetryProposalRefresh(attempt);
+},
 children: "Retry sending"
 }
 ),
-onDismissProposalRefresh === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(
-Button,
-{
-variant: "ghost",
-type: "button",
-disabled: requesting,
-onClick: () => onDismissProposalRefresh(attempt),
-children: attempt.durable ? "Delete saved copy" : "Discard local copy"
-}
-)
+discardCopy(attempt)
 ] }, attempt.id))
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { className: "row-request-help", children: removeNote })
@@ -140508,8 +140631,8 @@ saveStoredValue(key, null) ? unremoved.delete(key) : unremoved.add(key), stored?
 function replace(previous, next) {
 let earlier = previous === null ? [] : entriesOf(previous);
 previous !== null && tabOnly.delete(previous.id);
-let { commit, viewKey, id, baseDigest, layout, changedAt } = next;
-saveStoredValue(keyOf(next), JSON.stringify({ baseDigest, layout, changedAt })) ? (stored?.set(keyOf(next), { commit, viewKey, id }), remove(earlier)) : tabOnly.set(id, { draft: next, earlier });
+let { commit, viewKey, id } = next;
+saveStoredValue(keyOf(next), encodeDraft(next)) ? (stored?.set(keyOf(next), { commit, viewKey, id }), remove(earlier)) : tabOnly.set(id, { draft: next, earlier });
 }
 function current({ diagram, edit, draft }) {
 let record2 = drawnByDiagram.get(diagramKey(diagram));
@@ -140562,7 +140685,37 @@ return draw(diagram, draft, !0).edit;
 }
 function drop(drawn) {
 let draft = current(drawn);
-draft !== null && (remove(entriesOf(draft)), tabOnly.delete(draft.id), drawnByDiagram.get(diagramKey(drawn.diagram))?.draft?.id === draft.id && draw(drawn.diagram, null));
+draft !== null && (remove(entriesOf(draft)), clearDrawn(draft));
+}
+function clearDrawn(draft) {
+tabOnly.delete(draft.id), drawnByDiagram.get(diagramKey(draft))?.draft?.id === draft.id && draw(draft, null);
+}
+function discard(drawn) {
+let record2 = drawnByDiagram.get(diagramKey(drawn.diagram)), draft = record2?.draft;
+if (record2?.edit !== drawn.edit || draft === void 0 || draft === null || draft.id !== drawn.draft?.id) return "changed";
+let held = tabOnly.get(draft.id), [key] = entriesOf(draft), raw = null;
+if (key !== void 0) {
+try {
+let storage = window.localStorage;
+if (raw = storage.getItem(key), held === void 0) {
+let saved = parseDraft(draft, raw);
+if (saved === null || encodeDraft(saved) !== encodeDraft(draft))
+return stored = void 0, draw(draft, saved, record2.listed), "changed";
+}
+storage.removeItem(key);
+} catch {
+return "blocked";
+}
+stored?.delete(key);
+}
+return clearDrawn(draft), { draft, restore: () => {
+if (key !== void 0 && raw !== null) {
+let result = restoreStoredValue(key, raw);
+if (result !== "restored") return result;
+stored = void 0;
+}
+return held !== void 0 && tabOnly.set(draft.id, held), draw(draft, draft, record2.listed), "restored";
+} };
 }
 function storageChanged(key, saving) {
 if (key !== null && !key.startsWith(prefix)) return !1;
@@ -140580,6 +140733,7 @@ change,
 rebase,
 choose,
 drop,
+discard,
 storageChanged,
 isTabOnly: (draft) => tabOnly.has(draft.id),
 hasTabOnly: () => tabOnly.size > 0
@@ -140590,6 +140744,9 @@ return JSON.stringify([commit, viewKey]);
 }
 function newestFirst(drafts) {
 return drafts.sort((left, right) => right.changedAt - left.changedAt);
+}
+function encodeDraft({ baseDigest, layout, changedAt }) {
+return JSON.stringify({ baseDigest, layout, changedAt });
 }
 function parseName(raw) {
 try {
@@ -141077,13 +141234,18 @@ note === null || note.unbackedConfirm === void 0 || (state.designNote = { ...not
 function dismissPendingDesignNoteAttempt(attempt) {
 let note = state.designNote;
 if (note === null || state.sendingDesignNote) return;
-let outcome = pendingStore.dismiss(note.key, attempt), clearNotice = outcome.cleared && isPendingAttemptDismissNotice(note.error);
+let outcome = pendingStore.dismiss(note.key, attempt), clearNotice = outcome.restore !== void 0 && isPendingAttemptDismissNotice(note.error);
 state.designNote = {
 ...note,
 pendingAttempts: outcome.pendingAttempts,
 error: outcome.error !== null ? outcome.error : clearNotice ? null : note.error,
 errorHint: outcome.error !== null || clearNotice ? void 0 : note.errorHint
 }, host.render();
+let restore = outcome.restore;
+return restore === void 0 ? void 0 : () => {
+let result = restore();
+return state.designNote?.key === note.key && (state.designNote = { ...state.designNote, pendingAttempts: pendingAttemptsFor(note.key, note.context) }), host.render(), result;
+};
 }
 function hasTabOnlyEmptyPendingRequest() {
 return pendingStore.allUnstored().some((item) => item.words === "");
@@ -141281,6 +141443,11 @@ function dismissProposalRefreshAttempt(changeID, revision, source, attempt) {
 if (state.sendingDesignNote) return;
 let key = proposalRefreshDraftKey(host.draftScope, changeID, revision, source), outcome = pendingStore.dismiss(key, attempt);
 state.proposalRefreshNotice = outcome.error === null ? null : { key, error: outcome.error }, host.render();
+let restore = outcome.restore;
+return restore === void 0 ? void 0 : () => {
+let result = restore();
+return host.render(), result;
+};
 }
 function cancelUnbackedProposalRefresh() {
 state.proposalRefreshNotice?.unbackedConfirm !== void 0 && (state.proposalRefreshNotice = null, host.render());
@@ -141381,7 +141548,11 @@ let edit = layouts.choose(diagram, draft);
 return host.render(), edit;
 }
 function discardDiagramLayout(drawn) {
-layouts.drop(drawn), clearLayoutRefusals(drawn.diagram, layouts.unsaved(drawn.diagram).length > 0), host.render();
+let result = layouts.discard(drawn);
+return typeof result == "string" ? (result === "changed" && host.render(), result) : (clearLayoutRefusals(drawn.diagram, layouts.unsaved(drawn.diagram).length > 0), host.render(), { draft: result.draft, restore: () => {
+let restored = result.restore();
+return restored === "restored" && host.render(), restored;
+} });
 }
 function finishMatchedLayout(drawn) {
 layouts.drop(drawn), clearLayoutRefusals(drawn.diagram, !0), host.announceStatus("The saved layout already matches your arrangement."), host.render();
@@ -142115,96 +142286,9 @@ section2
 }
 
 var import_react64 = __toESM(require_react(), 1);
-
-function hasVerificationReplyContent(edit) {
-return edit.words !== "" || edit.files.length > 0 || edit.delivery === "unknown";
-}
-function verificationReplyDraftKey(scope, runID, check2) {
-return verificationReplyRunPrefix(scope, runID) + JSON.stringify([check2.scenario_id, check2.check_index]).slice(1);
-}
-async function readVerificationReplyDraftKeys(scope, runIDs) {
-let db = await openReplyDrafts();
-try {
-return await new Promise((resolve, reject) => {
-let transaction = db.transaction("drafts", "readonly"), drafts = transaction.objectStore("drafts"), reads = Array.from(runIDs, (runID) => {
-let prefix = verificationReplyRunPrefix(scope, runID);
-return { runID, request: drafts.getAllKeys(IDBKeyRange.bound(prefix, prefix + "\uFFFF")) };
-});
-transaction.oncomplete = () => {
-let keysByRun = /* @__PURE__ */ new Map();
-for (let { runID, request } of reads) {
-let keys = request.result.filter((key) => typeof key == "string");
-keys.length > 0 && keysByRun.set(runID, new Set(keys));
-}
-resolve(keysByRun);
-}, transaction.onabort = () => reject(transaction.error ?? new Error("The browser could not read the saved replies."));
-});
-} finally {
-db.close();
-}
-}
-function readVerificationReplyDraft(key) {
-return withReplyDraft(key, "readonly", (current) => current);
-}
-function writeVerificationReplyDraft(key, expected, next) {
-return withReplyDraft(key, "readwrite", (current, drafts) => {
-if (current?.revision !== expected) return { written: !1, current };
-if (next === void 0 || !hasVerificationReplyContent(next))
-return drafts.delete(key), { written: !0, current: void 0 };
-let saved = { ...next, revision: crypto.randomUUID() };
-return drafts.put(saved, key), { written: !0, current: saved };
-});
-}
-async function discardVerificationReplyDraft(key, revision) {
-let result = await writeVerificationReplyDraft(key, revision, void 0);
-return result.written || result.current === void 0;
-}
-async function withReplyDraft(key, mode, use3) {
-let db = await openReplyDrafts();
-try {
-return await new Promise((resolve, reject) => {
-let transaction = db.transaction("drafts", mode), drafts = transaction.objectStore("drafts"), read = drafts.get(key), result;
-transaction.oncomplete = () => resolve(result), transaction.onabort = () => reject(transaction.error ?? new Error("The browser could not save the reply draft.")), read.onsuccess = () => {
-try {
-result = use3(decodeReplyDraft(read.result), drafts);
-} catch (error62) {
-reject(error62), transaction.abort();
-}
-};
-});
-} finally {
-db.close();
-}
-}
-function verificationReplyRunPrefix(scope, runID) {
-return draftKey(scope, "verification-reply.[".concat(JSON.stringify(runID), ","));
-}
-function openReplyDrafts() {
-return new Promise((resolve, reject) => {
-let request = indexedDB.open("highbay-verification-replies", 1);
-request.onupgradeneeded = () => {
-request.result.createObjectStore("drafts");
-}, request.onsuccess = () => resolve(request.result), request.onerror = () => reject(request.error);
-});
-}
-function decodeReplyDraft(value) {
-if (value === void 0) return;
-if (!isPlainObject2(value) || typeof value.revision != "string" || typeof value.recipientLabel != "string" || value.recipientLabel === "" || typeof value.words != "string" || value.delivery !== "draft" && value.delivery !== "unknown" || !Array.isArray(value.files) || !value.files.every((file2) => file2 instanceof File) || !isPlainObject2(value.builder) || typeof value.builder.handle != "string" || typeof value.builder.service_key != "string" || typeof value.builder.generation != "string")
-throw new Error("The browser could not read the saved reply draft.");
-let { handle, service_key, generation } = value.builder;
-return {
-revision: value.revision,
-recipientLabel: value.recipientLabel,
-words: value.words,
-files: value.files,
-delivery: value.delivery,
-builder: { handle, service_key, generation }
-};
-}
-
 var import_jsx_runtime90 = __toESM(require_jsx_runtime(), 1);
 function VerificationFailureReply({ actions, runID, check: check2, checkLabel, checkLine, builder, nameBuilder, open: open2, onOpen, onClose }) {
-let key = verificationReplyDraftKey(actions.draftScope, runID, check2), [loaded, setLoaded] = (0, import_react64.useState)(!1), [draft, setDraft] = (0, import_react64.useState)(), [error62, setError] = (0, import_react64.useState)(), [sending, setSending] = (0, import_react64.useState)(!1), [discarding, setDiscarding] = (0, import_react64.useState)(!1), [posted, setPosted] = (0, import_react64.useState)(), saved = (0, import_react64.useRef)(void 0), nextEdit = (0, import_react64.useRef)(void 0), saving = (0, import_react64.useRef)(void 0), sendingNow = (0, import_react64.useRef)(!1), field = (0, import_react64.useRef)(null), picker = (0, import_react64.useRef)(null), replyTrigger = (0, import_react64.useRef)(null), focusRecoveryOnOpen = (0, import_react64.useRef)(!1), receipt = (0, import_react64.useRef)(null), focusAfterSend = (0, import_react64.useRef)(!1), trackComposerFocus = (0, import_react64.useCallback)((form) => {
+let key = verificationReplyDraftKey(actions.draftScope, runID, check2), undo = useDiscardUndo(key), [loaded, setLoaded] = (0, import_react64.useState)(!1), [draft, setDraft] = (0, import_react64.useState)(), [error62, setError] = (0, import_react64.useState)(), [sending, setSending] = (0, import_react64.useState)(!1), [discarding, setDiscarding] = (0, import_react64.useState)(!1), [posted, setPosted] = (0, import_react64.useState)(), saved = (0, import_react64.useRef)(void 0), nextEdit = (0, import_react64.useRef)(void 0), saving = (0, import_react64.useRef)(void 0), sendingNow = (0, import_react64.useRef)(!1), field = (0, import_react64.useRef)(null), picker = (0, import_react64.useRef)(null), replyTrigger = (0, import_react64.useRef)(null), focusRecoveryOnOpen = (0, import_react64.useRef)(!1), receipt = (0, import_react64.useRef)(null), focusAfterSend = (0, import_react64.useRef)(!1), trackComposerFocus = (0, import_react64.useCallback)((form) => {
 if (form !== null)
 return () => {
 focusRecoveryOnOpen.current = form.contains(document.activeElement);
@@ -142244,7 +142328,7 @@ saving.current = void 0;
 })()), saving.current;
 }
 function edit(content) {
-setDraft(hasVerificationReplyContent(content) ? content : void 0), setError(void 0), save(content);
+undo.withdraw(), setDraft(hasVerificationReplyContent(content) ? content : void 0), setError(void 0), save(content);
 }
 function closeReply(returnFocus) {
 focusRecoveryOnOpen.current = !1;
@@ -142300,7 +142384,8 @@ setError("Highbay couldn\u2019t read the selected files or send this reply.");
 sendingNow.current = !1, setSending(!1);
 }
 }
-if (!loaded || reply === void 0 && posted === void 0) return null;
+if (!loaded) return null;
+if (reply === void 0 && posted === void 0) return /* @__PURE__ */ (0, import_jsx_runtime90.jsx)(DiscardedNotice, { undo });
 if (posted !== void 0) return /* @__PURE__ */ (0, import_jsx_runtime90.jsxs)("div", { className: "verification-reply", ref: receipt, tabIndex: -1, children: [
 /* @__PURE__ */ (0, import_jsx_runtime90.jsxs)("p", { role: "status", children: [
 "Sent to ",
@@ -142312,7 +142397,8 @@ error62 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime90.jsx)("p", {
 ] });
 if (!open2 || reply === void 0) {
 let label = recover ? "Open saved reply" : draft === void 0 ? "Reply" : "Open reply draft";
-return /* @__PURE__ */ (0, import_jsx_runtime90.jsx)(
+return /* @__PURE__ */ (0, import_jsx_runtime90.jsxs)(import_jsx_runtime90.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime90.jsx)(
 Button,
 {
 ref: replyTrigger,
@@ -142320,12 +142406,14 @@ type: "button",
 variant: "ghost",
 "aria-expanded": !1,
 onClick: () => {
-focusRecoveryOnOpen.current = recover, onOpen();
+undo.withdraw(), focusRecoveryOnOpen.current = recover, onOpen();
 },
 "aria-label": "".concat(label, " about ").concat(checkLabel),
 children: label
 }
-);
+),
+/* @__PURE__ */ (0, import_jsx_runtime90.jsx)(DiscardedNotice, { undo })
+] });
 }
 if (recover)
 return /* @__PURE__ */ (0, import_jsx_runtime90.jsx)(
@@ -142334,11 +142422,17 @@ SavedVerificationReply,
 draft,
 assignmentUnavailable: !assigned,
 focusOnOpen: focusRecoveryOnOpen,
+storageKey: key,
+undo,
+restoreControl: () => replyTrigger.current,
 saveError: error62,
 onClose: () => closeReply(!0),
 onDiscard: discardDraft,
-onDiscarded: (returnFocus) => {
-saved.current = void 0, nextEdit.current = void 0, setDraft(void 0), setError(void 0), closeReply(returnFocus);
+onDiscarded: () => {
+saved.current = void 0, nextEdit.current = void 0, setDraft(void 0), setError(void 0), closeReply(!1);
+},
+onStored: (restored) => {
+saved.current = restored, setDraft(restored);
 },
 onOpenProjectChannel: (opener) => actions.viewChannel(void 0, opener)
 }
@@ -148670,6 +148764,7 @@ requesting: companion.state.sendingDesignNote && notice !== null,
 error: notice?.error ?? null,
 errorHint: notice?.errorHint,
 pendingAttempts: companion.pendingProposalRefreshAttempts(changeID, revision, source),
+refreshDraftKey: key,
 unbackedConfirm: notice?.unbackedConfirm,
 promptTick: notice?.promptTick,
 onRequestUpdatedProposal: () => void companion.requestProposalRefresh(changeID, revision, source),
@@ -156336,12 +156431,14 @@ reviewOpen
 ] });
 }
 function InspectArchitecture({ snapshot, position, address, onNavigate, highlighted, layout, embedded = !1, reviewOpen = !1 }) {
-let [editing, setEditing] = (0, import_react108.useState)(!1), [previewed, setPreviewed] = (0, import_react108.useState)(), [focusSelectionToken, setFocusSelectionToken] = (0, import_react108.useState)(0), arrangeRef = (0, import_react108.useRef)(null), arrangementsRef = (0, import_react108.useRef)(null), findServiceRef = (0, import_react108.useRef)(null), suppressFindCloseFocusRef = (0, import_react108.useRef)(!1), returnFocusToFindRef = (0, import_react108.useRef)(!1), listedViews = architectureViews(snapshot, embedded), architectureEmpty = position.viewKey === void 0 && (embedded ? listedViews.length === 0 : !tabHasContent(snapshot, "architecture")), branchView = !embedded && position.viewKey !== void 0 ? snapshot.flows.flatMap(
+let [editing, setEditing] = (0, import_react108.useState)(!1), [previewed, setPreviewed] = (0, import_react108.useState)(), [focusSelectionToken, setFocusSelectionToken] = (0, import_react108.useState)(0), [discardError, setDiscardError] = (0, import_react108.useState)(), arrangeRef = (0, import_react108.useRef)(null), saveRef = (0, import_react108.useRef)(null), previewRef = (0, import_react108.useRef)(null), arrangementsRef = (0, import_react108.useRef)(null), findServiceRef = (0, import_react108.useRef)(null), suppressFindCloseFocusRef = (0, import_react108.useRef)(!1), returnFocusToFindRef = (0, import_react108.useRef)(!1), listedViews = architectureViews(snapshot, embedded), architectureEmpty = position.viewKey === void 0 && (embedded ? listedViews.length === 0 : !tabHasContent(snapshot, "architecture")), branchView = !embedded && position.viewKey !== void 0 ? snapshot.flows.flatMap(
 (flow) => flow.branches.filter((branch) => branch.diagram_view_key === position.viewKey).map((branch) => {
 let label = formatBranchLabel(branch.label);
 return { view_key: branch.diagram_view_key, title: flow.title + " \xB7 " + label, scope: label, authored: !1 };
 })
-)[0] : void 0, views = [...listedViews, ...branchView?.view_key === void 0 ? [] : [{ ...branchView, view_key: branchView.view_key }]], hasViewPicker = views.length > 1, view = position.viewKey === void 0 ? views[0] : views.find((item) => item.view_key === position.viewKey), headCommit = snapshot.head_commit, layoutDigest = snapshot.layout_digest, savedViewDigest = view === void 0 ? "" : snapshot.view_layout_digests?.[view.view_key] ?? "", editor = view?.authored && snapshot.subject_kind === "repository_head" && headCommit !== void 0 && layoutDigest !== void 0 ? layout : void 0, arrangements = editor === void 0 || view === void 0 || headCommit === void 0 ? void 0 : editor.read({ commit: headCommit, viewKey: view.view_key }, snapshot.layout_json), drawn = arrangements?.drawn, activeSave = editor?.saving() ?? null, isSaving = activeSave !== null && activeSave.commit === headCommit && activeSave.viewKey === view?.view_key, previewing = previewed !== void 0 && previewed.edit === drawn?.edit && previewed.layoutDigest === layoutDigest, draftState = view === void 0 || drawn === void 0 ? { kind: "none" } : isSaving && drawn.draft !== null ? { kind: previewing ? "conflict" : "current", draft: drawn.draft } : classifyDiagramLayoutDraft({
+)[0] : void 0, views = [...listedViews, ...branchView?.view_key === void 0 ? [] : [{ ...branchView, view_key: branchView.view_key }]], hasViewPicker = views.length > 1, view = position.viewKey === void 0 ? views[0] : views.find((item) => item.view_key === position.viewKey), headCommit = snapshot.head_commit, arrangementPlace = JSON.stringify([headCommit, view?.view_key]), undo = useDiscardUndo(arrangementPlace);
+discardError !== void 0 && discardError.place !== arrangementPlace && setDiscardError(void 0);
+let layoutDigest = snapshot.layout_digest, savedViewDigest = view === void 0 ? "" : snapshot.view_layout_digests?.[view.view_key] ?? "", editor = view?.authored && snapshot.subject_kind === "repository_head" && headCommit !== void 0 && layoutDigest !== void 0 ? layout : void 0, arrangements = editor === void 0 || view === void 0 || headCommit === void 0 ? void 0 : editor.read({ commit: headCommit, viewKey: view.view_key }, snapshot.layout_json), drawn = arrangements?.drawn, activeSave = editor?.saving() ?? null, isSaving = activeSave !== null && activeSave.commit === headCommit && activeSave.viewKey === view?.view_key, previewing = previewed !== void 0 && previewed.edit === drawn?.edit && previewed.layoutDigest === layoutDigest, draftState = view === void 0 || drawn === void 0 ? { kind: "none" } : isSaving && drawn.draft !== null ? { kind: previewing ? "conflict" : "current", draft: drawn.draft } : classifyDiagramLayoutDraft({
 savedLayoutJSON: snapshot.layout_json,
 viewKey: view.view_key,
 savedViewDigest,
@@ -156422,6 +156519,7 @@ draftState.kind !== "conflict" ? null : /* @__PURE__ */ (0, import_jsx_runtime13
 arrangements.listed ? null : /* @__PURE__ */ (0, import_jsx_runtime139.jsx)(
 Button,
 {
+ref: previewRef,
 variant: "secondary",
 disabled: isSaving,
 onClick: () => setPreviewed(previewing ? void 0 : { edit: drawn.edit, layoutDigest }),
@@ -156445,23 +156543,31 @@ children: editing ? "Finish arranging" : "Arrange layout"
 shownDraft === null ? null : /* @__PURE__ */ (0, import_jsx_runtime139.jsx)(
 WorkspaceWriteButton,
 {
+ref: saveRef,
 variant: "primary",
 disabled: activeSave !== null,
 onClick: () => editor.onSave(drawn, layoutDigest),
 children: isSaving ? "Saving\u2026" : draftState.kind === "conflict" ? "Save my arrangement" : "Save layout"
 }
 ),
-targetDraft === null || draftState.kind !== "conflict" && !arrangements.listed ? null : /* @__PURE__ */ (0, import_jsx_runtime139.jsx)(
-Button,
-{
-variant: "ghost",
-disabled: isSaving,
-onClick: () => {
-editor.onDiscard(drawn), window.requestAnimationFrame(() => (arrangementsRef.current ?? arrangeRef.current)?.focus({ preventScroll: !0 }));
-},
-children: "Discard my arrangement"
+targetDraft === null || draftState.kind !== "conflict" && !arrangements.listed ? null : /* @__PURE__ */ (0, import_jsx_runtime139.jsx)(DiscardButton, { undo, disabled: isSaving, discard: () => {
+let result = editor.onDiscard(drawn);
+if (typeof result == "string") {
+setDiscardError({ place: arrangementPlace, message: result === "blocked" ? "This browser couldn\u2019t discard your arrangement." : "The arrangement changed in another tab. Choose the arrangement again to see the latest copy." });
+return;
 }
-),
+return setDiscardError(void 0), setEditing(!1), setPreviewed(void 0), {
+slot: result.draft.id,
+name: "Arrangement",
+words: result.draft.layout,
+// The restored draft keeps its original base. The toolbar compares
+// it with the latest digest before showing any of its positions.
+restore: result.restore,
+control: () => saveRef.current ?? previewRef.current ?? arrangementsRef.current ?? arrangeRef.current
+};
+}, children: "Discard my arrangement" }),
+/* @__PURE__ */ (0, import_jsx_runtime139.jsx)(DiscardedNotice, { undo }),
+discardError === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime139.jsx)("p", { role: "alert", className: "workspace-error", children: discardError.message }),
 targetDraft === null || !editor.tabOnly(targetDraft) ? null : /* @__PURE__ */ (0, import_jsx_runtime139.jsx)("p", { role: "status", children: "This arrangement is only kept in this tab. Reloading or closing this tab loses it." }),
 shownDraft === null || view === void 0 || !removesSavedPositions(snapshot.layout_json, view.view_key, shownDraft.layout) ? null : /* @__PURE__ */ (0, import_jsx_runtime139.jsxs)("p", { role: "status", children: [
 "Saving removes some positions from the file. To keep a copy, back up ",
@@ -156509,7 +156615,7 @@ arrangement: {
 shown: drawnLayout,
 editing,
 onChange: editing && editor !== void 0 && drawn !== void 0 ? (changedViewKey, value) => {
-changedViewKey === view.view_key && editor.onChange(drawn, savedViewDigest, value);
+changedViewKey === view.view_key && (undo.withdraw(), setDiscardError(void 0), editor.onChange(drawn, savedViewDigest, value));
 } : void 0
 },
 diffMarks: diagramChanges(snapshot),
@@ -157616,17 +157722,14 @@ var import_react113 = __toESM(require_react(), 1);
 
 var import_react112 = __toESM(require_react(), 1);
 var import_jsx_runtime145 = __toESM(require_jsx_runtime(), 1);
-function EvidenceReply({ storageKey, onRemove, checkLine }) {
-let [draft, setDraft] = (0, import_react112.useState)(), [busy, setBusy] = (0, import_react112.useState)(!1), [error62, setError] = (0, import_react112.useState)(), trigger = (0, import_react112.useRef)(null), focusOnOpen = (0, import_react112.useRef)(!1);
-function removeFromEvidence(returnFocus) {
-returnFocus && checkLine()?.focus({ preventScroll: !0 }), onRemove();
-}
+function EvidenceReply({ storageKey, available, onAvailabilityChange, checkLine }) {
+let [draft, setDraft] = (0, import_react112.useState)(), [busy, setBusy] = (0, import_react112.useState)(!1), [error62, setError] = (0, import_react112.useState)(), trigger = (0, import_react112.useRef)(null), focusOnOpen = (0, import_react112.useRef)(!1), undo = useDiscardUndo(storageKey);
 async function openDraft() {
 let focused = document.activeElement === trigger.current;
-setBusy(!0), setError(void 0);
+setBusy(!0), setError(void 0), undo.withdraw();
 try {
 let saved = await readVerificationReplyDraft(storageKey);
-saved === void 0 ? removeFromEvidence(document.activeElement === trigger.current || focused && document.activeElement === document.body) : (focusOnOpen.current = focused, setDraft(saved));
+saved === void 0 ? ((document.activeElement === trigger.current || focused && document.activeElement === document.body) && checkLine()?.focus({ preventScroll: !0 }), onAvailabilityChange(!1)) : (focusOnOpen.current = focused, setDraft(saved));
 } catch {
 setError("This browser couldn\u2019t open the saved reply.");
 } finally {
@@ -157639,14 +157742,21 @@ SavedVerificationReply,
 draft,
 assignmentUnavailable: !1,
 focusOnOpen,
+storageKey,
+undo,
+restoreControl: () => trigger.current,
 onClose: () => {
 setDraft(void 0), window.requestAnimationFrame(() => trigger.current?.focus({ preventScroll: !0 }));
 },
 onDiscard: () => discardVerificationReplyDraft(storageKey, draft.revision),
-onDiscarded: removeFromEvidence
+onDiscarded: () => {
+setDraft(void 0), onAvailabilityChange(!1);
+},
+onStored: () => onAvailabilityChange(!0)
 }
-) : /* @__PURE__ */ (0, import_jsx_runtime145.jsxs)("div", { className: "verification-reply", children: [
-/* @__PURE__ */ (0, import_jsx_runtime145.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime145.jsx)(Button, { ref: trigger, type: "button", variant: "ghost", disabled: busy, "aria-expanded": !1, onClick: () => void openDraft(), children: "Open saved reply" }) }),
+) : !available && undo.discarded === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime145.jsxs)("div", { className: "verification-reply", children: [
+available ? /* @__PURE__ */ (0, import_jsx_runtime145.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime145.jsx)(Button, { ref: trigger, type: "button", variant: "ghost", disabled: busy, "aria-expanded": !1, onClick: () => void openDraft(), children: "Open saved reply" }) }) : null,
+/* @__PURE__ */ (0, import_jsx_runtime145.jsx)(DiscardedNotice, { undo }),
 error62 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime145.jsx)("p", { role: "alert", className: "workspace-error", children: error62 })
 ] });
 }
@@ -157705,11 +157815,11 @@ return /* @__PURE__ */ (0, import_jsx_runtime146.jsx)("section", { className: "v
 ] })
 ] }) }, JSON.stringify([test.story, test.flow_key]));
 }) });
-function forgetReply(key) {
+function changeReplyAvailability(key, available) {
 setReplyLookup((current) => {
 if (current === void 0 || current.scope !== scope) return current;
-let keysByRun = new Map(current.keysByRun), remaining = new Set(keysByRun.get(result.run_id));
-return remaining.delete(key), remaining.size === 0 ? keysByRun.delete(result.run_id) : keysByRun.set(result.run_id, remaining), { ...current, keysByRun };
+let keysByRun = new Map(current.keysByRun), keys = new Set(keysByRun.get(result.run_id));
+return available ? keys.add(key) : keys.delete(key), keys.size === 0 ? keysByRun.delete(result.run_id) : keysByRun.set(result.run_id, keys), { ...current, keysByRun };
 });
 }
 return /* @__PURE__ */ (0, import_jsx_runtime146.jsxs)("div", { className: "verification-evidence", children: [
@@ -157777,10 +157887,10 @@ VerificationGroups,
 result,
 onNavigate,
 selectedCheck: address.checkLink?.kind === "check" ? address.checkLink.location : void 0,
-savedReplies: scope === void 0 || replyKeys === void 0 ? void 0 : {
+savedReplies: scope === void 0 || recovery === void 0 ? void 0 : {
 scope,
 keys: replyKeys,
-forget: forgetReply
+onAvailabilityChange: changeReplyAvailability
 }
 }
 ),
@@ -157811,7 +157921,7 @@ return renderPreviewSection(
 }
 let showStoryOnGroup = new Set(groups.map(({ group }) => group.story).filter((story) => story !== void 0 && story !== "")).size > 1;
 function renderCheck(scenario, check2, detail) {
-let selected = !preview && selectedCheck?.scenario_id === scenario.id && selectedCheck.check_index === check2.index, key = preview || savedReplies === void 0 ? void 0 : verificationReplyDraftKey(savedReplies.scope, result.run_id, { scenario_id: scenario.id, check_index: check2.index }), hasDraft = key !== void 0 && savedReplies?.keys.has(key) === !0, diagnostic = null;
+let selected = !preview && selectedCheck?.scenario_id === scenario.id && selectedCheck.check_index === check2.index, key = preview || savedReplies === void 0 ? void 0 : verificationReplyDraftKey(savedReplies.scope, result.run_id, { scenario_id: scenario.id, check_index: check2.index }), hasDraft = key !== void 0 && savedReplies?.keys?.has(key) === !0, diagnostic = null;
 return /* @__PURE__ */ (0, import_jsx_runtime146.jsxs)(import_react113.default.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime146.jsx)(
 "p",
@@ -157826,11 +157936,12 @@ tabIndex: selected || hasDraft ? -1 : void 0,
 children: check2.text
 }
 ),
-hasDraft && key !== void 0 && savedReplies !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime146.jsx)(
+key !== void 0 && savedReplies !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime146.jsx)(
 EvidenceReply,
 {
 storageKey: key,
-onRemove: () => savedReplies.forget(key),
+available: hasDraft,
+onAvailabilityChange: (available) => savedReplies.onAvailabilityChange(key, available),
 checkLine: () => diagnostic
 },
 key

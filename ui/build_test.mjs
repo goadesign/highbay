@@ -20247,10 +20247,24 @@ test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard pro
     await React.act(async () => { button("Send change request").click(); await Promise.resolve(); });
     companion.draftDesignNote("Row 2 third draft W3");
     const sendsBeforeDeleteCopy = sentPayloads.length;
+    const discardedKey = pendingAttemptKey("sample", companion.state.designNote.key, sentPayloads.at(-1).idempotency_key);
     React.act(() => button("Delete saved copy").click());
     assert.equal(sentPayloads.length, sendsBeforeDeleteCopy, "Delete saved copy sends zero RPCs");
     assert.equal(Boolean(button("Retry sending")), false, "Delete saved copy removes only the deleted attempt");
     assert.equal(host.querySelector("form.row-request textarea").value, "Row 2 third draft W3", "Delete saved copy preserves current draft");
+    assert.ok(document.activeElement === button("Undo"), "the request editor focuses Undo after discard");
+    React.act(() => button("Undo").click());
+    assert.equal(localStorage.getItem(discardedKey), "Row 2 edited wording W2", "Undo restores the same pending attempt and words");
+    assert.ok(document.activeElement === button("Retry sending"));
+    React.act(() => button("Delete saved copy").click());
+    localStorage.setItem(discardedKey, "Newer words from another tab");
+    React.act(() => companion.designNoteStorageChanged(discardedKey));
+    React.act(() => button("Undo").click());
+    assert.equal(localStorage.getItem(discardedKey), "Newer words from another tab");
+    assert.ok(button("Copy discarded draft") && !button("Undo"), "the newer draft stays and discarded words can be copied");
+    assert.equal(sentPayloads.length, sendsBeforeDeleteCopy, "discard and Undo never send the request");
+    localStorage.removeItem(discardedKey);
+    React.act(() => companion.designNoteStorageChanged(discardedKey));
     companion.draftDesignNote("Row 2 edited wording W2");
 
     // 4. Option A storage-blocked send: focuses Cancel, blocks keyboard/submit, pauses on reconnect, guards unconfirmed switch.
@@ -37299,7 +37313,7 @@ test("person-facing copy removes internal plumbing words", () => {
         'highbay.fixture-project.verification-reply.["other-run","scenario-alpha",1]',
         'highbay.fixture-project.verification-reply.["run-1","scenario-alpha",2]',
       ]),
-      forget: () => {},
+      onAvailabilityChange: () => {},
     },
   }));
   assert.equal(Array.from(replyHtml.matchAll(/Open saved reply/g)).length, 1);
@@ -38465,6 +38479,19 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
     await syncView();
     assert.equal(requests.length, reqsBeforeDiscard, "discarding writes nothing");
     assert.equal(drawn(commitA).draft, null);
+    assert.ok(document.activeElement === buttonNamed("Undo"));
+    const updatedLayout = JSON.stringify({ services: { intake: { x: 990, y: 991 } } });
+    currentSnapshot = { ...currentSnapshot, layout_digest: fileD3,
+      view_layout_digests: { services: "7".repeat(64) }, layout_json: updatedLayout };
+    await syncView();
+    await act(async () => buttonNamed("Undo").click());
+    await syncView();
+    assert.equal(JSON.parse(drawn(commitA).draft.layout).intake.x, 390);
+    assert.equal(latestViewerProps.layoutJson, updatedLayout, "Undo shows the newer saved layout underneath the conflict");
+    assert.ok(document.activeElement === buttonNamed("Preview my arrangement"));
+    assert.equal(requests.length, reqsBeforeDiscard, "Undo does not write the server layout");
+    await act(async () => buttonNamed("Discard my arrangement").click());
+    await syncView();
 
     // Lost write response / already-saved matching layout clears draft and announces status.
     const matchedMove = JSON.stringify({ intake: { x: 600, y: 700 } });
@@ -38777,6 +38804,12 @@ test("tabs keep separate unsaved arrangements of one diagram", async () => {
     assert.equal(x(), 11, "a move made during the save stays on screen");
     assert.deepEqual(here.bases(), { 11: view2, 21: view1 });
     // Dropping this one shows the file, with the other tab's still available.
+    refuse.remove = true;
+    await press("Discard my arrangement");
+    assert.equal(x(), 11, "a failed discard keeps the displayed arrangement");
+    assert.equal(has("Undo"), false);
+    assert.match(texts("alert").join(" "), /couldn’t discard your arrangement/);
+    refuse.remove = false;
     await press("Discard my arrangement");
     assert.equal(x(), 10);
     assert.deepEqual(there.bases(), { 21: view1 });
@@ -46790,6 +46823,11 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       assert.equal(document.defaultView.localStorage.getItem(otherTabPendingKey), null);
       assert.equal(btn("Delete saved copy"), undefined);
       assert.ok(btn("Request updated proposal"), "clearing unconfirmed copy restores Request updated proposal");
+      assert.ok(document.activeElement === btn("Undo"));
+      await React.act(async () => { btn("Undo").click(); });
+      assert.equal(document.defaultView.localStorage.getItem(otherTabPendingKey), "", "Undo restores the same empty refresh attempt");
+      assert.ok(document.activeElement === btn("Retry sending"));
+      await React.act(async () => { btn("Delete saved copy").click(); });
 
       // Brand-new in-flight project-only refresh never flashes Unconfirmed request in the sending tab.
       let finishInFlight;

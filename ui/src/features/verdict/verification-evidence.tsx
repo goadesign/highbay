@@ -112,14 +112,15 @@ export function VerificationEvidencePanel({
     </div>
   );
 
-  function forgetReply(key: string) {
+  function changeReplyAvailability(key: string, available: boolean) {
     setReplyLookup((current) => {
       if (current === undefined || current.scope !== scope) return current;
       const keysByRun = new Map(current.keysByRun);
-      const remaining = new Set(keysByRun.get(result.run_id));
-      remaining.delete(key);
-      if (remaining.size === 0) keysByRun.delete(result.run_id);
-      else keysByRun.set(result.run_id, remaining);
+      const keys = new Set(keysByRun.get(result.run_id));
+      if (available) keys.add(key);
+      else keys.delete(key);
+      if (keys.size === 0) keysByRun.delete(result.run_id);
+      else keysByRun.set(result.run_id, keys);
       return { ...current, keysByRun };
     });
   }
@@ -187,8 +188,8 @@ export function VerificationEvidencePanel({
       {reportFailed ? null : missingTests}
       <VerificationGroups result={result} onNavigate={onNavigate}
         selectedCheck={address.checkLink?.kind === "check" ? address.checkLink.location : undefined}
-        savedReplies={scope === undefined || replyKeys === undefined ? undefined : {
-          scope, keys: replyKeys, forget: forgetReply,
+        savedReplies={scope === undefined || recovery === undefined ? undefined : {
+          scope, keys: replyKeys, onAvailabilityChange: changeReplyAvailability,
         }} />
       {reportFailed ? missingTests : null}
       <VerificationRecord result={result} />
@@ -204,7 +205,7 @@ export function VerificationGroups({ result, onNavigate, preview: layout, select
   onNavigate: (address: WorkspaceAddress) => void;
   preview?: { kind: "inline" } | { kind: "section"; heading?: React.ReactNode };
   selectedCheck?: VerificationCheckLocation;
-  savedReplies?: { scope: string; keys: ReadonlySet<string>; forget: (key: string) => void };
+  savedReplies?: { scope: string; keys?: ReadonlySet<string>; onAvailabilityChange: (key: string, available: boolean) => void };
 }) {
   const selectedLine = useRef<HTMLParagraphElement | null>(null);
   useEffect(() => {
@@ -252,7 +253,7 @@ export function VerificationGroups({ result, onNavigate, preview: layout, select
     const selected = !preview && selectedCheck?.scenario_id === scenario.id && selectedCheck.check_index === check.index;
     const key = preview || savedReplies === undefined ? undefined
       : verificationReplyDraftKey(savedReplies.scope, result.run_id, { scenario_id: scenario.id, check_index: check.index });
-    const hasDraft = key !== undefined && savedReplies?.keys.has(key) === true;
+    const hasDraft = key !== undefined && savedReplies?.keys?.has(key) === true;
     let diagnostic: HTMLParagraphElement | null = null;
     return (
       <React.Fragment key={check.index}>
@@ -263,9 +264,9 @@ export function VerificationGroups({ result, onNavigate, preview: layout, select
           }} tabIndex={selected || hasDraft ? -1 : undefined}>
           {check.text}
         </p>
-        {hasDraft && key !== undefined && savedReplies !== undefined ? (
-          <EvidenceReply key={key} storageKey={key}
-            onRemove={() => savedReplies.forget(key)} checkLine={() => diagnostic} />
+        {key !== undefined && savedReplies !== undefined ? (
+          <EvidenceReply key={key} storageKey={key} available={hasDraft}
+            onAvailabilityChange={(available) => savedReplies.onAvailabilityChange(key, available)} checkLine={() => diagnostic} />
         ) : null}
       </React.Fragment>
     );

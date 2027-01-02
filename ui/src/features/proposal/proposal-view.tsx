@@ -10,7 +10,7 @@ import {
 } from "../../ui";
 import { matchesCorrectionRow, proposalRefreshDraftKey, rowCorrection, type CorrectionRow, type CorrectionTarget, type CorrectionVersion } from "../../domain/corrections";
 import { isCurrentUpdate } from "../../domain/design-note";
-import { designNoteSaveNotice, type PendingDesignNoteAttempt } from "../../domain/design-note-storage";
+import { designNoteSaveNotice, type DiscardPendingDesignNoteAttempt, type PendingDesignNoteAttempt } from "../../domain/design-note-storage";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
 import { designChangePosition, designPath, diagramChanges, formatChangedDocTitle, hasDesignComparison, highlightedPath } from "../../domain/design-path";
 import { changeRevisionKey, type AnswerReceiptAddress, type DesignPosition, type WalkPosition, type WorkspaceAddress } from "../../domain/journey";
@@ -131,7 +131,7 @@ interface ProposalViewProps {
   onDraftNote: (words: string) => void;
   onCancelNote: (action?: "confirm" | "keep") => boolean | void;
   onSendNote: (options?: { attempt?: PendingDesignNoteAttempt; allowUnbacked?: boolean }) => void;
-  onDismissNoteAttempt?: (attempt: PendingDesignNoteAttempt) => void;
+  onDismissNoteAttempt?: DiscardPendingDesignNoteAttempt;
   onCancelUnbackedNote?: () => void;
   onOpenHistory?: (returnTo?: string, opener?: HTMLElement) => void;
 }

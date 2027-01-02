@@ -3,7 +3,10 @@ import React, { useCallback, useContext, useEffect, useRef, useState } from "rea
 import { attachmentError, encodeAttachments } from "../../domain/attachments";
 import type { TeamMessage, VerificationCheckLocation, VerificationRepairBuilder } from "../../types";
 import { replyUnconfirmed } from "../../transport";
-import { Button, FileInput, Icon, LinkButton, MessageReplyUnconfirmed, SavedVerificationReply, Textarea, WorkspaceReloadContext } from "../../ui";
+import {
+  Button, DiscardedNotice, FileInput, Icon, LinkButton, MessageReplyUnconfirmed, SavedVerificationReply, Textarea,
+  useDiscardUndo, WorkspaceReloadContext,
+} from "../../ui";
 import type { WorkspaceRequest } from "../../workspace-route";
 import {
   discardVerificationReplyDraft, hasVerificationReplyContent, readVerificationReplyDraft, verificationReplyDraftKey,
@@ -35,6 +38,7 @@ export function VerificationFailureReply({ actions, runID, check, checkLabel, ch
   onClose: () => void;
 }) {
   const key = verificationReplyDraftKey(actions.draftScope, runID, check);
+  const undo = useDiscardUndo(key);
   const [loaded, setLoaded] = useState(false);
   const [draft, setDraft] = useState<VerificationReplyContent>();
   const [error, setError] = useState<string>();
@@ -113,6 +117,7 @@ export function VerificationFailureReply({ actions, runID, check, checkLabel, ch
   }
 
   function edit(content: VerificationReplyContent) {
+    undo.withdraw();
     setDraft(hasVerificationReplyContent(content) ? content : undefined);
     setError(undefined);
     void save(content);
@@ -204,7 +209,8 @@ export function VerificationFailureReply({ actions, runID, check, checkLabel, ch
     }
   }
 
-  if (!loaded || reply === undefined && posted === undefined) return null;
+  if (!loaded) return null;
+  if (reply === undefined && posted === undefined) return <DiscardedNotice undo={undo} />;
   if (posted !== undefined) return (
     <div className="verification-reply" ref={receipt} tabIndex={-1}>
       <p role="status">Sent to {posted.recipientLabel}.</p>
@@ -217,25 +223,31 @@ export function VerificationFailureReply({ actions, runID, check, checkLabel, ch
   if (!open || reply === undefined) {
     const label = recover ? "Open saved reply" : draft === undefined ? "Reply" : "Open reply draft";
     return (
-      <Button ref={replyTrigger} type="button" variant="ghost" aria-expanded={false}
-        onClick={() => {
-          focusRecoveryOnOpen.current = recover;
-          onOpen();
-        }} aria-label={`${label} about ${checkLabel}`}>
-        {label}
-      </Button>
+      <>
+        <Button ref={replyTrigger} type="button" variant="ghost" aria-expanded={false}
+          onClick={() => {
+            undo.withdraw();
+            focusRecoveryOnOpen.current = recover;
+            onOpen();
+          }} aria-label={`${label} about ${checkLabel}`}>
+          {label}
+        </Button>
+        <DiscardedNotice undo={undo} />
+      </>
     );
   }
   if (recover) {
     return <SavedVerificationReply draft={draft} assignmentUnavailable={!assigned} focusOnOpen={focusRecoveryOnOpen}
+      storageKey={key} undo={undo} restoreControl={() => replyTrigger.current}
       saveError={error} onClose={() => closeReply(true)} onDiscard={discardDraft}
-      onDiscarded={(returnFocus) => {
+      onDiscarded={() => {
         saved.current = undefined;
         nextEdit.current = undefined;
         setDraft(undefined);
         setError(undefined);
-        closeReply(returnFocus);
+        closeReply(false);
       }}
+      onStored={(restored) => { saved.current = restored; setDraft(restored); }}
       onOpenProjectChannel={(opener) => actions.viewChannel(undefined, opener)} />;
   }
   const replyLabel = `Reply to ${reply.recipientLabel} in Project channel`;

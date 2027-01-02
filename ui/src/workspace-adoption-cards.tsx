@@ -23,7 +23,7 @@ import { designStartNotice } from "./domain/start-notice";
 import {
   checkRecoveryOffered, serviceCheckRequest, serviceCheckRetryable, type ServiceCheckRequest,
 } from "./domain/checkout-recovery";
-import type { PendingDesignNoteAttempt } from "./domain/design-note-storage";
+import type { DiscardPendingDesignNoteAttempt, PendingDesignNoteAttempt } from "./domain/design-note-storage";
 import type { DiscoverIntent, WorkspaceAddress } from "./domain/journey";
 import { migrationHoldsComposer, migrationOffersImportReview } from "./domain/migration";
 import type { Transport } from "./transport";
@@ -588,7 +588,7 @@ export interface WorkspaceBriefStageProps {
   onDraftNote: (words: string) => void;
   onCancelNote: (action?: "confirm" | "keep") => boolean | void;
   onSendNote: (options?: { attempt?: PendingDesignNoteAttempt; allowUnbacked?: boolean }) => Promise<string | undefined>;
-  onDismissNoteAttempt?: (attempt: PendingDesignNoteAttempt) => void;
+  onDismissNoteAttempt?: DiscardPendingDesignNoteAttempt;
   onCancelUnbackedNote?: () => void;
   onOpenModels: (opener: HTMLButtonElement) => void;
   onOpenTerminal: (role: TeamRoleState) => void;
