@@ -864,13 +864,19 @@ func waitingFixMergeFixture(
 	return f, included, older, fix
 }
 
-// markRequiredFix saves the pre-review-ID form of a report after startup.
-// Confirmation must keep it even if startup recovery did not bind it.
+// markRequiredFix saves a confirmed defect on an agreement the person made
+// without waiting for the Skeptic, as that review's late report does. Agreeing
+// to a later revision must keep the defect with the agreement it was found in.
 func markRequiredFix(t *testing.T, cp *ControlPlane, agreement *genhighbay.BuildAgreement) {
 	t.Helper()
 	record := loadMetadataRecord(t, cp, agreement.ChangeID)
+	pass := newSkepticPass(record.draftSeq)
+	record.setProposalReview(skepticStatusWaivedWhileRunning, pass)
 	record.earlyAgreementReview = savedEarlyAgreementReview{
+		ReviewID:         pass.ReviewID,
 		ProposalRevision: agreement.RequestRevision,
+		AgreedRevision:   agreement.RequestRevision,
+		DraftSeq:         pass.DraftSeq,
 		ReportDigest:     strings.Repeat("a", 64),
 		Findings: []*genhighbay.SkepticFinding{{
 			ID: "refund-confirmation", TargetKey: "refund", Kind: "defect",

@@ -76,6 +76,11 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 	if f.SavedAt.IsZero() {
 		return storedChangeCard{}, fmt.Errorf("change card %q has no saved time", label)
 	}
+	// Without both, a defect in that review could stop blocking approval unseen.
+	waived := f.EarlyAgreementReview
+	if waived.ProposalRevision != "" && (waived.ReviewID == "" || waived.AgreedRevision == "") {
+		return storedChangeCard{}, fmt.Errorf("change card %q has a waived review without its ID or agreement", label)
+	}
 	if err := validateSavedDesignUpdates(f); err != nil {
 		return storedChangeCard{}, fmt.Errorf("change card %q design updates: %w", label, err)
 	}

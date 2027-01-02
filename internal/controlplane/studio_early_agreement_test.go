@@ -301,7 +301,8 @@ func TestEarlyAgreementReviewStaysOffAReplacementAgreement(t *testing.T) {
 }
 
 // TestSupersededSkepticReviewEndsAtObservedLanding uses an actual Git landing
-// to release an archived waiver before the owner records the merge.
+// to release an archived waiver before the owner records the merge. Reopening
+// starts the Skeptic for that review before the landing, and not after it.
 func TestSupersededSkepticReviewEndsAtObservedLanding(t *testing.T) {
 	t.Parallel()
 	f, proposal, reviewID := buildWithSupersededWaiverFixture(t)
@@ -321,6 +322,19 @@ func TestSupersededSkepticReviewEndsAtObservedLanding(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, before.SkepticHasWork)
 
+	var resumed atomic.Int32
+	team := &teamServiceFixture{ensureSkeptic: func(context.Context) error {
+		resumed.Add(1)
+		return nil
+	}}
+	opts := Options{
+		CardsDir: cp.cards.dir, WorkspaceDir: f.repo, Verification: cp.verifier.(storedVerification).cfg,
+		Team: &TeamBinding{Owner: owner, Service: team},
+	}
+	require.NoError(t, cp.Close())
+	cp = pageControlPlane(t, opts)
+	cp.assignmentWait = time.Second
+
 	productionBuildGit(t, f.repo, "merge", "--ff-only", f.payload.CandidateCommit)
 	workspace, err := cp.GetWorkspace(f.ctx)
 	require.NoError(t, err)
@@ -335,17 +349,9 @@ func TestSupersededSkepticReviewEndsAtObservedLanding(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, found)
 	assert.Empty(t, subject)
-
-	var resumed atomic.Int32
-	team := &teamServiceFixture{ensureSkeptic: func(context.Context) error {
-		resumed.Add(1)
-		return nil
-	}}
-	opts := Options{
-		CardsDir: cp.cards.dir, WorkspaceDir: f.repo, Verification: cp.verifier.(storedVerification).cfg,
-		Team: &TeamBinding{Owner: owner, Service: team},
-	}
 	require.NoError(t, cp.Close())
+	require.EqualValues(t, 1, resumed.Load(), "reopening did not resume the review only the open build still needs")
+
 	reopened := pageControlPlane(t, opts)
 	reopened.assignmentWait = time.Second
 	assignment, err = reopened.GetSkepticAssignment(skeptic)
@@ -353,7 +359,7 @@ func TestSupersededSkepticReviewEndsAtObservedLanding(t *testing.T) {
 	assert.Equal(t, genhighbay.SkepticWorkKindNoWork, assignment.Work.Kind())
 	assert.Equal(t, f.build.StartedAt, mustOpenBuildFile(t, reopened).StartedAt, "observing a landing does not record it")
 	require.NoError(t, reopened.Close())
-	assert.Zero(t, resumed.Load())
+	assert.EqualValues(t, 1, resumed.Load(), "the landing ended the review, so reopening starts nothing")
 }
 
 // TestSkepticReportWaitsForReadableNextAssignment verifies an unrelated
@@ -734,45 +740,6 @@ func TestLateReviewOfSupersededProposalReachesNextDraft(t *testing.T) {
 	require.NoError(t, err)
 	_, stillNoRecheck := replayed.Work.AsNoWork()
 	assert.True(t, stillNoRecheck, "a replay creates no recheck before the Architect proposes")
-}
-
-// TestReopeningLegacyWaiverKeepsItsAcceptedReport verifies that assigning an
-// identity at startup preserves the waived proposal and its accepted findings.
-func TestReopeningLegacyWaiverKeepsItsAcceptedReport(t *testing.T) {
-	t.Parallel()
-	cp, proposal, agreed := agreementBeforeReviewFixture(t, studioOwner)
-	skeptic := asCaller(studioOwner, CallerSkeptic)
-	report := &genhighbay.SubmitDesignReviewPayload{
-		ChangeID: proposal.ChangeID, ReviewedRevision: proposal.RequestRevision,
-		Findings: []*genhighbay.ReportedSkepticFinding{{
-			TargetKey: "commander", Kind: "defect", Title: "Queued rollback can reuse expired approval",
-			SkepticView: "The receiver checks approval expiry before it queues the rollback.",
-		}},
-		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
-	}
-	_, err := submitDesignReviewFixture(t, cp, skeptic, report)
-	require.NoError(t, err)
-	record := loadMetadataRecord(t, cp, agreed.ChangeID)
-	legacy := record.earlyAgreementReview
-	legacy.ReviewID, legacy.AgreedRevision, legacy.DraftSeq, legacy.Evidence = "", "", 0, nil
-	record.earlyAgreementReview = legacy
-	saveMetadataRecord(t, cp, record)
-
-	opts := Options{CardsDir: cp.cards.dir, WorkspaceDir: cp.currentWorkspaceDir(), Team: &TeamBinding{
-		Owner: studioOwner, Service: &teamServiceFixture{},
-	}}
-	require.NoError(t, cp.Close())
-	reopened := pageControlPlane(t, opts)
-	recovered := loadMetadataRecord(t, reopened, agreed.ChangeID).earlyAgreementReview
-	require.NotEmpty(t, recovered.ReviewID)
-	assert.Equal(t, agreed.RequestRevision, recovered.AgreedRevision)
-	assert.Equal(t, proposal.RequestRevision, recovered.ProposalRevision)
-	assert.Equal(t, legacy.ReportDigest, recovered.ReportDigest)
-	assert.Equal(t, legacy.Findings, recovered.Findings)
-
-	report.ReviewID = genhighbay.ReviewID(recovered.ReviewID)
-	_, err = reopened.SubmitDesignReview(skeptic, report)
-	require.NoError(t, err)
 }
 
 // agreementBeforeReviewFixture saves a complete proposal and accepts it while

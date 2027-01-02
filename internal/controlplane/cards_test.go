@@ -314,6 +314,16 @@ func TestUnreadableCardsAreErrors(t *testing.T) {
 			strings.TrimSuffix(saved, "}") + `,"answer_draft":{"base_revision":"` + file.Card.RequestRevision + `","answers":{"chg-ambiguity-09":"with_tax"}}}`,
 			"a recorded answer its latest revision does not ask for",
 		},
+		{
+			"a waived review without its ID",
+			strings.TrimSuffix(saved, "}") + `,"early_agreement_review":{"proposal_revision":"0000","agreed_revision":"` + file.Card.RequestRevision + `"}}`,
+			"a waived review without its ID or agreement",
+		},
+		{
+			"a waived review without its agreement",
+			strings.TrimSuffix(saved, "}") + `,"early_agreement_review":{"review_id":"review_1","proposal_revision":"0000"}}`,
+			"a waived review without its ID or agreement",
+		},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

@@ -424,9 +424,8 @@ func deriveSkepticOwed(
 }
 
 // supersededWaiverAgreement identifies the saved Agreement occurrence the
-// waiver was made for. Identical content can repeat the revision digest.
-// The draft sequence distinguishes occurrences even if startup bound a new
-// review ID for a legacy waiver (identifiedActiveWaiver).
+// waiver was made for. Identical content can repeat the revision digest, so
+// the draft sequence tells the occurrences apart.
 func (record storedChangeCard) supersededWaiverAgreement(
 	waived savedEarlyAgreementReview,
 ) (buildAgreement, bool) {

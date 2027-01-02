@@ -2,7 +2,6 @@
 package controlplane
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"maps"
@@ -117,18 +116,6 @@ func (record storedChangeCard) waivedSkepticReview(reviewID string) (savedEarlyA
 	return record.waivedReviewHistory[reviewID], false
 }
 
-// identifiedActiveWaiver binds an older waiver to the Agreement that owns it.
-// The caller saves the result before offering work or replacing the Agreement.
-func (record storedChangeCard) identifiedActiveWaiver() savedEarlyAgreementReview {
-	waived := record.earlyAgreementReview
-	if waived.ProposalRevision != "" && waived.ReviewID == "" {
-		waived.ReviewID = newSkepticPass(record.draftSeq).ReviewID
-		waived.AgreedRevision = record.agreedRevision()
-		waived.DraftSeq = cmp.Or(record.skepticPass.DraftSeq, record.draftSeq)
-	}
-	return waived
-}
-
 // agreementSkepticFindings reads the design's own findings and every waiver
 // that belongs to this exact Agreement. The design keeps any rechecks of a
 // carried finding. Distinct waived findings follow in stable order.
@@ -138,9 +125,7 @@ func (record storedChangeCard) agreementSkepticFindings(
 	agreed := revision.card.RequestRevision
 	sources := [][]*genhighbay.SkepticFinding{revision.skepticFindings}
 	active := record.earlyAgreementReview
-	legacyActive := active.ReviewID == "" && active.AgreedRevision == "" &&
-		agreed == record.agreedRevision()
-	if len(active.Findings) > 0 && (active.AgreedRevision == agreed || legacyActive) {
+	if active.AgreedRevision == agreed && len(active.Findings) > 0 {
 		sources = append(sources, active.Findings)
 	}
 	for _, id := range slices.Sorted(maps.Keys(record.waivedReviewHistory)) {
@@ -171,9 +156,7 @@ func uniqueSkepticFindings(findings []*genhighbay.SkepticFinding) []*genhighbay.
 // agreementEarlyReview returns only the waiver of the selected Agreement's
 // saved review pass. The current waiver may belong to a newer Agreement.
 func (record storedChangeCard) agreementEarlyReview(agreed string) *genhighbay.EarlyAgreementReview {
-	active := record.earlyAgreementReview
-	if active.ProposalRevision != "" &&
-		(active.AgreedRevision == agreed || (active.AgreedRevision == "" && agreed == record.agreedRevision())) {
+	if active := record.earlyAgreementReview; active.AgreedRevision == agreed {
 		return earlyAgreementReviewItem(active)
 	}
 	if prior := record.designHistory[agreed].Revision; prior != nil {
