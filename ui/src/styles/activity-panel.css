@@ -8,7 +8,7 @@
 }
 
 #highbay-workspace-view [data-proposal-arrival] {
-  scroll-margin-block-end: calc(var(--workspace-team-clearance) + var(--s2));
+  scroll-margin-block-end: var(--s2);
 }
 
 .activity-panel-actions > .ui-button {

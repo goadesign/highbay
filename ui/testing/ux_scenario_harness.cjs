@@ -1498,7 +1498,7 @@ async function exerciseQueueScaleTray(tab, origin, captureDir, scenarioName, vie
 
   const previews = await evaluate(tab, `Array.from(document.querySelectorAll("#highbay-workspace-team-panel .workspace-team-entry"))
     .filter(item => Array.from(item.querySelectorAll("button")).some(button => button.getAttribute("aria-label")?.startsWith("Options for")))
-    .map(item => item.querySelector(".workspace-team-entry-detail")?.textContent.trim())`);
+    .map(item => item.querySelector("[data-team-request-detail]")?.textContent.trim())`);
   const expected = [
     "Should bookmobile stops share the nearest branch's hold shelf or maintain a separate pickup queue?",
     "Anything else to confirm?",
@@ -1591,7 +1591,8 @@ async function checkTrayReplyPosition(tab, origin, scenarioName, captureDir) {
       row: rows.indexOf(reply.closest("li")),
       top: reply.getBoundingClientRect().top,
       scroll: body.scrollTop,
-      requests: rows.map(row => row.querySelector(".workspace-team-entry-detail")?.textContent.trim() ?? ""),
+      requests: rows.map(row => row.querySelector("[data-team-request-detail]")?.textContent.trim() ??
+        row.querySelector(".ui-badge")?.textContent.trim() ?? ""),
     };
   })()`;
   const before = await evaluate(tab, position);
@@ -5509,7 +5510,7 @@ async function exerciseBuildUpdate(tab, agree, viewports, themes, captureDir, or
   const phone = viewports.find((viewport) => viewport.mobile) ?? viewports[0];
   await setViewportAndTheme(tab, phone, themes[0]);
   const activityWasExpanded = await evaluate(tab, `(() => {
-    const toggle = document.querySelector("#highbay-agents[data-tab=activity] #highbay-dock-close");
+    const toggle = document.querySelector("#highbay-agents[data-state=open][data-tab=activity] #highbay-dock-close");
     toggle?.click();
     return toggle !== null;
   })()`);
@@ -5622,7 +5623,7 @@ async function exerciseBuildUpdate(tab, agree, viewports, themes, captureDir, or
   }
   if (activityWasExpanded) {
     await setViewportAndTheme(tab, phone, themes[0]);
-    await evaluate(tab, 'document.querySelector(".activity-panel-header > button[aria-expanded=false]")?.click()');
+    await setQuestionActivity(tab, true);
   }
   await setViewportAndTheme(tab, viewports[0], themes[0]);
   return observed;

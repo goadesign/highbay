@@ -1,5 +1,5 @@
 // The bottom bar and Team panel render the same ordered workspace requests.
-import React, { useState } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import { draftKey, saveStoredValue, storedValue } from "../../browser-storage";
 import { Badge, Button, DetailPane, Icon, LinkButton, useOpenListOrder } from "../../ui";
 import { orderTeamRequests, selectTeamAgents, type TeamAgentState, type TeamRequestLocation } from "./team-selection";
@@ -60,6 +60,7 @@ const teamPanelID = "highbay-workspace-team-panel";
 // Its counts come from the supplied workspace requests and observed agent states.
 export function TeamBar({ draftScope, waiting, agents, unreadable, newMessages, stageHasPrimaryAction,
   paneOpen, teamOpen, activityOpen, teamButton, onToggleTeam, onOpenMessages }: TeamBarProps) {
+  const bar = useRef<HTMLElement>(null);
   const storageKey = draftKey(draftScope, "team-request");
   const [selection, setSelection] = useState(() => ({ storageKey, key: storedValue(storageKey) }));
   const selected = selection.storageKey === storageKey ? selection.key : storedValue(storageKey);
@@ -70,9 +71,22 @@ export function TeamBar({ draftScope, waiting, agents, unreadable, newMessages, 
   const entry = ordered[index];
   const { workingCount, resting } = selectTeamAgents(agents);
   // Activity keeps its bottom edge and a way back to Team as work finishes.
-  if (!teamOpen && !activityOpen && count === 0 && workingCount === 0 && resting === undefined && unreadable == null && !newMessages) {
-    return null;
-  }
+  const visible = teamOpen || activityOpen || count > 0 || workingCount > 0 ||
+    resting !== undefined || unreadable != null || newMessages;
+  useLayoutEffect(() => {
+    if (bar.current !== null) measureTeamBar(bar.current);
+  });
+  useLayoutEffect(() => {
+    const element = bar.current;
+    if (!visible || element === null) return;
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(() => measureTeamBar(element));
+    observer?.observe(element, { box: "border-box" });
+    return () => {
+      observer?.disconnect();
+      element.ownerDocument.body.style.removeProperty("--workspace-team-clearance");
+    };
+  }, [visible]);
+  if (!visible) return null;
 
   const counts = [count > 0 ? `Needs you ${count}` : "", workingCount > 0 ? `${workingCount} working` : ""];
   const toggleLabel = counts.filter(Boolean).join(" · ") || "Team";
@@ -88,7 +102,7 @@ export function TeamBar({ draftScope, waiting, agents, unreadable, newMessages, 
     saveStoredValue(storageKey, key);
   };
 
-  return <footer className="workspace-team-bar" data-pane-open={paneOpen || undefined} aria-label="Workspace activity">
+  return <footer ref={bar} className="workspace-team-bar" data-pane-open={paneOpen || undefined} aria-label="Workspace activity">
     {!paneOpen && !onlyDesignQuestions && ordered.length > 1 ? (
       <div className="workspace-team-bar-pager" role="group" aria-label={unreadable == null ? "Waiting requests" : "Workspace notices"}>
         <Button variant="ghost" aria-label="Previous request" onClick={() => move(-1)}>
@@ -129,6 +143,12 @@ export function TeamBar({ draftScope, waiting, agents, unreadable, newMessages, 
       </div>
     </div>
   </footer>;
+}
+
+// measureTeamBar reserves the rendered bar, including wrapped phone content,
+// before another workspace view scrolls its focused content into view.
+function measureTeamBar(bar: HTMLElement) {
+  bar.ownerDocument.body.style.setProperty("--workspace-team-clearance", `${bar.offsetHeight}px`);
 }
 
 // TeamPanel keeps waiting requests and active agents in place while it is
@@ -182,7 +202,7 @@ function TeamEntries({ heading, entries, tone }: {
 // WaitingDetail adds the observed time to the request's description.
 function WaitingDetail({ entry }: { entry: TeamEntry }) {
   return <>
-    {entry.detail}
+    {entry.detail === undefined ? null : <span data-team-request-detail>{entry.detail}</span>}
     {entry.waitingSince === undefined ? null : `${entry.detail === undefined ? "Waiting" : " · waiting"} since ${entry.waitingSince}`}
   </>;
 }
