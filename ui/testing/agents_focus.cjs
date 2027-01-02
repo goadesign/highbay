@@ -37,6 +37,7 @@ const view = `
   let modelsButtonVisible = true;
   let teamOpen = false;
   const teamButton = { current: null };
+  const activityReading = { top: 0, left: 0 };
   const agents = createAgentsController({
     draftScope: "sibling-focus-fixture",
     request: async (operation) => {
@@ -87,7 +88,7 @@ const view = `
               onConsumeAutoFocus={idle} onCreateTicket={agents.createTerminalTicket}
               onFocusEscape={idle} />
           </section>
-          : <ActivityDetails active={state.open} hidden={false} focusHandle={null}
+          : <ActivityDetails active={state.open} hidden={false} focusHandle={null} reading={activityReading}
             onFocusHandled={idle} cards={[{ subjectID: "project", role: {
               handle: role.handle, title: "Architect",
               onOpen: state.selectedAgentActivity === undefined ? (event) =>

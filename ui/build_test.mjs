@@ -15918,9 +15918,10 @@ test("live progress cards, Chorus delivery tracking, and the Project channel sho
     has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running", activity: "Waiting for tool approval",
   };
   const blockedBuilderAttention = new Map([[blockedBuilder.handle, "permission"]]);
-  const { WorkspaceActivity, WorkspaceReloadContext } = bundleModule({ contents: [
+  const { WorkspaceActivity, WorkspaceReloadContext, WorkspaceTeam } = bundleModule({ contents: [
     `export { WorkspaceActivity } from "./src/workspace-activity.tsx";`,
     `export { WorkspaceReloadContext } from "./src/ui/workspace-recovery.tsx";`,
+    `export { WorkspaceTeam } from "./src/workspace-team.tsx";`,
   ].join("\n") });
   const idleActivity = { agentMessageDrafts: new Map(), modelsOpen: false, modelActionFailure: null };
   const stoppedArchitect = {
@@ -15930,7 +15931,6 @@ test("live progress cards, Chorus delivery tracking, and the Project channel sho
     progress: { ...baseRole.progress, headline: "Applying your design update", change_id: "chg-updating" },
   };
   const stoppedActivity = {
-    showAgents: true,
     stageAgents: [],
     working: new Set(),
     observed: [{
@@ -15943,7 +15943,6 @@ test("live progress cards, Chorus delivery tracking, and the Project channel sho
     },
     address: { kind: "change", id: "chg-updating" },
     changes: [{ change_id: "chg-updating", summary: "Update receipts" }],
-    delivery: conv.messageDeliveryStatus([userMsg1], [stoppedArchitect], "#team"),
     serviceTitles: new Map(),
     // An idle controller has no model action in flight, so Start is offered.
     agents: { state: { ...idleActivity, open: true, tab: "activity", terminal: null, pendingModelAction: null }, unconfirmedLaunch: () => undefined },
@@ -15983,7 +15982,6 @@ test("live progress cards, Chorus delivery tracking, and the Project channel sho
       changes: requestTitles, serviceTitles: new Map(), disabled: false, disconnected: false,
     };
     const opened = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
-    showAgents: true,
       ...activityProps, agents: { state: { ...idleActivity, open: true, tab: "activity", terminal: null }, unconfirmedLaunch: () => undefined },
     }));
     assert.match(opened, /Checking the pickup workflow/, "Activity names the reported step");
@@ -15996,22 +15994,21 @@ test("live progress cards, Chorus delivery tracking, and the Project channel sho
   }
 
   const roster = [
-    { ...blockedBuilder, handle: "builder-catalog", service_key: "catalog", agent_state: { type: "working", value: {} } },
-    { ...blockedBuilder, handle: "builder-loans", service_key: "loans", agent_state: { type: "working", value: {} } },
+    { ...builderRole, handle: "builder-catalog", service_key: "catalog" },
+    { ...builderRole, handle: "builder-loans", service_key: "loans" },
     { ...baseRole, handle: "tester", role: "test_writer" },
   ];
   const { workingAgentHandles, hasLiveManagedWork } = bundleModule("src/domain/roles.ts");
-  const renderProjectActivity = (work, roles = roster, open = false, delivery, unconfirmedLaunch = () => undefined) => {
+  const renderProjectActivity = (work, roles = roster, open = false, unconfirmedLaunch = () => undefined) => {
     const observed = [{ subject: { type: "project", value: {} }, work }];
     return renderToStaticMarkup(React.createElement(WorkspaceActivity, {
-    showAgents: true,
       stageAgents: [],
       observed, working: workingAgentHandles(roles, observed),
       workspace: {
         designing: [], merged: [], waiting: [],
         team: { roles, recent_messages: [], channel: "#team" },
       },
-      address: { kind: "project" }, delivery,
+      address: { kind: "project" },
       changes: [], serviceTitles: new Map(),
       agents: { state: { ...idleActivity, open, tab: "activity", terminal: null }, unconfirmedLaunch },
       disabled: false, disconnected: false,
@@ -16024,13 +16021,13 @@ test("live progress cards, Chorus delivery tracking, and the Project channel sho
   };
   const unreadableWork = [agentActivityFixture(unreadableArchitect.handle, "status_unavailable")];
   const unconfirmedRestart = () => ({ kind: "restart", role: "guide", previousTerminalIDs: ["prior-session"] });
-  const unreadableActivity = renderProjectActivity(unreadableWork, [unreadableArchitect], true, undefined, unconfirmedRestart);
+  const unreadableActivity = renderProjectActivity(unreadableWork, [unreadableArchitect], true, unconfirmedRestart);
   assert.match(unreadableActivity, /Status unavailable/);
   assert.doesNotMatch(unreadableActivity, /[Rr]estart/,
     "the lost Restart reply cannot offer an action blocked by the current observation");
   const readableActivity = renderProjectActivity(unreadableWork, [{
     ...unreadableArchitect, launch_action: { type: "restart", value: {} },
-  }], true, undefined, unconfirmedRestart);
+  }], true, unconfirmedRestart);
   assert.match(readableActivity, />Restart</);
   assert.match(readableActivity, /may already have restarted/, "the notice returns with the admitted retry");
   const finishedSkeptic = {
@@ -16053,7 +16050,7 @@ test("live progress cards, Chorus delivery tracking, and the Project channel sho
   const terminalOnlyActivity = renderProjectActivity(finishedReview, [activeSkeptic, unassignedBuilder], true);
   assert.match(terminalOnlyActivity, /Review submitted[\s\S]*>Open terminal · Active</);
   assert.match(terminalOnlyActivity, />Open Builder · Orders terminal · Active</);
-  assert.doesNotMatch(terminalOnlyActivity, /data-activity-working|1 working/);
+  assert.doesNotMatch(terminalOnlyActivity, /data-activity-working/);
   for (const [role, name] of [[activeSkeptic, "Skeptic"], [unassignedBuilder, "Builder · Orders"]]) {
     const question = { ...userMsg2, recipient: { type: "one", value: role.handle } };
     const receiptMarkup = (agent) => renderToStaticMarkup(React.createElement(qm.DeliveryStatusLine, {
@@ -16105,7 +16102,22 @@ test("live progress cards, Chorus delivery tracking, and the Project channel sho
   ));
   const mixedActivity = renderProjectActivity(mixedWork, mixedRoster, true);
   assert.equal((mixedActivity.match(/Between steps/g) ?? []).length, 2);
-  assert.match(mixedActivity, /1 working/, "one active role is not multiplied by two retained checklists");
+  assert.deepEqual(Array.from(
+    mixedActivity.matchAll(/<section[^>]*data-activity-role="([^"]+)"[^>]*data-activity-working="true"/g),
+    (match) => match[1],
+  ), [mixedRoster[0].handle], "only the Tester’s Activity row is marked as working");
+  for (const [roles, work, count] of [
+    [roster, roster.map((role) => agentActivityFixture(role.handle, "working")), 3],
+    [mixedRoster, mixedWork, 1],
+  ]) {
+    const bar = renderToStaticMarkup(React.createElement(WorkspaceTeam, {
+      workspace: { team: { roles }, waiting: [], unreadable: [], activity: [{ subject: { type: "project", value: {} }, work }] },
+      address: { kind: "project" }, draftScope: "working-count", changes: [], serviceTitles: new Map(),
+      surfaces: { teamOpen: () => false, agents: { state: { open: true, tab: "activity" } }, response: { current() {} } },
+    }));
+    assert.equal(bar.match(/id="highbay-team-toggle"[^>]*>(\d+) working</)?.[1], String(count),
+      "the bottom bar counts each working agent once, including Builders on different services");
+  }
   const workingHandles = workingAgentHandles(mixedRoster, [{ subject: { type: "project", value: {} }, work: mixedWork }]);
   assert.deepEqual(Array.from(workingHandles), [mixedRoster[0].handle]);
   assert.equal(hasLiveManagedWork(mixedRoster, workingHandles), false, "the one active attached role does not pulse the managed Agents dot");
