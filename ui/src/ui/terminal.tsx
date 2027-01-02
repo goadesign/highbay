@@ -788,7 +788,7 @@ export function TerminalPane({
       {responseInput === undefined || isReadOnly ? null : (
         <div className="terminal-response-keys" role="group" aria-label="Terminal keys">
           {responseKeys.map((key) => (
-            <Button key={key.name} variant="secondary" aria-label={key.name}
+            <Button key={key.name} variant={key.name === "Enter" ? "primary" : "secondary"} aria-label={key.name}
               disabled={!responseInput.armed || status !== "connected"}
               onClick={() => {
                 const term = termRef.current;

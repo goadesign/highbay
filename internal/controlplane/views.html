@@ -707,6 +707,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     --sticky-top: var(--topbar-h);
     --dp-rest-top: var(--topbar-h);
     --dp-side-width: 480px;
+    --response-pane-width: 560px;
     --dp-side-gutter: 24px;
     --dp-overlay-width: 480px;
     --dp-visibility: visible;
@@ -8173,10 +8174,21 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
 }
 
 @layer layouts {
-  @media (min-width: 1080px) {
-    #highbay-workspace-view:has(.response-pane[data-response-wide]) {
-      --dp-side-width: 680px;
+  @media (min-width: 1200px) {
+    #highbay-workspace-view:has(.response-pane) {
+      --dp-side-width: var(--response-pane-width);
     }
+  }
+  .response-resize {
+    position: absolute;
+    inset: 0 auto 0 0;
+    inline-size: 8px;
+    cursor: ew-resize;
+    touch-action: none;
+  }
+  .response-resize:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
   }
   .response-pane {
     display: flex;
@@ -8257,17 +8269,35 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .response-ready {
     align-self: center;
   }
+  .response-pane .terminal-escape-hint {
+    align-self: flex-end;
+    color: var(--muted);
+  }
+  .response-pane .terminal-escape-hint kbd {
+    border-color: var(--border);
+    color: var(--text);
+  }
   .response-question {
     display: grid;
     gap: 12px;
     min-inline-size: 0;
     overflow-wrap: anywhere;
   }
+  .response-question-context {
+    display: grid;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+  }
   .response-question .activity-panel-reply-row {
     flex-wrap: wrap;
   }
-  .response-question .activity-panel-reply-row textarea {
+  .response-question .activity-panel-reply-row :is(textarea, .brief-files) {
     flex-basis: 100%;
+  }
+  .response-audience {
+    margin-inline-end: auto;
   }
   .terminal-response-keys {
     display: none;
@@ -8284,6 +8314,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       display: grid;
       grid-template-columns: repeat(5, minmax(0, 1fr));
       gap: 4px;
+      margin-block-start: 6px;
     }
     .terminal-response-keys button {
       min-block-size: 44px;
@@ -130615,7 +130646,7 @@ children: "\u2193 Jump to live output"
 responseInput === void 0 || isReadOnly ? null : /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("div", { className: "terminal-response-keys", role: "group", "aria-label": "Terminal keys", children: responseKeys.map((key) => /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(
 Button,
 {
-variant: "secondary",
+variant: key.name === "Enter" ? "primary" : "secondary",
 "aria-label": key.name,
 disabled: !responseInput.armed || status !== "connected",
 onClick: () => {
@@ -134003,7 +134034,7 @@ form.current !== null && onReplySubmit?.(form.current), await send2(), agents.st
 return /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("form", { className: "activity-panel-composer", ref: form, onSubmit: (event) => {
 event.preventDefault(), submit();
 }, children: [
-response ? /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("p", { id: audienceID, className: "response-audience", children: "Posts to Project channel" }) : /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(ProjectChannelAudience, { id: audienceID, notify: "".concat(name, " and anyone you @mention") }),
+response ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(ProjectChannelAudience, { id: audienceID, notify: "".concat(name, " and anyone you @mention") }),
 !showParentLink || parent === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(LinkButton, { variant: "text", onClick: () => agents.focusChannelMessage(teamMessageRefID(parent)), children: "Earlier message you\u2019re replying to" }),
 /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("div", { className: "activity-panel-reply-row", children: [
 /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(
@@ -134023,27 +134054,6 @@ event.nativeEvent.isComposing || event.key !== "Enter" || !(event.metaKey || eve
 }
 }
 ),
-response ? /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)(import_jsx_runtime72.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime72.jsx)(FileInput, { ref: picker, multiple: !0, hidden: !0, onChange: (event) => {
-let added = Array.from(event.currentTarget.files ?? []), error62 = attachmentError(files, added);
-setFileError(error62), error62 === null && agents.setAgentMessageFiles(draftKey3, [...files, ...added]), event.currentTarget.value = "";
-} }),
-/* @__PURE__ */ (0, import_jsx_runtime72.jsxs)(Button, { type: "button", variant: "secondary", disabled: disabled || draft.sending || draft.readingFiles, onClick: () => picker.current?.click(), children: [
-/* @__PURE__ */ (0, import_jsx_runtime72.jsx)(Icon, { name: "paperclip" }),
-" Attach"
-] })
-] }) : /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(Button, { variant: "secondary", disabled: draft.sending, onClick: () => {
-let restoreFocus = afterClose();
-agents.closeAgentMessage(), restoreFocus();
-}, children: "Cancel" }),
-/* @__PURE__ */ (0, import_jsx_runtime72.jsxs)(Button, { type: "submit", variant: draft.unconfirmed ? "secondary" : "primary", disabled: !canSend, children: [
-draft.sending ? "Sending\u2026" : draft.unconfirmed ? "Send again" : "Send",
-response && !draft.sending && !draft.unconfirmed ? /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("span", { className: "channel-send-hint", "aria-hidden": "true", children: [
-/* @__PURE__ */ (0, import_jsx_runtime72.jsx)("kbd", { children: shortcut }),
-/* @__PURE__ */ (0, import_jsx_runtime72.jsx)("kbd", { children: "\u21B5" })
-] }) : null
-] })
-] }),
 response && files.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("ul", { className: "brief-files", "aria-label": "Attached files", children: files.map((file2, index2) => /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("li", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("span", { children: file2.name }),
 /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(
@@ -134060,6 +134070,28 @@ children: "Remove"
 }
 )
 ] }, "".concat(index2, "-").concat(file2.name))) }) : null,
+response ? /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)(import_jsx_runtime72.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime72.jsx)(FileInput, { ref: picker, multiple: !0, hidden: !0, onChange: (event) => {
+let added = Array.from(event.currentTarget.files ?? []), error62 = attachmentError(files, added);
+setFileError(error62), error62 === null && agents.setAgentMessageFiles(draftKey3, [...files, ...added]), event.currentTarget.value = "";
+} }),
+/* @__PURE__ */ (0, import_jsx_runtime72.jsxs)(Button, { type: "button", variant: "secondary", disabled: disabled || draft.sending || draft.readingFiles, onClick: () => picker.current?.click(), children: [
+/* @__PURE__ */ (0, import_jsx_runtime72.jsx)(Icon, { name: "paperclip" }),
+" Attach"
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime72.jsx)("p", { id: audienceID, className: "response-audience", children: "Posts to Project channel" })
+] }) : /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(Button, { variant: "secondary", disabled: draft.sending, onClick: () => {
+let restoreFocus = afterClose();
+agents.closeAgentMessage(), restoreFocus();
+}, children: "Cancel" }),
+/* @__PURE__ */ (0, import_jsx_runtime72.jsxs)(Button, { type: "submit", variant: draft.unconfirmed ? "secondary" : "primary", disabled: !canSend, children: [
+draft.sending ? "Sending\u2026" : draft.unconfirmed ? "Send again" : "Send",
+response && !draft.sending && !draft.unconfirmed ? /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("span", { className: "channel-send-hint", "aria-hidden": "true", children: [
+/* @__PURE__ */ (0, import_jsx_runtime72.jsx)("kbd", { children: shortcut }),
+/* @__PURE__ */ (0, import_jsx_runtime72.jsx)("kbd", { children: "\u21B5" })
+] }) : null
+] })
+] }),
 draft.readingFiles ? /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("p", { role: "status", children: "Opening saved files\u2026" }) : null,
 draft.missingFiles ? /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("div", { className: "workspace-error", role: "alert", children: [
 /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("p", { children: "The saved files couldn\u2019t be opened. Attach them again or send the reply without them." }),
@@ -134077,21 +134109,31 @@ claude: "Claude Code",
 codex: "Codex",
 cursor: "Cursor",
 opencode: "OpenCode"
-};
+}, widthPreference = "highbay.respond.width", minimumWidth = 440, defaultWidth = 560, widenedWidth = 680, maximumWidth = 760;
 function RespondPane(props) {
-let { controller, agents, workspace, changes, serviceTitles, singleServiceKey, disabled, draftKey: draftKey3 } = props, surface = (0, import_react48.useRef)(null), confirmationPanel = (0, import_react48.useRef)(null), pendingTerminal = (0, import_react48.useRef)(void 0), fullTerminal = (0, import_react48.useRef)(void 0), [wide, setWide] = (0, import_react48.useState)(!1), [canWiden, setCanWiden] = (0, import_react48.useState)(!1), active = controller.current();
+let { controller, agents, workspace, changes, serviceTitles, singleServiceKey, disabled, draftKey: draftKey3 } = props, surface = (0, import_react48.useRef)(null), confirmationPanel = (0, import_react48.useRef)(null), pendingTerminal = (0, import_react48.useRef)(void 0), fullTerminal = (0, import_react48.useRef)(void 0), [width, setWidth] = (0, import_react48.useState)(() => boundWidth(Number(storedValue(widthPreference)) || defaultWidth)), widthRef = (0, import_react48.useRef)(width), resize = (0, import_react48.useRef)(void 0), [canResize, setCanResize] = (0, import_react48.useState)(!1), active = controller.current();
 (0, import_react48.useLayoutEffect)(() => {
-let wideScreen = window.matchMedia("(min-width: 1080px)"), update = () => setCanWiden(wideScreen.matches);
+let wideScreen = window.matchMedia("(min-width: 1200px)"), update = () => {
+wideScreen.matches || (resize.current = void 0), setCanResize(wideScreen.matches);
+};
 return update(), wideScreen.addEventListener("change", update), () => wideScreen.removeEventListener("change", update);
 }, []), (0, import_react48.useLayoutEffect)(() => {
+let workspace2 = surface.current?.closest("#highbay-workspace-view");
+if (workspace2 != null)
+return workspace2.style.setProperty("--response-pane-width", width + "px"), () => {
+workspace2.style.removeProperty("--response-pane-width");
+};
+}, [width, active !== void 0]), (0, import_react48.useLayoutEffect)(() => {
 let detail = surface.current?.closest("[data-detail-pane]");
 if (detail == null) return;
-let viewport = window.visualViewport, phone = window.matchMedia("(max-width: 640px)"), resize = () => {
+let viewport = window.visualViewport, phone = window.matchMedia("(max-width: 640px)"), resize2 = () => {
 detail.style.bottom = viewport != null && phone.matches ? "".concat(Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop), "px") : "";
 };
-return resize(), viewport?.addEventListener("resize", resize), viewport?.addEventListener("scroll", resize), phone.addEventListener("change", resize), () => {
-viewport?.removeEventListener("resize", resize), viewport?.removeEventListener("scroll", resize), phone.removeEventListener("change", resize);
+return resize2(), viewport?.addEventListener("resize", resize2), viewport?.addEventListener("scroll", resize2), phone.addEventListener("change", resize2), () => {
+viewport?.removeEventListener("resize", resize2), viewport?.removeEventListener("scroll", resize2), phone.removeEventListener("change", resize2);
 };
+}, [active !== void 0]), (0, import_react48.useLayoutEffect)(() => {
+active === void 0 && (resize.current = void 0);
 }, [active !== void 0]), (0, import_react48.useLayoutEffect)(() => {
 active?.confirmation === "answered" && document.activeElement === document.body && confirmationPanel.current?.focus({ preventScroll: !0 });
 }, [active?.confirmation]), (0, import_react48.useLayoutEffect)(() => {
@@ -134116,16 +134158,71 @@ function focusPaneClose() {
 let controls = surface.current?.closest("[data-detail-pane]")?.querySelectorAll(".dp-back, .dp-close");
 Array.from(controls ?? []).find((control) => control.checkVisibility())?.focus({ preventScroll: !0 });
 }
+function resizeTo(pixels, persist) {
+let next = boundWidth(pixels);
+widthRef.current = next, setWidth(next), persist && saveStoredValue(widthPreference, String(next));
+}
+function finishResize(event) {
+resize.current?.pointer === event.pointerId && (resize.current = void 0, saveStoredValue(widthPreference, String(widthRef.current)));
+}
 if (active === void 0) return null;
-let { item, turn, advancing, confirmation, available } = active, terminal = item.kind === "terminal" ? item : void 0, question = item.kind === "question" ? item.question : void 0, name = nameFor(item), following = controller.nextItem(), armed = controller.armed(turn), menu = terminal === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)(DropdownMenu2, { label: "Respond options", trigger: /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(Icon, { name: "more" }), onClosed: () => {
+let { item, turn, advancing, confirmation, available } = active, terminal = item.kind === "terminal" ? item : void 0, question = item.kind === "question" ? item.question : void 0, name = nameFor(item), following = controller.nextItem(), armed = controller.armed(turn), menu = terminal === void 0 && !canResize ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)(DropdownMenu2, { label: "Respond options", trigger: /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(Icon, { name: "more" }), onClosed: () => {
 let role = pendingTerminal.current;
 pendingTerminal.current = void 0, role !== void 0 && openFullTerminal(role);
 }, children: [
-canWiden ? /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(DropdownItem, { onSelect: () => setWide(!wide), children: wide ? "Narrow pane" : "Widen pane" }) : null,
-/* @__PURE__ */ (0, import_jsx_runtime73.jsx)(DropdownItem, { disabled: !available, onSelect: () => {
+canResize ? /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(DropdownItem, { onSelect: () => resizeTo(width >= widenedWidth ? defaultWidth : widenedWidth, !0), children: width >= widenedWidth ? "Narrow pane" : "Widen pane" }) : null,
+terminal === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(DropdownItem, { disabled: !available, onSelect: () => {
 pendingTerminal.current = terminal.role;
 }, children: terminal.prompt.terminal === "attached" ? "View terminal" : "Open full terminal" })
 ] }), count3 = controller.size(), header = /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("div", { className: "response-header-actions", children: [
+canResize ? /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(
+"div",
+{
+className: "response-resize",
+role: "separator",
+tabIndex: 0,
+"aria-label": "Resize Respond pane",
+"aria-orientation": "vertical",
+"aria-valuemin": minimumWidth,
+"aria-valuemax": maximumWidth,
+"aria-valuenow": width,
+title: "Drag or use the arrow keys to resize. Press Enter to reset.",
+onPointerDown: (event) => {
+if (event.button !== 0 || resize.current !== void 0) return;
+let bounds = surface.current?.closest("[data-detail-pane]")?.getBoundingClientRect();
+bounds !== void 0 && (event.preventDefault(), event.currentTarget.focus({ preventScroll: !0 }), resize.current = { pointer: event.pointerId, right: bounds.right }, event.currentTarget.setPointerCapture(event.pointerId));
+},
+onPointerMove: (event) => {
+resize.current?.pointer === event.pointerId && resizeTo(resize.current.right - event.clientX, !1);
+},
+onPointerUp: finishResize,
+onPointerCancel: finishResize,
+onLostPointerCapture: finishResize,
+onDoubleClick: () => resizeTo(defaultWidth, !0),
+onKeyDown: (event) => {
+switch (event.key) {
+case "ArrowLeft":
+resizeTo(width + 24, !0);
+break;
+case "ArrowRight":
+resizeTo(width - 24, !0);
+break;
+case "Home":
+resizeTo(minimumWidth, !0);
+break;
+case "End":
+resizeTo(maximumWidth, !0);
+break;
+case "Enter":
+resizeTo(defaultWidth, !0);
+break;
+default:
+return;
+}
+event.preventDefault();
+}
+}
+) : null,
 count3 < 2 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("div", { className: "response-pager", role: "group", "aria-label": "Respond to another agent", children: [
 /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("span", { children: [
 "Agent ",
@@ -134156,20 +134253,13 @@ returnFocusTo: active.opener ?? void 0,
 headerActions: header,
 onClose: () => controller.close(),
 onRestoreFocus: controller.restoreFocus,
-children: /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)(
-"div",
-{
-className: "response-pane",
-ref: surface,
-"data-response-pane": "",
-"data-response-wide": wide || void 0,
-"data-response-kind": item.kind,
-children: [
+children: /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("div", { className: "response-pane", ref: surface, "data-response-pane": "", "data-response-kind": item.kind, children: [
 /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("div", { className: "response-prompt-line", children: [
 /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(Badge, { variant: confirmation === void 0 ? "warning" : "success", children: label }),
 prompt?.title === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("strong", { children: prompt.title }),
 terminal?.role.launched === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("span", { children: clientNames[terminal.role.launched.client] }),
 when === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("time", { dateTime: when, children: [
+terminal?.role.launched === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("span", { "aria-hidden": "true", children: "\xB7 " }),
 terminal === void 0 ? "" : "Waiting since ",
 formatShortDateTime(when)
 ] })
@@ -134216,7 +134306,13 @@ onFocusEscape: focusPaneClose
 },
 turn
 ),
-armed || prompt?.terminal === "attached" ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { className: "response-ready", role: "status", children: "Ready in a moment\u2026" })
+armed || prompt?.terminal === "attached" ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { className: "response-ready", role: "status", children: "Ready in a moment\u2026" }),
+prompt?.terminal === "attached" ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("span", { className: "terminal-escape-hint", "aria-hidden": "true", children: [
+/* @__PURE__ */ (0, import_jsx_runtime73.jsx)("kbd", { children: "Ctrl" }),
+/* @__PURE__ */ (0, import_jsx_runtime73.jsx)("kbd", { children: "Shift" }),
+/* @__PURE__ */ (0, import_jsx_runtime73.jsx)("kbd", { children: "Esc" }),
+" leaves the terminal"
+] })
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { className: "response-prompt-text", children: "This terminal prompt is no longer available." }),
 question === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(
 QuestionResponse,
@@ -134237,11 +134333,12 @@ controller.current()?.turn === turn && controller.close();
 },
 turn
 )
-]
-}
-)
+] })
 }
 );
+}
+function boundWidth(pixels) {
+return Math.round(Math.max(minimumWidth, Math.min(maximumWidth, pixels)));
 }
 function QuestionResponse({ question, name, available, answered, workspace, agents, disabled, draftKey: draftKey3, onRead, onConfirmed, onDismissed }) {
 let draft = agents.state.agentMessageDrafts.get(draftKey3), dismissal = agents.state.questionDismissals.get(question.question_id), posted = agents.mergedMessages(workspace.team).find((message) => teamMessageRefMatches(message, question.message)), files = posted === void 0 ? [] : channelMessageContent(posted.text).files;
@@ -134266,13 +134363,15 @@ children: "Dismiss"
 ) : null
 ] }),
 dismissal?.state === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { className: "workspace-error", role: "alert", children: dismissal.message }) : null,
+/* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("div", { className: "response-question-context", children: [
 /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("div", { className: "channel-body", children: renderMessageMarkdown(question.question) }),
 question.context === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("div", { className: "channel-body", children: renderMessageMarkdown(question.context) }),
 files.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("ul", { className: "channel-attachments", "aria-label": "Attached files", children: files.map((file2, index2) => /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)(LinkButton, { variant: "text", onClick: onRead, children: [
 file2.name,
 " \xB7 ",
 file2.size
-] }) }, index2)) }),
+] }) }, index2)) })
+] }),
 !available && !answered ? /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { className: "response-prompt-text", children: "This question is no longer open." }) : null,
 draft === void 0 || answered ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(
 ActivityMessageComposer,

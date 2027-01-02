@@ -2476,11 +2476,12 @@ async function runRespondScenario(dt, input) {
         throw new Error(message + ": " + page);
       }
     };
-    const enter = async (modifiers = 0) => {
+    const sendKey = async (key, windowsVirtualKeyCode, modifiers = 0) => {
       for (const type of ["keyDown", "keyUp"]) {
-        await dt.send("Input.dispatchKeyEvent", { type, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, modifiers }, tab.sessionId);
+        await dt.send("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode, modifiers }, tab.sessionId);
       }
     };
+    const enter = (modifiers = 0) => sendKey("Enter", 13, modifiers);
     const resume = async (role) => {
       const response = await fetch(`${input.origin}/__test/response-ready?role=${role}`, { method: "POST" });
       if (!response.ok) throw new Error("Could not report the fixture's next turn: " + response.status);
@@ -2498,9 +2499,30 @@ async function runRespondScenario(dt, input) {
       (${terminal})?.dataset.status === 'connected' &&
       Boolean(document.activeElement?.closest('.xterm'))`, "Respond did not focus the Architect terminal");
     await ready(`(${pane})?.textContent.includes('Needs permission') && (${pane})?.textContent.includes('Read the working copy') &&
+      (${pane})?.querySelector('.response-prompt-line time')?.textContent.startsWith('· Waiting since ') &&
       (${terminal})?.querySelector('.xterm-rows')?.textContent.includes('Allow once')`,
       "Respond did not show the terminal's permission prompt");
     await capture("respond-permission");
+    await setViewport(tab, 1280, 820);
+    const resizeGrip = `(${pane})?.querySelector('[aria-label="Resize Respond pane"]')`;
+    await ready(`(${resizeGrip})?.getBoundingClientRect().width > 0 && (${pane}).getBoundingClientRect().width === 560`,
+      "Respond did not dock at its default desktop width");
+    const xtermInput = `(${terminal})?.querySelector('.xterm-helper-textarea')`;
+    await evaluate(tab, `(${xtermInput}).focus()`);
+    await sendKey("Escape", 27, 10);
+    await ready(`document.activeElement?.matches('.dp-close')`, "Control Shift Escape did not leave terminal focus");
+    const gripPoint = await evaluate(tab, `(() => {
+      const rect = (${resizeGrip}).getBoundingClientRect();
+      return {x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + 52)};
+    })()`);
+    await dt.send("Input.dispatchMouseEvent", { type: "mousePressed", ...gripPoint, button: "left", buttons: 1, clickCount: 1 }, tab.sessionId);
+    const widerPoint = { ...gripPoint, x: gripPoint.x - 44 };
+    await dt.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...widerPoint, button: "left", buttons: 1 }, tab.sessionId);
+    await dt.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...widerPoint, button: "left", clickCount: 1 }, tab.sessionId);
+    const savedWidth = await evaluate(tab, "Number(localStorage.getItem('highbay.respond.width'))");
+    if (savedWidth <= 580 || savedWidth >= 630) throw new Error("Dragging the Respond separator did not save a wider pane");
+    await setViewport(tab, 390, 844, true);
+    await evaluate(tab, `(${xtermInput}).focus()`);
     await enter();
     await resume("guide");
     await ready(`${title} === 'Skeptic' && (${terminal})?.dataset.inputArmed === 'false' &&
@@ -2509,7 +2531,9 @@ async function runRespondScenario(dt, input) {
     const enterKey = `(${terminal})?.querySelector('button[aria-label="Enter"]')`;
     await ready(`(${enterKey})?.disabled === true`, "The phone Enter key was active during automatic advance");
     await ready(`(${enterKey})?.disabled === false && (${enterKey}).getBoundingClientRect().height >= 44 &&
-      (${enterKey}).getBoundingClientRect().bottom <= innerHeight`, "The phone Enter key did not arm inside the viewport");
+      (${enterKey}).getBoundingClientRect().bottom <= innerHeight &&
+      (${enterKey}).getBoundingClientRect().top - (${terminal}).querySelector('.highbay-terminal-viewport-wrap').getBoundingClientRect().bottom >= 6`,
+      "The phone Enter key did not arm below the terminal and inside the viewport");
     await evaluate(tab, `(${enterKey}).click()`);
     await resume("skeptic");
     await ready(`(${pane}) === null && document.activeElement?.matches('main h1')`, "Closing Respond did not restore the page heading");
@@ -2553,6 +2577,22 @@ async function runRespondScenario(dt, input) {
     await enter(10);
     await ready(`(${words})?.value === 'Use the amount in these notes.' &&
       (${question})?.textContent.includes('approval-notes.txt')`, "The exact draft did not reopen with its words and file");
+    await ready(`(() => {
+      const panel = (${question});
+      const context = panel?.querySelector('.response-question-context');
+      const editor = (${words});
+      const files = panel?.querySelector('.brief-files');
+      const send = panel?.querySelector('button[type="submit"]');
+      const audience = panel?.querySelector('.response-audience');
+      return context?.getBoundingClientRect().bottom < editor?.getBoundingClientRect().top &&
+        editor?.getBoundingClientRect().bottom < files?.getBoundingClientRect().top &&
+        files?.getBoundingClientRect().bottom < send?.getBoundingClientRect().top &&
+        audience?.parentElement === send?.parentElement;
+    })()`, "Respond did not keep the question and attachment above the send controls");
+    await setViewport(tab, 1280, 820);
+    await ready(`(${resizeGrip})?.getBoundingClientRect().width > 0 && (${pane}).getBoundingClientRect().width === ${savedWidth}`,
+      "Respond did not restore its width after reload");
+    await setViewport(tab, 390, 844, true);
     await capture("respond-saved-reply");
     await enter(2);
     await ready(`(${pane})?.querySelector('.response-confirmation')?.textContent.includes('Sent to Architect')`,

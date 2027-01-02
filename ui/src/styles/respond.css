@@ -1,8 +1,21 @@
 /* A response shares the detail slot and leaves room for the terminal itself. */
-@media (min-width: 1080px) {
-  #highbay-workspace-view:has(.response-pane[data-response-wide]) {
-    --dp-side-width: 680px;
+@media (min-width: 1200px) {
+  #highbay-workspace-view:has(.response-pane) {
+    --dp-side-width: var(--response-pane-width);
   }
+}
+
+.response-resize {
+  position: absolute;
+  inset: 0 auto 0 0;
+  inline-size: 8px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.response-resize:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .response-pane {
@@ -93,6 +106,16 @@
   align-self: center;
 }
 
+.response-pane .terminal-escape-hint {
+  align-self: flex-end;
+  color: var(--muted);
+}
+
+.response-pane .terminal-escape-hint kbd {
+  border-color: var(--border);
+  color: var(--text);
+}
+
 .response-question {
   display: grid;
   gap: 12px;
@@ -100,12 +123,24 @@
   overflow-wrap: anywhere;
 }
 
+.response-question-context {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
 .response-question .activity-panel-reply-row {
   flex-wrap: wrap;
 }
 
-.response-question .activity-panel-reply-row textarea {
+.response-question .activity-panel-reply-row :is(textarea, .brief-files) {
   flex-basis: 100%;
+}
+
+.response-audience {
+  margin-inline-end: auto;
 }
 
 .terminal-response-keys {
@@ -126,6 +161,7 @@
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 4px;
+    margin-block-start: 6px;
   }
 
   .terminal-response-keys button {

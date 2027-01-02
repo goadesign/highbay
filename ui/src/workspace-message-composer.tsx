@@ -54,7 +54,7 @@ export function ActivityMessageComposer({ name, draftKey, agents, showParentLink
 
   return (
     <form className="activity-panel-composer" ref={form} onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-      {response ? <p id={audienceID} className="response-audience">Posts to Project channel</p> : (
+      {response ? null : (
         <ProjectChannelAudience id={audienceID} notify={`${name} and anyone you @mention`} />
       )}
       {!showParentLink || parent === undefined ? null : (
@@ -73,6 +73,17 @@ export function ActivityMessageComposer({ name, draftKey, agents, showParentLink
             event.preventDefault();
             if (!draft.unconfirmed) void submit();
           }} />
+        {response && files.length > 0 ? (
+          <ul className="brief-files" aria-label="Attached files">
+            {files.map((file, index) => <li key={`${index}-${file.name}`}>
+              <span>{file.name}</span>
+              <Button type="button" variant="ghost" aria-label={`Remove ${file.name}`} disabled={draft.sending}
+                onClick={() => { setFileError(null); agents.setAgentMessageFiles(draftKey, files.filter((_, current) => current !== index)); }}>
+                Remove
+              </Button>
+            </li>)}
+          </ul>
+        ) : null}
         {response ? <>
           <FileInput ref={picker} multiple hidden onChange={(event) => {
             const added = Array.from(event.currentTarget.files ?? []);
@@ -84,6 +95,7 @@ export function ActivityMessageComposer({ name, draftKey, agents, showParentLink
           <Button type="button" variant="secondary" disabled={disabled || draft.sending || draft.readingFiles} onClick={() => picker.current?.click()}>
             <Icon name="paperclip" /> Attach
           </Button>
+          <p id={audienceID} className="response-audience">Posts to Project channel</p>
         </> : (
           <Button variant="secondary" disabled={draft.sending} onClick={() => {
             const restoreFocus = afterClose();
@@ -96,17 +108,6 @@ export function ActivityMessageComposer({ name, draftKey, agents, showParentLink
           {response && !draft.sending && !draft.unconfirmed ? <span className="channel-send-hint" aria-hidden="true"><kbd>{shortcut}</kbd><kbd>↵</kbd></span> : null}
         </Button>
       </div>
-      {response && files.length > 0 ? (
-        <ul className="brief-files" aria-label="Attached files">
-          {files.map((file, index) => <li key={`${index}-${file.name}`}>
-            <span>{file.name}</span>
-            <Button type="button" variant="ghost" aria-label={`Remove ${file.name}`} disabled={draft.sending}
-              onClick={() => { setFileError(null); agents.setAgentMessageFiles(draftKey, files.filter((_, current) => current !== index)); }}>
-              Remove
-            </Button>
-          </li>)}
-        </ul>
-      ) : null}
       {draft.readingFiles ? <p role="status">Opening saved files…</p> : null}
       {draft.missingFiles ? <div className="workspace-error" role="alert">
         <p>The saved files couldn’t be opened. Attach them again or send the reply without them.</p>

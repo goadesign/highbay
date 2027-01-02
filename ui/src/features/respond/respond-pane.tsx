@@ -1,5 +1,6 @@
 // The Respond pane lets the project owner act on one observed request at a time.
 import React, { useLayoutEffect, useRef, useState } from "react";
+import { saveStoredValue, storedValue } from "../../browser-storage";
 import { channelMessageContent, teamMessageRefID, teamMessageRefMatches } from "../../domain/conversation";
 import { describeRoleAttention, formatSenderName, formatShortDateTime, type ChangeTitle } from "../../domain/roles";
 import type { PersonQuestionRequest, TeamRoleState, WorkspaceOverview } from "../../types";
@@ -11,6 +12,12 @@ import type { ResponseController, ResponseItem } from "./response";
 const clientNames = {
   antigravity: "Antigravity", claude: "Claude Code", codex: "Codex", cursor: "Cursor", opencode: "OpenCode",
 };
+
+const widthPreference = "highbay.respond.width";
+const minimumWidth = 440;
+const defaultWidth = 560;
+const widenedWidth = 680;
+const maximumWidth = 760;
 
 interface RespondPaneProps {
   controller: ResponseController;
@@ -29,17 +36,31 @@ export function RespondPane(props: RespondPaneProps) {
   const confirmationPanel = useRef<HTMLDivElement>(null);
   const pendingTerminal = useRef<TeamRoleState | undefined>(undefined);
   const fullTerminal = useRef<string | undefined>(undefined);
-  const [wide, setWide] = useState(false);
-  const [canWiden, setCanWiden] = useState(false);
+  const [width, setWidth] = useState(() => boundWidth(Number(storedValue(widthPreference)) || defaultWidth));
+  const widthRef = useRef(width);
+  const resize = useRef<{ pointer: number; right: number } | undefined>(undefined);
+  const [canResize, setCanResize] = useState(false);
   const active = controller.current();
 
   useLayoutEffect(() => {
-    const wideScreen = window.matchMedia("(min-width: 1080px)");
-    const update = () => setCanWiden(wideScreen.matches);
+    const wideScreen = window.matchMedia("(min-width: 1200px)");
+    const update = () => {
+      if (!wideScreen.matches) resize.current = undefined;
+      setCanResize(wideScreen.matches);
+    };
     update();
     wideScreen.addEventListener("change", update);
     return () => wideScreen.removeEventListener("change", update);
   }, []);
+
+  useLayoutEffect(() => {
+    const workspace = surface.current?.closest<HTMLElement>("#highbay-workspace-view");
+    if (workspace === null || workspace === undefined) return;
+    workspace.style.setProperty("--response-pane-width", width + "px");
+    return () => {
+      workspace.style.removeProperty("--response-pane-width");
+    };
+  }, [width, active !== undefined]);
 
   useLayoutEffect(() => {
     const pane = surface.current;
@@ -60,6 +81,10 @@ export function RespondPane(props: RespondPaneProps) {
       viewport?.removeEventListener("scroll", resize);
       phone.removeEventListener("change", resize);
     };
+  }, [active !== undefined]);
+
+  useLayoutEffect(() => {
+    if (active === undefined) resize.current = undefined;
   }, [active !== undefined]);
 
   useLayoutEffect(() => {
@@ -108,6 +133,19 @@ export function RespondPane(props: RespondPaneProps) {
     Array.from(controls ?? []).find((control) => control.checkVisibility())?.focus({ preventScroll: true });
   }
 
+  function resizeTo(pixels: number, persist: boolean) {
+    const next = boundWidth(pixels);
+    widthRef.current = next;
+    setWidth(next);
+    if (persist) saveStoredValue(widthPreference, String(next));
+  }
+
+  function finishResize(event: React.PointerEvent) {
+    if (resize.current?.pointer !== event.pointerId) return;
+    resize.current = undefined;
+    saveStoredValue(widthPreference, String(widthRef.current));
+  }
+
   if (active === undefined) return null;
   const { item, turn, advancing, confirmation, available } = active;
   const terminal = item.kind === "terminal" ? item : undefined;
@@ -115,20 +153,51 @@ export function RespondPane(props: RespondPaneProps) {
   const name = nameFor(item);
   const following = controller.nextItem();
   const armed = controller.armed(turn);
-  const menu = terminal === undefined ? null : (
+  const menu = terminal === undefined && !canResize ? null : (
     <DropdownMenu label="Respond options" trigger={<Icon name="more" />} onClosed={() => {
       const role = pendingTerminal.current;
       pendingTerminal.current = undefined;
       if (role !== undefined) openFullTerminal(role);
     }}>
-      {!canWiden ? null : <DropdownItem onSelect={() => setWide(!wide)}>{wide ? "Narrow pane" : "Widen pane"}</DropdownItem>}
-      <DropdownItem disabled={!available} onSelect={() => { pendingTerminal.current = terminal.role; }}>
+      {!canResize ? null : <DropdownItem onSelect={() => resizeTo(width >= widenedWidth ? defaultWidth : widenedWidth, true)}>
+        {width >= widenedWidth ? "Narrow pane" : "Widen pane"}
+      </DropdownItem>}
+      {terminal === undefined ? null : <DropdownItem disabled={!available} onSelect={() => { pendingTerminal.current = terminal.role; }}>
         {terminal.prompt.terminal === "attached" ? "View terminal" : "Open full terminal"}
-      </DropdownItem>
+      </DropdownItem>}
     </DropdownMenu>
   );
   const count = controller.size();
   const header = <div className="response-header-actions">
+    {!canResize ? null : <div className="response-resize" role="separator" tabIndex={0}
+      aria-label="Resize Respond pane" aria-orientation="vertical"
+      aria-valuemin={minimumWidth} aria-valuemax={maximumWidth} aria-valuenow={width}
+      title="Drag or use the arrow keys to resize. Press Enter to reset."
+      onPointerDown={(event) => {
+        if (event.button !== 0 || resize.current !== undefined) return;
+        const bounds = surface.current?.closest("[data-detail-pane]")?.getBoundingClientRect();
+        if (bounds === undefined) return;
+        event.preventDefault();
+        event.currentTarget.focus({ preventScroll: true });
+        resize.current = { pointer: event.pointerId, right: bounds.right };
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }}
+      onPointerMove={(event) => {
+        if (resize.current?.pointer === event.pointerId) resizeTo(resize.current.right - event.clientX, false);
+      }}
+      onPointerUp={finishResize} onPointerCancel={finishResize} onLostPointerCapture={finishResize}
+      onDoubleClick={() => resizeTo(defaultWidth, true)}
+      onKeyDown={(event) => {
+        switch (event.key) {
+          case "ArrowLeft": resizeTo(width + 24, true); break;
+          case "ArrowRight": resizeTo(width - 24, true); break;
+          case "Home": resizeTo(minimumWidth, true); break;
+          case "End": resizeTo(maximumWidth, true); break;
+          case "Enter": resizeTo(defaultWidth, true); break;
+          default: return;
+        }
+        event.preventDefault();
+      }} />}
     {count < 2 ? null : <div className="response-pager" role="group" aria-label="Respond to another agent">
       <span>Agent {Math.min(active.position + 1, count)} of {count}</span>
       <Button variant="ghost" aria-label="Previous agent" title="Previous agent" onClick={() => controller.move(-1)}>
@@ -159,13 +228,15 @@ export function RespondPane(props: RespondPaneProps) {
   return <DetailPane title={name} returnTo="your page" place="side" focusHeadingOnOpen={false}
     returnFocusTo={active.opener ?? undefined} headerActions={header}
     onClose={() => controller.close()} onRestoreFocus={controller.restoreFocus}>
-    <div className="response-pane" ref={surface} data-response-pane="" data-response-wide={wide || undefined}
-      data-response-kind={item.kind}>
+    <div className="response-pane" ref={surface} data-response-pane="" data-response-kind={item.kind}>
       <div className="response-prompt-line">
         <Badge variant={confirmation === undefined ? "warning" : "success"}>{label}</Badge>
         {prompt?.title === undefined ? null : <strong>{prompt.title}</strong>}
         {terminal?.role.launched === undefined ? null : <span>{clientNames[terminal.role.launched.client]}</span>}
-        {when === undefined ? null : <time dateTime={when}>{terminal === undefined ? "" : "Waiting since "}{formatShortDateTime(when)}</time>}
+        {when === undefined ? null : <time dateTime={when}>
+          {terminal?.role.launched === undefined ? null : <span aria-hidden="true">· </span>}
+          {terminal === undefined ? "" : "Waiting since "}{formatShortDateTime(when)}
+        </time>}
       </div>
       {prompt?.message === undefined ? null : <p className="response-prompt-text">{prompt.message}</p>}
       {confirmation === undefined ? null : <div className="response-confirmation" data-response-advancing={advancing || undefined}
@@ -189,6 +260,9 @@ export function RespondPane(props: RespondPaneProps) {
           onCreateTicket={(_, signal) => agents.createTerminalTicket(terminal.role, signal)}
           onFocusEscape={focusPaneClose} />
         {armed || prompt?.terminal === "attached" ? null : <p className="response-ready" role="status">Ready in a moment…</p>}
+        {prompt?.terminal === "attached" ? null : <span className="terminal-escape-hint" aria-hidden="true">
+          <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Esc</kbd> leaves the terminal
+        </span>}
       </> : <p className="response-prompt-text">This terminal prompt is no longer available.</p>}
       {question === undefined ? null : <QuestionResponse key={turn} question={question} name={name} available={available && confirmation === undefined}
         answered={confirmation === "answered"} workspace={workspace} agents={agents} disabled={disabled} draftKey={draftKey(question)}
@@ -196,6 +270,10 @@ export function RespondPane(props: RespondPaneProps) {
         onDismissed={() => { if (controller.current()?.turn === turn) controller.close(); }} />}
     </div>
   </DetailPane>;
+}
+
+function boundWidth(pixels: number): number {
+  return Math.round(Math.max(minimumWidth, Math.min(maximumWidth, pixels)));
 }
 
 function QuestionResponse({ question, name, available, answered, workspace, agents, disabled, draftKey, onRead, onConfirmed, onDismissed }: {
@@ -224,11 +302,13 @@ function QuestionResponse({ question, name, available, answered, workspace, agen
       </Button> : null}
     </div>
     {dismissal?.state === "failed" ? <p className="workspace-error" role="alert">{dismissal.message}</p> : null}
-    <div className="channel-body">{renderMessageMarkdown(question.question)}</div>
-    {question.context === "" ? null : <div className="channel-body">{renderMessageMarkdown(question.context)}</div>}
-    {files.length === 0 ? null : <ul className="channel-attachments" aria-label="Attached files">
-      {files.map((file, index) => <li key={index}><LinkButton variant="text" onClick={onRead}>{file.name} · {file.size}</LinkButton></li>)}
-    </ul>}
+    <div className="response-question-context">
+      <div className="channel-body">{renderMessageMarkdown(question.question)}</div>
+      {question.context === "" ? null : <div className="channel-body">{renderMessageMarkdown(question.context)}</div>}
+      {files.length === 0 ? null : <ul className="channel-attachments" aria-label="Attached files">
+        {files.map((file, index) => <li key={index}><LinkButton variant="text" onClick={onRead}>{file.name} · {file.size}</LinkButton></li>)}
+      </ul>}
+    </div>
     {!available && !answered ? <p className="response-prompt-text">This question is no longer open.</p> : null}
     {draft === undefined || answered ? null : <ActivityMessageComposer name={name} agents={agents} draftKey={draftKey}
       draft={draft} disabled={disabled || !available || dismissal?.state === "pending" || workspace.team.chorus_status === "unavailable"}
