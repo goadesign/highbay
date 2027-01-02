@@ -2537,6 +2537,7 @@ export interface TerminalServerFrame {
 
 export interface TerminalTicketResult {
   expires_at: string;
+  terminal_id: string;
   ticket: string;
 }
 
@@ -20227,12 +20228,16 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "required": [
       "ticket",
+      "terminal_id",
       "expires_at"
     ],
     "properties": {
       "expires_at": {
         "type": "string",
         "format": "date-time"
+      },
+      "terminal_id": {
+        "type": "string"
       },
       "ticket": {
         "type": "string"

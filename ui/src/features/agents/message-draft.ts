@@ -1,5 +1,6 @@
 // An agent card keeps unsent words and their original channel reply together.
 import { draftKey, saveStoredValue, storedKeys, storedValue } from "../../browser-storage";
+import { encodeAttachments } from "../../domain/attachments";
 import { teamMessageRefKey } from "../../domain/conversation";
 import { isConfigurableAgentRole } from "../../domain/roles";
 import { replyUnconfirmed, type Outcome } from "../../transport";
@@ -10,6 +11,7 @@ export interface AgentMessageDraft {
   readonly storageKey: string;
   readonly words: string;
   readonly parent?: TeamMessageRef;
+  readonly files?: File[];
   readonly sending: boolean;
   readonly error?: string;
   readonly unconfirmed?: boolean;
@@ -43,6 +45,15 @@ export function personReplyKey(question: Pick<PersonQuestionRequest, "question_i
   return personReplyPrefix + question.question_id;
 }
 
+export function hasSavedQuestionDraft(drafts: ReadonlyMap<string, AgentMessageDraft>, question: PersonQuestionRequest): boolean {
+  const draft = drafts.get(personReplyKey(question));
+  return draft !== undefined && draftHasContent(draft);
+}
+
+function draftHasContent(draft: AgentMessageDraft): boolean {
+  return draft.words !== "" || (draft.files?.length ?? 0) > 0;
+}
+
 // unavailablePersonReplies returns drafts whose exact question is absent from
 // the saved workspace list. An unavailable transcript does not close a question.
 export function unavailablePersonReplies(
@@ -50,7 +61,7 @@ export function unavailablePersonReplies(
 ) {
   const open = new Map(questions.map((question) => [personReplyKey(question), teamMessageRefKey(question.message)]));
   return Array.from(drafts).flatMap(([key, draft]) => {
-    if (!key.startsWith(personReplyPrefix) || draft.words === "" || draft.sending || draft.parent === undefined ||
+    if (!key.startsWith(personReplyPrefix) || !draftHasContent(draft) || draft.sending || draft.parent === undefined ||
         open.get(key) === teamMessageRefKey(draft.parent)) return [];
     return [{ key, draft, parent: draft.parent }];
   });
@@ -95,7 +106,9 @@ export function createActivityDraftActions(state: ActivityDraftState, host: Acti
         if (teamName !== team.team || typeof key !== "string" ||
             !key.startsWith(personReplyPrefix) || state.agentMessageDrafts.has(key)) continue;
         const draft = restoreAgentMessage(storageKey, team.channel);
-        if (draft?.parent !== undefined && draft.words !== "") state.agentMessageDrafts.set(key, draft);
+        if (draft?.parent !== undefined && draft.words !== "") {
+          state.agentMessageDrafts.set(key, draft);
+        }
       } catch {
         // A malformed key cannot describe a reply in this project.
       }
@@ -103,20 +116,26 @@ export function createActivityDraftActions(state: ActivityDraftState, host: Acti
   }
 
   function openAgentMessage(team: TeamSnapshot, role: TeamRoleState) {
+    state.agentComposerKey = role.handle;
     openMessageDraft(team, role.handle);
   }
 
-  // An answer has its own draft, independent of a message to the same role.
   function openPersonReply(team: TeamSnapshot, question: PersonQuestionRequest) {
+    state.agentComposerKey = personReplyKey(question);
+    preparePersonReply(team, question);
+  }
+
+  // Respond opens the exact saved reply without also opening an inline composer.
+  function preparePersonReply(team: TeamSnapshot, question: PersonQuestionRequest) {
     openMessageDraft(team, personReplyKey(question), question.message);
   }
 
   function openMessageDraft(team: TeamSnapshot, key: string, parent?: TeamMessageRef) {
     const storageKey = prefix + JSON.stringify([team.team, key]);
     const saved = state.agentMessageDrafts.get(key) ?? restoreAgentMessage(storageKey, team.channel);
-    const draft = saved !== undefined && saved.words !== "" ? saved : { storageKey, words: "", parent, sending: false };
+    const draft = saved !== undefined && draftHasContent(saved)
+      ? saved : { storageKey, words: "", parent, sending: false };
     state.agentMessageDrafts.set(key, draft);
-    state.agentComposerKey = key;
     host.render();
   }
 
@@ -149,7 +168,9 @@ export function createActivityDraftActions(state: ActivityDraftState, host: Acti
 
   // Closing or sending this message cannot remove another tab's next reply.
   function clearAgentMessage(key: string, draft: AgentMessageDraft) {
-    if (storedValue(draft.storageKey) === storedAgentReply(draft)) saveStoredValue(draft.storageKey, null);
+    if (storedValue(draft.storageKey) === storedAgentReply(draft)) {
+      saveStoredValue(draft.storageKey, null);
+    }
     state.agentMessageDrafts.delete(key);
   }
 
@@ -159,6 +180,13 @@ export function createActivityDraftActions(state: ActivityDraftState, host: Acti
     const next = { ...draft, words, error: undefined, unconfirmed: words.trim() === "" ? undefined : draft.unconfirmed };
     state.agentMessageDrafts.set(key, next);
     saveStoredValue(next.storageKey, storedAgentReply(next));
+    host.render();
+  }
+
+  function setAgentMessageFiles(key: string, files: File[]) {
+    const draft = state.agentMessageDrafts.get(key);
+    if (draft === undefined || draft.sending) return;
+    state.agentMessageDrafts.set(key, { ...draft, files, error: undefined });
     host.render();
   }
 
@@ -175,12 +203,12 @@ export function createActivityDraftActions(state: ActivityDraftState, host: Acti
     });
   }
 
-  // The reply addresses the saved service post even outside the current channel window.
+  // Return the posted message ID once Highbay records the answer to the saved question.
   async function sendPersonReply(question: PersonQuestionRequest) {
     const key = personReplyKey(question);
     const draft = state.agentMessageDrafts.get(key);
     if (draft?.parent === undefined || teamMessageRefKey(draft.parent) !== teamMessageRefKey(question.message)) return;
-    await sendMessageDraft(key, draft, { to: "team", text: draft.words, reply_to: question.message.seq });
+    return sendMessageDraft(key, draft, { to: "team", text: draft.words, reply_to: question.message.seq });
   }
 
   async function sendMessageDraft(key: string, draft: AgentMessageDraft, payload: Operations["send_team_message"]["request"]) {
@@ -188,14 +216,22 @@ export function createActivityDraftActions(state: ActivityDraftState, host: Acti
     const pending = { ...draft, sending: true, error: undefined };
     state.agentMessageDrafts.set(key, pending);
     host.render();
-    const result = await host.request("send_team_message", payload);
+    let attachments: Operations["send_team_message"]["request"]["attachments"];
+    try {
+      attachments = draft.files?.length ? await encodeAttachments(draft.files) : undefined;
+    } catch {
+      state.agentMessageDrafts.set(key, { ...draft, error: "A selected file could not be read. Remove it and attach it again." });
+      host.render();
+      return;
+    }
+    const result = await host.request("send_team_message", attachments === undefined ? payload : { ...payload, attachments });
     if (state.agentMessageDrafts.get(key) !== pending) return;
     const posted = postedFromSend(result);
     if (posted !== undefined) {
       clearAgentMessage(key, draft);
       if (state.agentComposerKey === key) state.agentComposerKey = null;
       host.acceptPosted(key, posted, result.ok ? undefined : result.message);
-      return;
+      return result.ok ? posted.id : undefined;
     } else if (!result.ok) {
       const unconfirmed = replyUnconfirmed(result);
       state.agentMessageDrafts.set(key, { ...draft, unconfirmed, error: unconfirmed ? undefined : result.message });
@@ -203,8 +239,16 @@ export function createActivityDraftActions(state: ActivityDraftState, host: Acti
     host.render();
   }
 
+  function agentDraftWords(): string[] {
+    return Array.from(state.agentMessageDrafts.values()).map(({ words }) => words).filter(Boolean);
+  }
+
+  function activityAttachmentNames(): string[] {
+    return Array.from(state.agentMessageDrafts.values()).flatMap(({ files }) => files?.map(({ name }) => name) ?? []);
+  }
+
   return {
-    restorePersonReplies, openAgentMessage, openPersonReply, closeAgentMessage, discardAgentMessage,
-    setAgentMessageWords, sendAgentMessage, sendPersonReply, activityTextAtRisk,
+    restorePersonReplies, openAgentMessage, openPersonReply, preparePersonReply, closeAgentMessage, discardAgentMessage,
+    setAgentMessageWords, setAgentMessageFiles, sendAgentMessage, sendPersonReply, activityTextAtRisk, agentDraftWords, activityAttachmentNames,
   };
 }

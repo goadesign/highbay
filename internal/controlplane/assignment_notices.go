@@ -11,6 +11,63 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
+// ownedBuilderOutcomes selects closures from the saved build records owned
+// by the project. The caller holds the card lock.
+func (c *ControlPlane) ownedBuilderOutcomes(
+	state projectBuilds, open *heldBuild, dropped bool,
+) ([]AssignmentGeneration, error) {
+	prior := lastClosedBuilderBuild(state)
+	if prior != nil {
+		owned, err := c.ownsClosedBuilderBuild(prior, c.team.Owner)
+		if err != nil {
+			return nil, err
+		}
+		if !owned {
+			prior = nil
+		}
+	}
+	return c.builderOutcomeGenerations(open, dropped, prior)
+}
+
+// builderWorkNotices selects each saved Builder assignment for delivery.
+// An unread closure comes first. A repair replaces the normal slice notice
+// until the Builder opens it. A completed copy review can reissue work.
+func builderWorkNotices(
+	state projectBuilds, repairs, outcomes []AssignmentGeneration,
+) ([]AssignmentGeneration, error) {
+	saved := *state.Current
+	var notices []AssignmentGeneration
+	if len(repairs) > 0 {
+		for _, repair := range repairs {
+			if !hasBuilderOutcome(outcomes, repair.Handle) {
+				notices = append(notices, repair)
+			}
+		}
+		return notices, nil
+	}
+	for _, worker := range saved.WorkerSlots {
+		if hasBuilderOutcome(outcomes, worker.Handle) || state.copyUpdate(worker.Slot) != nil {
+			continue
+		}
+		active := activeSliceIndexForSlot(saved, worker.Slot)
+		if active < 0 {
+			continue
+		}
+		if review, held := saved.copyReview(worker.Slot); held {
+			if review.Resumed {
+				notices = append(notices, review.assignmentNotice(saved.ChangeID))
+			}
+			continue
+		}
+		notice, err := studioSliceNotice(saved, saved.Slices[active], worker.Handle)
+		if err != nil {
+			return nil, err
+		}
+		notices = append(notices, notice)
+	}
+	return notices, nil
+}
+
 // builderOutcomeGenerations announces a dropped or replaced outcome before
 // looking for material the current build is ready to provide. The caller has
 // established ownership of the open build and any previous closure.

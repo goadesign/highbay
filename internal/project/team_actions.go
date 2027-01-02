@@ -116,7 +116,7 @@ func (s *Server) readTeam(
 		)
 	}
 	for _, role := range roles {
-		state, activityPending, recovery, work := s.team.observed.observeRole(now, role, s.team.dependencies.Shell)
+		state, activityPending, restart, work := s.team.observed.observeRole(now, role, s.team.dependencies.Shell)
 		if work != (controlplane.ObservedWorkspaceWork{}) {
 			if observed.ObservedWork == nil {
 				observed.ObservedWork = make(map[string]controlplane.ObservedWorkspaceWork)
@@ -129,17 +129,11 @@ func (s *Server) readTeam(
 			}
 			observed.PendingActivities[controlplane.RoleActivityKey(role.Role, role.Handle)] = true
 		}
-		if recovery.ended {
+		if restart != nil {
 			if observed.EndedManagedWorkers == nil {
-				observed.EndedManagedWorkers = make(map[string]bool)
+				observed.EndedManagedWorkers = make(map[string]controlplane.WorkerRestartAttempt)
 			}
-			observed.EndedManagedWorkers[role.Handle] = true
-		}
-		if recovery.targetID != "" {
-			if observed.RestartingWorkers == nil {
-				observed.RestartingWorkers = make(map[string]genhighbay.BuildTargetID)
-			}
-			observed.RestartingWorkers[role.Handle] = recovery.targetID
+			observed.EndedManagedWorkers[role.Handle] = *restart
 		}
 		state.Choice = result.SavedChoices[role.Role]
 		if role.Role == "guide" && guideClient != "" {

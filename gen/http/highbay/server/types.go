@@ -1959,6 +1959,9 @@ type RestartTeamRoleResponseBody struct {
 type CreateTerminalTicketResponseBody struct {
 	// Opaque single-use ticket valid for at most 30 seconds.
 	Ticket string `form:"ticket" json:"ticket" xml:"ticket"`
+	// Address of the terminal the ticket opens, so the workspace can verify the
+	// observed session.
+	TerminalID string `form:"terminal_id" json:"terminal_id" xml:"terminal_id"`
 	// UTC expiration timestamp of the ticket.
 	ExpiresAt string `form:"expires_at" json:"expires_at" xml:"expires_at"`
 }
@@ -52272,8 +52275,9 @@ func NewRestartTeamRoleResponseBody(res *highbay.RestartTeamRoleResult) *Restart
 // result of the "create_terminal_ticket" endpoint of the "highbay" service.
 func NewCreateTerminalTicketResponseBody(res *highbay.TerminalTicketResult) *CreateTerminalTicketResponseBody {
 	body := &CreateTerminalTicketResponseBody{
-		Ticket:    res.Ticket,
-		ExpiresAt: res.ExpiresAt,
+		Ticket:     res.Ticket,
+		TerminalID: res.TerminalID,
+		ExpiresAt:  res.ExpiresAt,
 	}
 	return body
 }

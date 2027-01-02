@@ -598,19 +598,27 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
   const builder = await until(() => visibleTab.$$("#highbay-needs-you-tray button").find(item =>
     item.textContent.includes("Needs permission")), "the Builder's request did not offer its terminal");
   builder.click();
-  const dockTab = (name) => visibleTab.$$("#highbay-agents [role=tab]").find((entry) => entry.textContent.startsWith(name));
-  expect(!dockTab("Terminals"), "Agents must keep terminals inside Activity");
   const builderTickets = () => visibleTab.sent("POST", "/team/roles/builder/terminal-ticket");
   await until(() => builderTickets().length === 1 && builderTickets()[0].status === 201,
-    "the server did not issue a terminal ticket for the selected Builder");
+    "Respond did not get a terminal ticket for the selected Builder");
+  const options = visibleTab.$('[data-detail-pane] [aria-label="Respond options"]');
+  options.focus();
+  options.dispatchEvent(new visibleTab.win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  const full = await until(() => visibleTab.$$('[role="menuitem"]').find(item => item.textContent.trim() === "Open full terminal"),
+    "Respond did not offer the Builder's full terminal");
+  full.click();
+  const builderPane = await until(() => visibleTab.$("#highbay-agents .workspace-terminal"), "the Builder terminal did not open in Activity");
+  await until(() => builderTickets().length === 2 && builderTickets()[1].status === 201,
+    "Activity did not get a terminal ticket for the selected Builder");
   expect(visibleTab.sent("POST", "/team/roles/guide/terminal-ticket").length === 0, "opening the Builder requested the Architect");
-  const builderPane = visibleTab.$(".workspace-terminal");
+  const dockTab = (name) => visibleTab.$$("#highbay-agents [role=tab]").find((entry) => entry.textContent.startsWith(name));
+  expect(!dockTab("Terminals"), "Agents must keep terminals inside Activity");
   dockTab("Project channel").focus();
   await until(() => dockTab("Project channel").getAttribute("aria-selected") === "true", "the channel tab did not open");
   expect(builderPane.isConnected && builderPane.closest("[role=tabpanel]").hidden, "tab switching unmounted the selected terminal");
   dockTab("Activity").focus();
   await until(() => dockTab("Activity").getAttribute("aria-selected") === "true", "Activity did not reopen");
-  expect(visibleTab.$(".workspace-terminal") === builderPane && builderTickets().length === 1,
+  expect(visibleTab.$(".workspace-terminal") === builderPane && builderTickets().length === 2,
     "reopening the terminal tab created a new connection");
   expect(!visibleTab.$("#highbay-terminal-close"), "terminal toolbar must not duplicate the dock close control");
   visibleTab.$("#highbay-dock-close").click();
@@ -699,7 +707,7 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
 	}
 	fixture.mu.Unlock()
 	assert.Empty(t, restarted)
-	assert.Equal(t, map[string]int{"builder": 1}, tickets)
+	assert.Equal(t, map[string]int{"builder": 2}, tickets, "Respond and the full terminal each request one ticket")
 }
 
 // isUnreadable reports whether the fixture answers as a server updated past the page.
@@ -807,8 +815,9 @@ func (f *viewsWorkspacePageFixture) CreateTerminalTicket(
 	defer f.mu.Unlock()
 	f.ticketCounts[p.Role]++
 	return &genhighbay.TerminalTicketResult{
-		Ticket:    fmt.Sprintf("ticket-%s-%d", p.Role, f.ticketCounts[p.Role]),
-		ExpiresAt: time.Now().UTC().Add(30 * time.Second).Format(time.RFC3339Nano),
+		Ticket:     fmt.Sprintf("ticket-%s-%d", p.Role, f.ticketCounts[p.Role]),
+		TerminalID: p.Role + "-terminal",
+		ExpiresAt:  time.Now().UTC().Add(30 * time.Second).Format(time.RFC3339Nano),
 	}, nil
 }
 

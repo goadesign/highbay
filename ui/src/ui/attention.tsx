@@ -53,6 +53,7 @@ export interface NeedsYouTrayProps {
   serviceTitles?: ReadonlyMap<string, string>;
   singleServiceKey?: string;
   questionDismissals?: ReadonlyMap<string, QuestionDismissal>;
+  hasQuestionDraft?: (request: PersonQuestionRequest) => boolean;
   onNavigate: (address: WorkspaceAddress, proposal?: WorkspaceProposal) => void;
   onOpenAgent: (role: TeamRoleState) => void;
   onFocusAgent: (role: TeamRoleState, messageID?: string) => void;
@@ -84,6 +85,7 @@ export function NeedsYouTray({
   serviceTitles,
   singleServiceKey,
   questionDismissals,
+  hasQuestionDraft,
   onNavigate,
   onOpenAgent,
   onFocusAgent,
@@ -277,7 +279,7 @@ export function NeedsYouTray({
                               onReplyPersonQuestion(question);
                             }}
                           >
-                            Reply
+                            {hasQuestionDraft?.(question) ? "Continue" : "Respond"}
                           </Button>
                           <WorkspaceWriteButton
                             variant="ghost"
@@ -586,7 +588,7 @@ export function ArrivalToast({
       <div className="arrival-toast-foot">
         <div className="arrival-toast-actions">
           <Button variant="primary" disabled={disabled} onClick={() => onReply(request)}>
-            Reply
+            Respond
           </Button>
           <WorkspaceWriteButton
             variant="ghost"

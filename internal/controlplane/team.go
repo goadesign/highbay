@@ -174,14 +174,21 @@ type (
 		// ObservedWork pairs a role's observed assignment or managed initial
 		// task with its snapshot. It is internal to workspace activity selection.
 		ObservedWork map[string]ObservedWorkspaceWork
-		// EndedManagedWorkers identifies each exact worker whose managed terminal
-		// ended and has no replacement in the same terminal observation.
-		EndedManagedWorkers map[string]bool
-		// RestartingWorkers names the target for each automatic start due,
-		// underway, or accepted but not yet visible in the terminal stream.
-		RestartingWorkers map[string]genhighbay.BuildTargetID
+		// EndedManagedWorkers identifies workers with one ended managed
+		// terminal. A zero attempt means no automatic start has been tried.
+		EndedManagedWorkers map[string]WorkerRestartAttempt
 		// PersonQuestions holds each open person question once, in the order asked.
 		PersonQuestions []*genhighbay.PersonQuestionRequest
+	}
+	// WorkerRestartAttempt records one automatic start for a saved assignment.
+	WorkerRestartAttempt struct {
+		// TargetID identifies the accepted target the attempt was made for.
+		TargetID genhighbay.BuildTargetID
+		// Generation identifies the specific unread assignment attempted.
+		Generation string
+		// AwaitingTerminal means the start succeeded and the observation
+		// still shows the ended terminal it replaced.
+		AwaitingTerminal bool
 	}
 	// ObservedWorkspaceWork records which saved work the observed role owns.
 	ObservedWorkspaceWork struct {
@@ -364,6 +371,25 @@ func (g AssignmentGeneration) Unread() bool {
 // Owed reports whether the agent still needs to act on the generation.
 func (g AssignmentGeneration) Owed() bool {
 	return g.Delivery == AssignmentUnreadWork || g.Delivery == AssignmentOpenedWork
+}
+
+// NextGeneration selects the first unread assignment that can start this
+// ended worker once its target can serve work. An attempt settles that
+// generation for the life of the target.
+func (attempt WorkerRestartAttempt) NextGeneration(
+	target genhighbay.BuildTargetID, role, handle string, work []AssignmentGeneration,
+) string {
+	for _, current := range work {
+		if current.Delivery != AssignmentUnreadWork || current.Role != role ||
+			current.Handle != "" && current.Handle != handle {
+			continue
+		}
+		if attempt.TargetID == target && attempt.Generation == current.Generation {
+			return ""
+		}
+		return current.Generation
+	}
+	return ""
 }
 
 // Generations visits every currently deliverable generation. Reading this

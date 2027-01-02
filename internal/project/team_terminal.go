@@ -92,7 +92,9 @@ func (s *Server) CreateTerminalTicket(
 		return nil, err
 	}
 	expires := s.team.tickets.add(ticket, grant, s.now())
-	return &genhighbay.TerminalTicketResult{Ticket: ticket, ExpiresAt: expires.UTC().Format(time.RFC3339Nano)}, nil
+	return &genhighbay.TerminalTicketResult{
+		Ticket: ticket, TerminalID: grant.terminal, ExpiresAt: expires.UTC().Format(time.RFC3339Nano),
+	}, nil
 }
 
 // AttachTerminal consumes the request's ticket and relays one viewer's

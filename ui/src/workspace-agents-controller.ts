@@ -1,6 +1,4 @@
-// Docked Agents room controller: Project channel draft/messages, anchored Needs you
-// tray and arrival toast state, silent server-owned question dismissal, role
-// terminals, and immediate-save model choices.
+// The Agents panel owns message drafts, role terminals, and model choices.
 import { questionActivitySubject } from "./domain/activity";
 import { encodeAttachments } from "./domain/attachments";
 import {
@@ -15,6 +13,7 @@ import { createChannelDraft, type ChannelSendResult } from "./features/agents/ch
 import { createChannelReading } from "./features/agents/channel-reading";
 import { createActivityDraftActions, personReplyKey, postedFromSend, type AgentMessageDraft } from "./features/agents/message-draft";
 import { createModelActions, type PendingRestart } from "./features/agents/model-actions";
+import type { ResponseOpener, ResponseTarget } from "./features/respond/response";
 import {
   formatMessageSender, hasCompetingManagedTerminals, canRestartErroredRole,
   type ConfigurableAgentRole,
@@ -56,6 +55,7 @@ export interface AgentsControllerHost {
   render: () => void;
   canAct: () => boolean;
   isSessionActive: () => boolean;
+  openResponse?: (target: ResponseTarget, opener?: ResponseOpener) => boolean;
 }
 
 export function createAgentsController(host: AgentsControllerHost) {
@@ -262,11 +262,8 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   function hasUnsavedDraft(): boolean {
-    return state.channelDraft.words.length > 0 || state.channelFiles.length > 0 || agentDraftWords().length > 0;
-  }
-
-  function agentDraftWords(): string[] {
-    return Array.from(state.agentMessageDrafts.values()).map(({ words }) => words).filter(Boolean);
+    return state.channelDraft.words.length > 0 || state.channelFiles.length > 0 ||
+      activityDrafts.agentDraftWords().length > 0 || activityDrafts.activityAttachmentNames().length > 0;
   }
 
   function rememberAcceptedMessage(message: TeamMessage) {
@@ -486,9 +483,10 @@ export function createAgentsController(host: AgentsControllerHost) {
     if (reading.changedBy(key)) host.render();
   }
 
-  function replyToPersonQuestion(team: TeamSnapshot, question: PersonQuestionRequest) {
+  function replyToPersonQuestion(team: TeamSnapshot, question: PersonQuestionRequest, opener?: ResponseOpener) {
     state.needsYouOpen = false;
     state.arrivalToastKey = null;
+    if (host.openResponse?.({ kind: "question", questionID: question.question_id }, opener)) return;
     openAgentActivity({ role: question, subject: questionActivitySubject(question) });
     openPersonReply(team, question);
   }
@@ -859,10 +857,15 @@ export function createAgentsController(host: AgentsControllerHost) {
     focusActivityReturn(previousFocus, trigger);
   }
 
+  function respondToTerminal(role: TeamRoleState, trigger?: HTMLElement) {
+    if (role.agent_state.type === "needs_terminal_input" && host.openResponse?.({ kind: "terminal", handle: role.handle }, trigger)) return;
+    openTerminal(role, trigger);
+  }
+
   // A shortcut on the page closes only the terminal it shows and returns focus to that shortcut.
-  function toggleTerminal(role: TeamRoleState, trigger: HTMLButtonElement) {
+  function toggleTerminal(role: TeamRoleState, trigger?: HTMLElement) {
     if (state.visibleTerminalHandle === role.handle) close(trigger);
-    else openTerminal(role, trigger);
+    else respondToTerminal(role, trigger);
   }
 
   // focusActivityRole reveals the activity panel and transfers focus from Needs you.
@@ -895,7 +898,7 @@ export function createAgentsController(host: AgentsControllerHost) {
       { role: role.role, agent_handle: role.handle, service_key: role.service_key },
       signal,
     );
-    if (out.ok) return { ok: true as const, ticket: out.result.ticket };
+    if (out.ok) return { ok: true as const, ticket: out.result.ticket, terminalID: out.result.terminal_id };
     const message = replyUnconfirmed(out) ? "Highbay didn’t get a reply while connecting to the terminal." : out.message;
     return { ok: false as const, message };
   }
@@ -930,7 +933,6 @@ export function createAgentsController(host: AgentsControllerHost) {
     channelVisible,
     rememberChannelReading,
     hasUnsavedDraft,
-    agentDraftWords,
     channelTextAtRisk: channel.channelTextAtRisk,
     mergedMessages,
     rememberAcceptedMessage,
@@ -974,6 +976,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     forceChannelRefresh,
     sendChannelMessage,
     openTerminal,
+    respondToTerminal,
     toggleTerminalSize,
     returnToAgents,
     toggleTerminal,

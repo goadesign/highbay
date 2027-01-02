@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -41,6 +42,11 @@ func (c *ControlPlane) eligibleBuildRuns(ctx context.Context, owner string, save
 // (see readProjectChanges) instead of failing the whole list on it.
 var errBuildRunsUnreadable = errors.New("saved verification records could not be read")
 
+// errBuildRunsUnlisted distinguishes a failed directory read from a listing
+// that found an unreadable result. Assignment delivery can still serve saved
+// work independent of that result when the listing succeeded.
+var errBuildRunsUnlisted = fmt.Errorf("list verification runs: %w", errBuildRunsUnreadable)
+
 // targetLatestUnknown reports whether the build's newest accepted
 // target's latest result is unknown in one build listing, with the same
 // predicate approval applies per target.
@@ -71,7 +77,7 @@ func (c *ControlPlane) buildRunsWithDamage(
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "read build verification runs")
 		span.End()
-		return nil, nil, errBuildRunsUnreadable
+		return nil, nil, errBuildRunsUnlisted
 	}
 	return runs, damaged, nil
 }

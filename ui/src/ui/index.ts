@@ -8,7 +8,7 @@ export { UnreadableState } from "./unreadable-state";
 export { WorkspaceReloadContext, WorkspaceWriteButton, workspaceWriteAvailability } from "./workspace-recovery";
 export { Select, type SelectOption } from "./select";
 export { useOpenListOrder } from "./open-list-order";
-export { useFocusOnRemoval } from "./focus-on-removal";
+export { isVisibleTarget, useFocusOnRemoval } from "./focus-on-removal";
 export { DropdownItem, DropdownMenu } from "./dropdown";
 export { Dock, DockTabActive } from "./dock";
 export { agentsWaiting, claimAgentsSlot, useAgentsWaiting, waitingDetailReturnFocus } from "./pane-slot";

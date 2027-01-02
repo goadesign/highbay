@@ -67,7 +67,10 @@ export function createWorkspaceDraftRecovery(host: {
     const words = [request.words, agents.channelTextAtRisk(), ...agents.activityTextAtRisk(),
       companion.designNoteTextAtRisk(), ...proposalTextAtRisk().map(({ words }) => words), ...documents.documentTextAtRisk(),
     ].filter(Boolean).join("\n\n");
-    const files = [...brief.state.files, ...agents.state.channelFiles].map(({ name }) => name);
+    const files = [
+      ...[...brief.state.files, ...agents.state.channelFiles].map(({ name }) => name),
+      ...agents.activityAttachmentNames(),
+    ];
     return {
       words,
       files,

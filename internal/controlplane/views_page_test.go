@@ -1875,17 +1875,11 @@ reopened.close();
 `)
 }
 
-// TestViewsPageYouCalloutChannelAutocompleteAndInlineRowRequest verifies that:
-//  1. LiveTeamCard orders messages newest-first, formats inline **bold** without
-//     raw asterisks, and expands multi-line Markdown in place;
-//  2. An open person question renders in the Needs you tray
-//
 // TestViewsPageYouCalloutChannelAutocompleteAndInlineRowRequest proves:
 //  1. Open person questions surface in the anchored Needs you tray
 //     without injecting an in-flow banner or LiveTeamCard above Proposal reading;
-//  2. Clicking Reply inside the tray opens Project channel with reply_to pre-bound,
-//     while clicking Dismiss sends POST /team/questions/{id}/dismiss silently with zero
-//     POST /team/messages calls;
+//  2. Respond sends a reply to the saved question's original Project channel post.
+//     Dismiss closes the question without posting and Activity keeps its unsent draft.
 //  3. Clicking a Proposal flow's edit pen opens an inline .row-request box
 //     beneath that flow lane (submitting on Cmd/Ctrl+Enter) rather than a modal;
 //  4. Opening Project channel on a fresh composer sends manual @Skeptic with
@@ -2130,7 +2124,7 @@ expect(departedReq.body.to === "team" && departedReq.body.reply_to === 1 && depa
   "channel reply must keep the reply and all addressed workers without picking a different recipient");
 await until(() => composer.value === "", "composer did not clear after departed Builder reply");
 
-// 3. Close dock, open Needs you tray, click Reply to pre-bind reply_to=3, then submit;
+// 3. Close dock, open Needs you tray, and Respond to the exact question post.
 //    and verify silent Dismiss via the server-owned endpoint posts zero messages.
 page.$("#highbay-dock-close").click();
 await until(() => page.$(".workspace-channel textarea") === null, "Agents dock did not close");
@@ -2138,34 +2132,36 @@ page.$("#highbay-needs-you-toggle").click();
 const trayForReply = await until(() => page.$("#highbay-needs-you-tray"), "Needs you tray did not reopen");
 expect(trayForReply.querySelector(".needs-you-tray-summary").textContent.includes("Option A: always require on-call approval."),
   "Needs you tray must show the typed question with its options, unchanged by loading Project channel");
-const replyBtn = Array.from(trayForReply.querySelectorAll("button")).find((btn) => btn.textContent.trim() === "Reply");
-expect(replyBtn !== undefined, "Needs you tray message item had no Reply button");
+const replyBtn = Array.from(trayForReply.querySelectorAll("button")).find((btn) => btn.textContent.trim() === "Respond");
+expect(replyBtn !== undefined, "Needs you tray message item had no Respond button");
 replyBtn.click();
-const replyComposer = await until(() => page.$(".activity-panel-question textarea"),
-  "Needs you did not open the Skeptic's question in Activity");
-expect(page.win.document.activeElement === replyComposer.closest("[data-current-question]"),
-  "focus did not move to the start of the exact question");
-expect(page.$(".activity-panel-question .channel-body strong").textContent === "two regions",
-  "Activity did not show the complete saved Markdown context");
-expect(page.text(".activity-panel-question").includes("On-call owns the rollback in both regions."),
-  "Activity hid the second context paragraph");
-expect(page.$("#highbay-agents").dataset.tab === "activity", "Reply switched to Project channel");
+const respondPane = '[data-response-kind="question"]';
+const replyComposer = await until(() => page.$(respondPane + " textarea"),
+  "Needs you did not open the Skeptic's question in Respond");
+expect(page.win.document.activeElement === replyComposer,
+  "focus did not move to the exact question's reply field");
+expect(page.$(respondPane + " .channel-body strong").textContent === "two regions",
+  "Respond did not show the complete saved Markdown context");
+expect(page.text(respondPane).includes("On-call owns the rollback in both regions."),
+  "Respond hid the second context paragraph");
 page.type(replyComposer, "Always require responder approval.");
 replyComposer.focus();
 replyComposer.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
 const replyReq = await until(() => page.sent("POST", "/team/messages")[2], "Cmd+Enter did not submit the Skeptic reply");
 expect(replyReq.body.to === "team" && replyReq.body.reply_to === 3 &&
   replyReq.body.text === "Always require responder approval.",
-  "tray Reply did not preserve to:team and reply_to=3");
-await until(() => page.$("[data-activity-reply-sent]"), "submitting the reply did not show its receipt");
+  "Respond did not preserve to:team and reply_to=3");
+await until(() => page.text(".response-confirmation")?.includes("Sent to Skeptic"),
+  "submitting the reply did not confirm it");
+page.$("[data-detail-pane] .dp-close").click();
 
 // 4. Silent Dismiss preserves a draft when a question leaves the list.
 const messagesBeforeDismiss = page.sent("POST", "/team/messages").length;
 page.$("#highbay-needs-you-toggle").click();
-const nextReply = await until(() => page.$$('#highbay-needs-you-tray button').find(btn => btn.textContent.trim() === "Reply"),
+const nextReply = await until(() => page.$$('#highbay-needs-you-tray button').find(btn => btn.textContent.trim() === "Respond"),
   "the unchanged fixture question was unavailable for a second draft");
 nextReply.click();
-const nextDraft = await until(() => page.$("[data-current-question] textarea"), "the reply field did not reopen");
+const nextDraft = await until(() => page.$(respondPane + " textarea"), "the reply field did not reopen");
 const unsentWords = "Keep the rollback window.\n\nNotify the responder before retrying.";
 page.type(nextDraft, unsentWords);
 page.$("#highbay-needs-you-toggle").click();
@@ -2177,6 +2173,12 @@ await until(() => page.sent("POST", "/team/questions/q-skeptic-1/dismiss")[0],
   "clicking Dismiss did not call POST /team/questions/q-skeptic-1/dismiss");
 expect(page.sent("POST", "/team/messages").length === messagesBeforeDismiss,
   "silent Dismiss must never post a message to Chorus");
+await until(() => page.text(".response-confirmation")?.includes("This question is no longer open"),
+  "Respond did not show that the question closed");
+expect(nextDraft.readOnly && page.$(respondPane + ' button[type="submit"]').disabled,
+  "Respond still accepted input for the closed question");
+page.$("[data-detail-pane] .dp-close").click();
+page.$("#highbay-agents-toggle").click();
 const unsent = await until(() => page.$("[data-activity-unsent]"), "dismissing the question hid the unsent reply");
 expect(unsent.querySelector(".activity-panel-unsent-words")?.textContent === unsentWords,
   "the closed question did not keep the exact unsent words");
